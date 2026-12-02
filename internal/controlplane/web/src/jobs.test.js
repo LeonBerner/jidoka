@@ -100,7 +100,7 @@ test("a job that ended without a pull request has none, not none yet", () => {
   assert.equal(noPullRequest("cancelled"), "None");
 });
 
-test("a failed job's reason is the last thing Machinist said", () => {
+test("a failed job's reason is the last thing Jidoka said", () => {
   const entries = [
     { kind: "request", body: "Fix it" },
     { kind: "message", body: "https://github.com/owner/repo/pull/4" },

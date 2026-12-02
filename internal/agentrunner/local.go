@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // The only variables a step inherits from the runner, besides the runner's env.

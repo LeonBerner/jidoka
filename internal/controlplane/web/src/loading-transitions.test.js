@@ -27,7 +27,7 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsV
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
-  dom.window.localStorage.setItem("machinist-jobs-view", jobsView);
+  dom.window.localStorage.setItem("jidoka-jobs-view", jobsView);
   globalThis.fetch = fetchImpl;
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
   let root;

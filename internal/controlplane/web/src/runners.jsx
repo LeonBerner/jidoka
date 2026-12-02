@@ -19,13 +19,13 @@ export function runnerConfigSnippet(origin) {
   const controlPlane = origin && origin !== "null" ? origin : "http://localhost:7331";
   return [
     `control_plane: ${controlPlane}`,
-    "token_file: .machinist/runner.token",
+    "token_file: .jidoka/runner.token",
     "slots: 2",
     "env: [ANTHROPIC_API_KEY]",
   ].join("\n");
 }
 
-export const runnerStartCommand = "machinist runner start";
+export const runnerStartCommand = "jidoka runner start";
 
 export function runnerKindLabel(kind) {
   if (!kind) return "";
@@ -246,7 +246,7 @@ function RunnersEmpty({ isAdmin }) {
     </div>
     <p className="page-note">
       {isAdmin
-        ? <>Runners poll this control plane and execute job steps. Create a runner token on <a href="#/settings/tokens">Tokens</a> (or run <code>machinist token create &lt;name&gt; --runner</code>), save it to <code>.machinist/runner.token</code>, then start a runner.</>
+        ? <>Runners poll this control plane and execute job steps. Create a runner token on <a href="#/settings/tokens">Tokens</a> (or run <code>jidoka token create &lt;name&gt; --runner</code>), save it to <code>.jidoka/runner.token</code>, then start a runner.</>
         : <>Runners poll this control plane and execute job steps. Ask an admin to create a runner token and connect a runner before jobs can start.</>}
     </p>
     {isAdmin && <div className="empty-panel-actions">

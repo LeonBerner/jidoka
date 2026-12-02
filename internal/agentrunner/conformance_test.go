@@ -19,17 +19,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/dockerrunner"
-	"github.com/owainlewis/machinist/internal/kuberunner"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/kuberunner"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // TestMain lets this test binary stand in for kubectl/docker and for the
 // sandbox process they run, so the suite exercises the real connectors and sandboxes.
 func TestMain(m *testing.M) {
-	switch os.Getenv("MACHINIST_TEST_ROLE") {
+	switch os.Getenv("JIDOKA_TEST_ROLE") {
 	case "kubectl":
 		os.Exit(fakeKubectl(os.Args[1:]))
 	case "sandbox":
@@ -87,7 +87,7 @@ func fakeKubectl(args []string) int {
 		if err := kuberunner.Receive(os.Stdin, clusterPath(state, "exchange")); err != nil {
 			return fail(err.Error())
 		}
-	case strings.Contains(line, "-c agent -- machinist sandbox token"):
+	case strings.Contains(line, "-c agent -- jidoka sandbox token"):
 		if err := kuberunner.ReceiveToken(os.Stdin, clusterPath(state, "exchange")); err != nil {
 			return fail(err.Error())
 		}
@@ -143,7 +143,7 @@ func startFakeJob(state string) error {
 	if err := json.NewDecoder(os.Stdin).Decode(&job); err != nil {
 		return err
 	}
-	environment := []string{"MACHINIST_TEST_ROLE=sandbox", "FAKE_KUBE_STATE=" + state, "PATH=" + os.Getenv("PATH")}
+	environment := []string{"JIDOKA_TEST_ROLE=sandbox", "FAKE_KUBE_STATE=" + state, "PATH=" + os.Getenv("PATH")}
 	for _, source := range job.Spec.Template.Spec.Containers[0].EnvFrom {
 		body, err := os.ReadFile(clusterPath(state, "secret-"+source.SecretRef.Name))
 		if err != nil {
@@ -219,7 +219,7 @@ func buildLocal(t *testing.T, data string) Executor {
 	t.Helper()
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("MACHINIST_PARENT_SECRET", "must-not-leak")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	local, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}})
 	if err != nil {
 		t.Fatal(err)
@@ -235,22 +235,22 @@ func buildKubernetes(t *testing.T, data string) Executor {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf("#!/bin/sh\nMACHINIST_TEST_ROLE=kubectl FAKE_KUBE_STATE=%q exec %q \"$@\"\n", state, binary)
+	script := fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=kubectl FAKE_KUBE_STATE=%q exec %q \"$@\"\n", state, binary)
 	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("MACHINIST_PARENT_SECRET", "must-not-leak")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	for _, directory := range []string{"exchange", "source", "home"} {
 		if err := os.MkdirAll(filepath.Join(state, directory), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(state, "secret-machinist-agent"), []byte(secretValues), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(state, "secret-jidoka-agent"), []byte(secretValues), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { stopFakeJob(state) })
-	executor, err := NewKubernetes(config.Runner{DataDirectory: data, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "machinist-agent", ProxyURL: "http://egress:3128"}})
+	executor, err := NewKubernetes(config.Runner{DataDirectory: data, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func runFakeDocker(state string, args []string) int {
 		return fail(err.Error())
 	}
 	env = append(env,
-		"MACHINIST_TEST_ROLE=docker-sandbox",
+		"JIDOKA_TEST_ROLE=docker-sandbox",
 		"FAKE_DOCKER_EXCHANGE="+mounts[dockerrunner.ExchangeDirectory],
 		"FAKE_DOCKER_WORK="+filepath.Dir(mounts[dockerrunner.WorkDirectory+"/workspace"]),
 		"FAKE_DOCKER_HOME="+mounts[dockerrunner.HomeDirectory],
@@ -490,7 +490,7 @@ func installFakeDocker(t *testing.T, runtimes, harnesses string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf("#!/bin/sh\nMACHINIST_TEST_ROLE=docker FAKE_DOCKER_STATE=%q FAKE_DOCKER_RUNTIMES=%q FAKE_DOCKER_HARNESSES=%q exec %q \"$@\"\n", state, runtimes, harnesses, binary)
+	script := fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=docker FAKE_DOCKER_STATE=%q FAKE_DOCKER_RUNTIMES=%q FAKE_DOCKER_HARNESSES=%q exec %q \"$@\"\n", state, runtimes, harnesses, binary)
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -503,12 +503,12 @@ func buildDocker(t *testing.T, data string) Executor {
 	installFakeDocker(t, "", "claude,codex")
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("MACHINIST_PARENT_SECRET", "must-not-leak")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	executor, err := NewDocker(t.Context(), config.Runner{
 		DataDirectory: data,
 		Slots:         1,
 		Docker: &config.Docker{
-			Image: "ghcr.io/owainlewis/machinist-runner:latest",
+			Image: "ghcr.io/leonberner/jidoka-runner:latest",
 			Env:   []string{"ANTHROPIC_API_KEY"},
 		},
 	}, io.Discard)
@@ -522,7 +522,7 @@ var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubern
 
 func conformanceRequest(steps ...runner.Step) runner.RunRequest {
 	return runner.RunRequest{
-		RunID: localRun, TicketID: "t_1", Preset: "default", Repository: "owner/repo", Branch: "machinist/t_0123456789abcdef",
+		RunID: localRun, TicketID: "t_1", Preset: "default", Repository: "owner/repo", Branch: "jidoka/t_0123456789abcdef",
 		Vars: map[string]string{"repo": "owner/repo"}, Prompt: "Do the work", Steps: steps,
 		TimeoutMillis: time.Minute.Milliseconds(), GitName: "bot", GitEmail: "bot@example.test",
 	}
@@ -530,7 +530,7 @@ func conformanceRequest(steps ...runner.Step) runner.RunRequest {
 
 // cloneStep clones the fixture remote. Real presets clone from GitHub.
 func cloneStep(remote string) runner.Step {
-	return runner.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$MACHINIST_BRANCH\"", remote)}
+	return runner.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
 }
 
 func eachRunner(t *testing.T, name string, test func(t *testing.T, executor Executor, remote, data, output string)) {
@@ -568,7 +568,7 @@ func TestConformance(t *testing.T) {
 		request := conformanceRequest(
 			cloneStep(remote),
 			runner.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
-			runner.Step{Name: "report", Run: `echo Finished > "$MACHINIST_DIR/result.md"`},
+			runner.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`},
 		)
 		result := executor.Execute(t.Context(), request)
 		if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != protocol.OutcomeNoChange || result.Report.Summary != "Finished" {
@@ -584,7 +584,7 @@ func TestConformance(t *testing.T) {
 			t.Fatalf("prompt = %q", prompt)
 		}
 		environment := readOutput(t, output, "env")
-		for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "MACHINIST_REPO=owner/repo"} {
+		for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "JIDOKA_REPO=owner/repo"} {
 			if !strings.Contains(environment, want) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}

@@ -16,7 +16,7 @@ test("a failed job says why at the top, and a result's links can be clicked", { 
 
   const failed = page({
     ticket: { ...ticket, state: "failed" },
-    entries: [{ id: 1, kind: "request", author: "alice", body: "Fix it", created_at: now }, { id: 2, kind: "message", author: "machinist", body: "Machinist could not get a GitHub token from the GitHub App: not installed.", created_at: now }],
+    entries: [{ id: 1, kind: "request", author: "alice", body: "Fix it", created_at: now }, { id: 2, kind: "message", author: "jidoka", body: "Jidoka could not get a GitHub token from the GitHub App: not installed.", created_at: now }],
     runs: [{ id: "run_1", status: "failed", started_at: now, ended_at: now }],
   });
   const panel = /<section class="panel job-failure"[^>]*>(.*?)<\/section>/.exec(failed);
@@ -27,7 +27,7 @@ test("a failed job says why at the top, and a result's links can be clicked", { 
 
   const reported = page({
     ticket: { ...ticket, state: "failed" },
-    entries: [{ id: 1, kind: "message", author: "machinist", body: "The tests would not pass.", created_at: now }],
+    entries: [{ id: 1, kind: "message", author: "jidoka", body: "The tests would not pass.", created_at: now }],
     runs: [
       { id: "run_1", status: "succeeded", started_at: now, ended_at: now, report: { summary: "An older result." } },
       { id: "run_2", status: "failed", started_at: now, ended_at: now, report: { summary: "The tests would not pass." } },
@@ -919,7 +919,7 @@ test("gate-resumed runs render as one unified pipeline with pre-gate logs, resol
     ],
     run_2: [
       { type: "step.started", message: "name=checkout", time: "2026-11-29T10:20:00Z" },
-      { type: "process.output", stream: "stderr", encoding: "base64", data: b64("Switched to a new branch 'machinist/t_1'\n") },
+      { type: "process.output", stream: "stderr", encoding: "base64", data: b64("Switched to a new branch 'jidoka/t_1'\n") },
       { type: "step.started", message: "name=implement", time: "2026-11-29T10:20:02Z" },
       { type: "process.output", stream: "stdout", encoding: "base64", data: b64("Implemented feature\n") },
     ],

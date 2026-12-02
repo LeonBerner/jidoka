@@ -4,7 +4,7 @@
 #
 # Copy this file to factory/pipelines/spec-and-build.yaml and copy
 # examples/pipelines/agents/spec.md to factory/agents/spec.md, then run
-# `machinist reload`.
+# `jidoka reload`.
 description: Draft a spec and wait for human approval before implementing and opening a pull request.
 extends: default
 

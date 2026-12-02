@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {

@@ -1,6 +1,6 @@
 # Vision
 
-Machinist is a job runner for coding agents. A job is a prompt, an agent and a host. You
+Jidoka is a job runner for coding agents. A job is a prompt, an agent and a host. You
 run it by clicking **Run**, on a schedule, or from a trigger, and the whole team sees every
 run, step by step.
 
@@ -17,7 +17,7 @@ file in your repository. It runs Codex on your VM every weekday at 9, and anyone
   the run API, or a bot through MCP. Every caller has its own revocable token.
 - **One-off jobs.** The New job form takes a repository and a prompt and runs the defaults.
 - **Any agent.** Claude Code, Codex, Antigravity, Pi or any other command. Each agent has a
-  small adapter script that takes the prompt and runs headless. Machinist is not an agent.
+  small adapter script that takes the prompt and runs headless. Jidoka is not an agent.
 - **Any host.** A runner is a small daemon on a laptop, a VM or Kubernetes. It asks the
   control plane for work, so it needs no inbound route. Runners carry labels such as `vm`,
   and report which agents they have. A job runs only where its host label and agent match.
@@ -35,7 +35,7 @@ file in your repository. It runs Codex on your VM every weekday at 9, and anyone
 - **Files in git are the source of truth.** `config.yaml`, pipelines, agents, prompts, and
   scripts change by pull request. Automations can live in `factory/automations/` or be created
   in the web app.
-- **Ship no example jobs.** Machinist installs one pipeline, `default`, and no saved jobs.
+- **Ship no example jobs.** Jidoka installs one pipeline, `default`, and no saved jobs.
   Each team writes the jobs it uses.
 - **A pipeline is a straight list of steps.** Steps run in order in one workspace, and the first
   that fails ends the run. There are no loops, branches or parallel steps inside a pipeline; a
@@ -59,8 +59,8 @@ Built and merged:
 
 - The run API, pipelines, local, Docker (hardened defaults + 1-line gVisor `runtime: runsc`) and
   Kubernetes runners, schedules, and headless jobs.
-- YAML configuration in the repository, created by `machinist init`, with live reload via
-  `machinist reload` (no control-plane restart needed for factory, repository, or Linear edits).
+- YAML configuration in the repository, created by `jidoka init`, with live reload via
+  `jidoka reload` (no control-plane restart needed for factory, repository, or Linear edits).
 - One-off jobs with the `default` pipeline, the **New job** form, and a top-level
   **Automations** section (file-backed or database-backed, with optional cron schedules and
   one-off prompt, harness, or model overrides).
@@ -74,15 +74,15 @@ Built and merged:
   each job's step view (with the Gate panel, parent/child job links, merge-gate verdict, `Held`
   state on `merge`, and **Run again** / rerun from a step), Runners, and Settings (projects,
   GitHub App, Linear, tokens, team, pipelines, agents, and account).
-- Pipeline inputs (`inputs:` exposed as `MACHINIST_INPUT_<NAME>` across the Run API, New job form,
+- Pipeline inputs (`inputs:` exposed as `JIDOKA_INPUT_<NAME>` across the Run API, New job form,
   file and UI automations, MCP, and triggers) and `extends` step placement (`before:` / `after:`).
 - Workspace checkpoints (`run_checkpoints`) for resuming failed runs from a specific step and for
   pausing and resuming cleanly across human approval gates without holding a runner slot.
-- Human approval gates (`gate:` steps with `message`, optional `timeout`, and `$MACHINIST_DIR`
+- Human approval gates (`gate:` steps with `message`, optional `timeout`, and `$JIDOKA_DIR`
   `details`), deciding gates from the web UI, Run API, or MCP, gate webhook alerts, and Linear
   gate comments.
-- Linked job triggers (`trigger:` steps and top-level `on_merge:` passing `MACHINIST_PARENT_JOB_ID`
-  and `MACHINIST_MERGE_SHA`) with load-time cycle detection, parent/child job links, and sandbox-safe
+- Linked job triggers (`trigger:` steps and top-level `on_merge:` passing `JIDOKA_PARENT_JOB_ID`
+  and `JIDOKA_MERGE_SHA`) with load-time cycle detection, parent/child job links, and sandbox-safe
   runner handoff across local, Docker, and Kubernetes runners.
 - Runner labels and `runs_on:` routing so jobs (and triggered downstream pipelines such as deploys)
   run only on runners advertising the required labels.
@@ -100,11 +100,11 @@ Built and merged:
   runner that has the agents it needs.
 - Jobs that ship themselves: a second agent reviews the change, a read-only `merge-gate`
   triages blast radius against `factory/prompts/merge-policy.md` or a repository's
-  `.machinist/merge-policy.md` (with observe mode when `github.auto_merge: false`), and
+  `.jidoka/merge-policy.md` (with observe mode when `github.auto_merge: false`), and
   **PR Steward** automatically requeues bounded fix/rebase runs (`github.steward_retries`)
   when CI checks fail or parallel merges introduce a branch conflict.
-- Linear. Delegating an issue to the Machinist app starts a job in the repository its project
-  or team maps to. Machinist moves the issue as the job goes, and stops the job when the
+- Linear. Delegating an issue to the Jidoka app starts a job in the repository its project
+  or team maps to. Jidoka moves the issue as the job goes, and stops the job when the
   issue is unassigned or leaves In Progress.
 - Webhook notifications (`notify.webhook` and `server.public_url`) posting concise
   Slack-compatible alerts when a job pauses at an approval gate, needs a person, or fails.

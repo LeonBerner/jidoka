@@ -25,15 +25,15 @@ const (
 	maxGitHubTimelinePages = 20
 	maxGitHubReplyPages    = 40
 	maxGitHubAnswer        = 4 << 20
-	defaultGitHubLabel     = "machinist"
+	defaultGitHubLabel     = "jidoka"
 
 	// githubCommentMarker is an invisible HTML comment appended to every
-	// comment Machinist posts on GitHub Issues so Replies never treats
-	// Machinist's own status comments as human follow-ups, even when GH_TOKEN
+	// comment Jidoka posts on GitHub Issues so Replies never treats
+	// Jidoka's own status comments as human follow-ups, even when GH_TOKEN
 	// belongs to an allowed user.
-	githubCommentMarker = "<!-- machinist -->"
-	githubStartComment  = "Machinist started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
-	githubFinishComment = "Machinist's pull request was merged. Closing this issue."
+	githubCommentMarker = "<!-- jidoka -->"
+	githubStartComment  = "Jidoka started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
+	githubFinishComment = "Jidoka's pull request was merged. Closing this issue."
 )
 
 var (
@@ -53,7 +53,7 @@ type GitHubIssues struct {
 	TokenFor func(ctx context.Context, repository string) (string, error)
 	// Repositories are the owner/name repositories to watch.
 	Repositories []string
-	// Label is the trigger label name. Defaults to "machinist".
+	// Label is the trigger label name. Defaults to "jidoka".
 	Label string
 	// InProgressLabel, when non-empty, is added on Start and removed on Return,
 	// Fail, and Finish.
@@ -251,7 +251,7 @@ func (g *GitHubIssues) labelActor(ctx context.Context, repo string, number int, 
 }
 
 // Start ensures the issue is open, applies the trigger label (and optional
-// in-progress label), and posts a concise comment saying Machinist started a job.
+// in-progress label), and posts a concise comment saying Jidoka started a job.
 func (g *GitHubIssues) Start(ctx context.Context, issue string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
@@ -304,7 +304,7 @@ func (g *GitHubIssues) openLabeledIssues(ctx context.Context, repo, label string
 	return assigned, nil
 }
 
-// Replies returns comments posted by people (excluding Machinist's own status
+// Replies returns comments posted by people (excluding Jidoka's own status
 // comments) on open non-PR issues carrying g.Label across all configured
 // repositories, created after since and, when until is non-zero, no later than
 // until, oldest first.
@@ -383,7 +383,7 @@ func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]R
 }
 
 // Comment posts body on the GitHub issue, tagged with an invisible marker so
-// Machinist never mistakes its own status comments for human replies.
+// Jidoka never mistakes its own status comments for human replies.
 func (g *GitHubIssues) Comment(ctx context.Context, issue, body string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
@@ -414,7 +414,7 @@ func (g *GitHubIssues) Return(ctx context.Context, issue, comment string) error 
 }
 
 // Fail removes the optional in-progress label and comments why the job failed.
-// The trigger label is kept so the issue remains assigned to Machinist and
+// The trigger label is kept so the issue remains assigned to Jidoka and
 // follow-up replies can restart the job.
 func (g *GitHubIssues) Fail(ctx context.Context, issue, reason string) error {
 	repo, number, err := parseGitHubIssue(issue)
@@ -426,7 +426,7 @@ func (g *GitHubIssues) Fail(ctx context.Context, issue, reason string) error {
 			return err
 		}
 	}
-	return g.Comment(ctx, issue, "Machinist's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+	return g.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
 }
 
 // Finish removes the trigger label (and optional in-progress label), closes
@@ -527,7 +527,7 @@ func (g *GitHubIssues) doJSON(ctx context.Context, repo, method, targetURL strin
 	req.Header.Set("Authorization", "Bearer "+tok)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("User-Agent", "machinist")
+	req.Header.Set("User-Agent", "jidoka")
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

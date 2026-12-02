@@ -3,7 +3,7 @@
 # the pull request merges.
 #
 # Copy both ship-and-deploy.yaml and staged-deploy.yaml to factory/pipelines/ and
-# run `machinist reload`.
+# run `jidoka reload`.
 description: Run the default coding workflow and trigger staged-deploy automatically once the pull request merges.
 extends: default
 

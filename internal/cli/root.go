@@ -7,8 +7,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/updater"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/updater"
 	"github.com/spf13/cobra"
 )
 
@@ -33,21 +33,21 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 	var outcome *runner.OutcomeError
 	if errors.As(err, &outcome) {
-		fmt.Fprintf(stderr, "machinist: %s\n", outcome.Error())
+		fmt.Fprintf(stderr, "jidoka: %s\n", outcome.Error())
 		return outcome.ExitCode
 	}
 	var runtime *runner.RuntimeError
 	if errors.As(err, &runtime) {
-		fmt.Fprintf(stderr, "machinist: %s\n", runtime.Error())
+		fmt.Fprintf(stderr, "jidoka: %s\n", runtime.Error())
 		return 1
 	}
-	fmt.Fprintf(stderr, "machinist: %s\n", err)
+	fmt.Fprintf(stderr, "jidoka: %s\n", err)
 	return 2
 }
 
 func newRootCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "machinist",
+		Use:           "jidoka",
 		Short:         "Assign work to coding agents and track every run",
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -72,7 +72,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newGateCommand(options))
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
-		Short: "Print the Machinist version",
+		Short: "Print the Jidoka version",
 		Args:  cobra.NoArgs,
 		Run: func(_ *cobra.Command, _ []string) {
 			fmt.Fprintln(options.stdout, options.version)
@@ -88,7 +88,7 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 	update := &cobra.Command{
 		Use:     "update",
 		Aliases: []string{"upgrade"},
-		Short:   "Update Machinist to a released or nightly version",
+		Short:   "Update Jidoka to a released or nightly version",
 		Args:    cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			selectedChannel := channel
@@ -110,10 +110,10 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			if result.AlreadyCurrent {
-				fmt.Fprintf(options.stdout, "machinist %s is already installed\n", result.Version)
+				fmt.Fprintf(options.stdout, "jidoka %s is already installed\n", result.Version)
 				return nil
 			}
-			fmt.Fprintf(options.stdout, "updated machinist to %s\n", result.Version)
+			fmt.Fprintf(options.stdout, "updated jidoka to %s\n", result.Version)
 			return nil
 		},
 	}

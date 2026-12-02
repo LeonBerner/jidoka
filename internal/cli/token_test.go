@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	_ "modernc.org/sqlite"
 )
 
@@ -30,15 +30,15 @@ func TestTokenLifecycle(t *testing.T) {
 	if code != 0 || !strings.HasPrefix(token, tickets.TokenPrefix) || len(token) != len(tickets.TokenPrefix)+64 {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	machinistConfig, err := config.LoadConfig(path)
+	jidokaConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if machinistConfig.Server.Database != filepath.Join(filepath.Dir(path), "tickets.db") {
-		t.Fatalf("database = %s", machinistConfig.Server.Database)
+	if jidokaConfig.Server.Database != filepath.Join(filepath.Dir(path), "tickets.db") {
+		t.Fatalf("database = %s", jidokaConfig.Server.Database)
 	}
 	valid := func() error {
-		store, err := tickets.Open(machinistConfig.Server.Database)
+		store, err := tickets.Open(jidokaConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,11 +74,11 @@ func TestTokenLifecycle(t *testing.T) {
 
 func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
-	machinistConfig, err := config.LoadConfig(path)
+	jidokaConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(machinistConfig.Server.Database)
+	store, err := tickets.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 
 	legacy := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 	sum := sha256.Sum256([]byte(legacy))
-	db, err := sql.Open("sqlite", machinistConfig.Server.Database)
+	db, err := sql.Open("sqlite", jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,17 +119,17 @@ func TestTokenCreateGivesARole(t *testing.T) {
 // shell does not have. The token commands only open the database, so they
 // must not need them.
 func TestTokenCommandsRunWithoutLinearCredentials(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n\nlinear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  teams:\n    ENG: owner/repo\n")
+	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n\nlinear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
 	t.Setenv(config.LinearTokenEnv, "")
 	t.Setenv(config.LinearClientIDEnv, "")
 	t.Setenv(config.LinearClientSecretEnv, "")
-	if code, stdout, stderr := runToken(t, path, "create", "owain"); code != 0 || !strings.HasPrefix(strings.TrimSpace(stdout), tickets.TokenPrefix) || len(strings.TrimSpace(stdout)) != len(tickets.TokenPrefix)+64 {
+	if code, stdout, stderr := runToken(t, path, "create", "octo"); code != 0 || !strings.HasPrefix(strings.TrimSpace(stdout), tickets.TokenPrefix) || len(strings.TrimSpace(stdout)) != len(tickets.TokenPrefix)+64 {
 		t.Fatalf("create: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	if code, stdout, stderr := runToken(t, path, "list"); code != 0 || !strings.Contains(stdout, "owain") {
+	if code, stdout, stderr := runToken(t, path, "list"); code != 0 || !strings.Contains(stdout, "octo") {
 		t.Fatalf("list: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	if code, stdout, stderr := runToken(t, path, "revoke", "owain"); code != 0 || !strings.Contains(stdout, "revoked owain") {
+	if code, stdout, stderr := runToken(t, path, "revoke", "octo"); code != 0 || !strings.Contains(stdout, "revoked octo") {
 		t.Fatalf("revoke: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 }
@@ -163,11 +163,11 @@ func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
 	if code, stdout, stderr := runToken(t, path, "revoke", "grokbot"); code != 0 || !strings.Contains(stdout, "revoked grokbot") {
 		t.Fatalf("revoke: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	machinistConfig, err := config.LoadConfig(path)
+	jidokaConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(machinistConfig.Server.Database)
+	store, err := tickets.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}

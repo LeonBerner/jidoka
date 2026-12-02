@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/engine"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type onMergeFakePull struct {
@@ -43,7 +43,7 @@ type onMergeTestEnv struct {
 
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "machinist.db"))
+	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 					"tag":         {Description: "Optional tag", Default: strPtr("latest")},
 				},
 				Steps: []runner.Step{
-					{Name: "check-env", Run: `printf "%s|%s|%s" "$MACHINIST_PARENT_JOB_ID" "$MACHINIST_MERGE_SHA" "$MACHINIST_INPUT_ENVIRONMENT" > "$MACHINIST_DIR/result.md"`},
+					{Name: "check-env", Run: `printf "%s|%s|%s" "$JIDOKA_PARENT_JOB_ID" "$JIDOKA_MERGE_SHA" "$JIDOKA_INPUT_ENVIRONMENT" > "$JIDOKA_DIR/result.md"`},
 				},
 			},
 			"notify": {
@@ -131,9 +131,9 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		Store:      store,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
-		Handle:     "machinist-bot",
+		Handle:     "jidoka-bot",
 		AutoMerge:  true,
-		PublicURL:  "https://machinist.example.com",
+		PublicURL:  "https://jidoka.example.com",
 		FindPR: func(context.Context, string, string) (*engine.PR, error) {
 			if env.pr == nil {
 				return nil, nil
@@ -228,7 +228,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	if child.ParentTicketID != parent.ID {
 		t.Fatalf("child.ParentTicketID = %q, want %q", child.ParentTicketID, parent.ID)
 	}
-	if child.SourceURL != "https://machinist.example.com/#/jobs/"+parent.ID {
+	if child.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child.SourceURL = %q", child.SourceURL)
 	}
 	if child.Repo != "owner/repo" || child.Agent != "deploy" || child.Title != "Ship billing v2" {
@@ -268,7 +268,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("children after duplicate poll/retry = %d, want 1 (err=%v)", len(children), err)
 	}
 
-	// Assign the child run and execute it in a real workspace to verify MACHINIST_MERGE_SHA injection.
+	// Assign the child run and execute it in a real workspace to verify JIDOKA_MERGE_SHA injection.
 	if err := env.eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick child: %v", err)
 	}
@@ -540,7 +540,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		}
 	})
 
-	t.Run("non-on_merge child run does not set MACHINIST_MERGE_SHA", func(t *testing.T) {
+	t.Run("non-on_merge child run does not set JIDOKA_MERGE_SHA", func(t *testing.T) {
 		env := newOnMergeTestEnv(t)
 		_, req := env.startParent(t, "no-sha-env", "deploy", map[string]string{"environment": "staging"}, "Manual deploy")
 		if req.MergeSHA != "" {
@@ -556,8 +556,8 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("PrepareWorkspace: %v", err)
 		}
 		for _, entry := range ws.Environment {
-			if strings.HasPrefix(entry, "MACHINIST_MERGE_SHA=") {
-				t.Fatalf("unexpected MACHINIST_MERGE_SHA in env: %s", entry)
+			if strings.HasPrefix(entry, "JIDOKA_MERGE_SHA=") {
+				t.Fatalf("unexpected JIDOKA_MERGE_SHA in env: %s", entry)
 			}
 		}
 	})
@@ -655,8 +655,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			Store:      env.store,
 			Factory:    env.eng.Factory,
 			RunTimeout: 30 * time.Minute,
-			Handle:     "machinist-bot",
-			PublicURL:  "https://machinist.example.com",
+			Handle:     "jidoka-bot",
+			PublicURL:  "https://jidoka.example.com",
 			Trigger:    baseTrigger,
 		})
 		if err := restarted.Tick(ctx); err != nil {
@@ -703,7 +703,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testing.T) {
 	ctx := t.Context()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "machinist.db"))
+	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -774,7 +774,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		Store:      store,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
-		Handle:     "machinist-bot",
+		Handle:     "jidoka-bot",
 		FindPR: func(context.Context, string, string) (*engine.PR, error) {
 			return &engine.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}, nil
 		},

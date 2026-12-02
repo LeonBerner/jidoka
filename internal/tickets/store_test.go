@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func openStore(t *testing.T) *Store {
@@ -75,7 +75,7 @@ func reload(t *testing.T, store *Store, id string) Ticket {
 func TestCreateTicketHasIDBranchAndFirstEntry(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
-	if len(ticket.ID) != 18 || !strings.HasPrefix(ticket.ID, "t_") || ticket.State != StateWorking || ticket.Branch() != "machinist/"+ticket.ID {
+	if len(ticket.ID) != 18 || !strings.HasPrefix(ticket.ID, "t_") || ticket.State != StateWorking || ticket.Branch() != "jidoka/"+ticket.ID {
 		t.Fatalf("ticket = %+v", ticket)
 	}
 	entries, err := store.Entries(t.Context(), ticket.ID)

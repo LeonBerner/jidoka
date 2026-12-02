@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
@@ -21,7 +21,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			RunID:         runID,
 			TicketID:      "t_parent",
 			Preset:        "build",
-			Branch:        "machinist/t_parent",
+			Branch:        "jidoka/t_parent",
 			Prompt:        "Build and test",
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
@@ -35,7 +35,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 						Vars:   map[string]string{"environment": "staging", "suite": "smoke"},
 					},
 				},
-				{Name: "finish", Run: `test -f built.txt && echo done > "$MACHINIST_DIR/result.md"`},
+				{Name: "finish", Run: `test -f built.txt && echo done > "$JIDOKA_DIR/result.md"`},
 			},
 		}
 
@@ -102,7 +102,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			RunID:         runID,
 			TicketID:      "t_parent",
 			Preset:        "pipeline",
-			Branch:        "machinist/t_parent",
+			Branch:        "jidoka/t_parent",
 			Prompt:        "Pipeline",
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
@@ -157,7 +157,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		}
 	})
 
-	t.Run("child run receives MACHINIST_PARENT_JOB_ID and MACHINIST_MERGE_SHA", func(t *testing.T) {
+	t.Run("child run receives JIDOKA_PARENT_JOB_ID and JIDOKA_MERGE_SHA", func(t *testing.T) {
 		root := t.TempDir()
 		data := t.TempDir()
 		req := RunRequest{
@@ -166,13 +166,13 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			ParentTicketID: "t_parent_123",
 			MergeSHA:       "abc123def456",
 			Preset:         "deploy",
-			Branch:         "machinist/t_child",
+			Branch:         "jidoka/t_child",
 			Prompt:         "Deploy",
 			TimeoutMillis:  30_000,
 			GitName:        "bot",
 			GitEmail:       "bot@example.com",
 			Steps: []Step{
-				{Name: "check-env", Run: `printf "%s|%s" "$MACHINIST_PARENT_JOB_ID" "$MACHINIST_MERGE_SHA" > "$MACHINIST_DIR/result.md"`},
+				{Name: "check-env", Run: `printf "%s|%s" "$JIDOKA_PARENT_JOB_ID" "$JIDOKA_MERGE_SHA" > "$JIDOKA_DIR/result.md"`},
 			},
 		}
 		ws, err := PrepareWorkspace(WorkspaceOptions{

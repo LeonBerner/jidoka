@@ -9,7 +9,7 @@ export function missingSteps(setup) {
 export function setupLine(setup) {
   const required = (setup?.checks || []).filter(check => check.required);
   const done = required.filter(check => check.ok).length;
-  if (done === required.length) return "Machinist is ready to take jobs.";
+  if (done === required.length) return "Jidoka is ready to take jobs.";
   return `${done} of ${required.length} required steps are done.`;
 }
 

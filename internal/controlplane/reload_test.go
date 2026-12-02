@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type reloadFixture struct {
@@ -43,7 +43,7 @@ func writeFile(t *testing.T, path, content string) {
 
 func newReloadFixture(t *testing.T) *reloadFixture {
 	t.Helper()
-	github := fakegh.Install(t, "machinist-bot")
+	github := fakegh.Install(t, "jidoka-bot")
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
 	writeFile(t, filepath.Join(factoryDir, "agents", "implement.md"), "---\nharness: claude\nmodel: sonnet\n---\nImplement v1.\n")
@@ -55,13 +55,13 @@ func newReloadFixture(t *testing.T) *reloadFixture {
 	configPath := filepath.Join(dir, "config.yaml")
 	writeFile(t, configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 `)
@@ -129,7 +129,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	// Update config.yaml and every part of the factory.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: fast
   run_timeout: 45m
@@ -166,7 +166,7 @@ linear:
 	for _, want := range []string{
 		"server.default_pipeline: default -> fast",
 		"server.run_timeout: 30m0s -> 45m0s",
-		"github.handle: machinist-bot -> new-bot",
+		"github.handle: jidoka-bot -> new-bot",
 		"github.auto_merge: true -> false",
 		"github.steward_retries: 2 -> 4",
 		"github.repositories: added owner/beta; removed owner/alpha",
@@ -213,7 +213,7 @@ linear:
 	// Disable Linear and remove the automation & legacy preset, then reload again.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 45m
@@ -311,7 +311,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 	})
 
 	t.Run("missing github.handle", func(t *testing.T) {
-		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .machinist/tickets.db\n  factory: factory\n")
+		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n")
 		t.Cleanup(func() { writeFile(t, rf.configPath, string(origConfig)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "github.handle") {
@@ -322,7 +322,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 
 	t.Run("github app rejects step longer than token lifetime", func(t *testing.T) {
 		keyPath := writeAppKey(t)
-		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .machinist/tickets.db\n  factory: factory\n  run_timeout: 2h\n\ngithub:\n  handle: machinist-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+keyPath+"\n")
+		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n  run_timeout: 2h\n\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+keyPath+"\n")
 		t.Cleanup(func() { writeFile(t, rf.configPath, string(origConfig)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "GitHub App tokens last") {
@@ -341,14 +341,14 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:9999
-  database: .machinist/other.db
+  database: .jidoka/other.db
   factory: factory
   default_preset: default
   tls_cert: cert.pem
   tls_key: key.pem
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
     - owner/gamma
@@ -433,7 +433,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	// Now edit config & factory and reload: edit default preset + rules.md, delete legacy preset, change auto_merge & run_timeout.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 15m
@@ -479,7 +479,7 @@ github:
 	if err := json.Unmarshal(body, &req2); err != nil {
 		t.Fatal(err)
 	}
-	if req2.TicketID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.Vars["auto_merge"] != "true" || req2.GitName != "machinist-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
+	if req2.TicketID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.Vars["auto_merge"] != "true" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
 		t.Fatalf("job-2 got mutated definition: %+v", req2)
 	}
 
@@ -601,12 +601,12 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 		if i%2 == 0 {
 			writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -620,12 +620,12 @@ linear:
 		} else {
 			writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 `)
@@ -683,7 +683,7 @@ func TestReloadCancelledAndRerunQueuedTicketUsesReloadedConfig(t *testing.T) {
 		t.Helper()
 		writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 15m

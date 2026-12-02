@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func newEngine(t *testing.T) *Engine {
@@ -26,7 +26,7 @@ func newEngine(t *testing.T) *Engine {
 		Store:      store,
 		Factory:    &factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}},
 		RunTimeout: time.Hour,
-		Handle:     "machinist-bot",
+		Handle:     "jidoka-bot",
 	})
 }
 
@@ -92,10 +92,10 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 	e := newEngine(t)
 	ticket := newTicket(t, e, "api")
 	request := assignRun(t, e)
-	if request.TicketID != ticket.ID || request.Preset != "default" || request.Repository != "owner/repo" || request.Branch != "machinist/"+ticket.ID || request.Vars["repo"] != "owner/repo" || request.Vars["auto_merge"] != "false" {
+	if request.TicketID != ticket.ID || request.Preset != "default" || request.Repository != "owner/repo" || request.Branch != "jidoka/"+ticket.ID || request.Vars["repo"] != "owner/repo" || request.Vars["auto_merge"] != "false" {
 		t.Fatalf("request = %+v", request)
 	}
-	if request.TimeoutMillis != time.Hour.Milliseconds() || request.GitName != "machinist-bot" || request.GitEmail != "machinist-bot@users.noreply.github.com" {
+	if request.TimeoutMillis != time.Hour.Milliseconds() || request.GitName != "jidoka-bot" || request.GitEmail != "jidoka-bot@users.noreply.github.com" {
 		t.Fatalf("request = %+v", request)
 	}
 	if len(request.Steps) != 2 || request.Steps[0] != testPreset().Steps[0] {
@@ -155,10 +155,10 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 	e := newEngine(t)
 	e.Identity = func(context.Context) (string, string, error) {
-		return "machinistagent[bot]", "1+machinistagent[bot]@users.noreply.github.com", nil
+		return "jidokaagent[bot]", "1+jidokaagent[bot]@users.noreply.github.com", nil
 	}
 	newTicket(t, e, "api")
-	if request := assignRun(t, e); request.GitName != "machinistagent[bot]" || request.GitEmail != "1+machinistagent[bot]@users.noreply.github.com" {
+	if request := assignRun(t, e); request.GitName != "jidokaagent[bot]" || request.GitEmail != "1+jidokaagent[bot]@users.noreply.github.com" {
 		t.Fatalf("git author = %q <%s>", request.GitName, request.GitEmail)
 	}
 }
@@ -545,7 +545,7 @@ func TestRunStopsAtContextEnd(t *testing.T) {
 func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "machinist agent implement"}, {Name: "review", Run: "machinist agent review"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
@@ -574,7 +574,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 func TestTicketHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "machinist agent implement"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
 		Agents:  map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
 	}
 	if _, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{

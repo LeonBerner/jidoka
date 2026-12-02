@@ -4,11 +4,11 @@
 # merge step never runs. A branch with no commits beyond the base branch
 # needed no change, so nothing is pushed.
 set -e
-base_ref="${MACHINIST_BASE_REF:-origin/HEAD}"
+base_ref="${JIDOKA_BASE_REF:-origin/HEAD}"
 ahead=$(git rev-list --count "$base_ref..HEAD")
 if [ "$ahead" = 0 ]; then
-  [ -s "$MACHINIST_DIR/result.md" ] || echo "The work needed no change." > "$MACHINIST_DIR/result.md"
+  [ -s "$JIDOKA_DIR/result.md" ] || echo "The work needed no change." > "$JIDOKA_DIR/result.md"
   exit 0
 fi
-machinist push
-machinist agent publish
+jidoka push
+jidoka agent publish

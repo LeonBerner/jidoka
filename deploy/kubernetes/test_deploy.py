@@ -74,8 +74,8 @@ class DeploymentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
             fake.run(IMAGE,IMAGE,REVISION,Path(temp)/'release.json')
         scales=[c for c in fake.calls if c[0]=='scale']
-        self.assertEqual([c[1] for c in scales],['deployment/machinist-runner','deployment/machinist-control-plane','deployment/machinist-control-plane','deployment/machinist-runner'])
-        self.assertIn(('set','image','deployment/machinist-runner','runner='+IMAGE),fake.calls)
+        self.assertEqual([c[1] for c in scales],['deployment/jidoka-runner','deployment/jidoka-control-plane','deployment/jidoka-control-plane','deployment/jidoka-runner'])
+        self.assertIn(('set','image','deployment/jidoka-runner','runner='+IMAGE),fake.calls)
 
     def test_final_main_gate_skips_stale_revision_and_fails_closed(self):
         workflow=(Path(__file__).parents[2]/'.github/workflows/deploy-gke.yml').read_text()
@@ -83,7 +83,7 @@ class DeploymentTests(unittest.TestCase):
         script=textwrap.dedent(step.split('        run: |\n',1)[1].split('          python3 deploy/kubernetes/deploy.py',1)[0])
         for current, failed, expected in [('a'*40,False,True),('b'*40,False,False),('',True,False)]:
             gh='gh() { return 1; }\n' if failed else 'gh() { printf %s '+current+'; }\n'
-            result=subprocess.run(['bash','-c',gh+script+'printf MUTATED'],env={**os.environ,'REVISION':'a'*40,'GH_REPO':'owainlewis/machinist'},text=True,capture_output=True)
+            result=subprocess.run(['bash','-c',gh+script+'printf MUTATED'],env={**os.environ,'REVISION':'a'*40,'GH_REPO':'LeonBerner/jidoka'},text=True,capture_output=True)
             self.assertEqual('MUTATED' in result.stdout,expected)
             self.assertEqual(result.returncode!=0,failed)
 
@@ -92,9 +92,9 @@ class DeploymentTests(unittest.TestCase):
             fake=FakeDeployment()
             original_k=fake.k
             def k(*args, **kwargs):
-                if phase=='rollout' and args[:3]==('rollout','status','deployment/machinist-control-plane'):
+                if phase=='rollout' and args[:3]==('rollout','status','deployment/jidoka-control-plane'):
                     raise RuntimeError('rollout timed out')
-                if phase=='runner' and args[:3]==('rollout','status','deployment/machinist-runner'):
+                if phase=='runner' and args[:3]==('rollout','status','deployment/jidoka-runner'):
                     raise RuntimeError('runner rollout timed out')
                 return original_k(*args, **kwargs)
             fake.k=k
@@ -105,7 +105,7 @@ class DeploymentTests(unittest.TestCase):
                 output=Path(temp)/'release.json'
                 with self.assertRaises(RuntimeError):fake.run(IMAGE,IMAGE,REVISION,output)
                 self.assertFalse(output.exists())
-            self.assertEqual(fake.calls[-2:],[('scale','deployment/machinist-runner','--replicas=0'),('scale','deployment/machinist-control-plane','--replicas=0')])
+            self.assertEqual(fake.calls[-2:],[('scale','deployment/jidoka-runner','--replicas=0'),('scale','deployment/jidoka-control-plane','--replicas=0')])
 
     def test_wrong_version_never_counts_as_deployed(self):
         fake=FakeDeployment()
@@ -132,7 +132,7 @@ class DeploymentTests(unittest.TestCase):
                 root=Path(temp)
                 with sqlite3.connect(root/name) as db:
                     db.execute('create table tickets(id text)');db.execute("insert into tickets values ('preserved')")
-                result=subprocess.run(['python3','-c',deploy.BACKUP.replace('/var/lib/machinist',temp),'release','{}'],capture_output=True,text=True)
+                result=subprocess.run(['python3','-c',deploy.BACKUP.replace('/var/lib/jidoka',temp),'release','{}'],capture_output=True,text=True)
                 self.assertEqual(result.returncode,0,result.stderr)
                 with sqlite3.connect(root/'deployments/release'/name) as backup:
                     self.assertEqual(backup.execute('select id from tickets').fetchone(),('preserved',))
@@ -143,13 +143,13 @@ class DeploymentTests(unittest.TestCase):
             with sqlite3.connect(Path(temp)/'tickets.db') as db:
                 db.execute('create table tickets(id text,state text)');db.execute("insert into tickets values ('t_1','done')")
                 db.execute('create table runs(status text)');db.executemany('insert into runs values (?)',[('running',),('queued',),('succeeded',)])
-            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/machinist',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
+            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/jidoka',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual(json.loads(result.stdout),{'version':None,'tickets':{'t_1':'done'},'active_runs':2})
 
     def test_status_with_no_database_is_empty(self):
         with tempfile.TemporaryDirectory() as temp:
-            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/machinist',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
+            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/jidoka',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
             self.assertEqual(json.loads(result.stdout),{'version':None,'tickets':{},'active_runs':0})
 
     def test_runner_config_update_changes_only_the_image(self):

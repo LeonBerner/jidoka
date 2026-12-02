@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
-	sessionCookie       = "machinist_session"
-	secureSessionCookie = "__Host-machinist_session"
+	sessionCookie       = "jidoka_session"
+	secureSessionCookie = "__Host-jidoka_session"
 	sessionMaxAge       = tickets.SessionAbsoluteTTL
 )
 
@@ -58,8 +58,8 @@ func isHTTPS(cfg config.Config, r *http.Request) bool {
 		(r != nil && r.TLS != nil)
 }
 
-// sessionCookieName returns __Host-machinist_session over HTTPS and
-// machinist_session over plain HTTP.
+// sessionCookieName returns __Host-jidoka_session over HTTPS and
+// jidoka_session over plain HTTP.
 func sessionCookieName(cfg config.Config, r *http.Request) string {
 	if isHTTPS(cfg, r) {
 		return secureSessionCookie
@@ -310,12 +310,12 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if !tickets.Allows(auth.Role, tickets.RoleOperator) {
 		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", "runner_token"))
-		writeError(w, http.StatusForbidden, errors.New("this is a runner's token; sign in with your own, from machinist token create <your-name>"))
+		writeError(w, http.StatusForbidden, errors.New("this is a runner's token; sign in with your own, from jidoka token create <your-name>"))
 		return
 	}
 	if !tickets.AllowsScope(auth.Role, auth.Scope, tickets.ScopeAll) {
 		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", "insufficient_scope"))
-		writeError(w, http.StatusForbidden, fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from machinist token create <your-name>", auth.Scope))
+		writeError(w, http.StatusForbidden, fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from jidoka token create <your-name>", auth.Scope))
 		return
 	}
 	secret, _, err := s.store.CreateTokenSession(r.Context(), auth.ID, r.UserAgent(), ip)

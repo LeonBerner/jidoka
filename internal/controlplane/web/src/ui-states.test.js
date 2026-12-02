@@ -79,7 +79,7 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
       }
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
       if (url === "/api/v1/runners") return reply(200, { runners: [] });
-      if (url === "/machinist/run" && options.method === "POST") return runDeferred.promise;
+      if (url === "/jidoka/run" && options.method === "POST") return runDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },
   });
@@ -358,7 +358,7 @@ test("TeamPage and AccountPage lock sibling inputs with spinners, wrap tables in
   const createdInvite = { id: "inv_1", role: "member", github_login: "newdev", expires_at: "2026-12-03T00:00:00Z" };
   const secondInvite = { id: "inv_2", role: "viewer", email: "second@team.example", expires_at: "2026-12-04T00:00:00Z" };
   invites = [createdInvite, secondInvite];
-  await act(async () => createInviteDeferred.resolve(reply(201, { invite: createdInvite, invite_url: "https://machinist.example/#/invite#tok_1" })));
+  await act(async () => createInviteDeferred.resolve(reply(201, { invite: createdInvite, invite_url: "https://jidoka.example/#/invite#tok_1" })));
   await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
   assert.equal(document.querySelectorAll(".table-scroll table.data-table").length, 2, "both Members and Pending Invites tables wrapped in .table-scroll");
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // Gate pauses a run between steps for human approval.

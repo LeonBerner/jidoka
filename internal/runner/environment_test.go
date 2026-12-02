@@ -9,7 +9,7 @@ import (
 )
 
 func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
-	t.Setenv("MACHINIST_PARENT_SECRET", "must-not-leak")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	var stdout bytes.Buffer
 	_, err := Execute(t.Context(), Options{
 		Environment:   []string{"PATH=" + os.Getenv("PATH"), "GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1"},
@@ -27,7 +27,7 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 	if strings.Contains(output, "must-not-leak") {
 		t.Fatalf("parent environment leaked: %s", output)
 	}
-	for _, want := range []string{"GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1", "MACHINIST_RUN_ID="} {
+	for _, want := range []string{"GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1", "JIDOKA_RUN_ID="} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("missing %s in: %s", want, output)
 		}

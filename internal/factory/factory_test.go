@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func writeFiles(t *testing.T, files map[string]string) string {
@@ -32,7 +32,7 @@ timeout: 30m
 
 steps:
   - name: checkout
-    run: gh repo clone "$MACHINIST_REPO" .
+    run: gh repo clone "$JIDOKA_REPO" .
     timeout: 5m
 
   - name: test
@@ -61,7 +61,7 @@ func TestLoadReadsPresetsAndAutomations(t *testing.T) {
 	if !ok || preset.Name != "default" || preset.Description != "Clone the repository and run the tests." || preset.Timeout != 30*time.Minute || len(preset.Steps) != 2 {
 		t.Fatalf("preset = %+v", preset)
 	}
-	if preset.Steps[0] != (runner.Step{Name: "checkout", Run: `gh repo clone "$MACHINIST_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || preset.Steps[1] != (runner.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
+	if preset.Steps[0] != (runner.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || preset.Steps[1] != (runner.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
 		t.Fatalf("steps = %+v", preset.Steps)
 	}
 	if _, ok := factory.Preset("missing"); ok {
@@ -87,7 +87,7 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if step := factory.Presets["default"].Steps[0]; step.Run != "machinist agent review" {
+	if step := factory.Presets["default"].Steps[0]; step.Run != "jidoka agent review" {
 		t.Fatalf("step = %+v", step)
 	}
 	if agent := factory.Agents["review"]; agent.Harness != "codex" || agent.Model != "gpt-5" || agent.Prompt != "Review the branch." {
@@ -157,11 +157,11 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		{"unknown key", "unknown key needs", func(files map[string]string) {
 			files["presets/default.yaml"] = steps("  - name: b\n    run: \"true\"\n    needs: a\n")
 		}},
-		{"old TOML preset", "is TOML, and Machinist now reads YAML", func(files map[string]string) {
+		{"old TOML preset", "is TOML, and Jidoka now reads YAML", func(files map[string]string) {
 			files["presets/old.toml"] = "[[steps]]\nname = \"b\"\nrun = \"true\"\n"
 		}},
 		{"no front matter", "front matter", func(files map[string]string) { files["automations/nightly.md"] = "Just a prompt\n" }},
-		{"TOML front matter", "Machinist now reads YAML between --- lines", func(files map[string]string) {
+		{"TOML front matter", "Jidoka now reads YAML between --- lines", func(files map[string]string) {
 			files["automations/nightly.md"] = "+++\nrepo = \"x\"\n+++\nGo.\n"
 		}},
 		{"unclosed front matter", "not closed", func(files map[string]string) { files["automations/nightly.md"] = "---\nrepo: x\n" }},
@@ -278,8 +278,8 @@ func TestPresetExtendsAndOverrides(t *testing.T) {
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
 		"agents/review.md":    "---\nharness: claude\nmodel: sonnet\n---\nReview.\n",
 		"agents/publish.md":   "---\nharness: claude\n---\nPublish.\n",
-		"scripts/review.sh":   "#!/bin/sh\nmachinist agent review\n",
-		"scripts/publish.sh":  "#!/bin/sh\nmachinist agent publish\n",
+		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
+		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
 		"presets/default.yaml": `description: Default pipeline.
 timeout: 60m
 steps:
@@ -352,7 +352,7 @@ model: gemini-4-neon-high
 			t.Fatalf("neon step %s = %+v", step.Name, step)
 		}
 	}
-	if neon.Steps[0].TimeoutMillis != (5*time.Minute).Milliseconds() || neon.Steps[1].Run != "machinist agent implement" || neon.Steps[2].TimeoutMillis != (15*time.Minute).Milliseconds() {
+	if neon.Steps[0].TimeoutMillis != (5*time.Minute).Milliseconds() || neon.Steps[1].Run != "jidoka agent implement" || neon.Steps[2].TimeoutMillis != (15*time.Minute).Milliseconds() {
 		t.Fatalf("neon steps = %+v", neon.Steps)
 	}
 
@@ -393,8 +393,8 @@ model: gemini-4-neon-high
 func TestPresetExtendsHarnessSwitchClearsInheritedModelOnlyStepOverride(t *testing.T) {
 	files := map[string]string{
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
-		"scripts/review.sh":   "#!/bin/sh\nmachinist agent review\n",
-		"scripts/publish.sh":  "#!/bin/sh\nmachinist agent publish\n",
+		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
+		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
 		"presets/base.yaml": `description: Base with preset harness and model-only step override.
 harness: claude
 model: sonnet
@@ -489,8 +489,8 @@ func TestPresetWithOverridePreservesClearedStepModel(t *testing.T) {
 		Harness: "codex",
 		Model:   "gpt-5-codex",
 		Steps: []runner.Step{
-			{Name: "implement", Run: "machinist agent implement"},
-			{Name: "review", Run: "machinist agent review", Harness: "claude", Model: "opus"},
+			{Name: "implement", Run: "jidoka agent implement"},
+			{Name: "review", Run: "jidoka agent review", Harness: "claude", Model: "opus"},
 		},
 	}
 	overridden := preset.WithOverride("codex", "")

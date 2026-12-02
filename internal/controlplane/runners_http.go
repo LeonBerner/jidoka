@@ -8,11 +8,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/engine"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) {
@@ -179,7 +179,7 @@ func (s *Server) removeRunner(w http.ResponseWriter, r *http.Request, tokenName 
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, err)
 	default:
-		fmt.Fprintf(s.log, "machinist: %s removed runner %q\n", tokenName, name)
+		fmt.Fprintf(s.log, "jidoka: %s removed runner %q\n", tokenName, name)
 		s.listRunners(w, r, tokenName)
 	}
 }
@@ -265,7 +265,7 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request, tokenName stri
 		// The runner retries a failed completion until it succeeds, so the job
 		// shows as running meanwhile. Say why here, where someone can fix it.
 		if status := runErrorStatus(err); status >= http.StatusInternalServerError {
-			fmt.Fprintf(s.log, "machinist: run %s finished, but recording it failed and the runner will retry: %v\n", r.PathValue("id"), err)
+			fmt.Fprintf(s.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", r.PathValue("id"), err)
 		}
 		writeRunError(w, err)
 		return

@@ -5,7 +5,7 @@ control plane makes no decision based on where a run happens. Each runner needs 
 token and network access to the control plane. It needs no inbound route.
 
 ```sh
-machinist token create mac-mini --runner
+jidoka token create mac-mini --runner
 ```
 
 A runner's token can take runs and report on its own runs, and nothing else. It cannot sign
@@ -20,8 +20,8 @@ run and an environment built from an allowlist. Use a dedicated OS account.
 
 ```yaml
 control_plane: http://10.0.0.5:7331
-token_file: .machinist/runner.token
-data_directory: .machinist/runner
+token_file: .jidoka/runner.token
+data_directory: .jidoka/runner
 slots: 2
 labels: [macos, arm64]   # optional; target this host with runs_on
 env: [ANTHROPIC_API_KEY]
@@ -30,20 +30,20 @@ env: [ANTHROPIC_API_KEY]
 `slots` is how many jobs it runs at once. Set `GH_TOKEN` to a token for the bot, then:
 
 ```sh
-machinist runner check --repo owner/name
+jidoka runner check --repo owner/name
 ```
 
 ```sh
-machinist runner start
+jidoka runner start
 ```
 
 `runner check` runs one step that reaches the repository with the runner's token. On Linux,
-use `deploy/systemd/machinist-runner.service` so that a crashed runner's steps stop with it.
+use `deploy/systemd/jidoka-runner.service` so that a crashed runner's steps stop with it.
 
 ### What steps can use
 
 A step gets `PATH`, `LANG`, `TMPDIR`, the proxy and CA variables, `GH_TOKEN`, the variables
-Machinist sets (see [Factory files](factory.md#what-a-step-gets)) and the variables named in
+Jidoka sets (see [Factory files](factory.md#what-a-step-gets)) and the variables named in
 `env`. Nothing else from the runner's environment reaches a step. The runner refuses to
 start when a variable in `env` is unset.
 
@@ -79,7 +79,7 @@ A pipeline (via `runs_on:` in `factory/pipelines/*.yaml`, or legacy `factory/pre
 The Runners page shows each runner's harnesses and label pills. When no online runner can run a pipeline,
 the Settings overview says which harness or label is missing. Queued jobs that wait for one are
 named on the Runners page and on the job's page, with the harnesses or labels they wait for. A
-`machinist agent <name>` call in a shell comment does not count.
+`jidoka agent <name>` call in a shell comment does not count.
 
 ## Docker runner
 
@@ -89,12 +89,12 @@ keeps the bare-metal local runner unchanged).
 
 ```yaml
 control_plane: http://10.0.0.5:7331
-token_file: .machinist/runner.token
-data_directory: .machinist/runner
+token_file: .jidoka/runner.token
+data_directory: .jidoka/runner
 slots: 2
 
 docker:
-  image: ghcr.io/owainlewis/machinist-runner:latest
+  image: ghcr.io/leonberner/jidoka-runner:latest
   runtime: ""            # default vanilla Docker (runc); set "runsc" for gVisor
   network: ""            # optional Docker network (e.g. internal bridge with egress proxy)
   proxy_url: ""          # optional HTTP egress proxy URL
@@ -127,7 +127,7 @@ Docker runners do not support `login: true`.
 
 ### 1-line gVisor upgrade (`runtime: runsc`)
 
-By default, Docker uses its standard OCI runtime (`runc`). On Linux, Machinist logs a note at
+By default, Docker uses its standard OCI runtime (`runc`). On Linux, Jidoka logs a note at
 startup when `runtime` is unset to remind operators that `runc` is active and `runtime: runsc`
 is available for untrusted repositories.
 
@@ -138,11 +138,11 @@ To run containers under gVisor:
 
    ```yaml
    docker:
-     image: ghcr.io/owainlewis/machinist-runner:latest
+     image: ghcr.io/leonberner/jidoka-runner:latest
      runtime: runsc
    ```
 
-`machinist runner check` and `machinist runner start` verify via `docker info` that Docker
+`jidoka runner check` and `jidoka runner start` verify via `docker info` that Docker
 reports the configured runtime installed before taking work, and report `Docker (runsc)` on
 the Runners page (or `Docker` with the default runtime).
 
@@ -152,11 +152,11 @@ Set `GH_TOKEN` (unless the control plane uses a GitHub App) and any variables li
 then run:
 
 ```sh
-machinist runner check --repo owner/name --config runner.yaml
+jidoka runner check --repo owner/name --config runner.yaml
 ```
 
 ```sh
-machinist runner start --config runner.yaml
+jidoka runner start --config runner.yaml
 ```
 
 To restrict outbound traffic, attach the container to an internal Docker bridge with `network:`
@@ -168,17 +168,17 @@ The runner is a process in the cluster that starts one gVisor Job per run, strea
 activity while it runs.
 
 ```yaml
-control_plane: http://machinist-control-plane.machinist-system.svc:7341
-token_file: /etc/machinist/token/token
-data_directory: /var/lib/machinist-runner
+control_plane: http://jidoka-control-plane.jidoka-system.svc:7341
+token_file: /etc/jidoka/token/token
+data_directory: /var/lib/jidoka-runner
 slots: 4
 
 kubernetes:
   context: my-cluster
-  namespace: machinist-runners
+  namespace: jidoka-runners
   image: "registry.example/runner@sha256:..."
-  secret: machinist-agent
-  proxy_url: http://machinist-egress:3128
+  secret: jidoka-agent
+  proxy_url: http://jidoka-egress:3128
   # allowed_hosts: [registry.example.com]
 ```
 
@@ -187,7 +187,7 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
 1.  Install the namespace, network policies and egress proxy:
 
     ```sh
-    machinist kubernetes install --config runner.yaml
+    jidoka kubernetes install --config runner.yaml
     ```
 
 2.  Create the one Secret that each Job reads. It must hold `GH_TOKEN`, and every other
@@ -195,14 +195,14 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
     the Secret's values.
 
     ```sh
-    kubectl -n machinist-runners create secret generic machinist-agent \
+    kubectl -n jidoka-runners create secret generic jidoka-agent \
       --from-literal=GH_TOKEN=... --from-literal=ANTHROPIC_API_KEY=...
     ```
 
 3.  Run the same check, then start the runner:
 
     ```sh
-    machinist runner check --repo owner/name --config runner.yaml
+    jidoka runner check --repo owner/name --config runner.yaml
     ```
 
 Kubernetes runners have no `login` option. To allow more hosts, such as a private package
@@ -215,9 +215,9 @@ the control plane image. Before first use, apply the overlay and create these Se
 
 | Secret | Namespace | Holds |
 | --- | --- | --- |
-| `machinist-github` | `machinist-system` | `GH_TOKEN` for the control plane |
-| `machinist-runner-token` | `machinist-system` | `token`, from `machinist token create <name> --runner` |
-| `machinist-agent` | `machinist-runners` | `GH_TOKEN` and the variables steps need |
+| `jidoka-github` | `jidoka-system` | `GH_TOKEN` for the control plane |
+| `jidoka-runner-token` | `jidoka-system` | `token`, from `jidoka token create <name> --runner` |
+| `jidoka-agent` | `jidoka-runners` | `GH_TOKEN` and the variables steps need |
 
 ## Watching the fleet
 

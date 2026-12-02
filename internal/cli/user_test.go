@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestUserCLILifecycle(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	dbPath := filepath.Join(dir, ".machinist", "tickets.db")
-	cfgYAML := "github:\n  handle: machinist-bot\n"
+	dbPath := filepath.Join(dir, ".jidoka", "tickets.db")
+	cfgYAML := "github:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestUserCLILifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ResolveGitHubLogin(t.Context(), tickets.GitHubProfile{ID: "1", Login: "owain", Name: "Owain", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github:owain", ""); err != nil {
+	if _, err := store.ResolveGitHubLogin(t.Context(), tickets.GitHubProfile{ID: "1", Login: "octo", Name: "Octo", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github:octo", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.CreateInvite(t.Context(), tickets.UserRoleMember, "alice", "", "cli"); err != nil {
@@ -43,12 +43,12 @@ func TestUserCLILifecycle(t *testing.T) {
 	}
 
 	out, errOut, code := runCLI("user", "list")
-	if code != 0 || !strings.Contains(out, "owain") || !strings.Contains(out, "alice") {
+	if code != 0 || !strings.Contains(out, "octo") || !strings.Contains(out, "alice") {
 		t.Fatalf("user list code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// Sole admin cannot be disabled via CLI.
-	_, errOut, code = runCLI("user", "disable", "owain")
+	_, errOut, code = runCLI("user", "disable", "octo")
 	if code == 0 || !strings.Contains(errOut, "last active admin") {
 		t.Fatalf("disable sole admin code=%d err=%q", code, errOut)
 	}

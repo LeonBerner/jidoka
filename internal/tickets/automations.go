@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // Automation is an automation created in the web app or API. Automations in

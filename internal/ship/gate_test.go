@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func writeGate(t *testing.T, directory, body string) {
@@ -46,7 +46,7 @@ func TestMergeWithLowRiskApprovedGateCommentsAndAllowsAutoMerge(t *testing.T) {
 	reason := "Small unit test addition with no production logic changes."
 	writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"`+reason+`"}`)
 	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	want := protocol.Ship{
@@ -75,7 +75,7 @@ func TestMergeWithHighRiskGateCommentsAndBlocksAutoMerge(t *testing.T) {
 	reason := "Adds a destructive SQL migration dropping legacy_tokens."
 	writeGate(t, directory, `{"decision":"human_review","risk":"high","reason":"`+reason+`"}`)
 	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
@@ -110,7 +110,7 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"approve","risk":"medium","reason":"Changes API response schema."}`)
 	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	if req := handedOver(t, dir); req == nil || !strings.Contains(req.Hold, "medium risk") || req.MergeGateDecision != GateApprove || req.MergeGateRisk != RiskMedium || req.MergeGateReason != "Changes API response schema." {
@@ -120,7 +120,7 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 	// Missing merge-gate.json when RequireGate is true must block auto-merge.
 	dir2 := control(t, accepted)
 	gh2 := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: dir2, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh2.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir2, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh2.run}); err != nil {
 		t.Fatal(err)
 	}
 	if req := handedOver(t, dir2); req == nil || req.Hold != ErrNoGate.Error() || req.MergeGateDecision != "" || req.MergeGateRisk != "" || req.MergeGateReason != "" {
@@ -169,7 +169,7 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	gh := &stepGH{state: "OPEN", head: "8f5a0ab123456"}
 
 	// First run approves and posts one comment.
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	if len(gh.comments) != 1 || !strings.Contains(gh.comments[0].Body, "Approved for auto-merge") {
@@ -181,7 +181,7 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	gh.head = "e976d43567890"
 	gh.calls = nil
 	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Clean merge conflict resolution with tests passing."}`)
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	// ship.json still updates to the new head so the control plane can auto-merge it.
@@ -202,7 +202,7 @@ func TestMergeObserveModeStopsCommentingAfterApproval(t *testing.T) {
 	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Safe refactor."}`)
 	gh := &stepGH{state: "OPEN", head: "1111111aaa"}
 
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: false, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: false, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	if len(gh.comments) != 1 || !strings.Contains(gh.comments[0].Body, "Approved (left open)") {
@@ -211,7 +211,7 @@ func TestMergeObserveModeStopsCommentingAfterApproval(t *testing.T) {
 
 	gh.head = "2222222bbb"
 	gh.calls = nil
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: false, RequireGate: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: false, RequireGate: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	if len(gh.calls) != 2 || gh.calls[1] != "pr edit 7 --add-label merge-gate:observe" {
@@ -230,7 +230,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 			}},
 		}
 		writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.comments) != 2 || !strings.Contains(gh.comments[1].Body, "Human review required (tripwire)") {
@@ -248,7 +248,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 			}},
 		}
 		writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Reverted auth changes."}`)
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.comments) != 2 || !strings.Contains(gh.comments[1].Body, "Approved for auto-merge") {
@@ -257,7 +257,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 
 		// Subsequent approved commit stops commenting.
 		gh.head = "faecd2f"
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.comments) != 2 {
@@ -275,7 +275,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 				Body: FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
 			}},
 		}
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.comments) != 1 {
@@ -284,7 +284,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 
 		gh.head = "e976d43"
 		writeGate(t, dir, `{"decision":"human_review","risk":"medium","reason":"Still modifies session parsing."}`)
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.comments) != 2 || !strings.Contains(gh.comments[1].Body, "`e976d43`") {
@@ -303,7 +303,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 				IsMinimized: true,
 			}},
 		}
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh.run}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.comments) != 2 {

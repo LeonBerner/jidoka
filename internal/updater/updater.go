@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	defaultAPIBase     = "https://api.github.com/repos/owainlewis/machinist"
-	defaultReleaseBase = "https://github.com/owainlewis/machinist/releases/download"
+	defaultAPIBase     = "https://api.github.com/repos/LeonBerner/jidoka"
+	defaultReleaseBase = "https://github.com/LeonBerner/jidoka/releases/download"
 	maxMetadataSize    = 1 << 20
 	maxChecksumsSize   = 1 << 20
 	maxArchiveSize     = 100 << 20
@@ -132,7 +132,7 @@ func Update(ctx context.Context, options Options) (Result, error) {
 	}
 
 	releaseName := strings.TrimPrefix(version, "v")
-	archiveName := fmt.Sprintf("machinist_%s_%s_%s.tar.gz", releaseName, options.GOOS, options.GOARCH)
+	archiveName := fmt.Sprintf("jidoka_%s_%s_%s.tar.gz", releaseName, options.GOOS, options.GOARCH)
 	baseURL := strings.TrimRight(options.ReleaseBase, "/") + "/" + version
 	checksums, err := download(ctx, options.Client, baseURL+"/checksums.txt", maxChecksumsSize)
 	if err != nil {
@@ -233,7 +233,7 @@ func download(ctx context.Context, client *http.Client, endpoint string, limit i
 		return nil, err
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "machinist-updater")
+	request.Header.Set("User-Agent", "jidoka-updater")
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, err
@@ -282,19 +282,19 @@ func extractBinary(archive []byte) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read release archive: %w", err)
 		}
-		if header.Name != "machinist" || !header.FileInfo().Mode().IsRegular() {
+		if header.Name != "jidoka" || !header.FileInfo().Mode().IsRegular() {
 			continue
 		}
 		if header.Size < 1 || header.Size > maxBinarySize {
-			return nil, errors.New("release archive contains an invalid machinist binary size")
+			return nil, errors.New("release archive contains an invalid jidoka binary size")
 		}
 		binary, err := io.ReadAll(io.LimitReader(tarReader, maxBinarySize+1))
 		if err != nil {
-			return nil, fmt.Errorf("read machinist binary: %w", err)
+			return nil, fmt.Errorf("read jidoka binary: %w", err)
 		}
 		return binary, nil
 	}
-	return nil, errors.New("release archive does not contain machinist")
+	return nil, errors.New("release archive does not contain jidoka")
 }
 
 func replaceExecutable(path string, binary []byte) error {
@@ -310,7 +310,7 @@ func replaceExecutable(path string, binary []byte) error {
 		return fmt.Errorf("inspect current executable: %w", err)
 	}
 	directory := filepath.Dir(path)
-	temporary, err := os.CreateTemp(directory, ".machinist-update-*")
+	temporary, err := os.CreateTemp(directory, ".jidoka-update-*")
 	if err != nil {
 		return fmt.Errorf("create update beside %s: %w", path, err)
 	}

@@ -10,8 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/spf13/cobra"
 )
 
@@ -24,7 +24,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "merge",
 		Short: "Have the control plane merge the job's pull request once its checks pass, inside a step",
-		Long: "Hand the open pull request on $MACHINIST_BRANCH to the control plane, with the verdict in review.json and optional merge-gate.json, and end " +
+		Long: "Hand the open pull request on $JIDOKA_BRANCH to the control plane, with the verdict in review.json and optional merge-gate.json, and end " +
 			"at once, so the runner does not wait on CI. The control plane merges it when github.auto_merge is on, the " +
 			"review accepted the change, the merge gate approved it (when present), and every check passed. result.md says " +
 			"whether it will merge or stays open, and why.",
@@ -36,8 +36,8 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 			}
 			return ship.Merge(command.Context(), ship.MergeOptions{
 				Control:       control,
-				Branch:        os.Getenv("MACHINIST_BRANCH"),
-				AutoMerge:     os.Getenv("MACHINIST_AUTO_MERGE") == "true",
+				Branch:        os.Getenv("JIDOKA_BRANCH"),
+				AutoMerge:     os.Getenv("JIDOKA_AUTO_MERGE") == "true",
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
 				GH:            runGH,
@@ -57,7 +57,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 		Use:   "push",
 		Short: "Push the job's branch to origin, inside a step",
 		Long: "Push HEAD to origin and track it. When the push fails, the step fails and says what GitHub answered, " +
-			"and the commits beyond $MACHINIST_BASE_REF (or origin/HEAD) are saved as " + protocol.PatchFile + " in the control directory, " +
+			"and the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) are saved as " + protocol.PatchFile + " in the control directory, " +
 			"which the job page links to, for git am. A branch with merge commits is saved as one commit of " +
 			"everything it changed, so a merge's conflict resolution is kept.",
 		Args: cobra.NoArgs,
@@ -66,7 +66,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			base := os.Getenv("MACHINIST_BASE_REF")
+			base := os.Getenv("JIDOKA_BASE_REF")
 			if base == "" {
 				base = protocol.DefaultBaseRef
 			}
@@ -124,7 +124,7 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 			}
 			if tripwire {
 				if !command.Flags().Changed("base") {
-					if envBase := os.Getenv("MACHINIST_BASE_REF"); envBase != "" {
+					if envBase := os.Getenv("JIDOKA_BASE_REF"); envBase != "" {
 						base = envBase
 					}
 				}
@@ -147,9 +147,9 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 }
 
 func controlDirectory(command string) (string, error) {
-	control := os.Getenv("MACHINIST_DIR")
+	control := os.Getenv("JIDOKA_DIR")
 	if control == "" {
-		return "", errors.New("machinist " + command + " runs inside a step, where MACHINIST_DIR is set")
+		return "", errors.New("jidoka " + command + " runs inside a step, where JIDOKA_DIR is set")
 	}
 	return control, nil
 }

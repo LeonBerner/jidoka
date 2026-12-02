@@ -7,7 +7,7 @@ import { api, SignedOutError } from "./api.js";
 
 const oauthErrorMessages = {
   disabled: "Your account has been disabled. Contact an administrator to regain access.",
-  not_invited: "Your GitHub account is not invited to this Machinist instance. Ask an admin for an invite link.",
+  not_invited: "Your GitHub account is not invited to this Jidoka instance. Ask an admin for an invite link.",
   oauth_denied: "GitHub sign-in was cancelled.",
   oauth_failed: "GitHub sign-in could not be completed. Please try again.",
 };
@@ -101,7 +101,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
       await api("/api/v1/session", { method: "POST", body: { token: token.trim() } });
       onSignedIn();
     } catch (failure) {
-      setError(failure instanceof SignedOutError ? "That token is not valid. Check it, or create one with machinist token create <name>." : failure.message);
+      setError(failure instanceof SignedOutError ? "That token is not valid. Check it, or create one with jidoka token create <name>." : failure.message);
     } finally {
       setPending(false);
     }
@@ -121,7 +121,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
       {tokenEnabled && <form onSubmit={submit}>
         <label className="field-label" htmlFor="token">Token</label>
         <input id="token" className="field-control" type="password" autoComplete="current-password" autoFocus={!githubEnabled} aria-describedby="token-hint" value={token} onChange={event => setToken(event.target.value)} disabled={pending} />
-        <p id="token-hint" className="field-hint sign-in-hint">Create a token with <code>machinist token create &lt;name&gt;</code>.</p>
+        <p id="token-hint" className="field-hint sign-in-hint">Create a token with <code>jidoka token create &lt;name&gt;</code>.</p>
         <Button type="submit" disabled={pending || !token.trim()} aria-busy={pending || undefined}>
           {pending && <LoaderCircle className="size-4 state-working" aria-hidden="true" />}
           {pending ? "Signing in" : "Sign in"}

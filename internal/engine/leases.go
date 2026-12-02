@@ -16,7 +16,7 @@ func (e *Engine) expireLeases(ctx context.Context) error {
 		return err
 	}
 	if expired > 0 {
-		fmt.Fprintf(e.Log, "machinist: %d runs lost their lease and were interrupted\n", expired)
+		fmt.Fprintf(e.Log, "jidoka: %d runs lost their lease and were interrupted\n", expired)
 		e.pruneRunConfigs(ctx)
 	}
 	return nil

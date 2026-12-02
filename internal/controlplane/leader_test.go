@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
 func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {

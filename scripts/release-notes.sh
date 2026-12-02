@@ -30,7 +30,7 @@ updated=$(mktemp)
 trap 'rm -f "$updated"' EXIT
 
 if [[ ! -f "$changelog" ]]; then
-  printf '# Changelog\n\nEvery release of Machinist, newest first. `just release-notes vX.Y.Z` adds each new section.\n' >"$changelog"
+  printf '# Changelog\n\nEvery release of Jidoka, newest first. `just release-notes vX.Y.Z` adds each new section.\n' >"$changelog"
 fi
 
 # Put the new section after the intro, above the newest release.

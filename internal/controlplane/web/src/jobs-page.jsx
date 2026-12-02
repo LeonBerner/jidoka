@@ -17,7 +17,7 @@ import { jobHref } from "./routes.js";
 import { Source } from "./source-mark.jsx";
 import { createStatusLoader } from "./status-loader.js";
 
-const viewKey = "machinist-jobs-view";
+const viewKey = "jidoka-jobs-view";
 const pollMillis = 2000;
 
 function savedView() {
@@ -229,8 +229,8 @@ function JobsEmpty({ canRun }) {
     </div>
     <p className="page-note">
       {canRun
-        ? <>Start a one-off job from a prompt, set up recurring runs on <a href="#/automations">Automations</a>, or trigger jobs via the API with <code>POST /machinist/run</code>.</>
-        : <>Jobs started from the web app, <a href="#/automations">Automations</a>, trackers, or <code>POST /machinist/run</code> will appear here.</>}
+        ? <>Start a one-off job from a prompt, set up recurring runs on <a href="#/automations">Automations</a>, or trigger jobs via the API with <code>POST /jidoka/run</code>.</>
+        : <>Jobs started from the web app, <a href="#/automations">Automations</a>, trackers, or <code>POST /jidoka/run</code> will appear here.</>}
     </p>
     {canRun && <div className="empty-panel-actions">
       <Button asChild>

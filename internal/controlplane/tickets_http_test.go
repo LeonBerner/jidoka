@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
-	"github.com/owainlewis/machinist/internal/triggers"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 func (f *fixture) connect(t *testing.T) {
@@ -711,7 +711,7 @@ func TestPresetsRouteListsEachPresetsSteps(t *testing.T) {
 	f := newFixture(t)
 	f.server.presets = presetViews(&factory.Factory{
 		Presets: map[string]factory.Preset{
-			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runner.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "machinist agent writer"}}},
+			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runner.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "jidoka agent writer"}}},
 			"default": {Name: "default", Description: "Do the work.", Steps: []runner.Step{{Name: "work", Run: "review.sh"}}},
 		},
 		Agents: map[string]harness.Agent{
@@ -719,7 +719,7 @@ func TestPresetsRouteListsEachPresetsSteps(t *testing.T) {
 			"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"},
 			"revise": {Name: "revise", Harness: "codex"},
 		},
-		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\nmachinist agent review\nmachinist   agent revise\nmachinist agent ghost\n"},
+		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"},
 	})
 	response, body := f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
 	if response.StatusCode != http.StatusOK {
@@ -727,8 +727,8 @@ func TestPresetsRouteListsEachPresetsSteps(t *testing.T) {
 	}
 	// Each step names its command, referenced scripts, and the agents it runs.
 	items := `[` +
-		`{"name":"default","description":"Do the work.","steps":[{"name":"work","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\nmachinist agent review\nmachinist   agent revise\nmachinist agent ghost\n"}],"agents":[{"name":"review","harness":"agy","model":"gemini-4-neon-high"},{"name":"revise","harness":"codex"}]}]},` +
-		`{"name":"spec","description":"Write a spec.","steps":[{"name":"checkout","run":"checkout.sh","agents":[]},{"name":"write","run":"machinist agent writer","agents":[{"name":"writer","harness":"claude"}]}]}]`
+		`{"name":"default","description":"Do the work.","steps":[{"name":"work","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"}],"agents":[{"name":"review","harness":"agy","model":"gemini-4-neon-high"},{"name":"revise","harness":"codex"}]}]},` +
+		`{"name":"spec","description":"Write a spec.","steps":[{"name":"checkout","run":"checkout.sh","agents":[]},{"name":"write","run":"jidoka agent writer","agents":[{"name":"writer","harness":"claude"}]}]}]`
 	want := `{"default":"default","pipelines":` + items + `,"presets":` + items + `}`
 	if strings.TrimSpace(string(body)) != want {
 		t.Fatalf("body = %s\nwant = %s", body, want)
@@ -748,7 +748,7 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 				Timeout:     60 * time.Minute,
 				Steps: []runner.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds()},
-					{Name: "implement", Run: "machinist agent implement"},
+					{Name: "implement", Run: "jidoka agent implement"},
 					{Name: "review", Run: "review.sh"},
 				},
 			},
@@ -761,7 +761,7 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 				Model:       "gemini-4-neon-high",
 				Steps: []runner.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
-					{Name: "implement", Run: "machinist agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
+					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
 					{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
 				},
 			},
@@ -771,7 +771,7 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 			"review":    {Name: "review", Harness: "claude", Model: "sonnet"},
 		},
 		Files: map[string]string{
-			"scripts/review.sh": "#!/bin/sh\nmachinist agent review\n",
+			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
 		},
 	}
 	f.server.factory = loaded
@@ -784,12 +784,12 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 	items := `[` +
 		`{"name":"default","description":"Default pipeline.","timeout_millis":3600000,"steps":[` +
 		`{"name":"checkout","run":"checkout.sh","timeout_millis":300000,"agents":[]},` +
-		`{"name":"implement","run":"machinist agent implement","agents":[{"name":"implement","harness":"claude"}]},` +
-		`{"name":"review","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\nmachinist agent review\n"}],"agents":[{"name":"review","harness":"claude","model":"sonnet"}]}]},` +
+		`{"name":"implement","run":"jidoka agent implement","agents":[{"name":"implement","harness":"claude"}]},` +
+		`{"name":"review","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\njidoka agent review\n"}],"agents":[{"name":"review","harness":"claude","model":"sonnet"}]}]},` +
 		`{"name":"neon","description":"Default pipeline on Antigravity (Gemini 4 Neon).","extends":"default","harness":"agy","model":"gemini-4-neon-high","timeout_millis":3600000,"steps":[` +
 		`{"name":"checkout","run":"checkout.sh","timeout_millis":300000,"agents":[]},` +
-		`{"name":"implement","run":"machinist agent implement","agents":[{"name":"implement","harness":"agy","model":"gemini-4-neon-high"}]},` +
-		`{"name":"review","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\nmachinist agent review\n"}],"agents":[{"name":"review","harness":"claude","model":"opus"}]}]}]`
+		`{"name":"implement","run":"jidoka agent implement","agents":[{"name":"implement","harness":"agy","model":"gemini-4-neon-high"}]},` +
+		`{"name":"review","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\njidoka agent review\n"}],"agents":[{"name":"review","harness":"claude","model":"opus"}]}]}]`
 	want := `{"default":"default","pipelines":` + items + `,"presets":` + items + `}`
 	if strings.TrimSpace(string(body)) != want {
 		t.Fatalf("body = %s\nwant = %s", body, want)
@@ -1006,14 +1006,14 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 
 	// Active (working) ticket cannot be deleted via either route (409 Conflict).
 	active := f.assign(t, "del-active")
-	for _, path := range []string{"/api/v1/tickets/" + active.ID, "/machinist/jobs/" + active.ID} {
+	for _, path := range []string{"/api/v1/tickets/" + active.ID, "/jidoka/jobs/" + active.ID} {
 		if resp, body := f.call(t, http.MethodDelete, path, adminTok, nil); resp.StatusCode != http.StatusConflict {
 			t.Fatalf("DELETE active %s = %d, want 409: %s", path, resp.StatusCode, body)
 		}
 	}
 
 	// Missing ticket returns 404 Not Found for admin, 403 Forbidden for non-admin tokens, 401 unauthenticated.
-	for _, path := range []string{"/api/v1/tickets/t_missing", "/machinist/jobs/t_missing"} {
+	for _, path := range []string{"/api/v1/tickets/t_missing", "/jidoka/jobs/t_missing"} {
 		if resp, _ := f.call(t, http.MethodDelete, path, "", nil); resp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("unauth DELETE %s = %d, want 401", path, resp.StatusCode)
 		}
@@ -1035,7 +1035,7 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.server.engine.Reload([]tickets.Ticket{cancelled}, testFactory(), time.Minute, "machinist-bot", false, 0, nil, nil)
+	f.server.engine.Reload([]tickets.Ticket{cancelled}, testFactory(), time.Minute, "jidoka-bot", false, 0, nil, nil)
 	if f.server.engine.PinnedFactory(cancelled.ID, cancelled.UpdatedAt) == nil {
 		t.Fatal("expected ticket to be pinned before delete")
 	}
@@ -1058,15 +1058,15 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 		t.Fatalf("GET deleted ticket = %d, want 404", resp.StatusCode)
 	}
 
-	// Admin deletes a pr_ready job via /machinist/jobs/{id} -> 204, removed, and audited.
+	// Admin deletes a pr_ready job via /jidoka/jobs/{id} -> 204, removed, and audited.
 	prReady := f.assign(t, "del-pr-ready")
 	if _, _, err := f.store.Apply(t.Context(), prReady.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 42}); err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := f.call(t, http.MethodDelete, "/machinist/jobs/"+prReady.ID, adminTok, nil); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("DELETE /machinist/jobs/%s = %d, want 204: %s", prReady.ID, resp.StatusCode, body)
+	if resp, body := f.call(t, http.MethodDelete, "/jidoka/jobs/"+prReady.ID, adminTok, nil); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("DELETE /jidoka/jobs/%s = %d, want 204: %s", prReady.ID, resp.StatusCode, body)
 	}
-	if resp, _ := f.call(t, http.MethodGet, "/machinist/jobs/"+prReady.ID, adminTok, nil); resp.StatusCode != http.StatusNotFound {
+	if resp, _ := f.call(t, http.MethodGet, "/jidoka/jobs/"+prReady.ID, adminTok, nil); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("GET deleted job = %d, want 404", resp.StatusCode)
 	}
 

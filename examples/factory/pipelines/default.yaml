@@ -35,4 +35,4 @@ steps:
   # agent. It ends at once, so the runner never waits on CI.
   - name: merge
     timeout: 5m
-    run: machinist merge --without-review --require-gate
+    run: jidoka merge --without-review --require-gate

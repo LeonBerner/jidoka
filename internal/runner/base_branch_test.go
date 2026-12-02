@@ -11,7 +11,7 @@ func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 	t.Run("default base branch", func(t *testing.T) {
 		req := stepsRequest(Step{
 			Name: "env",
-			Run:  `printf '%s|%s' "$MACHINIST_BASE_BRANCH" "$MACHINIST_BASE_REF" > out`,
+			Run:  `printf '%s|%s' "$JIDOKA_BASE_BRANCH" "$JIDOKA_BASE_REF" > out`,
 		})
 		res, ws := run(t, req)
 		if res.State != StateSucceeded {
@@ -29,7 +29,7 @@ func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 	t.Run("custom base branch", func(t *testing.T) {
 		req := stepsRequest(Step{
 			Name: "env",
-			Run:  `printf '%s|%s' "$MACHINIST_BASE_BRANCH" "$MACHINIST_BASE_REF" > out`,
+			Run:  `printf '%s|%s' "$JIDOKA_BASE_BRANCH" "$JIDOKA_BASE_REF" > out`,
 		})
 		req.BaseBranch = "release/1.2"
 		res, ws := run(t, req)
@@ -73,7 +73,7 @@ func TestCheckpointUsesCustomBaseBranch(t *testing.T) {
 	runTestGit(t, seed, "commit", "-m", "Release branch commit")
 	runTestGit(t, seed, "push", "-u", "origin", "release/1.2")
 
-	checkout := `git clone --quiet '` + bare + `' . && git fetch --quiet origin "+refs/heads/$MACHINIST_BASE_BRANCH:refs/remotes/origin/$MACHINIST_BASE_BRANCH" && git switch --no-track -c "$MACHINIST_BRANCH" "$MACHINIST_BASE_REF"`
+	checkout := `git clone --quiet '` + bare + `' . && git fetch --quiet origin "+refs/heads/$JIDOKA_BASE_BRANCH:refs/remotes/origin/$JIDOKA_BASE_BRANCH" && git switch --no-track -c "$JIDOKA_BRANCH" "$JIDOKA_BASE_REF"`
 	req1 := stepsRequest(
 		Step{Name: "checkout", Run: checkout},
 		Step{Name: "implement", Run: `
@@ -103,7 +103,7 @@ git commit -m "Job commit"
 		Step{Name: "checkout", Run: checkout},
 		Step{Name: "implement", Run: "exit 99"},
 		Step{Name: "review", Run: `
-test "$(git rev-list --count "$MACHINIST_BASE_REF..HEAD")" = "1"
+test "$(git rev-list --count "$JIDOKA_BASE_REF..HEAD")" = "1"
 test -f release-only.txt
 test -f job.txt
 `},

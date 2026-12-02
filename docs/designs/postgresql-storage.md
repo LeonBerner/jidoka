@@ -1,6 +1,5 @@
 # Spec 2: PostgreSQL Storage Backend & Multi-Revision Concurrency
 
-*   **Author:** Owain Lewis
 *   **Status:** Approved (Goldfish-reviewed)
 *   **Date:** 2026-11-26
 *   **Issue:** ENG-214
@@ -11,14 +10,14 @@
 
 ## Overview
 
-Machinist's single-binary SQLite store (`.machinist/tickets.db`) remains the zero-setup default for laptops and cheap single-VM deployments. For production team deployments on Google Cloud Run (Spec 3) — where container filesystems are ephemeral and rolling deploys briefly overlap Revision `N-1` and Revision `N` — Machinist needs **PostgreSQL as a first-class storage backend** behind the existing `internal/tickets.Store` API.
+Jidoka's single-binary SQLite store (`.jidoka/tickets.db`) remains the zero-setup default for laptops and cheap single-VM deployments. For production team deployments on Google Cloud Run (Spec 3) — where container filesystems are ephemeral and rolling deploys briefly overlap Revision `N-1` and Revision `N` — Jidoka needs **PostgreSQL as a first-class storage backend** behind the existing `internal/tickets.Store` API.
 
 This specification defines:
 1. **Driver & connection routing (`pgx/v5/stdlib`):** Supporting both SQLite file paths and PostgreSQL URLs (`postgres://` / `postgresql://`, TCP/TLS and Cloud SQL Unix sockets) via `DATABASE_URL` env override or `server.database`, pooler-safe query execution (`QueryExecModeExec`), fail-closed Cloud Run guardrails, and zero secret leakage into `control-plane.json` or logs.
 2. **Dialect-neutral SQL across all 19 existing tables (+ 2 new):** Eliminating every SQLite-only construct audited in `internal/tickets/` (`rowid`, `SUM(boolean)`, `group_concat`, `COLLATE NOCASE`, `AUTOINCREMENT`, `INSERT OR IGNORE`, `BLOB`, 32-bit Postgres `REAL`/`INTEGER` pitfalls, `SUM(bigint) -> NUMERIC`, and integer-vs-bool scanning on `probed` / `cost_unknown`).
 3. **Full PostgreSQL `READ COMMITTED` concurrency safety:** Global lock ordering (`tickets FOR UPDATE` → `runs FOR UPDATE`), lock-free compare-and-swap `ClaimRun`, atomic `DELETE ... RETURNING` in `ConsumeOAuthTransaction`, guarded `CompleteRun`, `auth_state`-serialized invites, and post-rollback `23505` recovery in `CreateTicket` / `AddInput` / `CreateScopedToken`.
 4. **Versioned expand-and-contract migrations:** Monotonic `schema_migrations` table guarded by a single transaction-scoped `pg_advisory_xact_lock` with `SET LOCAL lock_timeout = '5s'`.
-5. **Database-backed `leader_leases`:** Coordinating Machinist's six periodic background loops across four worker groups (`engine.Run` — covering `Tick`, `runDeliveries`, and `runPRChecks` — plus `schedule.Run`, `runLinear`, and `runAuthPrune`) across overlapping Cloud Run revisions without session advisory locks.
+5. **Database-backed `leader_leases`:** Coordinating Jidoka's six periodic background loops across four worker groups (`engine.Run` — covering `Tick`, `runDeliveries`, and `runPRChecks` — plus `schedule.Run`, `runLinear`, and `runAuthPrune`) across overlapping Cloud Run revisions without session advisory locks.
 6. **Dual SQLite + PostgreSQL CI parity:** Running the full `internal/tickets` and `internal/controlplane` `-race` suites against both SQLite and PostgreSQL 16 in `.github/workflows/ci.yml`.
 
 --------------------------------------------------------------------------------
@@ -43,12 +42,12 @@ This specification defines:
 | Priority | Source | Example |
 | --- | --- | --- |
 | 1 (highest) | `DATABASE_URL` environment variable | `postgresql://user:pass@host/db?sslmode=require` |
-| 2 | `server.database` in `config.yaml` | `.machinist/tickets.db` |
-| 3 (default) | Built-in quickstart path | `.machinist/tickets.db` |
+| 2 | `server.database` in `config.yaml` | `.jidoka/tickets.db` |
+| 3 (default) | Built-in quickstart path | `.jidoka/tickets.db` |
 
 **Supported PostgreSQL DSN formats:**
-*   **TCP + TLS (Neon / RDS / Cloud SQL Private IP / self-hosted):** `postgresql://user:pass@db.example.com:5432/machinist?sslmode=require`
-*   **Cloud SQL Unix socket (Cloud Run `--add-cloudsql-instances`):** `postgres://user:pass@/machinist?host=/cloudsql/PROJECT:REGION:INSTANCE` *(note: empty URL host with `host=` query param)*
+*   **TCP + TLS (Neon / RDS / Cloud SQL Private IP / self-hosted):** `postgresql://user:pass@db.example.com:5432/jidoka?sslmode=require`
+*   **Cloud SQL Unix socket (Cloud Run `--add-cloudsql-instances`):** `postgres://user:pass@/jidoka?host=/cloudsql/PROJECT:REGION:INSTANCE` *(note: empty URL host with `host=` query param)*
 *   **PgBouncer / Neon transaction pooler:** standard `postgresql://...` URL — works automatically because `DefaultQueryExecMode = pgx.QueryExecModeExec`.
 
 **Safety rules:**
@@ -61,15 +60,15 @@ This specification defines:
    *   Log the active storage backend at startup (`sqlite: <path>` or `postgres: <redacted>`).
 4. **Zero credential leakage:**
    *   `config.RedactDatabaseURL(dsn string) string` strips credentials via `url.Parse` AND falls back to a string-level `://...@` redaction if `url.Parse` fails (e.g. unescaped special chars in passwords). `tickets.Open` sanitizes all parse/connect/ping errors through `RedactDatabaseURL`.
-   *   In `internal/cli/reload.go`: guard **both** `writeControlPlaneState` (`reload.go:62-83`) and `findControlPlaneState` (`reload.go:125-129`) with `!config.IsPostgresURL(...)` so PostgreSQL DSNs are never written to `.machinist/control-plane.json` and `filepath.Dir(dsn)` is never called on a URL.
-5. **CLI note:** `machinist token`, `machinist invite`, and `machinist user` open the store directly via `config.LoadConfig` (`DATABASE_URL` works identically for them); `machinist reload` is VM-only (Cloud Run config is immutable).
+   *   In `internal/cli/reload.go`: guard **both** `writeControlPlaneState` (`reload.go:62-83`) and `findControlPlaneState` (`reload.go:125-129`) with `!config.IsPostgresURL(...)` so PostgreSQL DSNs are never written to `.jidoka/control-plane.json` and `filepath.Dir(dsn)` is never called on a URL.
+5. **CLI note:** `jidoka token`, `jidoka invite`, and `jidoka user` open the store directly via `config.LoadConfig` (`DATABASE_URL` works identically for them); `jidoka reload` is VM-only (Cloud Run config is immutable).
 
 --------------------------------------------------------------------------------
 
 ## 2. Timestamp Precision & Dialect Abstraction
 
 ### Canonical UTC `TEXT` Timestamps
-Machinist's `stamp(t time.Time)` formats every timestamp as fixed-width 9-digit UTC RFC3339Nano (`2006-01-02T15:04:05.000000000Z`).
+Jidoka's `stamp(t time.Time)` formats every timestamp as fixed-width 9-digit UTC RFC3339Nano (`2006-01-02T15:04:05.000000000Z`).
 *   PostgreSQL `TIMESTAMPTZ` only stores **6-digit microsecond** precision and silently truncates nanoseconds, which would break exact nanosecond comparisons in `configForTicket` / `PinnedFactory` (`internal/engine/engine.go:150, 181`) and `sameTime` (`internal/tickets/pulls.go:275`).
 *   **Decision:** Store timestamp columns as canonical fixed-width UTC RFC3339Nano `TEXT` on **both** SQLite and PostgreSQL. Preserves nanosecond precision, makes `<`, `>=`, `ORDER BY`, and `substr(ts, 1, 10)` byte-for-byte identical, and eliminates driver timezone/scanning divergence.
 
@@ -172,7 +171,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 
 ## 6. Database-Backed Leader Leases (`leader_leases`)
 
-Machinist runs **six periodic background loops across four worker groups** (`engine.Run` — covering `Tick`, `runDeliveries`, and `runPRChecks` — plus `schedule.Run`, `runLinear`, and `runAuthPrune`). During a Cloud Run rolling deploy, Revision `N-1` and Revision `N` briefly overlap.
+Jidoka runs **six periodic background loops across four worker groups** (`engine.Run` — covering `Tick`, `runDeliveries`, and `runPRChecks` — plus `schedule.Run`, `runLinear`, and `runAuthPrune`). During a Cloud Run rolling deploy, Revision `N-1` and Revision `N` briefly overlap.
 
 ### Schema & Store API (`internal/tickets/lease_store.go`)
 ```sql
@@ -225,7 +224,7 @@ CREATE TABLE IF NOT EXISTS leader_leases (
    *   Concurrent `UpdateUser` last-admin demotion/disable → at least 1 active admin survives.
    *   `AcquireOrRenewLease` / `ReleaseLease` contention, clean `<2s` handoff, and TTL failover.
 3. **CI workflow (`.github/workflows/ci.yml`):**
-   *   Add a `postgres` job (`postgres:16-alpine` service container, required by `check`) running `TEST_POSTGRES_URL=postgres://machinist:machinist@127.0.0.1:5432/machinist_test?sslmode=disable go test -race ./internal/tickets/... ./internal/controlplane/...`.
+   *   Add a `postgres` job (`postgres:16-alpine` service container, required by `check`) running `TEST_POSTGRES_URL=postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable go test -race ./internal/tickets/... ./internal/controlplane/...`.
 
 --------------------------------------------------------------------------------
 

@@ -1,30 +1,30 @@
 #!/usr/bin/env sh
 #
-# Install Machinist from GitHub Releases and verify its SHA-256 checksum.
+# Install Jidoka from GitHub Releases and verify its SHA-256 checksum.
 #
-#   curl -fsSL https://machinist.sh/install.sh | sh
-#   curl -fsSL https://machinist.sh/install.sh | MACHINIST_CHANNEL=nightly sh
-#   curl -fsSL https://machinist.sh/install.sh | MACHINIST_VERSION=v0.5.0 sh
+#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_CHANNEL=nightly sh
+#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_VERSION=v0.5.0 sh
 #
 # Environment variables:
-#   MACHINIST_CHANNEL      stable (default) or nightly
-#   MACHINIST_VERSION      exact release tag, e.g. v0.5.0 (cannot combine with nightly)
-#   MACHINIST_INSTALL_DIR  target directory (default /usr/local/bin if writable, else ~/.local/bin)
-#   MACHINIST_REPOSITORY   GitHub repository owner/name (default owainlewis/machinist)
-#   MACHINIST_API_BASE     override GitHub API base URL (for testing/mirrors)
-#   MACHINIST_RELEASE_BASE override GitHub Releases download base URL
+#   JIDOKA_CHANNEL      stable (default) or nightly
+#   JIDOKA_VERSION      exact release tag, e.g. v0.5.0 (cannot combine with nightly)
+#   JIDOKA_INSTALL_DIR  target directory (default /usr/local/bin if writable, else ~/.local/bin)
+#   JIDOKA_REPOSITORY   GitHub repository owner/name (default LeonBerner/jidoka)
+#   JIDOKA_API_BASE     override GitHub API base URL (for testing/mirrors)
+#   JIDOKA_RELEASE_BASE override GitHub Releases download base URL
 
 set -eu
 
-REPOSITORY=${MACHINIST_REPOSITORY:-owainlewis/machinist}
-API_BASE=${MACHINIST_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
-RELEASE_BASE=${MACHINIST_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
-CHANNEL=${MACHINIST_CHANNEL:-}
-VERSION=${MACHINIST_VERSION:-}
-INSTALL_DIR=${MACHINIST_INSTALL_DIR:-}
+REPOSITORY=${JIDOKA_REPOSITORY:-LeonBerner/jidoka}
+API_BASE=${JIDOKA_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
+RELEASE_BASE=${JIDOKA_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
+CHANNEL=${JIDOKA_CHANNEL:-}
+VERSION=${JIDOKA_VERSION:-}
+INSTALL_DIR=${JIDOKA_INSTALL_DIR:-}
 
 fail() {
-  printf 'machinist install: %s\n' "$1" >&2
+  printf 'jidoka install: %s\n' "$1" >&2
   exit 1
 }
 
@@ -35,7 +35,7 @@ need_cmd() {
 fetch() {
   curl -fsSL \
     -H "Accept: application/vnd.github+json" \
-    -H "User-Agent: machinist-installer" \
+    -H "User-Agent: jidoka-installer" \
     "$1"
 }
 
@@ -103,7 +103,7 @@ if (matches.length) {
 }
 '
   else
-    fail "need python3, jq, or node to resolve the latest nightly release (or set MACHINIST_VERSION)"
+    fail "need python3, jq, or node to resolve the latest nightly release (or set JIDOKA_VERSION)"
   fi
 }
 
@@ -129,7 +129,7 @@ if [ -n "$CHANNEL" ]; then
 fi
 
 if [ -n "$VERSION" ] && [ -n "$CHANNEL" ] && [ "$CHANNEL" != "stable" ]; then
-  fail "cannot set both MACHINIST_VERSION and MACHINIST_CHANNEL=$CHANNEL"
+  fail "cannot set both JIDOKA_VERSION and JIDOKA_CHANNEL=$CHANNEL"
 fi
 
 if [ -z "$CHANNEL" ]; then
@@ -138,7 +138,7 @@ fi
 
 case "$CHANNEL" in
   stable|nightly) ;;
-  *) fail "invalid MACHINIST_CHANNEL \"$CHANNEL\"; expected stable or nightly" ;;
+  *) fail "invalid JIDOKA_CHANNEL \"$CHANNEL\"; expected stable or nightly" ;;
 esac
 
 api_base_clean=$(printf '%s' "$API_BASE" | sed 's:/*$::')
@@ -165,14 +165,14 @@ if [ -z "$INSTALL_DIR" ]; then
 fi
 
 release_name=${VERSION#v}
-archive_name="machinist_${release_name}_${os}_${arch}.tar.gz"
+archive_name="jidoka_${release_name}_${os}_${arch}.tar.gz"
 base_url="${release_base_clean}/${VERSION}"
 
 tmp_dir=$(mktemp -d)
 staged=""
 trap 'rm -rf "$tmp_dir"; [ -n "$staged" ] && rm -f "$staged"' EXIT
 
-printf 'Downloading Machinist %s (%s/%s)...\n' "$VERSION" "$os" "$arch"
+printf 'Downloading Jidoka %s (%s/%s)...\n' "$VERSION" "$os" "$arch"
 fetch "${base_url}/checksums.txt" > "${tmp_dir}/checksums.txt"
 fetch "${base_url}/${archive_name}" > "${tmp_dir}/${archive_name}"
 
@@ -192,17 +192,17 @@ if [ "$got_lower" != "$want_lower" ]; then
   fail "checksum mismatch for ${archive_name} (expected ${want_lower}, got ${got_lower})"
 fi
 
-tar -C "$tmp_dir" -xzf "${tmp_dir}/${archive_name}" machinist
-[ -f "${tmp_dir}/machinist" ] || fail "archive did not contain machinist binary"
+tar -C "$tmp_dir" -xzf "${tmp_dir}/${archive_name}" jidoka
+[ -f "${tmp_dir}/jidoka" ] || fail "archive did not contain jidoka binary"
 
 mkdir -p "$INSTALL_DIR"
-staged="${INSTALL_DIR}/.machinist-install.$$"
-cp "${tmp_dir}/machinist" "$staged"
+staged="${INSTALL_DIR}/.jidoka-install.$$"
+cp "${tmp_dir}/jidoka" "$staged"
 chmod 0755 "$staged"
-mv "$staged" "${INSTALL_DIR}/machinist"
+mv "$staged" "${INSTALL_DIR}/jidoka"
 staged=""
 
-printf 'Installed machinist %s to %s/machinist\n' "$VERSION" "$INSTALL_DIR"
+printf 'Installed jidoka %s to %s/jidoka\n' "$VERSION" "$INSTALL_DIR"
 case ":${PATH:-}:" in
   *":${INSTALL_DIR}:"*) ;;
   *) printf 'Add %s to your PATH: export PATH="%s:$PATH"\n' "$INSTALL_DIR" "$INSTALL_DIR" ;;

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // CUJ 10: another runner takes over after the lost runner's lease expires.

@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type recordedPost struct {
@@ -118,7 +118,7 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			spy := newWebhookSpy(t, http.StatusOK)
-			notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com/", io.Discard)
+			notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com/", io.Discard)
 			e := newEngine(t)
 			e.Notify = notifier
 			e.FindPR = func(context.Context, string, string) (*PR, error) { return tc.pr, nil }
@@ -138,7 +138,7 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 			if !strings.HasPrefix(post.ContentType, "application/json") {
 				t.Fatalf("Content-Type = %q", post.ContentType)
 			}
-			wantURL := "https://machinist.example.com/#/jobs/" + ticket.ID
+			wantURL := "https://jidoka.example.com/#/jobs/" + ticket.ID
 			got := post.Payload
 			if got.TicketID != ticket.ID || got.Title != "Fix flaky test" || got.Repo != "owner/repo" || got.State != tc.wantState || got.CreatedBy != "alice" || got.URL != wantURL {
 				t.Fatalf("payload = %+v", got)
@@ -189,7 +189,7 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 	t.Run("done without PR", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
 		newPrivateTicket(t, e, "Nothing to change")
@@ -205,7 +205,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 
 	t.Run("done with already-merged PR", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
 		e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 42, Merged: true}, nil }
@@ -222,7 +222,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 
 	t.Run("working after runner interruption", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
 		newPrivateTicket(t, e, "Interrupted")
@@ -238,7 +238,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 
 	t.Run("cancelled ticket", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
 		ticket := newPrivateTicket(t, e, "Cancelled")
@@ -257,7 +257,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 
 	t.Run("pr_ready flipped back to working by new input", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
 		e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 42}, nil }
@@ -279,7 +279,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 func TestWebhookForHandedOverPullRequest(t *testing.T) {
 	t.Run("auto-merged PR never notifies", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e, pull, _ := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
 		e.Notify = notifier
 
@@ -301,7 +301,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 
 	t.Run("left open for a person notifies once as pr_ready", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
 		e.AutoMerge = false
@@ -341,7 +341,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 
 	t.Run("failed check notifies once as failed", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
 		e.Notify = notifier
 
@@ -429,7 +429,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 	t.Run("non-2xx status is logged once and not retried", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusInternalServerError)
 		var log bytes.Buffer
-		notifier := NewWebhookNotifier(spy.server.URL+"/services/T000/SECRET_TOKEN", "https://machinist.example.com", &log)
+		notifier := NewWebhookNotifier(spy.server.URL+"/services/T000/SECRET_TOKEN", "https://jidoka.example.com", &log)
 		e := newEngine(t)
 		e.Notify = notifier
 		ticket := newPrivateTicket(t, e, "Failing webhook")
@@ -523,7 +523,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 }
 
 func TestNoWebhookConfigured(t *testing.T) {
-	if notifier := NewWebhookNotifier("", "https://machinist.example.com", io.Discard); notifier != nil {
+	if notifier := NewWebhookNotifier("", "https://jidoka.example.com", io.Discard); notifier != nil {
 		t.Fatalf("expected nil notifier for empty webhook URL, got %+v", notifier)
 	}
 	e := newEngine(t)
@@ -568,7 +568,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 
 	t.Run("waiting gate notifies with static message and URL, never gate details", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		notifier := NewWebhookNotifier(spy.server.URL, "https://machinist.example.com/", io.Discard)
+		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com/", io.Discard)
 		e := newEngine(t)
 		e.Factory = gateFactory()
 		e.Notify = notifier
@@ -591,7 +591,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			t.Fatalf("posts = %d, want 1", len(posts))
 		}
 		post := posts[0]
-		wantURL := "https://machinist.example.com/#/jobs/" + ticket.ID
+		wantURL := "https://jidoka.example.com/#/jobs/" + ticket.ID
 		got := post.Payload
 		if got.TicketID != ticket.ID || got.Title != "Deploy release v2" || got.Repo != "owner/repo" || got.State != tickets.StateWaiting || got.CreatedBy != "alice" || got.URL != wantURL {
 			t.Fatalf("payload = %+v", got)

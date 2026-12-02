@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/tickets"
-	"github.com/owainlewis/machinist/internal/triggers"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 type clockedSchedule struct {

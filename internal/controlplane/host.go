@@ -86,7 +86,7 @@ func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler 
 // canonicalHostOnly enforces that browser requests on a public deployment
 // arrive on the canonical server.public_url host so Cloud Run's *.run.app
 // alias cannot break __Host- OAuth cookies. GET /healthz, loopback hosts
-// (used by local CLI commands such as machinist reload even on wildcard
+// (used by local CLI commands such as jidoka reload even on wildcard
 // listeners), and bearer-authenticated API calls are exempt.
 func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 	canonicalHost := publicURLHost(publicURL)
@@ -102,7 +102,7 @@ func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		isAPI := strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/machinist/") || r.URL.Path == "/mcp"
+		isAPI := strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/jidoka/") || r.URL.Path == "/mcp"
 		if isAPI && hasBearerHeader(r) {
 			next.ServeHTTP(w, r)
 			return

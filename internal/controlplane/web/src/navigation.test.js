@@ -53,7 +53,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     }
     if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [{ name: "implement", harness: "claude" }] }, { name: "publish", agents: [{ name: "publish", harness: "claude" }] }] }, { name: "spec", description: "Write a spec.", steps: [{ name: "checkout", agents: [] }, { name: "write", agents: [{ name: "writer", harness: "agy", model: "gemini-4-neon-high" }] }] }] });
     if (url === "/api/v1/agents") return reply(200, { agents: [] });
-    if (url === "/machinist/run" && options.method === "POST") {
+    if (url === "/jidoka/run" && options.method === "POST") {
       started.push(JSON.parse(options.body));
       if (holdRun) return new Promise(resolve => { releaseRun = () => resolve(reply(201, { id: "t_new", state: "queued" })); });
       return reply(201, { id: "t_new", state: "queued" });
@@ -95,7 +95,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   assert.deepEqual([...document.querySelectorAll(".board-column-head")].map(head => head.textContent), ["Queued0", "Running0", "Review0", "Done2"]);
   await act(async () => [...document.querySelectorAll(".range button")].find(button => button.textContent === "List").click());
   await eventually(() => assert.ok(document.querySelector("table.jobs tbody tr")));
-  assert.equal(localStorage.getItem("machinist-jobs-view"), "list");
+  assert.equal(localStorage.getItem("jidoka-jobs-view"), "list");
   assert.deepEqual([...document.querySelectorAll(".job-title")].map(cell => cell.textContent), ["Center the toasts", "An older job"]);
   assert.equal(document.querySelector('nav a[aria-current="page"]').textContent, "Jobs");
 

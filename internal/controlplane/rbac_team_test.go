@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, email, role string) (tickets.User, *http.Cookie) {
@@ -40,7 +40,7 @@ func (of *oauthFixture) doReq(method, path string, cookie *http.Cookie, bearer s
 		reader = bytes.NewReader(nil)
 	}
 	req := httptest.NewRequest(method, path, reader)
-	req.Host = "machinist.example.com"
+	req.Host = "jidoka.example.com"
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -104,8 +104,8 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"GET /api/v1/ledger", http.MethodGet, "/api/v1/ledger", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/usage", http.MethodGet, "/api/v1/usage", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/stats", http.MethodGet, "/api/v1/stats", nil, 401, 200, 200, 200, 403},
-		{"GET /machinist/jobs", http.MethodGet, "/machinist/jobs", nil, 401, 200, 200, 200, 403},
-		{"POST /machinist/run", http.MethodPost, "/machinist/run", map[string]any{"key": "k1", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "hi"}, 401, 403, 201, 200, 403},
+		{"GET /jidoka/jobs", http.MethodGet, "/jidoka/jobs", nil, 401, 200, 200, 200, 403},
+		{"POST /jidoka/run", http.MethodPost, "/jidoka/run", map[string]any{"key": "k1", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "hi"}, 401, 403, 201, 200, 403},
 		{"GET /api/v1/setup", http.MethodGet, "/api/v1/setup", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/settings/github", http.MethodGet, "/api/v1/settings/github", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/settings/linear", http.MethodGet, "/api/v1/settings/linear", nil, 401, 403, 403, 200, 403},
@@ -114,7 +114,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"GET /api/v1/team/invites", http.MethodGet, "/api/v1/team/invites", nil, 401, 403, 403, 200, 403},
 		{"DELETE /api/v1/runners/missing", http.MethodDelete, "/api/v1/runners/missing", nil, 401, 403, 403, 404, 403},
 		{"DELETE /api/v1/tickets/t_missing", http.MethodDelete, "/api/v1/tickets/t_missing", nil, 401, 403, 403, 404, 403},
-		{"DELETE /machinist/jobs/t_missing", http.MethodDelete, "/machinist/jobs/t_missing", nil, 401, 403, 403, 404, 403},
+		{"DELETE /jidoka/jobs/t_missing", http.MethodDelete, "/jidoka/jobs/t_missing", nil, 401, 403, 403, 404, 403},
 		{"POST /api/v1/runners/poll", http.MethodPost, "/api/v1/runners/poll", map[string]any{}, 401, 401, 401, 401, 204},
 	}
 
@@ -189,7 +189,7 @@ func TestTeamManagementLastAdminGuardOffboardingCascadeAndAudit(t *testing.T) {
 		InviteURL string         `json:"invite_url"`
 	}
 	_ = json.Unmarshal(createRec.Body.Bytes(), &created)
-	oldSecret := strings.TrimPrefix(created.InviteURL, "https://machinist.example.com/#/invite#")
+	oldSecret := strings.TrimPrefix(created.InviteURL, "https://jidoka.example.com/#/invite#")
 	if !strings.HasPrefix(oldSecret, tickets.InvitePrefix) {
 		t.Fatalf("unexpected invite_url = %q", created.InviteURL)
 	}
@@ -203,7 +203,7 @@ func TestTeamManagementLastAdminGuardOffboardingCascadeAndAudit(t *testing.T) {
 		InviteURL string `json:"invite_url"`
 	}
 	_ = json.Unmarshal(regenRec.Body.Bytes(), &regened)
-	newSecret := strings.TrimPrefix(regened.InviteURL, "https://machinist.example.com/#/invite#")
+	newSecret := strings.TrimPrefix(regened.InviteURL, "https://jidoka.example.com/#/invite#")
 	if newSecret == oldSecret {
 		t.Fatal("regenerate did not rotate secret")
 	}
@@ -230,11 +230,11 @@ func TestTeamManagementLastAdminGuardOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("duplicate invite for existing user = %d, want 409", rec.Code)
 	}
 
-	// Demote dev to viewer -> dev's existing cookie immediately loses POST /machinist/run.
+	// Demote dev to viewer -> dev's existing cookie immediately loses POST /jidoka/run.
 	if rec := of.doReq(http.MethodPatch, "/api/v1/team/members/"+dev.ID, bossCookie, "", map[string]any{"role": "viewer"}); rec.Code != http.StatusOK {
 		t.Fatalf("demote dev = %d: %s", rec.Code, rec.Body.String())
 	}
-	if rec := of.doReq(http.MethodPost, "/machinist/run", devCookie, "", map[string]any{"key": "k2", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "hi"}); rec.Code != http.StatusForbidden {
+	if rec := of.doReq(http.MethodPost, "/jidoka/run", devCookie, "", map[string]any{"key": "k2", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "hi"}); rec.Code != http.StatusForbidden {
 		t.Fatalf("demoted member still ran job = %d, want 403", rec.Code)
 	}
 

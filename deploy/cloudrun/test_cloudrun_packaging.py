@@ -11,7 +11,7 @@ class CloudRunPackagingTests(unittest.TestCase):
     def test_dockerignore_excludes_secrets_and_state_but_keeps_web_dist(self):
         content = (ROOT / ".dockerignore").read_text(encoding="utf-8")
         lines = {line.strip() for line in content.splitlines() if line.strip() and not line.strip().startswith("#")}
-        for required in (".git", ".env", ".env.*", ".machinist", "bin", "*.db", "internal/controlplane/web/node_modules"):
+        for required in (".git", ".env", ".env.*", ".jidoka", "bin", "*.db", "internal/controlplane/web/node_modules"):
             self.assertIn(required, lines, f".dockerignore missing {required}")
         self.assertNotIn("internal/controlplane/web/dist", lines)
 
@@ -27,22 +27,22 @@ class CloudRunPackagingTests(unittest.TestCase):
         self.assertIn("CGO_ENABLED=0", builder)
 
         # Runtime stage has no curl, kubectl, or git, runs as non-root UID 1000,
-        # keeps /srv/machinist owned by root:root (read-only to UID 1000),
+        # keeps /srv/jidoka owned by root:root (read-only to UID 1000),
         # and directs writable paths to /tmp.
         self.assertIn("ca-certificates", runtime)
         for forbidden in ("curl", "kubectl", "git ", "apt-get install -y --no-install-recommends ca-certificates git"):
             self.assertNotIn(forbidden, runtime)
-        self.assertIn("install -d -o root -g root -m 0755 /srv/machinist", runtime)
+        self.assertIn("install -d -o root -g root -m 0755 /srv/jidoka", runtime)
         self.assertIn("USER 1000:1000", runtime)
-        self.assertIn("HOME=/tmp/machinist-home", runtime)
+        self.assertIn("HOME=/tmp/jidoka-home", runtime)
         self.assertIn("GH_CONFIG_DIR=/tmp/gh", runtime)
-        self.assertIn('ENTRYPOINT ["machinist"]', runtime)
+        self.assertIn('ENTRYPOINT ["jidoka"]', runtime)
 
     def test_example_dockerfile_and_config_have_no_secrets(self):
         example_df = (CLOUDRUN_DIR / "Dockerfile.example").read_text(encoding="utf-8")
-        self.assertIn("FROM ghcr.io/owainlewis/machinist:", example_df)
-        self.assertIn("COPY --chmod=0644 config.yaml /srv/machinist/config.yaml", example_df)
-        self.assertIn("COPY --chmod=0755 factory/ /srv/machinist/factory/", example_df)
+        self.assertIn("FROM ghcr.io/leonberner/jidoka:", example_df)
+        self.assertIn("COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml", example_df)
+        self.assertIn("COPY --chmod=0755 factory/ /srv/jidoka/factory/", example_df)
 
         example_cfg = (CLOUDRUN_DIR / "config.example.yaml").read_text(encoding="utf-8")
         self.assertIn("trusted_proxy_hops: 1", example_cfg)

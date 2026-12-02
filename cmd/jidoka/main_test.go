@@ -37,9 +37,9 @@ func TestBinaryInitWritesConfiguration(t *testing.T) {
 
 func buildBinary(t *testing.T) string {
 	t.Helper()
-	binary := filepath.Join(t.TempDir(), "machinist")
+	binary := filepath.Join(t.TempDir(), "jidoka")
 	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build machinist: %v: %s", err, output)
+		t.Fatalf("build jidoka: %v: %s", err, output)
 	}
 	return binary
 }

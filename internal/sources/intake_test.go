@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
-	github := fakegh.Install(t, "machinist-bot")
+	github := fakegh.Install(t, "jidoka-bot")
 	store, err := tickets.Open(filepath.Join(t.TempDir(), "tickets.db"))
 	if err != nil {
 		t.Fatal(err)

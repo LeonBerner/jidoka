@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/owainlewis/machinist/internal/tickets"
 )
 
 // openTestStore opens a fresh SQLite store by default, or an isolated

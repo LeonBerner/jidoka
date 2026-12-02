@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestStepsFitInATokenSkipsTriggers(t *testing.T) {
@@ -176,8 +176,8 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
-	// Start parent job via POST /machinist/run.
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	// Start parent job via POST /jidoka/run.
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":    "trigger-http-parent",
 		"preset": "default",
 		"vars":   map[string]string{"repo": "owner/repo", "environment": "dev"},
@@ -253,8 +253,8 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatalf("child ticket = %+v", childTicketDetail.Ticket)
 	}
 
-	// 3. Check GET /machinist/jobs/{parent} and GET /machinist/jobs/{child}.
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs/"+parentJob.ID, f.token, nil)
+	// 3. Check GET /jidoka/jobs/{parent} and GET /jidoka/jobs/{child}.
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+parentJob.ID, f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET job parent status = %d: %s", resp.StatusCode, body)
 	}
@@ -263,10 +263,10 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(gotParentJob.Children) != 1 || gotParentJob.Children[0].ID != child.ID || gotParentJob.Children[0].Preset != "deploy" {
-		t.Fatalf("GET /machinist/jobs/{parent} children = %+v", gotParentJob.Children)
+		t.Fatalf("GET /jidoka/jobs/{parent} children = %+v", gotParentJob.Children)
 	}
 
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs/"+child.ID, f.token, nil)
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+child.ID, f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET job child status = %d: %s", resp.StatusCode, body)
 	}
@@ -275,7 +275,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	if gotChildJob.ParentID != parentJob.ID || gotChildJob.Source != tickets.OriginTrigger {
-		t.Fatalf("GET /machinist/jobs/{child} = %+v", gotChildJob)
+		t.Fatalf("GET /jidoka/jobs/{child} = %+v", gotChildJob)
 	}
 
 	// 4. Check MCP get_job on parent and child.
@@ -333,7 +333,7 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	}
 
 	// Start parent job and assign run to runner.
-	resp, body := rf.call(t, http.MethodPost, "/machinist/run", rf.token, map[string]any{
+	resp, body := rf.call(t, http.MethodPost, "/jidoka/run", rf.token, map[string]any{
 		"key":    "mid-run-http-trigger",
 		"preset": "default",
 		"vars":   map[string]string{"repo": "owner/alpha"},
@@ -415,7 +415,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
 	// Start parent job and hand over PR #7 to control-plane auto-merge via fakegh.
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":    "on-merge-e2e-auto",
 		"preset": "default",
 		"vars":   map[string]string{"repo": "owner/repo"},
@@ -524,7 +524,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// Start and complete parent job, triggering deploy child.
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":    "enriched-child-parent",
 		"preset": "default",
 		"vars":   map[string]string{"repo": "owner/repo"},
@@ -708,7 +708,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":    "child-denied-failed-parent",
 		"preset": "default",
 		"vars":   map[string]string{"repo": "owner/repo"},
@@ -954,17 +954,17 @@ steps:
 		t.Fatal(err)
 	}
 
-	// 5. POST /machinist/run rejects empty caller override on default (both explicit and omitted),
+	// 5. POST /jidoka/run rejects empty caller override on default (both explicit and omitted),
 	//    extended, and chained presets.
 	for _, presetName := range []string{"", "default", "extended", "chained"} {
-		resp, body := rf.call(t, http.MethodPost, "/machinist/run", rf.token, map[string]any{
+		resp, body := rf.call(t, http.MethodPost, "/jidoka/run", rf.token, map[string]any{
 			"key":    "empty-override-" + presetName,
 			"preset": presetName,
 			"vars":   map[string]string{"repo": "owner/alpha", "environment": ""},
 			"prompt": "Empty override should be rejected",
 		})
 		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "must not be empty") {
-			t.Fatalf("POST /machinist/run (%q, env=\"\") = (%d, %s), want 400 must not be empty", presetName, resp.StatusCode, body)
+			t.Fatalf("POST /jidoka/run (%q, env=\"\") = (%d, %s), want 400 must not be empty", presetName, resp.StatusCode, body)
 		}
 	}
 
@@ -1021,14 +1021,14 @@ steps:
 
 	// 8. Submitting default (without empty override) creates the parent job and delivers the child trigger.
 	runnerToken := rf.newToken(t, "runner-inherited", tickets.RoleRunner)
-	resp, body = rf.call(t, http.MethodPost, "/machinist/run", rf.token, map[string]any{
+	resp, body = rf.call(t, http.MethodPost, "/jidoka/run", rf.token, map[string]any{
 		"key":    "valid-default-inherited",
 		"preset": "default",
 		"vars":   map[string]string{"repo": "owner/alpha", "notes": ""},
 		"prompt": "Ship with inherited default",
 	})
 	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /machinist/run (default) = (%d, %s), want 201", resp.StatusCode, body)
+		t.Fatalf("POST /jidoka/run (default) = (%d, %s), want 201", resp.StatusCode, body)
 	}
 	var parent job
 	if err := json.Unmarshal(body, &parent); err != nil {

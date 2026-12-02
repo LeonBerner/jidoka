@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/githubauth"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/githubauth"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 const (
@@ -110,8 +110,8 @@ func writeFiles(control string, files map[string]string) error {
 }
 
 // withScriptsOnPath puts the factory's scripts first on PATH, and the running
-// machinist's own directory last, so a step can call machinist agent-log even
-// when machinist is not installed on PATH. When a key is listed twice, a
+// jidoka's own directory last, so a step can call jidoka agent-log even
+// when jidoka is not installed on PATH. When a key is listed twice, a
 // process sees the last value.
 func withScriptsOnPath(environment []string, control string) []string {
 	path := defaultPath
@@ -139,25 +139,25 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME="+request.GitName, "GIT_COMMITTER_NAME="+request.GitName,
 		"GIT_AUTHOR_EMAIL="+request.GitEmail, "GIT_COMMITTER_EMAIL="+request.GitEmail,
-		"MACHINIST_JOB_ID="+request.TicketID,
-		"MACHINIST_PRESET="+request.Preset,
-		"MACHINIST_BRANCH="+request.Branch,
-		"MACHINIST_BASE_BRANCH="+request.BaseBranch,
-		"MACHINIST_BASE_REF="+protocol.BaseRef(request.BaseBranch),
-		"MACHINIST_DIR="+control,
+		"JIDOKA_JOB_ID="+request.TicketID,
+		"JIDOKA_PRESET="+request.Preset,
+		"JIDOKA_BRANCH="+request.Branch,
+		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
+		"JIDOKA_BASE_REF="+protocol.BaseRef(request.BaseBranch),
+		"JIDOKA_DIR="+control,
 	)
 	if request.ParentTicketID != "" {
-		environment = append(environment, "MACHINIST_PARENT_JOB_ID="+request.ParentTicketID)
+		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentTicketID)
 	}
 	if request.MergeSHA != "" {
-		environment = append(environment, "MACHINIST_MERGE_SHA="+request.MergeSHA)
+		environment = append(environment, "JIDOKA_MERGE_SHA="+request.MergeSHA)
 	}
 	environment = withScriptsOnPath(environment, control)
 	for _, name := range slices.Sorted(maps.Keys(request.Vars)) {
 		if !varName.MatchString(name) {
 			return nil, fmt.Errorf("invalid var name %q", name)
 		}
-		environment = append(environment, "MACHINIST_"+strings.ToUpper(name)+"="+request.Vars[name])
+		environment = append(environment, "JIDOKA_"+strings.ToUpper(name)+"="+request.Vars[name])
 	}
 	for _, name := range slices.Sorted(maps.Keys(request.Inputs)) {
 		if !varName.MatchString(name) || name == "repo" {
@@ -167,7 +167,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		if strings.ContainsRune(value, '\x00') {
 			return nil, fmt.Errorf("invalid input value for %q: contains NUL byte", name)
 		}
-		environment = append(environment, "MACHINIST_INPUT_"+strings.ToUpper(name)+"="+value)
+		environment = append(environment, "JIDOKA_INPUT_"+strings.ToUpper(name)+"="+value)
 	}
 	if request.Repository != "" {
 		github, err := githubauth.GitHubEnvironment(options.GitHubToken, request.Repository)
@@ -420,7 +420,7 @@ func savedPatch(control string) []byte {
 	return body
 }
 
-// stepUsage reads what the step's agent reported, which machinist agent
+// stepUsage reads what the step's agent reported, which jidoka agent
 // leaves in the control directory: its tokens and cost, and the agent,
 // harness and model that ran. It removes the file so the next step starts
 // without it. A missing or unreadable file reports none.
@@ -457,7 +457,7 @@ func finalReport(directory string) (*protocol.Report, error) {
 	return &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: summary}, nil
 }
 
-// readControlFile reads a file a step left for Machinist. A missing file is empty.
+// readControlFile reads a file a step left for Jidoka. A missing file is empty.
 func readControlFile(directory, name string) (string, error) {
 	path := filepath.Join(directory, name)
 	info, err := os.Lstat(path)
@@ -507,21 +507,21 @@ func freshToken(ctx context.Context, request RunRequest, environment []string) [
 }
 
 // stepOverrideEnvironment builds a step's environment from the workspace base,
-// replacing any inherited MACHINIST_HARNESS or MACHINIST_MODEL with the step's
+// replacing any inherited JIDOKA_HARNESS or JIDOKA_MODEL with the step's
 // own overrides (or omitting them when unset).
 func stepOverrideEnvironment(base []string, step Step) []string {
 	env := make([]string, 0, len(base)+2)
 	for _, entry := range base {
-		if strings.HasPrefix(entry, "MACHINIST_HARNESS=") || strings.HasPrefix(entry, "MACHINIST_MODEL=") {
+		if strings.HasPrefix(entry, "JIDOKA_HARNESS=") || strings.HasPrefix(entry, "JIDOKA_MODEL=") {
 			continue
 		}
 		env = append(env, entry)
 	}
 	if step.Harness != "" {
-		env = append(env, "MACHINIST_HARNESS="+step.Harness)
+		env = append(env, "JIDOKA_HARNESS="+step.Harness)
 	}
 	if step.Model != "" {
-		env = append(env, "MACHINIST_MODEL="+step.Model)
+		env = append(env, "JIDOKA_MODEL="+step.Model)
 	}
 	return env
 }

@@ -42,7 +42,7 @@ async function setControlValue(element, value) {
 
 test("Jobs page shows only Board and List (Automations tab is removed)", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("http://localhost/#/jobs");
-  dom.window.localStorage.setItem("machinist-jobs-view", "automations");
+  dom.window.localStorage.setItem("jidoka-jobs-view", "automations");
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));

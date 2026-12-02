@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/spf13/cobra"
 )
 
@@ -20,11 +20,11 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 		Short: "Upgrade shipped factory files without overwriting your edits",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			machinistConfig, err := config.LoadConfig(options.configPath)
+			jidokaConfig, err := config.LoadConfig(options.configPath)
 			if err != nil {
 				return err
 			}
-			return upgradeFactory(machinistConfig.Server.Factory, force, options.stdout)
+			return upgradeFactory(jidokaConfig.Server.Factory, force, options.stdout)
 		},
 	}
 	upgrade.Flags().BoolVar(&force, "force", false, "overwrite edited files with the shipped versions")
@@ -60,14 +60,14 @@ func upgradeFactory(directory string, force bool, output io.Writer) error {
 		}
 	}
 	if changed > 0 {
-		fmt.Fprintln(output, "Run machinist reload to load the updated factory.")
+		fmt.Fprintln(output, "Run jidoka reload to load the updated factory.")
 	}
 	if skipped > 0 {
 		noun := "edited files were"
 		if skipped == 1 {
 			noun = "edited file was"
 		}
-		fmt.Fprintf(output, "%d %s kept; review the diff above or run machinist factory upgrade --force to overwrite.\n", skipped, noun)
+		fmt.Fprintf(output, "%d %s kept; review the diff above or run jidoka factory upgrade --force to overwrite.\n", skipped, noun)
 	}
 	return nil
 }

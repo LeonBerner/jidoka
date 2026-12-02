@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type syncBuffer struct {
@@ -212,7 +212,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	<-leaderDone
 
 	gotLog := leaderLog.String()
-	wantLog := "machinist: pruned expired run blobs (events=1 patches=1 progress=1 checkpoints=1)"
+	wantLog := "jidoka: pruned expired run blobs (events=1 patches=1 progress=1 checkpoints=1)"
 	if !strings.Contains(gotLog, wantLog) {
 		t.Fatalf("leader log = %q, want substring %q", gotLog, wantLog)
 	}
@@ -244,12 +244,12 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 }
 
 func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
-	fakegh.Install(t, "machinist-bot")
+	fakegh.Install(t, "jidoka-bot")
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
 	writeFile(t, filepath.Join(factoryDir, "presets", "default.yaml"), "description: Default test preset.\nsteps:\n  - name: work\n    run: \"true\"\n")
 	cfgPath := filepath.Join(dir, "config.yaml")
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .machinist/tickets.db\n  factory: factory\n  default_preset: default\ngithub:\n  handle: machinist-bot\n  repositories:\n    - owner/repo\n")
+	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n  default_preset: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
 
 	loadedCfg, err := config.LoadConfig(cfgPath)
 	if err != nil {
@@ -265,7 +265,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .machinist/tickets.db\n  factory: factory\n  default_preset: default\n  retention_days: 14\n  checkpoint_retention_days: 3\ngithub:\n  handle: machinist-bot\n  repositories:\n    - owner/repo\n")
+	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n  default_preset: default\n  retention_days: 14\n  checkpoint_retention_days: 3\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
 
 	res, err := srv.Reload(t.Context())
 	if err != nil {

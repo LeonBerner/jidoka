@@ -1,7 +1,7 @@
-# A local runner. Start it with: machinist runner start
+# A local runner. Start it with: jidoka runner start
 control_plane: http://127.0.0.1:7331
-token_file: .machinist/runner.token
-data_directory: .machinist/runner
+token_file: .jidoka/runner.token
+data_directory: .jidoka/runner
 slots: 2
 
 # Without a GitHub App on the control plane, the runner needs GH_TOKEN, for a
@@ -18,7 +18,7 @@ env: [ANTHROPIC_API_KEY]
 # Add this block to run each job in a hardened, ephemeral Docker container.
 # Set runtime: runsc to run containers under gVisor on Linux.
 # docker:
-#   image: ghcr.io/owainlewis/machinist-runner:latest
+#   image: ghcr.io/leonberner/jidoka-runner:latest
 #   runtime: ""
 #   network: ""
 #   proxy_url: ""
@@ -31,8 +31,8 @@ env: [ANTHROPIC_API_KEY]
 # Secret reaches the steps.
 # kubernetes:
 #   context: my-cluster
-#   namespace: machinist
-#   image: ghcr.io/owainlewis/machinist-runner:latest
+#   namespace: jidoka
+#   image: ghcr.io/leonberner/jidoka-runner:latest
 #   proxy_url: http://egress-proxy:3128
-#   secret: machinist-agent
+#   secret: jidoka-agent
 #   allowed_hosts: []

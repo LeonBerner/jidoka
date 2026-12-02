@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/spf13/cobra"
 )
 
@@ -19,15 +19,15 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "agent <name>",
 		Short: "Run one of the factory's agents inside a step",
-		Long: "Run the agent in $MACHINIST_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
-			"then prompts/rules.md if there is one, then the agent file's prompt. MACHINIST_HARNESS and MACHINIST_MODEL, when set, " +
+		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
+			"then prompts/rules.md if there is one, then the agent file's prompt. JIDOKA_HARNESS and JIDOKA_MODEL, when set, " +
 			"override the harness and model from the agent file. Progress prints as readable lines, " +
 			"and the tokens and cost the agent reports are recorded. It exits with the agent's exit code.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			control := os.Getenv("MACHINIST_DIR")
+			control := os.Getenv("JIDOKA_DIR")
 			if control == "" {
-				return errors.New("machinist agent runs inside a step, where MACHINIST_DIR is set")
+				return errors.New("jidoka agent runs inside a step, where JIDOKA_DIR is set")
 			}
 			system, task, agent, err := agentTurn(control, args[0])
 			if err != nil {
@@ -58,14 +58,14 @@ func agentTurn(control, name string) (system, task string, agent harness.Agent, 
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md: %w", name, err)
 	}
-	agent, err = agent.Override(strings.TrimSpace(os.Getenv("MACHINIST_HARNESS")), strings.TrimSpace(os.Getenv("MACHINIST_MODEL")))
+	agent, err = agent.Override(strings.TrimSpace(os.Getenv("JIDOKA_HARNESS")), strings.TrimSpace(os.Getenv("JIDOKA_MODEL")))
 	if err != nil {
-		return "", "", harness.Agent{}, fmt.Errorf("MACHINIST_HARNESS: %w", err)
+		return "", "", harness.Agent{}, fmt.Errorf("JIDOKA_HARNESS: %w", err)
 	}
 	header := fmt.Sprintf("You are working in a clone of %s on branch %s.",
-		os.Getenv("MACHINIST_REPO"), os.Getenv("MACHINIST_BRANCH"))
-	if baseBranch := os.Getenv("MACHINIST_BASE_BRANCH"); baseBranch != "" {
-		baseRef := os.Getenv("MACHINIST_BASE_REF")
+		os.Getenv("JIDOKA_REPO"), os.Getenv("JIDOKA_BRANCH"))
+	if baseBranch := os.Getenv("JIDOKA_BASE_BRANCH"); baseBranch != "" {
+		baseRef := os.Getenv("JIDOKA_BASE_REF")
 		if baseRef == "" {
 			baseRef = protocol.BaseRef(baseBranch)
 		}

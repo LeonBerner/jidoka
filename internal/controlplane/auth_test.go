@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestEveryRouteRequiresAValidToken(t *testing.T) {
@@ -26,10 +26,10 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodGet, "/api/v1/tickets/t_x"},
 		{http.MethodPost, "/api/v1/tickets/t_x/cancel"},
 		{http.MethodGet, "/api/v1/ledger"},
-		{http.MethodPost, "/machinist/run"},
-		{http.MethodGet, "/machinist/jobs"},
-		{http.MethodGet, "/machinist/jobs/t_x"},
-		{http.MethodPost, "/machinist/jobs/t_x/cancel"},
+		{http.MethodPost, "/jidoka/run"},
+		{http.MethodGet, "/jidoka/jobs"},
+		{http.MethodGet, "/jidoka/jobs/t_x"},
+		{http.MethodPost, "/jidoka/jobs/t_x/cancel"},
 		{http.MethodDelete, "/api/v1/session"},
 		{http.MethodGet, "/api/v1/repositories"},
 		{http.MethodGet, "/api/v1/automations"},

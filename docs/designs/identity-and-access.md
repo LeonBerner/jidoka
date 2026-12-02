@@ -1,6 +1,5 @@
 # Spec 1: Identity and Access Control (Focused v1)
 
-*   **Author:** Owain Lewis
 *   **Status:** Proposed
 *   **Date:** 2026-11-26
 *   **Issues:** ENG-216, ENG-178
@@ -10,23 +9,23 @@
 
 ## Overview
 
-Machinist is built for engineering teams, not just solo laptops. Before adding PostgreSQL
-(Spec 2) or deploying the control plane publicly on Google Cloud Run (Spec 3), Machinist
+Jidoka is built for engineering teams, not just solo laptops. Before adding PostgreSQL
+(Spec 2) or deploying the control plane publicly on Google Cloud Run (Spec 3), Jidoka
 needs a rock-solid **identity, invite, and role-based access control (RBAC)** layer.
 
-To keep v1 simple, auditable, and fast to ship (preserving Machinist's minimal dependency
+To keep v1 simple, auditable, and fast to ship (preserving Jidoka's minimal dependency
 footprint — `go.mod` currently has 3 direct dependencies), this specification focuses on:
 
-1. **Single-tenant per deployment:** One Machinist instance serves one team / trust domain
+1. **Single-tenant per deployment:** One Jidoka instance serves one team / trust domain
    (matching [SECURITY.md](../../SECURITY.md)). No speculative `workspaces` or `workspace_id`
    columns in v1.
-2. **GitHub OAuth for human login (stdlib `net/http`):** Every Machinist team already uses
+2. **GitHub OAuth for human login (stdlib `net/http`):** Every Jidoka team already uses
    GitHub for repositories and pull requests. No local password database to build or defend.
    Generic OIDC (Google Workspace / Okta / Entra ID) is deferred cleanly to **Spec 1b**.
 3. **Database-managed invites & Settings → Team:** Bootstrap one initial `admin` via config
    or CLI, then invite teammates, change roles, and offboard users directly in **Settings →
    Team** — with zero container rebuilds or `config.yaml` edits on Cloud Run.
-4. **Three-role RBAC (`admin`, `member`, `viewer`):** Mapped 1-to-1 onto Machinist's existing
+4. **Three-role RBAC (`admin`, `member`, `viewer`):** Mapped 1-to-1 onto Jidoka's existing
    `AllowsScope` (`ScopeAll`, `ScopeRun`, `ScopeRead`) permission checks.
 5. **Three isolated auth planes:** Browser sessions (humans), bearer-only runner tokens
    (machines), and existing scoped operator/service-account bearer tokens (MCP, CI, `curl`).
@@ -41,8 +40,8 @@ footprint — `go.mod` currently has 3 direct dependencies), this specification 
 
 ### Goals
 
-*   **Zero-friction quickstart preserved.** When `auth.github` is not configured, Machinist
-    runs identically to today (`machinist init && machinist start && machinist token create`)
+*   **Zero-friction quickstart preserved.** When `auth.github` is not configured, Jidoka
+    runs identically to today (`jidoka init && jidoka start && jidoka token create`)
     on loopback/private installs.
 *   **Safe on the public internet.** Public deployments fail closed at startup if GitHub
     OAuth is unconfigured, reject uninvited GitHub accounts, isolate runner/MCP/browser auth
@@ -75,8 +74,8 @@ paths:
 
 ```mermaid
 flowchart LR
-    Human[Human in browser] -->|GitHub OAuth -> __Host- session cookie + CrossOriginProtection| UI["Web UI, /api/v1/*, /machinist/*"]
-    Bot[MCP / CI / curl] -->|Authorization: Bearer scoped operator token| API["/mcp, /machinist/*, /api/v1/*"]
+    Human[Human in browser] -->|GitHub OAuth -> __Host- session cookie + CrossOriginProtection| UI["Web UI, /api/v1/*, /jidoka/*"]
+    Bot[MCP / CI / curl] -->|Authorization: Bearer scoped operator token| API["/mcp, /jidoka/*, /api/v1/*"]
     Runner[Runner daemon] -->|Authorization: Bearer runner token ONLY| RunAPI["/api/v1/runners/poll & /api/v1/runs/{id}/*"]
     UI --> AuthZ["Identity + RBAC (admin / member / viewer)"]
     API --> AuthZ
@@ -85,9 +84,9 @@ flowchart LR
 
 | Plane | Credential | Accepted on | Rejected on |
 | --- | --- | --- | --- |
-| **1. Human UI** | Opaque random session token in `__Host-machinist_session` (HTTPS) or `machinist_session` (HTTP) cookie | Browser UI, `/api/v1/*`, `/machinist/*` | `/api/v1/runners/poll`, `/api/v1/runs/{id}/{heartbeat,events,complete,github-token}`, `/mcp` |
+| **1. Human UI** | Opaque random session token in `__Host-jidoka_session` (HTTPS) or `jidoka_session` (HTTP) cookie | Browser UI, `/api/v1/*`, `/jidoka/*` | `/api/v1/runners/poll`, `/api/v1/runs/{id}/{heartbeat,events,complete,github-token}`, `/mcp` |
 | **2. Runners** | `Authorization: Bearer <runner-token>` (`role = 'runner'`, **cookies ignored**) | `POST /api/v1/runners/poll`, `POST /api/v1/runs/{id}/{heartbeat,events,complete,github-token}` | All UI, Settings, Run API, and MCP routes |
-| **3. Bots / CLI / MCP** | `Authorization: Bearer <operator-token>` (`role = 'operator'`, scope `""` / `"run"` / `"read"`, **cookies ignored on `/mcp`**) | `/mcp`, `/machinist/*`, `/api/v1/*` within token scope | Runner protocol routes; browser sign-in (`POST /api/v1/session`) when `disable_token_signin` is true; human-session-only `/api/v1/me/*` routes |
+| **3. Bots / CLI / MCP** | `Authorization: Bearer <operator-token>` (`role = 'operator'`, scope `""` / `"run"` / `"read"`, **cookies ignored on `/mcp`**) | `/mcp`, `/jidoka/*`, `/api/v1/*` within token scope | Runner protocol routes; browser sign-in (`POST /api/v1/session`) when `disable_token_signin` is true; human-session-only `/api/v1/me/*` routes |
 
 **Legacy `RoleAll` (`role == ""`) tokens:** Existing `internal/tickets/store.go:1706` allows
 pre-role tokens (`role == ""`) on both operator and runner routes. In v1:
@@ -178,14 +177,14 @@ CREATE INDEX IF NOT EXISTS idx_invites_email ON invites(email) WHERE accepted_at
     first, ensuring deterministic matching when a user signs in directly.
 *   **Zero SMTP needed & zero secret leakage in logs:**
     1. Admin enters a teammate's GitHub handle or email + role in **Settings → Team** (or via
-       `machinist invite create`).
-    2. Machinist returns the one-time invite URL **once** at creation using a **URL fragment**:
-       `https://machinist.example.com/#/invite#<secret>`. Because browsers never transmit URL
+       `jidoka invite create`).
+    2. Jidoka returns the one-time invite URL **once** at creation using a **URL fragment**:
+       `https://jidoka.example.com/#/invite#<secret>`. Because browsers never transmit URL
        fragments to servers, the invite secret **never** appears in Cloud Run access logs or
        HTTP proxy logs.
     3. The teammate can either open that link (the SPA reads `#<secret>`, `POST`s it to
        `POST /api/v1/invites/prepare`, and initiates GitHub OAuth) **or** simply visit
-       Machinist and click **Continue with GitHub** (which matches their pending targeted
+       Jidoka and click **Continue with GitHub** (which matches their pending targeted
        invite automatically).
     4. Because only `token_hash` is stored, the **Pending invites** table shows **Regenerate
        link** (rotates `token_hash`, resets 7-day expiry, displays the new link once) and
@@ -256,7 +255,7 @@ CREATE TABLE IF NOT EXISTS oauth_transactions (
 
 ## 2. Role-Based Access Control (RBAC) Matrix
 
-Roles map directly onto Machinist's existing `tickets.AllowsScope`:
+Roles map directly onto Jidoka's existing `tickets.AllowsScope`:
 *   `viewer` → `ScopeRead`
 *   `member` → `ScopeRun` (includes `ScopeRead`)
 *   `admin` → `ScopeAll` (`""`, includes `ScopeRun` and `ScopeRead`)
@@ -273,9 +272,9 @@ struct (`Kind: "user" | "token"`, `UserID`, `Name`, `Role: "admin" | "member" | 
 | `GET /api/v1/me/sessions`, `DELETE /api/v1/me/sessions/{id}` *(browser session only)* | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `401`/`403` |
 | `GET /api/v1/tickets`, `GET /api/v1/tickets/{id}`, `GET /api/v1/runs/{id}/{events,patch}` | `401` | `200` | `200` | `200` | `403` |
 | `GET /api/v1/{ledger,usage,stats,runners,repositories,presets,agents,automations}` | `401` | `200` | `200` | `200` | `403` |
-| `GET /machinist/jobs`, `GET /machinist/jobs/{id}` | `401` | `200` | `200` | `200` | `403` |
+| `GET /jidoka/jobs`, `GET /jidoka/jobs/{id}` | `401` | `200` | `200` | `200` | `403` |
 | `POST /api/v1/tickets`, `POST /api/v1/tickets/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
-| `POST /machinist/run`, `POST /machinist/jobs/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
+| `POST /jidoka/run`, `POST /jidoka/jobs/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
 | `POST /api/v1/automations/{name}/run` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
 | `POST /mcp` *(Bearer only — cookies ignored → `401`)* | `401` | Read tools ok; write tools return HTTP `200` + JSON-RPC `isError: true` | Read & run tools ok | Read & run tools ok | `403` |
 | `GET /api/v1/setup`, `GET /api/v1/settings/{github,linear}` | `401` | `403` | `403` | `200` | `403` |
@@ -292,7 +291,7 @@ Notes:
     `requireToken` (`admin`) to any authenticated human role (`viewer`+).
 *   Workspace operator tokens (`role = 'operator'`) keep mapping directly: `ScopeRead` →
     `viewer`, `ScopeRun` → `member`, `ScopeAll` (`""`, displayed as `"full"`) → `admin` (so
-    `machinist reload`, which mints a temporary operator token in `internal/cli/reload.go:200`,
+    `jidoka reload`, which mints a temporary operator token in `internal/cli/reload.go:200`,
     keeps working seamlessly).
 *   Role changes take effect **immediately** on active browser sessions because the session
     lookup joins `users.role` and `users.disabled_at` on every request.
@@ -301,7 +300,7 @@ Notes:
 
 ## 3. Concrete HTTP API Contracts
 
-All JSON error responses follow Machinist's existing `{"error": "..."}` envelope.
+All JSON error responses follow Jidoka's existing `{"error": "..."}` envelope.
 
 ### `GET /api/v1/auth/status` *(unauthenticated)*
 ```json
@@ -322,9 +321,9 @@ When `authenticated: false`, leaks no user handles, repo names, or setup details
   "version": "v0.6.0",
   "user": {
     "id": "usr_...",
-    "github_login": "owainlewis",
-    "name": "Owain Lewis",
-    "email": "owain@example.com",
+    "github_login": "octocat",
+    "name": "Octo Cat",
+    "email": "octo@example.com",
     "avatar_url": "https://avatars.githubusercontent.com/u/..."
   }
 }
@@ -335,7 +334,7 @@ When `authenticated: false`, leaks no user handles, repo names, or setup details
   "auth_method": "token",
   "role": "admin",
   "version": "v0.6.0",
-  "token_name": "owain"
+  "token_name": "octo"
 }
 ```
 
@@ -346,7 +345,7 @@ When `authenticated: false`, leaks no user handles, repo names, or setup details
 ### `POST /api/v1/invites/prepare` *(unauthenticated, rate-limited, same-origin)*
 *   Request: `{"token": "<raw invite secret from URL fragment>"}`
 *   Validates `SHA-256(token)` against `invites` (`accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now`).
-*   Returns `200`: `{"valid": true, "role": "member", "target_hint": "github:alice", "start_url": "/auth/github/start?invite_tx=..."}` (or stores `invite_id` in a fresh `oauth_transactions` row + sets `__Host-machinist_oauth` cookie and returns `{"valid": true, "role": "member", "start_url": "/auth/github/start"}`).
+*   Returns `200`: `{"valid": true, "role": "member", "target_hint": "github:alice", "start_url": "/auth/github/start?invite_tx=..."}` (or stores `invite_id` in a fresh `oauth_transactions` row + sets `__Host-jidoka_oauth` cookie and returns `{"valid": true, "role": "member", "start_url": "/auth/github/start"}`).
 *   Invalid / expired / revoked invite returns `404 {"error": "This invite link is invalid or has expired."}` (never distinguishing unknown vs. revoked vs. accepted).
 
 ### `GET /api/v1/team/members` & `PATCH /api/v1/team/members/{id}` *(admin)*
@@ -375,7 +374,7 @@ When `authenticated: false`, leaks no user handles, repo names, or setup details
     *   Otherwise revokes any existing pending invite for the same target, creates the new
         invite, and returns `201`:
         ```json
-        {"invite": {"id": "inv_...", "role": "member", "github_login": "alice", "expires_at": "..."}, "invite_url": "https://machinist.example.com/#/invite#<secret>"}
+        {"invite": {"id": "inv_...", "role": "member", "github_login": "alice", "expires_at": "..."}, "invite_url": "https://jidoka.example.com/#/invite#<secret>"}
         ```
         (`invite_url` is shown once; when `server.public_url` is unset, returns relative path `/#/invite#<secret>`.)
 *   `POST /api/v1/team/invites/{id}/regenerate` rotates `token_hash` and extends `expires_at` by 7 days, returning `200` with the new one-time `invite_url`.
@@ -393,7 +392,7 @@ Following `internal/config/config.go`'s existing `Linear` convention (`LINEAR_CL
 
 ```yaml
 server:
-  public_url: https://machinist.example.com
+  public_url: https://jidoka.example.com
   trusted_proxy_hops: 1              # 0 (default) = r.RemoteAddr; 1 = Cloud Run; 2 = Cloud LB + Cloud Run
 
 auth:
@@ -401,9 +400,9 @@ auth:
   disable_token_signin: true
   # Required explicit opt-in ONLY if running token-only auth on a non-loopback public_url.
   allow_token_only_public: false
-  # Optional one-time initial admin (also MACHINIST_BOOTSTRAP_ADMIN; env overrides YAML).
+  # Optional one-time initial admin (also JIDOKA_BOOTSTRAP_ADMIN; env overrides YAML).
   # Format: "github:<login>" (case-insensitive). Inert forever once auth_state.bootstrapped_at is set.
-  bootstrap_admin: github:owainlewis
+  bootstrap_admin: github:octocat
 
   github:
     enabled: true                    # reads GITHUB_OAUTH_CLIENT_ID & GITHUB_OAUTH_CLIENT_SECRET from env
@@ -414,7 +413,7 @@ auth:
 *   **Env check placement:** Matching `Linear.CheckCredentials()` (`internal/config/config.go:330`),
     verifying `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` happens in
     `controlplane.New` — **never** in `config.LoadConfig` — so local CLI commands
-    (`machinist token create`, `machinist invite create`) work without OAuth secrets exported.
+    (`jidoka token create`, `jidoka invite create`) work without OAuth secrets exported.
 *   **Fail-closed public check:** Reuse `internal/controlplane/host.go`'s `isLoopbackHost`.
     If `server.public_url` has a non-loopback host and `auth.github.enabled` is false,
     `controlplane.New` refuses to start unless `auth.allow_token_only_public: true`.
@@ -423,7 +422,7 @@ auth:
     from a spoofable `Host` header.
 *   **Restart-only in `reload.go`:** Add `server.public_url`, `server.trusted_proxy_hops`,
     and `auth.*` to `restartSettingsDiff` (`internal/controlplane/reload.go:82–88`) so
-    `machinist reload` can never weaken public auth or flip cookie names mid-flight.
+    `jidoka reload` can never weaken public auth or flip cookie names mid-flight.
 
 ### GitHub OAuth Flow (Stdlib `net/http` + PKCE)
 
@@ -432,8 +431,8 @@ auth:
 2. Server validates `return_to` (must start with `/` and NOT `//`, and contain no `\`),
    generates 32-byte random `state`, PKCE `code_verifier` (`S256`), and opaque cookie token
    `moauth_<64 hex>`, inserts an `oauth_transactions` row (preserving any `invite_id` from
-   `POST /api/v1/invites/prepare`), sets `__Host-machinist_oauth` (HTTPS) or
-   `machinist_oauth` (HTTP) (`HttpOnly; SameSite=Lax; MaxAge=600`), and redirects to
+   `POST /api/v1/invites/prepare`), sets `__Host-jidoka_oauth` (HTTPS) or
+   `jidoka_oauth` (HTTP) (`HttpOnly; SameSite=Lax; MaxAge=600`), and redirects to
    `https://github.com/login/oauth/authorize` with minimal scope `read:user user:email`
    (**never** `repo`).
 3. On `GET /auth/github/callback`:
@@ -477,14 +476,14 @@ auth:
 1. **Proxy-aware `Secure` & `__Host-` session cookies:**
    *   Compute `isHTTPS = strings.HasPrefix(cfg.Server.PublicURL, "https://") ||
        cfg.Server.TLSCert != "" || (r != nil && r.TLS != nil)`.
-   *   When `isHTTPS`: cookie name `__Host-machinist_session`, `Secure: true`, `HttpOnly: true`,
-       `Path: "/"`, `Domain: ""`, `SameSite: Lax`. Plain-HTTP local dev uses `machinist_session`.
+   *   When `isHTTPS`: cookie name `__Host-jidoka_session`, `Secure: true`, `HttpOnly: true`,
+       `Path: "/"`, `Domain: ""`, `SameSite: Lax`. Plain-HTTP local dev uses `jidoka_session`.
    *   When `server.public_url` is set, redirect/reject mismatched `Host` headers on browser
        routes (exempting `GET /healthz`) so Cloud Run's `*.run.app` alias cannot break
        `__Host-` OAuth cookies. Also allow `server.public_url`'s host inside `loopbackHostOnly`
        (`internal/controlplane/server.go:443`) so local Caddy/nginx reverse proxies work.
 2. **CSRF protection using Go stdlib `net/http.CrossOriginProtection`:**
-   *   Machinist targets Go 1.26.6 (`go.mod:3`), which includes `net/http.NewCrossOriginProtection()`.
+   *   Jidoka targets Go 1.26.6 (`go.mod:3`), which includes `net/http.NewCrossOriginProtection()`.
    *   Enforce it on all cookie-authenticated non-safe requests (`POST`/`PUT`/`PATCH`/`DELETE`),
        on `POST /api/v1/session` (prevents Login CSRF), and on `POST /api/v1/invites/prepare`.
    *   Bypass only requests authenticated strictly via `Authorization: Bearer` (with no cookie
@@ -548,10 +547,10 @@ auth:
     *   **Pending invites table:** Target, role, expiry, **Regenerate link**, and **Revoke**.
 
 ### CLI Additions
-*   `machinist invite create --role <admin|member|viewer> (--github <login> | --email <addr>)`
+*   `jidoka invite create --role <admin|member|viewer> (--github <login> | --email <addr>)`
     (prints one-time `/#/invite#<secret>` URL using `server.public_url` if set, else relative path)
-*   `machinist invite list` / `machinist invite revoke <id>`
-*   `machinist user list` / `machinist user set-role <id-or-github-login> <role>` / `machinist user disable <id-or-github-login>` / `machinist user enable <id-or-github-login>`
+*   `jidoka invite list` / `jidoka invite revoke <id>`
+*   `jidoka user list` / `jidoka user set-role <id-or-github-login> <role>` / `jidoka user disable <id-or-github-login>` / `jidoka user enable <id-or-github-login>`
 
 ---
 
@@ -560,14 +559,14 @@ auth:
 | Slice | Scope | Done when |
 | --- | --- | --- |
 | **Slice 1: Schema & Public Hardening** | Add `auth_state`, `users`, `invites`, `sessions`, `oauth_transactions` tables; enable SQLite `PRAGMA foreign_keys = ON`; migrate quickstart `POST /api/v1/session` to `sessions` (`auth_method='token'`) with token-revocation cascade & decoupled `settings_http.go`; fix proxy-aware `__Host-` cookies; add `net/http.CrossOriginProtection`, bearer-only `requireRunner`, `RoleAll` public rejection, extended `securityHeaders`, `server.trusted_proxy_hops` + bounded rate limiter, and `reload.go` restart-only rules. | Existing quickstart flow & tests pass; new tests prove `__Host-` cookie behind proxy, CSRF `403`, bearer-only runners (`401` on cookie), `RoleAll` rejection, token revocation cascading to browser sessions, and rate limits. |
-| **Slice 2: GitHub OAuth, Bootstrap & Invites** | Implement `auth.github`, `auth.bootstrap_admin`, fail-closed non-loopback startup check, `/auth/github/{start,callback}` (stdlib `net/http` + PKCE + `oauth_transactions`), `POST /api/v1/invites/prepare`, `GET /api/v1/auth/status`, `GET /api/v1/me`, `GET/DELETE /api/v1/me/sessions`, CLI `machinist invite`, and Sign-in + `/#/invite#<secret>` UI. | First admin bootstraps once (`auth_state.bootstrapped_at`); invited user redeems targeted or fragment invite; disabled user is blocked; uninvited user gets `not_invited` + `slog` audit JSON; handle rename cannot hijack `github_id`. |
-| **Slice 3: 3-Role RBAC & Settings → Team** | Enforce `admin`/`member`/`viewer` across every route in `server.go` (using `Principal` + `AllowsScope`), build `/api/v1/team/{members,invites}` endpoints with `auth_state`-locked last-admin guard & offboarding cascade, build **Settings → Team** & **Settings → My Account** UI, role-gate frontend actions (`main.jsx`, `routes.js`, `runners.jsx`, `jobs-page.jsx`), add CLI `machinist user`, and wire `log/slog` JSON audit events. | Full RBAC matrix test suite passes across `viewer`, `member`, `admin`, `runner`, and scoped workspace tokens (including `/mcp` JSON-RPC `isError: true`); disabling a user kills all active sessions + pending invites; last admin cannot be demoted or disabled. |
+| **Slice 2: GitHub OAuth, Bootstrap & Invites** | Implement `auth.github`, `auth.bootstrap_admin`, fail-closed non-loopback startup check, `/auth/github/{start,callback}` (stdlib `net/http` + PKCE + `oauth_transactions`), `POST /api/v1/invites/prepare`, `GET /api/v1/auth/status`, `GET /api/v1/me`, `GET/DELETE /api/v1/me/sessions`, CLI `jidoka invite`, and Sign-in + `/#/invite#<secret>` UI. | First admin bootstraps once (`auth_state.bootstrapped_at`); invited user redeems targeted or fragment invite; disabled user is blocked; uninvited user gets `not_invited` + `slog` audit JSON; handle rename cannot hijack `github_id`. |
+| **Slice 3: 3-Role RBAC & Settings → Team** | Enforce `admin`/`member`/`viewer` across every route in `server.go` (using `Principal` + `AllowsScope`), build `/api/v1/team/{members,invites}` endpoints with `auth_state`-locked last-admin guard & offboarding cascade, build **Settings → Team** & **Settings → My Account** UI, role-gate frontend actions (`main.jsx`, `routes.js`, `runners.jsx`, `jobs-page.jsx`), add CLI `jidoka user`, and wire `log/slog` JSON audit events. | Full RBAC matrix test suite passes across `viewer`, `member`, `admin`, `runner`, and scoped workspace tokens (including `/mcp` JSON-RPC `isError: true`); disabling a user kills all active sessions + pending invites; last admin cannot be demoted or disabled. |
 
 ---
 
 ## Security Verification Checklist
 
-- [ ] Every `/api/v1/*`, `/machinist/*`, and `/mcp` route returns `401` when unauthenticated (except `GET /api/v1/auth/status`, `POST /api/v1/invites/prepare`, and `POST /api/v1/session` when enabled).
+- [ ] Every `/api/v1/*`, `/jidoka/*`, and `/mcp` route returns `401` when unauthenticated (except `GET /api/v1/auth/status`, `POST /api/v1/invites/prepare`, and `POST /api/v1/session` when enabled).
 - [ ] Every route in the RBAC matrix is tested against `viewer`, `member`, `admin`, `runner`, and scoped operator tokens (including `/mcp` JSON-RPC `isError: true` on insufficient scope).
 - [ ] Cookie-authenticated mutations, `POST /api/v1/session`, and `POST /api/v1/invites/prepare` reject cross-origin or `Origin: null` requests (`403`).
 - [ ] Runner routes ignore browser session cookies (`401`) and reject non-runner bearer tokens (`403`); `RoleAll` tokens are rejected when public auth is enabled.

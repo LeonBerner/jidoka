@@ -21,7 +21,7 @@ lasts an hour, and the rest of this section does not apply.
 
 Without one, steps get the runner's `GH_TOKEN`, so `gh` and `git` can clone, push and open
 pull requests.
-`machinist runner check` and `machinist runner start` print one warning if a classic token
+`jidoka runner check` and `jidoka runner start` print one warning if a classic token
 reports scopes beyond `repo` (private repositories), `public_repo` (public repositories)
 and `workflow` (changes to `.github/workflows/`). The warning names the extra scopes, such
 as `delete_repo` or `admin:public_key`: any step can use these permissions too.

@@ -36,7 +36,7 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 			_, _ = io.WriteString(stdout, strings.Join([]string{
 				".github/workflows/déploy.yml",
 				"ci.yml.disabled",
-				".machinist/merge-policy.md",
+				".jidoka/merge-policy.md",
 				"db/migrations/004_drop_users.sql",
 				"pkg/calc/calc_test.go",
 				"web/app.test.js",
@@ -75,7 +75,7 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 	}
 	want := []string{
 		"modifies workflow file .github/workflows/déploy.yml",
-		"modifies merge policy .machinist/merge-policy.md",
+		"modifies merge policy .jidoka/merge-policy.md",
 		"modifies migration db/migrations/004_drop_users.sql",
 		"skips tests in pkg/calc/calc_test.go (t.Skip)",
 		"skips tests in web/app.test.js (test.skip)",
@@ -146,7 +146,7 @@ func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 		}
 		return nil, "", nil
 	}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh}); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 5 {
@@ -174,7 +174,7 @@ func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 		}
 		return nil, "", nil
 	}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "machinist/t_1", AutoMerge: true, RequireGate: true, GH: gh}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh}); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 4 {

@@ -8,19 +8,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/engine"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func strPtr(s string) *string { return &s }
 
 func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "machinist.db"))
+	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,8 +70,8 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 		Store:      store,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
-		Handle:     "machinist-bot",
-		PublicURL:  "https://machinist.example.com",
+		Handle:     "jidoka-bot",
+		PublicURL:  "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
@@ -157,7 +157,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if child1.ParentTicketID != parent.ID {
 		t.Fatalf("child1.ParentTicketID = %q, want %q", child1.ParentTicketID, parent.ID)
 	}
-	if child1.SourceURL != "https://machinist.example.com/#/jobs/"+parent.ID {
+	if child1.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child1.SourceURL = %q", child1.SourceURL)
 	}
 	if child1.Repo != "owner/repo" || child1.Agent != "deploy" || child1.Title != "Release v2.0" {
@@ -189,7 +189,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("idempotent Trigger = (%s, %v, %v), want (%s, false, nil)", dupChild.ID, dupCreated, err, child1.ID)
 	}
 
-	// Child run assigned to a runner carries ParentTicketID (for MACHINIST_PARENT_JOB_ID).
+	// Child run assigned to a runner carries ParentTicketID (for JIDOKA_PARENT_JOB_ID).
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick for child: %v", err)
 	}
@@ -304,7 +304,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 }
 
 func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t *testing.T) {
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "machinist.db"))
+	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		Store:      store,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
-		Handle:     "machinist-bot",
+		Handle:     "jidoka-bot",
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
 			triggerCalls++
 			return intake.Trigger(ctx, sources.TriggerRequest{
@@ -809,8 +809,8 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		Store:      store,
 		Factory:    eng.Factory,
 		RunTimeout: 30 * time.Minute,
-		Handle:     "machinist-bot",
-		PublicURL:  "https://machinist.example.com",
+		Handle:     "jidoka-bot",
+		PublicURL:  "https://jidoka.example.com",
 		Trigger:    baseTrigger,
 	})
 	if err := restarted.Tick(ctx); err != nil {
@@ -881,7 +881,7 @@ func TestTriggerUsesPinnedFactoryAcrossMidRunReload(t *testing.T) {
 		},
 		Files: map[string]string{},
 	}
-	eng.Reload(nil, reloadedFactory, 30*time.Minute, "machinist-bot", false, 0, nil, nil)
+	eng.Reload(nil, reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil, nil)
 	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Preset)
 
 	// In-flight run completes with the trigger step from its pre-reload preset.
@@ -939,7 +939,7 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 			},
 			Files: map[string]string{},
 		}
-		eng.Reload(queued, reloadedFactory, 30*time.Minute, "machinist-bot", false, 0, nil, nil)
+		eng.Reload(queued, reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil, nil)
 		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Preset)
 
 		req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -993,8 +993,8 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 			Store:      store,
 			Factory:    eng.Factory,
 			RunTimeout: 30 * time.Minute,
-			Handle:     "machinist-bot",
-			PublicURL:  "https://machinist.example.com",
+			Handle:     "jidoka-bot",
+			PublicURL:  "https://jidoka.example.com",
 			Trigger:    eng.Trigger,
 		})
 		if err := restarted.Complete(ctx, req.RunID, protocol.Completion{

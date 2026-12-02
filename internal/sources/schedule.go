@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
-	"github.com/owainlewis/machinist/internal/triggers"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 const (
@@ -112,7 +112,7 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 				}
 				parsed, err := triggers.ParseCron(a.Schedule, tz)
 				if err != nil {
-					fmt.Fprintf(s.Log, "machinist: schedule: %s: %v\n", a.Name, err)
+					fmt.Fprintf(s.Log, "jidoka: schedule: %s: %v\n", a.Name, err)
 				} else {
 					cron = parsed
 				}
@@ -151,7 +151,7 @@ func (s *Schedule) Run(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if err := s.Poll(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(s.Log, "machinist: schedule: %v\n", err)
+			fmt.Fprintf(s.Log, "jidoka: schedule: %v\n", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -164,7 +164,7 @@ func (s *Schedule) Run(ctx context.Context) {
 func source(automation factory.Automation) string { return "schedule:" + automation.Name }
 
 // base is the time after which the next occurrence falls: the newest ticket's
-// start, or when Machinist first saw the file. Because a ticket moves it
+// start, or when Jidoka first saw the file. Because a ticket moves it
 // forward, missed occurrences collapse into one.
 func (s *Schedule) base(ctx context.Context, automation factory.Automation) (time.Time, bool, error) {
 	latest, err := s.Store.LatestTicketBySource(ctx, source(automation))
@@ -311,7 +311,7 @@ func (s *Schedule) RunNow(ctx context.Context, name, by string, overrides RunOve
 	return tickets.Ticket{}, false, tickets.ErrNotFound
 }
 
-// LastTicket is an automation's newest ticket and what Machinist last said on it.
+// LastTicket is an automation's newest ticket and what Jidoka last said on it.
 type LastTicket struct {
 	tickets.Ticket
 	Outcome string `json:"outcome,omitempty"`

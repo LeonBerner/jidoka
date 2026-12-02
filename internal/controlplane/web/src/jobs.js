@@ -12,7 +12,7 @@ export const stateLabels = {
 
 // isWaitingForCI reports whether a pr_ready ticket is waiting on CI checks to
 // auto-merge rather than held for human review. A JSON-encoded ship.Watch with
-// an empty or absent hold means Machinist will merge once checks pass.
+// an empty or absent hold means Jidoka will merge once checks pass.
 export function isWaitingForCI(ticket) {
   if (ticket?.state !== "pr_ready" || typeof ticket.shipping !== "string" || !ticket.shipping) return false;
   try {
@@ -45,8 +45,8 @@ export function isFinished(state) {
 
 const prStateLabels = { open: "Open", merged: "Merged", closed: "Closed" };
 
-// prState is what Machinist last read about the job's pull request on GitHub:
-// Open, Merged or Closed. A job from before Machinist tracked it says nothing.
+// prState is what Jidoka last read about the job's pull request on GitHub:
+// Open, Merged or Closed. A job from before Jidoka tracked it says nothing.
 export function prState(ticket) {
   return ticket?.pr_number ? prStateLabels[ticket.pr_state] || "" : "";
 }
@@ -131,7 +131,7 @@ export function boardOf(tickets = [], running = new Set(), { doneLimit = boardDo
   return { ...columns, doneTotal };
 }
 
-// failureReason is why a failed job stopped: the last thing Machinist said on it.
+// failureReason is why a failed job stopped: the last thing Jidoka said on it.
 export function failureReason(entries = []) {
   return entries.findLast(entry => entry.kind === "message")?.body || "";
 }

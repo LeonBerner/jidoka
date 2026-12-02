@@ -7,7 +7,7 @@ import (
 )
 
 // TicketsWithOpenPRs lists the jobs whose pull request was open when
-// Machinist last looked, including failed and cancelled jobs whose pull
+// Jidoka last looked, including failed and cancelled jobs whose pull
 // request has not yet merged or closed. Once it merges or closes, the job
 // leaves this list.
 func (s *Store) TicketsWithOpenPRs(ctx context.Context) ([]Ticket, error) {
@@ -44,7 +44,7 @@ type PRUpdate struct {
 	At time.Time
 	// OpenedAt is when the pull request was opened. Zero means GitHub did not say.
 	OpenedAt time.Time
-	// Reviews, when set, are the people's reviews. Machinist reads them once,
+	// Reviews, when set, are the people's reviews. Jidoka reads them once,
 	// when the pull request merges.
 	Reviews *Reviews
 	// Triggers, when set on a PRMerged update for a non-cancelled ticket, are
@@ -80,7 +80,7 @@ func (s *Store) SetPRState(ctx context.Context, listed Ticket, update PRUpdate) 
 		}
 		same = true
 		if !update.OpenedAt.IsZero() {
-			// GitHub's time is the true one, so it replaces the time Machinist
+			// GitHub's time is the true one, so it replaces the time Jidoka
 			// first saw the pull request.
 			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET pr_opened_at=? WHERE id=?`, stamp(update.OpenedAt), ticketID); err != nil {
 				return err
@@ -252,7 +252,7 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request Stewa
 			return nil
 		}
 		now := s.now()
-		if err = insertEntry(ctx, tx, ticket.ID, EntryCI, authorMachinist, request.Prompt, nil, now); err != nil {
+		if err = insertEntry(ctx, tx, ticket.ID, EntryCI, authorJidoka, request.Prompt, nil, now); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE tickets SET state=?,pr_state=NULL,pr_state_at=NULL,shipping=NULL,merge_gate_decision='',merge_gate_risk='',merge_gate_reason='',resume_from_step='',resume_checkpoint_run='',steward_retries=steward_retries+1,updated_at=? WHERE id=?`, StateWorking, stamp(now), ticket.ID); err != nil {

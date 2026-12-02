@@ -3,8 +3,8 @@
 # the fixes does not judge them: the fresh review's verdict is the one that
 # counts. When the review asked for nothing, no agent runs.
 set -e
-[ "$(machinist verdict)" = revision_needed ] || exit 0
-machinist agent revise
-mv "$MACHINIST_DIR/review.json" "$MACHINIST_DIR/first-review.json"
-machinist agent review
-machinist verdict
+[ "$(jidoka verdict)" = revision_needed ] || exit 0
+jidoka agent revise
+mv "$JIDOKA_DIR/review.json" "$JIDOKA_DIR/first-review.json"
+jidoka agent review
+jidoka verdict

@@ -1,0 +1,18 @@
+[Unit]
+Description=Jidoka control plane
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jidoka
+Group=jidoka
+Environment=HOME=/home/jidoka
+WorkingDirectory=/home/jidoka
+EnvironmentFile=-/etc/jidoka/control-plane.env
+ExecStart=/usr/local/bin/jidoka start
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

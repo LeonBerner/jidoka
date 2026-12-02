@@ -56,7 +56,7 @@ func TestListTicketsFiltersBySource(t *testing.T) {
 	}
 }
 
-// A database from before Machinist recorded sources gets one for every job,
+// A database from before Jidoka recorded sources gets one for every job,
 // worked out from what it kept.
 func TestOpenGivesExistingJobsASource(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tickets.db")

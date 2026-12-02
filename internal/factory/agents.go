@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Needs lists the harnesses a preset's agents run, sorted, so the control
@@ -30,7 +30,7 @@ func (f *Factory) Needs(preset Preset) []string {
 	return needs
 }
 
-var agentCall = regexp.MustCompile(`machinist\s+agent\s+([A-Za-z0-9][A-Za-z0-9_-]*)`)
+var agentCall = regexp.MustCompile(`jidoka\s+agent\s+([A-Za-z0-9][A-Za-z0-9_-]*)`)
 
 // StepScript is one file from factory/scripts/ referenced by a step's command.
 type StepScript struct {
@@ -60,8 +60,8 @@ func (f *Factory) StepScripts(step runner.Step) []StepScript {
 // StepAgents names the agents a step runs, in order, with any harness or model
 // override applied, so a job can show them before it starts. It reads the
 // step's command and any script from scripts/ that the command names for
-// "machinist agent <name>", leaving out shell comments. A step that runs no
-// agent, or one Machinist cannot see into, has none.
+// "jidoka agent <name>", leaving out shell comments. A step that runs no
+// agent, or one Jidoka cannot see into, has none.
 func (f *Factory) StepAgents(step runner.Step) []protocol.Agent {
 	resolved := f.stepResolvedAgents(step)
 	agents := make([]protocol.Agent, 0, len(resolved))

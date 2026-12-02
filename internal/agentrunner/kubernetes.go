@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/kuberunner"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/kuberunner"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Kubernetes runs each agent in its own gVisor Job. Credentials live in one

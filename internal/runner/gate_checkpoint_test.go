@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func TestGateSavesCheckpointWithDetailsAndResumesOnFreshWorkspace(t *testing.T) {
@@ -20,8 +20,8 @@ echo "spec commit content" > spec-code.txt
 git add spec-code.txt
 git commit -m "Add spec scaffolding"
 echo "uncommitted draft" > draft.txt
-printf 'Chose linear gates.\n' > "$MACHINIST_DIR/assumptions.md"
-printf '# Feature Spec\n\nBuild the widget.\n' > "$MACHINIST_DIR/spec.md"
+printf 'Chose linear gates.\n' > "$JIDOKA_DIR/assumptions.md"
+printf '# Feature Spec\n\nBuild the widget.\n' > "$JIDOKA_DIR/spec.md"
 `},
 		Step{
 			Name: "approve-spec",
@@ -82,9 +82,9 @@ printf '# Feature Spec\n\nBuild the widget.\n' > "$MACHINIST_DIR/spec.md"
 test "$(git rev-list --count origin/HEAD..HEAD)" = "1"
 grep -q "spec commit content" spec-code.txt
 grep -q "uncommitted draft" draft.txt
-grep -q "Chose linear gates." "$MACHINIST_DIR/assumptions.md"
-grep -q "Build the widget." "$MACHINIST_DIR/spec.md"
-printf 'Implemented after approval.\n' > "$MACHINIST_DIR/result.md"
+grep -q "Chose linear gates." "$JIDOKA_DIR/assumptions.md"
+grep -q "Build the widget." "$JIDOKA_DIR/spec.md"
+printf 'Implemented after approval.\n' > "$JIDOKA_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "implement"
@@ -120,7 +120,7 @@ func TestGateCheckpointPinsBaseSHAWhenOriginAdvancesAndShallowCloned(t *testing.
 printf 'agent spec version\n' > README.md
 git add README.md
 git commit -m "Agent modifies README"
-printf 'Spec details\n' > "$MACHINIST_DIR/spec.md"
+printf 'Spec details\n' > "$JIDOKA_DIR/spec.md"
 `},
 		Step{Name: "approve", Gate: &Gate{Message: "Approve?", Details: "spec.md"}},
 		Step{Name: "implement", Run: `true`},
@@ -146,7 +146,7 @@ printf 'Spec details\n' > "$MACHINIST_DIR/spec.md"
 	// Run 2: resume in a fresh SHALLOW clone (--depth=1) that only has the new
 	// origin/main commit and does not initially contain initialBaseSHA.
 	// Use file:// URL so git honours --depth=1 on a local bare repo.
-	shallowCheckout := `git clone --quiet --depth=1 'file://` + bare + `' . && git switch -c "$MACHINIST_BRANCH"`
+	shallowCheckout := `git clone --quiet --depth=1 'file://` + bare + `' . && git switch -c "$JIDOKA_BRANCH"`
 	req2 := stepsRequest(
 		Step{Name: "checkout", Run: shallowCheckout},
 		Step{Name: "spec", Run: `exit 99`},
@@ -154,8 +154,8 @@ printf 'Spec details\n' > "$MACHINIST_DIR/spec.md"
 		Step{Name: "implement", Run: `
 test "$(git rev-parse HEAD~1)" = "` + initialBaseSHA + `"
 grep -q "agent spec version" README.md
-grep -q "Spec details" "$MACHINIST_DIR/spec.md"
-printf 'Restored pinned base cleanly.\n' > "$MACHINIST_DIR/result.md"
+grep -q "Spec details" "$JIDOKA_DIR/spec.md"
+printf 'Restored pinned base cleanly.\n' > "$JIDOKA_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "implement"
@@ -182,17 +182,17 @@ func TestGateMultiGateCheckpointPinsMergeBaseWhenOriginAdvancesWithConflict(t *t
 printf 'agent spec version\n' > README.md
 git add README.md
 git commit -m "Agent spec commit"
-printf 'Spec details\n' > "$MACHINIST_DIR/spec.md"
+printf 'Spec details\n' > "$JIDOKA_DIR/spec.md"
 `
 		if failSpec {
 			specRun = `exit 99`
 		}
 		implRun := `
-grep -q "Spec details" "$MACHINIST_DIR/spec.md"
+grep -q "Spec details" "$JIDOKA_DIR/spec.md"
 printf 'agent impl version\n' > README.md
 git add README.md
 git commit -m "Agent impl commit"
-printf 'Impl details\n' > "$MACHINIST_DIR/impl.md"
+printf 'Impl details\n' > "$JIDOKA_DIR/impl.md"
 `
 		if failImpl {
 			implRun = `exit 99`
@@ -208,8 +208,8 @@ test "$(git rev-parse HEAD~2)" = "` + initialBaseSHA + `"
 test "$(git log -1 --format=%s)" = "Agent impl commit"
 test "$(git log -1 --skip=1 --format=%s)" = "Agent spec commit"
 test "$(cat README.md)" = "agent impl version"
-grep -q "Impl details" "$MACHINIST_DIR/impl.md"
-printf 'Deployed multi-gate cleanly.\n' > "$MACHINIST_DIR/result.md"
+grep -q "Impl details" "$JIDOKA_DIR/impl.md"
+printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 `},
 		}
 	}
@@ -280,7 +280,7 @@ func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 	runTestGit(t, advancer, "commit", "-m", "Advance main")
 	runTestGit(t, advancer, "push", "origin", "main")
 
-	// Checkout detaches at olderSHA (like deploy.yaml with MACHINIST_MERGE_SHA),
+	// Checkout detaches at olderSHA (like deploy.yaml with JIDOKA_MERGE_SHA),
 	// makes no commits (Patch is empty), writes an uncommitted marker, and pauses at gate.
 	req1 := stepsRequest(
 		Step{Name: "checkout", Run: `git clone --quiet '` + bare + `' . && git checkout --detach '` + olderSHA + `'`},
@@ -309,7 +309,7 @@ func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 test "$(git rev-parse HEAD)" = "` + olderSHA + `"
 grep -q "^hello$" README.md
 grep -q "staged" marker.txt
-printf 'Deployed pinned commit.\n' > "$MACHINIST_DIR/result.md"
+printf 'Deployed pinned commit.\n' > "$JIDOKA_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "prod"
@@ -346,7 +346,7 @@ git commit -m "Legacy commit"
 		Step{Name: "approve", Gate: &Gate{Message: "Go?"}},
 		Step{Name: "finish", Run: `
 grep -q "legacy work" legacy.txt
-printf 'Legacy restored.\n' > "$MACHINIST_DIR/result.md"
+printf 'Legacy restored.\n' > "$JIDOKA_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "finish"
@@ -397,7 +397,7 @@ func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 
 	t.Run("symlink details file fails closed", func(t *testing.T) {
 		req := stepsRequest(
-			Step{Name: "prep", Run: `ln -s /etc/hosts "$MACHINIST_DIR/spec.md"`},
+			Step{Name: "prep", Run: `ln -s /etc/hosts "$JIDOKA_DIR/spec.md"`},
 			Step{Name: "approve", Gate: &Gate{Message: "Continue?", Details: "spec.md"}},
 			Step{Name: "finish", Run: `true`},
 		)
@@ -409,7 +409,7 @@ func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 
 	t.Run("oversize details file fails closed", func(t *testing.T) {
 		req := stepsRequest(
-			Step{Name: "prep", Run: `dd if=/dev/zero bs=1024 count=70 2>/dev/null | tr '\0' 'a' > "$MACHINIST_DIR/spec.md"`},
+			Step{Name: "prep", Run: `dd if=/dev/zero bs=1024 count=70 2>/dev/null | tr '\0' 'a' > "$JIDOKA_DIR/spec.md"`},
 			Step{Name: "approve", Gate: &Gate{Message: "Continue?", Details: "spec.md"}},
 			Step{Name: "finish", Run: `true`},
 		)

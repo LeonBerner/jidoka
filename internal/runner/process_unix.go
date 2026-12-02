@@ -141,7 +141,7 @@ func ownedProcesses(owner string) ([]int, error) {
 	if err != nil {
 		return nil, fmt.Errorf("enumerate owned command processes: %w", err)
 	}
-	marker := "MACHINIST_PROCESS_OWNER=" + owner
+	marker := "JIDOKA_PROCESS_OWNER=" + owner
 	var result []int
 	for _, line := range strings.Split(string(raw), "\n") {
 		fields := strings.Fields(line)

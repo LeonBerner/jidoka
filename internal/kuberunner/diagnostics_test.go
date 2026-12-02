@@ -87,7 +87,7 @@ func TestReadinessReportsMissingResourcesOnlyWhenNotFound(t *testing.T) {
 				if err == nil {
 					t.Fatal("expected prerequisite failure")
 				}
-				recovery := strings.Contains(err.Error(), "configure gVisor") || strings.Contains(err.Error(), "run machinist kubernetes") || strings.Contains(err.Error(), "create it with GH_TOKEN")
+				recovery := strings.Contains(err.Error(), "configure gVisor") || strings.Contains(err.Error(), "run jidoka kubernetes") || strings.Contains(err.Error(), "create it with GH_TOKEN")
 				if recovery != missing {
 					t.Fatalf("incorrect recovery: %v", err)
 				}

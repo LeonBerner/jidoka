@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // GH runs gh with these arguments and returns what it printed on stdout and
@@ -25,7 +25,7 @@ type MergeOptions struct {
 	Control string
 	// Branch is the job's branch, whose pull request is merged.
 	Branch string
-	// AutoMerge is MACHINIST_AUTO_MERGE: false leaves every pull request open.
+	// AutoMerge is JIDOKA_AUTO_MERGE: false leaves every pull request open.
 	AutoMerge bool
 	// WithoutReview merges with no review.json, for presets with no review
 	// step. Otherwise a missing review leaves the pull request open.
@@ -89,10 +89,10 @@ func Merge(ctx context.Context, options MergeOptions) error {
 		applyGateLabel(ctx, options, pr, gate, reason == "")
 	}
 	if reason != "" {
-		fmt.Fprintf(options.Log, "Pull request #%d stays open: %s. Machinist still watches its checks.\n", pr.Number, reason)
+		fmt.Fprintf(options.Log, "Pull request #%d stays open: %s. Jidoka still watches its checks.\n", pr.Number, reason)
 		return writeResult(options.Control, fmt.Sprintf("Left open: %s. %s", strings.TrimRight(reason, ". "), pr.URL))
 	}
-	fmt.Fprintf(options.Log, "Pull request #%d merges once its checks pass. Machinist waits for them, not this runner.\n", pr.Number)
+	fmt.Fprintf(options.Log, "Pull request #%d merges once its checks pass. Jidoka waits for them, not this runner.\n", pr.Number)
 	return writeResult(options.Control, "Merges once its checks pass: "+pr.URL)
 }
 

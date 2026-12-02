@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 	_ "modernc.org/sqlite"
 )
 
@@ -33,7 +33,7 @@ const (
 	GateDecisionDenied   = "denied"
 	GateDecisionTimedOut = "timed_out"
 
-	// A pull request's state, as Machinist last read it from GitHub.
+	// A pull request's state, as Jidoka last read it from GitHub.
 	PROpen   = "open"
 	PRMerged = "merged"
 	PRClosed = "closed"
@@ -56,7 +56,7 @@ const (
 	EntryReport  = "report"
 	EntryMessage = "message"
 
-	authorMachinist = "machinist"
+	authorJidoka = "jidoka"
 
 	sourceSchedulePrefix = "schedule:"
 )
@@ -238,7 +238,7 @@ type Store struct {
 
 type Ticket struct {
 	ID string `json:"id"`
-	// Source is where in Machinist the ticket came in: api, run, a tracker's
+	// Source is where in Jidoka the ticket came in: api, run, a tracker's
 	// name, or schedule:<automation>. Origin is what the API calls its source.
 	Source string `json:"intake"`
 	// Origin is where the job came from: web, api, schedule, or a tracker's
@@ -264,7 +264,7 @@ type Ticket struct {
 	CreatedBy        string     `json:"created_by"`
 	HumanCommits     *int       `json:"human_commits,omitempty"`
 	MergedAt         *time.Time `json:"merged_at,omitempty"`
-	// PRState is open, merged or closed, and PRStateAt is when Machinist saw
+	// PRState is open, merged or closed, and PRStateAt is when Jidoka saw
 	// it change. Both are empty until the job has a pull request.
 	PRState   string     `json:"pr_state,omitempty"`
 	PRStateAt *time.Time `json:"pr_state_at,omitempty"`
@@ -316,7 +316,7 @@ func (g Gate) isEmpty() bool {
 }
 
 // Branch is the one branch every run of this ticket works on.
-func (t Ticket) Branch() string { return "machinist/" + t.ID }
+func (t Ticket) Branch() string { return "jidoka/" + t.ID }
 
 // DefaultTicketLimit is how many tickets a list returns when no limit is given.
 // MaxTicketLimit is the largest page size a caller can ask for.
@@ -1031,13 +1031,13 @@ func insertEntry(ctx context.Context, q querier, ticketID, kind, author, body st
 
 // insertMessage adds an outbound message. Only jobs that came from an issue
 // post comments back to GitHub; for all other jobs, the message is marked
-// handled and shows only in Machinist.
+// handled and shows only in Jidoka.
 func insertMessage(ctx context.Context, q querier, ticket Ticket, body string, sourceKey any, now time.Time) error {
 	var posted any
 	if ticket.IssueNumber == 0 {
 		posted = stamp(now)
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorMachinist, body, sourceKey, stamp(now), posted)
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorJidoka, body, sourceKey, stamp(now), posted)
 	return err
 }
 
@@ -1064,7 +1064,7 @@ func (s *Store) findExistingTicket(ctx context.Context, q querier, request NewTi
 		}
 	}
 	if strings.HasPrefix(request.Source, sourceSchedulePrefix) {
-		// An automation runs one ticket at a time. Machinist no longer
+		// An automation runs one ticket at a time. Jidoka no longer
 		// follows pull requests, so an open one does not hold the schedule.
 		existing, err = scanTicket(q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE source=? AND state IN (?,?) LIMIT 1`, request.Source, StateWorking, StateWaiting))
 		if err == nil || !errors.Is(err, ErrNotFound) {
@@ -1123,7 +1123,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 			return err
 		}
 		if request.IssueNumber != 0 {
-			if err = insertEntry(ctx, tx, id, EntryMessage, authorMachinist, "Working on this as ticket "+id+".", nil, now); err != nil {
+			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, "Working on this as ticket "+id+".", nil, now); err != nil {
 				return err
 			}
 		}
@@ -1507,7 +1507,7 @@ func (s *Store) ListTickets(ctx context.Context, filter TicketFilter) ([]Ticket,
 	return page.Tickets, nil
 }
 
-// LatestMessage returns the newest thing Machinist said on a ticket.
+// LatestMessage returns the newest thing Jidoka said on a ticket.
 func (s *Store) LatestMessage(ctx context.Context, ticketID string) (string, error) {
 	var body string
 	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, ticketID, EntryMessage).Scan(&body)
@@ -2028,7 +2028,7 @@ func applyTransition(ctx context.Context, q querier, ticket Ticket, transition T
 			return err
 		}
 	}
-	// The PR link goes first, so the result stays the newest thing Machinist said.
+	// The PR link goes first, so the result stays the newest thing Jidoka said.
 	if transition.FirstPR != nil && transition.FirstPR.Link != "" {
 		if err := insertMessage(ctx, q, ticket, transition.FirstPR.Link, nil, now); err != nil {
 			return err
@@ -2823,8 +2823,8 @@ func (s *Store) RevokeToken(ctx context.Context, name string) error {
 }
 
 // DeleteToken removes a token record completely. Short-lived CLI commands such
-// as machinist reload use it to clean up one-shot tokens without cluttering
-// machinist token list.
+// as jidoka reload use it to clean up one-shot tokens without cluttering
+// jidoka token list.
 func (s *Store) DeleteToken(ctx context.Context, name string) error {
 	return s.inTx(ctx, func(tx querier) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_id IN (SELECT id FROM tokens WHERE name=?)`, name); err != nil {
@@ -2885,7 +2885,7 @@ func (s *Store) TokenName(ctx context.Context, token string) (name, role string,
 	return auth.Name, auth.Role, err
 }
 
-// addColumns adds columns that a database from an older Machinist lacks.
+// addColumns adds columns that a database from an older Jidoka lacks.
 func addColumns(db *sql.DB, table string, columns ...string) error {
 	rows, err := db.Query(`SELECT name FROM pragma_table_info(?)`, table)
 	if err != nil {

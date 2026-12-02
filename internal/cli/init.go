@@ -13,10 +13,10 @@ import (
 	"slices"
 	"strings"
 
-	machinistexamples "github.com/owainlewis/machinist/examples"
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/tickets"
+	jidokaexamples "github.com/LeonBerner/jidoka/examples"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
@@ -47,7 +47,7 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 	var initOpts initOptions
 	command := &cobra.Command{
 		Use:   "init [directory]",
-		Short: "Create the default Machinist configuration in a directory, the current one by default",
+		Short: "Create the default Jidoka configuration in a directory, the current one by default",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			directory := "."
@@ -58,7 +58,7 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return initializeMachinist(command.Context(), directory, validated, options.stdout)
+			return initializeJidoka(command.Context(), directory, validated, options.stdout)
 		},
 	}
 	command.Flags().StringSliceVar(&initOpts.repos, "repo", nil, "GitHub repository to allow, as owner/name (repeatable)")
@@ -93,9 +93,9 @@ func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, err
 	return cleaned, nil
 }
 
-// initializeMachinist writes the configuration and factory, which belong in
+// initializeJidoka writes the configuration and factory, which belong in
 // git, and the state directory, which does not.
-func initializeMachinist(ctx context.Context, rawDirectory string, initOpts initOptions, output io.Writer) error {
+func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOptions, output io.Writer) error {
 	directory, err := filepath.Abs(rawDirectory)
 	if err != nil {
 		return fmt.Errorf("resolve %s: %w", rawDirectory, err)
@@ -111,7 +111,7 @@ func initializeMachinist(ctx context.Context, rawDirectory string, initOpts init
 	}
 
 	for _, name := range initialFiles {
-		body, err := machinistexamples.Files.ReadFile(name)
+		body, err := jidokaexamples.Files.ReadFile(name)
 		if err != nil {
 			return fmt.Errorf("read default %s: %w", name, err)
 		}
@@ -129,7 +129,7 @@ func initializeMachinist(ctx context.Context, rawDirectory string, initOpts init
 	if err := installRunnerToken(ctx, directory, output); err != nil {
 		return err
 	}
-	fmt.Fprintf(output, "Machinist configuration is ready in %s\n", directory)
+	fmt.Fprintf(output, "Jidoka configuration is ready in %s\n", directory)
 	fmt.Fprintf(output, "Commit config.yaml, runner.yaml and factory/. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
 	printInitNextSteps(output, rawDirectory, initOpts)
 	return nil
@@ -148,7 +148,7 @@ func customizeInitialFile(name string, body []byte, opts initOptions) ([]byte, e
 
 func customizeInitConfig(body []byte, opts initOptions) ([]byte, error) {
 	if opts.handle != "" {
-		target := []byte("\n  handle: machinist-bot\n")
+		target := []byte("\n  handle: jidoka-bot\n")
 		if !bytes.Contains(body, target) {
 			return nil, errors.New("customize config.yaml: default github.handle placeholder not found")
 		}
@@ -196,11 +196,11 @@ func printInitNextSteps(output io.Writer, rawDirectory string, opts initOptions)
 		fmt.Fprintf(output, "  %d. %s\n", step, note)
 		step++
 	}
-	fmt.Fprintf(output, "  %d. Create an operator token to sign in:\n       machinist token create \"$USER\"\n", step)
+	fmt.Fprintf(output, "  %d. Create an operator token to sign in:\n       jidoka token create \"$USER\"\n", step)
 	step++
-	fmt.Fprintf(output, "  %d. Start the control plane:\n       GH_TOKEN=$(gh auth token) machinist start\n", step)
+	fmt.Fprintf(output, "  %d. Start the control plane:\n       GH_TOKEN=$(gh auth token) jidoka start\n", step)
 	step++
-	fmt.Fprintf(output, "  %d. In another terminal, start the local runner:\n       GH_TOKEN=$(gh auth token) machinist runner start\n", step)
+	fmt.Fprintf(output, "  %d. In another terminal, start the local runner:\n       GH_TOKEN=$(gh auth token) jidoka runner start\n", step)
 }
 
 func initConfigStepNote(opts initOptions) string {
@@ -335,11 +335,11 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("inspect existing %s: %w", runnerTokenFile, err)
 	}
-	machinistConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
+	jidokaConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
 	if err != nil {
 		return err
 	}
-	store, err := tickets.Open(machinistConfig.Server.Database)
+	store, err := tickets.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		return err
 	}

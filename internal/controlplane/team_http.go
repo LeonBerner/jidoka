@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (s *Server) actorInfo(r *http.Request, fallbackName string) (id, name string) {

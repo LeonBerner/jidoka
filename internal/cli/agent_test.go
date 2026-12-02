@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
@@ -30,10 +30,10 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	writeControl("agents/review.md", "---\nharness: codex\n---\nReview the branch.\n")
 	writeControl("prompts/rules.md", "Run headless.\n")
 	writeControl("prompt.md", "Fix the toast.")
-	t.Setenv("MACHINIST_REPO", "owner/repo")
-	t.Setenv("MACHINIST_BRANCH", "machinist/7")
-	t.Setenv("MACHINIST_HARNESS", "")
-	t.Setenv("MACHINIST_MODEL", "")
+	t.Setenv("JIDOKA_REPO", "owner/repo")
+	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
+	t.Setenv("JIDOKA_HARNESS", "")
+	t.Setenv("JIDOKA_MODEL", "")
 
 	system, task, agent, err := agentTurn(control, "review")
 	if err != nil {
@@ -42,7 +42,7 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	if agent.Harness != "codex" || task != "Fix the toast." {
 		t.Fatalf("agent = %+v, task = %q", agent, task)
 	}
-	want := "You are working in a clone of owner/repo on branch machinist/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\nRun headless.\n\nReview the branch."
+	want := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\nRun headless.\n\nReview the branch."
 	if system != want {
 		t.Fatalf("system =\n%s\nwant\n%s", system, want)
 	}
@@ -52,7 +52,7 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 }
 
 func TestAgentNeedsAStep(t *testing.T) {
-	t.Setenv("MACHINIST_DIR", "")
+	t.Setenv("JIDOKA_DIR", "")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"agent", "implement"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "runs inside a step") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
@@ -74,8 +74,8 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		}
 	}
 
-	t.Setenv("MACHINIST_HARNESS", "agy")
-	t.Setenv("MACHINIST_MODEL", "gemini-4-neon-high")
+	t.Setenv("JIDOKA_HARNESS", "agy")
+	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
 	_, _, agent, err := agentTurn(control, "review")
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +85,8 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 	}
 
 	// Harness override without model clears the agent file's model and custom program.
-	t.Setenv("MACHINIST_HARNESS", "codex")
-	t.Setenv("MACHINIST_MODEL", "")
+	t.Setenv("JIDOKA_HARNESS", "codex")
+	t.Setenv("JIDOKA_MODEL", "")
 	_, _, agent, err = agentTurn(control, "review")
 	if err != nil {
 		t.Fatal(err)
@@ -96,8 +96,8 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 	}
 
 	// Model-only override keeps the agent file's harness and command.
-	t.Setenv("MACHINIST_HARNESS", "")
-	t.Setenv("MACHINIST_MODEL", "opus")
+	t.Setenv("JIDOKA_HARNESS", "")
+	t.Setenv("JIDOKA_MODEL", "opus")
 	_, _, agent, err = agentTurn(control, "review")
 	if err != nil {
 		t.Fatal(err)
@@ -107,18 +107,18 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 	}
 
 	// Invalid harness override fails clearly.
-	t.Setenv("MACHINIST_HARNESS", "bogus")
-	t.Setenv("MACHINIST_MODEL", "")
-	if _, _, _, err := agentTurn(control, "review"); err == nil || !strings.Contains(err.Error(), "MACHINIST_HARNESS") {
+	t.Setenv("JIDOKA_HARNESS", "bogus")
+	t.Setenv("JIDOKA_MODEL", "")
+	if _, _, _, err := agentTurn(control, "review"); err == nil || !strings.Contains(err.Error(), "JIDOKA_HARNESS") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-// TestMachinistAgentHelper lets TestRunnerShellScriptsRespectHarnessAndModelOverrides
-// invoke the real machinist CLI from inside shell scripts without building a
+// TestJidokaAgentHelper lets TestRunnerShellScriptsRespectHarnessAndModelOverrides
+// invoke the real jidoka CLI from inside shell scripts without building a
 // separate binary.
-func TestMachinistAgentHelper(t *testing.T) {
-	if os.Getenv("MACHINIST_TEST_CLI") != "1" {
+func TestJidokaAgentHelper(t *testing.T) {
+	if os.Getenv("JIDOKA_TEST_CLI") != "1" {
 		return
 	}
 	sep := slices.Index(os.Args, "--")
@@ -143,12 +143,12 @@ func TestRunnerShellScriptsRespectHarnessAndModelOverrides(t *testing.T) {
 		}
 	}
 
-	// Real machinist agent + verdict via the test binary, plus a stub push for publish.sh.
-	writeBin("machinist", fmt.Sprintf(`#!/bin/sh
+	// Real jidoka agent + verdict via the test binary, plus a stub push for publish.sh.
+	writeBin("jidoka", fmt.Sprintf(`#!/bin/sh
 if [ "$1" = "push" ]; then
   exit 0
 fi
-exec env MACHINIST_TEST_CLI=1 %q -test.run=^TestMachinistAgentHelper$ -- "$@"
+exec env JIDOKA_TEST_CLI=1 %q -test.run=^TestJidokaAgentHelper$ -- "$@"
 `, testBinary))
 
 	// Fake agy records its harness and --model argument, writes review.json when reviewing, and emits stream-json.
@@ -162,11 +162,11 @@ for arg in "$@"; do
   prev="$arg"
 done
 printf 'agy %%s\n' "$model" >> %q
-if [ ! -f "$MACHINIST_DIR/review.json" ]; then
-  if [ -f "$MACHINIST_DIR/first-review.json" ]; then
-    printf '{"verdict":"accepted","summary":"All fixed."}\n' > "$MACHINIST_DIR/review.json"
+if [ ! -f "$JIDOKA_DIR/review.json" ]; then
+  if [ -f "$JIDOKA_DIR/first-review.json" ]; then
+    printf '{"verdict":"accepted","summary":"All fixed."}\n' > "$JIDOKA_DIR/review.json"
   else
-    printf '{"verdict":"revision_needed","summary":"Fix one issue."}\n' > "$MACHINIST_DIR/review.json"
+    printf '{"verdict":"revision_needed","summary":"Fix one issue."}\n' > "$JIDOKA_DIR/review.json"
   fi
 fi
 printf '{"event":"init","init":{"model":"gemini-4-neon-high"}}\n'
@@ -193,7 +193,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		TicketID:   "t_1",
 		Preset:     "neon",
 		Repository: "owner/repo",
-		Branch:     "machinist/t_1",
+		Branch:     "jidoka/t_1",
 		Vars:       map[string]string{"repo": "owner/repo"},
 		Prompt:     "Add feature X.",
 		Files: map[string]string{
@@ -202,9 +202,9 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 			"agents/revise.md":  "---\nharness: claude\n---\nAddress the review.\n",
 			"agents/publish.md": "---\nharness: claude\n---\nOpen a PR.\n",
 			// Shell scripts matching examples/factory/scripts/{review,revise,publish}.sh.
-			"scripts/review.sh":  "#!/bin/sh\nset -e\nrm -f \"$MACHINIST_DIR/review.json\"\nmachinist agent review\nmachinist verdict\n",
-			"scripts/revise.sh":  "#!/bin/sh\nset -e\n[ \"$(machinist verdict)\" = revision_needed ] || exit 0\nmachinist agent revise\nmv \"$MACHINIST_DIR/review.json\" \"$MACHINIST_DIR/first-review.json\"\nmachinist agent review\nmachinist verdict\n",
-			"scripts/publish.sh": "#!/bin/sh\nset -e\nmachinist push\nmachinist agent publish\n",
+			"scripts/review.sh":  "#!/bin/sh\nset -e\nrm -f \"$JIDOKA_DIR/review.json\"\njidoka agent review\njidoka verdict\n",
+			"scripts/revise.sh":  "#!/bin/sh\nset -e\n[ \"$(jidoka verdict)\" = revision_needed ] || exit 0\njidoka agent revise\nmv \"$JIDOKA_DIR/review.json\" \"$JIDOKA_DIR/first-review.json\"\njidoka agent review\njidoka verdict\n",
+			"scripts/publish.sh": "#!/bin/sh\nset -e\njidoka push\njidoka agent publish\n",
 		},
 		Steps: []runner.Step{
 			{Name: "review", Run: "review.sh", Harness: "agy", Model: "gemini-4-neon-high"},
@@ -212,8 +212,8 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 			{Name: "publish", Run: "publish.sh", Harness: "claude", Model: "opus"},
 		},
 		TimeoutMillis: time.Minute.Milliseconds(),
-		GitName:       "machinist-bot",
-		GitEmail:      "machinist-bot@users.noreply.github.com",
+		GitName:       "jidoka-bot",
+		GitEmail:      "jidoka-bot@users.noreply.github.com",
 	}
 
 	root := t.TempDir()
@@ -272,7 +272,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		t.Fatalf("invocations = %q, want %q", lines, wantLines)
 	}
 
-	// Verify direct `machinist agent` records the overridden harness/model in usage.json.
+	// Verify direct `jidoka agent` records the overridden harness/model in usage.json.
 	control := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(control, "agents"), 0o700); err != nil {
 		t.Fatal(err)
@@ -284,9 +284,9 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("MACHINIST_DIR", control)
-	t.Setenv("MACHINIST_HARNESS", "agy")
-	t.Setenv("MACHINIST_MODEL", "gemini-4-neon-high")
+	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("JIDOKA_HARNESS", "agy")
+	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"agent", "review"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %s", code, stderr.String())

@@ -32,16 +32,16 @@ for target in "${targets[@]}"; do
   goos=${target%/*}
   goarch=${target#*/}
   target_dir="$build_dir/${goos}_${goarch}"
-  archive="$output_dir/machinist_${release_name}_${goos}_${goarch}.tar.gz"
+  archive="$output_dir/jidoka_${release_name}_${goos}_${goarch}.tar.gz"
 
   mkdir -p "$target_dir"
   CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
     go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$version" \
-    -o "$target_dir/machinist" ./cmd/machinist
+    -o "$target_dir/jidoka" ./cmd/jidoka
   cp LICENSE README.md "$target_dir/"
   chmod 0644 "$target_dir/LICENSE" "$target_dir/README.md"
-  touch -t 198001010000 "$target_dir/LICENSE" "$target_dir/README.md" "$target_dir/machinist"
-  COPYFILE_DISABLE=1 tar -C "$target_dir" -cf - LICENSE README.md machinist | gzip -n > "$archive"
+  touch -t 198001010000 "$target_dir/LICENSE" "$target_dir/README.md" "$target_dir/jidoka"
+  COPYFILE_DISABLE=1 tar -C "$target_dir" -cf - LICENSE README.md jidoka | gzip -n > "$archive"
 done
 
 printf '{\n  "version": "%s",\n  "commit": "%s",\n  "targets": ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]\n}\n' \
@@ -49,5 +49,5 @@ printf '{\n  "version": "%s",\n  "commit": "%s",\n  "targets": ["linux/amd64", "
 
 (
   cd "$output_dir"
-  shasum -a 256 machinist_*.tar.gz release-manifest.json > checksums.txt
+  shasum -a 256 jidoka_*.tar.gz release-manifest.json > checksums.txt
 )

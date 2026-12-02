@@ -68,7 +68,7 @@ func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
 			"pipelines/old.toml": "[[steps]]\nname = \"b\"\nrun = \"true\"\n",
 		})
 		_, err := Load(dir)
-		if err == nil || !strings.Contains(err.Error(), "is TOML, and Machinist now reads YAML") {
+		if err == nil || !strings.Contains(err.Error(), "is TOML, and Jidoka now reads YAML") {
 			t.Fatalf("Load() err = %v, want TOML error", err)
 		}
 	})

@@ -66,7 +66,7 @@ case "$1 $2" in
   echo "https://github.com/owner/repo/pull/$number"
   exit 0;;
 "pr checks")
-  if [ "$(cat "$dir/checks" 2>/dev/null)" = none ]; then echo "no checks reported on the 'machinist/t_1' branch" >&2; exit 1; fi
+  if [ "$(cat "$dir/checks" 2>/dev/null)" = none ]; then echo "no checks reported on the 'jidoka/t_1' branch" >&2; exit 1; fi
   show "$dir/checks" '[{"name":"test","bucket":"pass","link":"https://ci.example.test/1"}]'
   # gh exits 8 while checks are pending.
   if grep -q '"pending"' "$dir/checks" 2>/dev/null; then exit 8; fi

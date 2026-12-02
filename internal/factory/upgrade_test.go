@@ -297,7 +297,7 @@ func TestWarningLine(t *testing.T) {
 		t.Fatalf("got = %q", got)
 	}
 	one := WarningLine([]FileUpdate{{Path: "scripts/publish.sh", Status: FileOutdated}})
-	if one != "factory file is out of date (scripts/publish.sh); run machinist factory upgrade" {
+	if one != "factory file is out of date (scripts/publish.sh); run jidoka factory upgrade" {
 		t.Fatalf("one = %q", one)
 	}
 	many := WarningLine([]FileUpdate{
@@ -305,7 +305,7 @@ func TestWarningLine(t *testing.T) {
 		{Path: "scripts/publish.sh", Status: FileOutdated},
 		{Path: "scripts/revise.sh", Status: FileMissing},
 	})
-	want := "factory files are out of date (agents/publish.md (edited), scripts/publish.sh, scripts/revise.sh (missing)); run machinist factory upgrade"
+	want := "factory files are out of date (agents/publish.md (edited), scripts/publish.sh, scripts/revise.sh (missing)); run jidoka factory upgrade"
 	if many != want {
 		t.Fatalf("many = %q, want %q", many, want)
 	}

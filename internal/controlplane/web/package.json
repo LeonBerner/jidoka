@@ -1,5 +1,5 @@
 {
-  "name": "machinist-control-plane",
+  "name": "jidoka-control-plane",
   "private": true,
   "version": "0.1.0",
   "type": "module",

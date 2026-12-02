@@ -77,7 +77,7 @@ func extractCredentialHelper(t *testing.T, pairs [][2]string) string {
 func TestGitHubEnvironmentValid(t *testing.T) {
 	const (
 		token      = "ghs_secret_token_12345"
-		repository = "owainlewis/machinist"
+		repository = "LeonBerner/jidoka"
 	)
 
 	env, err := GitHubEnvironment(token, repository)
@@ -88,13 +88,13 @@ func TestGitHubEnvironmentValid(t *testing.T) {
 	parsed := parseEnv(t, env)
 
 	wantStatic := map[string]string{
-		"GH_TOKEN":                    token,
-		"GITHUB_TOKEN":                token,
-		"GH_HOST":                     "github.com",
-		"MACHINIST_GITHUB_REPOSITORY": repository,
-		"GIT_TERMINAL_PROMPT":         "0",
-		"GIT_ASKPASS":                 "",
-		"SSH_ASKPASS":                 "",
+		"GH_TOKEN":                 token,
+		"GITHUB_TOKEN":             token,
+		"GH_HOST":                  "github.com",
+		"JIDOKA_GITHUB_REPOSITORY": repository,
+		"GIT_TERMINAL_PROMPT":      "0",
+		"GIT_ASKPASS":              "",
+		"SSH_ASKPASS":              "",
 	}
 	for key, want := range wantStatic {
 		got, ok := parsed[key]
@@ -163,8 +163,8 @@ func TestGitHubEnvironmentValidRepositories(t *testing.T) {
 				t.Fatalf("GitHubEnvironment with repo %q returned error: %v", repo, err)
 			}
 			parsed := parseEnv(t, env)
-			if got := parsed["MACHINIST_GITHUB_REPOSITORY"]; got != repo {
-				t.Errorf("MACHINIST_GITHUB_REPOSITORY = %q, want %q", got, repo)
+			if got := parsed["JIDOKA_GITHUB_REPOSITORY"]; got != repo {
+				t.Errorf("JIDOKA_GITHUB_REPOSITORY = %q, want %q", got, repo)
 			}
 		})
 	}
@@ -285,7 +285,7 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 	const (
 		// Include shell & printf metacharacters to verify quoting and %s formatting.
 		token      = `ghs_tok%s$HOME'"\=123`
-		repository = "owainlewis/machinist"
+		repository = "LeonBerner/jidoka"
 	)
 
 	env, err := GitHubEnvironment(token, repository)
@@ -304,15 +304,15 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 	}{
 		{
 			name:  "exact repository path",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "repository path with .git suffix",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/machinist.git\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka.git\n\n",
 		},
 		{
 			name:  "ignores unrelated credential fields",
-			stdin: "username=ignored\nprotocol=https\nfoo=bar\nhost=github.com\npath=owainlewis/machinist\n\n",
+			stdin: "username=ignored\nprotocol=https\nfoo=bar\nhost=github.com\npath=LeonBerner/jidoka\n\n",
 		},
 	}
 	for _, tc := range allowedCases {
@@ -333,59 +333,59 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 	}{
 		{
 			name:  "http protocol",
-			stdin: "protocol=http\nhost=github.com\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=http\nhost=github.com\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "ssh protocol",
-			stdin: "protocol=ssh\nhost=github.com\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=ssh\nhost=github.com\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "missing protocol",
-			stdin: "host=github.com\npath=owainlewis/machinist\n\n",
+			stdin: "host=github.com\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "other host",
-			stdin: "protocol=https\nhost=evil.example\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\nhost=evil.example\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "host suffix spoof",
-			stdin: "protocol=https\nhost=github.com.evil.example\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\nhost=github.com.evil.example\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "subdomain of github.com",
-			stdin: "protocol=https\nhost=api.github.com\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\nhost=api.github.com\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "uppercase host",
-			stdin: "protocol=https\nhost=GITHUB.COM\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\nhost=GITHUB.COM\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "missing host",
-			stdin: "protocol=https\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "different repository same owner",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/other\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=octocat/other\n\n",
 		},
 		{
 			name:  "different owner same repository",
-			stdin: "protocol=https\nhost=github.com\npath=attacker/machinist\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=attacker/jidoka\n\n",
 		},
 		{
 			name:  "prefix match repository",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/machinist-extra\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka-extra\n\n",
 		},
 		{
 			name:  "subpath under repository",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/machinist/info/refs\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka/info/refs\n\n",
 		},
 		{
 			name:  "double .git suffix",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/machinist.git.git\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka.git.git\n\n",
 		},
 		{
 			name:  "different case repository",
-			stdin: "protocol=https\nhost=github.com\npath=OWAINLEWIS/MACHINIST\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LEONBERNER/JIDOKA\n\n",
 		},
 		{
 			name:  "missing path",
@@ -429,7 +429,7 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 	const (
 		token        = "ghs_scoped_token_98765"
 		globalSecret = "leaked-global-secret"
-		repository   = "owainlewis/machinist"
+		repository   = "LeonBerner/jidoka"
 	)
 
 	env, err := GitHubEnvironment(token, repository)
@@ -523,15 +523,15 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 	}{
 		{
 			name:  "other repository on github.com",
-			stdin: "protocol=https\nhost=github.com\npath=owainlewis/other-repo\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=octocat/other-repo\n\n",
 		},
 		{
 			name:  "other host",
-			stdin: "protocol=https\nhost=example.com\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=https\nhost=example.com\npath=LeonBerner/jidoka\n\n",
 		},
 		{
 			name:  "insecure http protocol",
-			stdin: "protocol=http\nhost=github.com\npath=owainlewis/machinist\n\n",
+			stdin: "protocol=http\nhost=github.com\npath=LeonBerner/jidoka\n\n",
 		},
 	}
 	for _, tc := range deniedTargets {

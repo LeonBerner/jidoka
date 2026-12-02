@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type stubGitHubTracker struct {
@@ -44,7 +44,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	intake := linearIntake(t, "owner/alpha", "owner/beta")
 	base := config.Config{
 		Server: config.Server{DefaultPreset: "default"},
-		GitHub: config.GitHub{Handle: "machinist-bot", Repositories: []string{"owner/alpha", "owner/beta"}},
+		GitHub: config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha", "owner/beta"}},
 		GitHubIssues: config.GitHubIssues{
 			AllowedUsers: []string{"alice"},
 			Token:        "ghp_test",
@@ -171,13 +171,13 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	// 1. Enable github_issues via reload.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
     - owner/beta
@@ -202,13 +202,13 @@ github_issues:
 	// 2. Update github_issues settings via reload.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
     - owner/beta
@@ -235,13 +235,13 @@ github_issues:
 	// 3. Invalid github_issues config rejects reload and preserves previous poller.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -260,13 +260,13 @@ github_issues:
 	// 4. Disable github_issues via reload.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 `)
@@ -320,7 +320,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 
 	base := config.Config{
 		Server: config.Server{DefaultPreset: "default"},
-		GitHub: config.GitHub{Handle: "machinist-bot", Repositories: []string{"owner/alpha"}},
+		GitHub: config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha"}},
 		GitHubIssues: config.GitHubIssues{
 			AllowedUsers: []string{"alice"},
 			Token:        "ghp_test",
@@ -412,13 +412,13 @@ steps:
 	// 1. Enable github_issues with a preset that only declares optional inputs (including empty-string default).
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -439,13 +439,13 @@ github_issues:
 	// 2. Pointing github_issues.preset to a preset with required inputs is rejected and preserves previous state.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -468,13 +468,13 @@ github_issues:
 	// 3. Adding a required input to the currently configured github_issues.preset is rejected and preserves previous state.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -519,13 +519,13 @@ steps:
 `)
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -600,13 +600,13 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	// Enable github_issues in config.yaml (with only default pipeline in factory).
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
   run_timeout: 30m
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/alpha
 
@@ -637,7 +637,7 @@ github_issues:
 		Title:      "Build feature",
 		URL:        "https://github.com/owner/alpha/issues/1",
 		Repo:       "owner/alpha",
-		Labels:     []string{"machinist", "pipeline:spec-and-build"},
+		Labels:     []string{"jidoka", "pipeline:spec-and-build"},
 		Actor:      "alice",
 		GivenAt:    t1,
 		UpdatedAt:  t1,
@@ -699,7 +699,7 @@ steps:
 		Title:      "Second feature",
 		URL:        "https://github.com/owner/alpha/issues/2",
 		Repo:       "owner/alpha",
-		Labels:     []string{"machinist", "pipeline:spec-and-build"},
+		Labels:     []string{"jidoka", "pipeline:spec-and-build"},
 		Actor:      "alice",
 		GivenAt:    t3,
 		UpdatedAt:  t3,

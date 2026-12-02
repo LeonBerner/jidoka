@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const maxRequestIDBytes = 200
@@ -87,7 +87,7 @@ func (i *Intake) repository(ctx context.Context, name string) (string, bool, err
 	return "", false, nil
 }
 
-// Connected lists the repositories Machinist works on: the ones in
+// Connected lists the repositories Jidoka works on: the ones in
 // config.yaml, then the ones added in the web app.
 func (i *Intake) Connected(ctx context.Context) ([]string, error) {
 	repositories := i.ConfigRepositories()

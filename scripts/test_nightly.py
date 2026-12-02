@@ -45,7 +45,7 @@ def host_target():
 def build_tarball(binary_bytes):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
-        info = tarfile.TarInfo(name="machinist")
+        info = tarfile.TarInfo(name="jidoka")
         info.size = len(binary_bytes)
         info.mode = 0o755
         tf.addfile(info, io.BytesIO(binary_bytes))
@@ -173,7 +173,7 @@ class InstallScriptTest(unittest.TestCase):
 
     def register_release(self, version, payload, corrupt_checksum=False):
         release_name = version.removeprefix("v")
-        archive_name = f"machinist_{release_name}_{self.goos}_{self.goarch}.tar.gz"
+        archive_name = f"jidoka_{release_name}_{self.goos}_{self.goarch}.tar.gz"
         archive = build_tarball(payload)
         digest = "0" * 64 if corrupt_checksum else hashlib.sha256(archive).hexdigest()
         self.routes[f"/downloads/{version}/checksums.txt"] = f"{digest}  {archive_name}\n"
@@ -182,9 +182,9 @@ class InstallScriptTest(unittest.TestCase):
     def run_installer(self, extra_env=None):
         env = {
             **os.environ,
-            "MACHINIST_API_BASE": f"http://127.0.0.1:{self.port}/api",
-            "MACHINIST_RELEASE_BASE": f"http://127.0.0.1:{self.port}/downloads",
-            "MACHINIST_INSTALL_DIR": str(self.install_dir),
+            "JIDOKA_API_BASE": f"http://127.0.0.1:{self.port}/api",
+            "JIDOKA_RELEASE_BASE": f"http://127.0.0.1:{self.port}/downloads",
+            "JIDOKA_INSTALL_DIR": str(self.install_dir),
         }
         if extra_env:
             env.update(extra_env)
@@ -201,10 +201,10 @@ class InstallScriptTest(unittest.TestCase):
 
         res = self.run_installer()
         self.assertEqual(res.returncode, 0, res.stderr)
-        installed = self.install_dir / "machinist"
+        installed = self.install_dir / "jidoka"
         self.assertEqual(installed.read_bytes(), b"#!/bin/sh\necho stable-0.5.0\n")
         self.assertEqual(installed.stat().st_mode & 0o777, 0o755)
-        self.assertIn("Installed machinist v0.5.0", res.stdout)
+        self.assertIn("Installed jidoka v0.5.0", res.stdout)
 
     def test_installs_latest_nightly_release(self):
         nightly = "v0.5.1-nightly.20261124.abc1234"
@@ -219,39 +219,39 @@ class InstallScriptTest(unittest.TestCase):
         ])
         self.register_release(nightly, b"#!/bin/sh\necho nightly\n")
 
-        res = self.run_installer({"MACHINIST_CHANNEL": "nightly"})
+        res = self.run_installer({"JIDOKA_CHANNEL": "nightly"})
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual((self.install_dir / "machinist").read_bytes(), b"#!/bin/sh\necho nightly\n")
-        self.assertIn(f"Installed machinist {nightly}", res.stdout)
+        self.assertEqual((self.install_dir / "jidoka").read_bytes(), b"#!/bin/sh\necho nightly\n")
+        self.assertIn(f"Installed jidoka {nightly}", res.stdout)
 
     def test_installs_pinned_version(self):
         self.register_release("v0.4.2", b"pinned-binary")
-        res = self.run_installer({"MACHINIST_VERSION": "v0.4.2"})
+        res = self.run_installer({"JIDOKA_VERSION": "v0.4.2"})
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual((self.install_dir / "machinist").read_bytes(), b"pinned-binary")
+        self.assertEqual((self.install_dir / "jidoka").read_bytes(), b"pinned-binary")
 
     def test_checksum_mismatch_leaves_existing_binary_untouched(self):
         self.install_dir.mkdir(parents=True)
-        existing = self.install_dir / "machinist"
+        existing = self.install_dir / "jidoka"
         existing.write_bytes(b"original-binary")
         self.register_release("v0.5.0", b"tampered-binary", corrupt_checksum=True)
 
-        res = self.run_installer({"MACHINIST_VERSION": "v0.5.0"})
+        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("checksum mismatch", res.stderr)
         self.assertEqual(existing.read_bytes(), b"original-binary")
 
     def test_rejects_invalid_channel_and_conflicting_env(self):
-        bad_channel = self.run_installer({"MACHINIST_CHANNEL": "beta"})
+        bad_channel = self.run_installer({"JIDOKA_CHANNEL": "beta"})
         self.assertNotEqual(bad_channel.returncode, 0)
-        self.assertIn("invalid MACHINIST_CHANNEL", bad_channel.stderr)
+        self.assertIn("invalid JIDOKA_CHANNEL", bad_channel.stderr)
 
         conflict = self.run_installer({
-            "MACHINIST_VERSION": "v0.5.0",
-            "MACHINIST_CHANNEL": "nightly",
+            "JIDOKA_VERSION": "v0.5.0",
+            "JIDOKA_CHANNEL": "nightly",
         })
         self.assertNotEqual(conflict.returncode, 0)
-        self.assertIn("cannot set both MACHINIST_VERSION and MACHINIST_CHANNEL=nightly", conflict.stderr)
+        self.assertIn("cannot set both JIDOKA_VERSION and JIDOKA_CHANNEL=nightly", conflict.stderr)
 
     def test_site_and_root_install_scripts_match_scripts_copy(self):
         scripts_copy = (SCRIPTS / "install.sh").read_bytes()
@@ -277,10 +277,10 @@ class InstallScriptTest(unittest.TestCase):
 
         env = {
             **os.environ,
-            "MACHINIST_API_BASE": f"http://127.0.0.1:{self.port}/api",
-            "MACHINIST_RELEASE_BASE": f"http://127.0.0.1:{self.port}/downloads",
-            "MACHINIST_INSTALL_DIR": str(self.install_dir),
-            "MACHINIST_CHANNEL": "nightly",
+            "JIDOKA_API_BASE": f"http://127.0.0.1:{self.port}/api",
+            "JIDOKA_RELEASE_BASE": f"http://127.0.0.1:{self.port}/downloads",
+            "JIDOKA_INSTALL_DIR": str(self.install_dir),
+            "JIDOKA_CHANNEL": "nightly",
         }
         res = subprocess.run(
             ["sh", str(REPO_ROOT / "install.sh")],
@@ -289,7 +289,7 @@ class InstallScriptTest(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual((self.install_dir / "machinist").read_bytes(), b"#!/bin/sh\necho root-nightly\n")
+        self.assertEqual((self.install_dir / "jidoka").read_bytes(), b"#!/bin/sh\necho root-nightly\n")
 
 
 if __name__ == "__main__":

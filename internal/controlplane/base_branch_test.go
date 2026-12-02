@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
@@ -16,7 +16,7 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 
 	// Omitted base_branch preserves default behavior and omits base_branch in JSON.
 	defaultReq := runRequest("default-base")
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, defaultReq)
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, defaultReq)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("default run status = %d: %s", resp.StatusCode, body)
 	}
@@ -31,7 +31,7 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 	// Custom base_branch is persisted, returned in job APIs, and delivered to runners.
 	customReq := runRequest("custom-base")
 	customReq.BaseBranch = "release/1.2"
-	resp, body = f.call(t, http.MethodPost, "/machinist/run", f.token, customReq)
+	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, customReq)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("custom run status = %d: %s", resp.StatusCode, body)
 	}
@@ -40,8 +40,8 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 		t.Fatalf("customJob.BaseBranch = %q, want release/1.2", customJob.BaseBranch)
 	}
 
-	// GET /machinist/jobs/{id} includes base_branch.
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs/"+customJob.ID, f.token, nil)
+	// GET /jidoka/jobs/{id} includes base_branch.
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+customJob.ID, f.token, nil)
 	if resp.StatusCode != http.StatusOK || decodeJob(t, body).BaseBranch != "release/1.2" {
 		t.Fatalf("GET job status = %d: %s", resp.StatusCode, body)
 	}
@@ -57,7 +57,7 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Cancel defaultJob so customJob is claimed first.
-	resp, _ = f.call(t, http.MethodPost, "/machinist/jobs/"+defaultJob.ID+"/cancel", f.token, nil)
+	resp, _ = f.call(t, http.MethodPost, "/jidoka/jobs/"+defaultJob.ID+"/cancel", f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("cancel default job status = %d", resp.StatusCode)
 	}
@@ -77,7 +77,7 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 	for _, bad := range []string{"-bad", "a..b", "has space", " leading", "ctrl\nchar", "foo.lock", "HEAD", "@"} {
 		req := runRequest("bad-" + bad)
 		req.BaseBranch = bad
-		resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, req)
+		resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, req)
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("base_branch %q: status = %d, want 400: %s", bad, resp.StatusCode, body)
 		}

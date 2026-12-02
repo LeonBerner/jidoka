@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func finishRun(t *testing.T, store *Store, ticketID string, report *protocol.Report, tokens int64, cost *float64) string {

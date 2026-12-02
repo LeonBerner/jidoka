@@ -33,20 +33,20 @@ host_target="$(go env GOOS)/$(go env GOARCH)"
 for target in "${targets[@]}"; do
   goos=${target%/*}
   goarch=${target#*/}
-  archive="$release_dir/machinist_${release_name}_${goos}_${goarch}.tar.gz"
+  archive="$release_dir/jidoka_${release_name}_${goos}_${goarch}.tar.gz"
   target_dir="$verify_dir/${goos}_${goarch}"
 
   test -f "$archive"
   mkdir -p "$target_dir"
   contents=$(tar -tzf "$archive" | LC_ALL=C sort)
-  expected=$(printf '%s\n' LICENSE README.md machinist | LC_ALL=C sort)
+  expected=$(printf '%s\n' LICENSE README.md jidoka | LC_ALL=C sort)
   test "$contents" = "$expected"
   tar -C "$target_dir" -xzf "$archive"
-  test -x "$target_dir/machinist"
-  go version -m "$target_dir/machinist" | grep -F "GOOS=$goos"
-  go version -m "$target_dir/machinist" | grep -F "GOARCH=$goarch"
+  test -x "$target_dir/jidoka"
+  go version -m "$target_dir/jidoka" | grep -F "GOOS=$goos"
+  go version -m "$target_dir/jidoka" | grep -F "GOARCH=$goarch"
 
   if [[ "$target" == "$host_target" ]]; then
-    test "$("$target_dir/machinist" version)" = "$version"
+    test "$("$target_dir/jidoka" version)" = "$version"
   fi
 done

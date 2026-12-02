@@ -18,15 +18,15 @@ import (
 	"testing"
 	"time"
 
-	machinistexamples "github.com/owainlewis/machinist/examples"
-	"github.com/owainlewis/machinist/internal/agentrunner"
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/controlplane"
-	"github.com/owainlewis/machinist/internal/engine"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	jidokaexamples "github.com/LeonBerner/jidoka/examples"
+	"github.com/LeonBerner/jidoka/internal/agentrunner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type system struct {
@@ -109,7 +109,7 @@ func newRemote(t *testing.T) string {
 // review writes the verdict in the output directory's verdict file, or
 // accepted, the revise step re-reviews when asked to, and publish opens the
 // pull request on the branch scripts/publish.sh pushed, with the fake gh. The
-// merge step is the real machinist merge, which hands the pull request to the
+// merge step is the real jidoka merge, which hands the pull request to the
 // control plane.
 func fakeLaterSteps(output string) string {
 	return `case "$*" in
@@ -118,27 +118,27 @@ func fakeLaterSteps(output string) string {
   verdict=accepted; [ -f ` + output + `/verdict ] && verdict=$(cat ` + output + `/verdict)
   if [ -s ` + output + `/verdicts ]; then verdict=$(head -n 1 ` + output + `/verdicts); sed -i.bak 1d ` + output + `/verdicts; fi
   echo "$verdict" >> ` + output + `/reviews
-  echo "{\"verdict\":\"$verdict\",\"summary\":\"Looks right.\",\"findings\":[]}" > "$MACHINIST_DIR/review.json"
+  echo "{\"verdict\":\"$verdict\",\"summary\":\"Looks right.\",\"findings\":[]}" > "$JIDOKA_DIR/review.json"
   exit 0;;
 *"Your step is to address the review"*)
   cat > /dev/null
   echo revised >> ` + output + `/reviews
-  sed 's/"findings":\[\]/"findings":[{"unambiguous":true,"addressed":true,"text":"x"}]/' "$MACHINIST_DIR/review.json" > "$MACHINIST_DIR/review.tmp"
-  mv "$MACHINIST_DIR/review.tmp" "$MACHINIST_DIR/review.json"
+  sed 's/"findings":\[\]/"findings":[{"unambiguous":true,"addressed":true,"text":"x"}]/' "$JIDOKA_DIR/review.json" > "$JIDOKA_DIR/review.tmp"
+  mv "$JIDOKA_DIR/review.tmp" "$JIDOKA_DIR/review.json"
   exit 0;;
 *"Your step is to open the pull request"*)
   cat > /dev/null
-  { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$MACHINIST_DIR/assumptions.md"; } > "$MACHINIST_DIR/body.md"
-  gh pr create --head "$MACHINIST_BRANCH" --title "Use Postgres" --body-file "$MACHINIST_DIR/body.md" > /dev/null
-  gh pr view "$MACHINIST_BRANCH" > /dev/null
-  echo "Opened: $(gh pr view "$MACHINIST_BRANCH")" > "$MACHINIST_DIR/result.md"
+  { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$JIDOKA_DIR/assumptions.md"; } > "$JIDOKA_DIR/body.md"
+  gh pr create --head "$JIDOKA_BRANCH" --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md" > /dev/null
+  gh pr view "$JIDOKA_BRANCH" > /dev/null
+  echo "Opened: $(gh pr view "$JIDOKA_BRANCH")" > "$JIDOKA_DIR/result.md"
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
   if [ -f ` + output + `/gate ]; then
-    cp ` + output + `/gate "$MACHINIST_DIR/merge-gate.json"
+    cp ` + output + `/gate "$JIDOKA_DIR/merge-gate.json"
   else
-    echo '{"decision":"approve","risk":"low","reason":"Low-risk change covered by tests."}' > "$MACHINIST_DIR/merge-gate.json"
+    echo '{"decision":"approve","risk":"low","reason":"Low-risk change covered by tests."}' > "$JIDOKA_DIR/merge-gate.json"
   fi
   exit 0;;
 esac
@@ -153,7 +153,7 @@ func claudeScript(output string) string {
 printf '%s' "$*" > ` + output + `/args
 cat > ` + output + `/prompt
 git status --porcelain > ` + output + `/status
-echo '- Used Postgres, because the request named no database.' > "$MACHINIST_DIR/assumptions.md"
+echo '- Used Postgres, because the request named no database.' > "$JIDOKA_DIR/assumptions.md"
 git commit --quiet --allow-empty -m 'use postgres'
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git commit"}}]}}'
 echo '{"type":"result","subtype":"success","num_turns":2,"duration_ms":1000,"total_cost_usd":0.25,"usage":{"input_tokens":100,"output_tokens":20}}'
@@ -163,7 +163,7 @@ echo '{"type":"result","subtype":"success","num_turns":2,"duration_ms":1000,"tot
 // shippedFactory copies the starter factory that ships in examples/factory.
 func shippedFactory(t *testing.T, directory string) {
 	t.Helper()
-	files, err := fs.Sub(machinistexamples.Files, "factory")
+	files, err := fs.Sub(jidokaexamples.Files, "factory")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,18 +196,18 @@ func startWith(t *testing.T, chosen options) *system {
 	t.Helper()
 	root := t.TempDir()
 	output := t.TempDir()
-	github := fakegh.Install(t, "machinist-bot")
+	github := fakegh.Install(t, "jidoka-bot")
 	remote := newRemote(t)
 	github.SetRemote(remote)
 	bin := filepath.Join(root, "bin")
 	if chosen.claude != nil {
 		writeFile(t, filepath.Join(bin, "claude"), chosen.claude(output), 0o700)
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+machinistBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+jidokaBin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")
-	t.Setenv("MACHINIST_PARENT_SECRET", "must-not-leak")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 
 	factoryDirectory := filepath.Join(root, "factory")
 	shippedFactory(t, factoryDirectory)
@@ -215,21 +215,21 @@ func startWith(t *testing.T, chosen options) *system {
 		chosen.factory(t, factoryDirectory)
 	}
 	configPath := filepath.Join(root, "config.yaml")
-	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: machinist-bot\n  repositories: [owner/repo]\n"+chosen.github, 0o600)
-	machinistConfig, err := config.LoadConfig(configPath)
+	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github, 0o600)
+	jidokaConfig, err := config.LoadConfig(configPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := factory.Load(machinistConfig.Server.Factory)
+	loaded, err := factory.Load(jidokaConfig.Server.Factory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(machinistConfig.Server.Database)
+	store, err := tickets.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := &lockedBuffer{}
-	server, err := controlplane.New(machinistConfig, store, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, store, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,13 +284,13 @@ func startWith(t *testing.T, chosen options) *system {
 		if err := s.store.Close(); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := tickets.Open(machinistConfig.Server.Database)
+		reopened, err := tickets.Open(jidokaConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
 		s.store = reopened
-		machinistConfig.Server.Listen = s.address
-		next, err := controlplane.New(machinistConfig, reopened, loaded, "test", log)
+		jidokaConfig.Server.Listen = s.address
+		next, err := controlplane.New(jidokaConfig, reopened, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -355,7 +355,7 @@ steps:
     after: implement
     run: revise.sh
   - name: merge
-    run: machinist merge --require-gate
+    run: jidoka merge --require-gate
 `, 0o600)
 }
 
@@ -404,7 +404,7 @@ type jobView struct {
 
 func (s *system) job(t *testing.T, id string) jobView {
 	t.Helper()
-	status, body := s.call(t, http.MethodGet, "/machinist/jobs/"+id, nil)
+	status, body := s.call(t, http.MethodGet, "/jidoka/jobs/"+id, nil)
 	var view jobView
 	if err := json.Unmarshal(body, &view); err != nil || status != http.StatusOK {
 		t.Fatalf("status = %d: %s", status, body)
@@ -416,7 +416,7 @@ func (s *system) job(t *testing.T, id string) jobView {
 // in one run that never waits for a person.
 func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	s := start(t)
-	status, body := s.call(t, http.MethodPost, "/machinist/run", map[string]any{
+	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
 		"key": "linear:ENG-1", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "Add a thing\n\nTHE REQUEST",
 	})
 	var created jobView
@@ -465,7 +465,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("the workspace was not a clean clone: %q", status)
 	}
 	environment := s.read(t, "env")
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "MACHINIST_REPO=owner/repo", "MACHINIST_BRANCH=" + finished.Branch()} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=" + finished.Branch()} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
@@ -479,7 +479,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if err != nil || len(page.Events) == 0 {
 		t.Fatalf("no activity arrived: %+v, %v", page, err)
 	}
-	if author := git(t, s.remote, "log", "-1", "--format=%s %ae", finished.Branch()); author != "use postgres machinist-bot@users.noreply.github.com" {
+	if author := git(t, s.remote, "log", "-1", "--format=%s %ae", finished.Branch()); author != "use postgres jidoka-bot@users.noreply.github.com" {
 		t.Fatalf("pushed commit = %s", author)
 	}
 	if body := s.github.PRBody(7); !strings.Contains(body, "## Summary") || !strings.Contains(body, "## Assumptions") || !strings.Contains(body, "Used Postgres") {
@@ -500,7 +500,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if err != nil || entries[len(entries)-1].Body != "Merged: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
-	if status, _ := s.call(t, http.MethodPost, "/machinist/jobs/"+created.ID+"/input", map[string]string{"text": "Use Postgres"}); status == http.StatusOK {
+	if status, _ := s.call(t, http.MethodPost, "/jidoka/jobs/"+created.ID+"/input", map[string]string{"text": "Use Postgres"}); status == http.StatusOK {
 		t.Fatal("a job took input")
 	}
 }
@@ -537,7 +537,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 			if merged := s.github.Merged(); len(merged) != 0 {
 				t.Fatalf("merged = %v", merged)
 			}
-			want := "MACHINIST_AUTO_MERGE=" + map[bool]string{true: "false", false: "true"}[test.github != ""]
+			want := "JIDOKA_AUTO_MERGE=" + map[bool]string{true: "false", false: "true"}[test.github != ""]
 			if environment := s.read(t, "env"); !strings.Contains(environment, want) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}
@@ -603,7 +603,7 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 	}
 }
 
-// When a PR fails CI and PR Steward is enabled, Machinist automatically
+// When a PR fails CI and PR Steward is enabled, Jidoka automatically
 // requeues a follow-up run on the same branch and merges once checks turn green.
 func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
@@ -743,7 +743,7 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	if view := s.job(t, ticket.ID); view.PRNumber != 0 {
 		t.Fatalf("job = %+v", view)
 	}
-	if branches := git(t, s.remote, "branch", "--list", "machinist/*"); branches != "" {
+	if branches := git(t, s.remote, "branch", "--list", "jidoka/*"); branches != "" {
 		t.Fatalf("pushed %q", branches)
 	}
 }

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func multiPipelineFactory() *factory.Factory {
@@ -89,8 +89,8 @@ func TestRunAndJobsEndpointsPipelineAliasesAndConflicts(t *testing.T) {
 	f := newFixture(t)
 	f.useMultiPipelineFactory()
 
-	// POST /machinist/run with primary `pipeline` parameter.
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	// POST /jidoka/run with primary `pipeline` parameter.
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":      "run-with-pipeline",
 		"pipeline": "fast",
 		"vars":     map[string]string{"repo": "owner/repo"},
@@ -104,8 +104,8 @@ func TestRunAndJobsEndpointsPipelineAliasesAndConflicts(t *testing.T) {
 		t.Fatalf("created job = %+v, want pipeline=fast preset=fast", created)
 	}
 
-	// POST /machinist/run with matching pipeline and preset succeeds.
-	resp, body = f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	// POST /jidoka/run with matching pipeline and preset succeeds.
+	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":      "run-with-matching-both",
 		"pipeline": "fast",
 		"preset":   "fast",
@@ -116,8 +116,8 @@ func TestRunAndJobsEndpointsPipelineAliasesAndConflicts(t *testing.T) {
 		t.Fatalf("run with matching both status = %d: %s", resp.StatusCode, body)
 	}
 
-	// POST /machinist/run with conflicting pipeline and preset returns 400.
-	resp, body = f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	// POST /jidoka/run with conflicting pipeline and preset returns 400.
+	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":      "run-conflict",
 		"pipeline": "fast",
 		"preset":   "default",
@@ -128,8 +128,8 @@ func TestRunAndJobsEndpointsPipelineAliasesAndConflicts(t *testing.T) {
 		t.Fatalf("run conflict status = %d: %s", resp.StatusCode, body)
 	}
 
-	// GET /machinist/jobs and GET /machinist/jobs/{id} include both pipeline and preset.
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	// GET /jidoka/jobs and GET /jidoka/jobs/{id} include both pipeline and preset.
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("list jobs status = %d: %s", resp.StatusCode, body)
 	}
@@ -214,7 +214,7 @@ func TestTicketsEndpointPipelineAliasesConflictsAndChildPipeline(t *testing.T) {
 	}
 
 	// Trigger a child job and verify GET /api/v1/tickets/{id} returns children[].pipeline alongside children[].preset.
-	parentResp, parentBody := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+	parentResp, parentBody := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 		"key":      "parent-child-pipeline",
 		"pipeline": "default",
 		"vars":     map[string]string{"repo": "owner/repo"},

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // stepGH answers the merge step's gh calls.
@@ -23,7 +23,7 @@ type stepGH struct {
 func (f *stepGH) run(_ context.Context, args ...string) ([]byte, string, error) {
 	f.calls = append(f.calls, strings.Join(args, " "))
 	if f.state == "" {
-		return nil, "no pull requests found for branch \"machinist/t_1\"", errors.New("exit status 1")
+		return nil, "no pull requests found for branch \"jidoka/t_1\"", errors.New("exit status 1")
 	}
 	if len(args) >= 4 && args[0] == "pr" && args[1] == "comment" && args[3] == "--body" && len(args) >= 5 {
 		f.comments = append(f.comments, prComment{Body: args[4]})
@@ -81,7 +81,7 @@ const accepted = `{"verdict":"accepted","summary":"Fine.","findings":[]}`
 func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	directory := control(t, accepted)
 	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request == nil || *request != (protocol.Ship{Verdict: Accepted, Head: "sha1"}) {
@@ -91,7 +91,7 @@ func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 		t.Fatalf("result.md = %q", result)
 	}
 	// The step looks at the pull request once: it never waits on checks.
-	if len(gh.calls) != 1 || !strings.HasPrefix(gh.calls[0], "pr view machinist/t_1") {
+	if len(gh.calls) != 1 || !strings.HasPrefix(gh.calls[0], "pr view jidoka/t_1") {
 		t.Fatalf("calls = %q", gh.calls)
 	}
 }
@@ -112,7 +112,7 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			directory := control(t, test.review)
 			gh := &stepGH{state: "OPEN"}
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: test.autoMerge, GH: gh.run}); err != nil {
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: test.autoMerge, GH: gh.run}); err != nil {
 				t.Fatal(err)
 			}
 			// The control plane still watches its checks, so a failed one fails the job.
@@ -130,7 +130,7 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 	directory := control(t, "")
 	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, WithoutReview: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, WithoutReview: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
@@ -142,7 +142,7 @@ func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 func TestMergeDoesNothingWithoutAPullRequest(t *testing.T) {
 	directory := control(t, accepted)
 	gh := &stepGH{}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, GH: gh.run}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh.run}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request != nil {
@@ -158,7 +158,7 @@ func TestMergeRecordsAPullRequestAPersonAlreadySettled(t *testing.T) {
 		t.Run(state, func(t *testing.T) {
 			directory := control(t, accepted)
 			gh := &stepGH{state: state}
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, GH: gh.run}); err != nil {
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh.run}); err != nil {
 				t.Fatal(err)
 			}
 			if request := handedOver(t, directory); request != nil {
@@ -176,7 +176,7 @@ func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 	gh := func(context.Context, ...string) ([]byte, string, error) {
 		return nil, "HTTP 502: Bad Gateway", errors.New("exit status 1")
 	}
-	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "machinist/t_1", AutoMerge: true, GH: gh})
+	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh})
 	if err == nil || !strings.Contains(err.Error(), "Bad Gateway") {
 		t.Fatalf("err = %v", err)
 	}

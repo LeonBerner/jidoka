@@ -5,16 +5,16 @@ frontend:
 
 build: frontend
     mkdir -p bin
-    go build -o bin/machinist ./cmd/machinist
+    go build -o bin/jidoka ./cmd/jidoka
 
 # Start the local control plane.
 control-plane: build
-    ./bin/machinist init "${MACHINIST_DIR:-../machinist-dev}" > /dev/null
-    cd "${MACHINIST_DIR:-../machinist-dev}" && "$OLDPWD/bin/machinist" start
+    ./bin/jidoka init "${JIDOKA_DIR:-../jidoka-dev}" > /dev/null
+    cd "${JIDOKA_DIR:-../jidoka-dev}" && "$OLDPWD/bin/jidoka" start
 
 # Start a local runner.
 runner: build
-    cd "${MACHINIST_DIR:-../machinist-dev}" && "$OLDPWD/bin/machinist" runner start
+    cd "${JIDOKA_DIR:-../jidoka-dev}" && "$OLDPWD/bin/jidoka" runner start
 
 # Start the local control plane and a runner together.
 local: build
@@ -31,14 +31,14 @@ local: build
     trap cleanup EXIT
     trap 'exit 130' INT TERM
 
-    # Machinist runs from its config directory. init keeps files that exist.
-    directory=${MACHINIST_DIR:-../machinist-dev}
-    machinist="$PWD/bin/machinist"
-    "$machinist" init "$directory" >/dev/null
+    # Jidoka runs from its config directory. init keeps files that exist.
+    directory=${JIDOKA_DIR:-../jidoka-dev}
+    jidoka="$PWD/bin/jidoka"
+    "$jidoka" init "$directory" >/dev/null
     cd "$directory"
-    "$machinist" start &
+    "$jidoka" start &
     control_plane_pid=$!
-    "$machinist" runner start &
+    "$jidoka" runner start &
     runner_pid=$!
 
     status=0

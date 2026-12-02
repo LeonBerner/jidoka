@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/tickets"
-	"github.com/owainlewis/machinist/internal/triggers"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Response, []byte) {
@@ -121,7 +121,7 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 	if err := json.Unmarshal(body, &initResp); err != nil {
 		t.Fatalf("%v: %s", err, body)
 	}
-	if initResp.ID != "init-1" || initResp.Result.ProtocolVersion != "2025-03-26" || initResp.Result.ServerInfo.Name != "machinist" || initResp.Result.ServerInfo.Version != "v1.2.3" || initResp.Result.Capabilities.Tools == nil {
+	if initResp.ID != "init-1" || initResp.Result.ProtocolVersion != "2025-03-26" || initResp.Result.ServerInfo.Name != "jidoka" || initResp.Result.ServerInfo.Version != "v1.2.3" || initResp.Result.Capabilities.Tools == nil {
 		t.Fatalf("init = %+v", initResp)
 	}
 
@@ -324,7 +324,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	}
 
 	// 6. Complete the run with a PR and verify get_job returns the PR link and recorded steps.
-	f.github.SetBranchPR("machinist/"+created.ID, 42, "OPEN", false)
+	f.github.SetBranchPR("jidoka/"+created.ID, 42, "OPEN", false)
 	tok, cost := int64(5000), 0.75
 	completion := protocol.Completion{
 		State:  tickets.RunSucceeded,

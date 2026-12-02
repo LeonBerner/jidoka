@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	machinistexamples "github.com/owainlewis/machinist/examples"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
+	jidokaexamples "github.com/LeonBerner/jidoka/examples"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
 func TestInitWritesFactoryManifestAndFactoryIsCurrent(t *testing.T) {
@@ -35,12 +35,12 @@ func TestInitWritesFactoryManifestAndFactoryIsCurrent(t *testing.T) {
 }
 
 func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T) {
-	fakegh.Install(t, "machinist-bot")
+	fakegh.Install(t, "jidoka-bot")
 	directory := inTempDirectory(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 		t.Fatalf("init exit code = %d", exitCode)
 	}
-	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .machinist/tickets.db\n  factory: factory\n\ngithub:\n  handle: machinist-bot\n")
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n")
 
 	// Freshly initialized factory emits no factory warning.
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -85,11 +85,11 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 	}
 	output := staleStderr.body.String()
 	for _, want := range []string{
-		"machinist: warning:",
+		"jidoka: warning:",
 		"agents/publish.md (edited)",
 		"scripts/publish.sh",
 		"scripts/revise.sh (missing)",
-		"machinist factory upgrade",
+		"jidoka factory upgrade",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("start stderr missing %q:\n%s", want, output)
@@ -160,9 +160,9 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 	}
 
 	// Verify unedited and missing files match shipped, and edited file was NOT overwritten.
-	wantPublishScript, _ := machinistexamples.Files.ReadFile("factory/scripts/publish.sh")
-	wantReviseScript, _ := machinistexamples.Files.ReadFile("factory/scripts/revise.sh")
-	wantPublishAgent, _ := machinistexamples.Files.ReadFile("factory/agents/publish.md")
+	wantPublishScript, _ := jidokaexamples.Files.ReadFile("factory/scripts/publish.sh")
+	wantReviseScript, _ := jidokaexamples.Files.ReadFile("factory/scripts/revise.sh")
+	wantPublishAgent, _ := jidokaexamples.Files.ReadFile("factory/agents/publish.md")
 
 	if got, _ := os.ReadFile(filepath.Join(factoryDir, "scripts", "publish.sh")); !bytes.Equal(got, wantPublishScript) {
 		t.Fatalf("scripts/publish.sh was not updated")
@@ -262,7 +262,7 @@ func TestInitAndUpgradePreserveLegacyPresetsLayout(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(factoryDir, "pipelines", "default.yaml")); err == nil {
 		t.Fatal("upgrade created duplicate factory/pipelines/default.yaml")
 	}
-	wantDefault, _ := machinistexamples.Files.ReadFile("factory/pipelines/default.yaml")
+	wantDefault, _ := jidokaexamples.Files.ReadFile("factory/pipelines/default.yaml")
 	if got, err := os.ReadFile(filepath.Join(factoryDir, "presets", "default.yaml")); err != nil || !bytes.Equal(got, wantDefault) {
 		t.Fatalf("presets/default.yaml not upgraded: err=%v", err)
 	}

@@ -14,21 +14,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 	f := newFixture(t)
 	opToken := f.newToken(t, "alice", tickets.RoleOperator)
-	f.server.config.Server.PublicURL = "https://machinist.example.com"
+	f.server.config.Server.PublicURL = "https://jidoka.example.com"
 
 	// Over a plain-HTTP backend connection (like Cloud Run behind TLS termination),
-	// https:// public_url still produces __Host-machinist_session with Secure=true and HSTS.
+	// https:// public_url still produces __Host-jidoka_session with Secure=true and HSTS.
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/session", bytes.NewBufferString(`{"token":"`+opToken+`"}`))
-	req.Host = "machinist.example.com"
+	req.Host = "jidoka.example.com"
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	f.server.Handler().ServeHTTP(rec, req)
@@ -65,10 +65,10 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 
 func TestHealthzOmitsVersionOnPublicNonLoopback(t *testing.T) {
 	f := newFixture(t)
-	f.server.config.Server.PublicURL = "https://machinist.example.com"
+	f.server.config.Server.PublicURL = "https://jidoka.example.com"
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	req.Host = "machinist.example.com"
+	req.Host = "jidoka.example.com"
 	rec := httptest.NewRecorder()
 	f.server.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "v1.2.3") || !strings.Contains(rec.Body.String(), `"ok":true`) {
@@ -83,14 +83,14 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	// 1. Loopback listener behind local Caddy/nginx proxy: allows BOTH loopback and public_url host.
 	cfg := testConfig()
 	cfg.Server.Listen = "127.0.0.1:7331"
-	cfg.Server.PublicURL = "https://machinist.example.com"
+	cfg.Server.PublicURL = "https://jidoka.example.com"
 	cfg.Auth.AllowTokenOnlyPublic = true
 	srv, err := New(cfg, store, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := srv.Handler()
-	if rec := serveWithHost(h, "/", "machinist.example.com"); rec.Code != http.StatusOK {
+	if rec := serveWithHost(h, "/", "jidoka.example.com"); rec.Code != http.StatusOK {
 		t.Fatalf("public_url host on loopback proxy = %d, want 200", rec.Code)
 	}
 	if rec := serveWithHost(h, "/healthz", "127.0.0.1:7331"); rec.Code != http.StatusOK {
@@ -108,20 +108,20 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	h2 := srv2.Handler()
-	if rec := serveWithHost(h2, "/healthz", "machinist-abc.a.run.app"); rec.Code != http.StatusOK {
+	if rec := serveWithHost(h2, "/healthz", "jidoka-abc.a.run.app"); rec.Code != http.StatusOK {
 		t.Fatalf("healthz on run.app alias = %d, want 200", rec.Code)
 	}
-	rec := serveWithHost(h2, "/?foo=bar", "machinist-abc.a.run.app")
-	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "https://machinist.example.com/?foo=bar" {
+	rec := serveWithHost(h2, "/?foo=bar", "jidoka-abc.a.run.app")
+	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "https://jidoka.example.com/?foo=bar" {
 		t.Fatalf("GET / on run.app = %d, Location=%q", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := serveWithHost(h2, "/api/v1/tickets", "machinist-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
+	if rec := serveWithHost(h2, "/api/v1/tickets", "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
 		t.Fatalf("API on run.app = %d, want 421", rec.Code)
 	}
-	if rec := serveWithHost(h2, "/auth/github/callback", "machinist-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
+	if rec := serveWithHost(h2, "/auth/github/callback", "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
 		t.Fatalf("OAuth callback on run.app = %d, want 421", rec.Code)
 	}
-	// Local loopback access (e.g. machinist reload on 127.0.0.1:8080) still works on wildcard listeners.
+	// Local loopback access (e.g. jidoka reload on 127.0.0.1:8080) still works on wildcard listeners.
 	if rec := serveWithHost(h2, "/api/v1/tickets", "127.0.0.1:8080"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("loopback API on wildcard listener = %d, want 401 (reached auth, not 421)", rec.Code)
 	}
@@ -254,7 +254,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 
 	var logs bytes.Buffer
 	cfg := testConfig()
-	cfg.Server.PublicURL = "https://machinist.example.com"
+	cfg.Server.PublicURL = "https://jidoka.example.com"
 	cfg.Auth.AllowTokenOnlyPublic = true
 	srv, err := New(cfg, store, testFactory(), "v1.2.3", &logs)
 	if err != nil {
@@ -267,7 +267,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	h := srv.Handler()
 	call := func(method, path, bearer string, body string) int {
 		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
-		req.Host = "machinist.example.com"
+		req.Host = "jidoka.example.com"
 		if bearer != "" {
 			req.Header.Set("Authorization", "Bearer "+bearer)
 		}
@@ -465,7 +465,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: http://127.0.0.1:7331\n  trusted_proxy_hops: 0\ngithub:\n  handle: machinist-bot\n"
+	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: http://127.0.0.1:7331\n  trusted_proxy_hops: 0\ngithub:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +484,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	}
 
 	// Mutate public_url, trusted_proxy_hops, and auth in config.yaml and reload.
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://machinist.example.com\n  trusted_proxy_hops: 1\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: machinist-bot\n"
+	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxy_hops: 1\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -514,14 +514,14 @@ func TestRunnerPollStillRequiresTypedTokenWithBearer(t *testing.T) {
 }
 
 func TestCloudRunRefusesSQLiteDatabase(t *testing.T) {
-	t.Setenv("K_SERVICE", "machinist-prod")
+	t.Setenv("K_SERVICE", "jidoka-prod")
 	cfg := testConfig()
 	cfg.Server.Database = filepath.Join(t.TempDir(), "tickets.db")
 	if _, err := New(cfg, nil, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
 		t.Fatalf("expected Cloud Run SQLite guardrail error, got: %v", err)
 	}
 	// With PostgreSQL URL but empty public_url and allow_token_only_public=false, refuse startup.
-	cfg.Server.Database = "postgres://machinist:secret@db.example.com:5432/machinist?sslmode=require"
+	cfg.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
 	if _, err := New(cfg, nil, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
 		t.Fatalf("expected Cloud Run empty public_url guardrail error, got: %v", err)
 	}
@@ -548,7 +548,7 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: machinist-bot\nnotify:\n  webhook: https://hooks.example.com/old-secret\n"
+	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: jidoka-bot\nnotify:\n  webhook: https://hooks.example.com/old-secret\n"
 	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -561,7 +561,7 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: machinist-bot\nnotify:\n  webhook: https://hooks.example.com/new-secret\n"
+	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: jidoka-bot\nnotify:\n  webhook: https://hooks.example.com/new-secret\n"
 	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
 		t.Fatal(err)
 	}

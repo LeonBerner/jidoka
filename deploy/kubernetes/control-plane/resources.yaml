@@ -1,15 +1,15 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: machinist-system
+  name: jidoka-system
   labels:
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: machinist-state
-  namespace: machinist-system
+  name: jidoka-state
+  namespace: jidoka-system
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: standard-rwo
@@ -20,18 +20,18 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: machinist-private-access
-  namespace: machinist-system
+  name: jidoka-private-access
+  namespace: jidoka-system
 spec:
   podSelector:
     matchLabels:
-      app: machinist-control-plane
+      app: jidoka-control-plane
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              app: machinist-runner
+              app: jidoka-runner
       ports:
         - protocol: TCP
           port: 7341
@@ -39,11 +39,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: machinist-control-plane
-  namespace: machinist-system
+  name: jidoka-control-plane
+  namespace: jidoka-system
 spec:
   selector:
-    app: machinist-control-plane
+    app: jidoka-control-plane
   ports:
     - port: 7341
       targetPort: 7341
@@ -51,19 +51,19 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: machinist-control-plane
-  namespace: machinist-system
+  name: jidoka-control-plane
+  namespace: jidoka-system
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: machinist-control-plane
+      app: jidoka-control-plane
   template:
     metadata:
       labels:
-        app: machinist-control-plane
+        app: jidoka-control-plane
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 90
@@ -75,14 +75,14 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: machinist
-          image: machinist-control-plane
+        - name: jidoka
+          image: jidoka-control-plane
           # config.yaml and the factory directory live on the state volume.
           env:
             - name: GH_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: machinist-github
+                  name: jidoka-github
                   key: GH_TOKEN
           securityContext:
             allowPrivilegeEscalation: false
@@ -117,13 +117,13 @@ spec:
             failureThreshold: 3
           volumeMounts:
             - name: state
-              mountPath: /var/lib/machinist
+              mountPath: /var/lib/jidoka
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: state
           persistentVolumeClaim:
-            claimName: machinist-state
+            claimName: jidoka-state
         - name: tmp
           emptyDir:
             sizeLimit: 2Gi

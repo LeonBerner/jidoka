@@ -24,7 +24,7 @@ func patchGit(patch string, formatErr error, calls *[]string) Git {
 	return func(_ context.Context, stdout io.Writer, args ...string) (string, error) {
 		*calls = append(*calls, strings.Join(args, " "))
 		if args[0] == "push" {
-			return " ! [remote rejected] HEAD -> machinist/t_1 (no workflows)\n", errors.New("exit status 1")
+			return " ! [remote rejected] HEAD -> jidoka/t_1 (no workflows)\n", errors.New("exit status 1")
 		}
 		if args[0] == "rev-list" {
 			io.WriteString(stdout, "0\n")
@@ -55,13 +55,13 @@ func TestPushFailsWithWhatGitHubAnswered(t *testing.T) {
 	}{
 		{
 			"workflow scope",
-			"To https://github.com/o/r.git\n ! [remote rejected] HEAD -> machinist/t_1 (refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission)\nerror: failed to push some refs to 'https://github.com/o/r.git'\n",
-			"GitHub rejected the push: ! [remote rejected] HEAD -> machinist/t_1 (refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission)",
+			"To https://github.com/o/r.git\n ! [remote rejected] HEAD -> jidoka/t_1 (refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission)\nerror: failed to push some refs to 'https://github.com/o/r.git'\n",
+			"GitHub rejected the push: ! [remote rejected] HEAD -> jidoka/t_1 (refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission)",
 		},
 		{
 			"hook with a message",
-			"remote: no workflows        \nremote: \nTo /tmp/o.git\n ! [remote rejected] HEAD -> machinist/t_1 (pre-receive hook declined)\nerror: failed to push some refs to '/tmp/o.git'\n",
-			"GitHub rejected the push: ! [remote rejected] HEAD -> machinist/t_1 (pre-receive hook declined); remote: no workflows",
+			"remote: no workflows        \nremote: \nTo /tmp/o.git\n ! [remote rejected] HEAD -> jidoka/t_1 (pre-receive hook declined)\nerror: failed to push some refs to '/tmp/o.git'\n",
+			"GitHub rejected the push: ! [remote rejected] HEAD -> jidoka/t_1 (pre-receive hook declined); remote: no workflows",
 		},
 		{
 			"no access",

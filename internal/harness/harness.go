@@ -19,7 +19,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // ActionPrefix starts every line that names an action the agent took. The web
@@ -46,7 +46,7 @@ type Usage struct {
 
 // Request is one agent turn: the instructions, the task and the model.
 type Request struct {
-	// System is the agent's instructions: Machinist's rules and the agent
+	// System is the agent's instructions: Jidoka's rules and the agent
 	// file's prompt.
 	System string
 	// Prompt is the job's prompt, which other people wrote.
@@ -85,7 +85,7 @@ func Installed(lookPath func(string) (string, error)) []string {
 	return installed
 }
 
-// Names lists the harnesses Machinist knows, sorted.
+// Names lists the harnesses Jidoka knows, sorted.
 func Names() []string {
 	names := make([]string, 0, len(harnesses))
 	for name := range harnesses {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // startSteps starts a system whose ship preset clones, builds, runs the test
@@ -18,13 +18,13 @@ func startSteps(t *testing.T, test string) (*system, tickets.Ticket) {
 		preset := fmt.Sprintf(`description: Test.
 steps:
   - name: checkout
-    run: gh repo clone "$MACHINIST_REPO" . -- --quiet
+    run: gh repo clone "$JIDOKA_REPO" . -- --quiet
   - name: build
     run: echo built > built.txt
   - name: test
     run: %q
   - name: check
-    run: cat tested.txt > "$MACHINIST_DIR/result.md"
+    run: cat tested.txt > "$JIDOKA_DIR/result.md"
 `, test)
 		writeFile(t, filepath.Join(directory, "presets/ship.yaml"), preset, 0o600)
 	}})

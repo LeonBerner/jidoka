@@ -1,4 +1,4 @@
-module github.com/owainlewis/machinist
+module github.com/LeonBerner/jidoka
 
 go 1.26.6
 

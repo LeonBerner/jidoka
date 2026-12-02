@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
@@ -50,7 +50,7 @@ func stepIndex(steps []Step, name string) int {
 }
 
 // captureCheckpoint snapshots git commits beyond the remote base, uncommitted
-// working tree changes, and $MACHINIST_DIR control files (plus any extra
+// working tree changes, and $JIDOKA_DIR control files (plus any extra
 // filenames such as a gate's details file). Returns an error if any required
 // file or git snapshot fails, or if the total checkpoint exceeds
 // protocol.MaxPatchBytes.
@@ -257,16 +257,16 @@ func checkpointGitEnv(base []string) []string {
 		}
 	}
 	if !hasAuthorName {
-		env = append(env, "GIT_AUTHOR_NAME=machinist")
+		env = append(env, "GIT_AUTHOR_NAME=jidoka")
 	}
 	if !hasAuthorEmail {
-		env = append(env, "GIT_AUTHOR_EMAIL=machinist@localhost")
+		env = append(env, "GIT_AUTHOR_EMAIL=jidoka@localhost")
 	}
 	if !hasCommitterName {
-		env = append(env, "GIT_COMMITTER_NAME=machinist")
+		env = append(env, "GIT_COMMITTER_NAME=jidoka")
 	}
 	if !hasCommitterEmail {
-		env = append(env, "GIT_COMMITTER_EMAIL=machinist@localhost")
+		env = append(env, "GIT_COMMITTER_EMAIL=jidoka@localhost")
 	}
 	return env
 }
@@ -473,7 +473,7 @@ func captureWorktreePatch(ctx context.Context, dir string, env []string) ([]byte
 	if err != nil || status == "" {
 		return nil, err
 	}
-	tmpDir, err := os.MkdirTemp("", "machinist-checkpoint-idx-*")
+	tmpDir, err := os.MkdirTemp("", "jidoka-checkpoint-idx-*")
 	if err != nil {
 		return nil, err
 	}

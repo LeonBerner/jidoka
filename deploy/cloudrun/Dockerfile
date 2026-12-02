@@ -1,9 +1,9 @@
-# Official lean Machinist control-plane image for Google Cloud Run and
+# Official lean Jidoka control-plane image for Google Cloud Run and
 # external-runner container deployments.
 #
 # Distinct from deploy/kubernetes/control-plane.Dockerfile (which bundles
 # kubectl and procps for in-cluster Kubernetes runners), this image contains
-# only ca-certificates, /usr/local/bin/gh, and /usr/local/bin/machinist.
+# only ca-certificates, /usr/local/bin/gh, and /usr/local/bin/jidoka.
 
 FROM --platform=$BUILDPLATFORM golang:1.26.6-bookworm AS build
 ARG TARGETARCH
@@ -18,7 +18,7 @@ RUN go mod download
 COPY . .
 RUN mkdir -p /out \
     && CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH}" \
-       go build -trimpath -ldflags="-X main.version=${VERSION}" -o /out/machinist ./cmd/machinist
+       go build -trimpath -ldflags="-X main.version=${VERSION}" -o /out/jidoka ./cmd/jidoka
 
 # Download and SHA-256 verify the GitHub CLI in the builder stage so curl and
 # tar are not required in the final runtime image.
@@ -34,20 +34,20 @@ FROM debian:bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 1000 machinist \
-    && useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin machinist \
-    && install -d -o root -g root -m 0755 /srv/machinist
+    && groupadd --gid 1000 jidoka \
+    && useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin jidoka \
+    && install -d -o root -g root -m 0755 /srv/jidoka
 
-COPY --from=build /out/machinist /usr/local/bin/machinist
+COPY --from=build /out/jidoka /usr/local/bin/jidoka
 COPY --from=build /out/gh /usr/local/bin/gh
 
-ENV HOME=/tmp/machinist-home \
+ENV HOME=/tmp/jidoka-home \
     GH_CONFIG_DIR=/tmp/gh \
     GIT_TERMINAL_PROMPT=0
 
 USER 1000:1000
-WORKDIR /srv/machinist
+WORKDIR /srv/jidoka
 EXPOSE 8080
 
-ENTRYPOINT ["machinist"]
-CMD ["start", "--config=/srv/machinist/config.yaml"]
+ENTRYPOINT ["jidoka"]
+CMD ["start", "--config=/srv/jidoka/config.yaml"]

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (f *fixture) newToken(t *testing.T, name, role string) string {
@@ -127,14 +127,14 @@ func TestScopedTokensLimitHTTPRoutes(t *testing.T) {
 		body                      any
 		want                      int
 	}{
-		{"read lists jobs", http.MethodGet, "/machinist/jobs", readToken, nil, http.StatusOK},
+		{"read lists jobs", http.MethodGet, "/jidoka/jobs", readToken, nil, http.StatusOK},
 		{"read lists automations", http.MethodGet, "/api/v1/automations", readToken, nil, http.StatusOK},
-		{"read cannot run job", http.MethodPost, "/machinist/run", readToken, runRequest("k-read"), http.StatusForbidden},
-		{"read cannot cancel job", http.MethodPost, "/machinist/jobs/t_missing/cancel", readToken, nil, http.StatusForbidden},
+		{"read cannot run job", http.MethodPost, "/jidoka/run", readToken, runRequest("k-read"), http.StatusForbidden},
+		{"read cannot cancel job", http.MethodPost, "/jidoka/jobs/t_missing/cancel", readToken, nil, http.StatusForbidden},
 		{"read cannot list tokens", http.MethodGet, "/api/v1/tokens", readToken, nil, http.StatusForbidden},
 		{"read cannot sign in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": readToken}, http.StatusForbidden},
-		{"run lists jobs", http.MethodGet, "/machinist/jobs", runToken, nil, http.StatusOK},
-		{"run starts job", http.MethodPost, "/machinist/run", runToken, runRequest("k-run"), http.StatusCreated},
+		{"run lists jobs", http.MethodGet, "/jidoka/jobs", runToken, nil, http.StatusOK},
+		{"run starts job", http.MethodPost, "/jidoka/run", runToken, runRequest("k-run"), http.StatusCreated},
 		{"run cannot list tokens", http.MethodGet, "/api/v1/tokens", runToken, nil, http.StatusForbidden},
 		{"run cannot add project", http.MethodPost, "/api/v1/projects", runToken, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
 		{"run cannot sign in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": runToken}, http.StatusForbidden},

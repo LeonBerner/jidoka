@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // A finished run that cannot be recorded, here because GitHub refuses the pull
@@ -19,7 +19,7 @@ func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 		writeFile(t, filepath.Join(directory, "presets", "quick.yaml"), "description: Test.\ntimeout: 1m\nsteps:\n  - name: quick\n    run: \"true\"\n", 0o600)
 	}})
 	s.github.FailOn("pr list", "HTTP 401: Bad credentials")
-	status, body := s.call(t, http.MethodPost, "/machinist/run", map[string]any{
+	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
 		"key": "quick-1", "preset": "quick", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "Say hello",
 	})
 	var created jobView

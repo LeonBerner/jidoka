@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	machinistexamples "github.com/owainlewis/machinist/examples"
-	"github.com/owainlewis/machinist/internal/config"
+	jidokaexamples "github.com/LeonBerner/jidoka/examples"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -21,7 +21,7 @@ import (
 // recording the SHA-256 of each shipped file as last installed or upgraded.
 const ManifestName = "manifest.yaml"
 
-const manifestHeader = "# Written by machinist init and machinist factory upgrade.\n" +
+const manifestHeader = "# Written by jidoka init and jidoka factory upgrade.\n" +
 	"# Hashes of shipped factory files as last installed, used to tell edited files from out-of-date ones.\n"
 
 // FileStatus describes how one installed factory file compares to the binary's
@@ -79,9 +79,9 @@ type UpgradeResult struct {
 	ManifestUpdated bool
 }
 
-// Shipped returns the starter factory files embedded in this Machinist binary.
+// Shipped returns the starter factory files embedded in this Jidoka binary.
 func Shipped() fs.FS {
-	sub, err := fs.Sub(machinistexamples.Files, "factory")
+	sub, err := fs.Sub(jidokaexamples.Files, "factory")
 	if err != nil {
 		panic(err)
 	}
@@ -441,7 +441,7 @@ func WarningLine(updates []FileUpdate) string {
 	if len(updates) == 1 {
 		noun = "factory file is"
 	}
-	return fmt.Sprintf("%s out of date (%s); run machinist factory upgrade", noun, strings.Join(names, ", "))
+	return fmt.Sprintf("%s out of date (%s); run jidoka factory upgrade", noun, strings.Join(names, ", "))
 }
 
 func classifyFile(directory, rel string, shippedBody []byte, manifestHash string) (FileStatus, []byte, error) {
@@ -505,7 +505,7 @@ func writeShippedFile(target, rel string, body []byte) error {
 }
 
 func writeFileAtomic(path string, body []byte, mode fs.FileMode) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), ".machinist-tmp-*")
+	temp, err := os.CreateTemp(filepath.Dir(path), ".jidoka-tmp-*")
 	if err != nil {
 		return fmt.Errorf("create temp file for %s: %w", path, err)
 	}

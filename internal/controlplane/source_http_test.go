@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // signedInRun starts a job the way the web app does: with the session cookie,
@@ -20,7 +20,7 @@ func (f *fixture) signedInRun(t *testing.T, key string) job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequest(http.MethodPost, f.http.URL+"/machinist/run", bytes.NewReader(encoded))
+	request, err := http.NewRequest(http.MethodPost, f.http.URL+"/jidoka/run", bytes.NewReader(encoded))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestAJobStartedWithCurlIsFromTheAPIWithNoLink(t *testing.T) {
 	if created.Source != tickets.OriginAPI || created.SourceURL != "" {
 		t.Fatalf("job = %+v", created)
 	}
-	_, body := f.call(t, http.MethodGet, "/machinist/jobs/"+created.ID, f.token, nil)
+	_, body := f.call(t, http.MethodGet, "/jidoka/jobs/"+created.ID, f.token, nil)
 	var raw map[string]any
 	if err := json.Unmarshal(body, &raw); err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestAJobFromLinearLinksToItsIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, body := f.call(t, http.MethodGet, "/machinist/jobs/"+created.ID, f.token, nil)
+	_, body := f.call(t, http.MethodGet, "/jidoka/jobs/"+created.ID, f.token, nil)
 	if view := decodeJob(t, body); view.Source != "linear" || view.SourceURL != "https://linear.app/x/issue/ENG-1" {
 		t.Fatalf("job = %+v", view)
 	}
@@ -88,7 +88,7 @@ func TestJobListsFilterBySource(t *testing.T) {
 	fromAPI := f.run(t, "k1")
 	fromWeb := f.signedInRun(t, "ui-k2")
 
-	_, body := f.call(t, http.MethodGet, "/machinist/jobs?source=web", f.token, nil)
+	_, body := f.call(t, http.MethodGet, "/jidoka/jobs?source=web", f.token, nil)
 	var jobs struct {
 		Jobs []job `json:"jobs"`
 	}
@@ -104,7 +104,7 @@ func TestJobListsFilterBySource(t *testing.T) {
 		t.Fatalf("tickets = %s, err = %v", body, err)
 	}
 
-	_, body = f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	_, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	if err := json.Unmarshal(body, &jobs); err != nil || len(jobs.Jobs) != 2 {
 		t.Fatalf("jobs = %s, err = %v", body, err)
 	}

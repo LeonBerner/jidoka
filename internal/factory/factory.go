@@ -14,11 +14,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/triggers"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/triggers"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -132,7 +132,7 @@ type Preset struct {
 	// this preset. Empty matches any runner.
 	RunsOn []string
 	// Inputs are the named parameters this preset accepts, injected into steps
-	// as MACHINIST_INPUT_<UPPER(NAME)>.
+	// as JIDOKA_INPUT_<UPPER(NAME)>.
 	Inputs map[string]Input
 	// OnMerge lists downstream presets started automatically once a job's pull
 	// request merges.
@@ -347,7 +347,7 @@ func Load(directory string) (*Factory, error) {
 	}
 	for _, subdir := range []string{"pipelines", "presets"} {
 		if old, _ := filepath.Glob(filepath.Join(directory, subdir, "*.toml")); len(old) > 0 {
-			return nil, fmt.Errorf("pipeline: %s is TOML, and Machinist now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
+			return nil, fmt.Errorf("pipeline: %s is TOML, and Jidoka now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
 		}
 	}
 	rawPresets := map[string]rawPreset{}
@@ -989,7 +989,7 @@ func parsePreset(name, body string, agents map[string]harness.Agent) (rawPreset,
 				if _, ok := agents[step.Agent]; !ok {
 					return rawPreset{}, fmt.Errorf("step %s: agent %q is not in agents/", step.Name, step.Agent)
 				}
-				run = "machinist agent " + step.Agent
+				run = "jidoka agent " + step.Agent
 				hasCommand = true
 			case strings.TrimSpace(step.Run) != "":
 				hasCommand = true
@@ -1595,7 +1595,7 @@ const frontMatterFence = "---\n"
 
 func parseAutomation(name, body string) (Automation, error) {
 	if strings.HasPrefix(body, "+++\n") {
-		return Automation{}, errors.New("front matter is TOML between +++ lines, and Machinist now reads YAML between --- lines")
+		return Automation{}, errors.New("front matter is TOML between +++ lines, and Jidoka now reads YAML between --- lines")
 	}
 	if !strings.HasPrefix(body, frontMatterFence) {
 		return Automation{}, errors.New("must start with --- YAML front matter")

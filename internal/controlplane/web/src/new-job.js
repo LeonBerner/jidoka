@@ -83,7 +83,7 @@ export function initialInputValues(pipeline, saved = null) {
   return values;
 }
 
-// runRequest is the body of POST /machinist/run for what the form holds.
+// runRequest is the body of POST /jidoka/run for what the form holds.
 export function runRequest({ key, pipeline, preset, repo, baseBranch = "", base_branch = "", prompt, inputs, pipelineInputs: declared, presetInputs: legacyDeclared, harness = "", model = "" }) {
   const selectedPipeline = pipeline ?? preset;
   const declaredInputs = declared ?? legacyDeclared;

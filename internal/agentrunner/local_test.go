@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const localRun = "run_0123456789abcdef01234567"
@@ -34,7 +34,7 @@ func localRequest(steps ...runner.Step) runner.RunRequest {
 		TicketID:      "t_0123456789abcdef",
 		Preset:        "default",
 		Repository:    "owner/repo",
-		Branch:        "machinist/t_0123456789abcdef",
+		Branch:        "jidoka/t_0123456789abcdef",
 		Vars:          map[string]string{"repo": "owner/repo"},
 		Prompt:        "THE PROMPT",
 		Steps:         steps,
@@ -46,17 +46,17 @@ func localRequest(steps ...runner.Step) runner.RunRequest {
 
 func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
-	cfg := config.Runner{Env: []string{"MACHINIST_TEST_KEY"}}
+	cfg := config.Runner{Env: []string{"JIDOKA_TEST_KEY"}}
 	_, err := NewLocal(cfg)
 	if err == nil {
 		t.Fatal("expected error for unset env variable")
 	}
-	for _, want := range []string{"MACHINIST_TEST_KEY", "runner.yaml", "login: true"} {
+	for _, want := range []string{"JIDOKA_TEST_KEY", "runner.yaml", "login: true"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("error = %q, want substring %q", err.Error(), want)
 		}
 	}
-	t.Setenv("MACHINIST_TEST_KEY", "y")
+	t.Setenv("JIDOKA_TEST_KEY", "y")
 	if _, err := NewLocal(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 	output := t.TempDir()
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("MACHINIST_PARENT_SECRET", "must-not-leak")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	local, data := newLocal(t, config.Runner{Env: []string{"ANTHROPIC_API_KEY"}})
 	result := local.Execute(t.Context(), localRequest(runner.Step{Name: "look", Run: "env > " + output + "/env; cat > " + output + "/prompt; pwd > " + output + "/pwd"}))
 	if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Summary != "Every step passed." {
@@ -76,7 +76,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(data, "work", localRun)
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "MACHINIST_REPO=owner/repo", "MACHINIST_BRANCH=machinist/t_0123456789abcdef", "MACHINIST_JOB_ID=t_0123456789abcdef", "GIT_AUTHOR_NAME=bot"} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/t_0123456789abcdef", "JIDOKA_JOB_ID=t_0123456789abcdef", "GIT_AUTHOR_NAME=bot"} {
 		if !strings.Contains(string(environment), want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}

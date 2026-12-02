@@ -102,7 +102,7 @@ func gateBlocker(gate Gate) string {
 }
 
 const (
-	gateHeadingPrefix       = "### Machinist Merge Gate — "
+	gateHeadingPrefix       = "### Jidoka Merge Gate — "
 	gateHeadingAutoMerge    = gateHeadingPrefix + "Approved for auto-merge"
 	gateHeadingApprovedOpen = gateHeadingPrefix + "Approved (left open)"
 	gateHeadingHumanReview  = gateHeadingPrefix + "Human review required"
@@ -117,7 +117,7 @@ func shortSHA(head string) string {
 }
 
 // FormatGateComment formats a concise Markdown judgment comment for the pull
-// request explaining whether Machinist will auto-merge it or hold it for a person.
+// request explaining whether Jidoka will auto-merge it or hold it for a person.
 func FormatGateComment(gate Gate, head string, willAutoMerge bool, hold string) string {
 	shortHead := shortSHA(head)
 	heading := gateHeadingHumanReview
@@ -219,7 +219,7 @@ func GateLabel(gate Gate, willAutoMerge bool, autoMergeEnabled bool) (name, colo
 	}
 }
 
-// isGateLabel reports whether name is one of Machinist's merge-gate outcome
+// isGateLabel reports whether name is one of Jidoka's merge-gate outcome
 // labels managed on pull requests.
 func isGateLabel(name string) bool {
 	switch name {

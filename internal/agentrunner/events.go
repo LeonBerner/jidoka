@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func (d *Daemon) runDirectory(runID string) string {

@@ -5,13 +5,13 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/spf13/cobra"
 )
 
 // newAgentLogCommand runs an agent inside a step so its progress shows while
-// it works: machinist agent-log -- claude --print --output-format stream-json.
+// it works: jidoka agent-log -- claude --print --output-format stream-json.
 func newAgentLogCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "agent-log -- <command> [args...]",
@@ -22,7 +22,7 @@ func newAgentLogCommand(options *commandOptions) *cobra.Command {
 		DisableFlagParsing: false,
 		RunE: func(command *cobra.Command, args []string) error {
 			usagePath := ""
-			if directory := os.Getenv("MACHINIST_DIR"); directory != "" {
+			if directory := os.Getenv("JIDOKA_DIR"); directory != "" {
 				usagePath = filepath.Join(directory, harness.UsageFile)
 			}
 			code, err := harness.Run(command.Context(), harness.Format, args, options.stdin, options.stdout, options.stderr, usagePath)

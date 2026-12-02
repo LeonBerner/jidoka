@@ -22,7 +22,7 @@ func TestConfigPipelineAliasesAndConflicts(t *testing.T) {
   default_pipeline: fast
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/repo
 
@@ -57,7 +57,7 @@ linear:
   default_preset: legacy-default
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/repo
 

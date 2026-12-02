@@ -2,15 +2,15 @@
 
 The factory is a directory of plain files on the control plane, normally `factory/` beside
 `config.yaml`, in the same git repository. It is read at startup and reloaded on demand with
-`machinist reload` — a restart is no longer needed after changing pipelines, agents, prompts,
+`jidoka reload` — a restart is no longer needed after changing pipelines, agents, prompts,
 scripts, automations, or reloadable `config.yaml` settings. An invalid factory stops startup,
-or during `machinist reload` leaves the running control plane unchanged and reports the
+or during `jidoka reload` leaves the running control plane unchanged and reports the
 problem. Runs already queued or running keep the job they started with.
 
 Only `server.listen`, `server.public_url`, `server.trusted_proxy_hops`, `server.database`,
 `server.tls_cert`, `server.tls_key`, `auth.*`, and `notify.webhook` in `config.yaml` (plus
 process environment variables such as `GH_TOKEN` and `LINEAR_*`) still need a control plane
-restart; `machinist reload` names any of those settings when they differ and does not apply
+restart; `jidoka reload` names any of those settings when they differ and does not apply
 them.
 
 ```text
@@ -27,24 +27,24 @@ Keep what an agent is told in `agents/`, shell in `scripts/`, and pipelines to a
 of steps that call them.
 
 > [!NOTE]
-> For backwards compatibility, Machinist still accepts legacy `factory/presets/<name>.yaml`
+> For backwards compatibility, Jidoka still accepts legacy `factory/presets/<name>.yaml`
 > alongside `factory/pipelines/<name>.yaml` (duplicate names across both directories are rejected)
 > as well as `preset:` aliases in `trigger:`, `on_merge:`, and automation front matter.
 
 ## Upgrading shipped factory files
 
-`machinist init` records the SHA-256 hash of each shipped file in `factory/manifest.yaml`.
-When a newer Machinist binary ships updated factory files, the control plane warns at
+`jidoka init` records the SHA-256 hash of each shipped file in `factory/manifest.yaml`.
+When a newer Jidoka binary ships updated factory files, the control plane warns at
 startup and on the Settings page which files are out of date.
 
-Run `machinist factory upgrade` from the configuration directory to apply them:
+Run `jidoka factory upgrade` from the configuration directory to apply them:
 
 - Unedited files that match an older shipped hash are updated in place.
 - Missing shipped files are created.
-- Files your team has edited are never overwritten; Machinist prints a diff against the
+- Files your team has edited are never overwritten; Jidoka prints a diff against the
   shipped version instead. Pass `--force` to overwrite edited files with the shipped copies.
 
-Commit the updated files and `factory/manifest.yaml`, then run `machinist reload` (no restart needed).
+Commit the updated files and `factory/manifest.yaml`, then run `jidoka reload` (no restart needed).
 
 ## Pipelines
 
@@ -75,7 +75,7 @@ steps:
 shows it, with the steps, under the pipeline picker.
 
 A step has one of `run`, `agent`, `gate`, or `trigger`. `run` is shell; use `run: |` for more
-than one line. `agent` names a file in `agents/`, and the step runs `machinist agent <name>`.
+than one line. `agent` names a file in `agents/`, and the step runs `jidoka agent <name>`.
 `gate` pauses the job for human approval, and `trigger` starts a downstream pipeline as a linked
 child job.
 
@@ -133,7 +133,7 @@ steps:
     after: implement
     run: revise.sh
   - name: merge
-    run: machinist merge --require-gate
+    run: jidoka merge --require-gate
 ```
 
 To insert new steps at a specific point in an inherited pipeline, add `before: <step>` or
@@ -171,8 +171,8 @@ Override precedence is **step > pipeline > `agents/<name>.md` front matter**:
   the step uses `agent: <name>` or a shell script such as `review.sh`, `revise.sh` or
   `publish.sh`.
 - Step-level `harness` and `model` override the pipeline for that step alone. The runner passes
-  the effective values to the step as `MACHINIST_HARNESS` and `MACHINIST_MODEL`, which
-  `machinist agent` reads.
+  the effective values to the step as `JIDOKA_HARNESS` and `JIDOKA_MODEL`, which
+  `jidoka agent` reads.
 - Switching `harness` without setting `model` drops any model inherited from the previous
   harness (and any custom `command:` in the agent file), so a model name from one harness is
   never passed to another.
@@ -213,8 +213,8 @@ Rules for pipeline inputs:
 - **Value limits:** Every default and runtime value must be valid UTF-8, contain no NUL bytes,
   and be at most `1024` bytes (`1 KiB`).
 - **Environment variables:** Each declared input is injected into every step as
-  `MACHINIST_INPUT_<UPPER(NAME)>` (for example `environment` becomes `MACHINIST_INPUT_ENVIRONMENT`),
-  keeping a separate prefix from built-in `MACHINIST_*` variables.
+  `JIDOKA_INPUT_<UPPER(NAME)>` (for example `environment` becomes `JIDOKA_INPUT_ENVIRONMENT`),
+  keeping a separate prefix from built-in `JIDOKA_*` variables.
 - **Inheritance:** A pipeline using `extends:` inherits its base pipeline's `inputs:` and can add new
   inputs or override the `description` or `default` of an inherited input.
 - **Non-interactive entrypoints:** Pipelines configured as `server.default_pipeline`,
@@ -225,7 +225,7 @@ Rules for pipeline inputs:
   - **Web app:** The **New job** form renders one field per declared input on the selected pipeline
     (pre-filled with defaults and marking required fields). Non-empty inputs are displayed on the
     job page.
-  - **Run API & MCP:** Pass pipeline inputs in `vars` on `POST /machinist/run` (alongside `repo`) or
+  - **Run API & MCP:** Pass pipeline inputs in `vars` on `POST /jidoka/run` (alongside `repo`) or
     on the MCP `run_job` tool (where `repo` stays a top-level argument).
   - **Automations:** File automations (`factory/automations/*.md`) accept an optional `vars:` YAML
     map in front matter (validated at load/reload time). UI/database automations store `vars` on the
@@ -264,7 +264,7 @@ Gate fields and syntax rules:
 - `timeout` is optional: a positive Go duration such as `24h` or `72h`. When omitted on a manual,
   Run API, MCP, GitHub Issues, or Linear job, the job waits until someone approves, denies, or
   cancels it.
-- `details` is optional: a single safe filename inside `$MACHINIST_DIR` matching
+- `details` is optional: a single safe filename inside `$JIDOKA_DIR` matching
   `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (no `/`, no `..`, no symlinks), read as a regular file up to
   `64 KiB`. If the file was not written, `details` is empty; if it is non-regular or over
   `64 KiB`, the run fails.
@@ -279,18 +279,18 @@ How pause and resume work:
 
 1. **Checkpoint and pause:** When a runner reaches a `gate` step, it reads any configured
    `details` file and captures a workspace checkpoint containing the pinned base commit SHA,
-   commits beyond that base, uncommitted worktree changes, Machinist control files, and the
+   commits beyond that base, uncommitted worktree changes, Jidoka control files, and the
    `details` file. Unlike failure checkpoints, if a gate checkpoint exceeds `4 MiB` or the git
    snapshot fails, the run fails immediately instead of parking an unresumable job. Otherwise the
    runner frees its slot, deletes its workspace, and the control plane moves the job to `waiting`.
 2. **Notifications and visibility:** Waiting jobs appear in the Board's **Review** column with a
    `Gate` badge, increment the Dashboard's waiting count, and show a **Gate** panel on the job
    page (displaying `message`, `details` in a safe `<pre>` block, timeout info, and **Approve** /
-   **Deny** controls with an optional reason). If `notify.webhook` is set, Machinist posts an alert
+   **Deny** controls with an optional reason). If `notify.webhook` is set, Jidoka posts an alert
    with the static `gate.message` and job URL (never `details`). Jobs started from
    [GitHub Issues](github-issues.md) or [Linear](linear.md) also post a comment on the originating
    issue.
-3. **Approve:** Approving (via the web UI, `POST /machinist/jobs/{id}/approve`, or MCP
+3. **Approve:** Approving (via the web UI, `POST /jidoka/jobs/{id}/approve`, or MCP
    `approve_job`) requires `run` scope (`admin`/`member` users or `full`/`run` tokens). The control
    plane moves the job back to `working` and queues a resumed run starting at the step after the
    gate. Any online runner matching the pipeline's `runs_on` and harnesses runs `checkout`, restores
@@ -348,8 +348,8 @@ How triggers work:
   parent job when `server.public_url` is set), and receives any parent `vars` whose names are
   declared in the child pipeline's `inputs:`, overlaid with the trigger's explicit `vars:`. Steps in
   the child job receive:
-  - `MACHINIST_PARENT_JOB_ID`: the parent job's ID.
-  - `MACHINIST_MERGE_SHA` (for `on_merge` triggers): the merge commit SHA landed on the base
+  - `JIDOKA_PARENT_JOB_ID`: the parent job's ID.
+  - `JIDOKA_MERGE_SHA` (for `on_merge` triggers): the merge commit SHA landed on the base
     branch (works for merge commits, squash merges, and rebase merges).
 - **Independent execution & credential isolation:** The child runs with its own `runs_on`,
   `timeout`, `harness`/`model`, and `steps` (for example, keeping deploy credentials only on
@@ -360,7 +360,7 @@ How triggers work:
   sandboxes. The runner records triggered pipelines and reports them to the control plane when the
   run finishes or pauses at a gate, and the control plane creates each child idempotently.
 - **When `on_merge` fires:** Fires once idempotently when the parent job's pull request transitions
-  to merged (whether auto-merged by Machinist, merged by a person, or already merged when a run
+  to merged (whether auto-merged by Jidoka, merged by a person, or already merged when a run
   completes). It does not fire if the pull request stays open, closes without merging, was never
   opened, or if the parent job was `cancelled`.
 - **Load-time checks and cycle detection:** Checked at factory load and reload after `extends`
@@ -375,7 +375,7 @@ How triggers work:
 
 ### Worked example: Issue to production
 
-`machinist init` continues to install only the `default` pipeline. To build an end-to-end
+`jidoka init` continues to install only the `default` pipeline. To build an end-to-end
 issue-to-production workflow with spec approval, PR auto-merge, and staged deploys on dedicated
 deploy runners, add two pipelines to `factory/pipelines/` (plus `factory/agents/spec.md` and deploy
 scripts in `factory/scripts/`):
@@ -391,7 +391,7 @@ on_merge:
 steps:
   - name: spec
     before: implement
-    agent: spec            # factory/agents/spec.md writes $MACHINIST_DIR/spec.md
+    agent: spec            # factory/agents/spec.md writes $JIDOKA_DIR/spec.md
   - name: approve-spec
     before: implement
     gate:
@@ -414,11 +414,11 @@ steps:
   - name: checkout
     run: |
       checkout.sh
-      git checkout --detach "${MACHINIST_MERGE_SHA:-origin/HEAD}"
+      git checkout --detach "${JIDOKA_MERGE_SHA:-origin/HEAD}"
   - name: deploy-staging
-    run: deploy.sh "$MACHINIST_INPUT_ENVIRONMENT"
+    run: deploy.sh "$JIDOKA_INPUT_ENVIRONMENT"
   - name: smoke-staging
-    run: smoke-test.sh "$MACHINIST_INPUT_ENVIRONMENT" > "$MACHINIST_DIR/smoke.md"
+    run: smoke-test.sh "$JIDOKA_INPUT_ENVIRONMENT" > "$JIDOKA_DIR/smoke.md"
   - name: approve-production
     gate:
       message: Promote to production?
@@ -434,16 +434,16 @@ How a job flows through these two pipelines:
 
 1. Start a `feature` job from [GitHub Issues](github-issues.md), [Linear](linear.md), the web
    app, Run API, or MCP. It checks out the repo, runs
-   `spec` to write `$MACHINIST_DIR/spec.md`, saves a checkpoint, frees its runner slot, and pauses
+   `spec` to write `$JIDOKA_DIR/spec.md`, saves a checkpoint, frees its runner slot, and pauses
    at `approve-spec`.
-2. A reviewer reads `spec.md` in the job's Gate panel and clicks **Approve**. Machinist resumes on
+2. A reviewer reads `spec.md` in the job's Gate panel and clicks **Approve**. Jidoka resumes on
    any matching runner at `implement`, runs `publish`, `merge-gate`, and `merge`, and opens (or
    auto-merges) the pull request.
 3. Once the pull request merges, `on_merge` starts a linked `deploy` child job with
-   `MACHINIST_PARENT_JOB_ID` and `MACHINIST_MERGE_SHA` set. Only a runner advertising the `deploy`
+   `JIDOKA_PARENT_JOB_ID` and `JIDOKA_MERGE_SHA` set. Only a runner advertising the `deploy`
    label claims it.
 4. `deploy` checks out the exact merged commit, deploys and smoke-tests `staging`, writes
-   `$MACHINIST_DIR/smoke.md`, and pauses at `approve-production`. Approving promotes that exact
+   `$JIDOKA_DIR/smoke.md`, and pauses at `approve-production`. Approving promotes that exact
    pinned commit to `production` and runs production smoke tests.
 
 ### Agents
@@ -459,7 +459,7 @@ command: /opt/codex   # optional; the program to run, if it is not on PATH
 Review the change on this branch...
 ```
 
-`machinist agent <name>` gives the agent a system prompt in three parts: where it is
+`jidoka agent <name>` gives the agent a system prompt in three parts: where it is
 working (the repository, the branch and the control directory), then `prompts/rules.md`
 if there is one, then the agent file's prompt. The job's prompt is the work. It runs the
 harness headless with every permission, prints its progress as it goes, and records the
@@ -474,9 +474,9 @@ tokens and cost the harness reports. The step fails when the agent exits non-zer
 
 The web app shows which agent runs each step, on which harness and model: on the New job
 form, on the job page, and on running jobs on the board and the Runners page.
-Machinist reads this from the step's `agent:` or from `machinist agent <name>` in its command
+Jidoka reads this from the step's `agent:` or from `jidoka agent <name>` in its command
 or in a script from `scripts/` that it runs. Once a step has run, it shows what actually ran,
-which `machinist agent` records.
+which `jidoka agent` records.
 
 Each harness must be installed and signed in on the runner. To use a different agent for a
 step, change `harness` in its file. To change what a step asks for, edit its prompt.
@@ -488,15 +488,15 @@ The shipped agents:
 | `implement` | Inspect relevant code and outline a brief plan, make the change with tests (a failing test first for a bug), run the repository's own checks without claiming a check passed unless it ran, self-review the diff before finishing, and commit. Never push, open a pull request or merge |
 | `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
 | `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
-| `publish` | Open one ready pull request with a summary, testing, optional review (only when `review.json` exists), and assumptions. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `machinist push`, and runs it only when the branch has commits |
-| `merge-gate` | Judge the final diff against `.machinist/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or GitHub credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
+| `publish` | Open one ready pull request with a summary, testing, optional review (only when `review.json` exists), and assumptions. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
+| `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or GitHub credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
 
 When you opt into a separate review step (see [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml)),
 it is worth most from a different model family than the one that wrote the change. If Codex or agy
 is on your runners, set `harness: codex` or `harness: agy` on the `review` step or in `agents/review.md`.
 
-The last step, `machinist merge`, is code, not an agent. The default pipeline runs
-`machinist merge --without-review --require-gate`. It reads `review.json` (when present) and
+The last step, `jidoka merge`, is code, not an agent. The default pipeline runs
+`jidoka merge --without-review --require-gate`. It reads `review.json` (when present) and
 `merge-gate.json`, posts the merge gate judgment as a comment on the pull request, hands the
 pull request to the control plane and ends at once, so the run is over and its runner slot is
 free while CI runs. The result says whether the pull request will merge or stays open, and
@@ -505,7 +505,7 @@ It merges the pull request with `gh pr merge` when all of these hold, and otherw
 open for a person:
 
 - `github.auto_merge` is on. The control plane checks its own setting, whatever a step says.
-- When a pipeline requires a review step (`machinist merge --require-gate`, without
+- When a pipeline requires a review step (`jidoka merge --require-gate`, without
   `--without-review`), `review.json` must be valid with verdict `accepted` (a missing review
   leaves the pull request open). The default single-agent pipeline passes `--without-review`,
   so no `review.json` is required.
@@ -542,7 +542,7 @@ of immediately failing or abandoning it:
 - **Safety guardrails:** PR Steward never runs if a person pushed commits to the branch after
   the last run's head commit, or if the pull request was already merged or closed.
 - **Metrics:** Automatic steward retries are not counted as human `reruns` touches in Dashboard
-  metrics. Once `github.steward_retries` is exhausted, Machinist falls back to marking the job
+  metrics. Once `github.steward_retries` is exhausted, Jidoka falls back to marking the job
   `failed` (on CI failure) or leaving the pull request open (on merge conflict) and notifies
   a person.
 
@@ -553,29 +553,29 @@ keeps the first review as `first-review.json` and runs the review again on the f
 and only that verdict counts. When the first review accepted the change, no revise agent
 runs.
 
-`machinist verdict` prints the verdict, for scripts like these. `machinist gate` validates and prints `merge-gate.json`.
+`jidoka verdict` prints the verdict, for scripts like these. `jidoka gate` validates and prints `merge-gate.json`.
 
 ### Merge gate and policy
 
 The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`) after `publish` and before `merge`:
 
-- **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${MACHINIST_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
+- **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
-- **Per-repository override (security invariant):** Commit `.machinist/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.machinist/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$MACHINIST_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
-- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `machinist gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`), merge-policy edits, SQL migrations, or newly skipped tests — regardless of what the model returned.
-- **PR comments, outcome labels & observe mode:** `machinist merge` posts the Merge Gate judgment as a comment on the pull request via `gh pr comment` and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
-- **Opting out:** In a custom pipeline without a `merge-gate` step, use `machinist merge --without-review` (or `machinist merge` if you include a `review` step), without `--require-gate`.
+- **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
+- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`), merge-policy edits, SQL migrations, or newly skipped tests — regardless of what the model returned.
+- **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request via `gh pr comment` and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
+- **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
-`machinist push` pushes the job's branch. When GitHub rejects the push, for example because
+`jidoka push` pushes the job's branch. When GitHub rejects the push, for example because
 the token cannot change workflow files, the step fails with GitHub's answer. The job fails,
 says why, and the merge step never runs. A job whose branch has no commits pushes nothing
 and is done without a pull request.
 
 The runner removes the workspace when the run ends, so a rejected push first saves the
-change: `git format-patch` of the commits beyond `$MACHINIST_BASE_REF` (defaulting to `origin/HEAD`), written to `change.patch` in
+change: `git format-patch` of the commits beyond `$JIDOKA_BASE_REF` (defaulting to `origin/HEAD`), written to `change.patch` in
 the control directory. `format-patch` skips merge commits, so when the branch has one, for
 example where the job merged the base branch in to resolve a conflict, the patch is one commit
-of everything the branch changed since it forked from `$MACHINIST_BASE_REF`, resolution included.
+of everything the branch changed since it forked from `$JIDOKA_BASE_REF`, resolution included.
 The control plane keeps it with the run, and the job page links to it. Download it and apply
 it with `git am`, then push it yourself, without running the agent again. Any step can leave `change.patch` the same way. A patch over 4 MiB is not kept.
 
@@ -585,8 +585,8 @@ to stderr.
 ### Prompts and scripts
 
 Every run carries the factory's `agents/`, `prompts/` and `scripts/` to the runner, so they
-work on any runner, local or Kubernetes. They are written under `$MACHINIST_DIR`, and
-`$MACHINIST_DIR/scripts` is first on `PATH`, so a step runs a script by its file name.
+work on any runner, local or Kubernetes. They are written under `$JIDOKA_DIR`, and
+`$JIDOKA_DIR/scripts` is first on `PATH`, so a step runs a script by its file name.
 Together they must be under 4 MiB.
 
 `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
@@ -595,7 +595,7 @@ repository and switches to the job's branch.
 
 ### Live output from an agent
 
-`machinist agent` turns each harness's event stream into one line per message or action
+`jidoka agent` turns each harness's event stream into one line per message or action
 as it happens:
 
 ```
@@ -606,11 +606,11 @@ Finished after 12 turns in 3m10s, $0.42
 ```
 
 Lines that start with `▸` are actions. The job page shows the latest one as what a running
-job is doing. `machinist agent` also records the tokens and cost the agent reports, so the
+job is doing. `jidoka agent` also records the tokens and cost the agent reports, so the
 job page and the dashboard can count them. Codex and agy report tokens but no cost, so their
 steps show the cost as not reported, and a total that leaves them out ends in `+`. An agent
 with no `model:` shows the model its harness said it started with. To run some other command from
-a `run` step with the same live lines, wrap it: `machinist agent-log -- <command>`. Output
+a `run` step with the same live lines, wrap it: `jidoka agent-log -- <command>`. Output
 that is not Claude Code's stream passes through unchanged.
 
 Step names are letters, digits, hyphens and underscores, and are unique in a pipeline.
@@ -619,19 +619,19 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 
 | Variable | Value |
 | --- | --- |
-| `MACHINIST_REPO` | The job's repository, as `owner/name` |
-| `MACHINIST_BRANCH` | `machinist/<job id>`, the branch for the job's work |
-| `MACHINIST_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
-| `MACHINIST_BASE_REF` | `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
-| `MACHINIST_JOB_ID` | The job's ID |
-| `MACHINIST_PRESET` | The pipeline's name |
-| `MACHINIST_DIR` | The control directory, outside the workspace |
-| `MACHINIST_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `MACHINIST_INPUT_ENVIRONMENT` |
-| `MACHINIST_PARENT_JOB_ID` | The parent job's ID, when the job was started by a `trigger` step or `on_merge` |
-| `MACHINIST_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
-| `MACHINIST_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `machinist agent` |
-| `MACHINIST_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `machinist agent` |
-| `MACHINIST_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml` |
+| `JIDOKA_REPO` | The job's repository, as `owner/name` |
+| `JIDOKA_BRANCH` | `jidoka/<job id>`, the branch for the job's work |
+| `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
+| `JIDOKA_BASE_REF` | `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
+| `JIDOKA_JOB_ID` | The job's ID |
+| `JIDOKA_PRESET` | The pipeline's name |
+| `JIDOKA_DIR` | The control directory, outside the workspace |
+| `JIDOKA_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `JIDOKA_INPUT_ENVIRONMENT` |
+| `JIDOKA_PARENT_JOB_ID` | The parent job's ID, when the job was started by a `trigger` step or `on_merge` |
+| `JIDOKA_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
+| `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
+| `JIDOKA_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `jidoka agent` |
+| `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml` |
 | `GH_TOKEN` | The runner's GitHub token, for `gh` and `git` |
 | `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | The bot's name and email |
 
@@ -639,11 +639,11 @@ A step also gets the variables in the runner's `env` list. See
 [Runners](runners.md#what-steps-can-use).
 
 The prompt is the job's request. It is on stdin and
-in `$MACHINIST_DIR/prompt.md`. A step need not read it.
+in `$JIDOKA_DIR/prompt.md`. A step need not read it.
 
 ### Control files
 
-Steps talk to Machinist through files in `$MACHINIST_DIR`. It is outside the workspace,
+Steps talk to Jidoka through files in `$JIDOKA_DIR`. It is outside the workspace,
 so a commit never picks them up. Each file must be a regular file of at most 64 KiB.
 
 | File | Effect |
@@ -655,7 +655,7 @@ when a job should pause between steps for human approval). `prompts/rules.md` te
 make the smallest reasonable choice and list each one in `assumptions.md` in the control directory.
 The publish step adds that list to the pull request under **Assumptions**.
 
-After a job ends, Machinist looks for an open pull request on `MACHINIST_BRANCH` and records
+After a job ends, Jidoka looks for an open pull request on `JIDOKA_BRANCH` and records
 its number on the job.
 
 `init` installs one pipeline, `default`: `checkout`, `implement`, `publish`, `merge-gate`, and

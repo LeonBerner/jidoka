@@ -5,7 +5,7 @@ import "regexp"
 var validControlFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
 // ValidControlFileName reports whether name is a safe single-segment filename
-// inside $MACHINIST_DIR (no slashes, no leading dot, no path traversal).
+// inside $JIDOKA_DIR (no slashes, no leading dot, no path traversal).
 func ValidControlFileName(name string) bool { return validControlFileName.MatchString(name) }
 
 // StepsHarness is the one kind of run: a preset's steps. A runner that does not
@@ -70,7 +70,7 @@ type TriggerRequest struct {
 	Vars   map[string]string `json:"vars,omitempty"`
 }
 
-// CheckpointControlFiles lists the $MACHINIST_DIR control files persisted in a
+// CheckpointControlFiles lists the $JIDOKA_DIR control files persisted in a
 // failure checkpoint and restored when retrying from a step.
 var CheckpointControlFiles = []string{
 	"review.json",
@@ -103,7 +103,7 @@ func (c *Checkpoint) SizeBytes() int {
 	return total
 }
 
-// ShipFile is where machinist merge leaves the Ship for the control plane, in
+// ShipFile is where jidoka merge leaves the Ship for the control plane, in
 // the control directory.
 const ShipFile = "ship.json"
 
@@ -132,11 +132,11 @@ type Ship struct {
 
 const (
 	// PatchFile is where a step leaves the job's change, in the control
-	// directory, when it could not push it. machinist push writes it.
+	// directory, when it could not push it. jidoka push writes it.
 	PatchFile = "change.patch"
 	// MaxPatchBytes caps a saved patch. A larger one is not kept.
 	MaxPatchBytes = 4 << 20
-	// MaxControlFileBytes caps a single control file read from $MACHINIST_DIR
+	// MaxControlFileBytes caps a single control file read from $JIDOKA_DIR
 	// (such as result.md or a gate's details file).
 	MaxControlFileBytes = 64 << 10
 )

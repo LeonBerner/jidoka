@@ -7,19 +7,19 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
 // openTokenStore opens the database directly. That is how the first token is
 // made, because every API route needs one.
 func openTokenStore(options *commandOptions) (*tickets.Store, error) {
-	machinistConfig, err := config.LoadConfig(options.configPath)
+	jidokaConfig, err := config.LoadConfig(options.configPath)
 	if err != nil {
 		return nil, err
 	}
-	return tickets.Open(machinistConfig.Server.Database)
+	return tickets.Open(jidokaConfig.Server.Database)
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {

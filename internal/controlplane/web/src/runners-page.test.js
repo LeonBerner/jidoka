@@ -60,7 +60,7 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
 });
 
 test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml and start command", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "https://machinist.example/#/runners" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "https://jidoka.example/#/runners" });
   const previous = new Map();
   for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -92,8 +92,8 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   const panel = document.querySelector("section.panel.runners-empty");
   assert.ok(panel, "expected structured runners-empty panel");
   assert.ok(panel.querySelector('a[href="#/settings/tokens"]'), "admin sees Tokens CTA");
-  assert.match(panel.textContent, /control_plane: https:\/\/machinist\.example/);
-  assert.match(panel.textContent, /machinist runner start/);
+  assert.match(panel.textContent, /control_plane: https:\/\/jidoka\.example/);
+  assert.match(panel.textContent, /jidoka runner start/);
 
   const copyYamlBtn = panel.querySelector('button[aria-label="Copy runner.yaml"]');
   const copyStartBtn = panel.querySelector('button[aria-label="Copy start command"]');
@@ -102,8 +102,8 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   await act(async () => copyYamlBtn.click());
   await act(async () => copyStartBtn.click());
   assert.equal(copied.length, 2);
-  assert.match(copied[0], /control_plane: https:\/\/machinist\.example/);
-  assert.equal(copied[1], "machinist runner start");
+  assert.match(copied[0], /control_plane: https:\/\/jidoka\.example/);
+  assert.equal(copied[1], "jidoka runner start");
   assert.match(copyYamlBtn.textContent, /Copied/);
   assert.match(copyStartBtn.textContent, /Copied/);
 

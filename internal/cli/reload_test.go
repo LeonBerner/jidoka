@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type listenNotifier struct {
@@ -43,19 +43,19 @@ func (n *listenNotifier) Write(p []byte) (int, error) {
 }
 
 func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
-	fakegh.Install(t, "machinist-bot")
+	fakegh.Install(t, "jidoka-bot")
 	directory := inTempDirectory(t)
 
 	writeConfigFile(t, directory, "factory/agents/implement.md", "---\nharness: claude\n---\nImplement v1.\n")
 	writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/one
 `)
@@ -80,12 +80,12 @@ github:
 	// 1. Good reload with config and factory edits (no --url, no --token).
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .machinist/tickets.db
+  database: .jidoka/tickets.db
   factory: factory
   default_preset: default
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/one
     - owner/two
@@ -108,7 +108,7 @@ github:
 		}
 	}
 
-	// Ephemeral reload token was cleaned up and does not appear in machinist token list.
+	// Ephemeral reload token was cleaned up and does not appear in jidoka token list.
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(ctx, []string{"token", "list"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
@@ -138,7 +138,7 @@ github:
 	// 4. Settings that need a restart are named and not applied, even though server.listen and server.database changed in config.yaml.
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
-  database: .machinist/other.db
+  database: .jidoka/other.db
   factory: factory
   default_preset: default
 
@@ -155,7 +155,7 @@ github:
 	}
 	for _, want := range []string{
 		"Reloaded:",
-		"github.handle: machinist-bot -> updated-bot",
+		"github.handle: jidoka-bot -> updated-bot",
 		"Restart required to apply:",
 		"server.listen",
 		"server.database",
@@ -166,7 +166,7 @@ github:
 	}
 
 	// 5. Explicit --url and --token also work without touching local config.
-	store, err := tickets.Open(filepath.Join(directory, ".machinist", "tickets.db"))
+	store, err := tickets.Open(filepath.Join(directory, ".jidoka", "tickets.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ github:
 	if code := <-startDone; code != 0 {
 		t.Fatalf("start exit code = %d, stderr = %s", code, notifier.body.String())
 	}
-	if _, err := os.Stat(filepath.Join(directory, ".machinist", controlPlaneStateFile)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(directory, ".jidoka", controlPlaneStateFile)); !os.IsNotExist(err) {
 		t.Fatalf("control-plane state file was not cleaned up: err = %v", err)
 	}
 
@@ -205,7 +205,7 @@ github:
 func TestWriteControlPlaneStateOmitsPostgresURL(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(cfgPath, []byte("server:\n  database: postgres://user:supersecret@db.example.com:5432/machinist\ngithub:\n  handle: bot\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("server:\n  database: postgres://user:supersecret@db.example.com:5432/jidoka\ngithub:\n  handle: bot\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := config.LoadConfig(cfgPath)

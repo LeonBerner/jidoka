@@ -1,23 +1,23 @@
 apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshotClass
 metadata:
-  name: machinist-state-retain
+  name: jidoka-state-retain
 driver: pd.csi.storage.gke.io
 deletionPolicy: Retain
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: machinist-deployer
-  namespace: machinist-system
+  name: jidoka-deployer
+  namespace: jidoka-system
 rules:
   - apiGroups: [apps]
     resources: [deployments, deployments/scale]
-    resourceNames: [machinist-control-plane, machinist-runner]
+    resourceNames: [jidoka-control-plane, jidoka-runner]
     verbs: [get, patch, update, watch]
   - apiGroups: ['']
     resources: [configmaps]
-    resourceNames: [machinist-runner-config]
+    resourceNames: [jidoka-runner-config]
     verbs: [get, patch]
   - apiGroups: ['']
     resources: [pods]
@@ -32,12 +32,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: machinist-deployer
-  namespace: machinist-runners
+  name: jidoka-deployer
+  namespace: jidoka-runners
 rules:
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [machinist-egress]
+    resourceNames: [jidoka-egress]
     verbs: [get, patch, watch]
   - apiGroups: [batch]
     resources: [jobs]
@@ -49,25 +49,25 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: machinist-deployer
-  namespace: machinist-system
+  name: jidoka-deployer
+  namespace: jidoka-system
 subjects:
   - kind: User
-    name: machinist-deployer@machinist-prod.iam.gserviceaccount.com
+    name: jidoka-deployer@jidoka-prod.iam.gserviceaccount.com
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: machinist-deployer
+  name: jidoka-deployer
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: machinist-deployer
-  namespace: machinist-runners
+  name: jidoka-deployer
+  namespace: jidoka-runners
 subjects:
   - kind: User
-    name: machinist-deployer@machinist-prod.iam.gserviceaccount.com
+    name: jidoka-deployer@jidoka-prod.iam.gserviceaccount.com
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: machinist-deployer
+  name: jidoka-deployer

@@ -1,6 +1,5 @@
 # Spec 3: Cloud Run Packaging, Runtime Hardening & Production Guide
 
-*   **Author:** Owain Lewis
 *   **Status:** Approved (Goldfish-reviewed)
 *   **Date:** 2026-11-26
 *   **Issue:** ENG-215
@@ -11,7 +10,7 @@
 
 ## Overview
 
-With **Spec 1** (GitHub OAuth, DB-managed invites, 3-role RBAC, public control-plane hardening) and **Spec 2** (PostgreSQL storage, expand-and-contract migrations, `leader_leases`) in place, Machinist's control plane can run as a stateless container on **Google Cloud Run** with automatic HTTPS, GCP Secret Manager, and immutable GitOps config images.
+With **Spec 1** (GitHub OAuth, DB-managed invites, 3-role RBAC, public control-plane hardening) and **Spec 2** (PostgreSQL storage, expand-and-contract migrations, `leader_leases`) in place, Jidoka's control plane can run as a stateless container on **Google Cloud Run** with automatic HTTPS, GCP Secret Manager, and immutable GitOps config images.
 
 This specification keeps packaging minimal, secure, and strictly backwards-compatible with existing VM and Kubernetes deployments:
 1. **Cloud Run runtime conventions in Go:**
@@ -21,9 +20,9 @@ This specification keeps packaging minimal, secure, and strictly backwards-compa
    *   Set aligned HTTP server timeouts (`ReadHeaderTimeout: 5s`, `ReadTimeout: 30s`, `WriteTimeout: 120s`, `IdleTimeout: 60s`) matching Cloud Run `--timeout=120`.
    *   Bound concurrent GitHub lookups inside `github_cache.go` **after** the 30s cache-hit fast path (`max 4` concurrent lookups) and cap process-wide `gh` subprocesses (`max 6`) inside `internal/ghclient/client.go` so large repo lists cannot OOM a 512MiB container.
 2. **Official lean container image, `.dockerignore`, & GHCR publishing:**
-   *   Add root `.dockerignore` so local `.git`, `.env*`, `.machinist/`, `bin/`, `*.db*`, and `node_modules/` never enter Docker build contexts.
-   *   Add `deploy/cloudrun/Dockerfile` using a builder stage to build `machinist` AND download/SHA-256-verify `gh` (`set -o pipefail`), leaving only `ca-certificates`, `/usr/local/bin/gh`, and `/usr/local/bin/machinist` in the final image (zero `curl`, zero `kubectl`), with `/srv/machinist` owned by `root:root` (`0755`, truly read-only to `USER 1000:1000`) and `HOME=/tmp/machinist-home GH_CONFIG_DIR=/tmp/gh`.
-   *   Publish multi-arch (`linux/amd64`, `linux/arm64`) images to `ghcr.io/owainlewis/machinist:<tag>` in `.github/workflows/release.yml` (SHA-pinned Docker actions, `needs: build`, `if: github.event_name == 'push'`, scoped `packages: write`, passing `VERSION=${{ env.RELEASE_VERSION }}`).
+   *   Add root `.dockerignore` so local `.git`, `.env*`, `.jidoka/`, `bin/`, `*.db*`, and `node_modules/` never enter Docker build contexts.
+   *   Add `deploy/cloudrun/Dockerfile` using a builder stage to build `jidoka` AND download/SHA-256-verify `gh` (`set -o pipefail`), leaving only `ca-certificates`, `/usr/local/bin/gh`, and `/usr/local/bin/jidoka` in the final image (zero `curl`, zero `kubectl`), with `/srv/jidoka` owned by `root:root` (`0755`, truly read-only to `USER 1000:1000`) and `HOME=/tmp/jidoka-home GH_CONFIG_DIR=/tmp/gh`.
+   *   Publish multi-arch (`linux/amd64`, `linux/arm64`) images to `ghcr.io/leonberner/jidoka:<tag>` in `.github/workflows/release.yml` (SHA-pinned Docker actions, `needs: build`, `if: github.event_name == 'push'`, scoped `packages: write`, passing `VERSION=${{ env.RELEASE_VERSION }}`).
    *   Provide `deploy/cloudrun/Dockerfile.example`, `deploy/cloudrun/config.example.yaml`, `deploy/cloudrun/deploy.sh`, and automated packaging safety tests (`deploy/cloudrun/test_cloudrun_packaging.py`) in CI.
 3. **Production Operations Guide (`docs/cloud-run.md`):**
    *   End-to-end guide covering Cloud SQL (`--add-cloudsql-instances` Unix socket) vs Neon/RDS (`sslmode=require`), Secret Manager mounts (`/secrets/github-app.pem`), Day-1 Web UI bootstrap vs direct-DB CLI admin, GitHub OAuth App setup, custom domains + `--no-default-uri`, and connecting external dial-out runners.
@@ -60,7 +59,7 @@ Cloud Run sends `SIGTERM` and hard-kills (`SIGKILL`) after **10 seconds**.
 *   **Aligned HTTP timeouts:**
     *   `ReadHeaderTimeout: 5 * time.Second`
     *   `ReadTimeout: 30 * time.Second`
-    *   `WriteTimeout: 120 * time.Second` *(aligned with Cloud Run `--timeout=120` — gives headroom for `POST /api/v1/runs/{id}/complete` PR/review checks and `GET /api/v1/settings/github?refresh=1` without premature TCP drops; Machinist has no long-lived SSE/WebSocket routes).*
+    *   `WriteTimeout: 120 * time.Second` *(aligned with Cloud Run `--timeout=120` — gives headroom for `POST /api/v1/runs/{id}/complete` PR/review checks and `GET /api/v1/settings/github?refresh=1` without premature TCP drops; Jidoka has no long-lived SSE/WebSocket routes).*
     *   `IdleTimeout: 60 * time.Second`
 
 ### 4. Bounded GitHub Lookup & `gh` Subprocess Concurrency
@@ -76,35 +75,35 @@ Cloud Run sends `SIGTERM` and hard-kills (`SIGKILL`) after **10 seconds**.
 ## 2. Container Packaging, `.dockerignore` & GHCR Publishing
 
 ### Root `.dockerignore`
-Exclude `.git`, `.env*`, `.machinist`, `bin`, `target`, `*.db*`, `error.log`, and `internal/controlplane/web/node_modules` (keeping tracked `internal/controlplane/web/dist`) so local secrets and databases never enter Docker build contexts.
+Exclude `.git`, `.env*`, `.jidoka`, `bin`, `target`, `*.db*`, `error.log`, and `internal/controlplane/web/node_modules` (keeping tracked `internal/controlplane/web/dist`) so local secrets and databases never enter Docker build contexts.
 
 ### Official Cloud Run Base Image (`deploy/cloudrun/Dockerfile`)
-Distinct from `deploy/kubernetes/control-plane.Dockerfile` (which bundles `kubectl` and `procps` for in-cluster Kubernetes runners). `ghcr.io/owainlewis/machinist:<tag>` is the lean control-plane image:
-*   **Builder stage (`golang:1.26.6-bookworm`):** compiles static `CGO_ENABLED=0` `machinist` binary AND downloads + SHA-256-verifies `gh` (`GH_VERSION=2.102.0`, `set -o pipefail`).
-*   **Runtime stage (`debian:bookworm-slim`):** installs **only** `ca-certificates` (no `curl`, no `kubectl`, no `git`), copies `/usr/local/bin/machinist` and `/usr/local/bin/gh`, creates non-root user `machinist` (UID `1000`), leaves `/srv/machinist` owned by `root:root` (`0755` — **genuinely read-only** to UID `1000`), sets `ENV HOME=/tmp/machinist-home GH_CONFIG_DIR=/tmp/gh GIT_TERMINAL_PROMPT=0`, `USER 1000:1000`, `WORKDIR /srv/machinist`, `EXPOSE 8080`, `ENTRYPOINT ["machinist"]`, `CMD ["start", "--config=/srv/machinist/config.yaml"]`.
+Distinct from `deploy/kubernetes/control-plane.Dockerfile` (which bundles `kubectl` and `procps` for in-cluster Kubernetes runners). `ghcr.io/leonberner/jidoka:<tag>` is the lean control-plane image:
+*   **Builder stage (`golang:1.26.6-bookworm`):** compiles static `CGO_ENABLED=0` `jidoka` binary AND downloads + SHA-256-verifies `gh` (`GH_VERSION=2.102.0`, `set -o pipefail`).
+*   **Runtime stage (`debian:bookworm-slim`):** installs **only** `ca-certificates` (no `curl`, no `kubectl`, no `git`), copies `/usr/local/bin/jidoka` and `/usr/local/bin/gh`, creates non-root user `jidoka` (UID `1000`), leaves `/srv/jidoka` owned by `root:root` (`0755` — **genuinely read-only** to UID `1000`), sets `ENV HOME=/tmp/jidoka-home GH_CONFIG_DIR=/tmp/gh GIT_TERMINAL_PROMPT=0`, `USER 1000:1000`, `WORKDIR /srv/jidoka`, `EXPOSE 8080`, `ENTRYPOINT ["jidoka"]`, `CMD ["start", "--config=/srv/jidoka/config.yaml"]`.
 
 ### Team Baked-Config Image (`deploy/cloudrun/Dockerfile.example` & `config.example.yaml`)
 Cloud Run deploys from **GCP Artifact Registry** (not directly from GHCR). A team's config repo layers `config.yaml` and `factory/` onto the versioned GHCR base image (owned `root:root`, read-only at runtime) and pushes to Artifact Registry:
 ```dockerfile
-FROM ghcr.io/owainlewis/machinist:v0.6.0
-COPY --chmod=0644 config.yaml /srv/machinist/config.yaml
-COPY --chmod=0755 factory/ /srv/machinist/factory/
+FROM ghcr.io/leonberner/jidoka:v0.6.0
+COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml
+COPY --chmod=0755 factory/ /srv/jidoka/factory/
 ```
 
 Minimal schema-valid `deploy/cloudrun/config.example.yaml` (zero secrets baked in):
 ```yaml
 server:
   # Omit server.listen (uses Cloud Run's $PORT automatically) and server.database (uses DATABASE_URL secret).
-  public_url: https://machinist.example.com
+  public_url: https://jidoka.example.com
   trusted_proxy_hops: 1  # 1 = Cloud Run GFE; 2 = Global HTTPS LB / Cloud Armor + Cloud Run
 
 auth:
-  # Bootstrap the first admin via MACHINIST_BOOTSTRAP_ADMIN env var; inert forever after first login.
+  # Bootstrap the first admin via JIDOKA_BOOTSTRAP_ADMIN env var; inert forever after first login.
   github:
     enabled: true  # Reads GITHUB_OAUTH_CLIENT_ID & GITHUB_OAUTH_CLIENT_SECRET from Secret Manager
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   app:
     id: 123456
     private_key_file: /secrets/github-app.pem  # Mounted read-only from Secret Manager
@@ -121,19 +120,19 @@ All secrets enter via **GCP Secret Manager** (a leading `/` in `--set-secrets` m
 
 | Secret / Env | Cloud Run Flag | Required? |
 | --- | --- | --- |
-| `DATABASE_URL` | `--set-secrets=DATABASE_URL=machinist-database-url:1` | Yes (PostgreSQL) |
-| `GITHUB_OAUTH_CLIENT_ID` | `--set-secrets=GITHUB_OAUTH_CLIENT_ID=machinist-github-oauth-client-id:1` | Yes (GitHub OAuth) |
-| `GITHUB_OAUTH_CLIENT_SECRET` | `--set-secrets=GITHUB_OAUTH_CLIENT_SECRET=machinist-github-oauth-client-secret:1` | Yes (GitHub OAuth) |
-| GitHub App private key | `--set-secrets=/secrets/github-app.pem=machinist-github-app-key:1` | Required unless `GH_TOKEN` secret is supplied |
+| `DATABASE_URL` | `--set-secrets=DATABASE_URL=jidoka-database-url:1` | Yes (PostgreSQL) |
+| `GITHUB_OAUTH_CLIENT_ID` | `--set-secrets=GITHUB_OAUTH_CLIENT_ID=jidoka-github-oauth-client-id:1` | Yes (GitHub OAuth) |
+| `GITHUB_OAUTH_CLIENT_SECRET` | `--set-secrets=GITHUB_OAUTH_CLIENT_SECRET=jidoka-github-oauth-client-secret:1` | Yes (GitHub OAuth) |
+| GitHub App private key | `--set-secrets=/secrets/github-app.pem=jidoka-github-app-key:1` | Required unless `GH_TOKEN` secret is supplied |
 | `LINEAR_CLIENT_ID` / `LINEAR_CLIENT_SECRET` | `--set-secrets=...` | Optional (if `linear:` enabled) |
-| `NOTIFY_WEBHOOK_URL` | `--set-secrets=NOTIFY_WEBHOOK_URL=machinist-notify-webhook:1` | Optional |
-| `MACHINIST_BOOTSTRAP_ADMIN` | `--set-env-vars=MACHINIST_BOOTSTRAP_ADMIN=github:<your-github-login>` | One-time initial admin (inert after first login) |
+| `NOTIFY_WEBHOOK_URL` | `--set-secrets=NOTIFY_WEBHOOK_URL=jidoka-notify-webhook:1` | Optional |
+| `JIDOKA_BOOTSTRAP_ADMIN` | `--set-env-vars=JIDOKA_BOOTSTRAP_ADMIN=github:<your-github-login>` | One-time initial admin (inert after first login) |
 
 ### Reference Deploy Flow (`deploy/cloudrun/deploy.sh`)
-`deploy.sh` builds the team's `Dockerfile` (layering `config.yaml` + `factory/` onto `ghcr.io/owainlewis/machinist:<version>`), pushes to GCP Artifact Registry, and deploys to Cloud Run:
+`deploy.sh` builds the team's `Dockerfile` (layering `config.yaml` + `factory/` onto `ghcr.io/leonberner/jidoka:<version>`), pushes to GCP Artifact Registry, and deploys to Cloud Run:
 ```bash
-gcloud run deploy machinist \
-  --image="${REGION}-docker.pkg.dev/${PROJECT_ID}/machinist/control-plane:${TAG}" \
+gcloud run deploy jidoka \
+  --image="${REGION}-docker.pkg.dev/${PROJECT_ID}/jidoka/control-plane:${TAG}" \
   --region="${REGION}" \
   --allow-unauthenticated \
   --min-instances=1 \
@@ -144,16 +143,16 @@ gcloud run deploy machinist \
   --timeout=120 \
   --ingress=all \
   --add-cloudsql-instances="${CLOUDSQL_INSTANCE}" \
-  --set-env-vars="MACHINIST_BOOTSTRAP_ADMIN=${BOOTSTRAP_ADMIN}" \
-  --set-secrets="DATABASE_URL=machinist-database-url:latest,GITHUB_OAUTH_CLIENT_ID=machinist-github-oauth-client-id:latest,GITHUB_OAUTH_CLIENT_SECRET=machinist-github-oauth-client-secret:latest,/secrets/github-app.pem=machinist-github-app-key:latest"
+  --set-env-vars="JIDOKA_BOOTSTRAP_ADMIN=${BOOTSTRAP_ADMIN}" \
+  --set-secrets="DATABASE_URL=jidoka-database-url:latest,GITHUB_OAUTH_CLIENT_ID=jidoka-github-oauth-client-id:latest,GITHUB_OAUTH_CLIENT_SECRET=jidoka-github-oauth-client-secret:latest,/secrets/github-app.pem=jidoka-github-app-key:latest"
 ```
 *(Omit `--add-cloudsql-instances` when connecting over TLS to Neon/RDS/Supabase. Once a custom domain is mapped, add `--no-default-uri` so bearer API traffic is not also exposed on the `*.run.app` alias. Note that `--max-instances=1` is per revision: Cloud Run briefly runs 2 instances during rolling deploys, which Spec 2's `MaxOpenConns=8` and `leader_leases` handle cleanly.)*
 
 ### Day-1 Bootstrap & CLI Admin Model
 1. Deploy with a pre-planned custom domain in `server.public_url` (or deploy once to learn the `.run.app` URL, update `public_url` + GitHub OAuth callback URL, and redeploy).
-2. Open `https://machinist.example.com` and click **Continue with GitHub** as `MACHINIST_BOOTSTRAP_ADMIN` → provisioned as initial **Admin**.
+2. Open `https://jidoka.example.com` and click **Continue with GitHub** as `JIDOKA_BOOTSTRAP_ADMIN` → provisioned as initial **Admin**.
 3. Create runner tokens in **Settings → Tokens** (copy onto your Hetzner/GCE/GKE runner) and invite teammates in **Settings → Team** — **zero SSH or DB tunnels needed**.
-4. Direct CLI administration (`machinist user`, `machinist invite`, `machinist token`) connects directly to PostgreSQL via `DATABASE_URL` (using Cloud SQL Auth Proxy or a one-off Cloud Run Job if the DB is private). `machinist reload` is VM-only; on Cloud Run, commit config/factory changes and deploy a new revision.
+4. Direct CLI administration (`jidoka user`, `jidoka invite`, `jidoka token`) connects directly to PostgreSQL via `DATABASE_URL` (using Cloud SQL Auth Proxy or a one-off Cloud Run Job if the DB is private). `jidoka reload` is VM-only; on Cloud Run, commit config/factory changes and deploy a new revision.
 
 --------------------------------------------------------------------------------
 

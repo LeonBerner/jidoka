@@ -1,6 +1,5 @@
 # Production Team Deployment: Cloud Run, PostgreSQL, and Public Auth
 
-*   **Author:** Owain Lewis
 *   **Status:** Proposed
 *   **Date:** 2026-11-26
 *   **Issues:** ENG-213, ENG-216, ENG-178
@@ -12,11 +11,11 @@
 
 ## Overview
 
-Machinist started as a single binary on a laptop or a private VM, backed by a local SQLite
+Jidoka started as a single binary on a laptop or a private VM, backed by a local SQLite
 file and accessed over an SSH tunnel with a pasted bearer token. That setup is great for a
 solo developer or a quick evaluation, and we keep it simple and cheap.
 
-For a **team** — the target of Machinist — that model hits four walls quickly:
+For a **team** — the target of Jidoka — that model hits four walls quickly:
 
 1. **No shared HTTPS URL.** Teammates cannot click a link from Slack, Linear, or a pull
    request if the UI only lives on `127.0.0.1:7331` behind an SSH tunnel.
@@ -36,14 +35,14 @@ path, and outlines the **PostgreSQL backend (Spec 2)** and **immutable Cloud Run
 
 ## Deployment Tiers
 
-Machinist supports two tiers from the same binary:
+Jidoka supports two tiers from the same binary:
 
 | Dimension | Quickstart / Self-Hosted VM | Production Team (Cloud Run) |
 | --- | --- | --- |
 | **Control plane host** | Laptop or cheap Linux VM (e.g. Hetzner, `e2-small`) | Google Cloud Run Service (`min=1`, `--no-cpu-throttling`) |
-| **Database** | SQLite (`.machinist/tickets.db`) | PostgreSQL (`DATABASE_URL` — Cloud SQL, Neon, RDS, or self-hosted) |
+| **Database** | SQLite (`.jidoka/tickets.db`) | PostgreSQL (`DATABASE_URL` — Cloud SQL, Neon, RDS, or self-hosted) |
 | **TLS & URL** | Localhost / SSH tunnel, or reverse proxy (Caddy) | Managed HTTPS + custom domain via Cloud Run |
-| **Config & `factory/`** | Checked out on disk (hot-reload via `machinist reload`) | Baked into an immutable container image (GitOps deploys) |
+| **Config & `factory/`** | Checked out on disk (hot-reload via `jidoka reload`) | Baked into an immutable container image (GitOps deploys) |
 | **Human login & team access** | Operator bearer token (or optional GitHub OAuth) | **GitHub OAuth + DB-managed invites + 3-role RBAC** ([Spec 1](identity-and-access.md)) |
 | **Machine auth** | Bearer tokens (`--runner`, `--scope read\|run`) | Bearer tokens (`--runner`, `--scope read\|run`) |
 | **Runners** | Bare-metal local (`login: true` or API keys) or Docker (`runsc`, API keys) | Dial-out VMs (bare-metal or Docker/`runsc`), GKE (`kuberunner`), or future Cloud Run Jobs |
@@ -73,7 +72,7 @@ all connect to one stable endpoint with zero inbound ports open on any runner ho
 ## 1. PostgreSQL as the Production Database (Spec 2)
 
 SQLite remains the zero-setup default when `DATABASE_URL` is unset (`server.database:
-.machinist/tickets.db`). For team deployments, PostgreSQL is the production backend.
+.jidoka/tickets.db`). For team deployments, PostgreSQL is the production backend.
 
 ### Why PostgreSQL over SQLite + Litestream
 
@@ -126,7 +125,7 @@ must explicitly address these live SQLite-only constructs:
 
 ### Background Loops & Leader Leases on Cloud Run
 
-Machinist's control plane runs **five** periodic background loops:
+Jidoka's control plane runs **five** periodic background loops:
 
 1. **Engine tick & lease reaper** (`Engine.Tick`, every `1s` — expires 10-minute runner
    leases and queues runs for waiting tickets)
@@ -164,24 +163,24 @@ container image** rather than mounted from a mutable bucket or edited over SSH.
 - **Team onboarding still needs zero redeploys:** Because human users, roles, and invites
   live in the database ([Spec 1](identity-and-access.md)), adding or offboarding a teammate
   happens immediately in **Settings → Team** without touching the container image.
-- `machinist reload` remains supported for self-hosted VM installs where files live on disk
+- `jidoka reload` remains supported for self-hosted VM installs where files live on disk
   (and is a safe no-op on immutable containers).
 
 ### Reference `Dockerfile` Pattern
 
-Machinist ships a dedicated lean Cloud Run control-plane image (`deploy/cloudrun/Dockerfile`,
-bundling only `machinist`, `ca-certificates`, and a SHA-256-verified `gh` CLI with no `curl`
+Jidoka ships a dedicated lean Cloud Run control-plane image (`deploy/cloudrun/Dockerfile`,
+bundling only `jidoka`, `ca-certificates`, and a SHA-256-verified `gh` CLI with no `curl`
 or `kubectl`, distinct from `deploy/kubernetes/control-plane.Dockerfile`).
 
-Spec 3 publishes that official base image on each release (`ghcr.io/owainlewis/machinist:vX.Y.Z`)
-with non-root `USER 1000:1000`, read-only `/srv/machinist`, `GH_CONFIG_DIR=/tmp/gh`, and
+Spec 3 publishes that official base image on each release (`ghcr.io/leonberner/jidoka:vX.Y.Z`)
+with non-root `USER 1000:1000`, read-only `/srv/jidoka`, `GH_CONFIG_DIR=/tmp/gh`, and
 `ENTRYPOINT` pre-configured. A team's own config repository then needs only a 3-line `Dockerfile`
 pinned to a release tag (never `:latest`), pushed to Artifact Registry for Cloud Run:
 
 ```dockerfile
-FROM ghcr.io/owainlewis/machinist:v0.6.0
-COPY --chmod=0644 config.yaml /srv/machinist/config.yaml
-COPY --chmod=0755 factory/ /srv/machinist/factory/
+FROM ghcr.io/leonberner/jidoka:v0.6.0
+COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml
+COPY --chmod=0755 factory/ /srv/jidoka/factory/
 ```
 
 *(We can drop `gh` and move the base image to `distroless/static` later if `internal/ghclient`
@@ -197,7 +196,7 @@ No secret may ever be baked into the image or committed to `config.yaml`:
 | GitHub App PEM | GCP Secret Manager → mounted read-only file `/run/secrets/github-app.pem` | Supported today via `github.app.private_key_file` |
 | `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | GCP Secret Manager → env vars | Fixed env vars matching `LINEAR_*` (Spec 1) |
 | `LINEAR_CLIENT_ID` / `LINEAR_CLIENT_SECRET` | GCP Secret Manager → env vars | Supported today |
-| `MACHINIST_BOOTSTRAP_ADMIN` | Cloud Run env var (optional, one-time) | Inert forever after first admin signs in (Spec 1) |
+| `JIDOKA_BOOTSTRAP_ADMIN` | Cloud Run env var (optional, one-time) | Inert forever after first admin signs in (Spec 1) |
 | `NOTIFY_WEBHOOK_URL` | GCP Secret Manager → env var | Add env fallback for `notify.webhook` in Spec 3 |
 | Model keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, etc.) | **Never on the control plane** — live only on runners | — |
 
@@ -209,7 +208,7 @@ No secret may ever be baked into the image or committed to `config.yaml`:
 
 ## 3. Public Control-Plane Security Model
 
-As [SECURITY.md](../../SECURITY.md) states, **an operator session on Machinist is equivalent
+As [SECURITY.md](../../SECURITY.md) states, **an operator session on Jidoka is equivalent
 to write access to every connected repository and code execution on every connected runner.**
 
 All authentication, session, invite, RBAC, CSRF, cookie, header, rate-limiting, and audit
@@ -217,12 +216,12 @@ requirements are defined in one place — **[Spec 1: Identity and Access Control
 Key architectural boundaries for Cloud Run:
 
 - **Three isolated auth planes:**
-  1. **Human UI:** GitHub OAuth → opaque hashed `sessions` cookie (`__Host-machinist_session`,
+  1. **Human UI:** GitHub OAuth → opaque hashed `sessions` cookie (`__Host-jidoka_session`,
      proxy-aware `Secure`, `SameSite=Lax`, Go stdlib `net/http.CrossOriginProtection` CSRF).
   2. **Runners:** `Authorization: Bearer <runner-token>` **only** (cookies ignored) on
      `POST /api/v1/runners/poll` and `POST /api/v1/runs/{id}/{heartbeat,events,complete,github-token}`.
   3. **Bots / MCP / CLI:** `Authorization: Bearer <scoped-operator-token>` on `/mcp`,
-     `/machinist/*`, and `/api/v1/*` (cookies ignored on `/mcp`; `POST /api/v1/session`
+     `/jidoka/*`, and `/api/v1/*` (cookies ignored on `/mcp`; `POST /api/v1/session`
      disabled on public OAuth installs).
 - **Cloud IAP caveat:** Do **not** place Google Cloud IAP blindly in front of the entire
   Cloud Run service, or IAP's `302` browser login redirect will break dial-out runners
@@ -270,7 +269,7 @@ Each spec ships cleanly in order without breaking existing SQLite / VM installs:
      with `pg_advisory_xact_lock`, add `leader_leases` across all 5 background loops, and run
      CI tests against both SQLite and PostgreSQL.
 3. **Spec 3 — Cloud Run Packaging & Production Guide (ENG-215):**
-   - Publish versioned `ghcr.io/owainlewis/machinist` control-plane base images from
+   - Publish versioned `ghcr.io/leonberner/jidoka` control-plane base images from
      `deploy/kubernetes/control-plane.Dockerfile`, honor `$PORT`, add `NOTIFY_WEBHOOK_URL`
      env fallback, budget the 10s `SIGTERM` shutdown, bound `gh` subprocess fanout, and write
      `docs/cloud-run.md`.
@@ -284,7 +283,7 @@ Each spec ships cleanly in order without breaking existing SQLite / VM installs:
 ## Non-Goals
 
 - **Dropping SQLite or single-VM hosting.** Solo developers and small teams can always run
-  `machinist init && machinist start` on a laptop or €20/month VM with zero external DB.
+  `jidoka init && jidoka start` on a laptop or €20/month VM with zero external DB.
 - **Multi-tenant SaaS inside one control plane in v1.** One control plane serves one team /
   trust domain.
 - **Runtime editing of `config.yaml` or `factory/` from the web UI.** On Cloud Run, config

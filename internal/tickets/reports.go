@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// What Machinist has told a tracker about a ticket. Each is told once.
+// What Jidoka has told a tracker about a ticket. Each is told once.
 const (
 	ReportStarted = "started"
 	ReportGate    = "gate"

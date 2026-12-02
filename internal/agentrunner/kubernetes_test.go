@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/config"
+	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func TestNewKubernetesValidatesAndNeedsNoLocalCredentials(t *testing.T) {

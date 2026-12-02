@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/dockerrunner"
-	"github.com/owainlewis/machinist/internal/kuberunner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/spf13/cobra"
 )
 

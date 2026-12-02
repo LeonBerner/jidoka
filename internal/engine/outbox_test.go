@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type post struct {
@@ -69,7 +69,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 	}
 }
 
-func TestDeliverKeepsMessagesWithNoDestinationInMachinist(t *testing.T) {
+func TestDeliverKeepsMessagesWithNoDestinationInJidoka(t *testing.T) {
 	e := newEngine(t)
 	posts := recordPosts(e)
 	ticket := newTicket(t, e, "api")

@@ -11,16 +11,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
-// The Settings pages show how Machinist is configured. config.yaml and the
+// The Settings pages show how Jidoka is configured. config.yaml and the
 // factory files stay the source of truth, so every route here reads, except
 // managing tokens. A token's plaintext is only returned once, when it is
 // created or regenerated; listing never returns a secret.
 
-// GitHubSettings is the GitHub page: who Machinist acts as, whether GitHub
+// GitHubSettings is the GitHub page: who Jidoka acts as, whether GitHub
 // Issues polling is on, and what each repository lets it do.
 type GitHubSettings struct {
 	// Handle is github.handle, the login commits and comments are made under.
@@ -52,7 +52,7 @@ type AppView struct {
 	ID         int64  `json:"id"`
 	Name       string `json:"name,omitempty"`
 	InstallURL string `json:"install_url,omitempty"`
-	// Error says why Machinist cannot reach the app, if it can't.
+	// Error says why Jidoka cannot reach the app, if it can't.
 	Error string `json:"error,omitempty"`
 }
 
@@ -144,7 +144,7 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 	view := RepositoryAccess{Repo: repository, Warnings: []string{}}
 	access, err := s.repoAccess(ctx, repository, refresh)
 	if err != nil {
-		view.Problem = "Machinist could not read this repository from GitHub: " + err.Error()
+		view.Problem = "Jidoka could not read this repository from GitHub: " + err.Error()
 		return view
 	}
 	view.DefaultBranch, view.Protected, view.Admin = access.DefaultBranch, access.Protected, access.Admin
@@ -171,13 +171,13 @@ type LinearSettings struct {
 	Preset       string          `json:"preset,omitempty"`
 	Projects     []LinearProject `json:"projects"`
 	Teams        []LinearTeam    `json:"teams"`
-	// PollSeconds is how often Machinist asks Linear for new assignments.
+	// PollSeconds is how often Jidoka asks Linear for new assignments.
 	PollSeconds    int64 `json:"poll_seconds,omitempty"`
 	MaxJobsPerHour int   `json:"max_jobs_per_hour,omitempty"`
 	// CredentialEnv names the variables the app signs in with. While Linear is
 	// off, they are the ones the setup guide asks for.
 	CredentialEnv []string `json:"credential_env"`
-	// Renews is true when Machinist gets and renews its own access token.
+	// Renews is true when Jidoka gets and renews its own access token.
 	Renews bool   `json:"renews,omitempty"`
 	Docs   string `json:"docs"`
 }
@@ -346,7 +346,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, tokenName s
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	fmt.Fprintf(s.log, "machinist: %s created %s token %q from the web app\n", tokenName, request.Role, name)
+	fmt.Fprintf(s.log, "jidoka: %s created %s token %q from the web app\n", tokenName, request.Role, name)
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "token.created", actorID, actorName, name, "succeeded")
 	views, err := s.tokenViews(r.Context(), s.currentTokenName(r, tokenName))
@@ -383,7 +383,7 @@ func (s *Server) regenerateToken(w http.ResponseWriter, r *http.Request, tokenNa
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	fmt.Fprintf(s.log, "machinist: %s regenerated token %q from the web app\n", tokenName, name)
+	fmt.Fprintf(s.log, "jidoka: %s regenerated token %q from the web app\n", tokenName, name)
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "token.regenerated", actorID, actorName, name, "succeeded")
 	if p, ok := principalFromRequest(r); ok && p.Kind == "token" && p.ViaCookie && p.Name == name {
@@ -431,7 +431,7 @@ func (s *Server) revokeToken(w http.ResponseWriter, r *http.Request, tokenName s
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	fmt.Fprintf(s.log, "machinist: %s revoked token %q from the web app\n", tokenName, name)
+	fmt.Fprintf(s.log, "jidoka: %s revoked token %q from the web app\n", tokenName, name)
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "token.revoked", actorID, actorName, name, "succeeded")
 	if p, ok := principalFromRequest(r); ok && p.Kind == "token" && p.Name == name {

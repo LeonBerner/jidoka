@@ -64,7 +64,7 @@ function AppBootSkeleton() {
     </aside>
     <main className="app-main">
       <div className="page page-skeleton boot-skeleton" role="status" aria-busy="true">
-        <span className="sr-only">Loading Machinist</span>
+        <span className="sr-only">Loading Jidoka</span>
         <div className="page-head" aria-hidden="true">
           <span className="skeleton skeleton-page-title" />
           <div className="page-actions">

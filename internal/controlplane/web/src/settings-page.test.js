@@ -40,11 +40,11 @@ test("Settings: a new install opens on the overview, each page has a route, and 
         required: false,
         warning: true,
         detail: `${factoryUpdates.length} factory files are out of date: ${factoryUpdates.map(file => file.path).join(", ")}.`,
-        fix: "Run machinist factory upgrade, then machinist reload.",
+        fix: "Run jidoka factory upgrade, then jidoka reload.",
       }] : []),
     ],
     projects,
-    install_url: "https://github.com/apps/machinistagent/installations/new",
+    install_url: "https://github.com/apps/jidokaagent/installations/new",
     ...(factoryUpdates.length ? { factory_updates: factoryUpdates } : {}),
   });
   const now = new Date().toISOString();
@@ -69,7 +69,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
     }
     if (url === "/api/v1/projects/owner/web" && options.method === "DELETE") { projects = []; return reply(200, setup()); }
     if (url === "/api/v1/settings/github") return reply(200, {
-      handle: "machinist-bot", auto_merge: true, app: { id: 42, name: "machinistagent[bot]", install_url: "https://github.com/apps/machinistagent/installations/new" },
+      handle: "jidoka-bot", auto_merge: true, app: { id: 42, name: "jidokaagent[bot]", install_url: "https://github.com/apps/jidokaagent/installations/new" },
       repositories: [
         { repo: "owner/web", default_branch: "main", protected: true, admin: false, warnings: [] },
         { repo: "owner/api", default_branch: "trunk", protected: false, admin: true, warnings: ["trunk has no branch protection, and auto-merge is on.", "The login is an admin here."] },
@@ -118,8 +118,8 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           timeout_millis: 3600000,
           steps: [
             { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout_millis: 300000, agents: [] },
-            { name: "implement", run: "machinist agent implement", agents: [{ name: "implement", harness: "claude", model: "opus" }] },
-            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\nmachinist agent review\n" }], agents: [{ name: "review", harness: "claude", model: "sonnet" }] },
+            { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude", model: "opus" }] },
+            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "sonnet" }] },
           ],
         },
         {
@@ -131,8 +131,8 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           timeout_millis: 3600000,
           steps: [
             { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout_millis: 300000, agents: [] },
-            { name: "implement", run: "machinist agent implement", agents: [{ name: "implement", harness: "agy", model: "gemini-4-neon-high" }] },
-            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\nmachinist agent review\n" }], agents: [{ name: "review", harness: "claude", model: "opus" }] },
+            { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "agy", model: "gemini-4-neon-high" }] },
+            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "opus" }] },
           ],
         },
       ],
@@ -264,7 +264,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
   assert.equal(marked(), "GitHub");
-  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /machinistagent\[bot\]/));
+  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidokaagent\[bot\]/));
   assert.match(document.querySelector(".page-sub").textContent, /1 repository needs a look/);
   assert.match(document.querySelector(".settings-facts").textContent, /Auto-merge.*On/);
   assert.deepEqual([...document.querySelectorAll(".settings-row .pill")].map(pill => pill.textContent), ["Protected", "Not protected"]);
@@ -364,7 +364,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await go("#/settings/overview");
   await eventually(() => assert.equal(heading(), "Overview"));
   await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /Out of dateFactory/));
-  assert.match(document.querySelector(".setup-checks").textContent, /machinist factory upgrade/);
+  assert.match(document.querySelector(".setup-checks").textContent, /jidoka factory upgrade/);
   assert.ok(document.querySelector('a[aria-label="Open Pipelines and agents"][href="#/settings/pipelines"]'));
   assert.ok(document.querySelector('[aria-label="Factory files are out of date"]'));
   await go("#/settings/pipelines");
@@ -372,10 +372,10 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await eventually(() => assert.ok(document.querySelector(".factory-warning")));
   const warningText = document.querySelector(".factory-warning").textContent;
   assert.match(warningText, /3 factory files are out of date/);
-  assert.match(warningText, /machinist factory upgrade/);
-  assert.match(warningText, /machinist reload/);
+  assert.match(warningText, /jidoka factory upgrade/);
+  assert.match(warningText, /jidoka reload/);
   assert.doesNotMatch(warningText, /restart the control plane/);
-  assert.match(document.querySelector(".page-note").textContent, /machinist reload/);
+  assert.match(document.querySelector(".page-note").textContent, /jidoka reload/);
   assert.doesNotMatch(document.querySelector(".page-note").textContent, /restart the control plane/);
   assert.match(warningText, /agents\/publish\.md \(edited locally\)/);
   assert.match(warningText, /scripts\/publish\.sh/);
@@ -498,7 +498,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   }
 
   let signedIn = true;
-  let githubHandle = "machinist-bot";
+  let githubHandle = "jidoka-bot";
   let setupVersion = 1;
   let holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/v1/pipelines", "/api/v1/agents"]);
   let failRoutes = new Map();
@@ -513,12 +513,12 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
       check("Projects", true),
     ],
     projects: [{ repo: `owner/web-v${setupVersion}`, source: "app", added_by: "alice" }],
-    install_url: "https://github.com/apps/machinistagent/installations/new",
+    install_url: "https://github.com/apps/jidokaagent/installations/new",
   });
   const makeGitHub = () => ({
     handle: githubHandle,
     auto_merge: false,
-    app: { id: 42, name: "machinistagent[bot]", install_url: "https://github.com/apps/machinistagent/installations/new" },
+    app: { id: 42, name: "jidokaagent[bot]", install_url: "https://github.com/apps/jidokaagent/installations/new" },
     repositories: [{ repo: "owner/web", default_branch: "main", protected: true, admin: false, warnings: [] }],
   });
   const makeLinear = () => ({
@@ -662,9 +662,9 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     await act(async () => { for (const done of resolvers.splice(0)) done(); });
   }
   await go("#/settings/overview");
-  await eventually(() => assert.match(document.querySelector(".page-sub")?.textContent || "", /Machinist is ready to take jobs\./));
+  await eventually(() => assert.match(document.querySelector(".page-sub")?.textContent || "", /Jidoka is ready to take jobs\./));
   await go("#/settings/github");
-  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /machinist-bot/));
+  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidoka-bot/));
   assert.match(document.querySelector(".settings-facts").textContent, /Auto-merge.*Observe mode/);
   await go("#/settings/linear");
   await eventually(() => assert.match(document.querySelector(".settings-howto")?.textContent || "", /LINEAR_CLIENT_ID/));
@@ -686,14 +686,14 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => assert.match(document.querySelector(".project-row")?.textContent || "", /owner\/web-v2/));
   await eventually(() => assert.equal(document.querySelector(".settings-refresh"), null));
 
-  githubHandle = "machinist-bot-v2";
+  githubHandle = "jidoka-bot-v2";
   await go("#/settings/github");
   assert.equal(heading(), "GitHub");
   assert.equal(document.querySelector(".settings-skeleton"), null, "GitHub renders cached data immediately");
-  assert.match(document.querySelector(".settings-facts").textContent, /machinist-bot/);
+  assert.match(document.querySelector(".settings-facts").textContent, /jidoka-bot/);
   assert.ok(document.querySelector('.settings-refresh[aria-label="Refreshing GitHub"]'));
   await release("/api/v1/settings/github");
-  await eventually(() => assert.match(document.querySelector(".settings-facts").textContent, /machinist-bot-v2/));
+  await eventually(() => assert.match(document.querySelector(".settings-facts").textContent, /jidoka-bot-v2/));
   await eventually(() => assert.equal(document.querySelector(".settings-refresh"), null));
 
   // Background revalidation error on a cached tab shows an alert while keeping cached content visible.
@@ -761,7 +761,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
       check("Projects", projects.length > 0),
     ],
     projects: projects.map(project => ({ ...project })),
-    install_url: "https://github.com/apps/machinistagent/installations/new",
+    install_url: "https://github.com/apps/jidokaagent/installations/new",
   });
 
   globalThis.fetch = async (url, options = {}) => {
@@ -771,9 +771,9 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
     if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
     if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
     if (url === "/api/v1/settings/github") return reply(200, {
-      handle: "machinist-bot",
+      handle: "jidoka-bot",
       auto_merge: false,
-      app: { id: 42, name: "machinistagent[bot]" },
+      app: { id: 42, name: "jidokaagent[bot]" },
       repositories: [],
     });
     if (url === "/api/v1/setup" && method === "GET") {
@@ -948,20 +948,20 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
         check("GitHub", true),
         check("Runner", true),
         check("Projects", true),
-        { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Machinist app start jobs." },
+        { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Jidoka app start jobs." },
         githubIssuesEnabled
-          ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "machinist" in 2 watched repositories start jobs.' }
+          ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "jidoka" in 2 watched repositories start jobs.' }
           : { name: "GitHub Issues", ok: false, required: false, detail: "Off. This is optional.", fix: "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.", link: "https://example.com/github-issues.md#set-it-up" },
       ],
       projects: [{ repo: "owner/app", source: "config" }],
     });
     if (url === "/api/v1/settings/github") return reply(200, {
-      handle: "machinist-bot",
+      handle: "jidoka-bot",
       auto_merge: true,
       github_issues: githubIssuesEnabled
         ? {
             enabled: true,
-            label: "machinist",
+            label: "jidoka",
             in_progress_label: "in-progress",
             allowed_users: ["alice", "bob"],
             repositories: ["owner/app", "owner/docs"],
@@ -985,7 +985,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
           app_user_id: "app-1",
           allowed_users: ["alice-id"],
           preset: "default",
-          projects: [{ project: "Machinist", repo: "owner/app" }],
+          projects: [{ project: "Jidoka", repo: "owner/app" }],
           teams: [],
           poll_seconds: 60,
           max_jobs_per_hour: 20,
@@ -999,7 +999,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
         app_user_id: "app-1",
         allowed_users: ["alice-id"],
         preset: "default",
-        projects: [{ project: "Machinist", repo: "owner/app" }],
+        projects: [{ project: "Jidoka", repo: "owner/app" }],
         teams: [{ team: "ENG", repo: "owner/eng" }],
         poll_seconds: 60,
         max_jobs_per_hour: 20,
@@ -1060,7 +1060,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
 
   // Overview shows the optional GitHub Issues check linking to GitHub settings.
   await eventually(() => assert.equal(heading(), "Overview"));
-  await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /GitHub Issues.*Open issues labeled "machinist" in 2 watched repositories/));
+  await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /GitHub Issues.*Open issues labeled "jidoka" in 2 watched repositories/));
   assert.ok(document.querySelectorAll('a[aria-label="Open GitHub settings"][href="#/settings/github"]').length >= 2);
 
   // Settings → GitHub shows github_issues configuration when enabled and setup instructions when disabled.
@@ -1069,7 +1069,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
   await eventually(() => assert.ok(document.querySelector('[aria-labelledby="github-issues-title"]')));
   const issuesSection = () => document.querySelector('[aria-labelledby="github-issues-title"]').textContent;
   assert.match(issuesSection(), /GitHub Issues.*On/);
-  assert.match(issuesSection(), /Trigger label.*machinist/);
+  assert.match(issuesSection(), /Trigger label.*jidoka/);
   assert.match(issuesSection(), /In-progress label.*in-progress/);
   assert.match(issuesSection(), /Watched repositories.*owner\/app.*owner\/docs/);
   assert.match(issuesSection(), /Allowed users.*alice.*bob/);
@@ -1082,13 +1082,13 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
   await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /OptionalGitHub Issues.*Off\. This is optional\./));
   await go("#/settings/github");
   await eventually(() => assert.match(issuesSection(), /GitHub Issues.*Off/));
-  assert.match(issuesSection(), /github_issues.*allowed_users.*machinist reload/);
+  assert.match(issuesSection(), /github_issues.*allowed_users.*jidoka reload/);
 
   // Settings → Linear shows linear.projects without a misleading "No teams are mapped" message.
   await go("#/settings/linear");
   await eventually(() => assert.equal(heading(), "Linear"));
   await eventually(() => assert.ok(document.querySelector('[aria-labelledby="linear-projects-title"]')));
-  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Machinist.*owner\/app/);
+  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Jidoka.*owner\/app/);
   assert.equal(document.querySelector('[aria-labelledby="teams-title"]'), null, "project-only config hides empty teams section");
   assert.doesNotMatch(document.querySelector(".settings-body").textContent, /No teams are mapped/);
 
@@ -1099,7 +1099,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
   await go("#/settings/linear");
   await eventually(() => assert.ok(document.querySelector('[aria-labelledby="teams-title"]')));
   assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /take precedence over team mappings/);
-  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Machinist.*owner\/app/);
+  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Jidoka.*owner\/app/);
   assert.match(document.querySelector('[aria-labelledby="teams-title"]').textContent, /ENG.*owner\/eng/);
 
   // Settings → Pipelines and agents displays gate, trigger, inputs, on_merge, runs_on, and reload copy.

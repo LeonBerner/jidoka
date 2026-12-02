@@ -1,20 +1,19 @@
 # Engineering Spec: Gates, Preset Inputs, and Triggers
 
-* **Author:** Owain Lewis
 * **Status:** Implemented
 * **Date:** 2026-11-27
 * **Issues:** ENG-247 (Slices: ENG-248 through ENG-255)
-* **Baseline:** Machinist `main` (`92d88c84`, including runner labels/`runs_on` from ENG-242 and workspace checkpoints/`RerunFromStep` from ENG-243)
+* **Baseline:** Jidoka `main` (`92d88c84`, including runner labels/`runs_on` from ENG-242 and workspace checkpoints/`RerunFromStep` from ENG-243)
 
 --------------------------------------------------------------------------------
 
 ## Summary
 
-This specification adds three cohesive capabilities to Machinist presets while preserving Machinist's linear step model:
+This specification adds three cohesive capabilities to Jidoka presets while preserving Jidoka's linear step model:
 
-1. **Preset inputs (`inputs`):** Named, validated string parameters declared on presets (beyond `repo`), exposed as `MACHINIST_INPUT_<NAME>` across the Run API, New job form, file- and DB-backed automations, MCP, and triggers.
-2. **Human approval gates (`gate` steps):** A step that snapshots workspace state using Machinist's existing checkpoint mechanism, frees the runner slot, pauses the job in `waiting`, and resumes from the step after the gate on approval (or cancels on deny/timeout).
-3. **Linked job triggers (`trigger` steps and `on_merge`):** Start downstream presets as linked child jobs—either from a step or automatically when a job's pull request merges (passing `MACHINIST_MERGE_SHA`).
+1. **Preset inputs (`inputs`):** Named, validated string parameters declared on presets (beyond `repo`), exposed as `JIDOKA_INPUT_<NAME>` across the Run API, New job form, file- and DB-backed automations, MCP, and triggers.
+2. **Human approval gates (`gate` steps):** A step that snapshots workspace state using Jidoka's existing checkpoint mechanism, frees the runner slot, pauses the job in `waiting`, and resumes from the step after the gate on approval (or cancels on deny/timeout).
+3. **Linked job triggers (`trigger` steps and `on_merge`):** Start downstream presets as linked child jobs—either from a step or automatically when a job's pull request merges (passing `JIDOKA_MERGE_SHA`).
 
 | Addition | What it does | Built on (on `main` today) |
 | --- | --- | --- |
@@ -46,7 +45,7 @@ This specification adds three cohesive capabilities to Machinist presets while p
 
 ## 1. Preset Inputs
 
-Today `vars.repo` is the only variable accepted by `POST /machinist/run`, and `repoVar` in `internal/sources/run.go` rejects all others.
+Today `vars.repo` is the only variable accepted by `POST /jidoka/run`, and `repoVar` in `internal/sources/run.go` rejects all others.
 
 ### YAML Syntax
 
@@ -68,14 +67,14 @@ inputs:
 * **Required vs optional:** An input without `default` (or with empty `default` when not explicitly set via `*string`) is required. Passing a missing required input or an undeclared input name returns `400 Bad Request`.
 * **Values:** UTF-8 strings, at most `1024` bytes (`1 KiB`), containing no NUL bytes (`\x00`).
 * **`repo` remains required:** Every job still targets a connected repository via `vars.repo`.
-* **Environment variables:** Each declared input is injected into every step as `MACHINIST_INPUT_<UPPER(NAME)>` (e.g. `MACHINIST_INPUT_ENVIRONMENT`), keeping a dedicated prefix that never collides with built-in `MACHINIST_*` variables (`MACHINIST_REPO`, `MACHINIST_JOB_ID`, `MACHINIST_AUTO_MERGE`, etc.).
+* **Environment variables:** Each declared input is injected into every step as `JIDOKA_INPUT_<UPPER(NAME)>` (e.g. `JIDOKA_INPUT_ENVIRONMENT`), keeping a dedicated prefix that never collides with built-in `JIDOKA_*` variables (`JIDOKA_REPO`, `JIDOKA_JOB_ID`, `JIDOKA_AUTO_MERGE`, etc.).
 * **Inheritance (`extends`):** Child presets inherit parent `inputs:` and may add new inputs or override `description`/`default` of an inherited input.
 * **Non-interactive entrypoints:** `Factory.Validate` and `linearPoller` reject any preset configured as `server.default_preset` or `linear.preset` if it declares a required input (one with no default), because GitHub issue intake (`POST /api/v1/tickets`) and Linear assignments cannot supply custom `vars`.
 * **Automations (file + DB/UI) and MCP:**
   * File automations (`factory/automations/*.md`) accept an optional `vars:` YAML map in front matter, validated at load time against the automation's preset.
   * DB/UI automations (`internal/tickets/automations.go`, `POST/PUT /api/v1/automations`, `POST /api/v1/automations/{name}/run`, and `automations-view.jsx`) persist and validate `vars` (JSON column on `automations`) and support per-run `vars` overrides.
   * MCP `run_job` (`internal/controlplane/mcp_http.go`) adds an optional `vars` object (`map[string]string`) for custom jobs.
-  * The **New job** page (`new-job-page.jsx`) renders one input field per declared input on the selected preset (pre-filled with defaults, marking required inputs) and sends them in `vars` to `POST /machinist/run`.
+  * The **New job** page (`new-job-page.jsx`) renders one input field per declared input on the selected preset (pre-filled with defaults, marking required inputs) and sends them in `vars` to `POST /jidoka/run`.
   * The job page displays non-empty job inputs under job facts.
 
 --------------------------------------------------------------------------------
@@ -128,7 +127,7 @@ Mapping form:
 * `gate` is mutually exclusive with `run`, `agent`, and `trigger`.
 * `message` is required (non-empty string, trimmed, max 1 KiB).
 * `timeout` is optional (positive Go duration, e.g. `24h`, `72h`). When omitted on a manual/API/Linear job, the job waits until decided or cancelled.
-* `details` is optional. Must be a single safe filename matching `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (no `/`, no `..`, no symlinks) inside `$MACHINIST_DIR`. Read up to `64 KiB` (`maxControlFile`).
+* `details` is optional. Must be a single safe filename matching `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (no `/`, no `..`, no symlinks) inside `$JIDOKA_DIR`. Read up to `64 KiB` (`maxControlFile`).
 * `extends` treats a gate like any other step: a child preset can add a gate by name or override an inherited gate's `message`, `timeout`, or `details`.
 
 ### Load-Time Placement Rules
@@ -142,10 +141,10 @@ Checked when loading or reloading the factory (and after `extends` resolution):
 
 ### How a Gate Pauses and Resumes
 
-Reuses Machinist's checkpoint infrastructure (`internal/runner/checkpoint.go`, `protocol.Checkpoint`, `run_checkpoints`):
+Reuses Jidoka's checkpoint infrastructure (`internal/runner/checkpoint.go`, `protocol.Checkpoint`, `run_checkpoints`):
 
 1. **Runner reaches gate:** When `RunSteps` reaches a `gate` step:
-   * If `details` is configured, reads `$MACHINIST_DIR/<details>` (using regular-file + `Lstat` + `64 KiB` checks). If the file is missing, `details` text is empty; if unreadable/oversize/non-regular, the run fails.
+   * If `details` is configured, reads `$JIDOKA_DIR/<details>` (using regular-file + `Lstat` + `64 KiB` checks). If the file is missing, `details` text is empty; if unreadable/oversize/non-regular, the run fails.
    * Captures a checkpoint via `captureCheckpoint` recording the immutable resolved `BaseSHA` (the exact commit SHA `BaseRef` resolved to, or `HeadSHA` when `Patch` is empty) alongside `BaseRef`, commits beyond `BaseSHA`, uncommitted `Worktree` diff, `protocol.CheckpointControlFiles`, **and** the `details` file (if present).
    * Unlike failure checkpoints (which silently drop oversize payloads), if a gate checkpoint exceeds `protocol.MaxPatchBytes` (4 MiB) or git snapshot fails in a git worktree, **the run fails immediately** with an explicit error rather than waiting on a checkpoint that cannot resume.
    * Marks the gate stage with state `waiting` (new `protocol.StageWaiting = "waiting"`), leaves later stages `skipped`, and reports `Completion{State: tickets.RunWaiting, GateStep: step.Name, GateDetails: detailsText, Checkpoint: cp, ...}` (plus any `Triggers` recorded before the gate).
@@ -189,16 +188,16 @@ stateDiagram-v2
 * **Linear / Tracker behavior while `waiting` (`internal/sources/tracker.go`):**
   * Replies on the Linear issue while `ticket.State == StateWaiting` are deferred (just like `StateWorking`) so comments do not wipe out the gate.
   * Unassigning or moving the issue out of In Progress while `StateWaiting` cancels the job.
-  * `syncJob` posts one comment on the Linear issue (`ReportGate`) when a gate pauses, linking to the Machinist job page (including static `gate.message`, never `details`).
+  * `syncJob` posts one comment on the Linear issue (`ReportGate`) when a gate pauses, linking to the Jidoka job page (including static `gate.message`, never `details`).
   * `one_active_ticket_per_issue` and `one_active_ticket_per_schedule` include `'waiting'`.
 
 ### Deciding a Gate: HTTP API, MCP, and Web UI
 
 * **Authorization:** Approve and deny require `tickets.ScopeRun` (`admin` and `member` users, and `full`/`run` operator tokens; `viewer` and `read` tokens receive `403 Forbidden`). All decisions are written to `s.audit(...)` (`gate.approved`, `gate.denied`).
 * **HTTP API:**
-  * `POST /machinist/jobs/{id}/approve` and `POST /api/v1/tickets/{id}/approve` (optional JSON body `{"reason": "..."}`, returns `409` if not `waiting`).
-  * `POST /machinist/jobs/{id}/deny` and `POST /api/v1/tickets/{id}/deny` (optional JSON body `{"reason": "..."}`, returns `409` if not `waiting`).
-  * `GET /machinist/jobs` and `GET /machinist/jobs/{id}` return `"state": "waiting"` with `"gate": {"step", "message", "details", "waiting_since", "timeout_at"}`.
+  * `POST /jidoka/jobs/{id}/approve` and `POST /api/v1/tickets/{id}/approve` (optional JSON body `{"reason": "..."}`, returns `409` if not `waiting`).
+  * `POST /jidoka/jobs/{id}/deny` and `POST /api/v1/tickets/{id}/deny` (optional JSON body `{"reason": "..."}`, returns `409` if not `waiting`).
+  * `GET /jidoka/jobs` and `GET /jidoka/jobs/{id}` return `"state": "waiting"` with `"gate": {"step", "message", "details", "waiting_since", "timeout_at"}`.
   * `GET /api/v1/tickets/{id}` includes the `gate` object on `ticket` (and decision history when decided).
 * **MCP (`internal/controlplane/mcp_http.go`):**
   * Add `waiting` to `list_jobs` state filter and `mcpJobSummary` / `mcpJobDetail` (including `gate` summary when waiting).
@@ -249,8 +248,8 @@ on_merge:
 * Parent's `repo` and initial `prompt` (with `Origin = tickets.OriginTrigger` (`"trigger"`), `ParentTicketID = parent.ID`, and `SourceURL` linking to the parent job).
 * Parent's `vars` filtered to inputs declared by the child preset, overlaid with the trigger's explicit `vars:`.
 * Environment variables on child steps:
-  * `MACHINIST_PARENT_JOB_ID=<parent_ticket_id>`
-  * From `on_merge`: `MACHINIST_MERGE_SHA=<merge_commit_sha>` (the actual commit SHA landed on the base branch—works for merge commits, squash merges, and rebase merges).
+  * `JIDOKA_PARENT_JOB_ID=<parent_ticket_id>`
+  * From `on_merge`: `JIDOKA_MERGE_SHA=<merge_commit_sha>` (the actual commit SHA landed on the base branch—works for merge commits, squash merges, and rebase merges).
 * Its own `runs_on`, `timeout`, `harness`/`model`, and `steps`. It is a normal independent job that can be rerun, cancelled, or inspected on its own.
 
 ### Execution & Sandbox Safety
@@ -304,7 +303,7 @@ on_merge:
 steps:
   - name: spec
     before: implement
-    agent: spec            # factory/agents/spec.md writes $MACHINIST_DIR/spec.md
+    agent: spec            # factory/agents/spec.md writes $JIDOKA_DIR/spec.md
   - name: approve-spec
     before: implement
     gate:
@@ -327,11 +326,11 @@ steps:
   - name: checkout
     run: |
       checkout.sh
-      git checkout --detach "${MACHINIST_MERGE_SHA:-origin/HEAD}"
+      git checkout --detach "${JIDOKA_MERGE_SHA:-origin/HEAD}"
   - name: deploy-staging
-    run: deploy.sh "$MACHINIST_INPUT_ENVIRONMENT"
+    run: deploy.sh "$JIDOKA_INPUT_ENVIRONMENT"
   - name: smoke-staging
-    run: smoke-test.sh "$MACHINIST_INPUT_ENVIRONMENT" > "$MACHINIST_DIR/smoke.md"
+    run: smoke-test.sh "$JIDOKA_INPUT_ENVIRONMENT" > "$JIDOKA_DIR/smoke.md"
   - name: approve-production
     gate:
       message: Promote to production?
@@ -343,7 +342,7 @@ steps:
     run: smoke-test.sh production
 ```
 
-`machinist init` continues to install only `default`. The worked example lives in `docs/factory.md`.
+`jidoka init` continues to install only `default`. The worked example lives in `docs/factory.md`.
 
 --------------------------------------------------------------------------------
 
@@ -351,11 +350,11 @@ steps:
 
 Each slice ships as one independently testable PR, in order:
 
-1. **Slice 1 — Preset inputs:** `inputs:` in factory loader & `extends`, validation in `internal/sources`, SQLite+Postgres v5 (`tickets.vars`, `automations.vars`), `MACHINIST_INPUT_*` in runner env, New job form fields, DB/UI automations `vars`, MCP `run_job` `vars`, and job-page input display.
+1. **Slice 1 — Preset inputs:** `inputs:` in factory loader & `extends`, validation in `internal/sources`, SQLite+Postgres v5 (`tickets.vars`, `automations.vars`), `JIDOKA_INPUT_*` in runner env, New job form fields, DB/UI automations `vars`, MCP `run_job` `vars`, and job-page input display.
 2. **Slice 2 — Gate state & timeout sweep:** `StateWaiting`, SQLite+Postgres v6 gate columns + index updates, `remaining_timeout_ms`, timeout sweep in `Engine.Tick`, `Cancel`/`Rerun`/`Reply` guards, and Linear tracker handling for `waiting`.
 3. **Slice 3 — Gate steps, `extends` positioning & checkpoint pause/resume:** `before:`/`after:` in `resolvePresets`, `gate:` parsing & placement validation, `stepsFitInAToken` skip, runner checkpoint capture with `details` file + oversize fail-closed + `restoreCheckpoint` extra-file restore, and control-plane transition to `waiting`.
-4. **Slice 4 — Deciding gates (HTTP API, MCP & notifications):** `POST /approve` and `POST /deny` on `/machinist/jobs/{id}/` and `/api/v1/tickets/{id}/` (`ScopeRun`, audit logs, `409` when not waiting), `gate` payload on job/ticket responses, MCP `approve_job`/`deny_job` + `waiting` filter, `notify.webhook` gate alerts (static `message` only, never `details`).
+4. **Slice 4 — Deciding gates (HTTP API, MCP & notifications):** `POST /approve` and `POST /deny` on `/jidoka/jobs/{id}/` and `/api/v1/tickets/{id}/` (`ScopeRun`, audit logs, `409` when not waiting), `gate` payload on job/ticket responses, MCP `approve_job`/`deny_job` + `waiting` filter, `notify.webhook` gate alerts (static `message` only, never `details`).
 5. **Slice 5 — Gate UI:** `waiting` job state in Board's `Review` column with `"Gate"` badge, Job page Gate panel (message, safe `<pre>` details, Approve/Deny + reason), combined elapsed/cost display, and Dashboard `waiting` count.
-6. **Slice 6 — Trigger steps & parent/child links:** `trigger:` syntax, post-`extends` load-time validation & cycle detection, SQLite+Postgres v7 (`parent_ticket_id`, `merge_sha`), `RunResult.Triggers` / `Completion.Triggers` sandbox-safe handoff, `OriginTrigger`, `MACHINIST_PARENT_JOB_ID`, parent/child links on Job page, and preset badge on Board cards.
-7. **Slice 7 — `on_merge` triggers & `MACHINIST_MERGE_SHA`:** `on_merge:` (single or list), `mergeCommit.oid` in `ghclient`, idempotent child creation across auto-merge / human-merge / run-complete paths (skipping `cancelled`), and `MACHINIST_MERGE_SHA` injection.
+6. **Slice 6 — Trigger steps & parent/child links:** `trigger:` syntax, post-`extends` load-time validation & cycle detection, SQLite+Postgres v7 (`parent_ticket_id`, `merge_sha`), `RunResult.Triggers` / `Completion.Triggers` sandbox-safe handoff, `OriginTrigger`, `JIDOKA_PARENT_JOB_ID`, parent/child links on Job page, and preset badge on Board cards.
+7. **Slice 7 — `on_merge` triggers & `JIDOKA_MERGE_SHA`:** `on_merge:` (single or list), `mergeCommit.oid` in `ghclient`, idempotent child creation across auto-merge / human-merge / run-complete paths (skipping `cancelled`), and `JIDOKA_MERGE_SHA` injection.
 8. **Slice 8 — Product documentation & worked example:** Update `docs/factory.md`, `docs/run-api.md`, `docs/mcp.md`, `docs/configuration.md`, `docs/linear.md`, `VISION.md`, and `ARCHITECTURE.md` with full reference docs and the issue-to-production worked example, verified with `go test ./examples/...`.

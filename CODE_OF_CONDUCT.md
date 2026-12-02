@@ -54,7 +54,7 @@ is officially representing the community in public spaces.
 ## Enforcement
 
 Report abusive, harassing, or otherwise unacceptable behavior to
-[owain@owainlewis.com](mailto:owain@owainlewis.com). All complaints will be
+the maintainer through [a private report](https://github.com/LeonBerner/jidoka/security/advisories/new). All complaints will be
 reviewed and investigated promptly and fairly. Community leaders will respect
 the privacy and security of the reporter.
 

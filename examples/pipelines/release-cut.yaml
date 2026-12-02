@@ -1,5 +1,5 @@
 # Parameterized release workflow: demonstrates required and optional pipeline
-# inputs ($MACHINIST_INPUT_RELEASE_TAG and $MACHINIST_INPUT_ENVIRONMENT), a
+# inputs ($JIDOKA_INPUT_RELEASE_TAG and $JIDOKA_INPUT_ENVIRONMENT), a
 # human approval gate, and a mid-pipeline `trigger:` step that hands off to
 # `staged-deploy` with matching parent inputs.
 #
@@ -8,7 +8,7 @@
 # be configured as server.default_pipeline, linear.pipeline, or github_issues.pipeline.
 #
 # Copy both release-cut.yaml and staged-deploy.yaml to factory/pipelines/ and run
-# `machinist reload`.
+# `jidoka reload`.
 description: Prepare a versioned release from required inputs, wait for approval, and trigger staged-deploy.
 timeout: 30m
 
@@ -27,8 +27,8 @@ steps:
   - name: prepare-release
     timeout: 10m
     run: |
-      echo "Preparing release $MACHINIST_INPUT_RELEASE_TAG for $MACHINIST_INPUT_ENVIRONMENT" > "$MACHINIST_DIR/release-notes.md"
-      git log -n 20 --oneline >> "$MACHINIST_DIR/release-notes.md"
+      echo "Preparing release $JIDOKA_INPUT_RELEASE_TAG for $JIDOKA_INPUT_ENVIRONMENT" > "$JIDOKA_DIR/release-notes.md"
+      git log -n 20 --oneline >> "$JIDOKA_DIR/release-notes.md"
 
   - name: approve-release
     gate:

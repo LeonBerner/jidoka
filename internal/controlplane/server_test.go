@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type fixture struct {
@@ -55,7 +55,7 @@ func testConfig() config.Config {
 	var loaded config.Config
 	loaded.Server.Listen = "127.0.0.1:0"
 	loaded.Server.DefaultPreset = "default"
-	loaded.GitHub.Handle = "machinist-bot"
+	loaded.GitHub.Handle = "jidoka-bot"
 	return loaded
 }
 
@@ -202,7 +202,7 @@ func TestServeStopsOnCancellation(t *testing.T) {
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "machinist agent review"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "jidoka agent review"}}}},
 		Agents:  map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}},
 	}
 	run := f.queueRun(t)
@@ -224,34 +224,34 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 }
 
 func TestLinearNeedsCredentialsToStart(t *testing.T) {
-	machinistConfig := testConfig()
-	machinistConfig.GitHub.Repositories = []string{"owner/repo"}
-	machinistConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"owain"}, Teams: map[string]string{"ENG": "owner/repo"}}
-	intake := linearIntake(t, machinistConfig.GitHub.Repositories...)
-	if _, err := linearPoller(t.Context(), machinistConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
+	jidokaConfig := testConfig()
+	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
+	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}}
+	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
+	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
 		t.Fatalf("no credentials: error = %v", err)
 	}
-	machinistConfig.Linear.ClientID = "client-id"
-	if _, err := linearPoller(t.Context(), machinistConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
+	jidokaConfig.Linear.ClientID = "client-id"
+	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
 		t.Fatalf("no secret: error = %v", err)
 	}
 }
 
 func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
-	machinistConfig := testConfig()
-	machinistConfig.GitHub.Repositories = []string{"owner/repo"}
-	machinistConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"owain"}, Teams: map[string]string{"ENG": "owner/repo"}, Token: "lin_api_key"}
-	intake := linearIntake(t, machinistConfig.GitHub.Repositories...)
-	poller, err := linearPoller(t.Context(), machinistConfig, testFactory(), intake, intake.Store, io.Discard)
+	jidokaConfig := testConfig()
+	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
+	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}, Token: "lin_api_key"}
+	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
+	poller, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if tracker := poller.Tracker.(*sources.Linear); tracker.Token != "lin_api_key" || tracker.Credentials != nil {
 		t.Fatalf("a fixed token: tracker = %+v", tracker)
 	}
-	machinistConfig.Linear.Token = ""
-	machinistConfig.Linear.ClientID, machinistConfig.Linear.ClientSecret = "client-id", "client-secret"
-	poller, err = linearPoller(t.Context(), machinistConfig, testFactory(), intake, intake.Store, io.Discard)
+	jidokaConfig.Linear.Token = ""
+	jidokaConfig.Linear.ClientID, jidokaConfig.Linear.ClientSecret = "client-id", "client-secret"
+	poller, err = linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 }
 
 func TestHumanReviewsLeaveOutBotsAndStartAtTheFirstPerson(t *testing.T) {
-	github := fakegh.Install(t, "machinist-bot")
+	github := fakegh.Install(t, "jidoka-bot")
 	github.SetReviews(7,
 		map[string]any{"user": map[string]any{"login": "reviewer[bot]", "type": "Bot"}, "state": "COMMENTED", "submitted_at": "2026-11-20T09:30:00Z"},
 		map[string]any{"user": map[string]any{"login": "bob", "type": "User"}, "state": "CHANGES_REQUESTED", "submitted_at": "2026-11-20T10:00:00Z"},
@@ -294,7 +294,7 @@ func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
 	if _, err := New(testConfig(), store, loaded, "v1.2.3", &log); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"machinist: warning:", "presets/default.yaml", "scripts/publish.sh (edited)", "machinist factory upgrade"} {
+	for _, want := range []string{"jidoka: warning:", "presets/default.yaml", "scripts/publish.sh (edited)", "jidoka factory upgrade"} {
 		if !strings.Contains(log.String(), want) {
 			t.Fatalf("log missing %q: %q", want, log.String())
 		}
@@ -340,7 +340,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	store := openTestStore(t)
 
 	loaded := testConfig()
-	loaded.Server.PublicURL = "https://machinist.example.com"
+	loaded.Server.PublicURL = "https://jidoka.example.com"
 	loaded.Auth.AllowTokenOnlyPublic = true
 	loaded.Notify.Webhook = webhook.URL
 	server, err := New(loaded, store, testFactory(), "v1.2.3", io.Discard)
@@ -366,7 +366,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 
 	select {
 	case payload := <-received:
-		wantURL := "https://machinist.example.com/#/jobs/" + run.TicketID
+		wantURL := "https://jidoka.example.com/#/jobs/" + run.TicketID
 		if payload["ticket_id"] != run.TicketID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != tickets.StateFailed || payload["created_by"] != "alice" || payload["url"] != wantURL {
 			t.Fatalf("payload = %+v", payload)
 		}

@@ -17,16 +17,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
 func fixtureConfig() config.Docker {
 	return config.Docker{
-		Image: "ghcr.io/owainlewis/machinist-runner:latest",
+		Image: "ghcr.io/leonberner/jidoka-runner:latest",
 	}.WithDefaults()
 }
 
@@ -36,7 +36,7 @@ func fixtureRequest() runner.RunRequest {
 		TicketID:      "t_1",
 		Preset:        "default",
 		Repository:    "owner/repo",
-		Branch:        "machinist/t_1",
+		Branch:        "jidoka/t_1",
 		Prompt:        "Do the work",
 		Steps:         []runner.Step{{Name: "work", Run: "true"}},
 		TimeoutMillis: time.Minute.Milliseconds(),
@@ -68,7 +68,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 
 	for _, want := range []string{
 		"--rm",
-		"--name machinist-" + fixtureRun,
+		"--name jidoka-" + fixtureRun,
 		"--user 1001:1001",
 		"--read-only",
 		"--cap-drop=ALL",
@@ -86,7 +86,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"-e GH_TOKEN",
 		"-e ANTHROPIC_API_KEY",
 		"-e OPENAI_API_KEY",
-		"--entrypoint machinist ghcr.io/owainlewis/machinist-runner:latest sandbox docker",
+		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest sandbox docker",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in args:\n%s", want, joined)
@@ -102,7 +102,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"ghs_run_secret",
 		"sk-secret-anth",
 		"sk-secret-oai",
-		"/home/machinist",
+		"/home/jidoka",
 		"HOST_ONLY_SECRET",
 	} {
 		if strings.Contains(joined, forbidden) {
@@ -123,9 +123,9 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 
 func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 	cfg := config.Docker{
-		Image:     "ghcr.io/owainlewis/machinist-runner:v1",
+		Image:     "ghcr.io/leonberner/jidoka-runner:v1",
 		Runtime:   "runsc",
-		Network:   "machinist-internal",
+		Network:   "jidoka-internal",
 		ProxyURL:  "http://egress:3128",
 		Memory:    "8g",
 		CPUs:      3.5,
@@ -136,12 +136,12 @@ func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 		hostEnv: func() []string { return nil },
 	}
 	dirs := RunDirs{Workspace: "/w", Control: "/c", Home: "/h", Tmp: "/t", Exchange: "/e"}
-	args, _ := c.BuildRunArgs("machinist-test", dirs, "", "1000:1000")
+	args, _ := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000")
 	joined := strings.Join(args, " ")
 
 	for _, want := range []string{
 		"--runtime=runsc",
-		"--network=machinist-internal",
+		"--network=jidoka-internal",
 		"--memory=8g",
 		"--cpus=3.5",
 		"--pids-limit=1024",
@@ -159,7 +159,7 @@ func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 
 	// Proxy URLs containing credentials must keep credentials out of argv.
 	c.Config.ProxyURL = "http://user:proxysecret@egress:3128"
-	args, env := c.BuildRunArgs("machinist-test", dirs, "", "1000:1000")
+	args, env := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000")
 	if strings.Contains(strings.Join(args, " "), "proxysecret") {
 		t.Fatalf("proxy credentials leaked into argv: %v", args)
 	}
@@ -482,7 +482,7 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	}
 	req := fixtureRequest()
 	req.Steps = []runner.Step{
-		{Name: "work", Run: `echo "All good" > "$MACHINIST_DIR/result.md"`},
+		{Name: "work", Run: `echo "All good" > "$JIDOKA_DIR/result.md"`},
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -1122,7 +1122,7 @@ func TestRunnerIDIsDeterministicAndDistinctPerDataDirectory(t *testing.T) {
 }
 
 func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
-	t.Run("BuildRunArgs includes machinist.runner-id when set", func(t *testing.T) {
+	t.Run("BuildRunArgs includes jidoka.runner-id when set", func(t *testing.T) {
 		c := Connector{
 			Config:   fixtureConfig(),
 			RunnerID: "abc123runner",
@@ -1132,9 +1132,9 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		args, _ := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "", "1000:1000")
 		joined := strings.Join(args, " ")
 		for _, want := range []string{
-			"--label machinist.managed-by=machinist",
-			"--label machinist.run-id=" + fixtureRun,
-			"--label machinist.runner-id=abc123runner",
+			"--label jidoka.managed-by=jidoka",
+			"--label jidoka.run-id=" + fixtureRun,
+			"--label jidoka.runner-id=abc123runner",
 		} {
 			if !strings.Contains(joined, want) {
 				t.Fatalf("missing %q in args:\n%s", want, joined)
@@ -1142,7 +1142,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		}
 	})
 
-	t.Run("Execute derives machinist.runner-id from dataDirectory when Connector.RunnerID is unset", func(t *testing.T) {
+	t.Run("Execute derives jidoka.runner-id from dataDirectory when Connector.RunnerID is unset", func(t *testing.T) {
 		dataDir := t.TempDir()
 		var gotArgs []string
 		c := Connector{
@@ -1168,7 +1168,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		if res.State != runner.StateSucceeded {
 			t.Fatalf("result = %+v", res)
 		}
-		want := "--label machinist.runner-id=" + RunnerID(dataDir)
+		want := "--label jidoka.runner-id=" + RunnerID(dataDir)
 		if !strings.Contains(strings.Join(gotArgs, " "), want) {
 			t.Fatalf("missing %q in docker run args:\n%v", want, gotArgs)
 		}
@@ -1176,7 +1176,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 }
 
 func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
-	t.Run("removes matching machinist containers and ignores unexpected names", func(t *testing.T) {
+	t.Run("removes matching jidoka containers and ignores unexpected names", func(t *testing.T) {
 		const id = "runner-scope-a"
 		var calls [][]string
 		var log bytes.Buffer
@@ -1186,8 +1186,8 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				calls = append(calls, append([]string(nil), args...))
 				if len(args) > 0 && args[0] == "ps" {
-					// Include a leading slash, duplicates, a non-machinist name, and two orphans.
-					return []byte("/machinist-run_111111111111111111111111\nunrelated-db\nmachinist-run_222222222222222222222222\nmachinist-run_111111111111111111111111\n"), nil
+					// Include a leading slash, duplicates, a non-jidoka name, and two orphans.
+					return []byte("/jidoka-run_111111111111111111111111\nunrelated-db\njidoka-run_222222222222222222222222\njidoka-run_111111111111111111111111\n"), nil
 				}
 				if len(args) == 3 && args[0] == "rm" && args[1] == "-f" {
 					return []byte(args[2] + "\n"), nil
@@ -1201,8 +1201,8 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			t.Fatalf("SweepOrphans error = %v", err)
 		}
 		wantRemoved := []string{
-			"machinist-run_111111111111111111111111",
-			"machinist-run_222222222222222222222222",
+			"jidoka-run_111111111111111111111111",
+			"jidoka-run_222222222222222222222222",
 		}
 		if !slices.Equal(removed, wantRemoved) {
 			t.Fatalf("removed = %v, want %v", removed, wantRemoved)
@@ -1213,16 +1213,16 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 		psLine := strings.Join(calls[0], " ")
 		for _, want := range []string{
 			"ps -a",
-			"--filter label=machinist.managed-by=machinist",
-			"--filter label=machinist.runner-id=" + id,
+			"--filter label=jidoka.managed-by=jidoka",
+			"--filter label=jidoka.runner-id=" + id,
 			"--format {{.Names}}",
 		} {
 			if !strings.Contains(psLine, want) {
 				t.Fatalf("ps args missing %q: %s", want, psLine)
 			}
 		}
-		if strings.Join(calls[1], " ") != "rm -f machinist-run_111111111111111111111111" ||
-			strings.Join(calls[2], " ") != "rm -f machinist-run_222222222222222222222222" {
+		if strings.Join(calls[1], " ") != "rm -f jidoka-run_111111111111111111111111" ||
+			strings.Join(calls[2], " ") != "rm -f jidoka-run_222222222222222222222222" {
 			t.Fatalf("rm calls = %v", calls[1:])
 		}
 		for _, name := range wantRemoved {
@@ -1239,9 +1239,9 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			RunnerID: "runner-scope-a",
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				if args[0] == "ps" {
-					return []byte("machinist-run_gone\n"), nil
+					return []byte("jidoka-run_gone\n"), nil
 				}
-				return nil, errors.New("Error response from daemon: No such container: machinist-run_gone")
+				return nil, errors.New("Error response from daemon: No such container: jidoka-run_gone")
 			},
 		}
 		removed, err := c.SweepOrphans(t.Context(), &log)
@@ -1260,20 +1260,20 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			RunnerID: "runner-scope-a",
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				if args[0] == "ps" {
-					return []byte("machinist-run_fail\nmachinist-run_ok\n"), nil
+					return []byte("jidoka-run_fail\njidoka-run_ok\n"), nil
 				}
-				if args[2] == "machinist-run_fail" {
+				if args[2] == "jidoka-run_fail" {
 					return nil, errors.New("permission denied")
 				}
 				return nil, nil
 			},
 		}
 		removed, err := c.SweepOrphans(t.Context(), &log)
-		if err == nil || !strings.Contains(err.Error(), "machinist-run_fail") {
-			t.Fatalf("expected error for machinist-run_fail, got %v", err)
+		if err == nil || !strings.Contains(err.Error(), "jidoka-run_fail") {
+			t.Fatalf("expected error for jidoka-run_fail, got %v", err)
 		}
-		if !slices.Equal(removed, []string{"machinist-run_ok"}) {
-			t.Fatalf("removed = %v, want [machinist-run_ok]", removed)
+		if !slices.Equal(removed, []string{"jidoka-run_ok"}) {
+			t.Fatalf("removed = %v, want [jidoka-run_ok]", removed)
 		}
 	})
 

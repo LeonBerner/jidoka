@@ -1,13 +1,13 @@
 # Start jobs from GitHub Issues
 
-Machinist can watch open GitHub issues carrying a trigger label (default `machinist`). When an
-allowed user applies that label to an issue in a watched repository, Machinist starts a job in
+Jidoka can watch open GitHub issues carrying a trigger label (default `jidoka`). When an
+allowed user applies that label to an issue in a watched repository, Jidoka starts a job in
 that repository. The job's prompt is the issue's title, body, and link. Each issue starts one
 job, ever, and the conversation stays on that job: a follow-up comment from an allowed user
 runs the same job again on the same branch.
 
-Machinist polls GitHub's REST API on an interval (every 60 seconds by default). Nothing calls
-Machinist from outside, so the control plane needs no webhooks and no public address.
+Jidoka polls GitHub's REST API on an interval (every 60 seconds by default). Nothing calls
+Jidoka from outside, so the control plane needs no webhooks and no public address.
 
 ## Set it up
 
@@ -16,7 +16,7 @@ repositories you want to watch, or a `GH_TOKEN` in the control plane's environme
 
 ### 1. Choose GitHub credentials
 
-- **GitHub App (recommended).** If `github.app` is configured in `config.yaml`, Machinist uses
+- **GitHub App (recommended).** If `github.app` is configured in `config.yaml`, Jidoka uses
   short-lived, repository-scoped installation tokens for every GitHub Issues API call. Ensure
   the app has **Issues: Read and write** permission (already included in the
   [GitHub App setup](github-app.md#1-create-the-app) link).
@@ -31,13 +31,13 @@ Add a `github_issues` section to `config.yaml`. Every watched repository must be
 
 ```yaml
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories:
     - owner/app
     - owner/docs
 
 github_issues:
-  label: machinist
+  label: jidoka
   allowed_users:
     - your-github-login
   # repositories: [owner/app]     # optional subset of github.repositories
@@ -49,15 +49,15 @@ github_issues:
 
 | Key | Meaning |
 | --- | --- |
-| `label` | Trigger label on open issues that starts a job. Matched case-insensitively. Defaults to `machinist` |
+| `label` | Trigger label on open issues that starts a job. Matched case-insensitively. Defaults to `jidoka` |
 | `allowed_users` | Required non-empty list of GitHub logins (matched case-insensitively) allowed to trigger jobs by applying `label` and to restart jobs with follow-up comments |
 | `repositories` | Optional subset of `github.repositories` to watch. Defaults to every repository in `github.repositories` |
 | `pipeline` | Default pipeline for GitHub Issues jobs (legacy alias: `preset`). Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`). Can be overridden per issue with a `pipeline:<name>` label |
-| `in_progress_label` | Optional label added while Machinist is actively working on an issue and removed when the job returns without a pull request, fails, or finishes. Must differ from `label` |
+| `in_progress_label` | Optional label added while Jidoka is actively working on an issue and removed when the job returns without a pull request, fails, or finishes. Must differ from `label` |
 | `poll_seconds` | Seconds between polls. Minimum `10`, defaults to `60` |
 | `max_jobs_per_hour` | Maximum number of jobs GitHub Issues can start in any rolling hour. Defaults to `10` |
 
-Startup (and `machinist reload`) rejects the configuration if `github_issues` is configured with
+Startup (and `jidoka reload`) rejects the configuration if `github_issues` is configured with
 an empty `allowed_users`, if no `github.app` or `GH_TOKEN` is available, if `in_progress_label`
 matches `label`, if `poll_seconds` is under `10`, if `max_jobs_per_hour` is not positive, if
 `github.repositories` is empty, if `github_issues.repositories` names a repository outside
@@ -70,15 +70,15 @@ required inputs with no `default:`.
    config change without restarting:
 
    ```sh
-   machinist reload
+   jidoka reload
    ```
 
    If you also added or changed `GH_TOKEN` in the process environment, restart the control
    plane instead.
 2. In a watched repository on GitHub, create a small test issue (such as "Add a sentence to the
-   README saying hello") and apply the `machinist` label from an account listed in
+   README saying hello") and apply the `jidoka` label from an account listed in
    `allowed_users`.
-3. Within a minute, Machinist comments on the issue that it started a job (and applies
+3. Within a minute, Jidoka comments on the issue that it started a job (and applies
    `in_progress_label` if configured). The job appears on the web app's **Jobs** page with
    source **GitHub** (`source: "github"` in the [run API](run-api.md)).
 
@@ -88,11 +88,11 @@ If nothing happens, read the control plane's log. Issues labeled by someone outs
 ## Trigger label and actor verification
 
 Pull requests are excluded from issue polling. For every open non-PR issue carrying `label`,
-Machinist inspects the issue's timeline (`/repos/{owner}/{repo}/issues/{number}/timeline`) to
+Jidoka inspects the issue's timeline (`/repos/{owner}/{repo}/issues/{number}/timeline`) to
 find the most recent `labeled` or `unlabeled` event for that label and checks the event's actor
 against `allowed_users` (case-insensitively).
 
-Verification **fails closed**: Machinist ignores the issue and logs why if the actor is missing,
+Verification **fails closed**: Jidoka ignores the issue and logs why if the actor is missing,
 if the label was subsequently removed, if the actor is not in `allowed_users`, or if the issue's
 timeline exceeds 20 pages (2,000 events) so the newest labeling event cannot be read with
 certainty.
@@ -106,27 +106,27 @@ case-insensitively on the prefix with whitespace trimmed), such as `pipeline:spe
 `pipeline:cross-model-review`.
 
 - The named pipeline is validated against the currently loaded factory pipelines (including changes
-  applied live with `machinist reload`).
+  applied live with `jidoka reload`).
 - If an issue has multiple `pipeline:` / `preset:` labels naming different pipelines, names a
   pipeline that does not exist, or names a pipeline declaring required
-  [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Machinist does not start a job
+  [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Jidoka does not start a job
   and does not fall back to the default pipeline. Instead, it comments on the issue explaining why
   (once per trigger labeling, not on every poll or edit).
-- Once you update or remove the label so it resolves to a valid pipeline, Machinist picks the issue
+- Once you update or remove the label so it resolves to a valid pipeline, Jidoka picks the issue
   up on the next poll.
 
-## What Machinist does in GitHub Issues
+## What Jidoka does in GitHub Issues
 
-Machinist writes to GitHub Issues from the control plane. The coding agent never gets
-permission to manage issue intake on its own. Every comment Machinist posts carries an
-invisible HTML marker (`<!-- machinist -->`) so Machinist never mistakes its own status
+Jidoka writes to GitHub Issues from the control plane. The coding agent never gets
+permission to manage issue intake on its own. Every comment Jidoka posts carries an
+invisible HTML marker (`<!-- jidoka -->`) so Jidoka never mistakes its own status
 comments for human follow-up replies — even when `GH_TOKEN` belongs to an allowed user.
 
 - **Pickup.** Ensures the issue is open and carries the trigger label, adds `in_progress_label`
-  when configured, and posts a comment saying Machinist started a job.
+  when configured, and posts a comment saying Jidoka started a job.
 - **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates),
-  Machinist posts one comment with the gate's static `message` and a link to the job in
-  Machinist (when `server.public_url` is set) so someone can approve or deny it there. Gate
+  Jidoka posts one comment with the gate's static `message` and a link to the job in
+  Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
   `details` files are never posted to GitHub.
 - **Pull request.** Comments the pull request link on the issue.
 - **Merge.** When the pull request merges, removes the trigger label (and `in_progress_label`
@@ -143,9 +143,9 @@ comments for human follow-up replies — even when `GH_TOKEN` belongs to an allo
   the same branch and pull request with the comment appended to its log. A comment left while
   the job is running or waiting at a gate is deferred until the job ends, so a comment never
   wipes out a pending gate. Comments by anyone outside `allowed_users`, comments on closed or
-  unlabeled issues, comments on pull requests, and Machinist's own comments are ignored.
+  unlabeled issues, comments on pull requests, and Jidoka's own comments are ignored.
 - **Cancel.** If someone removes the trigger label from the issue, closes the issue, or deletes
-  it, Machinist cancels the active job (whether running or waiting at a gate) on the next poll.
+  it, Jidoka cancels the active job (whether running or waiting at a gate) on the next poll.
 
 Each status update happens once per job. If a write to GitHub fails, the next poll tries again.
 
@@ -153,8 +153,8 @@ Each status update happens once per job. If a write to GitHub fails, the next po
 
 Enabling, disabling, or updating `github_issues` in `config.yaml` (`label`,
 `in_progress_label`, `allowed_users`, `repositories`, `pipeline`, `poll_seconds`,
-`max_jobs_per_hour`) takes effect immediately with `machinist reload` without restarting the
-control plane or interrupting running jobs. If the reloaded configuration is invalid, Machinist
+`max_jobs_per_hour`) takes effect immediately with `jidoka reload` without restarting the
+control plane or interrupting running jobs. If the reloaded configuration is invalid, Jidoka
 rejects the reload and keeps the previous poller running. Changing environment variables such
 as `GH_TOKEN` still requires a restart.
 
@@ -162,7 +162,7 @@ as `GH_TOKEN` still requires a restart.
 
 - The first poll starts from now, so turning GitHub Issues on does not start jobs for issues
   that already had the trigger label.
-- Machinist persists its poll and reply cursors in the database, so restarts neither miss nor
+- Jidoka persists its poll and reply cursors in the database, so restarts neither miss nor
   repeat issues or comments.
 - Past `max_jobs_per_hour`, newly labeled issues and follow-up replies wait for a later poll.
 - When GitHub returns a rate limit (`429` or `403` rate-limit response) or a transient error,

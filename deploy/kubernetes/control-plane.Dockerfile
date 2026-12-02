@@ -5,7 +5,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ARG VERSION=development
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-X main.version=${VERSION}" -o /machinist ./cmd/machinist
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-X main.version=${VERSION}" -o /jidoka ./cmd/jidoka
 
 FROM debian:bookworm-slim
 ARG TARGETARCH
@@ -26,9 +26,9 @@ RUN cd /tmp \
     && gh api --help | grep -q -- --slurp \
     && rm -rf gh_*
 RUN command -v ps >/dev/null && ps axeww -o pid=,command= >/dev/null
-COPY --from=build /machinist /usr/local/bin/machinist
-ENV HOME=/var/lib/machinist/home GIT_TERMINAL_PROMPT=0
+COPY --from=build /jidoka /usr/local/bin/jidoka
+ENV HOME=/var/lib/jidoka/home GIT_TERMINAL_PROMPT=0
 USER 1000:1000
-WORKDIR /var/lib/machinist
-ENTRYPOINT ["machinist"]
-CMD ["start", "--config=/var/lib/machinist/config.yaml"]
+WORKDIR /var/lib/jidoka
+ENTRYPOINT ["jidoka"]
+CMD ["start", "--config=/var/lib/jidoka/config.yaml"]

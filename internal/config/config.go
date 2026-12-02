@@ -23,9 +23,9 @@ const (
 	defaultRunTimeout = 60 * time.Minute
 	maxConfigBytes    = 1 << 20
 	maxTokenBytes     = 8 << 10
-	// StateDir holds what Machinist writes at run time, next to the
+	// StateDir holds what Jidoka writes at run time, next to the
 	// configuration. It is kept out of git.
-	StateDir          = ".machinist"
+	StateDir          = ".jidoka"
 	defaultDatabase   = StateDir + "/tickets.db"
 	defaultFactoryDir = "factory"
 
@@ -201,13 +201,13 @@ type GitHubApp struct {
 	PrivateKeyFile string `yaml:"private_key_file"`
 }
 
-// Linear starts jobs from issues assigned to the Machinist app, by asking
+// Linear starts jobs from issues assigned to the Jidoka app, by asking
 // Linear's API for them on an interval. It is off until projects or teams
 // maps at least one repository. The app signs in with LINEAR_CLIENT_ID and
 // LINEAR_CLIENT_SECRET, or a fixed LINEAR_API_TOKEN, never with anything in
 // this file, so the file can live in git.
 type Linear struct {
-	// AppUserID is the Machinist app's Linear user. Assigning an issue to it
+	// AppUserID is the Jidoka app's Linear user. Assigning an issue to it
 	// starts a job.
 	AppUserID string `yaml:"app_user_id"`
 	// AllowedUsers are the Linear user IDs whose assignments start jobs. An
@@ -226,11 +226,11 @@ type Linear struct {
 	Teams map[string]string `yaml:"teams"`
 	// MaxJobsPerHour caps the jobs Linear can start in any hour.
 	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
-	// PollInterval is how often Machinist asks Linear for new assignments,
+	// PollInterval is how often Jidoka asks Linear for new assignments,
 	// such as 60s. Poll holds it parsed.
 	PollInterval string        `yaml:"poll_interval"`
 	Poll         time.Duration `yaml:"-"`
-	// ClientID and ClientSecret are the app's client credentials. Machinist
+	// ClientID and ClientSecret are the app's client credentials. Jidoka
 	// gets and renews its own access token with them. They are read from the
 	// environment, and take the place of Token when either is set.
 	ClientID     string `yaml:"-"`
@@ -239,7 +239,7 @@ type Linear struct {
 	Token string `yaml:"-"`
 }
 
-// UsesClientCredentials reports whether Machinist gets its own Linear token.
+// UsesClientCredentials reports whether Jidoka gets its own Linear token.
 func (l Linear) UsesClientCredentials() bool { return l.ClientID != "" }
 
 // EffectivePipeline returns the configured Linear pipeline name, resolving
@@ -251,7 +251,7 @@ func (l Linear) EffectivePipeline() string {
 	return strings.TrimSpace(l.Preset)
 }
 
-// Enabled reports whether Machinist takes work from Linear.
+// Enabled reports whether Jidoka takes work from Linear.
 func (l Linear) Enabled() bool { return len(l.Projects) > 0 || len(l.Teams) > 0 }
 
 // CheckCredentials reports whether Linear, when it is enabled, has what it
@@ -264,11 +264,11 @@ func (l Linear) CheckCredentials() error {
 	case l.ClientID != "" && l.ClientSecret != "":
 		return nil
 	case l.ClientID != "" || l.ClientSecret != "":
-		return fmt.Errorf("linear: set both %s and %s to the Machinist app's client credentials", LinearClientIDEnv, LinearClientSecretEnv)
+		return fmt.Errorf("linear: set both %s and %s to the Jidoka app's client credentials", LinearClientIDEnv, LinearClientSecretEnv)
 	case l.Token != "":
 		return nil
 	default:
-		return fmt.Errorf("linear: set %s and %s to the Machinist app's client credentials, or %s to an access token", LinearClientIDEnv, LinearClientSecretEnv, LinearTokenEnv)
+		return fmt.Errorf("linear: set %s and %s to the Jidoka app's client credentials, or %s to an access token", LinearClientIDEnv, LinearClientSecretEnv, LinearTokenEnv)
 	}
 }
 
@@ -286,7 +286,7 @@ const (
 	defaultLinearJobsPerHour       = 20
 	defaultLinearPoll              = time.Minute
 	minLinearPoll                  = 10 * time.Second
-	defaultGitHubIssuesLabel       = "machinist"
+	defaultGitHubIssuesLabel       = "jidoka"
 	defaultGitHubIssuesPollSeconds = 60
 	minGitHubIssuesPollSeconds     = 10
 	defaultGitHubIssuesJobsPerHour = 10
@@ -298,7 +298,7 @@ var githubRepoPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-
 // by polling the GitHub REST API on an interval. It is off until allowed_users
 // is configured.
 type GitHubIssues struct {
-	// Label is the GitHub label whose application queues a job. Defaults to "machinist".
+	// Label is the GitHub label whose application queues a job. Defaults to "jidoka".
 	Label string `yaml:"label"`
 	// InProgressLabel is an optional label added when a job starts and removed
 	// when the job returns, fails, or finishes.
@@ -313,7 +313,7 @@ type GitHubIssues struct {
 	Pipeline string `yaml:"pipeline"`
 	// Preset is a backwards-compatible alias for Pipeline.
 	Preset string `yaml:"preset"`
-	// PollSeconds is how often Machinist polls GitHub Issues, in seconds. Defaults to 60.
+	// PollSeconds is how often Jidoka polls GitHub Issues, in seconds. Defaults to 60.
 	PollSeconds int `yaml:"poll_seconds"`
 	// MaxJobsPerHour caps the jobs GitHub Issues can start in any hour. Defaults to 10.
 	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
@@ -321,7 +321,7 @@ type GitHubIssues struct {
 	Token string `yaml:"-"`
 }
 
-// Enabled reports whether Machinist takes work from GitHub Issues.
+// Enabled reports whether Jidoka takes work from GitHub Issues.
 func (g GitHubIssues) Enabled() bool { return len(g.AllowedUsers) > 0 }
 
 // EffectivePipeline returns the configured GitHub Issues pipeline name,
@@ -333,7 +333,7 @@ func (g GitHubIssues) EffectivePipeline() string {
 	return strings.TrimSpace(g.Preset)
 }
 
-// EffectiveLabel returns the configured trigger label, or the default ("machinist").
+// EffectiveLabel returns the configured trigger label, or the default ("jidoka").
 func (g GitHubIssues) EffectiveLabel() string {
 	if g.Label == "" {
 		return defaultGitHubIssuesLabel
@@ -341,7 +341,7 @@ func (g GitHubIssues) EffectiveLabel() string {
 	return g.Label
 }
 
-// PollInterval returns how often Machinist polls GitHub Issues.
+// PollInterval returns how often Jidoka polls GitHub Issues.
 func (g GitHubIssues) PollInterval() time.Duration {
 	if g.PollSeconds <= 0 {
 		return defaultGitHubIssuesPollSeconds * time.Second
@@ -373,7 +373,7 @@ func (g GitHubIssues) CheckCredentials(hasApp bool) error {
 const (
 	GitHubOAuthClientIDEnv     = "GITHUB_OAUTH_CLIENT_ID"
 	GitHubOAuthClientSecretEnv = "GITHUB_OAUTH_CLIENT_SECRET"
-	BootstrapAdminEnv          = "MACHINIST_BOOTSTRAP_ADMIN"
+	BootstrapAdminEnv          = "JIDOKA_BOOTSTRAP_ADMIN"
 )
 
 // AuthGitHub configures GitHub OAuth for human browser sign-in.
@@ -391,7 +391,7 @@ type Auth struct {
 	// AllowTokenOnlyPublic explicitly permits token-only auth on a non-loopback public_url.
 	AllowTokenOnlyPublic bool `yaml:"allow_token_only_public"`
 	// BootstrapAdmin names the one-time initial admin in "github:<login>" format.
-	// MACHINIST_BOOTSTRAP_ADMIN overrides the YAML value when set.
+	// JIDOKA_BOOTSTRAP_ADMIN overrides the YAML value when set.
 	BootstrapAdmin string     `yaml:"bootstrap_admin"`
 	GitHub         AuthGitHub `yaml:"github"`
 }
@@ -444,37 +444,37 @@ func LoadConfig(path string) (Config, error) {
 	}
 	absPath, err := filepath.Abs(path)
 	if err != nil {
-		return Config{}, fmt.Errorf("resolve Machinist config: %w", err)
+		return Config{}, fmt.Errorf("resolve Jidoka config: %w", err)
 	}
-	machinistConfig := Config{path: absPath}
-	if err := decodeFile(absPath, &machinistConfig); err != nil {
+	jidokaConfig := Config{path: absPath}
+	if err := decodeFile(absPath, &jidokaConfig); err != nil {
 		return Config{}, err
 	}
-	machinistConfig.Server.configDir = filepath.Dir(absPath)
-	machinistConfig.Server, err = applyServerDefaults(machinistConfig.Server, os.Getenv)
+	jidokaConfig.Server.configDir = filepath.Dir(absPath)
+	jidokaConfig.Server, err = applyServerDefaults(jidokaConfig.Server, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	machinistConfig.Auth, err = applyAuthDefaults(machinistConfig.Auth, os.Getenv)
+	jidokaConfig.Auth, err = applyAuthDefaults(jidokaConfig.Auth, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	if err := applyGitHubDefaults(machinistConfig.GitHub, machinistConfig.Server.configDir); err != nil {
+	if err := applyGitHubDefaults(jidokaConfig.GitHub, jidokaConfig.Server.configDir); err != nil {
 		return Config{}, err
 	}
-	machinistConfig.GitHubIssues, err = applyGitHubIssuesDefaults(machinistConfig.GitHubIssues, machinistConfig.GitHub, os.Getenv)
+	jidokaConfig.GitHubIssues, err = applyGitHubIssuesDefaults(jidokaConfig.GitHubIssues, jidokaConfig.GitHub, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	machinistConfig.Linear, err = applyLinearDefaults(machinistConfig.Linear, os.Getenv)
+	jidokaConfig.Linear, err = applyLinearDefaults(jidokaConfig.Linear, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	machinistConfig.Notify, err = applyNotifyDefaults(machinistConfig.Notify, os.Getenv)
+	jidokaConfig.Notify, err = applyNotifyDefaults(jidokaConfig.Notify, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	return machinistConfig, nil
+	return jidokaConfig, nil
 }
 
 // decodeFile rejects keys the target does not define and names each one, so an
@@ -490,9 +490,9 @@ func decodeFile(path string, target any) error {
 	return DecodeStrict(path, body, target)
 }
 
-// tomlError says how to move a file from before Machinist read YAML.
+// tomlError says how to move a file from before Jidoka read YAML.
 func tomlError(path string) error {
-	return fmt.Errorf("%s is TOML, and Machinist now reads YAML. Rewrite it as %s", path, strings.TrimSuffix(path, ".toml")+".yaml")
+	return fmt.Errorf("%s is TOML, and Jidoka now reads YAML. Rewrite it as %s", path, strings.TrimSuffix(path, ".toml")+".yaml")
 }
 
 var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
@@ -791,7 +791,7 @@ func applyLinearDefaults(linear Linear, getenv func(string) string) (Linear, err
 	}
 	linear.AppUserID = strings.TrimSpace(linear.AppUserID)
 	if linear.AppUserID == "" {
-		return Linear{}, errors.New("linear: set app_user_id to the Machinist app's Linear user, so only issues assigned to it start jobs")
+		return Linear{}, errors.New("linear: set app_user_id to the Jidoka app's Linear user, so only issues assigned to it start jobs")
 	}
 	allowed := linear.AllowedUsers[:0:0]
 	for _, user := range linear.AllowedUsers {
@@ -893,7 +893,7 @@ func readToken(path string) (string, error) {
 	return token, nil
 }
 
-// defaultConfigPath is the named file in the current directory. Machinist runs
+// defaultConfigPath is the named file in the current directory. Jidoka runs
 // from the directory that holds its configuration, usually a git repository.
 func defaultConfigPath(name string) (string, error) {
 	path, err := filepath.Abs(name)
@@ -911,9 +911,9 @@ func defaultConfigPath(name string) (string, error) {
 }
 
 func missingConfigError(name, directory string) error {
-	message := fmt.Sprintf("no %s in %s. Run Machinist from the directory that holds its configuration, create one there with machinist init, or pass --config", name, directory)
+	message := fmt.Sprintf("no %s in %s. Run Jidoka from the directory that holds its configuration, create one there with jidoka init, or pass --config", name, directory)
 	if home, err := os.UserHomeDir(); err == nil {
-		old := filepath.Join(home, ".machinist", strings.TrimSuffix(name, ".yaml")+".toml")
+		old := filepath.Join(home, ".jidoka", strings.TrimSuffix(name, ".yaml")+".toml")
 		if _, err := os.Stat(old); err == nil {
 			message += fmt.Sprintf(". Older versions kept it in %s; move its files here and rewrite them as YAML", filepath.Dir(old))
 		}

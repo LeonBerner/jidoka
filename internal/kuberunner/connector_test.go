@@ -14,19 +14,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
 func configuration() config.Kubernetes {
-	return config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "machinist-agent", ProxyURL: "http://egress:3128"}
+	return config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}
 }
 
 func fixtureRequest() runner.RunRequest {
-	return runner.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "machinist/t_1", TimeoutMillis: time.Minute.Milliseconds()}
+	return runner.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "jidoka/t_1", TimeoutMillis: time.Minute.Milliseconds()}
 }
 
 func TestReceiveAcceptsOneBoundedJSONRequest(t *testing.T) {
@@ -118,10 +118,10 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 		t.Fatal("unsafe lifecycle")
 	}
 	agent := pod["containers"].([]any)[0].(map[string]any)
-	if got := string(mustJSON(agent["envFrom"])); got != `[{"secretRef":{"name":"machinist-agent"}}]` {
+	if got := string(mustJSON(agent["envFrom"])); got != `[{"secretRef":{"name":"jidoka-agent"}}]` {
 		t.Fatalf("envFrom = %s", got)
 	}
-	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "envFrom") || strings.Contains(init, "machinist-agent") {
+	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "envFrom") || strings.Contains(init, "jidoka-agent") {
 		t.Fatal("the init container received credentials")
 	}
 	if !strings.Contains(string(mustJSON(agent["env"])), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC") {
@@ -195,7 +195,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 			if !strings.HasSuffix(line, "-o name") {
 				return nil, fmt.Errorf("the runner read the Secret's values: %s", line)
 			}
-			return []byte("secret/machinist-agent"), nil
+			return []byte("secret/jidoka-agent"), nil
 		case strings.HasPrefix(line, "get deployment "):
 			return []byte(`{"status":{"availableReplicas":1}}`), nil
 		case args[0] == "create":
@@ -278,7 +278,7 @@ func TestAFailedPodReportsWhyPreparationStopped(t *testing.T) {
 			return []byte(`{"status":{"phase":"Failed"}}`), nil
 		}
 		if args[0] == "logs" {
-			return []byte("machinist: sandbox egress isolation is not enforced\n"), nil
+			return []byte("jidoka: sandbox egress isolation is not enforced\n"), nil
 		}
 		return base(ctx, input, limit, args...)
 	}
@@ -326,11 +326,11 @@ func TestTheRunsGitHubTokenReachesOnlyTheAgentContainer(t *testing.T) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
-		case strings.HasSuffix(line, "-c prepare -- machinist sandbox receive"):
+		case strings.HasSuffix(line, "-c prepare -- jidoka sandbox receive"):
 			body, _ := io.ReadAll(input)
 			prepared = string(body)
 			return nil, nil
-		case strings.HasSuffix(line, "-c agent -- machinist sandbox token"):
+		case strings.HasSuffix(line, "-c agent -- jidoka sandbox token"):
 			if tries++; tries < 2 {
 				return nil, errors.New("container agent is waiting to start")
 			}

@@ -23,11 +23,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/githubapp"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const (
@@ -42,9 +42,9 @@ const (
 	maxDiagnosticBytes    = 4096
 	defaultNonRootUID     = 1000
 	defaultNonRootGID     = 1000
-	containerNamePrefix   = "machinist-"
-	managedByLabel        = "machinist.managed-by=machinist"
-	runnerIDLabel         = "machinist.runner-id"
+	containerNamePrefix   = "jidoka-"
+	managedByLabel        = "jidoka.managed-by=jidoka"
+	runnerIDLabel         = "jidoka.runner-id"
 )
 
 // RunDirs holds the isolated per-run host directories mounted into a container.
@@ -213,7 +213,7 @@ func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 		return nil
 	}
 	if c.osName() == "linux" && log != nil {
-		fmt.Fprintln(log, "machinist: note: Docker runner using default runtime (runc); set docker.runtime: runsc (gVisor) for stronger isolation on untrusted repositories")
+		fmt.Fprintln(log, "jidoka: note: Docker runner using default runtime (runc); set docker.runtime: runsc (gVisor) for stronger isolation on untrusted repositories")
 	}
 	return nil
 }
@@ -300,7 +300,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user 
 		"--rm",
 		"--name", containerName,
 		"--label", managedByLabel,
-		"--label", "machinist.run-id=" + strings.TrimPrefix(containerName, containerNamePrefix),
+		"--label", "jidoka.run-id=" + strings.TrimPrefix(containerName, containerNamePrefix),
 	}
 	if runnerID := strings.TrimSpace(c.RunnerID); runnerID != "" {
 		args = append(args, "--label", runnerIDLabel+"="+runnerID)
@@ -373,7 +373,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user 
 		}
 	}
 
-	args = append(args, "--entrypoint", "machinist", cfg.Image, "sandbox", "docker")
+	args = append(args, "--entrypoint", "jidoka", cfg.Image, "sandbox", "docker")
 	return args, mergeEnv(c.baseEnv(), overrides)
 }
 
@@ -582,8 +582,8 @@ func (c Connector) prepareRunDirs(root string) (RunDirs, string, error) {
 }
 
 // SweepOrphans removes Docker containers left behind by a previous crashed
-// instance of this runner. Containers are matched by both the Machinist
-// management label and this connector's RunnerID label (plus the machinist-
+// instance of this runner. Containers are matched by both the Jidoka
+// management label and this connector's RunnerID label (plus the jidoka-
 // name prefix) so unrelated containers and sibling runners' containers are
 // never touched. When RunnerID is empty, SweepOrphans is a no-op.
 func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, error) {
@@ -633,7 +633,7 @@ func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, e
 		if didRemove {
 			removed = append(removed, name)
 			if log != nil {
-				fmt.Fprintf(log, "machinist: removed orphaned docker container %s\n", name)
+				fmt.Fprintf(log, "jidoka: removed orphaned docker container %s\n", name)
 			}
 		}
 	}

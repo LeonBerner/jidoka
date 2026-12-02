@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func decodeJob(t *testing.T, body []byte) job {
@@ -31,7 +31,7 @@ func runRequest(key string) sources.RunRequest {
 func (f *fixture) run(t *testing.T, key string) job {
 	t.Helper()
 	f.connect(t)
-	response, body := f.call(t, http.MethodPost, "/machinist/run", f.token, runRequest(key))
+	response, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, runRequest(key))
 	if response.StatusCode != http.StatusCreated {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
@@ -51,7 +51,7 @@ func TestRunCreatesAQueuedJobAndAKeyRepeatsIt(t *testing.T) {
 	if err != nil || len(entries) == 0 || !strings.Contains(entries[0].Body, "See ENG-142.") {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
-	response, body := f.call(t, http.MethodPost, "/machinist/run", f.token, runRequest("linear:ENG-142"))
+	response, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, runRequest("linear:ENG-142"))
 	if response.StatusCode != http.StatusOK || decodeJob(t, body).ID != first.ID {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
@@ -62,7 +62,7 @@ func TestRunWithoutAPresetUsesTheDefault(t *testing.T) {
 	f.connect(t)
 	request := runRequest("one-off")
 	request.Preset = ""
-	response, body := f.call(t, http.MethodPost, "/machinist/run", f.token, request)
+	response, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, request)
 	if response.StatusCode != http.StatusCreated || decodeJob(t, body).Preset != "default" {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
@@ -82,7 +82,7 @@ func TestRunRejectsBadRequests(t *testing.T) {
 	} {
 		request := runRequest("k")
 		change(&request)
-		if response, body := f.call(t, http.MethodPost, "/machinist/run", f.token, request); response.StatusCode != http.StatusBadRequest {
+		if response, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, request); response.StatusCode != http.StatusBadRequest {
 			t.Fatalf("%s: status = %d: %s", name, response.StatusCode, body)
 		}
 	}
@@ -115,15 +115,15 @@ func TestJobRoutesGetListAndCancel(t *testing.T) {
 	f := newFixture(t)
 	created := f.run(t, "k1")
 
-	response, body := f.call(t, http.MethodGet, "/machinist/jobs/"+created.ID, f.token, nil)
+	response, body := f.call(t, http.MethodGet, "/jidoka/jobs/"+created.ID, f.token, nil)
 	if response.StatusCode != http.StatusOK || decodeJob(t, body).ID != created.ID {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
-	if response, _ := f.call(t, http.MethodGet, "/machinist/jobs/t_missing", f.token, nil); response.StatusCode != http.StatusNotFound {
+	if response, _ := f.call(t, http.MethodGet, "/jidoka/jobs/t_missing", f.token, nil); response.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d", response.StatusCode)
 	}
 
-	response, body = f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	response, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	var list struct {
 		Jobs []job `json:"jobs"`
 	}
@@ -132,11 +132,11 @@ func TestJobRoutesGetListAndCancel(t *testing.T) {
 	}
 
 	// Jobs never wait for a person, so there is nothing to answer.
-	if response, _ := f.call(t, http.MethodPost, "/machinist/jobs/"+created.ID+"/input", f.token, map[string]string{"text": "Postgres"}); response.StatusCode == http.StatusOK {
+	if response, _ := f.call(t, http.MethodPost, "/jidoka/jobs/"+created.ID+"/input", f.token, map[string]string{"text": "Postgres"}); response.StatusCode == http.StatusOK {
 		t.Fatalf("input: status = %d", response.StatusCode)
 	}
 
-	response, body = f.call(t, http.MethodPost, "/machinist/jobs/"+created.ID+"/cancel", f.token, nil)
+	response, body = f.call(t, http.MethodPost, "/jidoka/jobs/"+created.ID+"/cancel", f.token, nil)
 	if cancelled := decodeJob(t, body); response.StatusCode != http.StatusOK || cancelled.State != JobCancelled {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
@@ -181,7 +181,7 @@ func TestJobShowsKeyProgressTokensAndCost(t *testing.T) {
 	if done.State != JobDone || done.CurrentStep != "" || done.Tokens != 1200 || done.CostUSD == nil || *done.CostUSD != 0.42 {
 		t.Fatalf("done = %+v", done)
 	}
-	response, body = f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	response, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"key":"linear:ENG-148"`) || !strings.Contains(string(body), `"tokens":1200`) || !strings.Contains(string(body), `"cost_usd":0.42`) {
 		t.Fatalf("list = %d: %s", response.StatusCode, body)
 	}
@@ -210,7 +210,7 @@ func TestJobCostMatchesTicketFigures(t *testing.T) {
 	}
 	rerun := func() {
 		t.Helper()
-		if response, body := f.call(t, http.MethodPost, "/machinist/jobs/"+created.ID+"/rerun", f.token, nil); response.StatusCode != http.StatusOK {
+		if response, body := f.call(t, http.MethodPost, "/jidoka/jobs/"+created.ID+"/rerun", f.token, nil); response.StatusCode != http.StatusOK {
 			t.Fatalf("rerun = %d: %s", response.StatusCode, body)
 		}
 	}
@@ -245,7 +245,7 @@ func TestJobCostMatchesTicketFigures(t *testing.T) {
 
 func (f *fixture) getJob(t *testing.T, id string) job {
 	t.Helper()
-	response, body := f.call(t, http.MethodGet, "/machinist/jobs/"+id, f.token, nil)
+	response, body := f.call(t, http.MethodGet, "/jidoka/jobs/"+id, f.token, nil)
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
@@ -257,7 +257,7 @@ func TestJobAPIMergeGateJSONSerialization(t *testing.T) {
 	created := f.run(t, "linear:ENG-192")
 
 	// Before any merge gate runs, merge_gate_* fields are omitted from JSON.
-	for _, path := range []string{"/machinist/jobs/" + created.ID, "/machinist/jobs"} {
+	for _, path := range []string{"/jidoka/jobs/" + created.ID, "/jidoka/jobs"} {
 		response, body := f.call(t, http.MethodGet, path, f.token, nil)
 		if response.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s: status = %d: %s", path, response.StatusCode, body)
@@ -288,7 +288,7 @@ func TestJobAPIMergeGateJSONSerialization(t *testing.T) {
 		t.Fatalf("job = %+v", got)
 	}
 
-	response, body := f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	response, body := f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	var list struct {
 		Jobs []job `json:"jobs"`
 	}
@@ -308,14 +308,14 @@ func TestRunAPIAndAutomationsAcceptRunsOn(t *testing.T) {
 	// Invalid runs_on is rejected.
 	bad := runRequest("bad-label")
 	bad.RunsOn = []string{"bad label"}
-	if resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, bad); resp.StatusCode != http.StatusBadRequest {
+	if resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, bad); resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("bad runs_on = %d: %s", resp.StatusCode, body)
 	}
 
 	// Valid runs_on is normalized, persisted, and returned on job endpoints.
 	req := runRequest("gpu-job")
 	req.RunsOn = []string{" GPU ", "linux", "gpu"}
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, req)
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, req)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("run = %d: %s", resp.StatusCode, body)
 	}
@@ -395,20 +395,20 @@ func TestRunAPIValidatesPresetInputsAndAppliesDefaults(t *testing.T) {
 		"NUL byte":         {"repo": "owner/repo", "environment": "bad\x00env"},
 	} {
 		req := sources.RunRequest{Key: "bad-" + name, Preset: "deploy", Vars: vars, Prompt: "Deploy now."}
-		if resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, req); resp.StatusCode != http.StatusBadRequest {
+		if resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, req); resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("%s: status = %d: %s", name, resp.StatusCode, body)
 		}
 	}
 
 	// Valid request applies defaults and returns resolved vars (including repo) across run and job routes.
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, sources.RunRequest{
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, sources.RunRequest{
 		Key:    "deploy-1",
 		Preset: "deploy",
 		Vars:   map[string]string{"repo": "owner/repo", "environment": "staging"},
 		Prompt: "Deploy staging.",
 	})
 	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /machinist/run = %d: %s", resp.StatusCode, body)
+		t.Fatalf("POST /jidoka/run = %d: %s", resp.StatusCode, body)
 	}
 	wantJobVars := map[string]string{
 		"repo":        "owner/repo",
@@ -422,14 +422,14 @@ func TestRunAPIValidatesPresetInputsAndAppliesDefaults(t *testing.T) {
 	}
 	fetched := f.getJob(t, created.ID)
 	if !maps.Equal(fetched.Vars, wantJobVars) {
-		t.Fatalf("GET /machinist/jobs/{id} vars = %+v, want %+v", fetched.Vars, wantJobVars)
+		t.Fatalf("GET /jidoka/jobs/{id} vars = %+v, want %+v", fetched.Vars, wantJobVars)
 	}
-	listResp, listBody := f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	listResp, listBody := f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	var list struct {
 		Jobs []job `json:"jobs"`
 	}
 	if listResp.StatusCode != http.StatusOK || json.Unmarshal(listBody, &list) != nil || len(list.Jobs) != 1 || !maps.Equal(list.Jobs[0].Vars, wantJobVars) {
-		t.Fatalf("GET /machinist/jobs = %d %s", listResp.StatusCode, listBody)
+		t.Fatalf("GET /jidoka/jobs = %d %s", listResp.StatusCode, listBody)
 	}
 
 	// /api/v1/tickets/{id} returns declared preset inputs (without repo) on ticket.vars.
@@ -462,7 +462,7 @@ func TestRunAPIValidatesPresetInputsAndAppliesDefaults(t *testing.T) {
 	}
 
 	// Optional input can be explicitly overridden to empty string.
-	resp, body = f.call(t, http.MethodPost, "/machinist/run", f.token, sources.RunRequest{
+	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, sources.RunRequest{
 		Key:    "deploy-2",
 		Preset: "deploy",
 		Vars:   map[string]string{"repo": "owner/repo", "environment": "prod", "region": ""},
@@ -591,13 +591,13 @@ func TestRunAPIAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 	// Invalid harness is rejected with 400 Bad Request.
 	bad := runRequest("bad-harness")
 	bad.Harness = "unknown"
-	if resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, bad); resp.StatusCode != http.StatusBadRequest {
+	if resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, bad); resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("bad harness = %d: %s", resp.StatusCode, body)
 	}
 
 	// Without harness/model, the JSON response omits both fields.
 	plainReq := runRequest("plain-job")
-	resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, plainReq)
+	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, plainReq)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("plain run = %d: %s", resp.StatusCode, body)
 	}
@@ -609,7 +609,7 @@ func TestRunAPIAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 	req := runRequest("harness-job")
 	req.Harness = " codex "
 	req.Model = " gpt-5-codex "
-	resp, body = f.call(t, http.MethodPost, "/machinist/run", f.token, req)
+	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, req)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("run = %d: %s", resp.StatusCode, body)
 	}
@@ -631,7 +631,7 @@ func TestRunAPIAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 		t.Fatalf("stored ticket = %+v", stored)
 	}
 
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"harness":"codex"`) || !strings.Contains(string(body), `"model":"gpt-5-codex"`) {
 		t.Fatalf("list = %d: %s", resp.StatusCode, body)
 	}

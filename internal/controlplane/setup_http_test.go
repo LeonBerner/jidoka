@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/githubapp"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
 type fakeApp struct {
@@ -27,7 +27,7 @@ func (a fakeApp) Identity(context.Context) (githubapp.Identity, error) {
 	if a.broken {
 		return githubapp.Identity{}, errors.New("GitHub replied 401: bad JWT")
 	}
-	return githubapp.Identity{Slug: "machinistagent", Name: "machinistagent[bot]"}, nil
+	return githubapp.Identity{Slug: "jidokaagent", Name: "jidokaagent[bot]"}, nil
 }
 
 func (a fakeApp) Installed(_ context.Context, repository string) error {
@@ -67,7 +67,7 @@ func TestSetupListsWhatIsMissingUntilEveryRequiredCheckPasses(t *testing.T) {
 	if setup.Ready || !check(setup, "GitHub").OK || check(setup, "Runner").OK || check(setup, "Projects").OK || check(setup, "Linear").Required {
 		t.Fatalf("setup = %+v", setup)
 	}
-	if setup.InstallURL != "https://github.com/apps/machinistagent/installations/new" || !strings.Contains(check(setup, "GitHub").Detail, "machinistagent[bot]") {
+	if setup.InstallURL != "https://github.com/apps/jidokaagent/installations/new" || !strings.Contains(check(setup, "GitHub").Detail, "jidokaagent[bot]") {
 		t.Fatalf("setup = %+v", setup)
 	}
 	if err := f.store.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
@@ -160,7 +160,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	// No runner connected yet.
 	_, setup := f.setup(t, http.MethodGet, "/api/v1/setup", nil)
 	rc := check(setup, "Runner")
-	if rc.OK || !strings.Contains(rc.Fix, "machinist runner check --repo <owner/name>") {
+	if rc.OK || !strings.Contains(rc.Fix, "jidoka runner check --repo <owner/name>") {
 		t.Fatalf("no runners: runner check = %+v", rc)
 	}
 
@@ -171,7 +171,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	now = time.Now().UTC().Add(2 * runnerWindow)
 	_, setup = f.setup(t, http.MethodGet, "/api/v1/setup", nil)
 	rc = check(setup, "Runner")
-	if rc.OK || !strings.Contains(rc.Fix, "machinist runner check --repo <owner/name>") {
+	if rc.OK || !strings.Contains(rc.Fix, "jidoka runner check --repo <owner/name>") {
 		t.Fatalf("offline runner: runner check = %+v", rc)
 	}
 }
@@ -179,7 +179,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "machinist agent implement"}, {Name: "review", Run: "machinist agent review"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
 		Agents:  map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}},
 	}
 	if _, setup := f.setup(t, http.MethodGet, "/api/v1/setup", nil); check(setup, "Agents").Name != "" {
@@ -205,7 +205,7 @@ func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
 	if _, setup := f.setup(t, http.MethodGet, "/api/v1/setup", nil); check(setup, "Agents").OK {
 		t.Fatalf("a probed runner with no agents passed: %+v", check(setup, "Agents"))
 	}
-	// One that never looked, from an older Machinist, is taken to run anything.
+	// One that never looked, from an older Jidoka, is taken to run anything.
 	if err := f.store.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestSetupAndPresetsReportOutdatedFactoryFiles(t *testing.T) {
 			t.Fatalf("detail = %q, want %q", factoryCheck.Detail, want)
 		}
 	}
-	if !strings.Contains(factoryCheck.Fix, "machinist factory upgrade") || !strings.Contains(factoryCheck.Fix, "machinist reload") || strings.Contains(factoryCheck.Fix, "restart") {
+	if !strings.Contains(factoryCheck.Fix, "jidoka factory upgrade") || !strings.Contains(factoryCheck.Fix, "jidoka reload") || strings.Contains(factoryCheck.Fix, "restart") {
 		t.Fatalf("fix = %q", factoryCheck.Fix)
 	}
 	if len(setup.FactoryUpdates) != 3 {
@@ -316,7 +316,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 	f.server.githubIssues = &sources.Poller{}
 	_, setup = f.setup(t, http.MethodGet, "/api/v1/setup", nil)
 	ghIssues = check(setup, "GitHub Issues")
-	if !ghIssues.OK || ghIssues.Required || !strings.Contains(ghIssues.Detail, `"machinist"`) || !strings.Contains(ghIssues.Detail, "1 watched repository") {
+	if !ghIssues.OK || ghIssues.Required || !strings.Contains(ghIssues.Detail, `"jidoka"`) || !strings.Contains(ghIssues.Detail, "1 watched repository") {
 		t.Fatalf("github issues on (1 repo) = %+v", ghIssues)
 	}
 
@@ -382,7 +382,7 @@ func (a *countingApp) Identity(context.Context) (githubapp.Identity, error) {
 	if a.broken {
 		return githubapp.Identity{}, errors.New("GitHub replied 401: bad JWT")
 	}
-	return githubapp.Identity{Slug: "machinistagent", Name: "machinistagent[bot]"}, nil
+	return githubapp.Identity{Slug: "jidokaagent", Name: "jidokaagent[bot]"}, nil
 }
 
 func (a *countingApp) Installed(ctx context.Context, repository string) error {

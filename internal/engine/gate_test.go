@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestTickExpiresTimedOutGates(t *testing.T) {
@@ -658,7 +658,7 @@ func TestGateSurvivesStoreReopenAndResumesOnDifferentRunner(t *testing.T) {
 	runGit(seed, "remote", "add", "origin", bare)
 	runGit(seed, "push", "-u", "origin", "main")
 
-	checkout := `git clone --quiet '` + bare + `' . && (git switch "$MACHINIST_BRANCH" 2>/dev/null || git switch -c "$MACHINIST_BRANCH")`
+	checkout := `git clone --quiet '` + bare + `' . && (git switch "$JIDOKA_BRANCH" 2>/dev/null || git switch -c "$JIDOKA_BRANCH")`
 	fac := &factory.Factory{Presets: map[string]factory.Preset{
 		"feature": {
 			Name:    "feature",
@@ -669,7 +669,7 @@ func TestGateSurvivesStoreReopenAndResumesOnDifferentRunner(t *testing.T) {
 echo "from runner-a" > work.txt
 git add work.txt
 git commit -m "Draft spec work"
-printf '# Approved Spec\nShip feature.\n' > "$MACHINIST_DIR/spec.md"
+printf '# Approved Spec\nShip feature.\n' > "$JIDOKA_DIR/spec.md"
 `},
 				{
 					Name: "approve-spec",
@@ -681,14 +681,14 @@ printf '# Approved Spec\nShip feature.\n' > "$MACHINIST_DIR/spec.md"
 				},
 				{Name: "implement", Run: `
 grep -q "from runner-a" work.txt
-grep -q "Ship feature." "$MACHINIST_DIR/spec.md"
-printf 'Finished on runner-b.\n' > "$MACHINIST_DIR/result.md"
+grep -q "Ship feature." "$JIDOKA_DIR/spec.md"
+printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 `},
 			},
 		},
 	}}
 
-	dbPath := filepath.Join(t.TempDir(), "machinist.db")
+	dbPath := filepath.Join(t.TempDir(), "jidoka.db")
 	store1, err := tickets.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)

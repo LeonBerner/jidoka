@@ -163,12 +163,12 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 
 	command := exec.Command(options.Command.Args[0], options.Command.Args[1:]...)
 	command.Dir = directory
-	command.Env = append(append([]string(nil), options.Environment...), "MACHINIST_RUN_ID="+runID)
+	command.Env = append(append([]string(nil), options.Environment...), "JIDOKA_RUN_ID="+runID)
 	processOwner, err := randomID("owner", 16)
 	if err != nil {
 		return completeFailure(&result, log, runDirectory, err)
 	}
-	command.Env = append(command.Env, "MACHINIST_PROCESS_OWNER="+processOwner)
+	command.Env = append(command.Env, "JIDOKA_PROCESS_OWNER="+processOwner)
 	configureProcess(command)
 
 	stdinReader, stdinWriter, err := os.Pipe()

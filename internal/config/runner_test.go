@@ -49,7 +49,7 @@ func TestLoadRunnerDefaultsSlotsTokenAndDataDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runner.Slots != 1 || runner.DataDirectory != filepath.Join(directory, ".machinist", "runner") || runner.TokenFile != filepath.Join(directory, ".machinist", "runner.token") {
+	if runner.Slots != 1 || runner.DataDirectory != filepath.Join(directory, ".jidoka", "runner") || runner.TokenFile != filepath.Join(directory, ".jidoka", "runner.token") {
 		t.Fatalf("runner = %+v", runner)
 	}
 }
@@ -87,8 +87,8 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "slots: -1\n", "slots"},
 		{runnerBase + "env: [BAD=NAME]\n", "invalid environment variable"},
 		{runnerBase + "login: true\nkubernetes:\n  secret: s\n", "do not support login"},
-		{runnerBase + "login: true\ndocker:\n  image: ghcr.io/owainlewis/machinist-runner:latest\n", "do not support login"},
-		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/owainlewis/machinist-runner:latest\n", "cannot configure both docker and kubernetes"},
+		{runnerBase + "login: true\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "do not support login"},
+		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "cannot configure both docker and kubernetes"},
 		{runnerBase + "docker: {}\n", "image is required"},
 		{runnerBase + "docker:\n  image: --evil\n", "invalid image"},
 		{runnerBase + "docker:\n  image: img:latest\n  runtime: --bad\n", "invalid runtime"},
@@ -108,7 +108,7 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 
 func TestLoadRunnerDockerDefaultsAndOptions(t *testing.T) {
 	runner, _, err := loadRunnerBody(t, runnerBase+`docker:
-  image: ghcr.io/owainlewis/machinist-runner:latest
+  image: ghcr.io/leonberner/jidoka-runner:latest
 `)
 	if err != nil {
 		t.Fatal(err)
@@ -122,9 +122,9 @@ func TestLoadRunnerDockerDefaultsAndOptions(t *testing.T) {
 
 	gvisor, _, err := loadRunnerBody(t, runnerBase+`env: [ANTHROPIC_API_KEY]
 docker:
-  image: ghcr.io/owainlewis/machinist-runner:latest
+  image: ghcr.io/leonberner/jidoka-runner:latest
   runtime: runsc
-  network: machinist-egress
+  network: jidoka-egress
   proxy_url: http://egress:3128
   memory: 8g
   cpus: 4.5
@@ -138,7 +138,7 @@ docker:
 	if gvisor.Kind() != "docker (runsc)" {
 		t.Fatalf("kind = %q, want docker (runsc)", gvisor.Kind())
 	}
-	if gvisor.Docker.Memory != "8g" || gvisor.Docker.CPUs != 4.5 || gvisor.Docker.PIDsLimit != 1024 || gvisor.Docker.Network != "machinist-egress" || gvisor.Docker.ProxyURL != "http://egress:3128" {
+	if gvisor.Docker.Memory != "8g" || gvisor.Docker.CPUs != 4.5 || gvisor.Docker.PIDsLimit != 1024 || gvisor.Docker.Network != "jidoka-egress" || gvisor.Docker.ProxyURL != "http://egress:3128" {
 		t.Fatalf("docker = %+v", gvisor.Docker)
 	}
 	if got := strings.Join(gvisor.EffectiveEnv(), ","); got != "ANTHROPIC_API_KEY,OPENAI_API_KEY" {

@@ -14,10 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const (
@@ -96,7 +96,7 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 		if prober, ok := executor.(harnessProber); ok {
 			found, probeErr := prober.ProbeHarnesses(context.Background())
 			if probeErr != nil {
-				fmt.Fprintf(log, "machinist: warning: could not probe harnesses: %v\n", probeErr)
+				fmt.Fprintf(log, "jidoka: warning: could not probe harnesses: %v\n", probeErr)
 			} else {
 				daemon.installed = found
 			}
@@ -121,7 +121,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	if ctx.Err() == nil {
 		if sweeper, ok := d.executor.(orphanSweeper); ok {
 			if err := sweeper.SweepOrphans(ctx, d.log); err != nil && ctx.Err() == nil {
-				fmt.Fprintf(d.log, "machinist: warning: could not sweep orphaned containers: %v\n", err)
+				fmt.Fprintf(d.log, "jidoka: warning: could not sweep orphaned containers: %v\n", err)
 			}
 		}
 	}
@@ -147,7 +147,7 @@ func (d *Daemon) serveSlot(ctx context.Context) {
 		err := d.client.Post(ctx, "/api/v1/runners/poll", poll, &request)
 		if rejectedToken(err) {
 			if ctx.Err() == nil && !d.rejected.Swap(true) {
-				fmt.Fprintf(d.log, "machinist: the control plane at %s rejected this runner's token (HTTP 401). It may be a different Machinist on that address, or the token was revoked. Polling less often until it is accepted.\n", d.client.base)
+				fmt.Fprintf(d.log, "jidoka: the control plane at %s rejected this runner's token (HTTP 401). It may be a different Jidoka on that address, or the token was revoked. Polling less often until it is accepted.\n", d.client.base)
 			}
 			wait = max(wait*2, d.pollInterval)
 			if d.maxBackoff > 0 {
@@ -158,10 +158,10 @@ func (d *Daemon) serveSlot(ctx context.Context) {
 		}
 		wait = d.pollInterval
 		if err == nil && d.rejected.Swap(false) {
-			fmt.Fprintf(d.log, "machinist: the control plane at %s accepted this runner's token again.\n", d.client.base)
+			fmt.Fprintf(d.log, "jidoka: the control plane at %s accepted this runner's token again.\n", d.client.base)
 		}
 		if err != nil && ctx.Err() == nil {
-			fmt.Fprintf(d.log, "machinist: runner poll: %v\n", err)
+			fmt.Fprintf(d.log, "jidoka: runner poll: %v\n", err)
 		}
 		if err != nil || request.RunID == "" {
 			sleep(ctx, d.pollInterval)
@@ -211,7 +211,7 @@ func (d *Daemon) handle(ctx context.Context, request runner.RunRequest) {
 	stopLease()
 	<-heartbeats
 	if err := os.RemoveAll(d.runDirectory(request.RunID)); err != nil {
-		fmt.Fprintf(d.log, "machinist: remove run %s: %v\n", request.RunID, err)
+		fmt.Fprintf(d.log, "jidoka: remove run %s: %v\n", request.RunID, err)
 	}
 }
 
@@ -233,7 +233,7 @@ func (d *Daemon) keepLease(ctx context.Context, runID string, stopRun context.Ca
 			if errors.As(err, &response) && response.Stopped() {
 				stopRun()
 			} else if err != nil && ctx.Err() == nil {
-				fmt.Fprintf(d.log, "machinist: heartbeat run %s: %v\n", runID, err)
+				fmt.Fprintf(d.log, "jidoka: heartbeat run %s: %v\n", runID, err)
 			} else if beat.Cancel {
 				stopRun()
 			}
@@ -246,7 +246,7 @@ func (d *Daemon) report(ctx context.Context, runID string, result runner.RunResu
 	if err := d.retry(ctx, callTimeout, eventBudget, func(call context.Context) error {
 		return d.flushRunEvents(call, runID)
 	}); err != nil {
-		fmt.Fprintf(d.log, "machinist: send events for run %s: %v\n", runID, err)
+		fmt.Fprintf(d.log, "jidoka: send events for run %s: %v\n", runID, err)
 	}
 	completion := protocol.Completion{
 		State:       string(result.State),
@@ -266,7 +266,7 @@ func (d *Daemon) report(ctx context.Context, runID string, result runner.RunResu
 	if err := d.retry(ctx, attemptTimeout, d.retryBudget(), func(call context.Context) error {
 		return d.client.PostWithTimeout(call, attemptTimeout, "/api/v1/runs/"+runID+"/complete", completion, nil)
 	}); err != nil {
-		fmt.Fprintf(d.log, "machinist: report run %s: %v\n", runID, err)
+		fmt.Fprintf(d.log, "jidoka: report run %s: %v\n", runID, err)
 	}
 }
 

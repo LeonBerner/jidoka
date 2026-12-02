@@ -4,7 +4,7 @@ package agentrunner
 import (
 	"context"
 
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Executor hides where an agent runs. Cancelling ctx stops the run.

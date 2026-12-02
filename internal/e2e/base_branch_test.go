@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func seedCustomBaseBranch(t *testing.T, remote string) {
@@ -17,15 +17,15 @@ func seedCustomBaseBranch(t *testing.T, remote string) {
 	seed := t.TempDir()
 	git(t, seed, "clone", "--quiet", remote, ".")
 	// Commit a strict merge policy on the default branch (main / origin/HEAD).
-	writeFile(t, filepath.Join(seed, ".machinist", "merge-policy.md"), "STRICT_DEFAULT_BRANCH_POLICY\n", 0o644)
-	git(t, seed, "add", ".machinist/merge-policy.md")
+	writeFile(t, filepath.Join(seed, ".jidoka", "merge-policy.md"), "STRICT_DEFAULT_BRANCH_POLICY\n", 0o644)
+	git(t, seed, "add", ".jidoka/merge-policy.md")
 	git(t, seed, "commit", "--quiet", "-m", "Add default branch merge policy")
 	git(t, seed, "push", "--quiet", "origin", "main")
 
 	// Create custom target branch feature/batch with a weakened policy, a workflow
 	// file already on the target branch, and a marker file.
 	git(t, seed, "switch", "--quiet", "-c", "feature/batch")
-	writeFile(t, filepath.Join(seed, ".machinist", "merge-policy.md"), "WEAK_FEATURE_BRANCH_POLICY\n", 0o644)
+	writeFile(t, filepath.Join(seed, ".jidoka", "merge-policy.md"), "WEAK_FEATURE_BRANCH_POLICY\n", 0o644)
 	writeFile(t, filepath.Join(seed, ".github", "workflows", "batch.yml"), "name: batch\n", 0o644)
 	writeFile(t, filepath.Join(seed, "batch.txt"), "from feature/batch\n", 0o644)
 	git(t, seed, "add", ".")
@@ -39,25 +39,25 @@ set -e
 case "$*" in
 *"Your step is to open the pull request"*)
   cat > /dev/null
-  echo "## Summary" > "$MACHINIST_DIR/body.md"
-  if [ -n "${MACHINIST_BASE_BRANCH:-}" ]; then
-    gh pr create --head "$MACHINIST_BRANCH" --base "$MACHINIST_BASE_BRANCH" --title "Targeted change" --body-file "$MACHINIST_DIR/body.md" > /dev/null
+  echo "## Summary" > "$JIDOKA_DIR/body.md"
+  if [ -n "${JIDOKA_BASE_BRANCH:-}" ]; then
+    gh pr create --head "$JIDOKA_BRANCH" --base "$JIDOKA_BASE_BRANCH" --title "Targeted change" --body-file "$JIDOKA_DIR/body.md" > /dev/null
   else
-    gh pr create --head "$MACHINIST_BRANCH" --title "Targeted change" --body-file "$MACHINIST_DIR/body.md" > /dev/null
+    gh pr create --head "$JIDOKA_BRANCH" --title "Targeted change" --body-file "$JIDOKA_DIR/body.md" > /dev/null
   fi
-  echo "Opened: $(gh pr view "$MACHINIST_BRANCH")" > "$MACHINIST_DIR/result.md"
+  echo "Opened: $(gh pr view "$JIDOKA_BRANCH")" > "$JIDOKA_DIR/result.md"
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
   printf '%s' "$*" > ` + output + `/merge-gate-args
-  git show origin/HEAD:.machinist/merge-policy.md > ` + output + `/policy-from-origin-head
-  cat .machinist/merge-policy.md > ` + output + `/policy-from-worktree
-  git diff --name-only "${MACHINIST_BASE_REF:-origin/HEAD}...HEAD" > ` + output + `/diff-names
-  echo '{"decision":"approve","risk":"low","reason":"Low-risk change against target base branch."}' > "$MACHINIST_DIR/merge-gate.json"
+  git show origin/HEAD:.jidoka/merge-policy.md > ` + output + `/policy-from-origin-head
+  cat .jidoka/merge-policy.md > ` + output + `/policy-from-worktree
+  git diff --name-only "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD" > ` + output + `/diff-names
+  echo '{"decision":"approve","risk":"low","reason":"Low-risk change against target base branch."}' > "$JIDOKA_DIR/merge-gate.json"
   exit 0;;
 esac
 cat > /dev/null
-printf '%s|%s\n' "$MACHINIST_BASE_BRANCH" "$MACHINIST_BASE_REF" > ` + output + `/base-env
+printf '%s|%s\n' "$JIDOKA_BASE_BRANCH" "$JIDOKA_BASE_REF" > ` + output + `/base-env
 test -f batch.txt
 if [ -f work.txt ]; then
   echo "rerun" >> work.txt
@@ -76,14 +76,14 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	s := startWith(t, options{claude: customBaseClaudeScript, github: "  auto_merge: true\n"})
 	seedCustomBaseBranch(t, s.remote)
 
-	status, body := s.call(t, http.MethodPost, "/machinist/run", map[string]any{
+	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
 		"key":         "e2e:custom-base",
 		"base_branch": "feature/batch",
 		"vars":        map[string]string{"repo": "owner/repo"},
 		"prompt":      "Add work on feature/batch",
 	})
 	if status != http.StatusCreated {
-		t.Fatalf("POST /machinist/run status = %d: %s", status, body)
+		t.Fatalf("POST /jidoka/run status = %d: %s", status, body)
 	}
 	var started struct {
 		ID         string `json:"id"`
@@ -138,8 +138,8 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(mergeGateArgs), "origin/HEAD:.machinist/merge-policy.md") ||
-		!strings.Contains(string(mergeGateArgs), "${MACHINIST_BASE_REF:-origin/HEAD}...HEAD") {
+	if !strings.Contains(string(mergeGateArgs), "origin/HEAD:.jidoka/merge-policy.md") ||
+		!strings.Contains(string(mergeGateArgs), "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD") {
 		t.Fatalf("merge-gate prompt missing expected policy/diff instructions:\n%s", mergeGateArgs)
 	}
 
@@ -152,15 +152,15 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	}
 
 	// Verify the pushed branch forked from feature/batch (has batch.txt + work.txt, 1 commit ahead of feature/batch).
-	branch := "machinist/" + started.ID
+	branch := "jidoka/" + started.ID
 	ahead := git(t, s.remote, "rev-list", "--count", "refs/heads/feature/batch..refs/heads/"+branch)
 	if ahead != "1" {
 		t.Fatalf("commits ahead of feature/batch = %q, want 1", ahead)
 	}
 
-	// Rerun on the same job: checkout switches to existing machinist/<id> branch,
+	// Rerun on the same job: checkout switches to existing jidoka/<id> branch,
 	// preserving work.txt and adding a second commit on top of it.
-	status, body = s.call(t, http.MethodPost, "/machinist/jobs/"+started.ID+"/rerun", nil)
+	status, body = s.call(t, http.MethodPost, "/jidoka/jobs/"+started.ID+"/rerun", nil)
 	if status != http.StatusOK {
 		t.Fatalf("rerun status = %d: %s", status, body)
 	}
@@ -174,14 +174,14 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 func TestEndToEndMissingRemoteBaseBranchFailsCheckoutClearly(t *testing.T) {
 	s := startWith(t, options{claude: customBaseClaudeScript})
 
-	status, body := s.call(t, http.MethodPost, "/machinist/run", map[string]any{
+	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
 		"key":         "e2e:missing-base",
 		"base_branch": "does-not-exist",
 		"vars":        map[string]string{"repo": "owner/repo"},
 		"prompt":      "Try missing base branch",
 	})
 	if status != http.StatusCreated {
-		t.Fatalf("POST /machinist/run status = %d: %s", status, body)
+		t.Fatalf("POST /jidoka/run status = %d: %s", status, body)
 	}
 	var started struct {
 		ID string `json:"id"`

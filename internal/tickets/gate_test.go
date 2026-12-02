@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate Gate, remainingMS *int64, withCheckpoint bool) (Ticket, Run) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
 )
 
 const (
@@ -39,7 +39,7 @@ func (e *Engine) deliverDue(ctx context.Context) {
 	}
 	if err := e.Deliver(ctx); err != nil && ctx.Err() == nil {
 		e.deliverNext = e.now().Add(deliverBackoff)
-		fmt.Fprintf(e.Log, "machinist: post messages: %v\n", err)
+		fmt.Fprintf(e.Log, "jidoka: post messages: %v\n", err)
 	}
 }
 
@@ -61,7 +61,7 @@ func (e *Engine) Deliver(ctx context.Context) error {
 		}
 		if err := e.Post(ctx, message.Repo, message.Number, body); err != nil {
 			if ghclient.IsPermanentClientError(err) {
-				fmt.Fprintf(e.Log, "machinist: drop unpostable message for %s#%d: %v\n", message.Repo, message.Number, err)
+				fmt.Fprintf(e.Log, "jidoka: drop unpostable message for %s#%d: %v\n", message.Repo, message.Number, err)
 				if markErr := e.Store.MarkPosted(ctx, message.EntryID); markErr != nil {
 					failures = append(failures, markErr)
 				}

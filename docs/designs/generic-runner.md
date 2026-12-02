@@ -1,6 +1,5 @@
-# Machinist: One Workflow, Any Trigger
+# Jidoka: One Workflow, Any Trigger
 
-*   **Author:** Owain Lewis
 *   **Status:** Accepted
 *   **Date:** 2026-11-17
 
@@ -8,23 +7,23 @@
 
 ## Overview
 
-Machinist runs a predefined workflow on your own machines, the same way every time. You
+Jidoka runs a predefined workflow on your own machines, the same way every time. You
 do not prompt an agent and steer it. You assign work to a workflow that already encodes
 how the work should be done.
 
 A workflow is a **preset**: a straight list of steps. Each step is a shell command. A step
-can run `claude -p`, `codex exec`, `opencode`, a test suite or `gh pr create`. Machinist
+can run `claude -p`, `codex exec`, `opencode`, a test suite or `gh pr create`. Jidoka
 does not know or care which.
 
 Anything can start a job with one HTTP call: a Linear agent app, a Jira webhook, a cron
 job or `curl`. Runners poll the control plane for jobs, run the steps in one workspace and
 report how it ended.
 
-This design replaces the [redesign](machinist-redesign.md) and its GitHub-first model.
+This design replaces the [redesign](jidoka-redesign.md) and its GitHub-first model.
 
 ## Why
 
-Machinist has no clear direction today. Most of its code exists to read GitHub, route
+Jidoka has no clear direction today. Most of its code exists to read GitHub, route
 mentions, follow pull requests and parse the output of two specific harnesses. That makes
 it large, tied to one tracker and one code host, and hard to explain.
 
@@ -33,7 +32,7 @@ that every job goes through. This design keeps that part and removes the rest.
 
 ## Goals
 
-*   One way to start work: `POST /machinist/run`. Every tracker is a caller, not a feature.
+*   One way to start work: `POST /jidoka/run`. Every tracker is a caller, not a feature.
 *   A workflow is a list of shell commands. Any agent, any tool, no harness code.
 *   The same steps for every job of a preset, so results are consistent and comparable.
 *   Runs on your machines: a laptop, a VM or Kubernetes.
@@ -54,11 +53,11 @@ All routes need a bearer token.
 
 | Route | Does |
 | --- | --- |
-| `POST /machinist/run` | Creates a job and returns it |
-| `GET /machinist/jobs/{id}` | Returns a job, its state and its log |
-| `GET /machinist/jobs` | Lists the newest jobs |
-| `POST /machinist/jobs/{id}/input` | Answers a job that asked a question |
-| `POST /machinist/jobs/{id}/cancel` | Stops a job |
+| `POST /jidoka/run` | Creates a job and returns it |
+| `GET /jidoka/jobs/{id}` | Returns a job, its state and its log |
+| `GET /jidoka/jobs` | Lists the newest jobs |
+| `POST /jidoka/jobs/{id}/input` | Answers a job that asked a question |
+| `POST /jidoka/jobs/{id}/cancel` | Stops a job |
 
 A run request:
 
@@ -66,7 +65,7 @@ A run request:
 {
   "key": "linear:ENG-142",
   "preset": "coding",
-  "vars": { "repo": "owainlewis/airtime" },
+  "vars": { "repo": "acme/airtime" },
   "prompt": "Add a retry to the upload client. See ENG-142."
 }
 ```
@@ -92,7 +91,7 @@ step must work from nothing. This keeps runners stateless.
 ## Presets
 
 A preset is a TOML file in the presets directory. Everything a job does is a step, as in a
-CI pipeline. Machinist gives each job an empty workspace and runs the steps in order.
+CI pipeline. Jidoka gives each job an empty workspace and runs the steps in order.
 There are no hooks and no built-in clone: checking out a repository is a step like any
 other.
 
@@ -101,12 +100,12 @@ timeout = "90m"
 
 [[steps]]
 name = "checkout"
-run = 'gh repo clone "$MACHINIST_REPO" . && git switch -c "$MACHINIST_BRANCH"'
+run = 'gh repo clone "$JIDOKA_REPO" . && git switch -c "$JIDOKA_BRANCH"'
 timeout = "5m"
 
 [[steps]]
 name = "plan"
-run = 'claude -p "Write a plan to PLAN.md." < "$MACHINIST_DIR/prompt.md"'
+run = 'claude -p "Write a plan to PLAN.md." < "$JIDOKA_DIR/prompt.md"'
 
 [[steps]]
 name = "test"
@@ -118,22 +117,22 @@ with:
 
 | Name | Value |
 | --- | --- |
-| `MACHINIST_JOB_ID` | The job ID |
-| `MACHINIST_PRESET` | The preset name |
-| `MACHINIST_BRANCH` | `machinist/<job id>` |
-| `MACHINIST_<VAR>` | Each var, upper-cased, such as `MACHINIST_REPO` |
-| `MACHINIST_DIR` | A control directory outside the workspace |
-| stdin and `$MACHINIST_DIR/prompt.md` | The prompt, and any questions and answers |
+| `JIDOKA_JOB_ID` | The job ID |
+| `JIDOKA_PRESET` | The preset name |
+| `JIDOKA_BRANCH` | `jidoka/<job id>` |
+| `JIDOKA_<VAR>` | Each var, upper-cased, such as `JIDOKA_REPO` |
+| `JIDOKA_DIR` | A control directory outside the workspace |
+| stdin and `$JIDOKA_DIR/prompt.md` | The prompt, and any questions and answers |
 
 The control directory is outside the workspace so that `gh repo clone .` gets an empty
-directory and a commit never picks up Machinist's files.
+directory and a commit never picks up Jidoka's files.
 
 Steps hand work to each other through files in the workspace, such as `PLAN.md` and
-`REVIEW.md`. Two files have a meaning to Machinist:
+`REVIEW.md`. Two files have a meaning to Jidoka:
 
-*   A step that writes `$MACHINIST_DIR/question.md` and exits 0 ends the job as
+*   A step that writes `$JIDOKA_DIR/question.md` and exits 0 ends the job as
     `needs_input`.
-*   The last step can write `$MACHINIST_DIR/result.md`. The job shows it, for example a pull
+*   The last step can write `$JIDOKA_DIR/result.md`. The job shows it, for example a pull
     request link.
 
 A command that fails fails its step and the job, and no later step runs. A step with no timeout
@@ -159,17 +158,17 @@ Credentials live on the runner, in its environment. The control plane holds only
 
 A tracker is a caller of the API. For Linear:
 
-1.  An agent app or webhook calls `POST /machinist/run` with the issue as the key.
+1.  An agent app or webhook calls `POST /jidoka/run` with the issue as the key.
 2.  The preset's agent steps have the Linear MCP server. They set the issue's status, comment
     and link the pull request.
-3.  Machinist posts to the tracker only when the agent cannot: a failure, a timeout or a lost
+3.  Jidoka posts to the tracker only when the agent cannot: a failure, a timeout or a lost
     runner. That needs a callback URL on the job, added when the first adapter needs it.
 
 Jira and others work the same way.
 
 ## The coding preset
 
-The first preset, tested on `owainlewis/airtime`:
+The first preset, tested on `acme/airtime`:
 
 1.  Clone the repository and create a branch.
 2.  Plan, writing `PLAN.md`.
@@ -178,7 +177,7 @@ The first preset, tested on `owainlewis/airtime`:
 5.  Review the diff, writing `REVIEW.md`.
 6.  Fix what the review found.
 7.  Run the tests again.
-8.  Push, open a pull request and write its link to `$MACHINIST_DIR/result.md`.
+8.  Push, open a pull request and write its link to `$JIDOKA_DIR/result.md`.
 
 ## What goes
 
@@ -207,9 +206,9 @@ Each item is one pull request. Each leaves `main` working.
 
 1.  This design.
 2.  Delete the GitHub intake, follow-ups, reviewers and MCP server.
-3.  The `/machinist/run` API and the job states above.
+3.  The `/jidoka/run` API and the job states above.
 4.  The steps runner, replacing the harnesses, on local and Kubernetes runners.
-5.  The coding preset, run on `owainlewis/airtime`.
+5.  The coding preset, run on `acme/airtime`.
 6.  The web app: a job list and a job page with its log.
 
 `ARCHITECTURE.md` and the guides change with the code, in the same pull request.
@@ -217,7 +216,7 @@ Each item is one pull request. Each leaves `main` working.
 ## Alternatives considered
 
 **Keep GitHub as a source.** Mentions and follow-ups are useful, but they are most of the
-code and tie Machinist to one host. A GitHub adapter can call the API later.
+code and tie Jidoka to one host. A GitHub adapter can call the API later.
 
 **Loops in presets.** A loop needs a stop rule, and the rule becomes a language. Repeating a
 step is explicit and easy to read.

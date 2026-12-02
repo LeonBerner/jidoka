@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/githubapp"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const (
@@ -151,7 +151,7 @@ func (c Connector) runJob(ctx context.Context, name string, request runner.RunRe
 	if err != nil {
 		return result, err
 	}
-	if _, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "machinist", "sandbox", "receive"); err != nil {
+	if _, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "jidoka", "sandbox", "receive"); err != nil {
 		return result, err
 	}
 	if err = c.sendToken(ctx, pod, token); err != nil {
@@ -270,7 +270,7 @@ func (c Connector) ready(ctx context.Context) error {
 				if item[0] == "runtimeclass" {
 					return fmt.Errorf("the gvisor RuntimeClass is missing; configure gVisor on the cluster: %w", err)
 				}
-				return fmt.Errorf("runner policy %s is missing; run machinist kubernetes install: %w", item[1], err)
+				return fmt.Errorf("runner policy %s is missing; run jidoka kubernetes install: %w", item[1], err)
 			}
 			return fmt.Errorf("could not verify Kubernetes %s %s: %w", item[0], item[1], err)
 		}
@@ -282,10 +282,10 @@ func (c Connector) ready(ctx context.Context) error {
 		}
 		return fmt.Errorf("could not verify the agent Secret: %w", err)
 	}
-	proxy, err := c.get(ctx, "deployment", "machinist-egress")
+	proxy, err := c.get(ctx, "deployment", "jidoka-egress")
 	if err != nil {
 		if resourceMissing(err) {
-			return fmt.Errorf("the sandbox egress proxy is missing; run machinist kubernetes install: %w", err)
+			return fmt.Errorf("the sandbox egress proxy is missing; run jidoka kubernetes install: %w", err)
 		}
 		return fmt.Errorf("could not verify the sandbox egress proxy: %w", err)
 	}
@@ -353,7 +353,7 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 // reach it. Writing the token twice is harmless.
 func (c Connector) sendToken(ctx context.Context, pod, token string) error {
 	for {
-		if _, err := c.command(ctx, strings.NewReader(token), 128, "exec", "-i", pod, "-c", "agent", "--", "machinist", "sandbox", "token"); err == nil {
+		if _, err := c.command(ctx, strings.NewReader(token), 128, "exec", "-i", pod, "-c", "agent", "--", "jidoka", "sandbox", "token"); err == nil {
 			return nil
 		}
 		if err := c.podStopped(ctx, pod); err != nil {
@@ -408,7 +408,7 @@ func (c Connector) manifest(name string, deadline int64) map[string]any {
 		// and auto-update hosts.
 		map[string]string{"name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "value": "1"}, map[string]string{"name": "DISABLE_AUTOUPDATER", "value": "1"}}
 	container := func(containerName, subcommand string) map[string]any {
-		return map[string]any{"name": containerName, "image": c.Config.Image, "command": []string{"machinist", "sandbox", subcommand}, "securityContext": security, "resources": resources, "env": env, "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": "/source"}, map[string]any{"name": "home", "mountPath": "/home/agent"}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
+		return map[string]any{"name": containerName, "image": c.Config.Image, "command": []string{"jidoka", "sandbox", subcommand}, "securityContext": security, "resources": resources, "env": env, "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": "/source"}, map[string]any{"name": "home", "mountPath": "/home/agent"}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
 	}
 	prepare := container("prepare", "prepare")
 	agent := container("agent", "run")
@@ -418,5 +418,5 @@ func (c Connector) manifest(name string, deadline int64) map[string]any {
 	for _, volume := range []string{"exchange", "source", "home", "tmp"} {
 		volumes = append(volumes, map[string]any{"name": volume, "emptyDir": map[string]string{"sizeLimit": "2Gi"}})
 	}
-	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "machinist"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "machinist-agent"}}, "spec": map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": []any{prepare}, "containers": []any{agent}, "volumes": volumes}}}}
+	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "jidoka"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "jidoka-agent"}}, "spec": map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": []any{prepare}, "containers": []any{agent}, "volumes": volumes}}}}
 }

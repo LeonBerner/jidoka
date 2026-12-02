@@ -171,7 +171,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     if (url === "/api/v1/runners") {
       return { ok: true, status: 200, json: async () => ({ runners: [] }) };
     }
-    if (url === "/machinist/run" && options.method === "POST") {
+    if (url === "/jidoka/run" && options.method === "POST") {
       posted.push(JSON.parse(options.body));
       return { ok: true, status: 201, json: async () => ({ id: "t_deploy1" }) };
     }
@@ -227,7 +227,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
       ],
       queue: { waiting: 0 },
     });
-    if (url === "/machinist/run" && options.method === "POST") {
+    if (url === "/jidoka/run" && options.method === "POST") {
       submitted.push(JSON.parse(options.body));
       return reply(201, { id: "t_1", state: "queued" });
     }

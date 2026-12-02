@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
@@ -408,7 +408,7 @@ func TestDaemonExplainsARejectedTokenOnceAndBacksOff(t *testing.T) {
 	if got := strings.Count(log.String(), want); got != 1 {
 		t.Fatalf("logged the rejection %d times, want once; log:\n%s", got, log.String())
 	}
-	if !strings.Contains(log.String(), "a different Machinist") || !strings.Contains(log.String(), "revoked") {
+	if !strings.Contains(log.String(), "a different Jidoka") || !strings.Contains(log.String(), "revoked") {
 		t.Fatalf("log does not explain the likely causes:\n%s", log.String())
 	}
 	if strings.Contains(log.String(), "runner poll:") {
@@ -778,7 +778,7 @@ func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing
 	if len(attempts) < 2 || len(attempts) > 10 {
 		t.Fatalf("attempts = %d, want between 2 and 10 with exponential backoff", len(attempts))
 	}
-	if !strings.Contains(log.String(), "machinist: report run "+fixtureRun) {
+	if !strings.Contains(log.String(), "jidoka: report run "+fixtureRun) {
 		t.Fatalf("expected failure log for %s, got:\n%s", fixtureRun, log.String())
 	}
 	if _, err := os.Stat(daemon.runDirectory(fixtureRun)); !os.IsNotExist(err) {

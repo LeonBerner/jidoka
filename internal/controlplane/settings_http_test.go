@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func decodeAs[T any](t *testing.T, status int, want int, body []byte) T {
@@ -39,7 +39,7 @@ func TestGitHubSettingsWarnAboutUnprotectedBranchesAndAdminRights(t *testing.T) 
 	f.connect(t)
 	status, body := f.get(t, "/api/v1/settings/github")
 	settings := decodeAs[GitHubSettings](t, status, http.StatusOK, body)
-	if settings.Handle != "machinist-bot" || settings.App != nil || !settings.AutoMerge || len(settings.Repositories) != 1 {
+	if settings.Handle != "jidoka-bot" || settings.App != nil || !settings.AutoMerge || len(settings.Repositories) != 1 {
 		t.Fatalf("settings = %+v", settings)
 	}
 	if repo := settings.Repositories[0]; repo.Repo != "owner/repo" || repo.DefaultBranch != "main" || !repo.Protected || len(repo.Warnings) != 0 {
@@ -77,7 +77,7 @@ func TestGitHubSettingsShowTheAppButNotItsKey(t *testing.T) {
 	f.server.app = fakeApp{}
 	status, body := f.get(t, "/api/v1/settings/github")
 	settings := decodeAs[GitHubSettings](t, status, http.StatusOK, body)
-	if settings.App == nil || settings.App.ID != 42 || settings.App.Name != "machinistagent[bot]" || settings.App.InstallURL == "" {
+	if settings.App == nil || settings.App.ID != 42 || settings.App.Name != "jidokaagent[bot]" || settings.App.InstallURL == "" {
 		t.Fatalf("app = %+v", settings.App)
 	}
 	// The app is not installed on owner/repo, so GitHub is not asked about it.
@@ -243,7 +243,7 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 	status, body = f.get(t, "/api/v1/settings/github")
 	on := decodeAs[GitHubSettings](t, status, http.StatusOK, body)
 	got := on.GitHubIssues
-	if !got.Enabled || got.Label != "machinist" || got.InProgressLabel != "" || !slices.Equal(got.AllowedUsers, []string{"alice", "bob"}) || !slices.Equal(got.Repositories, []string{"owner/repo", "owner/docs"}) || got.Preset != "default" || got.PollSeconds != 60 || got.MaxJobsPerHour != 10 {
+	if !got.Enabled || got.Label != "jidoka" || got.InProgressLabel != "" || !slices.Equal(got.AllowedUsers, []string{"alice", "bob"}) || !slices.Equal(got.Repositories, []string{"owner/repo", "owner/docs"}) || got.Preset != "default" || got.PollSeconds != 60 || got.MaxJobsPerHour != 10 {
 		t.Fatalf("github_issues on (defaults) = %+v", got)
 	}
 	if strings.Contains(string(body), "ghp_super_secret_token") {
@@ -282,7 +282,7 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 	f.server.config.Linear = config.Linear{
 		AppUserID:      "app-user",
 		AllowedUsers:   []string{"alice-id", "bob-id"},
-		Projects:       map[string]string{"Web App": "owner/web", "Machinist": "owner/repo"},
+		Projects:       map[string]string{"Web App": "owner/web", "Jidoka": "owner/repo"},
 		Teams:          map[string]string{"WEB": "owner/web", "ENG": "owner/repo"},
 		Poll:           90 * time.Second,
 		MaxJobsPerHour: 20,
@@ -291,7 +291,7 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 	f.server.linear = &sources.Poller{}
 	status, body = f.get(t, "/api/v1/settings/linear")
 	on := decodeAs[LinearSettings](t, status, http.StatusOK, body)
-	wantProjects := []LinearProject{{Project: "Machinist", Repo: "owner/repo"}, {Project: "Web App", Repo: "owner/web"}}
+	wantProjects := []LinearProject{{Project: "Jidoka", Repo: "owner/repo"}, {Project: "Web App", Repo: "owner/web"}}
 	wantTeams := []LinearTeam{{Team: "ENG", Repo: "owner/repo"}, {Team: "WEB", Repo: "owner/web"}}
 	if !on.Enabled || on.AppUserID != "app-user" || !slices.Equal(on.AllowedUsers, []string{"alice-id", "bob-id"}) || !slices.Equal(on.Projects, wantProjects) || !slices.Equal(on.Teams, wantTeams) || on.PollSeconds != 90 || on.Preset != "default" || on.MaxJobsPerHour != 20 {
 		t.Fatalf("settings = %+v", on)
@@ -389,8 +389,8 @@ func TestAgentsListTheirFrontMatterPromptAndUses(t *testing.T) {
 	f := newFixture(t)
 	loaded := &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "machinist agent implement"}, {Name: "review", Run: "machinist agent review"}}},
-			"quick":   {Name: "quick", Harness: "agy", Model: "gemini-4-neon-high", Steps: []runner.Step{{Name: "implement", Run: "machinist agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
+			"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
+			"quick":   {Name: "quick", Harness: "agy", Model: "gemini-4-neon-high", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude", Model: "opus", Prompt: "Implement the request."},

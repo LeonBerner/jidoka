@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestStepsFitInATokenSkipsGates(t *testing.T) {

@@ -1,6 +1,6 @@
 # MCP
 
-A bot or assistant can connect to Machinist over [Model Context Protocol](https://modelcontextprotocol.io) (Streamable HTTP, JSON-RPC 2.0) at `POST /mcp` on the control plane, using the same bearer tokens as the run API.
+A bot or assistant can connect to Jidoka over [Model Context Protocol](https://modelcontextprotocol.io) (Streamable HTTP, JSON-RPC 2.0) at `POST /mcp` on the control plane, using the same bearer tokens as the run API.
 
 ## Create a scoped token
 
@@ -8,10 +8,10 @@ Give each bot its own token so it can be revoked on its own. Create one in **Set
 
 ```sh
 # Can list jobs, list automations, read stats, inspect jobs and read output, plus run, approve, deny, rerun and cancel jobs.
-machinist token create grokbot --scope run
+jidoka token create grokbot --scope run
 
 # Read-only access: list jobs, list automations, read stats, inspect jobs and read output.
-machinist token create watcher --scope read
+jidoka token create watcher --scope read
 ```
 
 Existing unscoped operator tokens keep full access, including MCP. Runner tokens cannot use MCP. Scoped tokens cannot sign in to the web app or manage tokens and projects.
@@ -19,15 +19,15 @@ Existing unscoped operator tokens keep full access, including MCP. Runner tokens
 Revoke one token without affecting any other:
 
 ```sh
-machinist token revoke grokbot
+jidoka token revoke grokbot
 ```
 
 ## Connect
 
-Send JSON-RPC 2.0 requests to `POST $MACHINIST_URL/mcp` with `Authorization: Bearer $TOKEN`:
+Send JSON-RPC 2.0 requests to `POST $JIDOKA_URL/mcp` with `Authorization: Bearer $TOKEN`:
 
 ```sh
-curl -sS -X POST "$MACHINIST_URL/mcp" \
+curl -sS -X POST "$JIDOKA_URL/mcp" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

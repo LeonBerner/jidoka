@@ -219,7 +219,7 @@ function DocsLink({ href, children }) {
   return <a className="settings-link" href={href} target="_blank" rel="noreferrer">{children}<ExternalLink className="size-3" aria-hidden="true" /></a>;
 }
 
-const docs = "https://github.com/owainlewis/machinist/blob/main/docs/";
+const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/";
 
 export function GitHubPage({ onSignedOut }) {
   const { data, error, refreshing, retrying, retry } = useResource(["/api/v1/settings/github"], onSignedOut);
@@ -236,7 +236,7 @@ export function GitHubPage({ onSignedOut }) {
         {settings.app
           ? <Fact name="GitHub App" hint={settings.app.error ? "" : `github.app.id ${settings.app.id}. The private key stays in its file.`}>
             {settings.app.error
-              ? <span className="form-error">{sentence(`Machinist cannot reach the GitHub App: ${settings.app.error}`)}</span>
+              ? <span className="form-error">{sentence(`Jidoka cannot reach the GitHub App: ${settings.app.error}`)}</span>
               : <span className="settings-inline">{settings.app.name}{settings.app.install_url && <DocsLink href={settings.app.install_url}>Install on more repositories</DocsLink>}</span>}
           </Fact>
           : <Fact name="GitHub App" hint="Set github.app in config.yaml so each run gets a token for its repository alone, and commits as the app.">
@@ -269,13 +269,13 @@ export function GitHubPage({ onSignedOut }) {
             </Facts>
           </>
           : <p className="page-note">
-            Off. Add a <code>github_issues</code> section to config.yaml with <code>allowed_users</code> and run <code>machinist reload</code> to start jobs from labeled GitHub issues.{" "}
+            Off. Add a <code>github_issues</code> section to config.yaml with <code>allowed_users</code> and run <code>jidoka reload</code> to start jobs from labeled GitHub issues.{" "}
             <DocsLink href={issues?.docs || `${docs}github-issues.md#set-it-up`}>Read the setup guide</DocsLink>
           </p>}
       </section>
       <section className="settings-section" aria-labelledby="branches-title">
         <h2 id="branches-title" className="chart-title">Default branches</h2>
-        <p className="page-note">Branch protection is what stops a pull request merging before its checks pass. Machinist does not change it.</p>
+        <p className="page-note">Branch protection is what stops a pull request merging before its checks pass. Jidoka does not change it.</p>
         {settings.repositories.length
           ? <ul className="list">{settings.repositories.map(repo => <BranchRow key={repo.repo} repo={repo} />)}</ul>
           : <p className="empty">No projects yet. Add one on the <a href="#/settings/projects">Projects</a> page.</p>}
@@ -308,7 +308,7 @@ export function LinearPage({ onSignedOut }) {
   return <>
     <SettingsHead
       title="Linear"
-      sub={linear && (linear.enabled ? "Issues assigned to the Machinist app start jobs." : "Off. Jobs start from the web app, the API and schedules.")}
+      sub={linear && (linear.enabled ? "Issues assigned to the Jidoka app start jobs." : "Off. Jobs start from the web app, the API and schedules.")}
       loading={loading}
       refreshing={Boolean(linear && refreshing)}
       actionPlaceholder={<span className="skeleton skeleton-pill" aria-hidden="true" />}
@@ -320,10 +320,10 @@ export function LinearPage({ onSignedOut }) {
     {linear && !linear.enabled && <section className="panel settings-howto" aria-labelledby="linear-howto">
       <h2 id="linear-howto" className="chart-title">Turn on Linear</h2>
       <ol>
-        <li>Make a Linear app for Machinist with client credentials on, and note its user ID.</li>
-        <li>Set <EnvNames names={linear.credential_env} /> where the control plane runs. Machinist gets and renews its own access token. They never go in config.yaml.</li>
+        <li>Make a Linear app for Jidoka with client credentials on, and note its user ID.</li>
+        <li>Set <EnvNames names={linear.credential_env} /> where the control plane runs. Jidoka gets and renews its own access token. They never go in config.yaml.</li>
         <li>In config.yaml, add a <code>linear</code> section with <code>app_user_id</code>, <code>allowed_users</code> and <code>projects</code> or <code>teams</code>, which maps each project or team key to a repository.</li>
-        <li>Restart the control plane if you changed environment variables, or run <code>machinist reload</code>, and assign a test issue to the app.</li>
+        <li>Restart the control plane if you changed environment variables, or run <code>jidoka reload</code>, and assign a test issue to the app.</li>
       </ol>
       <DocsLink href={linear.docs}>Read the setup guide</DocsLink>
     </section>}
@@ -336,7 +336,7 @@ export function LinearPage({ onSignedOut }) {
         <Fact name="Pipeline"><code>{linear.pipeline || linear.preset}</code></Fact>
         <Fact name="Poll interval">{pollLabel(linear.poll_seconds)}</Fact>
         <Fact name="Limit">{linear.max_jobs_per_hour} jobs an hour</Fact>
-        <Fact name="Sign-in" hint={linear.renews ? "Machinist gets and renews its own access token. The secret is never shown." : "A fixed access token, read from the environment. It is never shown."}><EnvNames names={linear.credential_env} /></Fact>
+        <Fact name="Sign-in" hint={linear.renews ? "Jidoka gets and renews its own access token. The secret is never shown." : "A fixed access token, read from the environment. It is never shown."}><EnvNames names={linear.credential_env} /></Fact>
       </Facts>
       {projects.length > 0 && <section className="settings-section" aria-labelledby="linear-projects-title">
         <h2 id="linear-projects-title" className="chart-title">Projects</h2>
@@ -498,7 +498,7 @@ export function TokensPage({ onSignedOut }) {
       <div className="token-form-fields">
         <div>
           <label className="field-label" htmlFor="token-name">Name</label>
-          <input id="token-name" className="field-control" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. owain, grokbot, or mac-mini" autoComplete="off" autoFocus disabled={busy} />
+          <input id="token-name" className="field-control" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. octo, grokbot, or mac-mini" autoComplete="off" autoFocus disabled={busy} />
           {nameCheck.error && <p className="form-error">{nameCheck.error}</p>}
         </div>
         <div>
@@ -881,9 +881,9 @@ export function PipelinesPage({ onSignedOut }) {
       loading={loading}
       refreshing={Boolean(data && refreshing)}
     />
-    <p className="page-note">These come from <code>factory/pipelines/</code> and <code>factory/agents/</code>. Click any step or agent to inspect its script, front matter, or prompt. Change them in git and run <code>machinist reload</code>.</p>
+    <p className="page-note">These come from <code>factory/pipelines/</code> and <code>factory/agents/</code>. Click any step or agent to inspect its script, front matter, or prompt. Change them in git and run <code>jidoka reload</code>.</p>
     {updates.length > 0 && <div className="page-warning factory-warning" role="status">
-      <p><strong>{factoryUpdateLine(updates)}</strong> Run <code>machinist factory upgrade</code>, then <code>machinist reload</code>.</p>
+      <p><strong>{factoryUpdateLine(updates)}</strong> Run <code>jidoka factory upgrade</code>, then <code>jidoka reload</code>.</p>
       <ul className="factory-warning-files">
         {updates.map(file => <li key={file.path}>
           <code>{file.path}</code>
@@ -899,7 +899,7 @@ export function PipelinesPage({ onSignedOut }) {
         <h2 id="pipelines-title" className="chart-title">Pipelines</h2>
         {pipelineList.length
           ? <ul className="preset-cards">{pipelineList.map(pipeline => <PipelineCard key={pipeline.name} pipeline={pipeline} isDefault={pipeline.name === pipelinesRes.default} agentsByName={agentsByName} />)}</ul>
-          : <p className="empty">No pipelines yet. Add a YAML file under <code>factory/pipelines/</code> and run <code>machinist reload</code>.</p>}
+          : <p className="empty">No pipelines yet. Add a YAML file under <code>factory/pipelines/</code> and run <code>jidoka reload</code>.</p>}
       </section>
       <section className="settings-section" aria-labelledby="agents-title">
         <h2 id="agents-title" className="chart-title">Agents</h2>
@@ -944,7 +944,7 @@ export function PipelinesPage({ onSignedOut }) {
                 {grouped.unused.map(group => <AgentGroupRow key={group.key} group={group} fileAgentsByName={agentsByName} />)}
               </ul>)}
           </>
-          : <p className="empty">No agents. A step runs one with <code>machinist agent &lt;name&gt;</code>.</p>}
+          : <p className="empty">No agents. A step runs one with <code>jidoka agent &lt;name&gt;</code>.</p>}
       </section>
     </>}
   </>;

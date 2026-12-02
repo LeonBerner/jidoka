@@ -7,8 +7,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +37,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 
 			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), githubLogin, email, "cli")
 			if errors.Is(err, tickets.ErrInviteConflict) {
-				return errors.New("a user matching that target already exists; update or re-enable them with machinist user")
+				return errors.New("a user matching that target already exists; update or re-enable them with jidoka user")
 			}
 			if err != nil {
 				return err

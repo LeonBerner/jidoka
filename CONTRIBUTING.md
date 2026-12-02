@@ -1,6 +1,6 @@
 # Contributing
 
-Machinist uses Go for the CLI, control plane, and runners, plus React and Vite
+Jidoka uses Go for the CLI, control plane, and runners, plus React and Vite
 for the embedded browser interface.
 
 Before starting a change, search existing issues and keep the scope focused. Do
@@ -17,13 +17,13 @@ Install:
 - `just` for repository shortcuts
 - the agent CLI needed for any real execution checks
 
-Build Machinist and its embedded frontend:
+Build Jidoka and its embedded frontend:
 
 ```sh
 just build
 ```
 
-The binary is written to `bin/machinist`.
+The binary is written to `bin/jidoka`.
 
 ## Checks
 
@@ -36,7 +36,7 @@ just check
 CI separately proves that Go formatting is current without changing files,
 runs `go vet` and staticcheck, runs the Go suite with the race detector on Linux and macOS,
 tests and builds the frontend, confirms the tracked frontend bundle is current,
-and builds one `bin/machinist` executable.
+and builds one `bin/jidoka` executable.
 
 The frontend bundle under `internal/controlplane/web/dist` is committed because
 it is embedded into the Go binary. If frontend source changes, rebuild and

@@ -1,6 +1,5 @@
-# Machinist Redesign: Assign Work, Get Pull Requests
+# Jidoka Redesign: Assign Work, Get Pull Requests
 
-*   **Author:** Owain Lewis
 *   **Status:** Superseded by [One Workflow, Any Trigger](generic-runner.md)
 *   **Date:** 2026-11-09
 
@@ -8,19 +7,19 @@
 
 ## Overview
 
-Machinist will become one control plane that a team runs, with any number of runners
+Jidoka will become one control plane that a team runs, with any number of runners
 that do the work on Kubernetes or on a local machine or VM. The control plane does not
 care where a run happens.
 
-Anyone with write access to a connected GitHub repository can mention Machinist on an
+Anyone with write access to a connected GitHub repository can mention Jidoka on an
 issue. A developer can also assign work from the UI or from a Claude Code or Codex
-session through MCP. Each route creates a **ticket**, Machinist's own record of one piece
+session through MCP. Each route creates a **ticket**, Jidoka's own record of one piece
 of work.
 
 For each ticket, a runner starts the team's existing coding agent in a fresh clone of
 the repository, from a shared playbook. The agent decides how to do the work, using its
 own subagents, and uses the GitHub CLI to push and open a pull request. A fresh reviewer
-then reads the PR and comments on it. Machinist tracks the ticket, limits how long the
+then reads the PR and comments on it. Jidoka tracks the ticket, limits how long the
 agent can go without a person, brings it feedback, and records the result.
 
 The same engine runs scheduled automations, such as "review open PRs every 48 hours and
@@ -40,10 +39,10 @@ and judge the result. On a team, each person can use different tools, prompts an
 habits, so the team has no shared process and no shared record of what agent work costs
 or whether it was accepted.
 
-**Machinist does not solve this today.** The evidence is its own use and design:
+**Jidoka does not solve this today.** The evidence is its own use and design:
 
 *   **It is rarely used.** The home install has recorded 10 jobs, 6 of them for one todo
-    application. Only 10 of 571 commits are authored by Machinist. These are lower bounds.
+    application. Only 10 of 571 commits are authored by Jidoka. These are lower bounds.
 *   **A team cannot use it.** The server refuses to listen on anything but loopback, and
     the actor is hard-coded to `local`, so it cannot attribute work to a person.
 *   **Work is mostly entered by hand.** It has schedules and PR follow-ups, but no way for
@@ -88,8 +87,8 @@ they return a Git bundle, and a separate publisher pushes it using GitHub App cr
     plane makes no decision based on which took it.
 *   **G9. Every run is tracked in one place.** Each ticket records questions asked,
     feedback rounds, human commits, tokens, cost where the harness reports it, elapsed
-    time and whether the PR merged. One UI shows this for every Machinist run. Agents
-    that developers start outside Machinist are not tracked.
+    time and whether the PR merged. One UI shows this for every Jidoka run. Agents
+    that developers start outside Jidoka are not tracked.
 *   **G10. Less system.** One control plane, one job type, three configuration places
     (factory files, control plane configuration, runner configuration). The legacy server
     path, the publisher, GitHub App onboarding and the repository maintenance type are
@@ -98,7 +97,7 @@ they return a Git bundle, and a separate publisher pushes it using GitHub App cr
     journey below on a local runner, and the conformance suite covers a Kubernetes
     runner. One live test per harness on each runner type takes a trivial scripted issue
     through ticket, PR, reviewer comment, one follow-up and a ledger entry. These tests
-    check Machinist. How well agents write code is not a release condition.
+    check Jidoka. How well agents write code is not a release condition.
 
 ## Non-Goals
 
@@ -107,7 +106,7 @@ they return a Git bundle, and a separate publisher pushes it using GitHub App cr
 *   **Blocking publication or merging.** Branch protection and the login's permissions
     are the limits.
 *   **Enforced triage or specification.** The agent decides whether to do them.
-*   **A hosted service.** Machinist is software the team runs.
+*   **A hosted service.** Jidoka is software the team runs.
 *   **Forges and trackers other than GitHub.** A developer can pass the text of a ticket
     from any tracker through MCP.
 *   **Project planning, a conversational foreman, a workflow language or a step editor.**
@@ -148,15 +147,15 @@ settled. Q2 is partly settled.
 
 ### CUJ 1: Assign work from an issue
 
-*   **Given**: Machinist is connected to a repository, and a developer has write access.
-*   **When**: The developer comments `@machinist-bot please fix this` on an issue.
-*   **Then**: Machinist posts one acknowledgement. The agent pushes a branch and opens
-    one PR. A fresh reviewer comments on the PR. Machinist posts the PR link on the issue.
+*   **Given**: Jidoka is connected to a repository, and a developer has write access.
+*   **When**: The developer comments `@jidoka-bot please fix this` on an issue.
+*   **Then**: Jidoka posts one acknowledgement. The agent pushes a branch and opens
+    one PR. A fresh reviewer comments on the PR. Jidoka posts the PR link on the issue.
 
 ### CUJ 2: Mention by a user without write access
 
 *   **Given**: A user without write access can comment on the issue.
-*   **When**: That user mentions Machinist.
+*   **When**: That user mentions Jidoka.
 *   **Then**: No ticket is created, no agent runs and nothing is posted. The control plane
     writes a log line.
 
@@ -170,14 +169,14 @@ settled. Q2 is partly settled.
 
 *   **Given**: A ticket is running.
 *   **When**: CI keeps failing until the ticket reaches its turn limit.
-*   **Then**: No further run starts, the ticket becomes "needs you", and Machinist posts
+*   **Then**: No further run starts, the ticket becomes "needs you", and Jidoka posts
     one message saying what failed.
 
 ### CUJ 5: The agent needs a decision
 
 *   **Given**: The agent cannot continue without a choice only a person can make.
 *   **When**: The agent reports a question.
-*   **Then**: Machinist posts the question and the ticket becomes "needs you". A reply
+*   **Then**: Jidoka posts the question and the ticket becomes "needs you". A reply
     continues the same ticket. A ticket with no issue or PR shows its question in the
     Work list and MCP status.
 
@@ -193,7 +192,7 @@ settled. Q2 is partly settled.
 
 *   **Given**: An operator has a provider service account, a GitHub login for the bot, a
     control plane, and a machine or cluster for a runner.
-*   **When**: The operator runs `machinist runner check --repo owner/name`.
+*   **When**: The operator runs `jidoka runner check --repo owner/name`.
 *   **Then**: One real run clones the repository and makes a model call, on that runner
     type. The command prints the credential source the harness reported, or the error.
 
@@ -206,10 +205,10 @@ settled. Q2 is partly settled.
 
 ### CUJ 9: Assign work from a coding session
 
-*   **Given**: A developer has Machinist's MCP server configured in Claude Code or Codex
+*   **Given**: A developer has Jidoka's MCP server configured in Claude Code or Codex
     with their token, and a network route to the control plane.
 *   **When**: The developer asks the session to send issue #123, or a ticket's text, to
-    Machinist.
+    Jidoka.
 *   **Then**: The tool returns a ticket ID and link at once. The ticket follows CUJ 1.
     Closing the session does not affect the ticket.
 
@@ -252,12 +251,12 @@ runner behind a firewall or on a laptop needs no inbound route.
 ### Tickets and branches
 
 A ticket ID is `t_` and 16 hex characters. Each ticket has one fixed branch,
-`machinist/<ticket id>`, derived from its ID and not stored. Every run clones the
+`jidoka/<ticket id>`, derived from its ID and not stored. Every run clones the
 repository and checks out that branch if it exists on the remote, or creates it from the
 default branch. The prompt names the branch.
 
 After every agent run, the control plane finds the PR with
-`gh pr list --head machinist/<ticket id> --state all`. It keeps only PRs whose head
+`gh pr list --head jidoka/<ticket id> --state all`. It keeps only PRs whose head
 repository is the ticket's repository, and takes the open one, or otherwise the newest.
 The agent does not report a PR URL. This is how work is found again after a question, a
 crash or a lost runner, and it prevents a second PR. A repository has at most one active
@@ -280,7 +279,7 @@ one of the four values, `summary` is not empty, and `question` is not empty for
 ### Ticket states
 
 Active states are `working`, `needs_you` and `pr_ready`. Ended states are `done`, `failed`
-and `cancelled`. "Message" is what Machinist posts (see Sources for where).
+and `cancelled`. "Message" is what Jidoka posts (see Sources for where).
 
 | State | Event | Next state | Message |
 | --- | --- | --- | --- |
@@ -306,7 +305,7 @@ and `cancelled`. "Message" is what Machinist posts (see Sources for where).
 | Any active | Cancel | `cancelled` | "Cancelled by <name>". Any run is stopped. The PR stays open |
 | Ended | Any event | No change | None |
 
-**First PR.** The first time a PR is found for a ticket, whatever the state, Machinist
+**First PR.** The first time a PR is found for a ticket, whatever the state, Jidoka
 posts its link on the issue and starts the reviewers.
 
 **Closing a PR counts once.** Each close is recorded with the key
@@ -325,7 +324,7 @@ A **turn** is one agent run, including interrupted ones. Reviewers do not count.
 reaches its turn limit after `max_turns_without_human` runs since the last human input.
 Each run has `run_timeout` as its deadline. There is no mid-run token limit, because
 Kubernetes runs and Claude Code report usage only at the end. Provider spend limits cap
-total cost, including subagents that Machinist cannot count.
+total cost, including subagents that Jidoka cannot count.
 
 A ticket has at most one active agent run. Reviewer runs do not count toward this.
 
@@ -347,7 +346,7 @@ mention.
 The prompt is, in order: the playbook, the branch name, the report format, and the
 rendered ticket log.
 
-The log is the only state carried between runs, apart from the pushed branch. Machinist
+The log is the only state carried between runs, apart from the pushed branch. Jidoka
 appends the ticket text, agent reports, human comments and CI failures in order. Entries
 are labelled with their author and marked as untrusted input. Rendering keeps the ticket
 text and the newest entries, up to 64 KiB. The playbook tells the agent to push often,
@@ -408,7 +407,7 @@ reach.
 *   **Assign box and MCP.** Both call the same intake with a caller-supplied `request_id`.
     A request for an issue with an active ticket returns that ticket.
 *   **Schedule.** Automation files use `internal/triggers` cron. The next occurrence comes
-    from the automation's newest ticket, or from when Machinist first saw the file. Missed occurrences collapse into one, and no
+    from the automation's newest ticket, or from when Jidoka first saw the file. Missed occurrences collapse into one, and no
     ticket starts while the automation's last one is active.
 
 **Outbound messages** are posted only by the control plane, from `ticket_entries` rows
@@ -418,11 +417,11 @@ in the Work list and MCP status only.
 
 The control plane's login must be a dedicated bot account. Otherwise that person's own
 mentions are ignored as the bot's. Startup refuses a `GH_TOKEN` whose login is not
-`github.handle`, because Machinist would read its own messages as human replies.
+`github.handle`, because Jidoka would read its own messages as human replies.
 
 ### Runners
 
-A runner is a `machinist runner start` process holding a runner token. It polls only when
+A runner is a `jidoka runner start` process holding a runner token. It polls only when
 it has a free slot, and the number of slots is the concurrency limit. Four HTTP routes
 connect it to the control plane:
 
@@ -526,15 +525,15 @@ Control plane, `config.toml`. It reads its GitHub token from `GH_TOKEN`:
 ```toml
 [server]
 listen = "10.0.0.5:7331"
-database = "~/.machinist/server/tickets.db"
-factory = "~/.machinist/factory"
+database = "~/.jidoka/server/tickets.db"
+factory = "~/.jidoka/factory"
 default_agent = "default"
 max_turns_without_human = 5
 run_timeout = "60m"
 # tls_cert, tls_key
 
 [github]
-handle = "machinist-bot"
+handle = "jidoka-bot"
 repositories = ["owner/name"]
 ```
 
@@ -542,8 +541,8 @@ Runner, `runner.toml`:
 
 ```toml
 control_plane = "http://10.0.0.5:7331"
-token_file = "~/.machinist/runner.token"
-data_directory = "~/.machinist/runner"
+token_file = "~/.jidoka/runner.token"
+data_directory = "~/.jidoka/runner"
 slots = 2
 
 [credentials.claude]
@@ -575,8 +574,8 @@ factory/
 ```
 
 The factory lives on the control plane and is read at startup, and an invalid factory
-stops startup. A change needs a restart. On Kubernetes it is a mounted volume. Machinist
-does not read, translate or route subagents. Starter subagents have `machinist-` names so
+stops startup. A change needs a restart. On Kubernetes it is a mounted volume. Jidoka
+does not read, translate or route subagents. Starter subagents have `jidoka-` names so
 that they do not replace a repository's own. The UI shows these files and can trigger an
 automation. An automation covers one repository, and the merge template uses its own
 `maintainer` agent, because the default playbook forbids merging.
@@ -628,7 +627,7 @@ MCP tools mirror these: `assign_ticket(request_id, repo, issue_number | title+bo
 The MCP route is stateless, so a control plane restart does not break a connected session.
 The link is `/#/work/<id>` on the address the caller used.
 
-`machinist token create <name>`, `list` and `revoke` open the database directly. That is
+`jidoka token create <name>`, `list` and `revoke` open the database directly. That is
 how the first token is made, and tokens are managed only there.
 
 ### Interface
@@ -656,7 +655,7 @@ and a run button. Runners lists each runner and when it last made contact.
 *   **Cons**: Kubernetes Jobs end, so restarts need a second path.
 *   **Reason for Rejection**: Rejected by author: two execution paths for one behavior.
 
-### Alternative C: Machinist stops at a pushed branch
+### Alternative C: Jidoka stops at a pushed branch
 
 *   **Pros**: Small scope, with a clear contract. This is the approach of
     [Warren](https://github.com/jayminwest/warren).
@@ -697,7 +696,7 @@ and a run button. Runners lists each runner and when it last made contact.
 *   **Pros**: Nothing to build or run.
 *   **Cons**: Work and credentials move to another product's model, and teams keep less
     control over where agents run. Cost was not evaluated.
-*   **Reason for Rejection**: Rejected by author: Machinist runs on the team's machines
+*   **Reason for Rejection**: Rejected by author: Jidoka runs on the team's machines
     with the team's existing harness credentials.
 
 ### Alternative H: MCP that only posts a GitHub comment
@@ -768,7 +767,7 @@ and a run button. Runners lists each runner and when it last made contact.
     share that runner's token. This suits tens of repositories and open PRs.
 *   Concurrency is the sum of runner slots. A clone is removed after its run. A runner
     needs disk for its largest repository, times its slots.
-*   Mid-run spend is not limited by Machinist.
+*   Mid-run spend is not limited by Jidoka.
 
 ### Rollout and rollback
 
@@ -802,7 +801,7 @@ and a run button. Runners lists each runner and when it last made contact.
 *   **Live activity on Kubernetes:** stream events during the run.
 *   **More sources:** Linear, Jira and GitLab.
 *   **Stronger local isolation:** Docker or a process sandbox.
-*   **Spec intake:** designs are written outside Machinist, for example with EGM, and
+*   **Spec intake:** designs are written outside Jidoka, for example with EGM, and
     arrive as a job. A later version could accept a spec file as a ticket's request.
 
 --------------------------------------------------------------------------------
@@ -830,8 +829,8 @@ code.
     `update`, `version`, `kubernetes` and `sandbox`, with `kubernetes` reading runner
     configuration. Exit: build and tests pass with no server.
 3.  **Local run path.** `internal/runner` run setup, ticket store, factory loader, runner
-    routes, local runner, engine, `internal/controlplane/server.go`, `machinist start`,
-    `machinist runner`. Exit: a ticket created through the store runs to a report with a
+    routes, local runner, engine, `internal/controlplane/server.go`, `jidoka start`,
+    `jidoka runner`. Exit: a ticket created through the store runs to a report with a
     fake harness.
 4.  **GitHub.** Sources, PR lookup, follow-ups, reviewers, outbound messages, ledger.
     Exit: CUJs 1 to 5 pass with fake `gh`.
@@ -872,10 +871,10 @@ Tracked files that are not listed below do not change.
 | `internal/runner/request.go` | `RunRequest` and `RunResult`, here so that both `agentrunner` and `kuberunner` can use them |
 | `internal/runner/workspace.go`, `workspace_test.go` | New code shared by both runner types: fresh clone, branch checkout or creation, write and exclude subagents, Git identity, Codex trust entry, `codex login --with-api-key` into the private home when the credential holds a key, GitHub environment through `githubauth` |
 | `internal/runner/harness.go`, `harness_test.go` | The two fixed commands |
-| `internal/e2e/live_test.go` | G11 live scenario under `MACHINIST_NATIVE_LIVE`, importing the engine and both runner types: each harness on each runner type |
+| `internal/e2e/live_test.go` | G11 live scenario under `JIDOKA_NATIVE_LIVE`, importing the engine and both runner types: each harness on each runner type |
 | `internal/config/runner.go`, `runner_test.go` | Runner configuration, replacing `Worker`; old keys rejected |
-| `internal/cli/token.go`, `token_test.go` | `machinist token create`, `list`, `revoke` |
-| `internal/cli/runner.go`, `runner_test.go` | `machinist runner start`, `check` |
+| `internal/cli/token.go`, `token_test.go` | `jidoka token create`, `list`, `revoke` |
+| `internal/cli/runner.go`, `runner_test.go` | `jidoka runner start`, `check` |
 | `internal/controlplane/server.go`, `server_test.go` | New server: routes, static UI, startup of sources and engine, branch protection warnings. `/healthz` returns the version |
 | `internal/controlplane/auth.go`, `auth_test.go` | Token middleware and cookie; every route needs a token |
 | `internal/controlplane/tickets_http.go`, `tickets_http_test.go` | Developer routes for tickets, answer, cancel, ledger, automations |
@@ -886,13 +885,13 @@ Tracked files that are not listed below do not change.
 | `internal/controlplane/web/src/sign-in.jsx` | Token sign-in |
 | `examples/runner.toml` | Commented runner configuration |
 | `examples/factory/agents/default/agent.toml`, `playbook.md` | Default agent: triage, build, review with subagents, push often, open a PR, never merge, return the report |
-| `examples/factory/agents/default/.claude/agents/machinist-triage.md`, `machinist-implementer.md`, `machinist-reviewer.md` | Claude Code subagents, from the software-factory plugin's roles |
-| `examples/factory/agents/default/.codex/agents/machinist-triage.toml`, `machinist-implementer.toml`, `machinist-reviewer.toml` | Codex agents, same roles |
+| `examples/factory/agents/default/.claude/agents/jidoka-triage.md`, `jidoka-implementer.md`, `jidoka-reviewer.md` | Claude Code subagents, from the software-factory plugin's roles |
+| `examples/factory/agents/default/.codex/agents/jidoka-triage.toml`, `jidoka-implementer.toml`, `jidoka-reviewer.toml` | Codex agents, same roles |
 | `examples/factory/agents/maintainer/agent.toml`, `playbook.md` | Agent allowed to merge, for the automation template |
 | `examples/factory/reviewers/review.md` | Default reviewer |
 | `examples/factory/automation-templates/review-open-prs.md` | Merge automation. A template outside `automations/`, because a factory with a placeholder repository fails startup. Copy it to `automations/` and set `repo` |
 | `deploy/kubernetes/runner-daemon/resources.yaml`, `kustomization.yaml` | Runner Deployment using the control plane image. Holds the Job Role moved from the control plane, with `get` on the one agent Secret |
-| `deploy/systemd/machinist-runner.service` | Local runner with `KillMode=control-group` |
+| `deploy/systemd/jidoka-runner.service` | Local runner with `KillMode=control-group` |
 | `docs/factory.md`, `docs/credentials.md`, `docs/runners.md`, `docs/mcp.md` | Factory layout, credentials and spike results, adding runners, connecting MCP |
 
 ### Modified files
@@ -900,7 +899,7 @@ Tracked files that are not listed below do not change.
 | File | Change and reason |
 | --- | --- |
 | `go.mod`, `go.sum` | Add the MCP SDK at its latest release. Remove nothing else, because `internal/tickets` keeps `modernc.org/sqlite` |
-| `cmd/machinist/main_test.go` | Replace the `worker run` binary tests with tests of `init` and `version` |
+| `cmd/jidoka/main_test.go` | Replace the `worker run` binary tests with tests of `init` and `version` |
 | `internal/cli/root.go`, `root_test.go` | Commands become `init`, `start`, `runner`, `token`, `update`, `kubernetes`, `sandbox`, `version`. Remove `run`, `submit` and `worker` |
 | `internal/cli/init.go` | Write both configuration files, copy the starter factory, create a runner token named `local` |
 | `internal/cli/kubernetes.go` | Remove `login`; `install` reads runner configuration; `sandbox receive` and `run` follow `kuberunner` |
@@ -932,7 +931,7 @@ Tracked files that are not listed below do not change.
 | `deploy/kubernetes/control-plane-gke/kustomization.yaml` | Include the runner Deployment |
 | `deploy/kubernetes/runner.Dockerfile` | Add Claude Code and `gh` |
 | `scripts/setup-vm.sh` | Install the runner service in place of the worker service |
-| `skills/machinist/SKILL.md` | Assign work through MCP |
+| `skills/jidoka/SKILL.md` | Assign work through MCP |
 | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `.github/site/index.html` | The product, architecture and security model in this design |
 | `docs/README.md`, `docs/configuration.md`, `docs/development.md`, `docs/native-agents.md`, `docs/vm-deployment.md`, `docs/local-factory/continuous-deployment.md` | Replace old commands and configuration with this design's |
 
@@ -950,8 +949,8 @@ Tracked files that are not listed below do not change.
 | All non-web files in `internal/controlplane/`, including `server.go` | Old server paths, recipes, journal, labels, onboarding, projects and maintenance. A new `server.go` arrives in step 3, and the parts reused are moved as listed above |
 | `internal/managedworker/` | Moved to `internal/agentrunner` as listed above. The rest (artifacts, evidence, GitHub credentials, publication, workspace, candidate publishing) is removed |
 | `internal/controlplane/web/src/`: `analytics-state.js`, `analytics.jsx`, `artifacts.jsx`, `triggers.jsx`, `trigger-state.js`, `trigger-state.test.js`, `runs-board.js`, `runs-board.test.js`, `stage-progress.jsx`, `stage-progress.test.js`, `dashboard-state.js`, `dashboard.test.js`, `workflows.test.js`, `cleanup-retry.test.js`, `project-composer.test.js`, `runs-view.test.js`, `work-queue.test.js`, `worker-status.test.js`, `onboarding.jsx`, `onboarding.test.js`, `projects.jsx`, `projects.test.js`, `catalog.jsx`, `catalog.test.js`, `catalog-copy.test.js` | Pages for concepts that no longer exist |
-| `examples/worker.toml`, `examples/workflow_scripts_test.go`, `examples/github-actions/README.md`, `examples/github-actions/machinist-comment-intake.yml`, all files in `examples/prompts/` and `examples/workflows/` | Replaced by the starter factory |
-| `deploy/systemd/machinist-worker.service`, `scripts/setup-neo-worker.sh` | Replaced by the runner service |
+| `examples/worker.toml`, `examples/workflow_scripts_test.go`, `examples/github-actions/README.md`, `examples/github-actions/jidoka-comment-intake.yml`, all files in `examples/prompts/` and `examples/workflows/` | Replaced by the starter factory |
+| `deploy/systemd/jidoka-worker.service`, `scripts/setup-neo-worker.sh` | Replaced by the runner service |
 | `docs/agent-workflow.md`, `docs/artifacts.md`, `docs/coding-workflows-in-code.md`, `docs/kubernetes-agent-delivery.md`, `docs/local-agent-delivery.md`, `docs/task-artifact-model.md`, `docs/task-guide.md`, `docs/workflows.md`, `docs/local-factory/README.md`, `automations.md`, `github-followups.md`, `kubernetes.md`, `cloud-control-plane.md`, `local-jobs.md` | Describe removed behavior. `docs/workflow-roadmap.md`, `docs/local-factory/spec.md` and `warp-evidence.md` stay as history |
 
 ### Verification Plan
@@ -963,7 +962,7 @@ Tracked files that are not listed below do not change.
     table is covered in `internal/engine`.
 *   **Integration**: `internal/agentrunner/conformance_test.go` passes for both runner
     types.
-*   **Live**: `MACHINIST_NATIVE_LIVE=1 go test ./internal/runner ./internal/e2e -v
+*   **Live**: `JIDOKA_NATIVE_LIVE=1 go test ./internal/runner ./internal/e2e -v
     -count=1` passes. In a disposable repository, a ticket goes from mention to merged for
     each harness on each runner type.
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func newIssueTicket(t *testing.T, e *Engine) tickets.Ticket {

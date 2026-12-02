@@ -195,7 +195,7 @@ test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tu
   };
   const eventsByRun = {
     run_1: [started("checkout"), output("original clone\n"), started("plan"), output("wrote spec\n")],
-    run_2: [started("checkout"), output("Switched to a new branch 'machinist/t_1'\n"), started("implement"), output("implemented feature\n"), started("publish"), output("opened PR\n")],
+    run_2: [started("checkout"), output("Switched to a new branch 'jidoka/t_1'\n"), started("implement"), output("implemented feature\n"), started("publish"), output("opened PR\n")],
   };
   const ticket = {
     state: "done",
@@ -226,7 +226,7 @@ test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tu
   assert.equal(stitched.list[2].restore.runner, "vm-2");
   assert.equal(stitched.list[2].restore.state, "succeeded");
   assert.equal(stitched.list[2].restore.duration_millis, 2000);
-  assert.equal(stitched.list[2].restore.output, "Switched to a new branch 'machinist/t_1'\n");
+  assert.equal(stitched.list[2].restore.output, "Switched to a new branch 'jidoka/t_1'\n");
   assert.equal(stitched.list[3].output, "implemented feature\n");
   // Active duration sums 34s + 62s = 1m 36s, excluding the 2h gate pause.
   assert.equal(executionDuration([run1, run2]), "1m 36s");
@@ -381,7 +381,7 @@ test("stitchExecution parses dotted denier names and keeps gate outcome entries 
   const deniedWithEmail = stitchExecution([attempt1], {}, {
     ticket: { state: "done" },
     entries: [
-      { kind: "message", author: "machinist", body: "Denied by alice@example.com: Needs security review.", created_at: "2026-11-29T10:02:00Z" },
+      { kind: "message", author: "jidoka", body: "Denied by alice@example.com: Needs security review.", created_at: "2026-11-29T10:02:00Z" },
     ],
     isLatest: false,
     nextExecutionStartedAt: "2026-11-29T10:05:00Z",
@@ -395,7 +395,7 @@ test("stitchExecution parses dotted denier names and keeps gate outcome entries 
   const deniedWithDottedUser = stitchExecution([attempt1], {}, {
     ticket: { state: "done" },
     entries: [
-      { kind: "message", author: "machinist", body: "Denied by alice.smith.", created_at: "2026-11-29T10:02:00Z" },
+      { kind: "message", author: "jidoka", body: "Denied by alice.smith.", created_at: "2026-11-29T10:02:00Z" },
     ],
     isLatest: false,
     nextExecutionStartedAt: "2026-11-29T10:05:00Z",
@@ -410,7 +410,7 @@ test("stitchExecution parses dotted denier names and keeps gate outcome entries 
   const cancelledBeforeRetry = stitchExecution([attempt1], {}, {
     ticket: { state: "cancelled", gate: { decision: "denied", decided_by: "bob", reason: "Second attempt rejected" } },
     entries: [
-      { kind: "message", author: "machinist", body: "Denied by bob: Second attempt rejected", created_at: "2026-11-29T10:15:00Z" },
+      { kind: "message", author: "jidoka", body: "Denied by bob: Second attempt rejected", created_at: "2026-11-29T10:15:00Z" },
     ],
     isLatest: false,
     nextExecutionStartedAt: "2026-11-29T10:10:00Z",

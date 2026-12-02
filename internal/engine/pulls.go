@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 var errShippingStopped = errors.New("job is no longer shipping")
@@ -88,7 +88,7 @@ func (e *Engine) runPRChecks(ctx context.Context) {
 			return
 		case err != nil:
 			wait = min(max(wait*2, interval), maxPRBackoff)
-			fmt.Fprintf(e.Log, "machinist: pull requests: %v; next check in %s\n", err, wait)
+			fmt.Fprintf(e.Log, "jidoka: pull requests: %v; next check in %s\n", err, wait)
 		default:
 			wait = interval
 		}
@@ -111,7 +111,7 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 
 // CheckPRs asks GitHub about the pull request on each job's branch while it is
 // open, one call per job, and records when it merges or closes. When one
-// merges, it also reads who reviewed it. Machinist finds the pull request by
+// merges, it also reads who reviewed it. Jidoka finds the pull request by
 // the branch it named, never by asking the agent.
 //
 // A non-rate-limit failure on one job or repository is collected so other
@@ -177,7 +177,7 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 		return nil
 	}
 	if state != tickets.PROpen {
-		fmt.Fprintf(e.Log, "machinist: job %s: pull request #%d %s\n", ticket.ID, pr.Number, state)
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", ticket.ID, pr.Number, state)
 		if state == tickets.PRMerged && ticket.State != tickets.StateCancelled && len(update.Triggers) > 0 {
 			e.deliverTriggersBestEffort(ctx, ticket.ID)
 		}
@@ -214,9 +214,9 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 	}
 	var watch ship.Watch
 	if err := json.Unmarshal([]byte(ticket.Shipping), &watch); err != nil {
-		// What an older Machinist kept cannot be read, so leave the pull
+		// What an older Jidoka kept cannot be read, so leave the pull
 		// request for a person rather than guess.
-		fmt.Fprintf(e.Log, "machinist: job %s: pull request #%d: stopped waiting for checks: %v\n", ticket.ID, number, err)
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: stopped waiting for checks: %v\n", ticket.ID, number, err)
 		return e.setShipping(ctx, ticket, tickets.Shipped{})
 	}
 	watchForLook := watch
@@ -238,7 +238,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 	if err != nil {
 		// Persist any normalized watch state (for example, a branch update's
 		// new head) before retrying so a later push cannot be mistaken for
-		// Machinist's own branch update.
+		// Jidoka's own branch update.
 		if look.Outcome == ship.Waiting {
 			if autoMergeTurnedOff {
 				look.Watch.Hold = watch.Hold
@@ -262,7 +262,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 				return err
 			}
 			if requeued {
-				fmt.Fprintf(e.Log, "machinist: job %s: pull request #%d: steward attempt %d/%d: %s; requeueing\n",
+				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward attempt %d/%d: %s; requeueing\n",
 					ticket.ID, number, attempt, maxRetries, stewardLogReason(look.Steward))
 				return nil
 			}
@@ -277,14 +277,14 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 			ticket = current
 		}
 		if maxRetries > 0 && ticket.StewardRetries >= maxRetries {
-			fmt.Fprintf(e.Log, "machinist: job %s: pull request #%d: steward retries exhausted (%d/%d): %s\n",
+			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward retries exhausted (%d/%d): %s\n",
 				ticket.ID, number, ticket.StewardRetries, maxRetries, look.Log)
 			look.Message = stewardExhaustedMessage(look.Message, ticket.StewardRetries, maxRetries)
 			look.Log = ""
 		}
 	}
 	if look.Log != "" {
-		fmt.Fprintf(e.Log, "machinist: job %s: pull request #%d: %s\n", ticket.ID, number, look.Log)
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s\n", ticket.ID, number, look.Log)
 	}
 	shipped := tickets.Shipped{Message: look.Message, At: e.now()}
 	mergeSHA := ""
@@ -315,7 +315,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		}
 		if e.Reviews != nil {
 			if reviews, err := e.Reviews(ctx, ticket.Repo, number, shipped.At); err != nil {
-				fmt.Fprintf(e.Log, "machinist: job %s: pull request #%d: reviews: %v\n", ticket.ID, number, err)
+				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: reviews: %v\n", ticket.ID, number, err)
 			} else {
 				shipped.Reviews = &reviews
 			}

@@ -168,7 +168,7 @@ export function stepKind(step) {
   if (!agents.length) return "shell";
   const run = (step?.run || "").trim();
   const scripts = step?.scripts || [];
-  if (!scripts.length && agents.length === 1 && (!run || run === `machinist agent ${agents[0].name}`)) {
+  if (!scripts.length && agents.length === 1 && (!run || run === `jidoka agent ${agents[0].name}`)) {
     return "agent";
   }
   return "script_agent";

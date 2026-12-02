@@ -6,19 +6,19 @@
 
 ## Every job has a source
 
-A job starts in one of a few places. Machinist records which one as the job's **source**,
+A job starts in one of a few places. Jidoka records which one as the job's **source**,
 with a link to the original issue or message when there is one.
 
 | Source | Where the job started | Link |
 | --- | --- | --- |
 | `web` | The New job form in the web app | None |
-| `api` | `POST /machinist/run` or `POST /api/v1/tickets` called with a token, such as from `curl` | The GitHub issue, when the request named one |
+| `api` | `POST /jidoka/run` or `POST /api/v1/tickets` called with a token, such as from `curl` | The GitHub issue, when the request named one |
 | `schedule` | An automation, on its schedule or run by hand | None |
-| `linear` | An issue given to the Machinist app in Linear | The Linear issue |
+| `linear` | An issue given to the Jidoka app in Linear | The Linear issue |
 | `jira`, `github`, `slack`, … | Trackers still to come, one ticket each | The issue or message |
 
 The source is stored on the ticket (`tickets.origin`) with the link (`tickets.source_url`).
-The run API returns them as `source` and `source_url`, `GET /machinist/jobs?source=linear`
+The run API returns them as `source` and `source_url`, `GET /jidoka/jobs?source=linear`
 filters by them, and `GET /api/v1/stats` counts jobs by them in `sources`. The web app shows
 the source as an icon on every job, filters the list by it, and links the job page to the
 original.
@@ -46,8 +46,8 @@ or `schedule:<name>`). Automations, idempotency keys and the tracker poller stil
 
 ## A tracker is a `sources.Tracker`
 
-A tracker is a place people hand work to Machinist and hear back from it. Machinist polls
-it; nothing in the tracker calls Machinist, so it needs no public route. A tracker
+A tracker is a place people hand work to Jidoka and hear back from it. Jidoka polls
+it; nothing in the tracker calls Jidoka, so it needs no public route. A tracker
 implements one interface, in `internal/sources/tracker.go`:
 
 ```go
@@ -75,7 +75,7 @@ type Tracker interface {
 - It writes each job's news back once (In Progress, the pull request, Done on merge, the
   result or the failure) and records what it wrote in `tracker_reports`.
 - It runs a job again when an allowed person replies on its issue, and cancels a job whose
-  issue leaves Machinist.
+  issue leaves Jidoka.
 
 Because the source is the tracker's `Name()`, a new tracker shows up in the jobs list, its
 filter and the dashboard with no change outside its own package. Only its icon and label
@@ -87,17 +87,17 @@ then it shows a generic icon and its name.
 `sources.Linear` in `internal/sources/linear.go` is the only tracker today.
 
 1. **Name.** `Name()` returns `"linear"`. That is the job's source, the prefix of its key
-   (`linear:<issue id>`), the poller's cursor name, and the author of what Machinist writes.
+   (`linear:<issue id>`), the poller's cursor name, and the author of what Jidoka writes.
 2. **Assignments.** It asks Linear's GraphQL API for issues delegated or assigned to the
-   Machinist app and updated after `since`, oldest first. Each becomes an `Assignment` with
+   Jidoka app and updated after `since`, oldest first. Each becomes an `Assignment` with
    a stable `Key`, the issue's `Title`, `Body`, `Identifier`, `URL`, `Team` and `Project`,
    and the `Actor` who handed it over. `URL` is the link the job page shows.
 3. **Writing back.** `Start`, `Return`, `Fail` and `Finish` move the issue between Linear
    workflow states and comment on it. `Comment` posts a comment.
-4. **Replies.** `Replies` returns comments people left on Machinist's issues in a window
+4. **Replies.** `Replies` returns comments people left on Jidoka's issues in a window
    of time, and fails with `ErrTooManyReplies` rather than return part of them, so the
    poller can ask for a shorter window.
-5. **States.** `States` says whether each issue is still assigned to Machinist and still in
+5. **States.** `States` says whether each issue is still assigned to Jidoka and still in
    a started state, so the poller can cancel a job whose issue moved.
 6. **Wiring.** `linearPoller` in `internal/controlplane/server.go` reads the `linear`
    section of `config.yaml`, checks that every mapped repository is connected, and builds a

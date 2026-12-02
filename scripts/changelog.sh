@@ -25,7 +25,7 @@ if [[ $# -lt 2 || -z "$version" ]]; then
   exit 2
 fi
 
-repo=${GH_REPO:-owainlewis/machinist}
+repo=${GH_REPO:-LeonBerner/jidoka}
 server=${GITHUB_SERVER_URL:-https://github.com}
 repo_url="$server/$repo"
 

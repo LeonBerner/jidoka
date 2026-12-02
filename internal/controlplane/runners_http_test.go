@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestPollReturnsNoContentWithoutWork(t *testing.T) {
@@ -203,8 +203,8 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "machinist agent implement"}}},
-			"review":  {Name: "review", Steps: []runner.Step{{Name: "review", Run: "machinist agent review\n# machinist agent agy"}}},
+			"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "jidoka agent implement"}}},
+			"review":  {Name: "review", Steps: []runner.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
@@ -277,8 +277,8 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"claude-preset": {Name: "claude-preset", Steps: []runner.Step{{Name: "implement", Run: "machinist agent coder"}}},
-			"codex-preset":  {Name: "codex-preset", Steps: []runner.Step{{Name: "review", Run: "machinist agent reviewer"}}},
+			"claude-preset": {Name: "claude-preset", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent coder"}}},
+			"codex-preset":  {Name: "codex-preset", Steps: []runner.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"coder":    {Name: "coder", Harness: "claude"},

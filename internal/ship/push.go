@@ -55,7 +55,7 @@ func Push(ctx context.Context, options PushOptions) error {
 		if options.Patch != "" {
 			fmt.Fprintln(log, "▸ Save the change as a patch")
 			if err := savePatch(ctx, options, log); err != nil {
-				fmt.Fprintf(log, "machinist: the change was not saved as a patch: %v\n", err)
+				fmt.Fprintf(log, "jidoka: the change was not saved as a patch: %v\n", err)
 			}
 		}
 		return rejected

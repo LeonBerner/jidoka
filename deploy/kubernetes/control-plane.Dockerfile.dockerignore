@@ -1,5 +1,5 @@
 .git
-.machinist
+.jidoka
 bin
 **/node_modules
 **/auth.json

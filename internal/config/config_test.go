@@ -27,7 +27,7 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if server.Listen != "127.0.0.1:7331" || server.DefaultPreset != "default" || server.RunDeadline() != time.Hour {
 		t.Fatalf("server = %+v", server)
 	}
-	if server.Database != filepath.Join(directory, ".machinist", "tickets.db") || server.Factory != filepath.Join(directory, "factory") {
+	if server.Database != filepath.Join(directory, ".jidoka", "tickets.db") || server.Factory != filepath.Join(directory, "factory") {
 		t.Fatalf("paths = %q, %q", server.Database, server.Factory)
 	}
 	if loaded.Path() != path {
@@ -65,7 +65,7 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
 	path := filepath.Join(directory, "config.yaml")
 	writeTestFile(t, path, `server:
   listen: 10.0.0.5:7331
-  public_url: https://machinist.example.com/
+  public_url: https://jidoka.example.com/
   database: data/tickets.db
   factory: factory
   default_preset: maintainer
@@ -76,7 +76,7 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
   tls_key: tls.key
 
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories: [owner/one, owner/two]
   auto_merge: false
   steward_retries: 3
@@ -89,7 +89,7 @@ notify:
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://machinist.example.com" || server.DefaultPreset != "maintainer" || server.RunDeadline() != 15*time.Minute {
+	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPreset != "maintainer" || server.RunDeadline() != 15*time.Minute {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
@@ -103,7 +103,7 @@ notify:
 			t.Fatalf("path = %q, want it under %q", got, directory)
 		}
 	}
-	if loaded.GitHub.Handle != "machinist-bot" || strings.Join(loaded.GitHub.Repositories, ",") != "owner/one,owner/two" || loaded.GitHub.AutoMerges() || loaded.GitHub.StewardRetryLimit() != 3 {
+	if loaded.GitHub.Handle != "jidoka-bot" || strings.Join(loaded.GitHub.Repositories, ",") != "owner/one,owner/two" || loaded.GitHub.AutoMerges() || loaded.GitHub.StewardRetryLimit() != 3 {
 		t.Fatalf("github = %+v", loaded.GitHub)
 	}
 	if loaded.Notify.Webhook != "https://hooks.slack.com/services/T000/B000/secret" {
@@ -140,8 +140,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{"server:\n  checkpoint_retention_days: -1\n", "server.checkpoint_retention_days"},
 		{"server:\n  checkpoint_retention_days: 3651\n", "server.checkpoint_retention_days"},
 		{"server:\n  tls_cert: tls.crt\n", "tls_cert and tls_key"},
-		{"server:\n  public_url: machinist.example.com\n", "public_url"},
-		{"server:\n  public_url: ftp://machinist.example.com\n", "public_url"},
+		{"server:\n  public_url: jidoka.example.com\n", "public_url"},
+		{"server:\n  public_url: ftp://jidoka.example.com\n", "public_url"},
 		{"notify:\n  webhook: hooks.slack.com/services/a/b/c\n", "notify.webhook"},
 		{"notify:\n  webhook: ftp://hooks.example.com/hook\n", "notify.webhook"},
 		{"notify:\n  email: ops@example.com\n", "unknown key email"},
@@ -197,7 +197,7 @@ func TestLoadConfigExplainsAnOldTOMLFile(t *testing.T) {
 	t.Chdir(directory)
 	writeTestFile(t, filepath.Join(directory, "config.toml"), "[github]\nhandle = \"bot\"\n")
 	for _, path := range []string{"", filepath.Join(directory, "config.toml")} {
-		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "is TOML, and Machinist now reads YAML. Rewrite it as "+filepath.Join(directory, "config.yaml")) {
+		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "is TOML, and Jidoka now reads YAML. Rewrite it as "+filepath.Join(directory, "config.yaml")) {
 			t.Fatalf("%q: error = %v", path, err)
 		}
 	}
@@ -205,7 +205,7 @@ func TestLoadConfigExplainsAnOldTOMLFile(t *testing.T) {
 
 func TestLinearIsOffUntilTeamsAreSet(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	writeTestFile(t, path, "github:\n  handle: machinist-bot\n")
+	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || loaded.Linear.Enabled() {
 		t.Fatalf("linear = %+v, err = %v", loaded.Linear, err)
@@ -219,12 +219,12 @@ func TestLinearIsOffUntilTeamsAreSet(t *testing.T) {
 func TestLinearProjectsTurnLinearOn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	t.Setenv(LinearTokenEnv, "lin_oauth_token")
-	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  projects:\n    Machinist: owner/machinist\n    Airtime: owner/airtime\n")
+	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  projects:\n    Jidoka: owner/jidoka\n    Airtime: owner/airtime\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || !loaded.Linear.Enabled() || loaded.Linear.Projects["Airtime"] != "owner/airtime" || len(loaded.Linear.Teams) != 0 {
 		t.Fatalf("linear = %+v, err = %v", loaded.Linear, err)
 	}
-	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  projects:\n    Airtime: \"\"\n")
+	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  projects:\n    Airtime: \"\"\n")
 	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "each project needs a name or ID and a repository") {
 		t.Fatalf("error = %v", err)
 	}
@@ -232,7 +232,7 @@ func TestLinearProjectsTurnLinearOn(t *testing.T) {
 
 func TestLinearNeedsATokenAndATrigger(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  teams:\n    ENG: owner/repo\n")
+	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
 	t.Setenv(LinearTokenEnv, "")
 	t.Setenv(LinearClientIDEnv, "")
 	t.Setenv(LinearClientSecretEnv, "")
@@ -253,12 +253,12 @@ func TestLinearNeedsATokenAndATrigger(t *testing.T) {
 	if err != nil || loaded.Linear.Token != "lin_oauth_token" || loaded.Linear.MaxJobsPerHour != 20 || loaded.Linear.Poll != time.Minute {
 		t.Fatalf("linear = %+v, err = %v", loaded.Linear, err)
 	}
-	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  poll_interval: 2m\n  teams:\n    ENG: owner/repo\n")
+	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  poll_interval: 2m\n  teams:\n    ENG: owner/repo\n")
 	if loaded, err := LoadConfig(path); err != nil || loaded.Linear.Poll != 2*time.Minute {
 		t.Fatalf("poll = %v, err = %v", loaded.Linear.Poll, err)
 	}
 	for _, interval := range []string{"1s", "soon"} {
-		writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  poll_interval: "+interval+"\n  teams:\n    ENG: owner/repo\n")
+		writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  poll_interval: "+interval+"\n  teams:\n    ENG: owner/repo\n")
 		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "poll_interval") {
 			t.Fatalf("poll_interval %s: error = %v", interval, err)
 		}
@@ -267,7 +267,7 @@ func TestLinearNeedsATokenAndATrigger(t *testing.T) {
 	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "allowed_users") {
 		t.Fatalf("no allowed users: error = %v", err)
 	}
-	writeTestFile(t, path, "linear:\n  allowed_users: [owain]\n  teams:\n    ENG: owner/repo\n")
+	writeTestFile(t, path, "linear:\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
 	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "app_user_id") {
 		t.Fatalf("no trigger: error = %v", err)
 	}
@@ -279,7 +279,7 @@ func TestLinearNeedsATokenAndATrigger(t *testing.T) {
 
 func TestLinearClientCredentialsComeFromTheEnvironment(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [owain]\n  teams:\n    ENG: owner/repo\n")
+	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
 	t.Setenv(LinearTokenEnv, "")
 	t.Setenv(LinearClientIDEnv, " client-id ")
 	t.Setenv(LinearClientSecretEnv, "")
@@ -348,9 +348,9 @@ func TestLoadConfigStewardRetriesBounds(t *testing.T) {
 
 func TestPostgresURLAndRedaction(t *testing.T) {
 	for _, dsn := range []string{
-		"postgres://user:secret@db.example.com:5432/machinist?sslmode=require",
-		"POSTGRESQL://user:secret@db.example.com/machinist",
-		"postgres://user:secret@/machinist?host=/cloudsql/proj:us-central1:inst",
+		"postgres://user:secret@db.example.com:5432/jidoka?sslmode=require",
+		"POSTGRESQL://user:secret@db.example.com/jidoka",
+		"postgres://user:secret@/jidoka?host=/cloudsql/proj:us-central1:inst",
 	} {
 		if !IsPostgresURL(dsn) {
 			t.Fatalf("IsPostgresURL(%q) = false, want true", dsn)
@@ -360,24 +360,24 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 			t.Fatalf("RedactDatabaseURL(%q) leaked password: %q", dsn, redacted)
 		}
 	}
-	if IsPostgresURL(".machinist/tickets.db") || IsPostgresURL("/var/lib/machinist/tickets.db") {
+	if IsPostgresURL(".jidoka/tickets.db") || IsPostgresURL("/var/lib/jidoka/tickets.db") {
 		t.Fatal("IsPostgresURL matched sqlite file path")
 	}
-	if got := RedactDatabaseURL(".machinist/tickets.db"); got != ".machinist/tickets.db" {
+	if got := RedactDatabaseURL(".jidoka/tickets.db"); got != ".jidoka/tickets.db" {
 		t.Fatalf("RedactDatabaseURL sqlite path = %q", got)
 	}
 	// Malformed URL with unescaped special characters in password must still redact cleanly.
-	malformed := "postgres://user:p@ss%ZZ#word@db.example.com:5432/machinist?password=leak"
+	malformed := "postgres://user:p@ss%ZZ#word@db.example.com:5432/jidoka?password=leak"
 	redactedMalformed := RedactDatabaseURL(malformed)
 	if strings.Contains(redactedMalformed, "p@ss") || strings.Contains(redactedMalformed, "word") || strings.Contains(redactedMalformed, "leak") {
 		t.Fatalf("RedactDatabaseURL malformed leaked secret: %q", redactedMalformed)
 	}
 	// Query-param password redaction, including malformed query encodings.
-	queryPass := "postgres://user@db.example.com/machinist?password=topsecret&sslmode=require"
+	queryPass := "postgres://user@db.example.com/jidoka?password=topsecret&sslmode=require"
 	if got := RedactDatabaseURL(queryPass); strings.Contains(got, "topsecret") {
 		t.Fatalf("RedactDatabaseURL query password leaked: %q", got)
 	}
-	malformedQuery := "postgres://user@db.example.com/machinist?password=secret%ZZ"
+	malformedQuery := "postgres://user@db.example.com/jidoka?password=secret%ZZ"
 	if got := RedactDatabaseURL(malformedQuery); strings.Contains(got, "secret") {
 		t.Fatalf("RedactDatabaseURL malformed query leaked secret: %q", got)
 	}
@@ -386,9 +386,9 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 func TestDatabaseURLEnvOverridesConfigAndSkipsPathResolution(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	writeTestFile(t, path, "server:\n  database: .machinist/tickets.db\ngithub:\n  handle: bot\n")
+	writeTestFile(t, path, "server:\n  database: .jidoka/tickets.db\ngithub:\n  handle: bot\n")
 
-	wantDSN := "postgres://machinist:pass@/machinist?host=/cloudsql/proj:region:inst"
+	wantDSN := "postgres://jidoka:pass@/jidoka?host=/cloudsql/proj:region:inst"
 	t.Setenv(DatabaseURLEnv, wantDSN)
 
 	loaded, err := LoadConfig(path)
@@ -417,7 +417,7 @@ func TestPortFallbackSafetyAndNotifyWebhookEnv(t *testing.T) {
 	}
 
 	// 2. Cloud Run (K_SERVICE set, listen omitted): PORT binds :8080.
-	t.Setenv("K_SERVICE", "machinist")
+	t.Setenv("K_SERVICE", "jidoka")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("Cloud Run PORT LoadConfig: %v", err)
@@ -438,7 +438,7 @@ func TestPortFallbackSafetyAndNotifyWebhookEnv(t *testing.T) {
 
 	// 4. public_url set with omitted listen honors PORT.
 	t.Setenv("K_SERVICE", "")
-	writeTestFile(t, path, "server:\n  public_url: https://machinist.example.com\ngithub:\n  handle: bot\n")
+	writeTestFile(t, path, "server:\n  public_url: https://jidoka.example.com\ngithub:\n  handle: bot\n")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("public_url PORT LoadConfig: %v", err)
@@ -472,9 +472,9 @@ func TestPortFallbackSafetyAndNotifyWebhookEnv(t *testing.T) {
 }
 
 func TestCloudRunConfigExampleLoads(t *testing.T) {
-	t.Setenv("K_SERVICE", "machinist")
+	t.Setenv("K_SERVICE", "jidoka")
 	t.Setenv("PORT", "8080")
-	t.Setenv(DatabaseURLEnv, "postgres://machinist:pass@/machinist?host=/cloudsql/proj:us-central1:inst")
+	t.Setenv(DatabaseURLEnv, "postgres://jidoka:pass@/jidoka?host=/cloudsql/proj:us-central1:inst")
 	t.Setenv(GitHubOAuthClientIDEnv, "client-id")
 	t.Setenv(GitHubOAuthClientSecretEnv, "client-secret")
 
@@ -503,7 +503,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 
 	// Omitted github_issues is disabled cleanly.
-	writeTestFile(t, path, "github:\n  handle: machinist-bot\n  repositories: [owner/one, owner/two]\n")
+	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || loaded.GitHubIssues.Enabled() {
 		t.Fatalf("disabled github_issues = %+v, err = %v", loaded.GitHubIssues, err)
@@ -511,13 +511,13 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 
 	// Minimal github_issues with allowed_users applies all defaults.
 	t.Setenv(GitHubTokenEnv, " ghp_test_token ")
-	writeTestFile(t, path, "github:\n  handle: machinist-bot\n  repositories: [owner/one, owner/two]\ngithub_issues:\n  allowed_users: [alice, \" bob \"]\n")
+	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues:\n  allowed_users: [alice, \" bob \"]\n")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("minimal github_issues: %v", err)
 	}
 	gi := loaded.GitHubIssues
-	if !gi.Enabled() || gi.Label != "machinist" || gi.PollSeconds != 60 || gi.PollInterval() != 60*time.Second || gi.MaxJobsPerHour != 10 || gi.Token != "ghp_test_token" {
+	if !gi.Enabled() || gi.Label != "jidoka" || gi.PollSeconds != 60 || gi.PollInterval() != 60*time.Second || gi.MaxJobsPerHour != 10 || gi.Token != "ghp_test_token" {
 		t.Fatalf("github_issues defaults = %+v", gi)
 	}
 	if strings.Join(gi.AllowedUsers, ",") != "alice,bob" || len(gi.Repositories) != 0 {
@@ -529,7 +529,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 
 	// Explicit fields and case-insensitive repository subset.
 	writeTestFile(t, path, `github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories: [owner/one, owner/two]
 github_issues:
   label: auto-fix
@@ -568,7 +568,7 @@ github_issues:
 
 	// Validation errors.
 	for _, tc := range []struct{ body, want string }{
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: machinist\n", "allowed_users"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: jidoka\n", "allowed_users"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: []\n", "allowed_users"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [\"bad user\"]\n", "invalid GitHub login"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  poll_seconds: 5\n", "poll_seconds"},
@@ -577,7 +577,7 @@ github_issues:
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  repositories: [owner/other]\n", "must also be listed in github.repositories"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  repositories: [not-a-repo]\n", "invalid repository"},
 		{"github:\n  handle: bot\ngithub_issues:\n  allowed_users: [alice]\n", "github.repositories"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  label: machinist\n  in_progress_label: Machinist\n", "in_progress_label"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  label: jidoka\n  in_progress_label: Jidoka\n", "in_progress_label"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  token: secret\n", "unknown key token"},
 	} {
 		writeTestFile(t, path, tc.body)

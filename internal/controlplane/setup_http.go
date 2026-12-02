@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/githubapp"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // githubApp is what the setup page asks of the GitHub App.
@@ -29,7 +29,7 @@ type githubApp interface {
 var repositoryName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 
 // docs is where the setup page sends people to read more.
-const docs = "https://github.com/owainlewis/machinist/blob/main/docs/"
+const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/"
 
 // runnerWindow is how recently a runner must have made contact to count as
 // online. Runners poll every few seconds and send a heartbeat every 30.
@@ -50,7 +50,7 @@ type SetupCheck struct {
 	Link string `json:"link,omitempty"`
 }
 
-// ProjectView is one repository Machinist works on.
+// ProjectView is one repository Jidoka works on.
 type ProjectView struct {
 	Repo string `json:"repo"`
 	// Source is config when the repository is listed in config.yaml, and app
@@ -93,7 +93,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 		github.Link = docs + "github-app.md"
 	default:
 		if identity, err := s.appIdentity(ctx, st.app, refresh); err != nil {
-			github.Detail = "Machinist cannot reach the GitHub App: " + err.Error()
+			github.Detail = "Jidoka cannot reach the GitHub App: " + err.Error()
 			github.Fix = "Check github.app.id and the private key file in config.yaml."
 		} else {
 			github.OK = true
@@ -119,10 +119,10 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 		runnerCheck.Detail = fmt.Sprintf("%s online.", strings.Join(online, ", "))
 	case len(runners) > 0:
 		runnerCheck.Detail = "No runner has made contact in the last 90 seconds."
-		runnerCheck.Fix = "Start one with machinist runner start, and check it with machinist runner check --repo <owner/name>."
+		runnerCheck.Fix = "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
 	default:
 		runnerCheck.Detail = "No runner has connected yet."
-		runnerCheck.Fix = "Start one with machinist runner start, and check it with machinist runner check --repo <owner/name>."
+		runnerCheck.Fix = "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
 	}
 	setup.Checks = append(setup.Checks, runnerCheck)
 	if check, ok := s.harnessCheck(st.factory, runners); ok {
@@ -156,7 +156,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 
 	linear := SetupCheck{Name: "Linear", OK: st.linear != nil}
 	if st.linear != nil {
-		linear.Detail = "On. Issues assigned to the Machinist app start jobs."
+		linear.Detail = "On. Issues assigned to the Jidoka app start jobs."
 	} else {
 		linear.Detail = "Off. This is optional."
 		linear.Fix = "Set linear.projects or linear.teams in config.yaml, and the Linear app's LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET, to start jobs from Linear."
@@ -361,6 +361,6 @@ func factoryCheck(loaded *factory.Factory) (SetupCheck, bool) {
 		OK:      false,
 		Warning: true,
 		Detail:  fmt.Sprintf("%s out of date: %s.", noun, strings.Join(names, ", ")),
-		Fix:     "Run machinist factory upgrade, then machinist reload.",
+		Fix:     "Run jidoka factory upgrade, then jidoka reload.",
 	}, true
 }

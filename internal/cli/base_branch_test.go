@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func runGitCLI(t *testing.T, dir string, args ...string) string {
@@ -28,15 +28,15 @@ func runGitCLI(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func TestPushAndGateUseMachinistBaseRef(t *testing.T) {
+func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	root := t.TempDir()
 	bare := filepath.Join(root, "origin.git")
 	runGitCLI(t, root, "init", "--bare", "--initial-branch=main", bare)
 
-	// Install a pre-receive hook that rejects pushes to machinist/* so `machinist push`
+	// Install a pre-receive hook that rejects pushes to jidoka/* so `jidoka push`
 	// fails and saves change.patch.
 	hookPath := filepath.Join(bare, "hooks", "pre-receive")
-	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\nwhile read old new ref; do\n  case \"$ref\" in refs/heads/machinist/*) echo 'remote: rejected for test' >&2; exit 1;; esac\ndone\n"), 0o700); err != nil {
+	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\nwhile read old new ref; do\n  case \"$ref\" in refs/heads/jidoka/*) echo 'remote: rejected for test' >&2; exit 1;; esac\ndone\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,7 +68,7 @@ func TestPushAndGateUseMachinistBaseRef(t *testing.T) {
 	// Clone workspace, branch from origin/develop, and make one benign commit.
 	work := filepath.Join(root, "work")
 	runGitCLI(t, root, "clone", "--quiet", bare, work)
-	runGitCLI(t, work, "switch", "--no-track", "-c", "machinist/t_base", "origin/develop")
+	runGitCLI(t, work, "switch", "--no-track", "-c", "jidoka/t_base", "origin/develop")
 	if err := os.WriteFile(filepath.Join(work, "feature.txt"), []byte("hello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -85,11 +85,11 @@ func TestPushAndGateUseMachinistBaseRef(t *testing.T) {
 	}
 
 	control := t.TempDir()
-	t.Setenv("MACHINIST_DIR", control)
-	t.Setenv("MACHINIST_BASE_BRANCH", "develop")
-	t.Setenv("MACHINIST_BASE_REF", "origin/develop")
+	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("JIDOKA_BASE_BRANCH", "develop")
+	t.Setenv("JIDOKA_BASE_REF", "origin/develop")
 
-	// 1. machinist push fails via hook and saves change.patch against origin/develop only.
+	// 1. jidoka push fails via hook and saves change.patch against origin/develop only.
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"push"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
 		t.Fatalf("expected push to fail, stdout=%s stderr=%s", stdout.String(), stderr.String())
@@ -106,7 +106,7 @@ func TestPushAndGateUseMachinistBaseRef(t *testing.T) {
 		t.Fatalf("patch must not include commits already on origin/develop:\n%s", patch)
 	}
 
-	// 2. machinist gate --tripwire defaults to MACHINIST_BASE_REF (origin/develop)
+	// 2. jidoka gate --tripwire defaults to JIDOKA_BASE_REF (origin/develop)
 	// and does not false-positive on .github/workflows/ci.yml already on develop.
 	if err := os.WriteFile(filepath.Join(control, "merge-gate.json"), []byte(`{"decision":"approve","risk":"low","reason":"Safe feature."}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -150,12 +150,12 @@ func TestAgentTurnIncludesCustomBaseBranchWhenSet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("MACHINIST_REPO", "owner/repo")
-	t.Setenv("MACHINIST_BRANCH", "machinist/t_9")
-	t.Setenv("MACHINIST_BASE_BRANCH", "release/1.2")
-	t.Setenv("MACHINIST_BASE_REF", "origin/release/1.2")
-	t.Setenv("MACHINIST_HARNESS", "")
-	t.Setenv("MACHINIST_MODEL", "")
+	t.Setenv("JIDOKA_REPO", "owner/repo")
+	t.Setenv("JIDOKA_BRANCH", "jidoka/t_9")
+	t.Setenv("JIDOKA_BASE_BRANCH", "release/1.2")
+	t.Setenv("JIDOKA_BASE_REF", "origin/release/1.2")
+	t.Setenv("JIDOKA_HARNESS", "")
+	t.Setenv("JIDOKA_MODEL", "")
 
 	system, _, _, err := agentTurn(control, "publish")
 	if err != nil {

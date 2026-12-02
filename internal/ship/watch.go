@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // StartGrace is how long checks have to appear, on a new pull request or on
@@ -90,7 +90,7 @@ type Watch struct {
 	// Head is the only head commit that may merge: the one the review saw,
 	// or the one the last branch update made. A commit pushed after that
 	// leaves the pull request for a person. It is empty for a watch an older
-	// Machinist started.
+	// Jidoka started.
 	Head string `json:"head,omitempty"`
 	// BaseBranch is the pull request's custom target base branch, or empty
 	// when targeting the repository's default branch.
@@ -167,7 +167,7 @@ type Look struct {
 // request may merge, so a pull request left for a person never hides one. A
 // passing pull request merges when the watch has no hold, naming the head
 // commit whose checks passed, so GitHub refuses any other. Only the head the
-// review saw, or the one Machinist's own branch update made from it, may
+// review saw, or the one Jidoka's own branch update made from it, may
 // merge: a commit pushed after that leaves the pull request for a person. A
 // branch behind its base is updated, and its new head's checks must pass in
 // turn.

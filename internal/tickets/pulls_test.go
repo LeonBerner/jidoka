@@ -326,7 +326,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 	last := entries[len(entries)-1]
-	if last.Kind != EntryCI || last.Author != "machinist" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
+	if last.Kind != EntryCI || last.Author != "jidoka" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
 		t.Fatalf("last entry = %+v", last)
 	}
 	// TurnsSinceHuman resets on EntryCI so lost-runner counting starts fresh.

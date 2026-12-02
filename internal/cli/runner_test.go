@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/dockerrunner"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func writeConfigFile(t *testing.T, directory, name, body string) string {
@@ -39,7 +39,7 @@ func writeStartConfig(t *testing.T) string {
 	t.Helper()
 	directory := t.TempDir()
 	writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
-	return writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: machinist-bot\n")
+	return writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n")
 }
 
 type cancelOnListen struct {
@@ -59,12 +59,12 @@ func (w *cancelOnListen) Write(body []byte) (int, error) {
 }
 
 func TestStartReportsListeningAfterBindAndStopsOnCancellation(t *testing.T) {
-	fakegh.Install(t, "machinist-bot")
+	fakegh.Install(t, "jidoka-bot")
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	stderr := &cancelOnListen{cancel: cancel}
 	exitCode := Execute(ctx, []string{"start", "--config=" + writeStartConfig(t)}, strings.NewReader(""), &bytes.Buffer{}, stderr, "test")
-	listening := regexp.MustCompile(`(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z machinist: control plane listening on http://127\.0\.0\.1:\d+$`)
+	listening := regexp.MustCompile(`(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z jidoka: control plane listening on http://127\.0\.0\.1:\d+$`)
 	if exitCode != 0 || !listening.MatchString(stderr.body.String()) {
 		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.body.String())
 	}
@@ -94,13 +94,13 @@ func runStartUntilListening(t *testing.T, configPath string) string {
 
 func TestStartStartupDiagnostics(t *testing.T) {
 	t.Run("warns about missing operator token and missing GitHub auth", func(t *testing.T) {
-		fakegh.Install(t, "machinist-bot")
+		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "")
 		t.Setenv("GITHUB_TOKEN", "")
 		logs := runStartUntilListening(t, writeStartConfig(t))
 		for _, want := range []string{
 			"control plane listening on http://127.0.0.1:",
-			"machinist token create <name>",
+			"jidoka token create <name>",
 			"neither github.app nor GH_TOKEN is configured",
 		} {
 			if !strings.Contains(logs, want) {
@@ -110,7 +110,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 	})
 
 	t.Run("runner token and revoked operator token still hint to create operator token", func(t *testing.T) {
-		fakegh.Install(t, "machinist-bot")
+		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		configPath := writeStartConfig(t)
 		store, err := tickets.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
@@ -129,7 +129,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		store.Close()
 
 		logs := runStartUntilListening(t, configPath)
-		if !strings.Contains(logs, "machinist token create <name>") {
+		if !strings.Contains(logs, "jidoka token create <name>") {
 			t.Fatalf("expected missing operator token hint:\n%s", logs)
 		}
 		if strings.Contains(logs, "neither github.app nor GH_TOKEN") {
@@ -138,7 +138,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 	})
 
 	t.Run("active operator token and GH_TOKEN suppress hints", func(t *testing.T) {
-		fakegh.Install(t, "machinist-bot")
+		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		configPath := writeStartConfig(t)
 		store, err := tickets.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
@@ -151,7 +151,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		store.Close()
 
 		logs := runStartUntilListening(t, configPath)
-		if strings.Contains(logs, "machinist token create") {
+		if strings.Contains(logs, "jidoka token create") {
 			t.Fatalf("unexpected missing-token hint:\n%s", logs)
 		}
 		if strings.Contains(logs, "neither github.app nor GH_TOKEN") {
@@ -165,7 +165,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		directory := t.TempDir()
 		writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
 		writeTestRSAKey(t, directory, "app.pem")
-		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: machinist-bot\n  app:\n    id: 12345\n    private_key_file: app.pem\n")
+		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  app:\n    id: 12345\n    private_key_file: app.pem\n")
 
 		logs := runStartUntilListening(t, configPath)
 		if strings.Contains(logs, "neither github.app nor GH_TOKEN") {
@@ -174,16 +174,16 @@ func TestStartStartupDiagnostics(t *testing.T) {
 	})
 
 	t.Run("OAuth enabled suppresses missing operator token hint", func(t *testing.T) {
-		fakegh.Install(t, "machinist-bot")
+		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		t.Setenv("GITHUB_OAUTH_CLIENT_ID", "client-id")
 		t.Setenv("GITHUB_OAUTH_CLIENT_SECRET", "client-secret")
 		directory := t.TempDir()
 		writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
-		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  public_url: http://127.0.0.1:7331\n  database: tickets.db\n  factory: factory\n\nauth:\n  github:\n    enabled: true\n\ngithub:\n  handle: machinist-bot\n")
+		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  public_url: http://127.0.0.1:7331\n  database: tickets.db\n  factory: factory\n\nauth:\n  github:\n    enabled: true\n\ngithub:\n  handle: jidoka-bot\n")
 
 		logs := runStartUntilListening(t, configPath)
-		if strings.Contains(logs, "machinist token create") {
+		if strings.Contains(logs, "jidoka token create") {
 			t.Fatalf("unexpected missing-token hint when OAuth is enabled:\n%s", logs)
 		}
 	})
@@ -262,7 +262,7 @@ func TestDockerRunnerStartAndCheckValidateRuntimeAndDefaults(t *testing.T) {
 		installFakeDockerCLI(t, `{"runc":{"path":"runc"}}`)
 		dir := t.TempDir()
 		writeConfigFile(t, dir, "runner.token", "token\n")
-		path := writeConfigFile(t, dir, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/owainlewis/machinist-runner:latest\n  runtime: runsc\n  env: [ANTHROPIC_API_KEY]\n")
+		path := writeConfigFile(t, dir, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n  runtime: runsc\n  env: [ANTHROPIC_API_KEY]\n")
 		for _, args := range [][]string{
 			{"runner", "start", "--config=" + path},
 			{"runner", "check", "--repo=owner/repo", "--config=" + path},
@@ -278,7 +278,7 @@ func TestDockerRunnerStartAndCheckValidateRuntimeAndDefaults(t *testing.T) {
 		installFakeDockerCLI(t, `{"runc":{"path":"runc"}}`)
 		dir := t.TempDir()
 		writeConfigFile(t, dir, "runner.token", "token\n")
-		path := writeConfigFile(t, dir, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/owainlewis/machinist-runner:latest\n  env: [ANTHROPIC_API_KEY]\n")
+		path := writeConfigFile(t, dir, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n  env: [ANTHROPIC_API_KEY]\n")
 
 		var stdout, stderr bytes.Buffer
 		if exitCode := Execute(t.Context(), []string{"runner", "check", "--repo=owner/repo", "--config=" + path}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
@@ -303,7 +303,7 @@ func TestDockerRunnerStartAndCheckValidateRuntimeAndDefaults(t *testing.T) {
 		installFakeDockerCLI(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`)
 		dir := t.TempDir()
 		writeConfigFile(t, dir, "runner.token", "token\n")
-		path := writeConfigFile(t, dir, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/owainlewis/machinist-runner:latest\n  runtime: runsc\n  env: [ANTHROPIC_API_KEY]\n")
+		path := writeConfigFile(t, dir, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n  runtime: runsc\n  env: [ANTHROPIC_API_KEY]\n")
 
 		var stdout, stderr bytes.Buffer
 		if exitCode := Execute(t.Context(), []string{"runner", "check", "--repo=owner/repo", "--config=" + path}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
@@ -320,7 +320,7 @@ func TestDockerRunnerStartSweepsOrphansAndCheckDoesNot(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-key")
 
 	dir := t.TempDir()
-	dataDir := filepath.Join(dir, ".machinist", "runner")
+	dataDir := filepath.Join(dir, ".jidoka", "runner")
 	runnerID := dockerrunner.RunnerID(dataDir)
 	logFile := filepath.Join(t.TempDir(), "docker-calls.log")
 	orphanMarker := filepath.Join(t.TempDir(), "orphan-present")
@@ -337,13 +337,13 @@ case "$1" in
     exit 0
     ;;
   ps)
-    if [ -f "` + orphanMarker + `" ] && echo "$*" | grep -q -- "label=machinist.managed-by=machinist" && echo "$*" | grep -q -- "label=machinist.runner-id=` + runnerID + `"; then
-      printf 'machinist-run_111111111111111111111111\n'
+    if [ -f "` + orphanMarker + `" ] && echo "$*" | grep -q -- "label=jidoka.managed-by=jidoka" && echo "$*" | grep -q -- "label=jidoka.runner-id=` + runnerID + `"; then
+      printf 'jidoka-run_111111111111111111111111\n'
     fi
     exit 0
     ;;
   rm)
-    if [ "$3" = "machinist-run_111111111111111111111111" ]; then
+    if [ "$3" = "jidoka-run_111111111111111111111111" ]; then
       rm -f "` + orphanMarker + `"
     fi
     exit 0
@@ -397,9 +397,9 @@ exit 1
 	t.Cleanup(server.Close)
 
 	writeConfigFile(t, dir, "runner.token", "token\n")
-	cfgPath := writeConfigFile(t, dir, "runner.yaml", "control_plane: "+server.URL+"\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/owainlewis/machinist-runner:latest\n  env: [ANTHROPIC_API_KEY]\n")
+	cfgPath := writeConfigFile(t, dir, "runner.yaml", "control_plane: "+server.URL+"\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n  env: [ANTHROPIC_API_KEY]\n")
 
-	// 1. `machinist runner check` must NOT sweep or remove existing containers.
+	// 1. `jidoka runner check` must NOT sweep or remove existing containers.
 	var checkOut, checkErr bytes.Buffer
 	if exitCode := Execute(t.Context(), []string{"runner", "check", "--repo=owner/repo", "--config=" + cfgPath}, strings.NewReader(""), &checkOut, &checkErr, "test"); exitCode != 0 {
 		t.Fatalf("check exit=%d stdout=%q stderr=%q", exitCode, checkOut.String(), checkErr.String())
@@ -411,11 +411,11 @@ exit 1
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(callsAfterCheck), "\nps ") || strings.HasPrefix(string(callsAfterCheck), "ps ") || strings.Contains(string(callsAfterCheck), "rm -f machinist-run_111111111111111111111111") {
+	if strings.Contains(string(callsAfterCheck), "\nps ") || strings.HasPrefix(string(callsAfterCheck), "ps ") || strings.Contains(string(callsAfterCheck), "rm -f jidoka-run_111111111111111111111111") {
 		t.Fatalf("runner check invoked orphan sweep:\n%s", callsAfterCheck)
 	}
 
-	// 2. `machinist runner start` sweeps this runner's orphaned containers before polling.
+	// 2. `jidoka runner start` sweeps this runner's orphaned containers before polling.
 	var startErr bytes.Buffer
 	if exitCode := Execute(ctx, []string{"runner", "start", "--config=" + cfgPath}, strings.NewReader(""), &bytes.Buffer{}, &startErr, "test"); exitCode != 0 {
 		t.Fatalf("start exit=%d stderr=%q", exitCode, startErr.String())
@@ -426,7 +426,7 @@ exit 1
 	if !gotSwept {
 		t.Fatal("runner start did not sweep orphan container before first poll")
 	}
-	if !strings.Contains(startErr.String(), "removed orphaned docker container machinist-run_111111111111111111111111") {
+	if !strings.Contains(startErr.String(), "removed orphaned docker container jidoka-run_111111111111111111111111") {
 		t.Fatalf("runner start stderr missing sweep log:\n%s", startErr.String())
 	}
 }
@@ -470,14 +470,14 @@ func (w *cancelOnConnect) Write(body []byte) (int, error) {
 }
 
 func TestRunnerTokenScopeWarning(t *testing.T) {
-	const noWorkflowWarning = "machinist: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow\n"
+	const noWorkflowWarning = "jidoka: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow\n"
 	for _, command := range []string{"check", "start"} {
 		for _, test := range []struct{ name, scopes, want string }{
-			{"wide", "repo, workflow, delete_repo, admin:public_key", "machinist: warning: the GitHub token has extra scopes: delete_repo, admin:public_key; use a token limited to the repositories the bot works on\n"},
+			{"wide", "repo, workflow, delete_repo, admin:public_key", "jidoka: warning: the GitHub token has extra scopes: delete_repo, admin:public_key; use a token limited to the repositories the bot works on\n"},
 			{"narrow", "repo, workflow", ""},
 			{"public", "public_repo, workflow", ""},
 			{"no-workflow", "repo", noWorkflowWarning},
-			{"wide-no-workflow", "repo, delete_repo", "machinist: warning: the GitHub token has extra scopes: delete_repo; use a token limited to the repositories the bot works on\n" + noWorkflowWarning},
+			{"wide-no-workflow", "repo, delete_repo", "jidoka: warning: the GitHub token has extra scopes: delete_repo; use a token limited to the repositories the bot works on\n" + noWorkflowWarning},
 			// GitHub App and fine-grained tokens report no scopes.
 			{"fine-grained", "", ""},
 			{"lookup-failure", "", ""},
@@ -557,7 +557,7 @@ func TestRunnerStartDiagnosticsAndMissingEnv(t *testing.T) {
 			t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 		}
 		out := stderr.String()
-		if !strings.Contains(out, "machinist: runner harnesses: claude, codex; labels: gpu, macos") {
+		if !strings.Contains(out, "jidoka: runner harnesses: claude, codex; labels: gpu, macos") {
 			t.Fatalf("stderr = %q", out)
 		}
 		if strings.Contains(out, "no agent harnesses found") {
@@ -580,8 +580,8 @@ func TestRunnerStartDiagnosticsAndMissingEnv(t *testing.T) {
 		}
 		out := stderr.String()
 		for _, want := range []string{
-			"machinist: runner harnesses: none; labels: none",
-			"machinist: warning: no agent harnesses found on PATH (checked: agy, claude, codex, pi)",
+			"jidoka: runner harnesses: none; labels: none",
+			"jidoka: warning: no agent harnesses found on PATH (checked: agy, claude, codex, pi)",
 		} {
 			if !strings.Contains(out, want) {
 				t.Fatalf("stderr missing %q:\n%s", want, out)

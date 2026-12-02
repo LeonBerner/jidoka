@@ -51,7 +51,7 @@ const (
 	UserRoleViewer = "viewer"
 )
 
-// RoleToScope maps a human user role to Machinist's operator scope.
+// RoleToScope maps a human user role to Jidoka's operator scope.
 func RoleToScope(role string) string {
 	switch role {
 	case UserRoleAdmin:

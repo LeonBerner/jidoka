@@ -26,7 +26,7 @@ function setupDOM(initialView = "board") {
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  dom.window.localStorage.setItem("machinist-jobs-view", initialView);
+  dom.window.localStorage.setItem("jidoka-jobs-view", initialView);
   return {
     dom,
     cleanup() {
@@ -156,7 +156,7 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   await act(async () => viewAll.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
 
   await eventually(() => assert.equal(document.querySelectorAll("table.jobs tbody tr").length, 50));
-  assert.equal(dom.window.localStorage.getItem("machinist-jobs-view"), "list");
+  assert.equal(dom.window.localStorage.getItem("jidoka-jobs-view"), "list");
   assert.equal(document.querySelector(".pagination-summary").textContent, "Showing 1–50 of 238");
   assert.equal(document.querySelector(".pagination-page").textContent, "Page 1 of 5");
 
@@ -456,7 +456,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
     const panel = document.querySelector("section.panel.jobs-empty");
     assert.ok(panel, `${role} sees structured jobs-empty panel`);
     assert.match(panel.textContent, /No jobs yet/);
-    assert.match(panel.textContent, /POST \/machinist\/run/);
+    assert.match(panel.textContent, /POST \/jidoka\/run/);
     assert.ok(panel.querySelector('a[href="#/new"]'), `${role} sees New job CTA`);
     assert.ok(panel.querySelector('a[href="#/automations"]'), `${role} sees Automations link`);
   }
@@ -466,5 +466,5 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
   assert.ok(viewerPanel, "viewer sees structured jobs-empty panel");
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");
   assert.ok(viewerPanel.querySelector('a[href="#/automations"]'), "viewer still sees Automations pointer");
-  assert.match(viewerPanel.textContent, /POST \/machinist\/run/);
+  assert.match(viewerPanel.textContent, /POST \/jidoka\/run/);
 });

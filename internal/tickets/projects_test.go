@@ -6,12 +6,12 @@ func TestProjectsAddedInTheAppAreKeptOnceAndCanBeRemoved(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 	for _, repo := range []string{"owner/web", "owner/api", "Owner/API"} {
-		if err := store.AddProject(ctx, repo, "owain"); err != nil {
+		if err := store.AddProject(ctx, repo, "octo"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	projects, err := store.Projects(ctx)
-	if err != nil || len(projects) != 2 || projects[0].Repo != "owner/api" || projects[1].Repo != "owner/web" || projects[0].AddedBy != "owain" || projects[0].AddedAt.IsZero() {
+	if err != nil || len(projects) != 2 || projects[0].Repo != "owner/api" || projects[1].Repo != "owner/web" || projects[0].AddedBy != "octo" || projects[0].AddedAt.IsZero() {
 		t.Fatalf("projects = %+v, err = %v", projects, err)
 	}
 	if removed, err := store.RemoveProject(ctx, "OWNER/web"); err != nil || !removed {

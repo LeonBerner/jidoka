@@ -6,8 +6,8 @@ current main commit to have passed CI. Superseded revisions are skipped, and
 production deployments run one at a time without cancelling an active update.
 The workflow must be merged into main before it can run.
 
-The target is the existing `machinist-prod` project, `europe-west2` region and
-`machinist-runners` cluster. It updates the control-plane image, the runner Deployment,
+The target is the existing `jidoka-prod` project, `europe-west2` region and
+`jidoka-runners` cluster. It updates the control-plane image, the runner Deployment,
 the agent image and the egress proxy.
 
 ## One-time setup
@@ -20,7 +20,7 @@ bash deploy/kubernetes/bootstrap-cd.sh
 
 This creates the deployment service account and Workload Identity Federation
 provider in a dedicated pool, scoped to this repository's numeric identity, main branch and specific
-deployment workflow. It grants image publishing on the Machinist registry,
+deployment workflow. It grants image publishing on the Jidoka registry,
 cluster metadata access and namespace-scoped Kubernetes deployment permissions.
 The deployment identity has no direct permission to administer IAM or network
 policies, or to read or change the agent Secret. Deployment authority does include
@@ -38,7 +38,7 @@ reviewers. Leaving it without reviewers allows continuous deployment after CI.
 
 ## Release and backup
 
-Both images are built from the tested commit, checked with `machinist version`,
+Both images are built from the tested commit, checked with `jidoka version`,
 pushed to Artifact Registry and resolved to SHA-256 digests. Credentials are
 requested after building, and generated credential files are excluded from
 Docker contexts. Only digest-pinned images are deployed.
@@ -55,7 +55,7 @@ It:
    forces deletion.
 3. Mounts the existing PVC in a temporary non-root Pod with no service-account token, and
    makes an integrity-checked SQLite backup under
-   `/var/lib/machinist/deployments/<release>/`.
+   `/var/lib/jidoka/deployments/<release>/`.
 4. Creates a retained disk snapshot of the whole runtime and waits for `readyToUse=true`
    before changing anything.
 5. Updates the agent image in the runner's ConfigMap, removes the temporary Pod, and rolls out

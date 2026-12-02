@@ -9,45 +9,45 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/agentrunner"
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/controlplane"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/harness"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/agentrunner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
 func newStartCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
-		Short: "Start the Machinist control plane",
+		Short: "Start the Jidoka control plane",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			machinistConfig, err := config.LoadConfig(options.configPath)
+			jidokaConfig, err := config.LoadConfig(options.configPath)
 			if err != nil {
 				return err
 			}
-			loaded, err := factory.Load(machinistConfig.Server.Factory)
+			loaded, err := factory.Load(jidokaConfig.Server.Factory)
 			if err != nil {
 				return fmt.Errorf("load factory: %w", err)
 			}
-			if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(machinistConfig.Server.Database) {
+			if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(jidokaConfig.Server.Database) {
 				return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
 			}
-			store, err := tickets.Open(machinistConfig.Server.Database)
+			store, err := tickets.Open(jidokaConfig.Server.Database)
 			if err != nil {
 				return err
 			}
 			defer store.Close()
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(machinistConfig, store, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, store, loaded, options.version, log)
 			if err != nil {
 				return err
 			}
-			warnNoOperatorToken := !machinistConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), store)
-			warnNoGitHubAuth := machinistConfig.GitHub.App == nil &&
+			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), store)
+			warnNoGitHubAuth := jidokaConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) == "" &&
 				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
 			var cleanupState func()
@@ -57,14 +57,14 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				}
 			}()
 			return server.Serve(command.Context(), func(address net.Addr) {
-				cleanupState = writeControlPlaneState(machinistConfig, address)
-				listenURL := controlPlaneURL(address.String(), machinistConfig.Server.TLSCert != "")
-				fmt.Fprintf(log, "machinist: control plane listening on %s\n", listenURL)
+				cleanupState = writeControlPlaneState(jidokaConfig, address)
+				listenURL := controlPlaneURL(address.String(), jidokaConfig.Server.TLSCert != "")
+				fmt.Fprintf(log, "jidoka: control plane listening on %s\n", listenURL)
 				if warnNoOperatorToken {
-					fmt.Fprintln(log, "machinist: hint: no operator tokens exist yet; create one to sign in with: machinist token create <name>")
+					fmt.Fprintln(log, "jidoka: hint: no operator tokens exist yet; create one to sign in with: jidoka token create <name>")
 				}
 				if warnNoGitHubAuth {
-					fmt.Fprintln(log, "machinist: warning: neither github.app nor GH_TOKEN is configured; configure github.app in config.yaml or export GH_TOKEN so GitHub operations work")
+					fmt.Fprintln(log, "jidoka: warning: neither github.app nor GH_TOKEN is configured; configure github.app in config.yaml or export GH_TOKEN so GitHub operations work")
 				}
 			})
 		},
@@ -99,7 +99,7 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(options.stderr, "machinist: runner connecting to %s\n", runnerConfig.ControlPlane)
+			fmt.Fprintf(options.stderr, "jidoka: runner connecting to %s\n", runnerConfig.ControlPlane)
 			logRunnerStartup(options.stderr, runnerConfig, daemon)
 			return daemon.Run(command.Context())
 		},
@@ -172,10 +172,10 @@ func warnAboutTokenScopes(stderr io.Writer, scopes []string) {
 		}
 	}
 	if len(extra) > 0 {
-		fmt.Fprintf(stderr, "machinist: warning: the GitHub token has extra scopes: %s; use a token limited to the repositories the bot works on\n", strings.Join(extra, ", "))
+		fmt.Fprintf(stderr, "jidoka: warning: the GitHub token has extra scopes: %s; use a token limited to the repositories the bot works on\n", strings.Join(extra, ", "))
 	}
 	if !hasWorkflow {
-		fmt.Fprintln(stderr, "machinist: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow")
+		fmt.Fprintln(stderr, "jidoka: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow")
 	}
 }
 
@@ -193,12 +193,12 @@ func logRunnerStartup(stderr io.Writer, runnerConfig config.Runner, daemon *agen
 	if len(runnerConfig.Labels) > 0 {
 		labelSummary = strings.Join(runnerConfig.Labels, ", ")
 	}
-	fmt.Fprintf(stderr, "machinist: runner harnesses: %s; labels: %s\n", harnessSummary, labelSummary)
+	fmt.Fprintf(stderr, "jidoka: runner harnesses: %s; labels: %s\n", harnessSummary, labelSummary)
 	if probed && len(harnesses) == 0 {
 		if runnerConfig.Kind() == "local" {
-			fmt.Fprintf(stderr, "machinist: warning: no agent harnesses found on PATH (checked: %s); install a supported agent CLI and ensure it is on PATH\n", strings.Join(harness.Names(), ", "))
+			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found on PATH (checked: %s); install a supported agent CLI and ensure it is on PATH\n", strings.Join(harness.Names(), ", "))
 		} else {
-			fmt.Fprintf(stderr, "machinist: warning: no agent harnesses found in runner image (checked: %s); agent steps will not be scheduled to this runner\n", strings.Join(harness.Names(), ", "))
+			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found in runner image (checked: %s); agent steps will not be scheduled to this runner\n", strings.Join(harness.Names(), ", "))
 		}
 	}
 }

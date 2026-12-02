@@ -13,13 +13,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/engine"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/githubapp"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // errReloadInvalid marks a reload failure caused by invalid configuration or
@@ -50,11 +50,11 @@ func (s *Server) reload(w http.ResponseWriter, r *http.Request, tokenName string
 	}
 	switch {
 	case len(result.Changed) > 0:
-		fmt.Fprintf(s.log, "machinist: %s reloaded configuration (%s)\n", tokenName, strings.Join(result.Changed, "; "))
+		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (%s)\n", tokenName, strings.Join(result.Changed, "; "))
 	case len(result.RestartNeeded) > 0:
-		fmt.Fprintf(s.log, "machinist: %s reloaded configuration (restart required for %s)\n", tokenName, strings.Join(result.RestartNeeded, ", "))
+		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (restart required for %s)\n", tokenName, strings.Join(result.RestartNeeded, ", "))
 	default:
-		fmt.Fprintf(s.log, "machinist: %s reloaded configuration (no changes)\n", tokenName)
+		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (no changes)\n", tokenName)
 	}
 	writeJSON(w, http.StatusOK, result)
 }
@@ -191,7 +191,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 
 	warning := factory.WarningLine(nextFactory.Updates)
 	if warning != "" {
-		fmt.Fprintf(s.log, "machinist: warning: %s\n", warning)
+		fmt.Fprintf(s.log, "jidoka: warning: %s\n", warning)
 	}
 
 	return ReloadResult{
@@ -201,12 +201,12 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	}, nil
 }
 
-func loadAppWithHash(machinistConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
-	app, err := loadApp(machinistConfig, loaded)
+func loadAppWithHash(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
+	app, err := loadApp(jidokaConfig, loaded)
 	if err != nil || app == nil {
 		return app, [32]byte{}, err
 	}
-	body, err := os.ReadFile(machinistConfig.GitHub.App.PrivateKeyFile)
+	body, err := os.ReadFile(jidokaConfig.GitHub.App.PrivateKeyFile)
 	if err != nil {
 		return nil, [32]byte{}, fmt.Errorf("read the GitHub App private key: %w", err)
 	}

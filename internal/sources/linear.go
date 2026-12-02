@@ -29,7 +29,7 @@ const (
 	maxReplyPages = 40
 )
 
-// Linear reads issues given to the Machinist app from Linear's API, moves them
+// Linear reads issues given to the Jidoka app from Linear's API, moves them
 // between states and comments on them. It is a Tracker.
 //
 // An issue is given to the app when the app is its delegate, which is how
@@ -200,7 +200,7 @@ func (l *Linear) Comment(ctx context.Context, issue, body string) error {
 }
 
 // Start moves an issue to its team's In Progress state, or the first started
-// state if the team has none by that name, and says Machinist is on it.
+// state if the team has none by that name, and says Jidoka is on it.
 func (l *Linear) Start(ctx context.Context, issue string) error {
 	states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -216,8 +216,8 @@ func (l *Linear) Start(ctx context.Context, issue string) error {
 	return l.Comment(ctx, issue, acknowledgement)
 }
 
-// acknowledgement is Machinist's comment when it starts a job on an issue.
-const acknowledgement = "Machinist is working on this. It will comment here with the pull request, or with what it found if no change is needed."
+// acknowledgement is Jidoka's comment when it starts a job on an issue.
+const acknowledgement = "Jidoka is working on this. It will comment here with the pull request, or with what it found if no change is needed."
 
 // Fail moves an issue back to its team's first unstarted state, such as Todo,
 // and comments why.
@@ -233,7 +233,7 @@ func (l *Linear) Fail(ctx context.Context, issue, reason string) error {
 	if err := l.move(ctx, issue, state); err != nil {
 		return err
 	}
-	return l.Comment(ctx, issue, "Machinist's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+	return l.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
 }
 
 // Return moves an issue back to its team's first unstarted state, such as

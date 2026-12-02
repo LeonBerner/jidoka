@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // JobCounts counts jobs by where they are now.
@@ -497,7 +497,7 @@ func (s *Store) monthSpendStats(ctx context.Context, stats *Stats, now time.Time
 }
 
 // pullRequestStats fills in the pull requests, cycle times and human touches.
-// Every number comes from times Machinist stored: when the job was created,
+// Every number comes from times Jidoka stored: when the job was created,
 // when GitHub says its pull request opened and merged, when the first person
 // reviewed it, and when someone replied or ran it again.
 func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int, presets, repos, sources map[string]*StatsGroup) error {

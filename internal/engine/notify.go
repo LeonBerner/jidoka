@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
@@ -158,7 +158,7 @@ func (n *WebhookNotifier) Notify(ticket tickets.Ticket) {
 	select {
 	case n.sem <- struct{}{}:
 	default:
-		n.logf("machinist: notify %s: too many notifications in flight, dropping\n", ticket.ID)
+		n.logf("jidoka: notify %s: too many notifications in flight, dropping\n", ticket.ID)
 		return
 	}
 	n.wg.Add(1)
@@ -168,7 +168,7 @@ func (n *WebhookNotifier) Notify(ticket tickets.Ticket) {
 		ctx, cancel := context.WithTimeout(context.Background(), n.timeout())
 		defer cancel()
 		if err := n.post(ctx, ticket); err != nil {
-			n.logf("machinist: notify %s: %v\n", ticket.ID, redactURLError(err))
+			n.logf("jidoka: notify %s: %v\n", ticket.ID, redactURLError(err))
 		}
 	}()
 }

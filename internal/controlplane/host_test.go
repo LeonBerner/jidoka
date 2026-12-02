@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/owainlewis/machinist/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
 func handlerListeningOn(t *testing.T, listen string) http.Handler {
@@ -76,7 +76,7 @@ func TestLoopbackListenRejectsOtherHosts(t *testing.T) {
 func TestNonLoopbackListenServesAnyHost(t *testing.T) {
 	for _, listen := range []string{"10.0.0.5:7331", "0.0.0.0:7331", ":7331"} {
 		handler := handlerListeningOn(t, listen)
-		for _, host := range []string{"evil.example", "10.0.0.5:7331", "machinist.internal"} {
+		for _, host := range []string{"evil.example", "10.0.0.5:7331", "jidoka.internal"} {
 			if response := serveWithHost(handler, "/healthz", host); response.Code != http.StatusOK {
 				t.Errorf("listen %s, Host %q = %d: %s", listen, host, response.Code, response.Body)
 			}

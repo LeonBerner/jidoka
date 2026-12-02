@@ -26,7 +26,7 @@ func TestAuthAndProxyConfigDefaultsAndValidation(t *testing.T) {
 server:
   listen: 127.0.0.1:7331
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
 `)
 	cfg, err := LoadConfig(path)
 	if err != nil {
@@ -41,14 +41,14 @@ github:
 	path = writeTempConfig(t, `
 server:
   listen: 0.0.0.0:8080
-  public_url: https://machinist.example.com
+  public_url: https://jidoka.example.com
   trusted_proxy_hops: 1
 auth:
-  bootstrap_admin: GitHub:OwainLewis
+  bootstrap_admin: GitHub:OctoCat
   github:
     enabled: true
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
 `)
 	cfg, err = LoadConfig(path)
 	if err != nil {
@@ -57,7 +57,7 @@ github:
 	if cfg.Auth.TokenSigninEnabled() {
 		t.Fatal("TokenSigninEnabled should default to false when auth.github.enabled is true")
 	}
-	if cfg.Auth.BootstrapAdmin != "github:owainlewis" || cfg.Server.TrustedProxyHops != 1 {
+	if cfg.Auth.BootstrapAdmin != "github:octocat" || cfg.Server.TrustedProxyHops != 1 {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 	if err := cfg.Auth.CheckCredentials(); err == nil || !strings.Contains(err.Error(), GitHubOAuthClientIDEnv) {
@@ -102,7 +102,7 @@ auth:
 	}{
 		{"negative hops", "server:\n  trusted_proxy_hops: -1\n", "trusted_proxy_hops"},
 		{"excessive hops", "server:\n  trusted_proxy_hops: 11\n", "trusted_proxy_hops"},
-		{"bad bootstrap format", "auth:\n  bootstrap_admin: owainlewis\n", "bootstrap_admin"},
+		{"bad bootstrap format", "auth:\n  bootstrap_admin: octocat\n", "bootstrap_admin"},
 		{"empty bootstrap login", "auth:\n  bootstrap_admin: \"github:\"\n", "bootstrap_admin"},
 	} {
 		t.Run(bad.name, func(t *testing.T) {

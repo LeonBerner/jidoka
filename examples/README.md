@@ -1,6 +1,6 @@
 # Examples
 
-`machinist init [directory]` copies these files to the current directory, or the one named:
+`jidoka init [directory]` copies these files to the current directory, or the one named:
 
 - `config.yaml` configures the control plane.
 - `runner.yaml` configures a local runner.
@@ -24,10 +24,10 @@
   model: gemini-4-neon-high
   ```
 
-`merge-policies/` holds starter `.machinist/merge-policy.md` templates (`conservative`,
+`merge-policies/` holds starter `.jidoka/merge-policy.md` templates (`conservative`,
 `balanced`, `fast-startup`, and `strict-fintech`). See [Merge policies](../docs/merge-policies.md).
 
 `pipelines/` holds copy-paste pipeline recipes (cross-model review, spec with approval gate,
 `on_merge` staged deploy, parameterized `inputs` with `trigger`, and PR-only observe mode).
-They are not installed by `machinist init`; copy the ones you want into `factory/pipelines/` and
-run `machinist reload`. See [Pipeline recipes](../docs/pipelines.md).
+They are not installed by `jidoka init`; copy the ones you want into `factory/pipelines/` and
+run `jidoka reload`. See [Pipeline recipes](../docs/pipelines.md).

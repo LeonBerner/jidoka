@@ -1,4 +1,4 @@
-// The harnesses Machinist runs, by the name an agent file gives.
+// The harnesses Jidoka runs, by the name an agent file gives.
 const harnesses = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", pi: "Pi" };
 
 export function harnessLabel(harness = "") {

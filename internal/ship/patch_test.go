@@ -12,12 +12,12 @@ import (
 	"testing"
 )
 
-// repoGit runs real git in dir, like machinist push does in the workspace,
+// repoGit runs real git in dir, like jidoka push does in the workspace,
 // and rejects every push, so Push saves the patch.
 func repoGit(dir string) Git {
 	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 		if args[0] == "push" {
-			return " ! [remote rejected] HEAD -> machinist/t_1 (no workflows)\n", errors.New("exit status 1")
+			return " ! [remote rejected] HEAD -> jidoka/t_1 (no workflows)\n", errors.New("exit status 1")
 		}
 		var stderr bytes.Buffer
 		command := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
@@ -53,7 +53,7 @@ func savedPatch(t *testing.T, branch func(repo string)) (repo, patch, log string
 	write(t, filepath.Join(repo, "notes.txt"), "one\n")
 	run(t, repo, "add", ".")
 	run(t, repo, "commit", "--quiet", "-m", "Start")
-	run(t, repo, "checkout", "--quiet", "-b", "machinist/t_1")
+	run(t, repo, "checkout", "--quiet", "-b", "jidoka/t_1")
 	branch(repo)
 	path := filepath.Join(t.TempDir(), "change.patch")
 	var output bytes.Buffer
@@ -94,7 +94,7 @@ func TestThePatchKeepsAMergeCommitsResolution(t *testing.T) {
 		run(t, repo, "checkout", "--quiet", "main")
 		write(t, filepath.Join(repo, "notes.txt"), "main\n")
 		run(t, repo, "commit", "--quiet", "-am", "Change the notes on main")
-		run(t, repo, "checkout", "--quiet", "machinist/t_1")
+		run(t, repo, "checkout", "--quiet", "jidoka/t_1")
 		command := exec.Command("git", "-C", repo, "-c", "user.name=Job", "-c", "user.email=job@example.com", "merge", "--quiet", "main")
 		if output, err := command.CombinedOutput(); err == nil {
 			t.Fatalf("the merge did not conflict:\n%s", output)

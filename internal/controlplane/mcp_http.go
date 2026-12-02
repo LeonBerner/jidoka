@@ -17,10 +17,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
@@ -93,7 +93,7 @@ type mcpContent struct {
 var mcpTools = []mcpTool{
 	{
 		Name:        "list_jobs",
-		Description: "List Machinist jobs, newest first. Optionally filter by repository, state, source, or limit.",
+		Description: "List Jidoka jobs, newest first. Optionally filter by repository, state, source, or limit.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -109,7 +109,7 @@ var mcpTools = []mcpTool{
 	},
 	{
 		Name:        "list_automations",
-		Description: "List configured Machinist automations with their schedule, next due time, and latest job.",
+		Description: "List configured Jidoka automations with their schedule, next due time, and latest job.",
 		InputSchema: map[string]any{
 			"type":                 "object",
 			"properties":           map[string]any{},
@@ -120,7 +120,7 @@ var mcpTools = []mcpTool{
 	},
 	{
 		Name:        "run_job",
-		Description: "Start a Machinist job either by automation name, or as a custom job with a connected repository and prompt.",
+		Description: "Start a Jidoka job either by automation name, or as a custom job with a connected repository and prompt.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -256,7 +256,7 @@ func findMCPTool(name string) (mcpTool, bool) {
 }
 
 // handleMCP serves the MCP Streamable HTTP endpoint (JSON-RPC 2.0 over POST /mcp)
-// using Machinist's bearer tokens and token scopes.
+// using Jidoka's bearer tokens and token scopes.
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	token := bearerToken(r)
 	if token == "" {
@@ -377,7 +377,7 @@ func (s *Server) dispatchMCPRequest(r *http.Request, auth tickets.TokenAuth, req
 				"protocolVersion": version,
 				"capabilities":    map[string]any{"tools": map[string]any{}},
 				"serverInfo": map[string]any{
-					"name":    "machinist",
+					"name":    "jidoka",
 					"version": s.version,
 				},
 			},
@@ -503,7 +503,7 @@ func mcpMergeGateForTicket(ticket tickets.Ticket) *mcpMergeGate {
 
 // isWaitingForCI reports whether a pr_ready ticket is waiting on CI checks to
 // auto-merge rather than held for human review. A JSON-encoded ship.Watch with
-// an empty or absent hold means Machinist will merge once checks pass.
+// an empty or absent hold means Jidoka will merge once checks pass.
 func isWaitingForCI(ticket tickets.Ticket) bool {
 	if ticket.State != tickets.StatePRReady {
 		return false

@@ -14,11 +14,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const tickInterval = time.Second
@@ -27,7 +27,7 @@ const tickInterval = time.Second
 // lost, so a runner that keeps dying cannot retry a job forever.
 const maxAttempts = 3
 
-// ErrInvalidCompletion means a runner sent a state Machinist does not know.
+// ErrInvalidCompletion means a runner sent a state Jidoka does not know.
 var ErrInvalidCompletion = errors.New("invalid run completion")
 
 // ErrPermanentTrigger marks a trigger delivery error that cannot succeed on
@@ -90,7 +90,7 @@ type Options struct {
 	Factory    *factory.Factory
 	RunTimeout time.Duration
 	Handle     string
-	// AutoMerge reaches every step as MACHINIST_AUTO_MERGE, true or false.
+	// AutoMerge reaches every step as JIDOKA_AUTO_MERGE, true or false.
 	// A pull request merges only when it is true, whatever a step says.
 	AutoMerge bool
 	// StewardRetries is how many times PR Steward automatically requeues a job
@@ -371,7 +371,7 @@ func (e *Engine) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			if err := e.Tick(ctx); err != nil && ctx.Err() == nil {
-				fmt.Fprintf(e.Log, "machinist: engine: %v\n", err)
+				fmt.Fprintf(e.Log, "jidoka: engine: %v\n", err)
 			}
 		}
 	}
@@ -501,7 +501,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	if cfg.githubToken != nil {
 		token, err = cfg.githubToken(ctx, claim.Ticket.Repo)
 		if err != nil {
-			message := sentence(fmt.Sprintf("Machinist could not get a GitHub token from the GitHub App: %v", err))
+			message := sentence(fmt.Sprintf("Jidoka could not get a GitHub token from the GitHub App: %v", err))
 			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
 				return tickets.Transition{State: tickets.StateFailed, Message: message}
 			})
@@ -511,7 +511,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	if cfg.identity != nil {
 		gitName, gitEmail, err = cfg.identity(ctx)
 		if err != nil {
-			message := sentence(fmt.Sprintf("Machinist could not look up the GitHub App's bot account: %v", err))
+			message := sentence(fmt.Sprintf("Jidoka could not look up the GitHub App's bot account: %v", err))
 			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
 				return tickets.Transition{State: tickets.StateFailed, Message: message}
 			})
@@ -526,7 +526,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	if claim.Run.ResumeFromStep != "" {
 		checkpoint, err = e.Store.RunCheckpoint(ctx, claim.Run.CheckpointRunID)
 		if err != nil {
-			message := "Machinist could not load the saved checkpoint for this run."
+			message := "Jidoka could not load the saved checkpoint for this run."
 			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
 				return tickets.Transition{State: tickets.StateFailed, Message: message}
 			})
@@ -814,19 +814,19 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		return nil
 	}
 	if fac == nil {
-		fmt.Fprintf(e.Log, "machinist: ignoring triggers for job %s run %s: factory is not configured\n", parent.ID, run.ID)
+		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: factory is not configured\n", parent.ID, run.ID)
 		return nil
 	}
 	parentPreset, ok := fac.Preset(parent.Agent)
 	if !ok {
-		fmt.Fprintf(e.Log, "machinist: ignoring triggers for job %s run %s: parent preset %q not found\n", parent.ID, run.ID, parent.Agent)
+		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: parent preset %q not found\n", parent.ID, run.ID, parent.Agent)
 		return nil
 	}
 	minStepIdx := 0
 	if run.ResumeFromStep != "" {
 		minStepIdx = presetStepIndex(parentPreset.Steps, run.ResumeFromStep)
 		if minStepIdx < 0 {
-			fmt.Fprintf(e.Log, "machinist: ignoring triggers for job %s run %s: resume step %q not in preset %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: resume step %q not in preset %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
 			return nil
 		}
 	}
@@ -840,11 +840,11 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	if runStatus == tickets.RunWaiting {
 		gateIdx := presetStepIndex(parentPreset.Steps, gateStepName)
 		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(parentPreset.Steps) || parentPreset.Steps[gateIdx].Gate == nil {
-			fmt.Fprintf(e.Log, "machinist: ignoring triggers for job %s run %s: waiting gate step %q not declared in preset %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in preset %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
 			return nil
 		}
 		if gateIdx != maxStepIdx {
-			fmt.Fprintf(e.Log, "machinist: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in preset %q\n", parent.ID, run.ID, gateStepName, parentPreset.Steps[maxStepIdx].Name, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in preset %q\n", parent.ID, run.ID, gateStepName, parentPreset.Steps[maxStepIdx].Name, parent.Agent)
 			return nil
 		}
 	}
@@ -867,16 +867,16 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		seen[trig.Step] = struct{}{}
 		declared, ok := allowed[trig.Step]
 		if !ok {
-			fmt.Fprintf(e.Log, "machinist: ignoring unauthorized trigger step %q for job %s run %s (preset %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring unauthorized trigger step %q for job %s run %s (preset %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
 			continue
 		}
 		if trig.Preset != declared.Preset || !maps.Equal(trig.Vars, declared.Vars) {
-			fmt.Fprintf(e.Log, "machinist: ignoring mismatched trigger step %q for job %s run %s (got preset %q, want %q)\n", trig.Step, parent.ID, run.ID, trig.Preset, declared.Preset)
+			fmt.Fprintf(e.Log, "jidoka: ignoring mismatched trigger step %q for job %s run %s (got preset %q, want %q)\n", trig.Step, parent.ID, run.ID, trig.Preset, declared.Preset)
 			continue
 		}
 		targetPreset, ok := fac.Preset(declared.Preset)
 		if !ok {
-			fmt.Fprintf(e.Log, "machinist: ignoring trigger step %q for job %s run %s: target preset %q not found\n", trig.Step, parent.ID, run.ID, declared.Preset)
+			fmt.Fprintf(e.Log, "jidoka: ignoring trigger step %q for job %s run %s: target preset %q not found\n", trig.Step, parent.ID, run.ID, declared.Preset)
 			continue
 		}
 		if !promptLoaded {
@@ -922,7 +922,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	for idx, spec := range parentPreset.OnMerge {
 		targetPreset, ok := fac.Preset(spec.Preset)
 		if !ok {
-			fmt.Fprintf(e.Log, "machinist: ignoring on_merge[%d] for job %s: target preset %q not found\n", idx, parent.ID, spec.Preset)
+			fmt.Fprintf(e.Log, "jidoka: ignoring on_merge[%d] for job %s: target preset %q not found\n", idx, parent.ID, spec.Preset)
 			continue
 		}
 		childVars := buildChildVars(parent.Vars, targetPreset, spec.Vars)
@@ -962,7 +962,7 @@ func (e *Engine) deliverTriggersBestEffort(ctx context.Context, parentTicketID s
 	pending, err := e.Store.PendingTriggersForParent(ctx, parentTicketID)
 	if err != nil {
 		if ctx.Err() == nil {
-			fmt.Fprintf(e.Log, "machinist: load pending triggers for job %s: %v\n", parentTicketID, err)
+			fmt.Fprintf(e.Log, "jidoka: load pending triggers for job %s: %v\n", parentTicketID, err)
 		}
 		return
 	}
@@ -992,13 +992,13 @@ func (e *Engine) deliverPendingTriggers(ctx context.Context, pending []tickets.P
 		})
 		if err != nil {
 			if errors.Is(err, ErrPermanentTrigger) {
-				fmt.Fprintf(e.Log, "machinist: drop invalid trigger %s -> preset %s for job %s: %v\n", item.SourceKey, item.Preset, item.ParentTicketID, err)
+				fmt.Fprintf(e.Log, "jidoka: drop invalid trigger %s -> preset %s for job %s: %v\n", item.SourceKey, item.Preset, item.ParentTicketID, err)
 				if markErr := e.Store.MarkTriggerDelivered(ctx, item.SourceKey); markErr != nil {
 					failures = append(failures, fmt.Errorf("mark dropped trigger %s: %w", item.SourceKey, markErr))
 				}
 				continue
 			}
-			fmt.Fprintf(e.Log, "machinist: trigger %s -> preset %s for job %s: %v\n", item.SourceKey, item.Preset, item.ParentTicketID, err)
+			fmt.Fprintf(e.Log, "jidoka: trigger %s -> preset %s for job %s: %v\n", item.SourceKey, item.Preset, item.ParentTicketID, err)
 			failures = append(failures, fmt.Errorf("trigger %s: %w", item.SourceKey, err))
 			continue
 		}

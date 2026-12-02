@@ -1,0 +1,22 @@
+[Unit]
+Description=Jidoka runner
+After=network-online.target jidoka-control-plane.service
+Wants=network-online.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=jidoka
+Group=jidoka
+Environment=HOME=/home/jidoka
+WorkingDirectory=/home/jidoka
+EnvironmentFile=/etc/jidoka/runner.env
+ExecStart=/usr/local/bin/jidoka runner start
+Restart=always
+RestartSec=5s
+# If the runner crashes, stop the agents it started.
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

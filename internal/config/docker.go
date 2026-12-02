@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/owainlewis/machinist/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
 const (

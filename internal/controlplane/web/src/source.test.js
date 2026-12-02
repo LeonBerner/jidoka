@@ -58,7 +58,7 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  dom.window.localStorage.setItem("machinist-jobs-view", "list");
+  dom.window.localStorage.setItem("jidoka-jobs-view", "list");
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));

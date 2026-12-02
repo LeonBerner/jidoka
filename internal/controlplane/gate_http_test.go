@@ -13,12 +13,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/fakegh"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func gatedFactory() *factory.Factory {
@@ -151,9 +151,9 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
 
-	// Non-waiting job omits gate in /machinist/jobs/{id} and /machinist/jobs, and returns 409 on approve/deny.
+	// Non-waiting job omits gate in /jidoka/jobs/{id} and /jidoka/jobs, and returns 409 on approve/deny.
 	plain := f.run(t, "plain-job")
-	resp, body := f.call(t, http.MethodGet, "/machinist/jobs/"+plain.ID, f.token, nil)
+	resp, body := f.call(t, http.MethodGet, "/jidoka/jobs/"+plain.ID, f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get plain job = %d: %s", resp.StatusCode, body)
 	}
@@ -167,8 +167,8 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/tickets/" + plain.ID + "/approve",
 		"/api/v1/tickets/" + plain.ID + "/deny",
-		"/machinist/jobs/" + plain.ID + "/approve",
-		"/machinist/jobs/" + plain.ID + "/deny",
+		"/jidoka/jobs/" + plain.ID + "/approve",
+		"/jidoka/jobs/" + plain.ID + "/deny",
 	} {
 		resp, body := f.callRaw(t, http.MethodPost, path, f.token, "", nil)
 		if resp.StatusCode != http.StatusConflict {
@@ -178,8 +178,8 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/tickets/t_missing/approve",
 		"/api/v1/tickets/t_missing/deny",
-		"/machinist/jobs/t_missing/approve",
-		"/machinist/jobs/t_missing/deny",
+		"/jidoka/jobs/t_missing/approve",
+		"/jidoka/jobs/t_missing/deny",
 	} {
 		resp, body := f.callRaw(t, http.MethodPost, path, f.token, "", nil)
 		if resp.StatusCode != http.StatusNotFound {
@@ -190,8 +190,8 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 	// Pause job1 at gate and inspect GET responses.
 	waiting1 := pauseJobAtGate(t, f, "gate-job-1", "# Spec\nBuild feature X")
 
-	// GET /machinist/jobs/{id} exposes state=waiting and gate fields.
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs/"+waiting1.ID, f.token, nil)
+	// GET /jidoka/jobs/{id} exposes state=waiting and gate fields.
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+waiting1.ID, f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get waiting job = %d: %s", resp.StatusCode, body)
 	}
@@ -203,8 +203,8 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 		t.Fatalf("waiting job gate = %+v", gotJob.Gate)
 	}
 
-	// GET /machinist/jobs includes state=waiting + gate for waiting job, and omits gate for non-gated job.
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs", f.token, nil)
+	// GET /jidoka/jobs includes state=waiting + gate for waiting job, and omits gate for non-gated job.
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("list jobs = %d: %s", resp.StatusCode, body)
 	}
@@ -227,7 +227,7 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 		}
 	}
 	if !foundWaiting {
-		t.Fatalf("waiting job %s not found in GET /machinist/jobs", waiting1.ID)
+		t.Fatalf("waiting job %s not found in GET /jidoka/jobs", waiting1.ID)
 	}
 
 	// GET /api/v1/tickets/{id} includes gate object on ticket.
@@ -268,8 +268,8 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 		t.Fatalf("expected active wait fields cleared after approve: %+v", approvedTk.Gate)
 	}
 
-	// Decision metadata is visible in GET /api/v1/tickets/{id} and GET /machinist/jobs/{id}.
-	resp, body = f.call(t, http.MethodGet, "/machinist/jobs/"+waiting1.ID, f.token, nil)
+	// Decision metadata is visible in GET /api/v1/tickets/{id} and GET /jidoka/jobs/{id}.
+	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+waiting1.ID, f.token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get approved job = %d: %s", resp.StatusCode, body)
 	}
@@ -295,9 +295,9 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 		t.Fatalf("double approve = %d: %s, want 409", resp.StatusCode, body)
 	}
 
-	// Approve waiting2 via /machinist/jobs/{id}/approve with EMPTY body.
+	// Approve waiting2 via /jidoka/jobs/{id}/approve with EMPTY body.
 	waiting2 := pauseJobAtGate(t, f, "gate-job-2", "spec 2")
-	resp, body = f.callRaw(t, http.MethodPost, "/machinist/jobs/"+waiting2.ID+"/approve", f.token, "", nil)
+	resp, body = f.callRaw(t, http.MethodPost, "/jidoka/jobs/"+waiting2.ID+"/approve", f.token, "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("approve job empty body = %d: %s", resp.StatusCode, body)
 	}
@@ -317,9 +317,9 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 		t.Fatalf("denied ticket = %+v", deniedTk)
 	}
 
-	// Deny waiting4 via /machinist/jobs/{id}/deny with EMPTY body.
+	// Deny waiting4 via /jidoka/jobs/{id}/deny with EMPTY body.
 	waiting4 := pauseJobAtGate(t, f, "gate-job-4", "spec 4")
-	resp, body = f.callRaw(t, http.MethodPost, "/machinist/jobs/"+waiting4.ID+"/deny", f.token, "", nil)
+	resp, body = f.callRaw(t, http.MethodPost, "/jidoka/jobs/"+waiting4.ID+"/deny", f.token, "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("deny job empty body = %d: %s", resp.StatusCode, body)
 	}
@@ -389,7 +389,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 
 	makeWaiting := func(key string) string {
 		t.Helper()
-		rec := of.doReq(http.MethodPost, "/machinist/run", nil, runTok, map[string]any{
+		rec := of.doReq(http.MethodPost, "/jidoka/run", nil, runTok, map[string]any{
 			"key":    key,
 			"preset": "default",
 			"vars":   map[string]string{"repo": "owner/repo"},
@@ -425,8 +425,8 @@ func TestGateRBACAndTokens(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/tickets/" + id + "/approve",
 		"/api/v1/tickets/" + id + "/deny",
-		"/machinist/jobs/" + id + "/approve",
-		"/machinist/jobs/" + id + "/deny",
+		"/jidoka/jobs/" + id + "/approve",
+		"/jidoka/jobs/" + id + "/deny",
 	} {
 		if code := of.doReq(http.MethodPost, path, nil, "", nil).Code; code != http.StatusUnauthorized {
 			t.Fatalf("unauth %s = %d, want 401", path, code)
@@ -453,8 +453,8 @@ func TestGateRBACAndTokens(t *testing.T) {
 	}{
 		{"member approves via tickets", "/api/v1/tickets/%s/approve", memberCookie, "", "gate.approved", "dev"},
 		{"admin denies via tickets", "/api/v1/tickets/%s/deny", adminCookie, "", "gate.denied", "boss"},
-		{"run token approves via jobs", "/machinist/jobs/%s/approve", nil, runTok, "gate.approved", "ci-run"},
-		{"member denies via jobs", "/machinist/jobs/%s/deny", memberCookie, "", "gate.denied", "dev"},
+		{"run token approves via jobs", "/jidoka/jobs/%s/approve", nil, runTok, "gate.approved", "ci-run"},
+		{"member denies via jobs", "/jidoka/jobs/%s/deny", memberCookie, "", "gate.denied", "dev"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -473,7 +473,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 }
 
 func TestGateApproveAfterReloadChanges(t *testing.T) {
-	fakegh.Install(t, "machinist-bot")
+	fakegh.Install(t, "jidoka-bot")
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
 	presetsDir := filepath.Join(factoryDir, "presets")
@@ -501,7 +501,7 @@ steps:
     run: true
 `)
 	cfgPath := filepath.Join(dir, "config.yaml")
-	cfgYAML := "server:\n  listen: 127.0.0.1:0\n  factory: " + factoryDir + "\n  default_preset: default\ngithub:\n  handle: machinist-bot\n  repositories:\n    - owner/repo\n"
+	cfgYAML := "server:\n  listen: 127.0.0.1:0\n  factory: " + factoryDir + "\n  default_preset: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +529,7 @@ steps:
 
 	pauseFeature := func(key string) tickets.Ticket {
 		t.Helper()
-		resp, body := f.call(t, http.MethodPost, "/machinist/run", f.token, map[string]any{
+		resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
 			"key":    key,
 			"preset": "feature",
 			"vars":   map[string]string{"repo": "owner/repo"},
@@ -632,7 +632,7 @@ steps:
 	if _, err := srv.Reload(t.Context()); err != nil {
 		t.Fatalf("reload 3: %v", err)
 	}
-	resp, body = f.call(t, http.MethodPost, "/machinist/jobs/"+tDeletedPreset.ID+"/approve", f.token, nil)
+	resp, body = f.call(t, http.MethodPost, "/jidoka/jobs/"+tDeletedPreset.ID+"/approve", f.token, nil)
 	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "feature") {
 		t.Fatalf("approve after preset removed = %d: %s", resp.StatusCode, body)
 	}

@@ -98,7 +98,7 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
         const body = JSON.parse(options.body);
         const inv = { id: "inv_1", role: body.role, github_login: body.github_login, created_by: "usr_1", expires_at: "2026-12-03T00:00:00Z", created_at: "2026-11-26T12:00:00Z" };
         invites = [inv];
-        return reply(201, { invite: inv, invite_url: "https://machinist.example.com/#/invite#minv_onetime" });
+        return reply(201, { invite: inv, invite_url: "https://jidoka.example.com/#/invite#minv_onetime" });
       }
       return reply(404, { error: `unexpected ${url}` });
     },

@@ -1,23 +1,23 @@
 # Start jobs from Linear
 
-Machinist is a user in Linear. When an allowed person delegates an issue to the Machinist
-app, Machinist starts a job in the repository that the issue's project or team maps to. Linear records
+Jidoka is a user in Linear. When an allowed person delegates an issue to the Jidoka
+app, Jidoka starts a job in the repository that the issue's project or team maps to. Linear records
 the app as the issue's delegate and keeps the person as its assignee. Assigning the issue to
 the app directly works too. The job's prompt is
 the issue's title, description and link. Each issue starts one job, ever, and the
 conversation stays on that job: a reply on the issue runs the same job again on the same
 branch.
 
-Machinist asks Linear for new assignments every minute. Nothing calls Machinist from
+Jidoka asks Linear for new assignments every minute. Nothing calls Jidoka from
 outside, so the control plane needs no public address.
 
 ## Set it up
 
 This takes about ten minutes. You need to be a Linear workspace admin, and able to set
 environment variables on the control plane for the initial credentials (later edits to the
-`linear` section of `config.yaml` apply live with `machinist reload`).
+`linear` section of `config.yaml` apply live with `jidoka reload`).
 
-Machinist signs in to Linear as its own app, with the app's client ID and secret. It gets an
+Jidoka signs in to Linear as its own app, with the app's client ID and secret. It gets an
 access token with them when it starts, and gets a new one before that token expires, so
 nobody has to renew anything by hand. Linear's tokens last 30 days.
 
@@ -28,13 +28,13 @@ the form:
 
 | Field | Value |
 | --- | --- |
-| Application name | `Machinist`. People see this name when they assign it an issue |
+| Application name | `Jidoka`. People see this name when they assign it an issue |
 | Developer name | Your name or your team's |
-| Developer URL | Any page about your Machinist, such as your repository's URL |
-| Redirect URIs | Leave blank. Machinist does not use the OAuth redirect flow |
+| Developer URL | Any page about your Jidoka, such as your repository's URL |
+| Redirect URIs | Leave blank. Jidoka does not use the OAuth redirect flow |
 | Public | Off. Only your workspace uses the app |
-| Client credentials | On. This is how Machinist gets its own tokens |
-| Webhooks | Off. Machinist polls Linear, so nothing calls it from outside |
+| Client credentials | On. This is how Jidoka gets its own tokens |
+| Webhooks | Off. Jidoka polls Linear, so nothing calls it from outside |
 
 Save the app. Linear shows its **Client ID** and **Client secret**. Copy both now.
 
@@ -43,7 +43,7 @@ Save the app. Linear shows its **Client ID** and **Client secret**. Copy both no
 Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` where the control plane runs. They never
 go in `config.yaml`, which can live in git; startup fails if you put them there.
 
-- **On a VM**, add them to `/etc/machinist/control-plane.env`, next to `GH_TOKEN`. The
+- **On a VM**, add them to `/etc/jidoka/control-plane.env`, next to `GH_TOKEN`. The
   systemd unit reads that file. See [VM deployment](vm-deployment.md).
 
   ```sh
@@ -52,21 +52,21 @@ go in `config.yaml`, which can live in git; startup fails if you put them there.
   ```
 
 - **On your own machine**, put the same two lines in a `.env` file in the directory you run
-  `machinist start` from. Add `.env` to that directory's `.gitignore` before you write the
-  secret into it. Machinist does not read `.env` itself, so load it into the shell first:
+  `jidoka start` from. Add `.env` to that directory's `.gitignore` before you write the
+  secret into it. Jidoka does not read `.env` itself, so load it into the shell first:
 
   ```sh
   echo .env >> .gitignore
   set -a; . ./.env; set +a
-  machinist start
+  jidoka start
   ```
 
-Treat the secret like a password. Anyone with it can act as Machinist in your Linear
+Treat the secret like a password. Anyone with it can act as Jidoka in your Linear
 workspace.
 
 ### 3. Find the user IDs
 
-Machinist needs two kinds of Linear user ID: the app's own, and the IDs of the people
+Jidoka needs two kinds of Linear user ID: the app's own, and the IDs of the people
 allowed to send it work.
 
 **The app's ID.** Ask Linear for a token with the client credentials, then ask who that
@@ -100,7 +100,7 @@ curl -s https://api.linear.app/graphql \
   -d '{"query": "{ users { nodes { id name email } } }"}'
 ```
 
-Pick out the `id` of each person who may send Machinist work. These go in `allowed_users`.
+Pick out the `id` of each person who may send Jidoka work. These go in `allowed_users`.
 
 ### 4. Add the `linear` section
 
@@ -113,7 +113,7 @@ linear:
   allowed_users:
     - <your Linear user ID>
   projects:
-    Machinist: owner/machinist
+    Jidoka: owner/jidoka
     Airtime: owner/airtime
   teams:
     ENG: owner/name
@@ -121,7 +121,7 @@ linear:
 
 | Key | Meaning |
 | --- | --- |
-| `app_user_id` | The Machinist app's Linear user. Delegating or assigning an issue to it starts a job |
+| `app_user_id` | The Jidoka app's Linear user. Delegating or assigning an issue to it starts a job |
 | `allowed_users` | The Linear user IDs who may start jobs. A delegation or assignment by anyone else is ignored |
 | `pipeline` | The default pipeline Linear jobs use (legacy alias: `preset`). Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`). Can be overridden per issue with a `pipeline:<name>` label |
 | `projects` | Linear project, by name or ID, to repository. Names match in any case. Each repository must be in `github.repositories` or **Settings → Projects** |
@@ -139,11 +139,11 @@ pipeline does not exist, or if the pipeline declares required inputs with no `de
 1. If you just added or changed `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` in the
    environment, restart the control plane so it reads them. Once the credentials are loaded,
    future edits to the `linear` section in `config.yaml` (`projects`, `teams`, `allowed_users`,
-   `pipeline`, `poll_interval`, `max_jobs_per_hour`) apply live with `machinist reload` without a
+   `pipeline`, `poll_interval`, `max_jobs_per_hour`) apply live with `jidoka reload` without a
    restart. Open **Settings → Linear** in the web app. It should say **On** and list your teams.
 2. In Linear, make a small test issue in a connected team, such as "Add a sentence to the
-   README saying hello". Delegate or assign it to Machinist.
-3. Within a minute, the issue moves to **In Progress** and Machinist comments that it is
+   README saying hello". Delegate or assign it to Jidoka.
+3. Within a minute, the issue moves to **In Progress** and Jidoka comments that it is
    working on it. The job shows on the web app's Jobs page.
 
 If nothing happens, read the control plane's log. A wrong client ID or secret shows as
@@ -152,14 +152,14 @@ assigned by someone outside `allowed_users` is logged and ignored.
 
 ### Renewing the token
 
-Machinist keeps the token in memory, and gets a new one an hour before it expires and each
-time it restarts. If Linear turns a token down before then, with a 401, Machinist gets a
+Jidoka keeps the token in memory, and gets a new one an hour before it expires and each
+time it restarts. If Linear turns a token down before then, with a 401, Jidoka gets a
 new one once and sends the request again. Nothing is written to disk.
 
 ### Using a fixed token instead
 
 `LINEAR_API_TOKEN` still works. Set it to an access token, or to a personal API key that
-starts with `lin_api_`, in place of the client ID and secret. Machinist uses it as it is and
+starts with `lin_api_`, in place of the client ID and secret. Jidoka uses it as it is and
 cannot renew it, so when it expires polling stops until you set a new one. If both are set,
 the client ID and secret win.
 
@@ -167,7 +167,7 @@ the client ID and secret win.
 
 1. The issue's project, if `projects` names it by ID or by name.
 2. Otherwise the issue's team, if `teams` names it.
-3. Otherwise no job starts. Machinist logs why and comments on the issue that its project
+3. Otherwise no job starts. Jidoka logs why and comments on the issue that its project
    and team map to no repository. It comments once each time the issue is handed to it, not
    on every edit.
 
@@ -180,29 +180,29 @@ the prefix with whitespace trimmed), such as `pipeline:spec-and-build` or
 `pipeline:cross-model-review`.
 
 - The named pipeline is validated against the currently loaded factory pipelines (including changes
-  applied live with `machinist reload`).
+  applied live with `jidoka reload`).
 - If an issue has multiple `pipeline:` / `preset:` labels naming different pipelines, names a
   pipeline that does not exist, or names a pipeline declaring required
-  [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Machinist does not start a job
+  [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Jidoka does not start a job
   and does not fall back to the default pipeline. Instead, it comments on the issue explaining why
   (once per assignment, not on every poll or edit).
-- Once you update or remove the label so it resolves to a valid pipeline, Machinist picks the issue
+- Once you update or remove the label so it resolves to a valid pipeline, Jidoka picks the issue
   up on the next poll.
 
-## What Machinist does in Linear
+## What Jidoka does in Linear
 
-Machinist writes to Linear itself. The agent gets no Linear access.
+Jidoka writes to Linear itself. The agent gets no Linear access.
 
 - **Pickup.** The issue moves to **In Progress**, or the team's first started state if it
-  has none by that name, and Machinist comments that it is working on it.
-- **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates), Machinist
+  has none by that name, and Jidoka comments that it is working on it.
+- **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates), Jidoka
   posts one comment on the issue with the gate's static `message` and a link to the job in
-  Machinist (when `server.public_url` is set) so someone can approve or deny it there. Gate
+  Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
   `details` files are never posted to Linear.
-- **Pull request.** Machinist comments the pull request's link on the issue.
+- **Pull request.** Jidoka comments the pull request's link on the issue.
 - **Merge.** When the pull request merges, the issue moves to **Done**, or the team's first
   completed state.
-- **Closed.** When the pull request closes without merging, Machinist comments on the issue
+- **Closed.** When the pull request closes without merging, Jidoka comments on the issue
   and leaves its state alone.
 - **No pull request.** When the job ends with nothing to change, such as an issue that is
   missing what the agent needs, the issue moves back to **Todo** with the job's result as a
@@ -213,10 +213,10 @@ Machinist writes to Linear itself. The agent gets no Linear access.
 - **Replies.** A comment on the issue from someone in `allowed_users`, left after the job
   ended, runs the job again with the comment added to its log, on the same branch and pull
   request. A reply left while the job is running or waiting at a gate is deferred until the job
-  ends, so a comment never wipes out a pending gate. Comments by anyone else, and Machinist's
+  ends, so a comment never wipes out a pending gate. Comments by anyone else, and Jidoka's
   own, are ignored.
-- **Cancel.** If someone removes Machinist as the issue's delegate and it is not the
-  assignee either, or moves the issue out of every started state, Machinist cancels the job
+- **Cancel.** If someone removes Jidoka as the issue's delegate and it is not the
+  assignee either, or moves the issue out of every started state, Jidoka cancels the job
   (whether running or waiting at a gate) on the next poll. Moving it to another started state,
   such as **In Review**, does not.
 
@@ -226,10 +226,10 @@ Each of these happens once per job. If a write to Linear fails, the next poll tr
 
 - The first poll starts from now, so turning Linear on does not start jobs for issues that
   were already assigned.
-- Machinist stores how far it has read, so a restart neither misses nor repeats an
+- Jidoka stores how far it has read, so a restart neither misses nor repeats an
   assignment.
 - Who delegated or assigned the issue is read from the issue's history. One by anyone outside
-  `allowed_users`, or by someone Machinist cannot find, is ignored and logged.
+  `allowed_users`, or by someone Jidoka cannot find, is ignored and logged.
 - Past `max_jobs_per_hour`, an assignment waits and is picked up by a later poll.
 - When Linear fails or rate-limits a poll, the wait doubles each time, up to five minutes,
   and goes back to `poll_interval` once a poll succeeds.

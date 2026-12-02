@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reference deployment script for building a team config image and deploying
-# Machinist's control plane to Google Cloud Run.
+# Jidoka's control plane to Google Cloud Run.
 #
 # Required environment variables:
 #   PROJECT_ID       GCP project ID
@@ -8,8 +8,8 @@
 #   TAG              Immutable image tag (e.g. git SHA or release tag)
 #
 # Optional environment variables:
-#   SERVICE          Cloud Run service name (default: machinist)
-#   AR_REPO          Artifact Registry repository name (default: machinist)
+#   SERVICE          Cloud Run service name (default: jidoka)
+#   AR_REPO          Artifact Registry repository name (default: jidoka)
 #   CLOUDSQL_INSTANCE  Cloud SQL connection name (PROJECT:REGION:INSTANCE);
 #                    omit when connecting over TLS to Neon/RDS/Supabase
 #   BOOTSTRAP_ADMIN  One-time initial admin (e.g. github:octocat)
@@ -23,8 +23,8 @@ set -euo pipefail
 : "${REGION:?REGION is required}"
 : "${TAG:?TAG is required}"
 
-SERVICE="${SERVICE:-machinist}"
-AR_REPO="${AR_REPO:-machinist}"
+SERVICE="${SERVICE:-jidoka}"
+AR_REPO="${AR_REPO:-jidoka}"
 SECRET_VERSION="${SECRET_VERSION:-latest}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/control-plane:${TAG}"
 
@@ -33,10 +33,10 @@ docker build --platform linux/amd64 -t "${IMAGE}" .
 docker push "${IMAGE}"
 
 secrets=(
-  "DATABASE_URL=machinist-database-url:${SECRET_VERSION}"
-  "GITHUB_OAUTH_CLIENT_ID=machinist-github-oauth-client-id:${SECRET_VERSION}"
-  "GITHUB_OAUTH_CLIENT_SECRET=machinist-github-oauth-client-secret:${SECRET_VERSION}"
-  "/secrets/github-app.pem=machinist-github-app-key:${SECRET_VERSION}"
+  "DATABASE_URL=jidoka-database-url:${SECRET_VERSION}"
+  "GITHUB_OAUTH_CLIENT_ID=jidoka-github-oauth-client-id:${SECRET_VERSION}"
+  "GITHUB_OAUTH_CLIENT_SECRET=jidoka-github-oauth-client-secret:${SECRET_VERSION}"
+  "/secrets/github-app.pem=jidoka-github-app-key:${SECRET_VERSION}"
 )
 
 deploy_args=(
@@ -59,7 +59,7 @@ if [[ -n "${CLOUDSQL_INSTANCE:-}" ]]; then
 fi
 
 if [[ -n "${BOOTSTRAP_ADMIN:-}" ]]; then
-  deploy_args+=("--set-env-vars=MACHINIST_BOOTSTRAP_ADMIN=${BOOTSTRAP_ADMIN}")
+  deploy_args+=("--set-env-vars=JIDOKA_BOOTSTRAP_ADMIN=${BOOTSTRAP_ADMIN}")
 fi
 
 if [[ "${NO_DEFAULT_URI:-0}" == "1" ]]; then

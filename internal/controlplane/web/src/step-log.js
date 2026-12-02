@@ -51,7 +51,7 @@ export function steps(events = [], stages = [], runStatus = "") {
   });
 }
 
-// actionPrefix starts every line machinist agent-log writes for an action.
+// actionPrefix starts every line jidoka agent-log writes for an action.
 export const actionPrefix = "▸ ";
 
 // latestAction is the last action a step's output names, without the prefix.

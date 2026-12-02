@@ -19,14 +19,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/engine"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/githubapp"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/sources"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 //go:embed all:web/dist
@@ -163,17 +163,17 @@ func (s *Server) runGitHubIssues(ctx context.Context) {
 	s.runPoller(ctx, func() *sources.Poller { return s.state().githubIssues }, s.githubIssuesChanged)
 }
 
-func New(machinistConfig config.Config, store *tickets.Store, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
-	if machinistConfig.GitHub.Handle == "" {
+func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
+	if jidokaConfig.GitHub.Handle == "" {
 		return nil, errors.New("github.handle is required")
 	}
-	if err := validateAuthStartup(machinistConfig); err != nil {
+	if err := validateAuthStartup(jidokaConfig); err != nil {
 		return nil, err
 	}
-	if err := loaded.Validate(machinistConfig.Server.EffectiveDefaultPipeline(), machinistConfig.GitHub.Repositories); err != nil {
+	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.GitHub.Repositories); err != nil {
 		return nil, err
 	}
-	app, appKeyHash, err := loadAppWithHash(machinistConfig, loaded)
+	app, appKeyHash, err := loadAppWithHash(jidokaConfig, loaded)
 	if err != nil {
 		return nil, err
 	}
@@ -189,23 +189,23 @@ func New(machinistConfig config.Config, store *tickets.Store, loaded *factory.Fa
 		}
 	}
 	var notifier engine.Notifier
-	if machinistConfig.Notify.Webhook != "" {
-		notifier = engine.NewWebhookNotifier(machinistConfig.Notify.Webhook, machinistConfig.Server.PublicURL, log)
+	if jidokaConfig.Notify.Webhook != "" {
+		notifier = engine.NewWebhookNotifier(jidokaConfig.Notify.Webhook, jidokaConfig.Server.PublicURL, log)
 	}
 	intake := &sources.Intake{
 		Client:        client,
 		Store:         store,
-		DefaultPreset: machinistConfig.Server.EffectiveDefaultPipeline(),
-		Repositories:  machinistConfig.GitHub.Repositories,
+		DefaultPreset: jidokaConfig.Server.EffectiveDefaultPipeline(),
+		Repositories:  jidokaConfig.GitHub.Repositories,
 		Presets:       loaded.Preset,
 	}
 	ticketEngine := engine.New(engine.Options{
 		Store:          store,
 		Factory:        loaded,
-		RunTimeout:     machinistConfig.Server.RunDeadline(),
-		Handle:         machinistConfig.GitHub.Handle,
-		AutoMerge:      machinistConfig.GitHub.AutoMerges(),
-		StewardRetries: machinistConfig.GitHub.StewardRetryLimit(),
+		RunTimeout:     jidokaConfig.Server.RunDeadline(),
+		Handle:         jidokaConfig.GitHub.Handle,
+		AutoMerge:      jidokaConfig.GitHub.AutoMerges(),
+		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
 		FindPR:         findPR(client),
 		PullRequests: func(repository string, number int) ship.GitHub {
 			return pullRequest{client: client, repository: repository, number: number}
@@ -230,16 +230,16 @@ func New(machinistConfig config.Config, store *tickets.Store, loaded *factory.Fa
 			}
 			return tk, created, err
 		},
-		PublicURL:   machinistConfig.Server.PublicURL,
+		PublicURL:   jidokaConfig.Server.PublicURL,
 		GitHubToken: tokens,
 		Identity:    identity,
 		Log:         log,
 	})
-	linear, err := linearPoller(context.Background(), machinistConfig, loaded, intake, store, log)
+	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
-	ghIssues, err := githubIssuesPoller(machinistConfig, loaded, app, intake, store, log)
+	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func New(machinistConfig config.Config, store *tickets.Store, loaded *factory.Fa
 		githubIssues:        ghIssues,
 		githubIssuesChanged: make(chan struct{}, 1),
 		now:                 time.Now,
-		config:              machinistConfig,
+		config:              jidokaConfig,
 		store:               store,
 		engine:              ticketEngine,
 		client:              client,
@@ -274,18 +274,18 @@ func New(machinistConfig config.Config, store *tickets.Store, loaded *factory.Fa
 		server.app = app
 	}
 	if log != nil {
-		if config.IsPostgresURL(machinistConfig.Server.Database) {
-			fmt.Fprintf(log, "machinist: storage backend: postgres (%s)\n", config.RedactDatabaseURL(machinistConfig.Server.Database))
-		} else if machinistConfig.Server.Database != "" {
-			fmt.Fprintf(log, "machinist: storage backend: sqlite (%s)\n", machinistConfig.Server.Database)
+		if config.IsPostgresURL(jidokaConfig.Server.Database) {
+			fmt.Fprintf(log, "jidoka: storage backend: postgres (%s)\n", config.RedactDatabaseURL(jidokaConfig.Server.Database))
+		} else if jidokaConfig.Server.Database != "" {
+			fmt.Fprintf(log, "jidoka: storage backend: sqlite (%s)\n", jidokaConfig.Server.Database)
 		}
 	}
 	if warning := factory.WarningLine(loaded.Updates); warning != "" {
-		fmt.Fprintf(log, "machinist: warning: %s\n", warning)
+		fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
 	}
-	if store != nil && publicAuthActive(machinistConfig) {
+	if store != nil && publicAuthActive(jidokaConfig) {
 		if hasLegacy, err := store.HasActiveRoleAllToken(context.Background()); err == nil && hasLegacy {
-			fmt.Fprintf(log, "machinist: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")
+			fmt.Fprintf(log, "jidoka: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")
 		}
 	}
 	return server, nil
@@ -322,8 +322,8 @@ func validateAuthStartup(cfg config.Config) error {
 // connected repositories, so a mistake stops startup instead of dropping work.
 // A connected repository is one in github.repositories or one added in
 // Settings → Projects.
-func linearPoller(ctx context.Context, machinistConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
-	linear := machinistConfig.Linear
+func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+	linear := jidokaConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
 	}
@@ -332,7 +332,7 @@ func linearPoller(ctx context.Context, machinistConfig config.Config, loaded *fa
 	}
 	preset := linear.EffectivePipeline()
 	if preset == "" {
-		preset = machinistConfig.Server.EffectiveDefaultPipeline()
+		preset = jidokaConfig.Server.EffectiveDefaultPipeline()
 	}
 	loadedPreset, ok := loaded.Preset(preset)
 	if !ok {
@@ -369,7 +369,7 @@ func linearPoller(ctx context.Context, machinistConfig config.Config, loaded *fa
 		Store:          store,
 		Interval:       linear.Poll,
 		MaxJobsPerHour: linear.MaxJobsPerHour,
-		PublicURL:      machinistConfig.Server.PublicURL,
+		PublicURL:      jidokaConfig.Server.PublicURL,
 		Log:            log,
 	}, nil
 }
@@ -377,8 +377,8 @@ func linearPoller(ctx context.Context, machinistConfig config.Config, loaded *fa
 // githubIssuesPoller validates the github_issues section against the factory
 // and github.repositories, and builds a sources.Poller backed by either the
 // GitHub App installation token or GH_TOKEN.
-func githubIssuesPoller(machinistConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
-	ghIssues := machinistConfig.GitHubIssues
+func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
 	}
@@ -394,7 +394,7 @@ func githubIssuesPoller(machinistConfig config.Config, loaded *factory.Factory, 
 	}
 	preset := ghIssues.EffectivePipeline()
 	if preset == "" {
-		preset = machinistConfig.Server.EffectiveDefaultPipeline()
+		preset = jidokaConfig.Server.EffectiveDefaultPipeline()
 	}
 	loadedPreset, ok := loaded.Preset(preset)
 	if !ok {
@@ -405,20 +405,20 @@ func githubIssuesPoller(machinistConfig config.Config, loaded *factory.Factory, 
 	}
 	repos := ghIssues.Repositories
 	if len(repos) == 0 {
-		repos = machinistConfig.GitHub.Repositories
+		repos = jidokaConfig.GitHub.Repositories
 	}
 	if len(repos) == 0 {
 		return nil, errors.New("github_issues: set at least one repository in github.repositories")
 	}
 	watched := make([]string, 0, len(repos))
 	for _, repo := range repos {
-		idx := slices.IndexFunc(machinistConfig.GitHub.Repositories, func(listed string) bool {
+		idx := slices.IndexFunc(jidokaConfig.GitHub.Repositories, func(listed string) bool {
 			return strings.EqualFold(listed, repo)
 		})
 		if idx < 0 {
 			return nil, fmt.Errorf("github_issues.repositories: %s must also be listed in github.repositories", repo)
 		}
-		canonical := machinistConfig.GitHub.Repositories[idx]
+		canonical := jidokaConfig.GitHub.Repositories[idx]
 		if !slices.ContainsFunc(watched, func(seen string) bool { return strings.EqualFold(seen, canonical) }) {
 			watched = append(watched, canonical)
 		}
@@ -445,7 +445,7 @@ func githubIssuesPoller(machinistConfig config.Config, loaded *factory.Factory, 
 		Store:          store,
 		Interval:       ghIssues.PollInterval(),
 		MaxJobsPerHour: ghIssues.EffectiveMaxJobsPerHour(),
-		PublicURL:      machinistConfig.Server.PublicURL,
+		PublicURL:      jidokaConfig.Server.PublicURL,
 		Log:            log,
 	}, nil
 }
@@ -455,13 +455,13 @@ func githubIssuesPoller(machinistConfig config.Config, loaded *factory.Factory, 
 // allowed longer than that; the run as a whole may be. A Kubernetes run keeps
 // the token it started with, and its connector refuses a run longer than one
 // token.
-func loadApp(machinistConfig config.Config, loaded *factory.Factory) (*githubapp.App, error) {
-	settings := machinistConfig.GitHub.App
+func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, error) {
+	settings := jidokaConfig.GitHub.App
 	if settings == nil {
 		return nil, nil
 	}
 	for _, name := range slices.Sorted(maps.Keys(loaded.Presets)) {
-		if err := stepsFitInAToken(name, loaded.Presets[name], machinistConfig.Server.RunDeadline()); err != nil {
+		if err := stepsFitInAToken(name, loaded.Presets[name], jidokaConfig.Server.RunDeadline()); err != nil {
 			return nil, err
 		}
 	}
@@ -622,14 +622,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ledger", s.requireScope(tickets.ScopeRead, s.ledger))
 	mux.HandleFunc("GET /api/v1/usage", s.requireScope(tickets.ScopeRead, s.usage))
 	mux.HandleFunc("GET /api/v1/stats", s.requireScope(tickets.ScopeRead, s.stats))
-	mux.HandleFunc("POST /machinist/run", s.requireScope(tickets.ScopeRun, s.runJob))
-	mux.HandleFunc("GET /machinist/jobs", s.requireScope(tickets.ScopeRead, s.listJobs))
-	mux.HandleFunc("GET /machinist/jobs/{id}", s.requireScope(tickets.ScopeRead, s.getJob))
-	mux.HandleFunc("DELETE /machinist/jobs/{id}", s.requireToken(s.deleteJob))
-	mux.HandleFunc("POST /machinist/jobs/{id}/cancel", s.requireScope(tickets.ScopeRun, s.cancelJob))
-	mux.HandleFunc("POST /machinist/jobs/{id}/rerun", s.requireScope(tickets.ScopeRun, s.rerunJob))
-	mux.HandleFunc("POST /machinist/jobs/{id}/approve", s.requireScope(tickets.ScopeRun, s.approveJob))
-	mux.HandleFunc("POST /machinist/jobs/{id}/deny", s.requireScope(tickets.ScopeRun, s.denyJob))
+	mux.HandleFunc("POST /jidoka/run", s.requireScope(tickets.ScopeRun, s.runJob))
+	mux.HandleFunc("GET /jidoka/jobs", s.requireScope(tickets.ScopeRead, s.listJobs))
+	mux.HandleFunc("GET /jidoka/jobs/{id}", s.requireScope(tickets.ScopeRead, s.getJob))
+	mux.HandleFunc("DELETE /jidoka/jobs/{id}", s.requireToken(s.deleteJob))
+	mux.HandleFunc("POST /jidoka/jobs/{id}/cancel", s.requireScope(tickets.ScopeRun, s.cancelJob))
+	mux.HandleFunc("POST /jidoka/jobs/{id}/rerun", s.requireScope(tickets.ScopeRun, s.rerunJob))
+	mux.HandleFunc("POST /jidoka/jobs/{id}/approve", s.requireScope(tickets.ScopeRun, s.approveJob))
+	mux.HandleFunc("POST /jidoka/jobs/{id}/deny", s.requireScope(tickets.ScopeRun, s.denyJob))
 	mux.HandleFunc("POST /api/v1/runners/poll", s.requireRunner(s.poll))
 	mux.HandleFunc("GET /api/v1/runners", s.requireScope(tickets.ScopeRead, s.listRunners))
 	mux.HandleFunc("DELETE /api/v1/runners/{name}", s.requireToken(s.removeRunner))
@@ -765,7 +765,7 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 		}
 		webhookCtx, cancelWebhook := context.WithTimeout(context.Background(), webhookBudget)
 		if waitErr := s.engine.WaitNotifications(webhookCtx); waitErr != nil && s.log != nil {
-			fmt.Fprintf(s.log, "machinist: timed out waiting for in-flight webhook notifications: %v\n", waitErr)
+			fmt.Fprintf(s.log, "jidoka: timed out waiting for in-flight webhook notifications: %v\n", waitErr)
 		}
 		cancelWebhook()
 	}
@@ -803,12 +803,12 @@ func (s *Server) pruneRunBlobsOnce(ctx context.Context) {
 	})
 	if err != nil {
 		if ctx.Err() == nil && s.log != nil {
-			fmt.Fprintf(s.log, "machinist: retention prune failed: %v\n", err)
+			fmt.Fprintf(s.log, "jidoka: retention prune failed: %v\n", err)
 		}
 		return
 	}
 	if res.Total() > 0 && s.log != nil {
-		fmt.Fprintf(s.log, "machinist: pruned expired run blobs (events=%d patches=%d progress=%d checkpoints=%d)\n",
+		fmt.Fprintf(s.log, "jidoka: pruned expired run blobs (events=%d patches=%d progress=%d checkpoints=%d)\n",
 			res.ActivityEvents, res.Patches, res.Progress, res.Checkpoints)
 	}
 }

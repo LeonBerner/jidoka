@@ -168,7 +168,7 @@ export function NewJobPage({ role = "admin", onSignedOut }) {
     if (model.trim()) fields.model = model.trim();
     lastKey.current = keyFor(lastKey.current, fields);
     try {
-      const job = await api("/machinist/run", {
+      const job = await api("/jidoka/run", {
         method: "POST",
         body: runRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, harness, model }),
       });

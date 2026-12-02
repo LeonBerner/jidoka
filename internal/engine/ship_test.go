@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/ship"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // fakePull is one pull request on GitHub, as the control plane watches it.
@@ -51,7 +51,7 @@ func (f *fakePull) UpdateBranch(context.Context) error {
 }
 
 // handedOver runs a ticket whose run hands its pull request, #42, to the
-// control plane, as machinist merge does.
+// control plane, as jidoka merge does.
 func handedOver(t *testing.T, autoMerge bool, request *protocol.Ship) (*Engine, *fakePull, tickets.Ticket) {
 	t.Helper()
 	e := newEngine(t)
@@ -332,7 +332,7 @@ func TestATransientMergeFailureKeepsShippingAndRetries(t *testing.T) {
 
 // If a transient merge error happens on the first look after a branch update,
 // the adopted head commit is persisted so a subsequent unreviewed push is
-// rejected instead of mistaken for Machinist's own branch update.
+// rejected instead of mistaken for Jidoka's own branch update.
 func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 	e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	pull.pr.MergeStateStatus = "BEHIND"
@@ -473,7 +473,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	if len(notifier.notified) != 0 {
 		t.Fatalf("steward requeue should not notify a person: %+v", notifier.notified)
 	}
-	if !strings.Contains(log.String(), "machinist: job "+ticket.ID+": pull request #42: steward attempt 1/2:") {
+	if !strings.Contains(log.String(), "jidoka: job "+ticket.ID+": pull request #42: steward attempt 1/2:") {
 		t.Fatalf("log = %q", log.String())
 	}
 
@@ -701,7 +701,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 			Store:          store,
 			Factory:        &factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}},
 			RunTimeout:     time.Hour,
-			Handle:         "machinist-bot",
+			Handle:         "jidoka-bot",
 			AutoMerge:      true,
 			StewardRetries: 2,
 			FindPR:         func(context.Context, string, string) (*PR, error) { return &PR{Number: 42}, nil },

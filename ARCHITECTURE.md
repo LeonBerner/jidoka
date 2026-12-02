@@ -1,10 +1,10 @@
 # Architecture
 
-Machinist has one Go control plane with an embedded React UI, and any number of runners.
+Jidoka has one Go control plane with an embedded React UI, and any number of runners.
 
 ## Words we use
 
-- **Job:** one piece of work with one pipeline and one branch (`machinist/<job id>`). The Go code
+- **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go code
   and database still call a job a `ticket` (for example in `internal/tickets` and `tickets.db`).
 - **Run:** one attempt to execute a job on a runner, from the first step to the last. A job can
   have more than one run when it is retried, rerun, or replied to.
@@ -33,9 +33,9 @@ The UI has five top-level sections:
   RBAC: `admin`, `member`, `viewer`, with optional GitHub OAuth), pipelines and agents, and
   account. A new install opens on Settings overview until every required check passes.
 
-A project is a repository Machinist works on: listed in `github.repositories` or added in
+A project is a repository Jidoka works on: listed in `github.repositories` or added in
 Settings (stored in the `projects` table, active with no restart). Edits to `config.yaml` or
-`factory/` apply live via `machinist reload` (`POST /api/v1/reload`).
+`factory/` apply live via `jidoka reload` (`POST /api/v1/reload`).
 
 A job page shows each step's state (including `waiting` on a gate and `Held` on `merge` when
 waiting for a person), a **Gate** panel with the gate's message, safe `<pre>` details, and
@@ -43,7 +43,7 @@ waiting for a person), a **Gate** panel with the gate's message, safe `<pre>` de
 any merge-gate verdict, and live output for every run. **Run again** adds an entry to the job and
 queues a new run on the same branch (and failed runs with a saved checkpoint can resume from a
 specific step). The **New job** form renders fields for any declared pipeline inputs and sends
-`POST /machinist/run`. Jobs start from the web app, [run API](docs/run-api.md),
+`POST /jidoka/run`. Jobs start from the web app, [run API](docs/run-api.md),
 [MCP](docs/mcp.md) (`POST /mcp`), automations, linked triggers (`trigger:` / `on_merge:`), or
 [Linear](docs/linear.md).
 
@@ -67,14 +67,14 @@ flowchart LR
 
 ## Jobs and runs
 
-A job has one pipeline, resolved pipeline `vars` (exposed as `MACHINIST_INPUT_<NAME>`), and one fixed
-branch, `machinist/<job id>`. A fresh run starts at the first step in an empty workspace. Steps
+A job has one pipeline, resolved pipeline `vars` (exposed as `JIDOKA_INPUT_<NAME>`), and one fixed
+branch, `jidoka/<job id>`. A fresh run starts at the first step in an empty workspace. Steps
 run headless without mid-step Q&A; when an agent guesses, it writes each guess to `assumptions.md`,
 and the publish step puts them in the pull request.
 
-Between runs, Machinist keeps what a step pushed to Git, the job log, and (when a run fails
+Between runs, Jidoka keeps what a step pushed to Git, the job log, and (when a run fails
 after `checkout` or pauses at a `gate:` step) a **workspace checkpoint** in `run_checkpoints`
-(`BaseSHA`, commits beyond `BaseSHA`, uncommitted worktree diff, and `$MACHINIST_DIR` control
+(`BaseSHA`, commits beyond `BaseSHA`, uncommitted worktree diff, and `$JIDOKA_DIR` control
 files).
 
 **Human approval gates (`gate:` steps):** When a runner reaches a `gate:` step, it reads any
@@ -94,10 +94,10 @@ to `cancelled`.
 runner without calling back to the control plane (preserving sandbox isolation on Docker and
 Kubernetes runners). The runner attaches triggered pipelines to its run completion report (whether
 the run finishes or pauses at a gate), and the control plane creates each child job idempotently
-via `sources.Intake` (`source: trigger`, `parent_ticket_id`, and `MACHINIST_PARENT_JOB_ID`).
+via `sources.Intake` (`source: trigger`, `parent_ticket_id`, and `JIDOKA_PARENT_JOB_ID`).
 Top-level `on_merge:` rules fire once idempotently in the control plane whenever a non-cancelled
 parent job's pull request merges (via auto-merge, human merge, or already-merged at run
-completion), passing the landed merge commit SHA as `MACHINIST_MERGE_SHA`. Load-time validation
+completion), passing the landed merge commit SHA as `JIDOKA_MERGE_SHA`. Load-time validation
 checks target pipelines, required inputs, and cycles across the combined `trigger` + `on_merge`
 graph after `extends` expansion.
 
@@ -107,8 +107,8 @@ its summary. After a completed run, the control plane checks the branch for a pu
 open pull request puts the job in `pr_ready`, and a merged one puts it in `done` (and fires any
 `on_merge` triggers).
 
-`github.auto_merge` reaches every step as `MACHINIST_AUTO_MERGE`. The default pipeline ends with
-`merge-gate` and `machinist merge --without-review --require-gate` (`internal/ship`). That step posts the merge
+`github.auto_merge` reaches every step as `JIDOKA_AUTO_MERGE`. The default pipeline ends with
+`merge-gate` and `jidoka merge --without-review --require-gate` (`internal/ship`). That step posts the merge
 gate's verdict on the pull request, saves its `decision`, `risk`, and `reason` on the job,
 hands the pull request to the control plane, and ends right away so the runner does not wait on
 CI.
@@ -136,17 +136,17 @@ needs a person, or fails. See [Factory files](docs/factory.md#pipelines).
 
 A run whose runner is lost is retried up to three times in all. Each run has a deadline from
 the pipeline's `timeout` or `server.run_timeout`. A step that prints nothing for its
-`idle_timeout` (15 minutes by default) is stopped so a hung agent frees its slot. Machinist
+`idle_timeout` (15 minutes by default) is stopped so a hung agent frees its slot. Jidoka
 records tokens and cost reported by agents, but does not enforce a spend cap. Use your model
 provider's spend limits.
 
 The full state table is in the
-[earlier design](docs/designs/machinist-redesign.md#ticket-states), and every row has a test.
+[earlier design](docs/designs/jidoka-redesign.md#ticket-states), and every row has a test.
 
 ## Intake
 
 Work comes from the web app (**New job** and **Automations**), the [run API](docs/run-api.md)
-(`POST /machinist/run`), [MCP](docs/mcp.md) (`POST /mcp`, using bearer tokens with `read` or
+(`POST /jidoka/run`), [MCP](docs/mcp.md) (`POST /mcp`, using bearer tokens with `read` or
 `run` scope), automation schedules, linked child triggers (`trigger:` steps and `on_merge:`),
 and [Linear](docs/linear.md). Each job records its source (`web`, `api`, `mcp`, `schedule`,
 `trigger`, or `linear`) and a link to the original issue or parent job when there is one; see
@@ -158,14 +158,14 @@ comment, an approval-gate comment with the static gate message and job link, the
 link, Done on merge, a comment on close, the result when there is no pull request, or the
 failure). A reply on the issue from an allowed user after a job ends runs that job again with
 the reply in its log; replies left while a job is `working` or `waiting` at a gate are deferred
-until it ends. Removing Machinist or moving the issue out of started states cancels a `working`
+until it ends. Removing Jidoka or moving the issue out of started states cancels a `working`
 or `waiting` job. Sent updates live in `tracker_reports`, and the read position is stored as a
 cursor.
 
-Each request has a unique source key, so sending it twice has no effect. Machinist does not
+Each request has a unique source key, so sending it twice has no effect. Jidoka does not
 read GitHub comments. Every minute `engine.CheckPRs` checks GitHub for the pull request on each
 `pr_ready` job's branch. A merge or close moves the job to `done` with `pr_state` and
-`pr_state_at` set, fires any `on_merge` triggers on merge (passing `MACHINIST_MERGE_SHA`), and
+`pr_state_at` set, fires any `on_merge` triggers on merge (passing `JIDOKA_MERGE_SHA`), and
 the tracker reports it on the next poll.
 
 Dashboard time-to-merge stats come only from stored timestamps (`pr_opened_at`,
@@ -173,7 +173,7 @@ Dashboard time-to-merge stats come only from stored timestamps (`pr_opened_at`,
 reply or **Run again** adds a row to `human_touches`. Running a merged job again clears these
 times so its next pull request is measured fresh.
 
-Only the control plane posts Machinist's own messages, from stored rows. A crash between
+Only the control plane posts Jidoka's own messages, from stored rows. A crash between
 posting and recording can post a message twice.
 
 ## Runners
@@ -194,7 +194,7 @@ harness the pipeline's agents need (`Factory.Needs`, `engine.HasAll`). Agents wi
 choice to its image and takes any run. Settings flags pipelines that no online runner can run.
 
 Step output streams to the control plane about once a second across local, Docker, and
-Kubernetes runners. Inside a step, `machinist agent` turns the harness stream into readable
+Kubernetes runners. Inside a step, `jidoka agent` turns the harness stream into readable
 lines and writes tokens and cost to `usage.json`. The control plane tracks each running run's
 current step, start time, and latest action line so the Jobs board can show live progress.
 
@@ -216,13 +216,13 @@ permissions are what limit a step.
 
 ## Configuration
 
-Machinist runs from one directory, normally a git repository. `config.yaml`, `runner.yaml`, and
-`factory/` (pipelines, agents, prompts, scripts, automations; legacy `factory/presets/` is also supported) are committed there. `.machinist/`
+Jidoka runs from one directory, normally a git repository. `config.yaml`, `runner.yaml`, and
+`factory/` (pipelines, agents, prompts, scripts, automations; legacy `factory/presets/` is also supported) are committed there. `.jidoka/`
 holds the SQLite database, tokens, and workspaces, and git ignores it. Commands read the config
 in the current directory unless `--config` names one, and relative paths resolve from the
 config file's directory. Secrets come from the environment or secret files, never from
 `config.yaml`. Every run carries `agents/`, `prompts/`, and `scripts/` to the runner. A step
-with `agent: <name>` runs `machinist agent <name>`, which builds the command for `claude`,
+with `agent: <name>` runs `jidoka agent <name>`, which builds the command for `claude`,
 `codex`, `pi`, or `agy` and formats its stream.
 
 ## Packages

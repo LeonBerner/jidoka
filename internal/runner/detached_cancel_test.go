@@ -15,18 +15,18 @@ import (
 )
 
 func TestDetachedTreeHelper(t *testing.T) {
-	role := os.Getenv("MACHINIST_TREE_HELPER")
+	role := os.Getenv("JIDOKA_TREE_HELPER")
 	if role == "" {
 		return
 	}
 	if role == "parent" || role == "orphan-parent" {
 		c := exec.Command(os.Args[0], "-test.run=^TestDetachedTreeHelper$")
-		c.Env = append(os.Environ(), "MACHINIST_TREE_HELPER=child")
+		c.Env = append(os.Environ(), "JIDOKA_TREE_HELPER=child")
 		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := c.Start(); err != nil {
 			os.Exit(2)
 		}
-		_ = os.WriteFile(os.Getenv("MACHINIST_TREE_PID"), []byte(strconv.Itoa(c.Process.Pid)), 0600)
+		_ = os.WriteFile(os.Getenv("JIDOKA_TREE_PID"), []byte(strconv.Itoa(c.Process.Pid)), 0600)
 		if role == "orphan-parent" {
 			os.Exit(0)
 		}
@@ -38,15 +38,15 @@ func TestDetachedTreeHelper(t *testing.T) {
 }
 func TestCancelStopsDetachedDescendantButNotSentinel(t *testing.T) {
 	sentinel := exec.Command(os.Args[0], "-test.run=^TestDetachedTreeHelper$")
-	sentinel.Env = append(os.Environ(), "MACHINIST_TREE_HELPER=sentinel")
+	sentinel.Env = append(os.Environ(), "JIDOKA_TREE_HELPER=sentinel")
 	if err := sentinel.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = sentinel.Process.Kill(); _ = sentinel.Wait() }()
 	dir := t.TempDir()
 	pidPath := filepath.Join(dir, "child.pid")
-	t.Setenv("MACHINIST_TREE_HELPER", "parent")
-	t.Setenv("MACHINIST_TREE_PID", pidPath)
+	t.Setenv("JIDOKA_TREE_HELPER", "parent")
+	t.Setenv("JIDOKA_TREE_PID", pidPath)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan Result, 1)
@@ -121,8 +121,8 @@ func TestCancelledBeforeLaunchIsAlreadyStopped(t *testing.T) {
 func TestNaturalExitStopsReparentedTool(t *testing.T) {
 	dir := t.TempDir()
 	pidPath := filepath.Join(dir, "orphan.pid")
-	t.Setenv("MACHINIST_TREE_HELPER", "orphan-parent")
-	t.Setenv("MACHINIST_TREE_PID", pidPath)
+	t.Setenv("JIDOKA_TREE_HELPER", "orphan-parent")
+	t.Setenv("JIDOKA_TREE_PID", pidPath)
 	result, err := Execute(t.Context(), Options{Directory: ".", Prompt: testPrompt, Environment: os.Environ(), DataDirectory: dir, Command: Command{Name: "orphan", Args: []string{os.Args[0], "-test.run=^TestDetachedTreeHelper$"}, Timeout: time.Minute}, Stdout: io.Discard, Stderr: io.Discard})
 	b, _ := os.ReadFile(pidPath)
 	pid, _ := strconv.Atoi(string(b))

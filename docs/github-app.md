@@ -10,7 +10,7 @@ rest of that run.
 
 ## What a run's token can do
 
-Machinist asks GitHub for exactly these permissions on every token
+Jidoka asks GitHub for exactly these permissions on every token
 (`internal/githubapp/app.go`). The app must have all of them, or GitHub refuses the token
 and the job fails.
 
@@ -43,18 +43,18 @@ Open this link. It fills in the form with no webhook, the permissions above and 
 installation:
 
 ```text
-https://github.com/settings/apps/new?name=machinist-yourname&url=https://github.com/owainlewis/machinist&webhook_active=false&public=false&contents=write&pull_requests=write&issues=write&checks=read&statuses=read&actions=read
+https://github.com/settings/apps/new?name=jidoka-yourname&url=https://github.com/LeonBerner/jidoka&webhook_active=false&public=false&contents=write&pull_requests=write&issues=write&checks=read&statuses=read&actions=read
 ```
 
-Change `machinist-yourname` to a name of your own. App names are unique across GitHub, and
-pull requests and comments show it as `machinist-yourname[bot]`. For an organization, start
+Change `jidoka-yourname` to a name of your own. App names are unique across GitHub, and
+pull requests and comments show it as `jidoka-yourname[bot]`. For an organization, start
 from **Settings > Developer settings > GitHub Apps > New GitHub App** in the organization
 and fill in the same values by hand.
 
 Before you create it, check the form, because GitHub does not always apply every value
 from the link:
 
-- **Webhook**: **Active** is cleared. Machinist does not use app webhooks, so nothing has
+- **Webhook**: **Active** is cleared. Jidoka does not use app webhooks, so nothing has
   to reach your host from the internet.
 - **Repository permissions**: exactly the six in the table above. Every other permission,
   and every organization and account permission, is **No access**.
@@ -65,41 +65,41 @@ Select **Create GitHub App**. Note the **App ID** at the top of the next page.
 ### 2. Make a private key
 
 On the app's page, under **Private keys**, select **Generate a private key**. Your browser
-downloads a `.pem` file. Put it next to `config.yaml`, inside `.machinist/`, which git
+downloads a `.pem` file. Put it next to `config.yaml`, inside `.jidoka/`, which git
 ignores, and make it readable only by the user that runs the control plane:
 
 ```sh
-mv ~/Downloads/machinist-yourname.*.private-key.pem .machinist/github-app.pem
-chmod 600 .machinist/github-app.pem
+mv ~/Downloads/jidoka-yourname.*.private-key.pem .jidoka/github-app.pem
+chmod 600 .jidoka/github-app.pem
 ```
 
-For a [VM](vm-deployment.md), copy it over, hand it to the `machinist` user, then delete
+For a [VM](vm-deployment.md), copy it over, hand it to the `jidoka` user, then delete
 the downloaded copy:
 
 ```sh
-scp ~/Downloads/machinist-yourname.*.private-key.pem VM_HOST:/home/machinist/.machinist/github-app.pem
-ssh VM_HOST 'chown machinist:machinist /home/machinist/.machinist/github-app.pem && chmod 600 /home/machinist/.machinist/github-app.pem'
-rm ~/Downloads/machinist-yourname.*.private-key.pem
+scp ~/Downloads/jidoka-yourname.*.private-key.pem VM_HOST:/home/jidoka/.jidoka/github-app.pem
+ssh VM_HOST 'chown jidoka:jidoka /home/jidoka/.jidoka/github-app.pem && chmod 600 /home/jidoka/.jidoka/github-app.pem'
+rm ~/Downloads/jidoka-yourname.*.private-key.pem
 ```
 
 ### 3. Install it on your repositories
 
 Select **Install App** in the app's sidebar, then **Install** next to your account. Choose
-**Only select repositories**, pick the repositories Machinist works on, and select
+**Only select repositories**, pick the repositories Jidoka works on, and select
 **Install**. Do not choose **All repositories**: anyone with the key can make tokens for
 every repository the app is installed on.
 
-### 4. Tell Machinist
+### 4. Tell Jidoka
 
 Add the app to `config.yaml`:
 
 ```yaml
 github:
-  handle: machinist-bot
+  handle: jidoka-bot
   repositories: [owner/name]
   app:
     id: 123456
-    private_key_file: .machinist/github-app.pem
+    private_key_file: .jidoka/github-app.pem
 ```
 
 Every repository in `repositories` must be one the app is installed on.
@@ -108,15 +108,15 @@ Restart the control plane. It reads the key at startup and stops with an error i
 cannot use it. On a VM:
 
 ```sh
-systemctl restart machinist-control-plane machinist-runner
+systemctl restart jidoka-control-plane jidoka-runner
 ```
 
-Runs commit as the app's bot account, such as `machinist-yourname[bot]`, so GitHub shows
-the app as the author of every commit, pull request, comment and merge. Machinist looks the
+Runs commit as the app's bot account, such as `jidoka-yourname[bot]`, so GitHub shows
+the app as the author of every commit, pull request, comment and merge. Jidoka looks the
 account up from the app the first time a run starts.
 
 Runners no longer need `GH_TOKEN`. A runner that still has one uses it only for a run that
-arrives without a token, and for `machinist runner check`, which runs without the control
+arrives without a token, and for `jidoka runner check`, which runs without the control
 plane.
 
 ### 5. Check it works
@@ -139,7 +139,7 @@ any step runs, its page says why:
 
 Changing a permission on the app does not change existing installations. GitHub asks the
 account that installed the app to accept the change first. Until then, tokens keep the old
-permissions, and Machinist's request fails with the `422` above.
+permissions, and Jidoka's request fails with the `422` above.
 
 1.  Open the app's settings, then **Permissions & events**. Set the permissions in the
     table above and select **Save changes**.

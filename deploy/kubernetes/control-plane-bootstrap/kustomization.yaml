@@ -3,7 +3,7 @@ kind: Kustomization
 resources:
   - ../control-plane-gke
 replicas:
-  - name: machinist-control-plane
+  - name: jidoka-control-plane
     count: 0
-  - name: machinist-runner
+  - name: jidoka-runner
     count: 0

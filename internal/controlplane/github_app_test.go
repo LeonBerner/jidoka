@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func writeAppKey(t *testing.T) string {
@@ -34,7 +34,7 @@ func writeAppKey(t *testing.T) string {
 func appConfig(t *testing.T, timeout string) config.Config {
 	t.Helper()
 	directory := t.TempDir()
-	body := "github:\n  handle: machinist-bot\n  app:\n    id: 7\n    private_key_file: " + writeAppKey(t) + "\n"
+	body := "github:\n  handle: jidoka-bot\n  app:\n    id: 7\n    private_key_file: " + writeAppKey(t) + "\n"
 	if timeout != "" {
 		body += "server:\n  run_timeout: " + timeout + "\n"
 	}

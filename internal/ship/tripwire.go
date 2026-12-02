@@ -39,7 +39,7 @@ var skippedTestMarkers = []skippedTestMarker{
 // CheckTripwire runs deterministic checks on the branch diff against base
 // (defaulting to origin/HEAD) that no LLM judgment can override:
 //   - changes to CI/CD workflow files (.github/workflows/)
-//   - changes to the merge policy (.machinist/merge-policy.md, MERGE_POLICY.md)
+//   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
 //   - changes to database/SQL migration files
 //   - added skipped/disabled tests in test files
 func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) {
@@ -113,7 +113,7 @@ func protectedPathReason(path string) string {
 	switch {
 	case strings.HasPrefix(lower, ".github/workflows/"):
 		return "modifies workflow file " + clean
-	case lower == ".machinist/merge-policy.md" || lower == "merge_policy.md":
+	case lower == ".jidoka/merge-policy.md" || lower == "merge_policy.md":
 		return "modifies merge policy " + clean
 	case isMigrationPath(lower):
 		return "modifies migration " + clean

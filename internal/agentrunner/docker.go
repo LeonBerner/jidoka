@@ -7,9 +7,9 @@ import (
 	"io"
 	"os"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/dockerrunner"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Docker runs each job in its own hardened, ephemeral Docker container.

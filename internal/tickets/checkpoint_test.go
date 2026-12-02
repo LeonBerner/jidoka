@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func TestCheckpointPersistAndRerunFromStep(t *testing.T) {

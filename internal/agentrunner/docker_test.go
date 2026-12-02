@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/dockerrunner"
-	"github.com/owainlewis/machinist/internal/protocol"
-	"github.com/owainlewis/machinist/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
@@ -29,20 +29,20 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 	}
 
 	installFakeDocker(t, `{"runc":{"path":"runc"}}`, "")
-	t.Setenv("MACHINIST_DOCKER_MISSING_KEY", "")
+	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "")
 	if _, err := NewDocker(t.Context(), config.Runner{
 		Docker: &config.Docker{
-			Image: "ghcr.io/owainlewis/machinist-runner:latest",
-			Env:   []string{"MACHINIST_DOCKER_MISSING_KEY"},
+			Image: "ghcr.io/leonberner/jidoka-runner:latest",
+			Env:   []string{"JIDOKA_DOCKER_MISSING_KEY"},
 		},
-	}, io.Discard); err == nil || !strings.Contains(err.Error(), "MACHINIST_DOCKER_MISSING_KEY") {
+	}, io.Discard); err == nil || !strings.Contains(err.Error(), "JIDOKA_DOCKER_MISSING_KEY") {
 		t.Fatalf("error = %v", err)
 	}
 
 	// Missing runsc runtime fails clearly.
 	if _, err := NewDocker(t.Context(), config.Runner{
 		Docker: &config.Docker{
-			Image:   "ghcr.io/owainlewis/machinist-runner:latest",
+			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
 			Runtime: "runsc",
 		},
 	}, io.Discard); err == nil || !strings.Contains(err.Error(), `"runsc" is not installed`) {
@@ -51,14 +51,14 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 
 	// Installed runsc succeeds cleanly.
 	installFakeDocker(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`, "claude,codex")
-	t.Setenv("MACHINIST_DOCKER_MISSING_KEY", "present")
+	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "present")
 	var log bytes.Buffer
 	d, err := NewDocker(t.Context(), config.Runner{
 		DataDirectory: t.TempDir(),
 		Docker: &config.Docker{
-			Image:   "ghcr.io/owainlewis/machinist-runner:latest",
+			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
 			Runtime: "runsc",
-			Env:     []string{"MACHINIST_DOCKER_MISSING_KEY"},
+			Env:     []string{"JIDOKA_DOCKER_MISSING_KEY"},
 		},
 	}, &log)
 	if err != nil {
@@ -83,7 +83,7 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),
 		Slots:         2,
-		Docker:        &config.Docker{Image: "ghcr.io/owainlewis/machinist-runner:latest", Runtime: "runsc"},
+		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest", Runtime: "runsc"},
 	}
 	execProbed, err := NewDocker(t.Context(), cfgProbed, io.Discard)
 	if err != nil {
@@ -103,7 +103,7 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),
 		Slots:         1,
-		Docker:        &config.Docker{Image: "ghcr.io/owainlewis/machinist-runner:latest", Harnesses: []string{"pi"}},
+		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest", Harnesses: []string{"pi"}},
 	}
 	daemonExplicit, err := NewDaemon(cfgExplicit, nil, io.Discard)
 	if err != nil {
@@ -150,7 +150,7 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 				TicketID:      "t_1",
 				Preset:        "default",
 				Repository:    "owner/repo",
-				Branch:        "machinist/t_1",
+				Branch:        "jidoka/t_1",
 				Prompt:        "stream test",
 				Steps:         []runner.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
 				TimeoutMillis: time.Minute.Milliseconds(),
@@ -198,7 +198,7 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 		TokenFile:     tokenFile,
 		DataDirectory: dataDir,
 		Slots:         1,
-		Docker:        &config.Docker{Image: "ghcr.io/owainlewis/machinist-runner:latest"},
+		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
 	}
 	executor, err := NewDocker(t.Context(), cfg, io.Discard)
 	if err != nil {
@@ -271,19 +271,19 @@ func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *
 	idA := dockerrunner.RunnerID(dirA)
 	idB := dockerrunner.RunnerID(dirB)
 
-	ownOrphan := seedFakeDockerContainer(t, state, "machinist-run_aaaaaaaaaaaaaaaaaaaaaaaa", map[string]string{
-		"machinist.managed-by": "machinist",
-		"machinist.run-id":     "run_aaaaaaaaaaaaaaaaaaaaaaaa",
-		"machinist.runner-id":  idA,
+	ownOrphan := seedFakeDockerContainer(t, state, "jidoka-run_aaaaaaaaaaaaaaaaaaaaaaaa", map[string]string{
+		"jidoka.managed-by": "jidoka",
+		"jidoka.run-id":     "run_aaaaaaaaaaaaaaaaaaaaaaaa",
+		"jidoka.runner-id":  idA,
 	})
-	siblingActive := seedFakeDockerContainer(t, state, "machinist-run_bbbbbbbbbbbbbbbbbbbbbbbb", map[string]string{
-		"machinist.managed-by": "machinist",
-		"machinist.run-id":     "run_bbbbbbbbbbbbbbbbbbbbbbbb",
-		"machinist.runner-id":  idB,
+	siblingActive := seedFakeDockerContainer(t, state, "jidoka-run_bbbbbbbbbbbbbbbbbbbbbbbb", map[string]string{
+		"jidoka.managed-by": "jidoka",
+		"jidoka.run-id":     "run_bbbbbbbbbbbbbbbbbbbbbbbb",
+		"jidoka.runner-id":  idB,
 	})
-	unscopedManaged := seedFakeDockerContainer(t, state, "machinist-run_cccccccccccccccccccccccc", map[string]string{
-		"machinist.managed-by": "machinist",
-		"machinist.run-id":     "run_cccccccccccccccccccccccc",
+	unscopedManaged := seedFakeDockerContainer(t, state, "jidoka-run_cccccccccccccccccccccccc", map[string]string{
+		"jidoka.managed-by": "jidoka",
+		"jidoka.run-id":     "run_cccccccccccccccccccccccc",
 	})
 	unrelated := seedFakeDockerContainer(t, state, "postgres-local", map[string]string{
 		"app": "postgres",
@@ -325,7 +325,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *
 		TokenFile:     tokenFile,
 		DataDirectory: dirA,
 		Slots:         1,
-		Docker:        &config.Docker{Image: "ghcr.io/owainlewis/machinist-runner:latest"},
+		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
 	}
 
 	// Constructing the Docker executor (shared by runner check and runner start)
@@ -378,7 +378,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *
 	if !goneBeforePoll {
 		t.Fatal("expected Runner A's orphan container to be swept BEFORE the first poll request")
 	}
-	if !strings.Contains(logBuf.String(), "removed orphaned docker container machinist-run_aaaaaaaaaaaaaaaaaaaaaaaa") {
+	if !strings.Contains(logBuf.String(), "removed orphaned docker container jidoka-run_aaaaaaaaaaaaaaaaaaaaaaaa") {
 		t.Fatalf("expected daemon log to record removed orphan, got %q", logBuf.String())
 	}
 

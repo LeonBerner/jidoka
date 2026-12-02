@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/controlplane"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
@@ -57,15 +57,15 @@ func controlPlaneURL(listen string, tls bool) string {
 }
 
 // writeControlPlaneState records the running control plane's bound address and
-// database path so local commands such as machinist reload can still reach it
+// database path so local commands such as jidoka reload can still reach it
 // even after server.listen or server.database is edited in config.yaml.
-func writeControlPlaneState(machinistConfig config.Config, addr net.Addr) func() {
-	dbPath := machinistConfig.Server.Database
+func writeControlPlaneState(jidokaConfig config.Config, addr net.Addr) func() {
+	dbPath := jidokaConfig.Server.Database
 	if config.IsPostgresURL(dbPath) {
 		dbPath = ""
 	}
 	state := controlPlaneState{
-		URL:      controlPlaneURL(addr.String(), machinistConfig.Server.TLSCert != ""),
+		URL:      controlPlaneURL(addr.String(), jidokaConfig.Server.TLSCert != ""),
 		Database: dbPath,
 	}
 	encoded, err := json.Marshal(state)
@@ -75,8 +75,8 @@ func writeControlPlaneState(machinistConfig config.Config, addr net.Addr) func()
 	encoded = append(encoded, '\n')
 
 	var candidates []string
-	if machinistConfig.Path() != "" {
-		candidates = append(candidates, filepath.Join(filepath.Dir(machinistConfig.Path()), config.StateDir, controlPlaneStateFile))
+	if jidokaConfig.Path() != "" {
+		candidates = append(candidates, filepath.Join(filepath.Dir(jidokaConfig.Path()), config.StateDir, controlPlaneStateFile))
 	}
 	if dbPath != "" {
 		dbState := filepath.Join(filepath.Dir(dbPath), controlPlaneStateFile)
@@ -140,27 +140,27 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "reload",
 		Short: "Reload config.yaml and the factory on a running control plane",
-		Long: "Ask a running Machinist control plane to re-read config.yaml and the factory directory without restarting. " +
+		Long: "Ask a running Jidoka control plane to re-read config.yaml and the factory directory without restarting. " +
 			"By default it finds the control plane from the current configuration directory (or --config) and authenticates " +
-			"using the local database. Pass --url and --token (or set MACHINIST_URL and MACHINIST_TOKEN) to reload a remote control plane.",
+			"using the local database. Pass --url and --token (or set JIDOKA_URL and JIDOKA_TOKEN) to reload a remote control plane.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runReload(cmd.Context(), options, serverURL, token)
 		},
 	}
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $MACHINIST_URL or from config.yaml)")
-	command.Flags().StringVar(&token, "token", "", "operator API token (default $MACHINIST_TOKEN or local database)")
+	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $JIDOKA_URL or from config.yaml)")
+	command.Flags().StringVar(&token, "token", "", "operator API token (default $JIDOKA_TOKEN or local database)")
 	return command
 }
 
 func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken string) error {
 	targetURL := strings.TrimSpace(flagURL)
 	if targetURL == "" {
-		targetURL = strings.TrimSpace(os.Getenv("MACHINIST_URL"))
+		targetURL = strings.TrimSpace(os.Getenv("JIDOKA_URL"))
 	}
 	authToken := strings.TrimSpace(flagToken)
 	if authToken == "" {
-		authToken = strings.TrimSpace(os.Getenv("MACHINIST_TOKEN"))
+		authToken = strings.TrimSpace(os.Getenv("JIDOKA_TOKEN"))
 	}
 
 	var dbPath string

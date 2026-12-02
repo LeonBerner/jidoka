@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // timedRun queues a run at start, starts it waitMinutes later and ends it

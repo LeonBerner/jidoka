@@ -17,13 +17,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
-	oauthCookie       = "machinist_oauth"
-	secureOAuthCookie = "__Host-machinist_oauth"
+	oauthCookie       = "jidoka_oauth"
+	secureOAuthCookie = "__Host-jidoka_oauth"
 
 	defaultGitHubOAuthBase = "https://github.com"
 	defaultGitHubAPIBase   = "https://api.github.com"
@@ -415,7 +415,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 	}
 	tokenReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	tokenReq.Header.Set("Accept", "application/json")
-	tokenReq.Header.Set("User-Agent", "machinist")
+	tokenReq.Header.Set("User-Agent", "jidoka")
 
 	tokenResp, err := httpClient.Do(tokenReq)
 	if err != nil {
@@ -446,7 +446,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 	}
 	userReq.Header.Set("Authorization", "Bearer "+accessToken)
 	userReq.Header.Set("Accept", "application/vnd.github+json")
-	userReq.Header.Set("User-Agent", "machinist")
+	userReq.Header.Set("User-Agent", "jidoka")
 	userResp, err := httpClient.Do(userReq)
 	if err != nil {
 		return tickets.GitHubProfile{}, err
@@ -477,7 +477,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 	}
 	emailsReq.Header.Set("Authorization", "Bearer "+accessToken)
 	emailsReq.Header.Set("Accept", "application/vnd.github+json")
-	emailsReq.Header.Set("User-Agent", "machinist")
+	emailsReq.Header.Set("User-Agent", "jidoka")
 	emailsResp, err := httpClient.Do(emailsReq)
 	if err != nil {
 		return tickets.GitHubProfile{}, err

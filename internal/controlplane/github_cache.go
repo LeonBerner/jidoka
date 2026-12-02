@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owainlewis/machinist/internal/ghclient"
-	"github.com/owainlewis/machinist/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
 // githubCacheTTL is how long GitHub lookups for /api/v1/setup and

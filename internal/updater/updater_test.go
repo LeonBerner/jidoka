@@ -15,7 +15,7 @@ import (
 )
 
 func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
-	binary := []byte("new machinist")
+	binary := []byte("new jidoka")
 	archive := testArchive(t, binary)
 	digest := sha256.Sum256(archive)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -23,8 +23,8 @@ func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
 		case "/api/releases/latest":
 			fmt.Fprint(response, `{"tag_name":"v1.2.3"}`)
 		case "/downloads/v1.2.3/checksums.txt":
-			fmt.Fprintf(response, "%x  machinist_1.2.3_linux_amd64.tar.gz\n", digest)
-		case "/downloads/v1.2.3/machinist_1.2.3_linux_amd64.tar.gz":
+			fmt.Fprintf(response, "%x  jidoka_1.2.3_linux_amd64.tar.gz\n", digest)
+		case "/downloads/v1.2.3/jidoka_1.2.3_linux_amd64.tar.gz":
 			response.Write(archive)
 		default:
 			http.NotFound(response, request)
@@ -32,8 +32,8 @@ func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
 	}))
 	defer server.Close()
 
-	executable := filepath.Join(t.TempDir(), "machinist")
-	if err := os.WriteFile(executable, []byte("old machinist"), 0o755); err != nil {
+	executable := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(executable, []byte("old jidoka"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	result, err := Update(t.Context(), Options{
@@ -61,11 +61,11 @@ func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
 }
 
 func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
-	archive := testArchive(t, []byte("new machinist"))
+	archive := testArchive(t, []byte("new jidoka"))
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch {
 		case strings.HasSuffix(request.URL.Path, "/checksums.txt"):
-			fmt.Fprintln(response, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  machinist_1.2.3_linux_amd64.tar.gz")
+			fmt.Fprintln(response, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  jidoka_1.2.3_linux_amd64.tar.gz")
 		case strings.HasSuffix(request.URL.Path, ".tar.gz"):
 			response.Write(archive)
 		default:
@@ -74,8 +74,8 @@ func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
 	}))
 	defer server.Close()
 
-	executable := filepath.Join(t.TempDir(), "machinist")
-	original := []byte("old machinist")
+	executable := filepath.Join(t.TempDir(), "jidoka")
+	original := []byte("old jidoka")
 	if err := os.WriteFile(executable, original, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
 }
 
 func TestUpdateRejectsInvalidVersionBeforeNetworkAccess(t *testing.T) {
-	executable := filepath.Join(t.TempDir(), "machinist")
+	executable := filepath.Join(t.TempDir(), "jidoka")
 	if err := os.WriteFile(executable, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestUpdateReportsCurrentVersionWithoutDownloadingAssets(t *testing.T) {
 
 func TestUpdateInstallsLatestNightlyRelease(t *testing.T) {
 	const nightlyTag = "v0.5.1-nightly.20261124.abc1234"
-	binary := []byte("nightly machinist")
+	binary := []byte("nightly jidoka")
 	archive := testArchive(t, binary)
 	digest := sha256.Sum256(archive)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -149,8 +149,8 @@ func TestUpdateInstallsLatestNightlyRelease(t *testing.T) {
 				{"tag_name":"v0.5.1-nightly.20261123.def5678","draft":false,"prerelease":true,"published_at":"2026-11-23T04:00:00Z"}
 			]`, nightlyTag)
 		case "/downloads/" + nightlyTag + "/checksums.txt":
-			fmt.Fprintf(response, "%x  machinist_0.5.1-nightly.20261124.abc1234_linux_amd64.tar.gz\n", digest)
-		case "/downloads/" + nightlyTag + "/machinist_0.5.1-nightly.20261124.abc1234_linux_amd64.tar.gz":
+			fmt.Fprintf(response, "%x  jidoka_0.5.1-nightly.20261124.abc1234_linux_amd64.tar.gz\n", digest)
+		case "/downloads/" + nightlyTag + "/jidoka_0.5.1-nightly.20261124.abc1234_linux_amd64.tar.gz":
 			response.Write(archive)
 		default:
 			http.NotFound(response, request)
@@ -158,8 +158,8 @@ func TestUpdateInstallsLatestNightlyRelease(t *testing.T) {
 	}))
 	defer server.Close()
 
-	executable := filepath.Join(t.TempDir(), "machinist")
-	if err := os.WriteFile(executable, []byte("old machinist"), 0o755); err != nil {
+	executable := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(executable, []byte("old jidoka"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	result, err := Update(t.Context(), Options{
@@ -236,7 +236,7 @@ func TestUpdateRejectsInvalidChannelAndVersionChannelConflict(t *testing.T) {
 	}))
 	defer server.Close()
 
-	executable := filepath.Join(t.TempDir(), "machinist")
+	executable := filepath.Join(t.TempDir(), "jidoka")
 	if err := os.WriteFile(executable, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -265,19 +265,19 @@ func TestReplaceExecutablePreservesSymlinks(t *testing.T) {
 	for _, relative := range []bool{false, true} {
 		t.Run(fmt.Sprintf("relative=%t", relative), func(t *testing.T) {
 			directory := t.TempDir()
-			target := filepath.Join(directory, "machinist-real")
-			if err := os.WriteFile(target, []byte("old machinist"), 0o751); err != nil {
+			target := filepath.Join(directory, "jidoka-real")
+			if err := os.WriteFile(target, []byte("old jidoka"), 0o751); err != nil {
 				t.Fatal(err)
 			}
 			linkTarget := target
 			if relative {
 				linkTarget = filepath.Base(target)
 			}
-			link := filepath.Join(directory, "machinist")
+			link := filepath.Join(directory, "jidoka")
 			if err := os.Symlink(linkTarget, link); err != nil {
 				t.Fatal(err)
 			}
-			if err := replaceExecutable(link, []byte("new machinist")); err != nil {
+			if err := replaceExecutable(link, []byte("new jidoka")); err != nil {
 				t.Fatal(err)
 			}
 			for _, path := range []string{target, link} {
@@ -285,8 +285,8 @@ func TestReplaceExecutablePreservesSymlinks(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if string(got) != "new machinist" {
-					t.Errorf("binary at %s = %q, want new machinist", path, got)
+				if string(got) != "new jidoka" {
+					t.Errorf("binary at %s = %q, want new jidoka", path, got)
 				}
 			}
 			if got, err := os.Readlink(link); err != nil || got != linkTarget {
@@ -308,7 +308,7 @@ func testArchive(t *testing.T, binary []byte) []byte {
 	var buffer bytes.Buffer
 	gzipWriter := gzip.NewWriter(&buffer)
 	tarWriter := tar.NewWriter(gzipWriter)
-	if err := tarWriter.WriteHeader(&tar.Header{Name: "machinist", Mode: 0o755, Size: int64(len(binary))}); err != nil {
+	if err := tarWriter.WriteHeader(&tar.Header{Name: "jidoka", Mode: 0o755, Size: int64(len(binary))}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tarWriter.Write(binary); err != nil {

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/owainlewis/machinist/internal/config"
-	"github.com/owainlewis/machinist/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
 func repoRoot(t *testing.T) string {
@@ -105,8 +105,8 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 			t.Fatalf("default pipeline steps = %v, want %v", gotSteps, wantSteps)
 		}
 		mergeStep := pipeline.Steps[len(pipeline.Steps)-1]
-		if mergeStep.Run != "machinist merge --without-review --require-gate" {
-			t.Fatalf("default merge step run = %q, want machinist merge --without-review --require-gate", mergeStep.Run)
+		if mergeStep.Run != "jidoka merge --without-review --require-gate" {
+			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
 		}
 		for _, agent := range []string{"implement", "review", "revise", "publish", "merge-gate"} {
 			if _, ok := loaded.Agents[agent]; !ok {
@@ -166,7 +166,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if err := os.CopyFS(tmpFactory, os.DirFS(filepath.Join(root, "examples", "factory"))); err != nil {
 		t.Fatalf("copy examples/factory: %v", err)
 	}
-	specAgent := "---\nharness: claude\n---\nWrite $MACHINIST_DIR/spec.md.\n"
+	specAgent := "---\nharness: claude\n---\nWrite $JIDOKA_DIR/spec.md.\n"
 	if err := os.WriteFile(filepath.Join(tmpFactory, "agents", "spec.md"), []byte(specAgent), 0o644); err != nil {
 		t.Fatalf("write spec agent: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 func TestPipelineGalleryLoads(t *testing.T) {
 	root := repoRoot(t)
 
-	// Verify examples/factory still ships only the default pipeline (machinist init stays minimal).
+	// Verify examples/factory still ships only the default pipeline (jidoka init stays minimal).
 	shippedPipelines, err := filepath.Glob(filepath.Join(root, "examples", "factory", "pipelines", "*.yaml"))
 	if err != nil {
 		t.Fatalf("glob shipped pipelines: %v", err)
@@ -308,8 +308,8 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("cross-model-review review/revise steps unexpected: %+v", crossModel.Steps)
 	}
 	crossMerge := crossModel.Steps[len(crossModel.Steps)-1]
-	if crossMerge.Name != "merge" || crossMerge.Run != "machinist merge --require-gate" {
-		t.Fatalf("cross-model-review merge step = %+v, want machinist merge --require-gate", crossMerge)
+	if crossMerge.Name != "merge" || crossMerge.Run != "jidoka merge --require-gate" {
+		t.Fatalf("cross-model-review merge step = %+v, want jidoka merge --require-gate", crossMerge)
 	}
 
 	// Spec with approval gate recipe.
@@ -370,8 +370,8 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("pr-only-observe.Extends = %q, want default", prOnly.Extends)
 	}
 	mergeStep := prOnly.Steps[len(prOnly.Steps)-1]
-	if mergeStep.Name != "merge" || !strings.Contains(mergeStep.Run, "MACHINIST_AUTO_MERGE=false") || !strings.Contains(mergeStep.Run, "--without-review") || !strings.Contains(mergeStep.Run, "--require-gate") {
-		t.Fatalf("pr-only-observe merge step = %+v, want MACHINIST_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
+	if mergeStep.Name != "merge" || !strings.Contains(mergeStep.Run, "JIDOKA_AUTO_MERGE=false") || !strings.Contains(mergeStep.Run, "--without-review") || !strings.Contains(mergeStep.Run, "--require-gate") {
+		t.Fatalf("pr-only-observe merge step = %+v, want JIDOKA_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
 	}
 
 	// Verify standalone recipes also load cleanly on their own without needing
@@ -461,7 +461,7 @@ func TestAllDocLinksResolve(t *testing.T) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "node_modules", "dist", ".machinist":
+			case ".git", "node_modules", "dist", ".jidoka":
 				return filepath.SkipDir
 			}
 			return nil

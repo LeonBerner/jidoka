@@ -2,8 +2,8 @@
 
 ## Reporting
 
-Do not open a public issue for an unpatched vulnerability. Email
-[owain@owainlewis.com](mailto:owain@owainlewis.com) with the affected revision,
+Do not open a public issue for an unpatched vulnerability. Open a
+[private vulnerability report](https://github.com/LeonBerner/jidoka/security/advisories/new) with the affected revision,
 impact, reproduction steps, and any suggested mitigation. Do not include real
 credentials or private repository data.
 
@@ -12,7 +12,7 @@ coordinate remediation and disclosure after the report is understood.
 
 ## Supported versions
 
-Machinist is under active development. Only the latest release and the latest
+Jidoka is under active development. Only the latest release and the latest
 commit on `main` receive security fixes. Go 1.26.6 is the minimum supported
 toolchain. Dependency and toolchain minimums may increase when a security fix
 requires it.
@@ -36,18 +36,18 @@ other repository the token covers. Run one deployment per trust domain. A
 alone, cannot change workflows or settings, and expires after an hour. The app's private key
 stays on the control plane.
 
-**Machinist tokens are powerful.** A person's token can read run history and assign work that
+**Jidoka tokens are powerful.** A person's token can read run history and assign work that
 tells an agent to reveal its runner's credentials. Treat it as equal to the GitHub login and the
 model credential. A runner's token (`--runner`) can only take runs, which carry their GitHub
 token, and report on its own runs. Give each person and runner their own, so it can be revoked
-with `machinist token revoke`. Tokens are stored as hashes.
+with `jidoka token revoke`. Tokens are stored as hashes.
 
 **Keep the control plane private.** Every route needs a token, except `/healthz`, sign-in,
 and static assets. Tokens are sent in the clear unless the network or TLS protects them, and
 nothing stops an operator exposing the address publicly. Keep it on a private network, or
 set `tls_cert` and `tls_key`.
 
-**Linear is read by polling.** Machinist calls Linear; Linear never calls Machinist, so
+**Linear is read by polling.** Jidoka calls Linear; Linear never calls Jidoka, so
 nothing about Linear needs a public route. The Linear app's client secret and its token stay
 in the control plane's environment and memory, and the agent never gets them or any other way
 to write to Linear. Only the Linear users in `linear.allowed_users` can start a job, and the
@@ -66,6 +66,6 @@ an allowed service, such as a push to another repository on `github.com`.
 
 ## Local data
 
-Machinist state defaults to `.machinist/` beside its config. Protect this directory and keep
-it out of git, which `machinist init` does with `.gitignore`. It holds the job database,
+Jidoka state defaults to `.jidoka/` beside its config. Protect this directory and keep
+it out of git, which `jidoka init` does with `.gitignore`. It holds the job database,
 run history and the runner token.

@@ -243,7 +243,7 @@ export function OverviewPage({ setup: initialSetup = null, onSignedOut, onChange
   </>;
 }
 
-// ProjectsPage lists the repositories Machinist works on, and adds and removes them.
+// ProjectsPage lists the repositories Jidoka works on, and adds and removes them.
 export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange }) {
   const { setup, loadError, actionError, busy, busyAction, refreshing, retrying, retry, handle } = useSetup({ initialSetup, onSignedOut, onChange });
   const [repo, setRepo] = useState("");
@@ -270,7 +270,7 @@ export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange
     {loadError && <ErrorBanner message={loadError} onRetry={retry} retrying={retrying} />}
     {loading && <ProjectsSkeleton />}
     {setup && <section className="setup-projects" aria-label="Projects">
-      <p className="page-note">A project is a repository Machinist can work on. {setup.install_url ? "The GitHub App must be installed on it first." : ""}</p>
+      <p className="page-note">A project is a repository Jidoka can work on. {setup.install_url ? "The GitHub App must be installed on it first." : ""}</p>
       <form className="project-add" onSubmit={add}>
         <label className="field-label" htmlFor="project-repo">Repository</label>
         <div className="project-add-row">

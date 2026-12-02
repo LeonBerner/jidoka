@@ -31,7 +31,7 @@ const webKeyPrefix = "run:ui-"
 // and links to it. See trackerPrompt in internal/sources.
 var trackerLink = regexp.MustCompile(`(?:^|\n)Issue [^\n]*: (\S+)\s*$`)
 
-// originOf works out where a job came from out of what Machinist kept before
+// originOf works out where a job came from out of what Jidoka kept before
 // it recorded the source: the ticket's intake and its request's key.
 func originOf(intake, requestKey string) string {
 	switch {
@@ -47,7 +47,7 @@ func originOf(intake, requestKey string) string {
 }
 
 // sourceLinkOf works out the link to a job's original issue out of what
-// Machinist kept before it recorded the link: a tracker's job names the issue
+// Jidoka kept before it recorded the link: a tracker's job names the issue
 // at the end of its prompt, and a job for a GitHub issue has its number.
 func sourceLinkOf(origin, repo string, issue int, prompt string) string {
 	switch origin {
@@ -81,7 +81,7 @@ func SourceURL(link string) string {
 }
 
 // backfillOrigins records the source and original link of every ticket from
-// before Machinist recorded them, out of the ticket's own data.
+// before Jidoka recorded them, out of the ticket's own data.
 func backfillOrigins(db *sql.DB) error {
 	rows, err := db.Query(`SELECT t.id,t.source,t.repo,COALESCE(t.issue_number,0),COALESCE(e.source_key,''),COALESCE(e.body,'')
   FROM tickets t LEFT JOIN ticket_entries e ON e.id=(SELECT MIN(id) FROM ticket_entries WHERE ticket_id=t.id AND kind='request')

@@ -17,7 +17,7 @@ test("only required checks that fail are missing", () => {
   const setup = checks(["GitHub", true], ["Runner", false], ["Linear", false, false]);
   assert.deepEqual(missingSteps(setup).map(check => check.name), ["Runner"]);
   assert.equal(setupLine(setup), "1 of 2 required steps are done.");
-  assert.equal(setupLine(checks(["GitHub", true], ["Linear", false, false])), "Machinist is ready to take jobs.");
+  assert.equal(setupLine(checks(["GitHub", true], ["Linear", false, false])), "Jidoka is ready to take jobs.");
 });
 
 test("a pasted GitHub link becomes owner/name", () => {
@@ -48,11 +48,11 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
   const initialSetup = {
     ready: true,
     checks: [
-      { name: "GitHub", ok: true, required: true, detail: "Connected as machinist-bot" },
+      { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot" },
       { name: "Runner", ok: true, required: true, detail: "1 runner online" },
     ],
     projects: [{ repo: "owner/web", source: "app", added_by: "alice" }],
-    install_url: "https://github.com/apps/machinistagent/installations/new",
+    install_url: "https://github.com/apps/jidokaagent/installations/new",
   };
 
   // Cold loads show skeletons with accessible status labels and preserved header subtitle geometry.
@@ -70,8 +70,8 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
 
   // Warm loads with initial setup render checklist and projects immediately without skeletons.
   const warmOverview = renderToStaticMarkup(React.createElement(OverviewPage, { setup: initialSetup, onSignedOut: () => {} }));
-  assert.match(warmOverview, /Machinist is ready to take jobs\./);
-  assert.match(warmOverview, /Connected as machinist-bot/);
+  assert.match(warmOverview, /Jidoka is ready to take jobs\./);
+  assert.match(warmOverview, /Connected as jidoka-bot/);
   assert.match(warmOverview, /class="panel setup-ready"/);
   assert.match(warmOverview, /href="#\/new"[^>]*>.*Start your first job/);
   assert.doesNotMatch(warmOverview, /settings-skeleton/);

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/owainlewis/machinist/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
 func TestTitleIsTheFirstLineCutToFit(t *testing.T) {
