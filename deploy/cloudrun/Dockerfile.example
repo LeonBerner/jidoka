@@ -6,7 +6,7 @@
 # Manager on Cloud Run.
 
 # x-release-please-start-version
-FROM ghcr.io/leonberner/jidoka:v0.1.0
+FROM ghcr.io/leonberner/jidoka:v0.2.0
 # x-release-please-end
 
 COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml
