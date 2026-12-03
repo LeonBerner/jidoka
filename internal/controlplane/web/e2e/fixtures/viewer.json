@@ -1,0 +1,35 @@
+{
+  "description": "The working install seen by a viewer, who can read jobs but not start, approve or change anything.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/v1/me": {
+      "body": {
+        "auth_method": "github",
+        "role": "viewer",
+        "version": "0.2.0",
+        "user": {
+          "id": "usr_7a3f1d6c8e25",
+          "github_login": "praman",
+          "name": "Priya Raman",
+          "email": "priya@acme.dev",
+          "avatar_url": ""
+        }
+      }
+    },
+    "GET /api/v1/me/sessions": {
+      "body": {
+        "sessions": [
+          {
+            "id": "ses_6c0d2e91",
+            "auth_method": "github",
+            "user_agent": "Chrome 137 on Windows",
+            "ip_address": "10.20.4.18",
+            "created_at": "2026-05-29T14:01:00Z",
+            "last_seen_at": "2026-06-01T11:57:12Z",
+            "current": true
+          }
+        ]
+      }
+    }
+  }
+}

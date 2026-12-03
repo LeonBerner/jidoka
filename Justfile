@@ -58,6 +58,14 @@ local: build
 test:
     go test -race ./...
 
+# Screenshot every web screen against fixtures and run Hallmark's sloplint.
+e2e:
+    cd internal/controlplane/web && npm ci && npm run e2e
+
+# Rewrite the web screenshot baselines and docs/screenshots/readonly-ui/.
+e2e-update:
+    cd internal/controlplane/web && npm ci && npm run e2e:update
+
 staticcheck_version := "v0.8.2"
 
 staticcheck:
