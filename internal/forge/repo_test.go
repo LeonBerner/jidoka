@@ -76,7 +76,7 @@ func TestParseGitHubRepoNeedsTheStoredForm(t *testing.T) {
 	if _, err := ParseGitHubRepo("owner/name"); err != nil {
 		t.Fatalf("owner/name: %v", err)
 	}
-	for _, input := range []string{"codeberg.org/o/n", "github.com/owner/name", "owner/name.git", "https://github.com/owner/name", "owner"} {
+	for _, input := range []string{" owner/name", "owner/name\n", "codeberg.org/o/n", "github.com/owner/name", "owner/name.git", "https://github.com/owner/name", "owner"} {
 		if _, err := ParseGitHubRepo(input); err == nil {
 			t.Errorf("ParseGitHubRepo(%q) accepted a non-canonical GitHub repository", input)
 		}

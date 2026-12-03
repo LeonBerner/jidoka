@@ -171,6 +171,23 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		}
 	})
 
+	t.Run("repo URLs are stored as owner/name", func(t *testing.T) {
+		directory := inTempDirectory(t)
+		var stdout, stderr bytes.Buffer
+
+		exitCode := Execute(t.Context(), []string{"init", "--repo", "https://github.com/owner/one.git", "--repo", "github.com/owner/two"}, strings.NewReader(""), &stdout, &stderr, "test")
+		if exitCode != 0 {
+			t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
+		}
+		cfg, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
+		if err != nil {
+			t.Fatalf("load config.yaml: %v", err)
+		}
+		if !slices.Equal(cfg.GitHub.Repositories, []string{"owner/one", "owner/two"}) {
+			t.Fatalf("repositories = %v, want [owner/one owner/two]", cfg.GitHub.Repositories)
+		}
+	})
+
 	t.Run("named directory includes cd step", func(t *testing.T) {
 		inTempDirectory(t)
 		var stdout, stderr bytes.Buffer
@@ -192,6 +209,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		}{
 			{name: "bad repo format", args: []string{"init", "--repo", "not-a-repo"}, want: "invalid --repo"},
 			{name: "repo with dotdot", args: []string{"init", "--repo", "owner/a..b"}, want: "invalid --repo"},
+			{name: "repo on another forge", args: []string{"init", "--repo", "codeberg.org/owner/name"}, want: "invalid --repo"},
 			{name: "empty handle", args: []string{"init", "--handle", ""}, want: "invalid --handle"},
 			{name: "handle with spaces", args: []string{"init", "--handle", "bad handle"}, want: "invalid --handle"},
 			{name: "handle with slash", args: []string{"init", "--handle", "owner/bot"}, want: "invalid --handle"},

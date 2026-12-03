@@ -64,8 +64,10 @@ export function noPullRequest(state) {
   return isFinished(state) ? "None" : "None yet";
 }
 
+// prLink is the pull request's web link, which the API builds from the
+// repository's forge.
 export function prLink(ticket) {
-  return ticket?.pr_number ? `https://github.com/${ticket.repo}/pull/${ticket.pr_number}` : "";
+  return ticket?.pr_number ? ticket.pr_url || "" : "";
 }
 
 // The jobs a runner holds now.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"go.yaml.in/yaml/v3"
 	"io"
 	"io/fs"
 	"net/url"
@@ -14,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 const (
@@ -291,8 +292,6 @@ const (
 	minGitHubIssuesPollSeconds     = 10
 	defaultGitHubIssuesJobsPerHour = 10
 )
-
-var githubRepoPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 
 // GitHubIssues starts jobs from open GitHub issues carrying a trigger label,
 // by polling the GitHub REST API on an interval. It is off until allowed_users
@@ -714,7 +713,7 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 		repos := make([]string, 0, len(ghIssues.Repositories))
 		for _, repo := range ghIssues.Repositories {
 			repo = strings.TrimSpace(repo)
-			if repo == "" || !githubRepoPattern.MatchString(repo) || strings.Contains(repo, "..") {
+			if _, err := forge.ParseGitHubRepo(repo); err != nil {
 				return GitHubIssues{}, fmt.Errorf("github_issues.repositories: invalid repository %q", repo)
 			}
 			canonical := ""

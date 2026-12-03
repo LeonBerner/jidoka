@@ -72,7 +72,7 @@ func ParseGitHubRepo(text string) (RepoRef, error) {
 	if err != nil {
 		return RepoRef{}, err
 	}
-	if ref.Host != GitHubHost || ref.String() != strings.TrimSpace(text) {
+	if ref.Host != GitHubHost || ref.String() != text {
 		return RepoRef{}, fmt.Errorf("%q is not a GitHub repository like owner/name", text)
 	}
 	return ref, nil

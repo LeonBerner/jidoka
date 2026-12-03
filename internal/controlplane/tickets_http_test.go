@@ -1077,3 +1077,22 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// The API links each job's pull request through its repository's forge, so
+// the web UI never builds a host's URL itself.
+func TestTicketsCarryTheirPullRequestLink(t *testing.T) {
+	f := newFixture(t)
+	run := f.queueRun(t)
+	f.github.SetBranchPR("jidoka/"+run.TicketID, 42, "OPEN", false)
+	completion := protocol.Completion{State: tickets.RunSucceeded, Report: &protocol.Report{Outcome: protocol.OutcomePRReady, Summary: "Opened PR #42"}}
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
+		t.Fatalf("complete = %d: %s", response.StatusCode, body)
+	}
+	const want = "https://github.com/owner/repo/pull/42"
+	for _, path := range []string{"/api/v1/tickets/" + run.TicketID, "/api/v1/tickets", "/api/v1/tickets?view=board"} {
+		response, body := f.call(t, http.MethodGet, path, f.token, nil)
+		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"pr_url":"`+want+`"`) {
+			t.Fatalf("%s = %d: %s", path, response.StatusCode, body)
+		}
+	}
+}
