@@ -10,20 +10,24 @@ const KindGitHub = "github"
 
 // Kind is the kind of forge that serves the repository's host, or "" when
 // Jidoka knows none.
-func (r RepoRef) Kind() string {
-	if r.Host == GitHubHost {
+func (r RepoRef) Kind() string { return HostKind(r.Host) }
+
+// HostKind is the kind of forge that serves host, or "" when Jidoka knows
+// none.
+func HostKind(host string) string {
+	if host == GitHubHost {
 		return KindGitHub
 	}
 	return ""
 }
 
-// Hosts are the hosts a run's steps reach for the repository's forge: its
-// git host and, for GitHub, the hosts its API and downloads live on.
-func (r RepoRef) Hosts() []string {
-	if r.Kind() == KindGitHub {
+// StepHosts are the hosts a run's steps reach for the forge on host: the
+// host itself and, for GitHub, the hosts its API and downloads live on.
+func StepHosts(host string) []string {
+	if HostKind(host) == KindGitHub {
 		return []string{GitHubHost, "api.github.com", "codeload.github.com", "uploads.github.com"}
 	}
-	return []string{r.Host}
+	return []string{host}
 }
 
 // CloneURL is the https address git clones the repository from.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Judge whether the pull request is safe to auto-merge under the merge policy.
-# Runs without GitHub tokens so the judge is strictly local and read-only.
+# Runs without forge tokens so the judge is strictly local and read-only.
 # Skips branches with no commits beyond the base branch or unaccepted reviews.
 set -e
 rm -f "$JIDOKA_DIR/merge-gate.json"
@@ -12,5 +12,5 @@ fi
 if [ -f "$JIDOKA_DIR/review.json" ] && [ "$(jidoka verdict)" != accepted ]; then
   exit 0
 fi
-env -u GH_TOKEN -u GITHUB_TOKEN jidoka agent merge-gate
+env -u JIDOKA_FORGE_TOKEN -u GH_TOKEN -u GITHUB_TOKEN jidoka agent merge-gate
 jidoka gate --tripwire --base "$base_ref"

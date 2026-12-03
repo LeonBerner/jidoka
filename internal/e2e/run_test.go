@@ -108,7 +108,9 @@ func newRemote(t *testing.T) string {
 // fakeLaterSteps is what the fake claude does after the implement step: the
 // review writes the verdict in the output directory's verdict file, or
 // accepted, the revise step re-reviews when asked to, and publish opens the
-// pull request on the branch scripts/publish.sh pushed, with the fake gh. The
+// pull request on the branch scripts/publish.sh pushed with jidoka pr open,
+// which reaches the fake gh through the GitHub forge, and then reads it with
+// gh itself, as a user's own factory may. The
 // merge step is the real jidoka merge, which hands the pull request to the
 // control plane.
 func fakeLaterSteps(output string) string {
@@ -129,9 +131,12 @@ func fakeLaterSteps(output string) string {
 *"Your step is to open the pull request"*)
   cat > /dev/null
   { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$JIDOKA_DIR/assumptions.md"; } > "$JIDOKA_DIR/body.md"
-  gh pr create --head "$JIDOKA_BRANCH" --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md" > /dev/null
-  gh pr view "$JIDOKA_BRANCH" > /dev/null
-  echo "Opened: $(gh pr view "$JIDOKA_BRANCH")" > "$JIDOKA_DIR/result.md"
+  url=$(jidoka pr open --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md")
+  # Opening it again updates it rather than opening a second one.
+  jidoka pr open --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md" > /dev/null
+  # A user's own factory may still call gh on a GitHub repository.
+  gh pr view "$JIDOKA_BRANCH" > ` + output + `/gh-pr-view
+  echo "Opened: $url" > "$JIDOKA_DIR/result.md"
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
@@ -491,9 +496,35 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if figures, err := s.store.TicketFigures(t.Context(), created.ID); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
+	// jidoka pr open created the pull request once against the default
+	// branch, and the second call updated it.
+	var creates, edits []string
 	for _, call := range s.github.Calls() {
 		if strings.Contains(call, "--draft") {
 			t.Fatalf("the pull request was a draft: %s", call)
+		}
+		switch {
+		case strings.HasPrefix(call, "pr create "):
+			creates = append(creates, call)
+		case strings.HasPrefix(call, "pr edit "):
+			edits = append(edits, call)
+		}
+	}
+	if len(creates) != 1 || creates[0] != "pr create --repo owner/repo --head "+finished.Branch()+" --title Use Postgres --body-file -" {
+		t.Fatalf("pr create calls = %q", creates)
+	}
+	if len(edits) != 1 || edits[0] != "pr edit 7 --repo owner/repo --title Use Postgres --body-file -" {
+		t.Fatalf("pr edit calls = %q", edits)
+	}
+	if title := s.github.PRTitle(7); title != "Use Postgres" {
+		t.Fatalf("PR title = %q", title)
+	}
+	if view := strings.TrimSpace(s.read(t, "gh-pr-view")); view != "https://github.com/owner/repo/pull/7" {
+		t.Fatalf("a step's own gh pr view printed %q", view)
+	}
+	for _, want := range []string{"JIDOKA_FORGE_HOST=github.com", "JIDOKA_FORGE_KIND=github", "JIDOKA_FORGE_TOKEN=fixture-github", "GH_HOST=github.com"} {
+		if !strings.Contains(environment, want) {
+			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
 	}
 	entries, err := s.store.Entries(t.Context(), created.ID)
@@ -766,7 +797,10 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("high-risk PR must not auto-merge, merged = %v", merged)
 	}
-	comments := strings.Join(s.github.PRComments(), "\n")
+	var comments string
+	for _, post := range s.github.Posted() {
+		comments += post.Body + "\n"
+	}
 	if !strings.Contains(comments, "Human review required") || !strings.Contains(comments, "destructive SQL database migration") {
 		t.Fatalf("expected merge gate judgment comment on PR, got %q", comments)
 	}

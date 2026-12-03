@@ -1,9 +1,11 @@
 package examples
 
 import (
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -15,13 +17,14 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool) (string, 
 	stateFile := filepath.Join(binDir, "attempts")
 	branchFile := filepath.Join(binDir, "branch")
 
-	// Fake gh that fails failCount times before succeeding.
+	// Fake jidoka checkout that fails failCount times before succeeding.
 	garbageLine := ""
 	if leaveGarbage {
 		garbageLine = "mkdir -p .git && echo partial > .git/HEAD\n"
 	}
-	ghScript := "#!/bin/sh\n" +
+	jidokaScript := "#!/bin/sh\n" +
 		"set -e\n" +
+		"[ \"$1\" = checkout ] || { echo \"unexpected jidoka $*\" >&2; exit 2; }\n" +
 		"n=0\n" +
 		"[ -f \"" + stateFile + "\" ] && n=$(cat \"" + stateFile + "\")\n" +
 		"n=$((n + 1))\n" +
@@ -37,7 +40,7 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool) (string, 
 		"fi\n" +
 		"mkdir -p .git\n" +
 		"echo cloned > README.md\n"
-	if err := os.WriteFile(filepath.Join(binDir, "gh"), []byte(ghScript), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(binDir, "jidoka"), []byte(jidokaScript), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,5 +111,29 @@ func TestCheckoutSucceedsOnFirstAttempt(t *testing.T) {
 	}
 	if attempts != 1 || branch != "jidoka/t_1" {
 		t.Fatalf("attempts = %d, branch = %q", attempts, branch)
+	}
+}
+
+// The shipped factory reaches the forge only through jidoka, so it works on
+// any forge. A user's own factory may still call gh on GitHub.
+func TestTheShippedFactoryNeverCallsGH(t *testing.T) {
+	gh := regexp.MustCompile(`\bgh\b`)
+	err := filepath.WalkDir("factory", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for number, line := range strings.Split(string(body), "\n") {
+			if gh.MatchString(line) {
+				t.Errorf("%s:%d calls gh: %s", path, number+1, line)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

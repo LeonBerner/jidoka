@@ -3,6 +3,7 @@ package agentrunner
 import (
 	"bytes"
 	"context"
+	"io"
 	"strings"
 	"testing"
 
@@ -31,8 +32,35 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 	if !runner.ValidRunID(request.RunID) || request.Repository != "owner/repo" || request.Vars["repo"] != "owner/repo" || !strings.HasPrefix(request.Branch, "jidoka/check-") {
 		t.Fatalf("request = %+v", request)
 	}
-	if len(request.Steps) != 1 || !strings.Contains(request.Steps[0].Run, "git ls-remote") {
+	if len(request.Steps) != 1 || request.Steps[0].Run != "git ls-remote 'https://github.com/owner/repo.git' HEAD > /dev/null" {
 		t.Fatalf("steps = %+v", request.Steps)
+	}
+}
+
+// The check reaches the repository on its own forge's host.
+func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
+	var requests []runner.RunRequest
+	executor := executorFunc(func(_ context.Context, request runner.RunRequest) runner.RunResult {
+		requests = append(requests, request)
+		return runner.RunResult{State: runner.StateSucceeded}
+	})
+	cfg := config.Runner{DataDirectory: t.TempDir()}
+	if err := Check(t.Context(), executor, cfg, "https://codeberg.org/team/app.git", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	request := requests[0]
+	if request.Repository != "codeberg.org/team/app" || request.Steps[0].Run != "git ls-remote 'https://codeberg.org/team/app.git' HEAD > /dev/null" {
+		t.Fatalf("request = %+v", request)
+	}
+}
+
+func TestCheckRefusesARepositoryItCannotParse(t *testing.T) {
+	executor := executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		t.Fatal("a step ran")
+		return runner.RunResult{}
+	})
+	if err := Check(t.Context(), executor, config.Runner{DataDirectory: t.TempDir()}, "owner/repo'; id", io.Discard); err == nil {
+		t.Fatal("an invalid repository was checked")
 	}
 }
 

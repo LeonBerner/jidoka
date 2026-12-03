@@ -488,8 +488,8 @@ The shipped agents:
 | `implement` | Inspect relevant code and outline a brief plan, make the change with tests (a failing test first for a bug), run the repository's own checks without claiming a check passed unless it ran, self-review the diff before finishing, and commit. Never push, open a pull request or merge |
 | `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
 | `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
-| `publish` | Open one ready pull request with a summary, testing, optional review (only when `review.json` exists), and assumptions. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
-| `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or GitHub credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
+| `publish` | Open one ready pull request with `jidoka pr open`, with a summary, testing, optional review (only when `review.json` exists), and assumptions. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
+| `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or forge credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
 
 When you opt into a separate review step (see [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml)),
 it is worth most from a different model family than the one that wrote the change. If Codex or agy
@@ -562,12 +562,12 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
 - **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
-- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`), merge-policy edits, SQL migrations, or newly skipped tests — regardless of what the model returned.
-- **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request via `gh pr comment` and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
+- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`), merge-policy edits, SQL migrations, or newly skipped tests — regardless of what the model returned.
+- **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
-`jidoka push` pushes the job's branch. When GitHub rejects the push, for example because
-the token cannot change workflow files, the step fails with GitHub's answer. The job fails,
+`jidoka push` pushes the job's branch. When the forge rejects the push, for example because
+the token cannot change workflow files, the step fails with the forge's answer. The job fails,
 says why, and the merge step never runs. A job whose branch has no commits pushes nothing
 and is done without a pull request.
 
@@ -591,7 +591,23 @@ Together they must be under 4 MiB.
 
 `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
 `assumptions.md`, follow the repository's instructions. `scripts/checkout.sh` clones the
-repository and switches to the job's branch.
+repository with `jidoka checkout` and switches to the job's branch.
+
+### Reaching the forge from a step
+
+The shipped factory never calls a forge's own CLI, so it works on any forge Jidoka supports.
+Steps reach the job's forge through `jidoka`, with the step's own token:
+
+| Command | What it does |
+| --- | --- |
+| `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty |
+| `jidoka push` | Push the current branch to `origin`, and save `change.patch` when the forge rejects it |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. A refusal fails the step with the forge's answer |
+| `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
+
+`git` works too: the step's credential helper gives the token for the job's repository, on its
+own host, and for nothing else. On GitHub, `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are still
+set, so a factory of your own that calls `gh` keeps working.
 
 ### Live output from an agent
 
@@ -619,7 +635,10 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 
 | Variable | Value |
 | --- | --- |
-| `JIDOKA_REPO` | The job's repository, as `owner/name` |
+| `JIDOKA_REPO` | The job's repository: `owner/name` on GitHub, `host/owner/name` on any other forge |
+| `JIDOKA_FORGE_HOST` | The host of the job's forge, such as `github.com` |
+| `JIDOKA_FORGE_KIND` | The kind of forge, such as `github` |
+| `JIDOKA_FORGE_TOKEN` | The step's token for the job's repository, for `jidoka` and `git` |
 | `JIDOKA_BRANCH` | `jidoka/<job id>`, the branch for the job's work |
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
 | `JIDOKA_BASE_REF` | `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
@@ -632,7 +651,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
 | `JIDOKA_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `jidoka agent` |
 | `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml` |
-| `GH_TOKEN` | The runner's GitHub token, for `gh` and `git` |
+| `GH_TOKEN`, `GITHUB_TOKEN`, `GH_HOST` | On GitHub only: the same token and host, for `gh` |
 | `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | The bot's name and email |
 
 A step also gets the variables in the runner's `env` list. See

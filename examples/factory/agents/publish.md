@@ -8,12 +8,13 @@ step after this one decides whether it merges, so do not merge here.
 The step has already pushed the branch, and it ends before this agent when
 there is nothing to push, so never push here.
 
-1. Open one pull request for the branch with `gh pr create`. When
-   `$JIDOKA_BASE_BRANCH` is set and non-empty, pass
-   `--base "$JIDOKA_BASE_BRANCH"` to `gh pr create` so the pull request
-   targets that branch; otherwise omit `--base` to target the repository's
-   default branch. It is ready for review, not a draft. If the branch already
-   has an open pull request, update its title and body instead. If the repository
+1. Write the pull request's body to a file in the control directory, such as
+   `"$JIDOKA_DIR/pr-body.md"`, then open it with
+   `jidoka pr open --title "TITLE" --body-file "$JIDOKA_DIR/pr-body.md"`.
+   It targets `$JIDOKA_BASE_BRANCH`, or the repository's default branch when
+   that is empty, and is ready for review, not a draft. If the branch already
+   has an open pull request, the same command updates its title and body, so
+   never open a second one another way. If the repository
    has a pull request template, fill it in. Otherwise write:
    - A title that says what the change does, in under 70 characters.
    - **Summary:** what changed and why, in plain words a reviewer can check
@@ -28,6 +29,7 @@ there is nothing to push, so never push here.
    - The issue or link from the prompt, if there is one.
    End the body there. Do not add a "Generated with" line, a Co-Authored-By
    line or any other note about who or what wrote it.
-2. Write "Opened: " and the pull request's URL to result.md.
+2. `jidoka pr open` prints the pull request's URL. Write "Opened: " and that
+   URL to result.md.
 
 Never change the code in this step, and never merge or close the pull request.

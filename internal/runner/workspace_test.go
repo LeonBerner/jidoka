@@ -352,11 +352,12 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 // A run whose token came from the control plane starts each step with a new
 // one, so a late step cannot outlive the hour the first token lasts. When the
 // control plane cannot make one, the step keeps the token it had.
-func TestEachStepStartsWithAFreshGitHubToken(t *testing.T) {
+func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
+	const record = `printf '%s %s %s\n' "$JIDOKA_FORGE_TOKEN" "$GH_TOKEN" "$GITHUB_TOKEN" >> "$JIDOKA_DIR/../tokens"`
 	request := stepsRequest(
-		Step{Name: "one", Run: `printf '%s %s\n' "$GH_TOKEN" "$GITHUB_TOKEN" >> "$JIDOKA_DIR/../tokens"`},
-		Step{Name: "two", Run: `printf '%s %s\n' "$GH_TOKEN" "$GITHUB_TOKEN" >> "$JIDOKA_DIR/../tokens"`},
-		Step{Name: "three", Run: `printf '%s %s\n' "$GH_TOKEN" "$GITHUB_TOKEN" >> "$JIDOKA_DIR/../tokens"`},
+		Step{Name: "one", Run: record},
+		Step{Name: "two", Run: record},
+		Step{Name: "three", Run: record},
 	)
 	request.GitHubToken = "first"
 	calls := 0
@@ -375,7 +376,7 @@ func TestEachStepStartsWithAFreshGitHubToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(body); got != "fresh-1 fresh-1\nfresh-2 fresh-2\nfresh-2 fresh-2\n" {
+	if got := string(body); got != "fresh-1 fresh-1 fresh-1\nfresh-2 fresh-2 fresh-2\nfresh-2 fresh-2 fresh-2\n" {
 		t.Fatalf("tokens seen by steps:\n%s", got)
 	}
 }
