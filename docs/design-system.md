@@ -190,6 +190,18 @@ Motion shows a change of state and nothing else.
 - One icon per meaning across the app. The state icons in the palette table are reserved for those states.
 - Never an emoji as an icon, and never a decorative dot for status.
 
+## Mark
+
+The mark is an andon cord hanging from its rail: the cord any worker may pull to stop the line, drawn as a J.
+[`design-system/mark.html`](design-system/mark.html) shows its construction, sizes and lockup in both themes.
+
+- It is ink (`currentColor`, so `--color-text-primary`), never a hue, never on a tile, never outlined. This is rule 1.
+- One source: `BrandMark` in `internal/controlplane/web/src/components/ui/brand.jsx`, and the same paths in
+  `public/favicon.svg`, which follows `prefers-color-scheme` because a browser tab has no theme of ours.
+- The lockup is the mark at 20px beside "Jidoka" in Plex Sans semibold, gap 8px. Smallest size 16px.
+- The favicon is the one place the mark shows state: its handle may take the andon colour of the worst job on the
+  dashboard (stopped, then attention, then running). Wiring that is #18.
+
 ## Hairline figures
 
 [Hairline](https://www.npmjs.com/package/@lucasmarkes/hairline) figures are allowed in two places only: **empty
