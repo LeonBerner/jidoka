@@ -5,5 +5,5 @@ resources:
   - ../runner-daemon
 images:
   - name: jidoka-control-plane
-    newName: europe-west2-docker.pkg.dev/jidoka-prod/jidoka/control-plane
-    digest: sha256:47ac896302292892a47dd120cba73a3a460323f4bcee98943316a6b38bc86651
+    newName: ghcr.io/leonberner/jidoka-control-plane
+    newTag: latest
