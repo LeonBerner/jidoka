@@ -7,11 +7,13 @@ GitHub and Linear rather than taking webhooks.
 
 ## Set up with the script
 
-As root, on Ubuntu or Debian, replacing `v0.5.0` with the published release tag you want:
+As root, on Ubuntu or Debian, replacing `v0.1.0` with the published release tag you want:<!-- x-release-please-version -->
 
+<!-- x-release-please-start-version -->
 ```sh
-JIDOKA_VERSION=v0.5.0 bash scripts/setup-vm.sh
+JIDOKA_VERSION=v0.1.0 bash scripts/setup-vm.sh
 ```
+<!-- x-release-please-end -->
 
 It installs Jidoka, Git, the GitHub CLI, Claude Code and Codex, runs `jidoka init` as the
 `jidoka` user in `/home/jidoka`, and installs the systemd services, which run from that

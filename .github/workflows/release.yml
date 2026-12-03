@@ -2,8 +2,8 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v[0-9]*"
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
@@ -14,20 +14,73 @@ on:
 permissions:
   contents: read
 
+# One release at a time, never cancelled. A queued run that GitHub replaces is safe to lose: the
+# next run's release-please finds any merged release PR still labelled `autorelease: pending`,
+# and its pending-release job finds any unfinished draft.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
+  release-please:
+    name: Release PR
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # A personal token, not GITHUB_TOKEN: release PRs it opens trigger CI, and its owner is the
+      # bypass actor on the `v*` tag ruleset.
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  # Release-please leaves each new release as a draft. The draft, not release-please's step
+  # outputs, is what this workflow finishes, so a run that failed after creating the draft is
+  # finished by a rerun or by the next push to main.
+  pending-release:
+    name: Find draft release
+    needs: release-please
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # listing draft releases needs write access
+    outputs:
+      tag_name: ${{ steps.draft.outputs.tag_name }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          drafts=$(gh release list --limit 100 --json tagName,isDraft \
+            --jq '.[] | select(.isDraft and (.tagName | startswith("v"))) | .tagName')
+          if [[ $(grep -c . <<<"$drafts") -gt 1 ]]; then
+            echo "::error::More than one draft release is waiting: $(tr '\n' ' ' <<<"$drafts")"
+            exit 1
+          fi
+          echo "tag_name=$drafts" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build release assets
+    needs: pending-release
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch'
+      || (needs.pending-release.result == 'success' && needs.pending-release.outputs.tag_name != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
-      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || needs.pending-release.outputs.tag_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'push' && needs.pending-release.outputs.tag_name || '' }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -41,9 +94,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git cat-file -t "refs/tags/$RELEASE_VERSION")" = tag
-          test "$(git rev-parse "refs/tags/$RELEASE_VERSION^{}")" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          test "$(git rev-parse "refs/tags/$RELEASE_VERSION^{commit}")" = "$(git rev-parse HEAD)"
+          git merge-base --is-ancestor HEAD origin/main
       - name: Build release set
         run: bash scripts/release.sh "$RELEASE_VERSION" dist
       - name: Prove reproducible release set
@@ -52,6 +104,11 @@ jobs:
           diff -qr dist dist-repeat
       - name: Verify release set
         run: bash scripts/verify-release.sh dist "$RELEASE_VERSION"
+      - name: Attest build provenance
+        if: github.event_name == 'push'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
       - name: Upload release set
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -60,51 +117,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish:
-    name: Publish GitHub release
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      pull-requests: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      RELEASE_VERSION: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Write release notes
-        shell: bash
-        run: |
-          set -euo pipefail
-          previous=$(bash scripts/previous-tag.sh "$RELEASE_VERSION")
-          bash scripts/changelog.sh "$previous" "$RELEASE_VERSION" > "$RUNNER_TEMP/release-notes.md"
-          cat "$RUNNER_TEMP/release-notes.md"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: jidoka-release-assets
-          path: dist
-      - name: Create GitHub release
-        shell: bash
-        run: |
-          set -euo pipefail
-          flags=(--verify-tag --notes-file "$RUNNER_TEMP/release-notes.md")
-          if [[ "$RELEASE_VERSION" == *-* ]]; then
-            flags+=(--prerelease)
-          fi
-          gh release create "$RELEASE_VERSION" dist/* \
-            --title "Jidoka $RELEASE_VERSION" \
-            "${flags[@]}"
-
   publish-image:
     name: Publish ${{ matrix.image.title }} image
-    if: github.event_name == 'push'
-    needs: build
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' }}
+    needs:
+      - pending-release
+      - build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -123,12 +141,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     env:
-      RELEASE_VERSION: ${{ github.ref_name }}
+      RELEASE_VERSION: ${{ needs.pending-release.outputs.tag_name }}
       IMAGE_SUFFIX: ${{ matrix.image.suffix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.pending-release.outputs.tag_name }}
           persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -143,6 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY,,}${IMAGE_SUFFIX}"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
           {
             echo "tags<<EOF"
             echo "${image}:${RELEASE_VERSION}"
@@ -152,6 +174,7 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - name: Build and push multi-arch image
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -161,3 +184,40 @@ jobs:
           build-args: |
             VERSION=${{ env.RELEASE_VERSION }}
           tags: ${{ steps.meta.outputs.tags }}
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          # Storage records need an organization-owned repository.
+          create-storage-record: false
+
+  publish:
+    name: Publish GitHub release
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.publish-image.result == 'success' }}
+    needs:
+      - pending-release
+      - build
+      - publish-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_VERSION: ${{ needs.pending-release.outputs.tag_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jidoka-release-assets
+          path: dist
+      # Release-please created the release as a draft with its notes. It goes public only once
+      # every asset and image is out.
+      - name: Upload assets and publish the draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_VERSION" dist/* --clobber
+          gh release edit "$RELEASE_VERSION" --title "Jidoka $RELEASE_VERSION" --draft=false

@@ -63,11 +63,34 @@ Do not replace a pinned SHA with a mutable tag.
 - Keep changes focused.
 - Include tests for changed behavior.
 - Update `ARCHITECTURE.md` when current boundaries or contracts change.
-- Use Conventional Commit messages.
+- Title the pull request as a Conventional Commit. See [Commits and releases](#commits-and-releases).
 - Explain what was verified, including browser checks for UI work.
 - Do not commit credentials, local configuration, databases, or run artifacts.
 
-Changes to `main` must go through a pull request and pass the required `check`, `Linux checks`, and `macOS checks`
+Changes to `main` must go through a pull request and pass the required `check`, `Linux checks`, `macOS checks`, and `PR title`
 statuses. By participating, you agree to follow the
 [Code of Conduct](CODE_OF_CONDUCT.md). Contributions use the project's
 [MIT License](LICENSE).
+
+## Commits and releases
+
+Pull requests are squash-merged, so the PR title becomes the commit subject on `main`. Write it
+as a Conventional Commit, `type(scope): subject` with the scope optional. The `PR title` check
+accepts `feat`, `fix`, `perf`, `revert`, `docs`, `chore`, `ci`, `test`, `refactor`, `build` and
+`style`. Mark a breaking change with `!`, as in `feat!: drop the v1 webhook payload`.
+
+[Release-please](https://github.com/googleapis/release-please) keeps one release PR open and
+updates it on every merge to `main`. It proposes the next version and the changelog, and bumps
+the version pins in the docs. Only `feat`, `fix`, `perf` and `revert` appear in the changelog.
+Below 1.0, `feat` and breaking changes bump the minor version and everything else bumps the patch.
+
+Merging the release PR is the release. The owner merges it by hand; nothing merges it
+automatically. The `Release` workflow then tags the merge commit, creates a draft GitHub
+release, uploads the binaries, pushes the container images, and only then publishes the release.
+
+To pick the version yourself, add a `Release-As: 1.0.0` line to the squash commit message when
+you merge a pull request. Commits whose titles did not follow these rules can be added to the
+next changelog with a `BEGIN_COMMIT_OVERRIDE` block in the release PR's description.
+
+To check that a release builds without publishing anything, run the `Release` workflow by hand
+with a test version such as `v0.2.0-test.1`. It builds and verifies the release set and stops.

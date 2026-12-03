@@ -15,4 +15,5 @@ Require human review (`decision: "human_review"`, `risk: "medium"` or `"high"`) 
 - **Core auth & multi-tenant security boundaries:** login/OAuth flows, session/cookie handling, token-scope enforcement, tenant isolation, cryptography, or secrets management
 - **Billing & breaking contracts:** payments, pricing, billing logic, or breaking changes to public/wire APIs
 - **CI/CD & production infrastructure:** changes to `.github/workflows/`, production deployment/infrastructure configs, or major dependency upgrades
+- **Releases:** release-please pull requests (branch `release-please--*` or label `autorelease: pending`). Merging one publishes a release, so only the owner merges it. Never approve these.
 - **Integrity:** disabling, weakening, or deleting tests to make CI pass, or sweeping changes unrelated to the requested task
