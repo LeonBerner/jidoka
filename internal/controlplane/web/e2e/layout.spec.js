@@ -1,0 +1,177 @@
+// Layout promises a screenshot shows but does not name, asserted on the
+// rendered page so a refactor that keeps them passes and a regression fails.
+import { expect, test } from "@playwright/test";
+import { open, settled, viewports } from "./app.js";
+
+const box = locator => locator.evaluateAll(elements => elements.map(element => {
+  const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+  return { top, right, bottom, left, width, height };
+}));
+
+test.describe("phone", () => {
+  test.use({ viewport: viewports.phone });
+
+  test("the navigation is a bar of the five pages along the bottom, clear of the page", async ({ page }) => {
+    await open(page, "#/jobs");
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Jobs", "Automations", "Runners", "Settings"]);
+    const [bar] = await box(nav);
+    expect(bar.bottom).toBe(viewports.phone.height);
+    const links = await box(nav.getByRole("link"));
+    expect(new Set(links.map(link => link.top)).size, "the five links share one row").toBe(1);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [last] = await box(page.locator(".app-main .page > *").last());
+    expect(last.bottom, "the end of the page scrolls above the bar").toBeLessThanOrEqual(bar.top);
+  });
+
+  test("the dashboard chart leaves room for its last date", async ({ page }) => {
+    await open(page, "#/dashboard");
+    const chart = page.locator(".chart-dates").first();
+    const [frame] = await box(chart);
+    const labels = await chart.locator("span").evaluateAll(spans => spans.filter(span => span.textContent).map(span => {
+      const range = document.createRange();
+      range.selectNodeContents(span);
+      return range.getBoundingClientRect().right;
+    }));
+    expect(labels.at(-1), "the last date's text ends inside the chart").toBeLessThanOrEqual(frame.right);
+  });
+
+  test("the spend table keeps its spend columns", async ({ page }) => {
+    await open(page, "#/dashboard");
+    await page.getByRole("tab", { name: "Spending" }).click();
+    const heads = page.locator(".spend-group-table thead th");
+    await expect(heads.first()).toBeVisible();
+    for (const head of await heads.all()) await expect(head).toBeVisible();
+  });
+
+  test("a gate's step row keeps its chevron on one line", async ({ page }) => {
+    await open(page, "#/jobs/t_gate");
+    const rows = page.locator(".step-row");
+    await expect(rows.first()).toBeVisible();
+    for (const row of await rows.all()) {
+      const middles = (await box(row.locator(":scope > *:visible"))).map(child => child.top + child.height / 2);
+      expect(Math.max(...middles) - Math.min(...middles), "one line").toBeLessThan(4);
+    }
+    await expect(page.locator(".step-error:visible, .step-note:visible, .step-spend:visible")).toHaveCount(0);
+  });
+
+  test("a wide pipeline scrolls inside its settings card", async ({ page }) => {
+    await open(page, "#/settings/pipelines");
+    await expect(page.locator(".settings-section").first()).toBeVisible();
+    for (const section of await page.locator(".settings-section").all()) {
+      const fits = await section.evaluate(element => element.getBoundingClientRect().right <= document.documentElement.clientWidth);
+      expect(fits).toBe(true);
+    }
+  });
+
+  test("the board is one column", async ({ page }) => {
+    await open(page, "#/jobs");
+    const columns = await box(page.locator(".board-column"));
+    expect(new Set(columns.map(column => column.left)).size).toBe(1);
+  });
+});
+
+test.describe("desktop", () => {
+  test.use({ viewport: viewports.desktop });
+
+  test("board columns sit side by side at one full height", async ({ page }) => {
+    await open(page, "#/jobs");
+    const columns = await box(page.locator(".board-column"));
+    expect(columns.length).toBeGreaterThan(1);
+    expect(new Set(columns.map(column => column.top)).size, "one row").toBe(1);
+    expect(new Set(columns.map(column => column.height)).size, "one height").toBe(1);
+  });
+
+  test("pipeline nodes are one height and stay inside the pipeline", async ({ page }) => {
+    await open(page, "#/jobs/t_running");
+    const pipeline = page.locator(".pipeline").first();
+    const nodes = await box(pipeline.locator("li"));
+    expect(nodes.length).toBeGreaterThan(1);
+    expect(new Set(nodes.map(node => node.height)).size).toBe(1);
+    const [frame] = await box(pipeline.locator("ol"));
+    for (const node of nodes) {
+      expect(node.top).toBeGreaterThan(frame.top);
+      expect(node.bottom).toBeLessThan(frame.bottom);
+    }
+  });
+
+  test("a stat tile's sparkline is a full-width layer behind its text", async ({ page }) => {
+    await open(page, "#/dashboard");
+    const tile = page.locator(".stat-tile").filter({ has: page.locator(".sparkline") }).first();
+    const fills = await tile.evaluate(element => {
+      const line = element.querySelector(".sparkline").getBoundingClientRect();
+      const frame = element.getBoundingClientRect();
+      return Math.abs(line.width - element.clientWidth) < 1 && Math.abs(frame.bottom - element.clientTop - line.bottom) < 1;
+    });
+    expect(fills, "the line spans the tile and sits on its bottom edge").toBe(true);
+    const behind = await tile.evaluate(element => {
+      const line = element.querySelector(".sparkline");
+      const text = [...element.children].find(child => child !== line);
+      return Number(getComputedStyle(line).zIndex) < Number(getComputedStyle(text).zIndex) && getComputedStyle(line).pointerEvents === "none";
+    });
+    expect(behind).toBe(true);
+  });
+
+  test("the model column's head lines up with its names", async ({ page }) => {
+    await open(page, "#/dashboard");
+    await page.getByRole("tab", { name: "Models" }).click();
+    const head = page.locator(".model-table th.model-name-col");
+    await expect(head).toHaveCSS("text-align", "left");
+  });
+
+  test("the New job form draws one chevron per select, one title hint, and keeps Start job in view", async ({ page }) => {
+    await open(page, "#/new");
+    const selects = page.locator(".app-main select");
+    await expect(page.locator(".app-main .select-field-chevron")).toHaveCount(await selects.count());
+    for (const select of await selects.all()) await expect(select).toHaveCSS("background-image", "none");
+    await expect(page.getByText("The first line becomes the job's title.")).toHaveCount(1);
+    await expect(page.locator("#new-job-prompt")).toHaveAttribute("rows", "8");
+    await expect(page.getByRole("button", { name: "Start job" })).toBeInViewport();
+  });
+
+  test("Team tables scroll inside their own frame", async ({ page }) => {
+    await open(page, "#/settings/team");
+    const tables = page.locator(".app-main table");
+    expect(await tables.count()).toBeGreaterThan(0);
+    for (const table of await tables.all()) await expect(table.locator("xpath=..")).toHaveClass(/table-scroll/);
+  });
+
+  test("a job's load error shows inside the page frame", async ({ page }) => {
+    await open(page, "#/jobs/t_gate", { scenario: "error" });
+    await expect(page.locator(".app-main .page [role=alert]")).toBeVisible();
+  });
+
+  test("every CSS variable the app uses is defined", async ({ page }) => {
+    await open(page, "#/dashboard");
+    const missing = await page.evaluate(() => {
+      const used = new Set();
+      const visit = rules => {
+        for (const rule of rules) {
+          if (rule.cssRules) visit(rule.cssRules);
+          for (const match of (rule.cssText || "").matchAll(/var\((--[\w-]+)\s*\)/g)) used.add(match[1]);
+        }
+      };
+      for (const sheet of document.styleSheets) visit(sheet.cssRules);
+      const root = getComputedStyle(document.documentElement);
+      return [...used].filter(name => !root.getPropertyValue(name).trim());
+    });
+    expect(missing).toEqual([]);
+  });
+});
+
+test.describe("loading", () => {
+  for (const hash of ["#/dashboard", "#/jobs", "#/jobs/t_gate", "#/automations", "#/runners", "#/new", "#/settings/team", "#/settings/account"]) {
+    test(`${hash} shows a still skeleton, not Loading text, while it loads`, async ({ page }) => {
+      let release;
+      const held = new Promise(resolve => { release = resolve; });
+      await open(page, hash, { held });
+      const skeleton = page.locator(".skeleton").first();
+      await expect(skeleton).toBeVisible();
+      await expect(skeleton, "reduced motion stops the shimmer").toHaveCSS("animation-name", "none");
+      await expect(page.locator(".page-note").filter({ hasText: /^Loading\b/ })).toHaveCount(0);
+      release();
+      await settled(page);
+    });
+  }
+});

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "test": "node --test src/*.test.js"
+    "test": "node --test src/*.test.js",
+    "e2e": "vite build && node e2e/gate.js",
+    "e2e:update": "vite build && node e2e/gate.js --update"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -18,9 +20,12 @@
     "tailwind-merge": "3.7.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.3.0",
+    "hallmark": "github:Nutlope/hallmark#04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
     "jsdom": "^31.0.1",
+    "puppeteer-core": "26.0.0",
     "tailwindcss": "4.3.5",
     "vite": "8.3.8"
   }

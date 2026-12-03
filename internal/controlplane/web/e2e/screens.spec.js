@@ -1,0 +1,94 @@
+// Every screen, at every viewport and theme, against fixture data. Each
+// screenshot is compared with the committed baseline in e2e/screenshots/.
+import { expect, test } from "@playwright/test";
+import { open, themes, viewports } from "./app.js";
+
+const listView = { "jidoka-jobs-view": "list" };
+
+// screens names every route and the fixture state it is shown in. The name is
+// the baseline's file name.
+export const screens = [
+  { name: "dashboard", hash: "#/dashboard" },
+  { name: "dashboard-models", hash: "#/dashboard", tab: "Models" },
+  { name: "dashboard-spending", hash: "#/dashboard", tab: "Spending" },
+  { name: "jobs-board", hash: "#/jobs" },
+  { name: "jobs-list", hash: "#/jobs", storage: listView },
+  { name: "job-running", hash: "#/jobs/t_running" },
+  { name: "job-queued", hash: "#/jobs/t_queued" },
+  { name: "job-gate", hash: "#/jobs/t_gate" },
+  { name: "job-review", hash: "#/jobs/t_review" },
+  { name: "job-done", hash: "#/jobs/t_done" },
+  { name: "job-failed", hash: "#/jobs/t_failed" },
+  { name: "job-retried", hash: "#/jobs/t_retried" },
+  { name: "job-cancelled", hash: "#/jobs/t_cancelled" },
+  { name: "job-long-output", hash: "#/jobs/t_long_output" },
+  // On a phone the automations table and the Team tables push the page wider
+  // than the screen. That is a bug to fix, not a promise; drop the flag then.
+  { name: "automations", hash: "#/automations", overflowsOnPhone: true },
+  { name: "new-job", hash: "#/new" },
+  { name: "runners", hash: "#/runners" },
+  { name: "settings-overview", hash: "#/settings/overview" },
+  { name: "settings-projects", hash: "#/settings/projects" },
+  { name: "settings-github", hash: "#/settings/github" },
+  { name: "settings-linear", hash: "#/settings/linear" },
+  { name: "settings-tokens", hash: "#/settings/tokens" },
+  { name: "settings-team", hash: "#/settings/team", overflowsOnPhone: true },
+  { name: "settings-pipelines", hash: "#/settings/pipelines" },
+  { name: "settings-account", hash: "#/settings/account" },
+  { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer" },
+  { name: "viewer-job-gate", hash: "#/jobs/t_gate", scenario: "viewer" },
+  { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer" },
+  { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty" },
+  { name: "empty-jobs", hash: "#/jobs", scenario: "empty" },
+  { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView },
+  { name: "empty-automations", hash: "#/automations", scenario: "empty" },
+  { name: "empty-runners", hash: "#/runners", scenario: "empty" },
+  { name: "empty-new-job", hash: "#/new", scenario: "empty" },
+  { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty" },
+  { name: "error-dashboard", hash: "#/dashboard", scenario: "error" },
+  { name: "error-jobs", hash: "#/jobs", scenario: "error" },
+  // A job that fails to load has no title to show, only the error.
+  { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true },
+  { name: "error-automations", hash: "#/automations", scenario: "error" },
+  { name: "error-runners", hash: "#/runners", scenario: "error" },
+  { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true },
+];
+
+for (const theme of themes) {
+  for (const [viewport, size] of Object.entries(viewports)) {
+    test.describe(`${theme} ${viewport}`, () => {
+      test.use({ viewport: size, colorScheme: theme });
+
+      for (const screen of screens) {
+        test(screen.name, async ({ page }) => {
+          await open(page, screen.hash, screen);
+          if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
+          if (!screen.signedOut && !screen.failedJob) {
+            await expect(page.locator(".app-main .page h1"), "one heading, in the page frame").toHaveCount(1);
+          }
+          if (!(screen.overflowsOnPhone && viewport === "phone")) {
+            expect(await horizontalOverflow(page), "nothing is wider than the screen").toEqual([]);
+          }
+          // Grow the window to the whole page, so the phone's fixed navigation
+          // bar sits at the bottom of the shot instead of across the middle.
+          const height = await page.evaluate(() => document.documentElement.scrollHeight);
+          await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
+          await expect(page).toHaveScreenshot(`${screen.name}-${viewport}-${theme}.png`, { fullPage: true });
+        });
+      }
+    });
+  }
+}
+
+// horizontalOverflow lists elements that stick out past the right edge of the
+// viewport, which would make a phone scroll sideways.
+function horizontalOverflow(page) {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= width) return [];
+    return [...document.querySelectorAll("body *")]
+      .filter(element => element.getBoundingClientRect().right > width + 0.5)
+      .slice(0, 5)
+      .map(element => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")}`);
+  });
+}

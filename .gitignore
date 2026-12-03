@@ -11,3 +11,7 @@ internal/controlplane/web/node_modules/
 
 # Hallmark sloplint screenshots and records
 .hallmark/
+
+# Playwright output from the web app's browser gate
+internal/controlplane/web/e2e/results/
+internal/controlplane/web/e2e/report/
