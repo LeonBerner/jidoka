@@ -34,13 +34,18 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			host, repo, err := stepForge("merge")
+			if err != nil {
+				return err
+			}
 			return ship.Merge(command.Context(), ship.MergeOptions{
 				Control:       control,
 				Branch:        os.Getenv("JIDOKA_BRANCH"),
 				AutoMerge:     os.Getenv("JIDOKA_AUTO_MERGE") == "true",
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
-				GH:            runGH,
+				Forge:         host,
+				Repo:          repo,
 				Log:           options.stdout,
 			})
 		},
@@ -50,7 +55,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// newPushCommand pushes the job's branch. A push GitHub rejects fails the step
+// newPushCommand pushes the job's branch. A push the forge rejects fails the step
 // with GitHub's answer, so a job whose work never reached GitHub fails.
 func newPushCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
@@ -161,12 +166,4 @@ func runGit(ctx context.Context, stdout io.Writer, args ...string) (string, erro
 	command.Stderr = &stderr
 	err := command.Run()
 	return stderr.String(), err
-}
-
-func runGH(ctx context.Context, args ...string) ([]byte, string, error) {
-	var stdout, stderr bytes.Buffer
-	command := exec.CommandContext(ctx, "gh", args...)
-	command.Stdout, command.Stderr = &stdout, &stderr
-	err := command.Run()
-	return stdout.Bytes(), stderr.String(), err
 }

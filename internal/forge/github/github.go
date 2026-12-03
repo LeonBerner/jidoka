@@ -145,7 +145,9 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	return forge.Identity{Name: found.Name, Email: found.Email}, err
 }
 
-func (f *Forge) PRURL(repo forge.RepoRef, number int) string {
+func (f *Forge) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
+
+func prURL(repo forge.RepoRef, number int) string {
 	return fmt.Sprintf("https://github.com/%s/pull/%d", repo.Path(), number)
 }
 

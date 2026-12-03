@@ -15,6 +15,7 @@ import (
 const script = `#!/bin/sh
 dir=%q
 printf '%%s\n' "$*" >> "$dir/calls"
+printf '%%s\n' "$GH_TOKEN" >> "$dir/tokens"
 if [ -f "$dir/fail" ]; then cat "$dir/fail" >&2; exit 1; fi
 if [ -f "$dir/fail-on" ]; then
   pattern=$(head -n 1 "$dir/fail-on")
@@ -59,11 +60,28 @@ case "$1 $2" in
 "pr create")
   number=$(cat "$dir/next-pr")
   echo $((number + 1)) > "$dir/next-pr"
-  while [ $# -gt 0 ]; do if [ "$1" = --body-file ]; then cp "$2" "$dir/pr-body-$number"; fi; shift; done
   branch=$(git branch --show-current)
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --head) branch=$2;;
+    --title) printf '%%s\n' "$2" > "$dir/pr-title-$number";;
+    --body-file) if [ "$2" = - ]; then cat > "$dir/pr-body-$number"; else cp "$2" "$dir/pr-body-$number"; fi;;
+    esac
+    shift
+  done
   printf '[{"number":%%s,"state":"OPEN","isCrossRepository":false}]' "$number" > "$dir/prlist-$(printf %%s "$branch" | tr / _)"
   cp "$dir/open-pr" "$dir/pr-$number"
   echo "https://github.com/owner/repo/pull/$number"
+  exit 0;;
+"pr edit")
+  number=$3
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --title) printf '%%s\n' "$2" > "$dir/pr-title-$number";;
+    --body-file) if [ "$2" = - ]; then cat > "$dir/pr-body-$number"; else cp "$2" "$dir/pr-body-$number"; fi;;
+    esac
+    shift
+  done
   exit 0;;
 "pr checks")
   if [ "$(cat "$dir/checks" 2>/dev/null)" = none ]; then echo "no checks reported on the 'jidoka/t_1' branch" >&2; exit 1; fi
@@ -305,6 +323,9 @@ func (g *GitHub) SetRemote(remote string) {
 // Calls returns each gh command line so far.
 func (g *GitHub) Calls() []string { return lines(g.read("calls")) }
 
+// Tokens returns the GH_TOKEN each gh call so far had, in the order of Calls.
+func (g *GitHub) Tokens() []string { return lines(g.read("tokens")) }
+
 // Posted returns the comments posted through the API, oldest first.
 func (g *GitHub) Posted() []Post {
 	g.t.Helper()
@@ -344,8 +365,15 @@ func (g *GitHub) Merged() []string { return lines(g.read("merged")) }
 // PRComments returns the comments agents posted with gh pr comment.
 func (g *GitHub) PRComments() []string { return lines(g.read("pr-comments")) }
 
-// PRBody is the body a step gave pr create for a pull request.
+// PRBody is the body a step last gave pr create or pr edit for a pull
+// request.
 func (g *GitHub) PRBody(number int) string { return g.read("pr-body-" + strconv.Itoa(number)) }
+
+// PRTitle is the title a step last gave pr create or pr edit for a pull
+// request.
+func (g *GitHub) PRTitle(number int) string {
+	return strings.TrimSuffix(g.read("pr-title-"+strconv.Itoa(number)), "\n")
+}
 
 func lines(text string) []string {
 	if text == "" {

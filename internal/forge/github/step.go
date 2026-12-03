@@ -1,0 +1,83 @@
+package github
+
+import (
+	"context"
+	"errors"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
+)
+
+// Step is GitHub as a run's steps see it: gh with the step's own token.
+type Step struct {
+	client *ghclient.Client
+}
+
+var _ forge.Step = (*Step)(nil)
+
+// NewStep returns GitHub for a step. Every gh command uses token.
+func NewStep(token string) *Step {
+	client := ghclient.New().WithToken(func(context.Context, string) (string, error) { return token, nil })
+	return &Step{client: client}
+}
+
+func (s *Step) Clone(ctx context.Context, repo forge.RepoRef, directory string) error {
+	return stepFailure(s.client.Clone(ctx, repo.Path(), directory))
+}
+
+func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.BranchPR, error) {
+	found, err := s.client.BranchPR(ctx, repo.Path(), branch)
+	if err != nil || found == nil {
+		return nil, stepFailure(err)
+	}
+	pr := &forge.BranchPR{Number: found.Number, URL: found.URL, State: prState(found.State), HeadSHA: found.HeadRefOid}
+	for _, comment := range found.Comments {
+		pr.Comments = append(pr.Comments, forge.PRComment{Body: comment.Body, Hidden: comment.IsMinimized})
+	}
+	for _, label := range found.Labels {
+		pr.Labels = append(pr.Labels, label.Name)
+	}
+	return pr, nil
+}
+
+func (s *Step) CreatePR(ctx context.Context, repo forge.RepoRef, change forge.PRChange) (string, error) {
+	url, err := s.client.CreatePR(ctx, repo.Path(), change.Head, change.Base, change.Title, change.Body)
+	return url, stepFailure(err)
+}
+
+func (s *Step) EditPR(ctx context.Context, repo forge.RepoRef, number int, change forge.PRChange) error {
+	return stepFailure(s.client.EditPR(ctx, repo.Path(), number, change.Base, change.Title, change.Body))
+}
+
+func (s *Step) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	return stepFailure(s.client.PostComment(ctx, repo.Path(), number, body))
+}
+
+func (s *Step) EnsureLabel(ctx context.Context, repo forge.RepoRef, label forge.Label) error {
+	return stepFailure(s.client.CreateLabel(ctx, repo.Path(), label.Name, label.Color, label.Description))
+}
+
+func (s *Step) AddLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
+	return stepFailure(s.client.AddLabel(ctx, repo.Path(), number, label))
+}
+
+func (s *Step) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
+	return stepFailure(s.client.RemoveLabel(ctx, repo.Path(), number, label))
+}
+
+func (s *Step) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
+
+// stepFailure classifies a gh failure and reads as GitHub's own answer, so a
+// step's log says what GitHub refused and not how gh was called.
+func stepFailure(err error) error {
+	classified := classify(err)
+	var failure *ghclient.Error
+	if classified == nil || !errors.As(err, &failure) || failure.Detail == "" {
+		return classified
+	}
+	message := errors.New(failure.Detail)
+	if kind := forge.KindOf(classified); kind != "" {
+		return forge.Classify(kind, message)
+	}
+	return message
+}

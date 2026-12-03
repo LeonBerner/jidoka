@@ -2,10 +2,12 @@ package ship
 
 import (
 	"context"
-	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func TestCheckTripwireCleanChangePasses(t *testing.T) {
@@ -127,63 +129,33 @@ func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 		}
 	}
 
-	// Verify Merge creates missing label and retries pr edit.
+	// Merge creates the label, with its color, before it labels the pull request.
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
-	var calls []string
-	editAttempts := 0
-	gh := func(_ context.Context, args ...string) ([]byte, string, error) {
-		joined := strings.Join(args, " ")
-		calls = append(calls, joined)
-		if args[0] == "pr" && args[1] == "view" {
-			return []byte(`{"number":7,"url":"https://github.com/o/r/pull/7","state":"OPEN","headRefOid":"sha1"}`), "", nil
-		}
-		if args[0] == "pr" && args[1] == "edit" {
-			editAttempts++
-			if editAttempts == 1 {
-				return nil, "label not found", errors.New("exit status 1")
-			}
-		}
-		return nil, "", nil
-	}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh}); err != nil {
+	gh := stepForge(forge.PROpen, "")
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 5 {
-		t.Fatalf("expected 5 gh calls (view, comment, edit fail, label create, edit retry), got %q", calls)
+	want := []string{"find jidoka/t_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire"}
+	if !slices.Equal(gh.Calls, want) {
+		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
-	if !strings.Contains(calls[1], "Human review required (tripwire)") {
-		t.Fatalf("expected tripwire heading in comment: %q", calls[1])
-	}
-	if !strings.HasPrefix(calls[3], "label create merge-gate:tripwire ") {
-		t.Fatalf("expected label create fallback, got %q", calls[3])
-	}
-	if calls[4] != "pr edit 7 --add-label merge-gate:tripwire" {
-		t.Fatalf("expected retry pr edit, got %q", calls[4])
+	if !strings.Contains(gh.PR.Comments[0].Body, "Human review required (tripwire)") {
+		t.Fatalf("expected tripwire heading in comment: %q", gh.PR.Comments[0].Body)
 	}
 }
 
 func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
-	var calls []string
-	gh := func(_ context.Context, args ...string) ([]byte, string, error) {
-		calls = append(calls, strings.Join(args, " "))
-		if args[0] == "pr" && args[1] == "view" {
-			return []byte(`{"number":7,"url":"https://github.com/o/r/pull/7","state":"OPEN","headRefOid":"sha2","labels":[{"name":"merge-gate:auto-merge"},{"name":"bug"}]}`), "", nil
-		}
-		return nil, "", nil
-	}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, GH: gh}); err != nil {
+	gh := stepForge(forge.PROpen, "sha2")
+	gh.PR.Labels = []string{"merge-gate:auto-merge", "bug"}
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 4 {
-		t.Fatalf("expected 4 gh calls (view, comment, add-label, remove-label), got %q", calls)
-	}
-	if calls[2] != "pr edit 7 --add-label merge-gate:tripwire" {
-		t.Fatalf("expected add-label call, got %q", calls[2])
-	}
-	if calls[3] != "pr edit 7 --remove-label merge-gate:auto-merge" {
-		t.Fatalf("expected stale label removal (keeping unrelated 'bug' label), got %q", calls[3])
+	// The unrelated bug label stays.
+	want := []string{"find jidoka/t_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire", "remove-label 7 merge-gate:auto-merge"}
+	if !slices.Equal(gh.Calls, want) {
+		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
 }
