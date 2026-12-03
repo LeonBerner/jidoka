@@ -72,6 +72,8 @@ github:
 #     handle: jidoka
 #     repositories: [team/app]
 #     token_env: FORGEJO_TOKEN
+#     # issues:
+#     #   allowed_users: [your-forgejo-login]
 
 # notify:
 #   webhook: https://hooks.slack.com/services/...
@@ -106,7 +108,7 @@ github:
 | `github_issues.in_progress_label` | Optional label added while Jidoka is actively working on an issue and removed when the job returns, fails, or finishes |
 | `github_issues.poll_seconds` | How often Jidoka polls GitHub Issues, in seconds. Minimum `10`, defaults to `60` |
 | `github_issues.max_jobs_per_hour` | Maximum number of jobs GitHub Issues can start per hour. Defaults to `10` |
-| `forges` | Code hosts besides GitHub, such as a Forgejo server: `host`, `kind: forgejo`, `handle`, `repositories`, optional `api_url`, and `token_env`, the environment variable holding the bot's token. See [Forgejo](forgejo.md) |
+| `forges` | Code hosts besides GitHub, such as a Forgejo server: `host`, `kind: forgejo`, `handle`, `repositories`, optional `api_url`, and `token_env`, the environment variable holding the bot's token. An optional `issues` block starts jobs from labelled issues, with keys like those of `github_issues`. See [Forgejo](forgejo.md) |
 | `linear.*` | Start jobs from Linear issues. Off unless `linear.projects` or `linear.teams` is set. See [Linear](linear.md) |
 | `notify.webhook` | Optional HTTP or HTTPS URL (overridden by `NOTIFY_WEBHOOK_URL`) that gets one JSON `POST` when a job pauses at an approval gate (`waiting`), needs a person on a pull request, or fails. Sends a Slack-compatible `text` field plus `ticket_id`, `title`, `repo`, `state`, `created_by`, and `url` (when `server.public_url` is set). Gate alerts include the pipeline's static `gate.message` and job URL; `gate.details`, prompts, and agent output are never sent |
 

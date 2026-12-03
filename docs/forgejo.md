@@ -84,6 +84,52 @@ curl -sS -X POST http://127.0.0.1:7331/jidoka/run \
   -d '{"key":"fix-1","vars":{"repo":"git.example.com/team/app"},"prompt":"Fix the toast position"}'
 ```
 
+### 5. Take work from issues (optional)
+
+Add an `issues` block to the server's entry, and a person you allow can hand Jidoka an issue
+by putting a label on it, as with [GitHub Issues](github-issues.md):
+
+```yaml
+forges:
+  - host: git.example.com
+    kind: forgejo
+    handle: jidoka
+    repositories: [team/app, team/site]
+    token_env: FORGEJO_TOKEN
+    issues:
+      allowed_users: [alice, bob]
+      # label: jidoka
+      # in_progress_label: in-progress
+      # repositories: [team/app]
+      # pipeline: default
+      # poll_seconds: 60
+      # max_jobs_per_hour: 10
+```
+
+| Key | Meaning |
+| --- | --- |
+| `allowed_users` | Required. The Forgejo logins whose label starts a job and whose replies run it again |
+| `label` | The trigger label. Defaults to `jidoka`. Create it in each repository |
+| `in_progress_label` | Optional label on the issue while its job runs. Create it too |
+| `repositories` | A subset of this server's `repositories` to watch. Defaults to all of them |
+| `pipeline` | The pipeline the jobs run. Defaults to `server.default_pipeline`. A `pipeline:<name>` label on the issue overrides it |
+| `poll_seconds` | How often Jidoka reads the issues. Minimum `10`, defaults to `60` |
+| `max_jobs_per_hour` | The most jobs the issues may start in an hour. Defaults to `10` |
+
+- **Who labelled it.** Jidoka reads the issue's timeline for the last time the label went on.
+  Only an allowed login starts a job. If the label last came off, the account is gone, or
+  the timeline is too long to read, no job starts.
+- **Replies.** A comment from an allowed login runs the job again with the comment added.
+  Jidoka's own comments end with `<!-- jidoka -->` and never count as replies.
+- **Writing back.** Jidoka comments when it starts, links the pull request, and says why a
+  job failed or ended with no change. When the pull request merges, it takes its labels off
+  and closes the issue.
+- **Taking it back.** Removing the label, closing the issue or deleting it cancels a running
+  job.
+
+Jobs from Forgejo issues show the source **Forgejo** in the web app. `jidoka reload` applies
+changes to the `issues` block with no restart.
+
 ## How it works on Forgejo
 
 Steps see `JIDOKA_FORGE_KIND=forgejo` and the API root in `JIDOKA_FORGE_API_URL`, and
@@ -117,5 +163,4 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
   and git credentials are given only for `https://<host>/owner/name`.
 - **Forgejo has no bot accounts**, so only the bot's own reviews are left out when Jidoka counts
   people's reviews.
-- **Not yet supported:** Forgejo issues as a job source, signing in to the dashboard with
-  Forgejo, and webhooks. Jidoka polls.
+- **Not yet supported:** signing in to the dashboard with Forgejo, and webhooks. Jidoka polls.
