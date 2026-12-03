@@ -56,6 +56,7 @@ just test
 python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
 python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
 (cd internal/controlplane/web && npm test)
+(cd internal/controlplane/web && npm run e2e)
 go test ./internal/runner
 ```
 
@@ -74,6 +75,75 @@ Git remote.
 pipelines. `internal/agentrunner/conformance_test.go` runs one
 suite on local, Docker, and Kubernetes runners. On Kubernetes only `kubectl` is fake. It reads the real Job manifest
 and starts the real sandbox code.
+
+## Web screenshots and sloplint
+
+`npm run e2e` (or `just e2e`) is the browser gate for the web app. It builds `dist/`, serves it with
+every `/api/*` call answered from fixtures, and:
+
+- opens every screen in Playwright at desktop (1440×900) and phone (390×844), in every theme the app
+  ships (dark only until the light theme lands), and compares a full-page screenshot with the
+  committed baseline in `internal/controlplane/web/e2e/screenshots/`;
+- asserts layout promises on the rendered page (`e2e/layout.spec.js`): one heading per page, five
+  items in the phone navigation, board columns of one height, skeletons while loading, and so on;
+- runs Hallmark's `sloplint --scope app --render`, pinned to a commit in `package.json`, over
+  `src/` and the served screens. A Floor failure fails the gate unless
+  `e2e/sloplint-baseline.json` lists it. The baseline holds the failures the UI had when the gate
+  arrived, so it may only shrink; fix one and the gate asks you to drop it.
+
+Baselines are Linux Chromium renders, because fonts render differently on each platform. On macOS
+and Windows the gate runs itself in the pinned Playwright Docker image
+(`mcr.microsoft.com/playwright:v<version>-noble`), so you need Docker running. On Linux it runs
+directly; run `npx playwright install --with-deps chromium` once. The comparison allows a
+per-pixel colour distance of 0.01, a level or two, so that Arm and x86 renders of the same page
+match; a changed token still fails it.
+
+### Add a fixture
+
+Fixtures live in `internal/controlplane/web/e2e/fixtures/`, one scenario per file:
+
+| Scenario | What it is |
+| --- | --- |
+| `factory` | an admin on a working install: jobs in every state, runners, automations, settings |
+| `viewer` | `factory`, seen by a viewer |
+| `empty` | a new install with no jobs, runners, automations or repositories |
+| `error` | `factory` with the data endpoints failing |
+| `signed-out` | nobody signed in |
+
+A scenario maps `"<METHOD> <path>[?<query>]"` to `{ "status": 200, "body": ... }`. A key with a
+query matches only requests with those parameter values, and the most specific key wins.
+`"extends": "factory"` starts from another scenario and replaces the responses you list. Write
+bodies in the shape the Go handler returns, and timestamps before `2026-06-01T12:00:00Z`: the
+browser clock is held there (`now` in `e2e/fixtures.js`), so relative times never change. A
+request with no fixture gets a 404 naming the missing key.
+
+To show a new state, add the responses to a scenario, add a row to `screens` in
+`e2e/screens.spec.js`, and run `npm run e2e:update`. A new route needs a row too.
+
+`node e2e/server.js` serves the build with the `factory` fixtures on port 4173
+(`E2E_SCENARIO=empty` picks another), to look at a scenario by hand.
+
+### Update baselines
+
+After a change that should move pixels, run `npm run e2e:update` (or `just e2e-update`). It
+rewrites every baseline, copies the README screenshots into `docs/screenshots/readonly-ui/`, and
+drops fixed entries from the sloplint baseline. It never adds a sloplint entry; waiving a new
+failure is a hand edit a reviewer sees. Look at every changed PNG in the diff before you commit.
+`docs/screenshots/readonly-ui/` is generated: do not edit it by hand.
+
+### Read a failed diff
+
+A failed screenshot leaves three images per test in `e2e/results/<test>/`: `-expected.png` (the
+baseline), `-actual.png` (this run) and `-diff.png` (changed pixels in red). The HTML report puts
+them side by side with a slider:
+
+```sh
+npx playwright show-report e2e/report
+```
+
+In CI both folders are uploaded as the `web-e2e-results` artifact when the gate fails. Download
+it and open `report/index.html`. If the change is intended, update the baselines; if not, the red
+pixels show where to look.
 
 ## Project layout
 
