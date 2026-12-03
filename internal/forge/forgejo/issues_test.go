@@ -68,7 +68,9 @@ func newTracking(t *testing.T) *tracking {
 }
 
 // at is seconds after the test started.
-func (p *tracking) at(seconds int) time.Time { return p.start.Add(time.Duration(seconds) * time.Second) }
+func (p *tracking) at(seconds int) time.Time {
+	return p.start.Add(time.Duration(seconds) * time.Second)
+}
 
 func (p *tracking) poll(t *testing.T) {
 	t.Helper()
