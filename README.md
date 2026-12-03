@@ -35,6 +35,16 @@ Install the latest stable release for Linux or macOS (`amd64` / `arm64`), verifi
 curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
 ```
 
+Every release archive and container image carries a signed build provenance attestation. To check
+that a download was built by this repository's release workflow:
+
+<!-- x-release-please-start-version -->
+```sh
+gh attestation verify jidoka_0.1.0_linux_amd64.tar.gz --repo LeonBerner/jidoka
+gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.1.0 --repo LeonBerner/jidoka
+```
+<!-- x-release-please-end -->
+
 Upgrade an existing install in place:
 
 <!-- x-release-please-start-version -->
