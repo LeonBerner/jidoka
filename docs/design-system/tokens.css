@@ -96,19 +96,19 @@
 
 /* Theme-independent scales. */
 :root {
-  --font-family-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-family-code: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Type: six steps, ratio about 1.15 to 1.2. Sizes in rem against a 16px root. */
-  --font-size-xs: 0.75rem;     --line-height-xs: 1rem;       /* 12/16 table heads, meta, badges */
-  --font-size-sm: 0.8125rem;   --line-height-sm: 1.25rem;    /* 13/20 table cells, logs, secondary */
-  --font-size-base: 0.875rem;  --line-height-base: 1.25rem;  /* 14/20 body, controls, nav */
-  --font-size-md: 1rem;        --line-height-md: 1.5rem;     /* 16/24 section heads */
-  --font-size-lg: 1.1875rem;   --line-height-lg: 1.625rem;   /* 19/26 page titles */
-  --font-size-xl: 1.4375rem;   --line-height-xl: 1.875rem;   /* 23/30 the job title on Job detail */
-  --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;       /* 12/16 table heads, meta, badges */
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13/20 table cells, logs, secondary */
+  --text-base: 0.875rem;  --text-base--line-height: 1.25rem;  /* 14/20 body, controls, nav */
+  --text-md: 1rem;        --text-md--line-height: 1.5rem;     /* 16/24 section heads */
+  --text-lg: 1.1875rem;   --text-lg--line-height: 1.625rem;   /* 19/26 page titles */
+  --text-xl: 1.4375rem;   --text-xl--line-height: 1.875rem;   /* 23/30 the job title on Job detail */
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
 
   /* Space: a 4px grid. Nothing between steps. */
   --spacing-0: 0;
