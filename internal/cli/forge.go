@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -15,7 +16,8 @@ import (
 )
 
 // stepForge is the forge of the job's repository, $JIDOKA_REPO, chosen by
-// $JIDOKA_FORGE_KIND and reached with the step's token.
+// $JIDOKA_FORGE_KIND and reached with the step's token: on Forgejo, at the
+// API root in $JIDOKA_FORGE_API_URL.
 func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	text := os.Getenv("JIDOKA_REPO")
 	if text == "" {
@@ -32,6 +34,12 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	switch kind := os.Getenv(forgeauth.KindEnv); kind {
 	case forge.KindGitHub:
 		return githubforge.NewStep(token), repo, nil
+	case forge.KindForgejo:
+		api := os.Getenv(forgeauth.APIURLEnv)
+		if api == "" {
+			return nil, forge.RepoRef{}, fmt.Errorf("jidoka %s on %s needs the forge's API root in %s", command, repo.Host, forgeauth.APIURLEnv)
+		}
+		return forgejo.NewStep(api, token), repo, nil
 	default:
 		return nil, forge.RepoRef{}, fmt.Errorf("%s: Jidoka cannot reach a forge of kind %q from a step", repo, kind)
 	}

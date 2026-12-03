@@ -20,11 +20,14 @@ test("only required checks that fail are missing", () => {
   assert.equal(setupLine(checks(["GitHub", true], ["Linear", false, false])), "Jidoka is ready to take jobs.");
 });
 
-test("a pasted GitHub link becomes owner/name", () => {
+test("a pasted link becomes owner/name on GitHub and host/owner/name elsewhere", () => {
   assert.equal(repoName(" https://github.com/owner/repo/ "), "owner/repo");
   assert.equal(repoName("owner/repo.git"), "owner/repo");
   assert.equal(repoName("owner/my.repo"), "owner/my.repo");
-  for (const bad of ["", "owner", "owner/", "a/b/c", "owner/re po"]) assert.equal(repoName(bad), "", bad);
+  assert.equal(repoName("github.com/owner/repo"), "owner/repo");
+  assert.equal(repoName("https://Git.Example.com/team/app.git"), "git.example.com/team/app");
+  assert.equal(repoName("git.example.com:3000/team/app"), "git.example.com:3000/team/app");
+  for (const bad of ["", "owner", "owner/", "a/b/c", "owner/re po", "ftp://git.example.com/team/app"]) assert.equal(repoName(bad), "", bad);
 });
 
 test("a new install opens on setup, but a deep link stays where it points", () => {

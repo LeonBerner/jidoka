@@ -274,7 +274,7 @@ export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange
       <form className="project-add" onSubmit={add}>
         <label className="field-label" htmlFor="project-repo">Repository</label>
         <div className="project-add-row">
-          <input id="project-repo" className="field-control" value={repo} onChange={event => setRepo(event.target.value)} placeholder="owner/name or a GitHub link" autoComplete="off" disabled={busy} />
+          <input id="project-repo" className="field-control" value={repo} onChange={event => setRepo(event.target.value)} placeholder="owner/name, host/owner/name or a link" autoComplete="off" disabled={busy} />
           <Button type="submit" disabled={!name || busy} aria-busy={adding || undefined}>
             {adding
               ? <LoaderCircle className="size-4 state-working" aria-hidden="true" />
@@ -282,7 +282,7 @@ export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange
             {adding ? "Adding" : "Add"}
           </Button>
         </div>
-        {repo && !name && <p className="field-hint">Type it as owner/name, such as octocat/hello-world.</p>}
+        {repo && !name && <p className="field-hint">Type it as owner/name on GitHub, such as octocat/hello-world, or host/owner/name on a Forgejo.</p>}
       </form>
       {actionError && <ErrorBanner message={actionError} />}
       {count > 0

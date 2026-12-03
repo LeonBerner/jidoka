@@ -175,7 +175,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		if err != nil {
 			return nil, err
 		}
-		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo)
+		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo, request.ForgeEndpoint(repo))
 		if err != nil {
 			return nil, err
 		}

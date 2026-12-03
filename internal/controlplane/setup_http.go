@@ -99,6 +99,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 		}
 	}
 	setup.Checks = append(setup.Checks, github)
+	setup.Checks = append(setup.Checks, s.forgeChecks(ctx)...)
 
 	runners, _, err := s.store.Fleet(ctx)
 	if err != nil {
@@ -186,7 +187,37 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 	return setup, nil
 }
 
-// projects lists every connected repository, and asks the GitHub App about each.
+// forgeChecks are one check for each configured Forgejo: whether its token
+// signs in as its handle.
+func (s *Server) forgeChecks(ctx context.Context) []SetupCheck {
+	st := s.state()
+	checks := make([]SetupCheck, len(st.config.Forges))
+	var wait sync.WaitGroup
+	for index, entry := range st.config.Forges {
+		wait.Go(func() {
+			check := SetupCheck{Name: entry.Host, Required: true}
+			host, err := st.forges.For(forge.RepoRef{Host: entry.Host})
+			var identity forge.Identity
+			if err == nil {
+				identity, err = host.Identity(ctx)
+			}
+			if err != nil {
+				check.Detail = "Jidoka cannot sign in to " + entry.Host + ": " + err.Error()
+				check.Fix = "Check that " + entry.TokenEnv + " holds an access token of " + entry.Handle + ", and the forge's api_url and handle in config.yaml (forges, token_env)."
+				check.Link = docs + "forgejo.md"
+			} else {
+				check.OK = true
+				check.Detail = "Connected to Forgejo as " + identity.Name + "."
+			}
+			checks[index] = check
+		})
+	}
+	wait.Wait()
+	return checks
+}
+
+// projects lists every connected repository, and asks the GitHub App, or the
+// repository's own forge off GitHub, about each.
 func (s *Server) projects(ctx context.Context, refresh bool) ([]ProjectView, error) {
 	app := s.state().app
 	added, err := s.store.Projects(ctx)
@@ -203,18 +234,36 @@ func (s *Server) projects(ctx context.Context, refresh bool) ([]ProjectView, err
 		}
 		views = append(views, ProjectView{Repo: project.Repo, Source: "app", AddedBy: project.AddedBy})
 	}
-	if app != nil && len(views) > 0 {
-		var wait sync.WaitGroup
-		for index := range views {
-			wait.Go(func() {
-				if err := s.appInstalled(ctx, app, views[index].Repo, refresh); err != nil {
-					views[index].Problem = err.Error()
-				}
-			})
-		}
-		wait.Wait()
+	var wait sync.WaitGroup
+	for index := range views {
+		wait.Go(func() {
+			if err := s.projectReachable(ctx, app, views[index].Repo, refresh); err != nil {
+				views[index].Problem = err.Error()
+			}
+		})
 	}
+	wait.Wait()
 	return views, nil
+}
+
+// projectReachable says why Jidoka cannot work on a repository: on GitHub,
+// when the GitHub App is not installed on it, and elsewhere, when its forge
+// cannot read it.
+func (s *Server) projectReachable(ctx context.Context, app githubApp, repository string, refresh bool) error {
+	ref, err := forge.ParseRepo(repository)
+	if err != nil {
+		return err
+	}
+	if ref.Host == forge.GitHubHost {
+		if app == nil {
+			return nil
+		}
+		return s.appInstalled(ctx, app, repository, refresh)
+	}
+	if _, err := s.repoAccess(ctx, repository, refresh); err != nil {
+		return fmt.Errorf("Jidoka cannot read this repository on %s: %w", ref.Host, err)
+	}
+	return nil
 }
 
 func (s *Server) getSetup(w http.ResponseWriter, r *http.Request, _ string) {
@@ -244,11 +293,9 @@ func (s *Server) addProject(w http.ResponseWriter, r *http.Request, tokenName st
 	}
 	repository := ref.String()
 	app := s.state().app
-	if app != nil {
-		if err := s.appInstalled(r.Context(), app, repository, true); err != nil {
-			writeError(w, http.StatusBadRequest, err)
-			return
-		}
+	if err := s.projectReachable(r.Context(), app, repository, true); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
 	}
 	if err := s.store.AddProject(r.Context(), repository, tokenName); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
@@ -266,6 +313,9 @@ var errConfigProject = errors.New("this repository is listed in config.yaml; rem
 
 func (s *Server) removeProject(w http.ResponseWriter, r *http.Request, tokenName string) {
 	repository := r.PathValue("owner") + "/" + r.PathValue("name")
+	if host := r.PathValue("host"); host != "" {
+		repository = host + "/" + repository
+	}
 	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
 		writeError(w, http.StatusConflict, errConfigProject)
 		return

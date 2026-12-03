@@ -44,6 +44,8 @@ type Forge struct {
 	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
 	StepTokenFunc func(ctx context.Context, repo forge.RepoRef) (string, error)
 	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
+	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
+	Steps forge.Endpoint
 
 	mu       sync.Mutex
 	prs      map[string]forge.PR
@@ -295,6 +297,14 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 		return f.IdentityFunc(ctx)
 	}
 	return forge.Identity{}, forge.ErrNoIdentity
+}
+
+func (f *Forge) Endpoint() forge.Endpoint {
+	endpoint := f.Steps
+	if endpoint.Kind == "" {
+		endpoint.Kind = forge.KindGitHub
+	}
+	return endpoint
 }
 
 func (f *Forge) PRURL(repo forge.RepoRef, number int) string {

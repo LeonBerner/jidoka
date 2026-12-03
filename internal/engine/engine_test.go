@@ -172,6 +172,52 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 	}
 }
 
+// A run names its forge's kind and API root, so the runner's steps reach a
+// forge whose kind does not follow from its host.
+func TestAssignNamesTheRepositorysForge(t *testing.T) {
+	e := newEngine(t)
+	fakeForge(e).Steps = forge.Endpoint{Kind: forge.KindForgejo, APIURL: "https://git.example.com/api/v1"}
+	newTicket(t, e, "api")
+	if request := assignRun(t, e); request.ForgeKind != forge.KindForgejo || request.ForgeAPIURL != "https://git.example.com/api/v1" {
+		t.Fatalf("forge = %q at %q", request.ForgeKind, request.ForgeAPIURL)
+	}
+}
+
+// A step that could outlive its expiring token fails the run before it
+// starts; a token that never expires lets the same step run.
+func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		lifetime time.Duration
+		fails    bool
+	}{
+		{"expiring token", time.Hour, true},
+		{"token that never expires", 0, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := newEngine(t)
+			long := testPreset()
+			long.Steps[1].TimeoutMillis = (2 * time.Hour).Milliseconds()
+			fake := fakeForge(e)
+			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
+			e.Reload(nil, &factory.Factory{Presets: map[string]factory.Preset{"default": long}}, 3*time.Hour, "jidoka-bot", true, 0, fake.Forges())
+			ticket := newTicket(t, e, "api")
+			if err := e.Tick(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+			if err != nil || (request == nil) != test.fails {
+				t.Fatalf("request = %+v, err = %v", request, err)
+			}
+			if test.fails {
+				if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != tickets.StateFailed || !strings.Contains(message, `step "work" may run 2h0m0s`) {
+					t.Fatalf("message = %q", message)
+				}
+			}
+		})
+	}
+}
+
 // With a GitHub App, a run commits as the app's bot account, not as the
 // configured handle, so its commits never show a person as their author.
 func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {

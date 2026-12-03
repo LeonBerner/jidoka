@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
@@ -25,6 +26,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_REPO", "owner/repo")
 	t.Setenv("JIDOKA_FORGE_KIND", "github")
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
+	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 }
 
@@ -63,6 +65,29 @@ func TestPROpenSaysWhatTheForgeRefused(t *testing.T) {
 	}
 }
 
+// On a Forgejo repository, jidoka pr open reaches the Forgejo API that
+// JIDOKA_FORGE_API_URL names, with the step's token.
+func TestPROpenOnForgejo(t *testing.T) {
+	server := fakeforgejo.New(t, "step-token", fakeforgejo.User{Login: "jidoka"})
+	app := server.AddRepo("owner", "app")
+	stepOnBranch(t)
+	t.Setenv("JIDOKA_REPO", "forgejo.test/owner/app")
+	t.Setenv("JIDOKA_FORGE_KIND", "forgejo")
+	t.Setenv("JIDOKA_FORGE_API_URL", server.APIURL())
+	for _, title := range []string{"Use Postgres", "Use Postgres 17"} {
+		var stdout, stderr bytes.Buffer
+		code := Execute(t.Context(), []string{"pr", "open", "--title", title, "--body-file", "-"}, strings.NewReader("Body for "+title), &stdout, &stderr, "test")
+		if code != 0 || stdout.String() != "https://forgejo.test/owner/app/pulls/1\n" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+		}
+	}
+	server.Read(func() {
+		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17" || app.Pulls[0].Head != "jidoka/t_1" {
+			t.Fatalf("pulls = %+v", app.Pulls)
+		}
+	})
+}
+
 func TestStepCommandsNeedAForgeTheyCanReach(t *testing.T) {
 	fakegh.Install(t, "jidoka-bot")
 	for _, test := range []struct {
@@ -71,6 +96,7 @@ func TestStepCommandsNeedAForgeTheyCanReach(t *testing.T) {
 		{"no repository", "JIDOKA_REPO", "", "runs inside a step"},
 		{"no token", "JIDOKA_FORGE_TOKEN", "", "needs the step's forge token"},
 		{"unknown kind", "JIDOKA_FORGE_KIND", "gitlab", `of kind "gitlab"`},
+		{"Forgejo without its API", "JIDOKA_FORGE_KIND", "forgejo", "needs the forge's API root in JIDOKA_FORGE_API_URL"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stepOnBranch(t)

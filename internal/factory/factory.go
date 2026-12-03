@@ -265,6 +265,30 @@ func cloneTrigger(trigger *runner.Trigger) *runner.Trigger {
 	return &copied
 }
 
+// FitsInAToken reports the first step of the pipeline name that could run
+// longer than a step token lasts. A step runs for its own timeout or, without
+// one, for the rest of the run: the pipeline's timeout, else runDeadline. Gate
+// and trigger steps run nothing.
+func (p Preset) FitsInAToken(name string, runDeadline, lifetime time.Duration) error {
+	run, source, fix := p.Timeout, "the pipeline's timeout", "set the pipeline's timeout"
+	if run == 0 {
+		run, source, fix = runDeadline, "run_timeout", "set run_timeout"
+	}
+	for _, step := range p.Steps {
+		if step.Gate != nil || step.Trigger != nil {
+			continue
+		}
+		limit, from, change := run, source, fix+" or the step's timeout"
+		if own := time.Duration(step.TimeoutMillis) * time.Millisecond; own > 0 && own < run {
+			limit, from, change = own, "its own timeout", "set its timeout"
+		}
+		if limit > lifetime {
+			return fmt.Errorf("pipeline %q step %q may run %s (%s), but GitHub App tokens last %s; %s to %s or less", name, step.Name, limit, from, lifetime, change, lifetime)
+		}
+	}
+	return nil
+}
+
 // EffectiveStep returns step with preset-level harness and model overrides
 // applied when the step does not override them itself.
 func (p Preset) EffectiveStep(step runner.Step) runner.Step {
@@ -1547,7 +1571,7 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 			return fmt.Errorf("automation %s: pipeline %q is not in the factory", automation.Name, automation.Preset)
 		}
 		if !slices.Contains(repositories, automation.Repo) {
-			return fmt.Errorf("automation %s: repository %q is not in github.repositories", automation.Name, automation.Repo)
+			return fmt.Errorf("automation %s: repository %q is not listed in config.yaml (github.repositories or forges)", automation.Name, automation.Repo)
 		}
 		if _, err := preset.ResolveVars(automation.Vars); err != nil {
 			return fmt.Errorf("automation %s: %w", automation.Name, err)

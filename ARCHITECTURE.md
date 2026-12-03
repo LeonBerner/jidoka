@@ -16,7 +16,9 @@ Jidoka has one Go control plane with an embedded React UI, and any number of run
   stored as `owner/name` on github.com and `host/owner/name` elsewhere, and `forge.Forges`
   finds the forge for its host. Inside a run, steps reach the job's forge through `jidoka`
   commands (`checkout`, `push`, `pr open`, `merge`), which use `forge.Step`, the per-pull-request
-  part of a forge, with the step's own token. GitHub is the only adapter today.
+  part of a forge, with the step's own token. The adapters are GitHub (`internal/forge/github`,
+  through `gh`) and Forgejo (`internal/forge/forgejo`, its REST API); `forges:` in `config.yaml`
+  names each Forgejo, and a run tells its runner the forge's kind and API root.
 
 ## Control plane and UI
 
@@ -243,6 +245,7 @@ internal/ship          merge-gate evaluation, check watcher, branch updates and 
 internal/sources       schedules, Linear poller and the single intake path
 internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states
 internal/forge/github  the GitHub forge, through the gh CLI with no shell (its internal/ghclient)
+internal/forge/forgejo the Forgejo forge, through its REST API with the bot's token
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
 internal/factory       loads pipelines (and legacy presets), agents, prompts, scripts, automations and manifests
@@ -255,4 +258,6 @@ internal/harness       agent files and Claude Code, Codex, Pi and agy commands a
 internal/protocol      wire types shared between control plane and runners
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
+internal/fakegh        a fake gh command for tests
+internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
 ```

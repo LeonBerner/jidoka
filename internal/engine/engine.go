@@ -454,7 +454,12 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 		timeoutMillis = *claim.Ticket.RemainingTimeoutMillis
 	}
-	token, identity, failure := runCredentials(ctx, cfg, claim.Ticket.Repo)
+	access, failure := runCredentials(ctx, cfg, claim.Ticket.Repo)
+	if failure == "" && access.endpoint.TokenLifetime > 0 {
+		if err := preset.FitsInAToken(preset.Name, cfg.runTimeout, access.endpoint.TokenLifetime); err != nil {
+			failure = sentence(err.Error())
+		}
+	}
 	if failure != "" {
 		return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
 			return tickets.Transition{State: tickets.StateFailed, Message: failure}
@@ -504,41 +509,54 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		Files:          cfg.factory.Files,
 		Steps:          steps,
 		TimeoutMillis:  timeoutMillis,
-		GitName:        identity.Name,
-		GitEmail:       identity.Email,
-		GitHubToken:    token,
+		GitName:        access.identity.Name,
+		GitEmail:       access.identity.Email,
+		ForgeKind:      access.endpoint.Kind,
+		ForgeAPIURL:    access.endpoint.APIURL,
+		GitHubToken:    access.token,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
 	}, nil
 }
 
-// runCredentials is the token and git identity a run of repo gets, or why
-// the run must fail. Without a forge token, the runner uses its own; without
-// a forge identity, the run commits as the handle.
-func runCredentials(ctx context.Context, cfg *runConfig, repo string) (string, forge.Identity, string) {
-	identity := forge.Identity{Name: cfg.handle, Email: BotEmail(cfg.handle)}
+// runAccess is how a run reaches its repository's forge: the token, the git
+// identity it commits as, and the forge's endpoint.
+type runAccess struct {
+	token    string
+	identity forge.Identity
+	endpoint forge.Endpoint
+}
+
+// runCredentials is how a run of repo reaches its forge, or why the run must
+// fail. Without a forge token, the runner uses its own; without a forge
+// identity, the run commits as the handle.
+func runCredentials(ctx context.Context, cfg *runConfig, repo string) (runAccess, string) {
+	access := runAccess{identity: forge.Identity{Name: cfg.handle, Email: BotEmail(cfg.handle)}}
 	if cfg.forges == nil {
-		return "", identity, ""
+		return access, ""
 	}
 	host, ref, err := cfg.forges.Resolve(repo)
 	if err != nil {
-		return "", identity, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
+		return runAccess{}, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
 	}
+	access.endpoint = host.Endpoint()
 	token, err := host.StepToken(ctx, ref)
-	if errors.Is(err, forge.ErrNoStepToken) {
-		token = ""
-	} else if err != nil {
-		return "", identity, sentence(fmt.Sprintf("Jidoka could not get a GitHub token from the GitHub App: %v", err))
+	switch {
+	case errors.Is(err, forge.ErrNoStepToken):
+	case err != nil:
+		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not get a token for %s: %v", ref.Host, err))
+	default:
+		access.token = token
 	}
 	found, err := host.Identity(ctx)
 	switch {
 	case errors.Is(err, forge.ErrNoIdentity):
 	case err != nil:
-		return "", identity, sentence(fmt.Sprintf("Jidoka could not look up the GitHub App's bot account: %v", err))
+		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not look up its bot account on %s: %v", ref.Host, err))
 	default:
-		identity = found
+		access.identity = found
 	}
-	return token, identity, ""
+	return access, ""
 }
 
 // ErrNoGitHubApp means the control plane has no GitHub App to make tokens with.

@@ -69,6 +69,8 @@ type options struct {
 	factory func(t *testing.T, directory string)
 	// github is added to the github section of config.yaml.
 	github string
+	// config is added to the end of config.yaml.
+	config string
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -135,7 +137,7 @@ func fakeLaterSteps(output string) string {
   # Opening it again updates it rather than opening a second one.
   jidoka pr open --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md" > /dev/null
   # A user's own factory may still call gh on a GitHub repository.
-  gh pr view "$JIDOKA_BRANCH" > ` + output + `/gh-pr-view
+  if [ "$JIDOKA_FORGE_KIND" = github ]; then gh pr view "$JIDOKA_BRANCH" > ` + output + `/gh-pr-view; fi
   echo "Opened: $url" > "$JIDOKA_DIR/result.md"
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
@@ -220,7 +222,7 @@ func startWith(t *testing.T, chosen options) *system {
 		chosen.factory(t, factoryDirectory)
 	}
 	configPath := filepath.Join(root, "config.yaml")
-	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github, 0o600)
+	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
 	jidokaConfig, err := config.LoadConfig(configPath)
 	if err != nil {
 		t.Fatal(err)

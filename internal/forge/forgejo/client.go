@@ -1,0 +1,324 @@
+package forgejo
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+)
+
+// pageSize is Forgejo's default MAX_RESPONSE_ITEMS, the most one page holds.
+const pageSize = 50
+
+// maxResponseBytes bounds what Jidoka reads from one answer.
+const maxResponseBytes = 8 << 20
+
+// client calls one Forgejo's REST API with one token.
+type client struct {
+	api   string
+	token string
+	http  *http.Client
+}
+
+func newClient(api, token string) *client {
+	return &client{api: strings.TrimRight(api, "/"), token: token, http: &http.Client{Timeout: time.Minute}}
+}
+
+// apiError is an answer Forgejo gave with a failing status.
+type apiError struct {
+	Status int
+	// Message is Forgejo's own message, when it sent one.
+	Message string
+}
+
+func (e *apiError) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	return fmt.Sprintf("Forgejo answered %d %s", e.Status, http.StatusText(e.Status))
+}
+
+// errConflict is what a merge conflict reads as: Forgejo sends the conflict
+// itself, which has no message.
+var errConflict = errors.New("the branch conflicts with its base")
+
+// do sends one request below the API root and decodes the answer into out,
+// when out is not nil. Its error has a neutral kind.
+func (c *client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
+	address := c.api + path
+	if len(query) > 0 {
+		address += "?" + query.Encode()
+	}
+	var reader io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reader = bytes.NewReader(encoded)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, address, reader)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", "token "+c.token)
+	request.Header.Set("Accept", "application/json")
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	response, err := c.http.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", err))
+	}
+	defer response.Body.Close()
+	answer, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
+	if err != nil {
+		return forge.Classify(forge.Transient, fmt.Errorf("read Forgejo's answer: %w", err))
+	}
+	if response.StatusCode >= 300 {
+		return classify(response.StatusCode, answer)
+	}
+	if out != nil && len(bytes.TrimSpace(answer)) > 0 {
+		if err := json.Unmarshal(answer, out); err != nil {
+			return fmt.Errorf("read Forgejo's answer to %s %s: %w", method, path, err)
+		}
+	}
+	return nil
+}
+
+// classify gives a failing answer its neutral kind.
+func classify(status int, answer []byte) error {
+	var body struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(answer, &body)
+	failure := &apiError{Status: status, Message: strings.TrimSpace(body.Message)}
+	switch {
+	case status == http.StatusTooManyRequests:
+		return forge.Classify(forge.RateLimited, failure)
+	case status == http.StatusNotFound:
+		return forge.Classify(forge.NotFound, failure)
+	// Forgejo says to try again later while it checks whether a branch
+	// merges.
+	case status == http.StatusRequestTimeout || status >= 500, failure.Message == "Please try again later":
+		return forge.Classify(forge.Transient, failure)
+	case status == http.StatusConflict && failure.Message == "":
+		return forge.Classify(forge.Conflict, errConflict)
+	case status == http.StatusConflict && strings.Contains(strings.ToLower(failure.Message), "conflict"):
+		return forge.Classify(forge.Conflict, failure)
+	default:
+		return forge.Classify(forge.Permanent, failure)
+	}
+}
+
+// list reads every page of a list, stopping early once done says it has
+// what it needs, or after maxPages when maxPages is positive.
+func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {
+	query = cloneQuery(query)
+	query.Set("limit", strconv.Itoa(pageSize))
+	var all []T
+	for page := 1; maxPages <= 0 || page <= maxPages; page++ {
+		query.Set("page", strconv.Itoa(page))
+		var items []T
+		if err := c.do(ctx, http.MethodGet, path, query, nil, &items); err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			all = append(all, item)
+			if done != nil && done(item) {
+				return all, nil
+			}
+		}
+		if len(items) < pageSize {
+			break
+		}
+	}
+	return all, nil
+}
+
+func cloneQuery(query url.Values) url.Values {
+	clone := url.Values{}
+	for name, values := range query {
+		clone[name] = append([]string(nil), values...)
+	}
+	return clone
+}
+
+// repoPath is a repository's path below the API root. ParseRepo allows only
+// characters that need no escaping in an owner or name.
+func repoPath(repo forge.RepoRef) string { return "/repos/" + repo.Owner + "/" + repo.Name }
+
+// The parts of Forgejo's answers Jidoka reads.
+type (
+	user struct {
+		Login string `json:"login"`
+		Email string `json:"email"`
+	}
+
+	repository struct {
+		DefaultBranch string `json:"default_branch"`
+		CloneURL      string `json:"clone_url"`
+		Permissions   struct {
+			Admin bool `json:"admin"`
+		} `json:"permissions"`
+		AllowMerge         bool   `json:"allow_merge_commits"`
+		AllowRebase        bool   `json:"allow_rebase"`
+		AllowRebaseMerge   bool   `json:"allow_rebase_explicit"`
+		AllowSquash        bool   `json:"allow_squash_merge"`
+		AllowFastForward   bool   `json:"allow_fast_forward_only_merge"`
+		DefaultUpdateStyle string `json:"default_update_style"`
+	}
+
+	branch struct {
+		Protected bool `json:"protected"`
+	}
+
+	branchInfo struct {
+		Ref    string `json:"ref"`
+		SHA    string `json:"sha"`
+		RepoID int64  `json:"repo_id"`
+	}
+
+	pull struct {
+		Number         int        `json:"number"`
+		URL            string     `json:"html_url"`
+		State          string     `json:"state"`
+		Merged         bool       `json:"merged"`
+		Mergeable      bool       `json:"mergeable"`
+		MergeBase      string     `json:"merge_base"`
+		MergeCommitSHA string     `json:"merge_commit_sha"`
+		Head           branchInfo `json:"head"`
+		Base           branchInfo `json:"base"`
+		Labels         []label    `json:"labels"`
+		CreatedAt      time.Time  `json:"created_at"`
+		MergedAt       *time.Time `json:"merged_at"`
+		ClosedAt       *time.Time `json:"closed_at"`
+	}
+
+	label struct {
+		ID   int64  `json:"id"`
+		Name string `json:"name"`
+	}
+
+	comment struct {
+		Body string `json:"body"`
+	}
+
+	combinedStatus struct {
+		Statuses []struct {
+			Context   string `json:"context"`
+			Status    string `json:"status"`
+			TargetURL string `json:"target_url"`
+		} `json:"statuses"`
+	}
+
+	review struct {
+		User struct {
+			Login string `json:"login"`
+		} `json:"user"`
+		State       string    `json:"state"`
+		SubmittedAt time.Time `json:"submitted_at"`
+	}
+
+	issue struct {
+		Title       string `json:"title"`
+		Body        string `json:"body"`
+		PullRequest *struct {
+			Merged bool `json:"merged"`
+		} `json:"pull_request"`
+	}
+)
+
+func (p pull) state() forge.PRState {
+	switch {
+	case p.Merged:
+		return forge.PRMerged
+	case p.State == "closed":
+		return forge.PRClosed
+	default:
+		return forge.PROpen
+	}
+}
+
+// fromFork reports whether the pull request's head branch is in another
+// repository.
+func (p pull) fromFork() bool { return p.Head.RepoID != p.Base.RepoID }
+
+// branchPull finds the pull request from branch in the repository itself:
+// the open one, or otherwise the newest. It is nil when there is none.
+// Forgejo after v15 filters by head; an older one sends every pull request,
+// so each is checked here too.
+func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name string) (*pull, error) {
+	mine := func(p pull) bool { return p.Head.Ref == name && !p.fromFork() }
+	for _, state := range []string{"open", "closed"} {
+		query := url.Values{"state": {state}, "head": {name}, "sort": {"recentupdate"}}
+		// Open pull requests are few, so all are read. Closed ones can be
+		// many; the branch's newest was updated recently, so a few pages
+		// are enough.
+		maxPages := 0
+		if state == "closed" {
+			maxPages = 10
+		}
+		found, err := list(ctx, c, repoPath(repo)+"/pulls", query, maxPages, mine)
+		if err != nil {
+			return nil, err
+		}
+		var newest *pull
+		for _, candidate := range found {
+			if mine(candidate) && (newest == nil || candidate.Number > newest.Number) {
+				newest = &candidate
+			}
+		}
+		if newest != nil {
+			return newest, nil
+		}
+	}
+	return nil, nil
+}
+
+func (c *client) repository(ctx context.Context, repo forge.RepoRef) (repository, error) {
+	var found repository
+	err := c.do(ctx, http.MethodGet, repoPath(repo), nil, nil, &found)
+	return found, err
+}
+
+func (c *client) pull(ctx context.Context, repo forge.RepoRef, number int) (pull, error) {
+	var found pull
+	err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/pulls/%d", repoPath(repo), number), nil, nil, &found)
+	return found, err
+}
+
+func (c *client) comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("%s/issues/%d/comments", repoPath(repo), number), nil, map[string]string{"body": body}, nil)
+}
+
+func (c *client) addLabel(ctx context.Context, repo forge.RepoRef, number int, name string) error {
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("%s/issues/%d/labels", repoPath(repo), number), nil, map[string][]string{"labels": {name}}, nil)
+}
+
+// removeLabel takes a label off by its ID, since a name may hold a slash.
+// A label that is not there is already off.
+func (c *client) removeLabel(ctx context.Context, repo forge.RepoRef, number int, name string) error {
+	found, err := c.pull(ctx, repo, number)
+	if err != nil {
+		return err
+	}
+	for _, on := range found.Labels {
+		if on.Name == name {
+			return c.do(ctx, http.MethodDelete, fmt.Sprintf("%s/issues/%d/labels/%d", repoPath(repo), number, on.ID), nil, nil, nil)
+		}
+	}
+	return nil
+}

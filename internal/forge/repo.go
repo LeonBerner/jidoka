@@ -61,6 +61,10 @@ func ParseRepo(text string) (RepoRef, error) {
 	return ref, nil
 }
 
+// ValidHost reports whether host is a lowercase host name, with an optional
+// port, that a RepoRef may name.
+func ValidHost(host string) bool { return hostPattern.MatchString(host) }
+
 func validSegment(segment string) bool {
 	return segmentPattern.MatchString(segment) && !strings.Contains(segment, "..")
 }
@@ -85,6 +89,15 @@ func (r RepoRef) String() string {
 		return r.Path()
 	}
 	return r.Host + "/" + r.Path()
+}
+
+// ForgeName is what people call the repository's forge: GitHub, or the
+// host.
+func (r RepoRef) ForgeName() string {
+	if r.Host == GitHubHost {
+		return "GitHub"
+	}
+	return r.Host
 }
 
 // Path is owner/name, without the host.

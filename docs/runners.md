@@ -206,9 +206,10 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
     ```
 
 Kubernetes runners have no `login` option. The egress proxy allows the model providers, the
-common package registries and the hosts of each forge Jidoka works on (for GitHub: `github.com`,
-`api.github.com`, `codeload.github.com` and `uploads.github.com`). To allow more hosts, such
-as a private package registry, add them to `allowed_hosts` and run `kubernetes install` again.
+common package registries and GitHub's hosts (`github.com`, `api.github.com`,
+`codeload.github.com` and `uploads.github.com`). To allow more hosts, such as a
+[Forgejo](forgejo.md) server or a private package registry, add them to `allowed_hosts` and run
+`kubernetes install` again.
 
 ### Running the runner in the cluster
 

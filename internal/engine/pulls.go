@@ -59,6 +59,8 @@ func (g *guardedPull) Merge(ctx context.Context, head string) (string, error) {
 	return g.inner.Merge(ctx, head)
 }
 
+func (g *guardedPull) Name() string { return g.inner.Name() }
+
 func (g *guardedPull) UpdateBranch(ctx context.Context) error {
 	if err := g.checkStillShipping(ctx); err != nil {
 		return err

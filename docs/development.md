@@ -67,7 +67,9 @@ Never put runtime archives or authentication files in build contexts.
 
 ## Tests
 
-New tests use fake `claude` and `gh` commands. `internal/fakegh` is the fake `gh`.
+New tests use fake `claude` and `gh` commands. `internal/fakegh` is the fake `gh`, and
+`internal/fakeforgejo` is a fake Forgejo API server whose repositories can be backed by a local
+Git remote.
 `internal/e2e` runs the real control plane and a real local runner, with the shipped
 pipelines. `internal/agentrunner/conformance_test.go` runs one
 suite on local, Docker, and Kubernetes runners. On Kubernetes only `kubectl` is fake. It reads the real Job manifest

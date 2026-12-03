@@ -118,7 +118,8 @@ supports. Use the same commands in your own scripts and agent prompts:
 | `jidoka merge` | Comment and label the merge gate's judgment, and hand the pull request to the control plane |
 
 Every step gets `JIDOKA_REPO`, `JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND` and
-`JIDOKA_FORGE_TOKEN`, and `git` gets the token for the job's repository only. On GitHub,
+`JIDOKA_FORGE_TOKEN` (and, on [Forgejo](forgejo.md), `JIDOKA_FORGE_API_URL`), and `git` gets the
+token for the job's repository only. On GitHub,
 `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are set too, so steps that call `gh` keep working.
 See [What a step gets](factory.md#what-a-step-gets).
 

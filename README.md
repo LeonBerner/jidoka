@@ -130,7 +130,8 @@ it to `.gitignore`.
 
 The pull request comes from whoever owns `GH_TOKEN`. For a team, use a
 [GitHub App](docs/github-app.md) instead: each run gets a token for its own repository that
-lasts an hour, and no runner holds a GitHub token.
+lasts an hour, and no runner holds a GitHub token. To work on repositories on a Forgejo server,
+such as Codeberg, see [Forgejo](docs/forgejo.md).
 
 To start jobs by labeling GitHub issues, see the
 [GitHub Issues guide](docs/github-issues.md#set-it-up). To start jobs by assigning Linear issues

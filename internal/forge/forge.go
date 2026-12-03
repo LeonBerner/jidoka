@@ -44,6 +44,8 @@ type Forge interface {
 	// Identity is the bot account runs commit as. It returns ErrNoIdentity
 	// when runs commit as the configured handle instead.
 	Identity(ctx context.Context) (Identity, error)
+	// Endpoint is how a run's steps reach the forge.
+	Endpoint() Endpoint
 	PRURL(repo RepoRef, number int) string
 	IssueURL(repo RepoRef, number int) string
 }

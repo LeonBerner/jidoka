@@ -23,6 +23,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -172,14 +173,14 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 	if err := validateAuthStartup(jidokaConfig); err != nil {
 		return nil, err
 	}
-	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.GitHub.Repositories); err != nil {
+	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories()); err != nil {
 		return nil, err
 	}
 	app, appKeyHash, err := loadAppWithHash(jidokaConfig, loaded)
 	if err != nil {
 		return nil, err
 	}
-	forges := newForges(app)
+	forges := newForges(app, jidokaConfig.Forges)
 	var notifier engine.Notifier
 	if jidokaConfig.Notify.Webhook != "" {
 		notifier = engine.NewWebhookNotifier(jidokaConfig.Notify.Webhook, jidokaConfig.Server.PublicURL, log)
@@ -188,7 +189,7 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 		Forges:        forges,
 		Store:         store,
 		DefaultPreset: jidokaConfig.Server.EffectiveDefaultPipeline(),
-		Repositories:  jidokaConfig.GitHub.Repositories,
+		Repositories:  jidokaConfig.Repositories(),
 		Presets:       loaded.Preset,
 	}
 	ticketEngine := engine.New(engine.Options{
@@ -441,11 +442,15 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 // hour. A local runner asks for a new one before each step, so no step may be
 // allowed longer than that; the run as a whole may be. A Kubernetes run keeps
 // the token it started with, and its connector refuses a run longer than one
-// token.
+// token. A pipeline may run on any forge, so with other forges configured a
+// long step is only refused when a GitHub run reaches it.
 func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, error) {
 	settings := jidokaConfig.GitHub.App
 	if settings == nil {
 		return nil, nil
+	}
+	if len(jidokaConfig.Forges) > 0 {
+		return githubapp.Load(settings.ID, settings.PrivateKeyFile)
 	}
 	for _, name := range slices.Sorted(maps.Keys(loaded.Presets)) {
 		if err := stepsFitInAToken(name, loaded.Presets[name], jidokaConfig.Server.RunDeadline()); err != nil {
@@ -456,32 +461,19 @@ func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.Ap
 }
 
 // stepsFitInAToken reports the first step of a preset that could run longer
-// than a GitHub App token lasts. A step runs for its own timeout or, without
-// one, for the rest of the run: the preset's timeout, else run_timeout.
+// than a GitHub App token lasts.
 func stepsFitInAToken(name string, preset factory.Preset, runDeadline time.Duration) error {
-	run, source, fix := preset.Timeout, "the pipeline's timeout", "set the pipeline's timeout"
-	if run == 0 {
-		run, source, fix = runDeadline, "run_timeout", "set run_timeout"
-	}
-	for _, step := range preset.Steps {
-		if step.Gate != nil || step.Trigger != nil {
-			continue
-		}
-		limit, from, change := run, source, fix+" or the step's timeout"
-		if own := time.Duration(step.TimeoutMillis) * time.Millisecond; own > 0 && own < run {
-			limit, from, change = own, "its own timeout", "set its timeout"
-		}
-		if limit > githubapp.TokenLifetime {
-			return fmt.Errorf("pipeline %q step %q may run %s (%s), but GitHub App tokens last %s; %s to %s or less", name, step.Name, limit, from, githubapp.TokenLifetime, change, githubapp.TokenLifetime)
-		}
-	}
-	return nil
+	return preset.FitsInAToken(name, runDeadline, githubapp.TokenLifetime)
 }
 
 // newForges is the code hosts Jidoka works on: GitHub, through the GitHub App
-// when one is configured.
-func newForges(app *githubapp.App) forge.Forges {
-	return forge.Forges{forge.GitHubHost: githubforge.New(app)}
+// when one is configured, and each configured Forgejo.
+func newForges(app *githubapp.App, configured []config.Forge) forge.Forges {
+	forges := forge.Forges{forge.GitHubHost: githubforge.New(app)}
+	for _, entry := range configured {
+		forges[entry.Host] = forgejo.New(forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle})
+	}
+	return forges
 }
 
 // SetPRInterval changes how often open pull requests are checked. Tests use it.
@@ -540,6 +532,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/setup", s.requireToken(s.getSetup))
 	mux.HandleFunc("POST /api/v1/projects", s.requireToken(s.addProject))
 	mux.HandleFunc("DELETE /api/v1/projects/{owner}/{name}", s.requireToken(s.removeProject))
+	mux.HandleFunc("DELETE /api/v1/projects/{host}/{owner}/{name}", s.requireToken(s.removeProject))
 	mux.HandleFunc("GET /api/v1/pipelines", s.requireScope(tickets.ScopeRead, s.listPresets))
 	mux.HandleFunc("GET /api/v1/presets", s.requireScope(tickets.ScopeRead, s.listPresets))
 	mux.HandleFunc("GET /api/v1/agents", s.requireScope(tickets.ScopeRead, s.listAgents))

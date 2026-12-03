@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
@@ -64,8 +65,14 @@ type RunRequest struct {
 	TimeoutMillis int64             `json:"timeout_millis"`
 	GitName       string            `json:"git_name"`
 	GitEmail      string            `json:"git_email"`
-	// GitHubToken is a short-lived token for Repository alone, when the
-	// control plane has a GitHub App. Without it, the runner uses GH_TOKEN.
+	// ForgeKind is the kind of forge Repository is on, and ForgeAPIURL its
+	// API root when the kind has no fixed one. A control plane from before
+	// Forgejo sends neither, and the kind follows from the host.
+	ForgeKind   string `json:"forge_kind,omitempty"`
+	ForgeAPIURL string `json:"forge_api_url,omitempty"`
+	// GitHubToken is the forge token for Repository: on GitHub, a short-lived
+	// one for Repository alone when the control plane has a GitHub App, and on
+	// Forgejo, the bot's token. Without it, the runner uses GH_TOKEN.
 	GitHubToken string `json:"github_token,omitempty"`
 	// RefreshToken, when set, asks the control plane for a new GitHubToken.
 	// A local runner sets it, and each step starts with a fresh token, so no
@@ -109,6 +116,25 @@ func ValidRunID(value string) bool {
 	}
 	_, err := hex.DecodeString(strings.TrimPrefix(value, "run_"))
 	return err == nil
+}
+
+// ForgeEndpoint is how the run's steps reach repo, Repository's forge.
+func (r RunRequest) ForgeEndpoint(repo forge.RepoRef) forge.Endpoint {
+	kind := r.ForgeKind
+	if kind == "" {
+		kind = forge.HostKind(repo.Host)
+	}
+	return forge.Endpoint{Kind: kind, APIURL: r.ForgeAPIURL}
+}
+
+// ExpiringToken reports whether the run's token is a GitHub App token, which
+// lasts githubapp.TokenLifetime. A Forgejo token does not expire.
+func (r RunRequest) ExpiringToken() bool {
+	if r.GitHubToken == "" {
+		return false
+	}
+	repo, err := forge.ParseRepo(r.Repository)
+	return err != nil || r.ForgeEndpoint(repo).Kind == forge.KindGitHub
 }
 
 // ErrNoGitHubToken means a run has no token of its own and the runner has no

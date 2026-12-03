@@ -92,7 +92,7 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 		repository = "LeonBerner/jidoka"
 	)
 
-	env, err := StepEnvironment(token, repo(t, repository))
+	env, err := StepEnvironment(token, repo(t, repository), forge.Endpoint{Kind: forge.KindGitHub})
 	if err != nil {
 		t.Fatalf("StepEnvironment(%q, %q) unexpected error: %v", token, repository, err)
 	}
@@ -161,12 +161,12 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 // host, and none of gh's.
 func TestStepEnvironmentOffGitHub(t *testing.T) {
 	const token = "forgejo_token_123"
-	env, err := environment(token, repo(t, "codeberg.org/team/app"), "forgejo")
+	env, err := StepEnvironment(token, repo(t, "codeberg.org/team/app"), forge.Endpoint{Kind: forge.KindForgejo, APIURL: "https://codeberg.org/api/v1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	parsed := parseEnv(t, env)
-	for key, want := range map[string]string{"JIDOKA_FORGE_HOST": "codeberg.org", "JIDOKA_FORGE_KIND": "forgejo", "JIDOKA_FORGE_TOKEN": token} {
+	for key, want := range map[string]string{"JIDOKA_FORGE_HOST": "codeberg.org", "JIDOKA_FORGE_KIND": "forgejo", "JIDOKA_FORGE_API_URL": "https://codeberg.org/api/v1", "JIDOKA_FORGE_TOKEN": token} {
 		if parsed[key] != want {
 			t.Errorf("%s = %q, want %q", key, parsed[key], want)
 		}
@@ -199,9 +199,10 @@ func TestStepEnvironmentOffGitHub(t *testing.T) {
 	}
 }
 
-// A host Jidoka knows no forge for gets no credentials.
+// A repository whose forge kind the control plane did not name gets no
+// credentials.
 func TestStepEnvironmentRefusesAHostWithNoForge(t *testing.T) {
-	env, err := StepEnvironment("token", repo(t, "codeberg.org/team/app"))
+	env, err := StepEnvironment("token", repo(t, "codeberg.org/team/app"), forge.Endpoint{})
 	if !errors.Is(err, forge.ErrNoForge) || env != nil {
 		t.Fatalf("env = %v, err = %v", env, err)
 	}
@@ -229,7 +230,7 @@ func TestStepEnvironmentRejectsInvalidTokens(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			env, err := StepEnvironment(tc.token, forge.RepoRef{Host: "github.com", Owner: "owner", Name: "repo"})
+			env, err := StepEnvironment(tc.token, forge.RepoRef{Host: "github.com", Owner: "owner", Name: "repo"}, forge.Endpoint{Kind: forge.KindGitHub})
 			if err == nil {
 				t.Fatalf("expected error for token %q, got env %v", tc.token, env)
 			}
@@ -253,7 +254,7 @@ func TestStepEnvironmentRejectsInvalidRepositories(t *testing.T) {
 		{Host: "GitHub.com", Owner: "owner", Name: "repo"},
 		{Host: "github.com", Owner: "owner", Name: "repo\n"},
 	} {
-		env, err := environment("ghs_valid_token", bad, forge.KindGitHub)
+		env, err := StepEnvironment("ghs_valid_token", bad, forge.Endpoint{Kind: forge.KindGitHub})
 		if err == nil || env != nil {
 			t.Errorf("environment(%+v) = %v, %v", bad, env, err)
 		}
@@ -282,7 +283,7 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 		repository = "LeonBerner/jidoka"
 	)
 
-	env, err := StepEnvironment(token, repo(t, repository))
+	env, err := StepEnvironment(token, repo(t, repository), forge.Endpoint{Kind: forge.KindGitHub})
 	if err != nil {
 		t.Fatalf("StepEnvironment error: %v", err)
 	}
@@ -426,7 +427,7 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		repository   = "LeonBerner/jidoka"
 	)
 
-	env, err := StepEnvironment(token, repo(t, repository))
+	env, err := StepEnvironment(token, repo(t, repository), forge.Endpoint{Kind: forge.KindGitHub})
 	if err != nil {
 		t.Fatalf("StepEnvironment error: %v", err)
 	}

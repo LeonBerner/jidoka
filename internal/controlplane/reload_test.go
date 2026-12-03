@@ -18,6 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -1103,5 +1104,60 @@ func TestReloadDetectsPresetInputsAndAutomationVarsChanges(t *testing.T) {
 	status, _, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusBadRequest || !strings.Contains(errMsg, "required inputs (target)") {
 		t.Fatalf("reload default_preset with required input = %d %q", status, errMsg)
+	}
+}
+
+// Forges reload live: a new Forgejo's repositories become projects and its
+// host gets a forge, and changing its settings or token is reported without
+// showing the token.
+func TestReloadAppliesForges(t *testing.T) {
+	rf := newReloadFixture(t)
+	t.Setenv("FORGEJO_TOKEN", "first-token")
+	forges := func(handle string) string {
+		return `server:
+  listen: 127.0.0.1:0
+  database: .jidoka/tickets.db
+  factory: factory
+  default_preset: default
+  run_timeout: 30m
+
+github:
+  handle: jidoka-bot
+  repositories:
+    - owner/alpha
+
+forges:
+  - host: git.example.com
+    kind: forgejo
+    handle: ` + handle + `
+    repositories: [team/app]
+    token_env: FORGEJO_TOKEN
+`
+	}
+	writeFile(t, rf.configPath, forges("jidoka"))
+	status, res, errMsg := rf.postReload(t, rf.token)
+	if status != http.StatusOK {
+		t.Fatalf("reload failed: %d %q", status, errMsg)
+	}
+	for _, want := range []string{"forges: added git.example.com", "forges.repositories: added git.example.com/team/app"} {
+		if !slices.Contains(res.Changed, want) {
+			t.Fatalf("changed = %q, missing %q", res.Changed, want)
+		}
+	}
+	if _, err := rf.server.state().forges.For(forge.RepoRef{Host: "git.example.com", Owner: "team", Name: "app"}); err != nil {
+		t.Fatalf("no forge serves the new host: %v", err)
+	}
+	resp, body := rf.call(t, http.MethodGet, "/api/v1/repositories", rf.token, nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "git.example.com/team/app") || !strings.Contains(string(body), "owner/alpha") {
+		t.Fatalf("repositories = %d %s", resp.StatusCode, body)
+	}
+
+	t.Setenv("FORGEJO_TOKEN", "second-token")
+	writeFile(t, rf.configPath, forges("jidoka-two"))
+	if status, res, errMsg = rf.postReload(t, rf.token); status != http.StatusOK {
+		t.Fatalf("reload failed: %d %q", status, errMsg)
+	}
+	if !slices.Contains(res.Changed, "forges: changed git.example.com (handle, token)") || strings.Contains(strings.Join(res.Changed, " "), "second-token") {
+		t.Fatalf("changed = %q", res.Changed)
 	}
 }
