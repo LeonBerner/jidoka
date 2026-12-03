@@ -135,3 +135,11 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
   assert.deepEqual(rows.map(row => [row.querySelector("th").textContent, row.querySelector("td").textContent]), [["Linear", "3"], ["API", "2"]]);
   assert.ok(rows[0].querySelector('th .source[data-source="linear"] svg'), "each source has its icon");
 });
+
+test("a job from Forgejo issues shows the Forgejo mark and label", { timeout: 30000 }, async context => {
+  const { Source } = await load(context, "/src/source-mark.jsx");
+  const { orderSources } = await load(context, "/src/jobs.js");
+  const mark = renderToStaticMarkup(React.createElement(Source, { source: "forgejo" }));
+  assert.match(mark, /^<span class="source" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
+  assert.deepEqual(orderSources(["forgejo", "api", "github"]), ["api", "github", "forgejo"]);
+});
