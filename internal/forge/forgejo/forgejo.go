@@ -215,8 +215,8 @@ func (f *Forge) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int,
 }
 
 func (f *Forge) Issue(ctx context.Context, repo forge.RepoRef, number int) (forge.Issue, error) {
-	var found issue
-	if err := f.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, nil, &found); err != nil {
+	found, err := f.client.issue(ctx, repo, number)
+	if err != nil {
 		return forge.Issue{}, err
 	}
 	return forge.Issue{Title: found.Title, Body: found.Body, IsPR: found.PullRequest != nil}, nil
@@ -267,7 +267,9 @@ func prURL(repo forge.RepoRef, number int) string {
 	return fmt.Sprintf("https://%s/%s/pulls/%d", repo.Host, repo.Path(), number)
 }
 
-func (f *Forge) IssueURL(repo forge.RepoRef, number int) string {
+func (f *Forge) IssueURL(repo forge.RepoRef, number int) string { return issueURL(repo, number) }
+
+func issueURL(repo forge.RepoRef, number int) string {
 	return fmt.Sprintf("https://%s/%s/issues/%d", repo.Host, repo.Path(), number)
 }
 

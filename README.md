@@ -17,7 +17,8 @@ early-access, open-source software.
   and prompt) or a shell command. A test step is a check an agent cannot skip. See
   [Pipeline recipes](docs/pipelines.md).
 - **Any trigger.** The web app (**New job** and **Automations**),
-  [GitHub Issues](docs/github-issues.md), [Linear](docs/linear.md), a schedule, an
+  [GitHub Issues](docs/github-issues.md), [Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional),
+  [Linear](docs/linear.md), a schedule, an
   [MCP](docs/mcp.md) bot, or `curl` against the [run API](docs/run-api.md).
 
 **Supported harnesses:** <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-claude-dark.svg"><img src=".github/assets/harness-claude-light.svg" alt="Claude logo" height="20" align="top"></picture> Claude Code by Anthropic, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-openai-dark.svg"><img src=".github/assets/harness-openai-light.svg" alt="OpenAI logo" height="20" align="top"></picture> Codex by OpenAI, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-google-dark.svg"><img src=".github/assets/harness-google-light.svg" alt="Google logo" height="20" align="top"></picture> Antigravity by Google, and Pi. Logos belong to their owners. Jidoka is not made by or tied to these companies.
@@ -142,7 +143,7 @@ with client credentials, so Jidoka gets and renews its own Linear token.
 
 Jobs start from the web app (**New job** or **Automations**), the [run API](docs/run-api.md),
 [MCP](docs/mcp.md), a schedule, [GitHub Issues](docs/github-issues.md),
-[Linear](docs/linear.md), or downstream [`trigger:` / `on_merge`](docs/factory.md#triggers-and-on_merge)
+[Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional), [Linear](docs/linear.md), or downstream [`trigger:` / `on_merge`](docs/factory.md#triggers-and-on_merge)
 pipelines. Steps run headless; a job pauses only when its pipeline defines an explicit
 [approval gate](docs/factory.md#approval-gates). When an agent has to guess, it lists each guess
 under **Assumptions** in the pull request.

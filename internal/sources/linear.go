@@ -51,6 +51,16 @@ var _ Tracker = (*Linear)(nil)
 
 func (l *Linear) Name() string { return "linear" }
 
+// Scope is empty: Jidoka takes work from one Linear workspace.
+func (l *Linear) Scope() string { return "" }
+
+// Unrouted names the linear section's projects and teams, which map issues to
+// repositories.
+func (l *Linear) Unrouted(reason string) string {
+	return "Jidoka cannot start a job for this issue: its " + reason + " to a repository.\n\n" +
+		"Map the project in `linear.projects` or the team in `linear.teams` in Jidoka's config, then hand the issue to Jidoka again."
+}
+
 type linearIssue struct {
 	ID          string    `json:"id"`
 	Identifier  string    `json:"identifier"`

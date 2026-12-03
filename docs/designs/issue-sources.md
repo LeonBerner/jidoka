@@ -15,7 +15,9 @@ with a link to the original issue or message when there is one.
 | `api` | `POST /jidoka/run` or `POST /api/v1/tickets` called with a token, such as from `curl` | The GitHub issue, when the request named one |
 | `schedule` | An automation, on its schedule or run by hand | None |
 | `linear` | An issue given to the Jidoka app in Linear | The Linear issue |
-| `jira`, `github`, `slack`, … | Trackers still to come, one ticket each | The issue or message |
+| `github` | A GitHub issue labelled for Jidoka | The GitHub issue |
+| `forgejo` | An issue labelled for Jidoka on any Forgejo | The Forgejo issue |
+| `jira`, `slack`, … | Trackers still to come, one ticket each | The issue or message |
 
 The source is stored on the ticket (`tickets.origin`) with the link (`tickets.source_url`).
 The run API returns them as `source` and `source_url`, `GET /jidoka/jobs?source=linear`
@@ -53,6 +55,8 @@ implements one interface, in `internal/sources/tracker.go`:
 ```go
 type Tracker interface {
 	Name() string
+	Scope() string
+	Unrouted(reason string) string
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
 	Start(ctx context.Context, issue string) error
 	Replies(ctx context.Context, since, until time.Time) ([]Reply, error)
@@ -67,13 +71,19 @@ type Tracker interface {
 `sources.Poller` does everything else, the same way for every tracker:
 
 - It keeps a cursor per tracker, so a restart neither misses nor repeats an assignment.
+  Trackers that share a name, such as one per Forgejo host, tell themselves apart by
+  `Scope()`: each keeps its own cursors and reports only on jobs whose issue starts with its
+  scope.
 - It applies `TrackerRules`: who may send work, which preset runs, and which repository
   each project or team maps to.
 - It caps jobs per hour.
 - It starts each job through the one intake path, with the tracker's name as the job's
   intake and source and `Assignment.URL` as its link.
 - It writes each job's news back once (In Progress, the pull request, Done on merge, the
-  result or the failure) and records what it wrote in `tracker_reports`.
+  result or the failure) and records what it wrote in `tracker_reports`. Pull request links
+  come from the forge that hosts the job's repository.
+- It tells an allowed person when their issue maps to no repository, in the words of the
+  tracker's `Unrouted`, which names the config that connects one.
 - It runs a job again when an allowed person replies on its issue, and cancels a job whose
   issue leaves Jidoka.
 
@@ -84,10 +94,15 @@ then it shows a generic icon and its name.
 
 ## Worked example: Linear
 
-`sources.Linear` in `internal/sources/linear.go` is the only tracker today.
+There are three trackers: `sources.Linear` in `internal/sources/linear.go`,
+`sources.GitHubIssues` in `internal/sources/github_issues.go`, and `forgejo.Issues` in
+`internal/forge/forgejo/issues.go`, one per Forgejo whose `issues` block is set. Linear shows
+the parts best.
 
 1. **Name.** `Name()` returns `"linear"`. That is the job's source, the prefix of its key
    (`linear:<issue id>`), the poller's cursor name, and the author of what Jidoka writes.
+   `Scope()` is empty, since there is one Linear. A Forgejo tracker's name is `forgejo` on
+   every host, its keys are `forgejo:<host>/<owner>/<repo>#<n>`, and its scope is the host.
 2. **Assignments.** It asks Linear's GraphQL API for issues delegated or assigned to the
    Jidoka app and updated after `since`, oldest first. Each becomes an `Assignment` with
    a stable `Key`, the issue's `Title`, `Body`, `Identifier`, `URL`, `Team` and `Project`,
@@ -105,16 +120,15 @@ then it shows a generic icon and its name.
 
 ## Adding the next tracker
 
-Jira, GitHub Issues and Slack each get their own ticket. Each one:
+Jira and Slack each get their own ticket. Each one:
 
-1. Adds a type in `internal/sources` that implements `Tracker`, with `Name()` returning
-   `jira`, `github` or `slack`, and `Assignment.URL` set to the issue or message.
+1. Adds a type that implements `Tracker`, with `Name()` returning `jira` or `slack`,
+   `Assignment.URL` set to the issue or message, and `Unrouted` naming its own config. A
+   tracker that lives in a code host, like Forgejo's, goes in that host's adapter package.
 2. Adds a config section and a constructor like `linearPoller` that builds its `Poller`.
 3. Adds its icon and label in the web app, if `jobs.js` does not already have them.
 4. Tests it against a fake of the tracker's API, as `linear_test.go` does for Linear.
 
-Two parts of the poller still speak Linear and should become tracker-neutral with the
-second tracker: the comment for an issue that maps to no repository names
-`linear.projects` and `linear.teams`, and `TrackerRules` maps Linear's projects and teams.
-A Slack source has messages, not issues, so it may also need `Start`, `Return` and `Finish`
+`TrackerRules` still maps Linear's projects and teams; trackers whose issues live in a
+repository set `Assignment.Repo` instead. A Slack source has messages, not issues, so it may also need `Start`, `Return` and `Finish`
 to be no-ops, or a smaller interface that the poller checks for.

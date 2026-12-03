@@ -85,6 +85,14 @@ type IssueState struct {
 type Tracker interface {
 	// Name is the tracker's ticket source, such as linear.
 	Name() string
+	// Scope tells apart trackers that share a Name, such as one per Forgejo
+	// host. Each keeps its own cursors and reports only on jobs whose issue
+	// starts with Scope and a slash. It is empty for a tracker that is the
+	// only one of its name.
+	Scope() string
+	// Unrouted is the comment for an issue that maps to no repository, for
+	// reason. It says how to connect one in Jidoka's config.
+	Unrouted(reason string) string
 	// Assignments returns issues assigned to Jidoka and updated after
 	// since, oldest first.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
@@ -345,8 +353,8 @@ func (p *Poller) clock() time.Time {
 // assignment at that timestamp has been handled, so a mid-batch cap, error or
 // restart neither misses nor repeats one.
 func (p *Poller) Poll(ctx context.Context) error {
-	name := p.Tracker.Name()
-	since, found, err := p.Store.Cursor(ctx, name, "")
+	name, scope := p.Tracker.Name(), p.Tracker.Scope()
+	since, found, err := p.Store.Cursor(ctx, name, scope)
 	if err != nil {
 		return err
 	}
@@ -354,7 +362,7 @@ func (p *Poller) Poll(ctx context.Context) error {
 		// The first poll starts from now, so turning the tracker on does not
 		// start a job for every issue it was ever given.
 		since = p.clock()
-		if err := p.Store.SetCursor(ctx, name, "", since); err != nil {
+		if err := p.Store.SetCursor(ctx, name, scope, since); err != nil {
 			return err
 		}
 	}
@@ -381,7 +389,7 @@ func (p *Poller) Poll(ctx context.Context) error {
 		}
 		if advanced.After(since) {
 			since = advanced
-			if err := p.Store.SetCursor(ctx, name, "", since); err != nil {
+			if err := p.Store.SetCursor(ctx, name, scope, since); err != nil {
 				return err
 			}
 		}
@@ -402,12 +410,12 @@ const repliesCursor = "#replies"
 // running waits, with every reply after it, until the run ends.
 func (p *Poller) replies(ctx context.Context) error {
 	name := p.Tracker.Name()
-	since, found, err := p.Store.Cursor(ctx, name, repliesCursor)
+	since, found, err := p.Store.Cursor(ctx, name, p.repliesKey())
 	if err != nil {
 		return err
 	}
 	if !found {
-		return p.Store.SetCursor(ctx, name, repliesCursor, p.clock())
+		return p.Store.SetCursor(ctx, name, p.repliesKey(), p.clock())
 	}
 	// Too many replies at once: ask for a shorter span, so the cursor still
 	// moves forward.
@@ -488,8 +496,10 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 			fmt.Fprintf(p.log(), "jidoka: %s replies ran job %s again\n", name, ticketID)
 		}
 	}
-	return p.Store.SetCursor(ctx, name, repliesCursor, cursor)
+	return p.Store.SetCursor(ctx, name, p.repliesKey(), cursor)
 }
+
+func (p *Poller) repliesKey() string { return p.Tracker.Scope() + repliesCursor }
 
 func maxTime(a, b time.Time) time.Time {
 	if b.After(a) {
@@ -657,13 +667,7 @@ func (p *Poller) unrouted(ctx context.Context, assignment Assignment, reason str
 	if found && !assignment.GivenAt.After(told) {
 		return nil
 	}
-	comment := "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
-		"Add the repository to Jidoka's config, then hand the issue to Jidoka again."
-	if name == "linear" {
-		comment = "Jidoka cannot start a job for this issue: its " + reason + " to a repository.\n\n" +
-			"Map the project in `linear.projects` or the team in `linear.teams` in Jidoka's config, then hand the issue to Jidoka again."
-	}
-	if err := p.Tracker.Comment(ctx, assignment.Issue, comment); err != nil {
+	if err := p.Tracker.Comment(ctx, assignment.Issue, p.Tracker.Unrouted(reason)); err != nil {
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s: comment failed: %v\n", name, assignment.Identifier, err)
 		return nil
 	}
@@ -714,7 +718,7 @@ func (p *Poller) sync(ctx context.Context) error {
 	watched := map[string]tickets.TrackerJob{}
 	for _, job := range jobs {
 		issue, ok := strings.CutPrefix(job.SourceKey, name+":")
-		if !ok {
+		if !ok || !p.owns(issue) {
 			continue
 		}
 		if err := p.syncJob(ctx, issue, job); err != nil {
@@ -731,6 +735,13 @@ func (p *Poller) sync(ctx context.Context) error {
 		failures = append(failures, err)
 	}
 	return errors.Join(failures...)
+}
+
+// owns reports whether issue is this tracker's, rather than another's with
+// the same name.
+func (p *Poller) owns(issue string) bool {
+	scope := p.Tracker.Scope()
+	return scope == "" || strings.HasPrefix(issue, scope+"/")
 }
 
 func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJob) error {

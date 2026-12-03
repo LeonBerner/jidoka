@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
@@ -31,7 +33,36 @@ type Forge struct {
 	TokenEnv string `yaml:"token_env"`
 	// Token is the bot's token, read from TokenEnv.
 	Token string `yaml:"-"`
+	// Issues, when set, takes work from the forge's issues.
+	Issues *ForgeIssues `yaml:"issues"`
 }
+
+// ForgeIssues starts jobs from a forge's open issues carrying a trigger
+// label, like github_issues does on GitHub.
+type ForgeIssues struct {
+	// Label is the label whose application hands an issue to Jidoka.
+	// Defaults to "jidoka".
+	Label string `yaml:"label"`
+	// InProgressLabel is an optional label on an issue while its job runs.
+	InProgressLabel string `yaml:"in_progress_label"`
+	// AllowedUsers are the logins whose labels start jobs and whose replies
+	// run them again. Required.
+	AllowedUsers []string `yaml:"allowed_users"`
+	// Repositories is a subset of the forge's repositories to watch, stored
+	// as host/owner/name. When omitted, all of them are watched.
+	Repositories []string `yaml:"repositories"`
+	// Pipeline is the pipeline the jobs run. Defaults to
+	// server.default_pipeline.
+	Pipeline string `yaml:"pipeline"`
+	// PollSeconds is how often Jidoka reads the issues. Defaults to 60.
+	PollSeconds int `yaml:"poll_seconds"`
+	// MaxJobsPerHour caps the jobs the issues can start in any hour.
+	// Defaults to 10.
+	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
+}
+
+// PollInterval is how often Jidoka reads the issues.
+func (i ForgeIssues) PollInterval() time.Duration { return time.Duration(i.PollSeconds) * time.Second }
 
 // Repositories are every repository listed in config.yaml: github.repositories,
 // then each forge's, as host/owner/name.
@@ -115,5 +146,76 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 	if entry.Token = strings.TrimSpace(getenv(entry.TokenEnv)); entry.Token == "" {
 		return Forge{}, fmt.Errorf(": set %s to the bot's access token for %s", entry.TokenEnv, entry.Host)
 	}
+	if entry.Issues != nil {
+		issues, err := applyForgeIssuesDefaults(*entry.Issues, entry)
+		if err != nil {
+			return Forge{}, fmt.Errorf(".issues%w", err)
+		}
+		entry.Issues = &issues
+	}
 	return entry, nil
+}
+
+// applyForgeIssuesDefaults checks a forge's issues block. Its errors start
+// with the key they are about.
+func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, error) {
+	allowed := make([]string, 0, len(issues.AllowedUsers))
+	for _, login := range issues.AllowedUsers {
+		if login = strings.TrimSpace(login); login == "" {
+			continue
+		}
+		if strings.ContainsAny(login, " \t\r\n/") {
+			return ForgeIssues{}, fmt.Errorf(".allowed_users: %q is not a login", login)
+		}
+		allowed = append(allowed, login)
+	}
+	if len(allowed) == 0 {
+		return ForgeIssues{}, errors.New(".allowed_users: list the logins allowed to label issues")
+	}
+	issues.AllowedUsers = allowed
+	if issues.Label = strings.TrimSpace(issues.Label); issues.Label == "" {
+		issues.Label = defaultGitHubIssuesLabel
+	}
+	issues.InProgressLabel = strings.TrimSpace(issues.InProgressLabel)
+	if strings.EqualFold(issues.InProgressLabel, issues.Label) {
+		return ForgeIssues{}, errors.New(".in_progress_label must differ from label")
+	}
+	issues.Pipeline = strings.TrimSpace(issues.Pipeline)
+	switch {
+	case issues.PollSeconds == 0:
+		issues.PollSeconds = defaultGitHubIssuesPollSeconds
+	case issues.PollSeconds < minGitHubIssuesPollSeconds:
+		return ForgeIssues{}, fmt.Errorf(".poll_seconds must be at least %d", minGitHubIssuesPollSeconds)
+	}
+	switch {
+	case issues.MaxJobsPerHour == 0:
+		issues.MaxJobsPerHour = defaultGitHubIssuesJobsPerHour
+	case issues.MaxJobsPerHour < 0:
+		return ForgeIssues{}, errors.New(".max_jobs_per_hour must be positive")
+	}
+	if len(issues.Repositories) == 0 {
+		if len(entry.Repositories) == 0 {
+			return ForgeIssues{}, errors.New(": list the forge's repositories, whose issues Jidoka watches")
+		}
+		issues.Repositories = slices.Clone(entry.Repositories)
+		return issues, nil
+	}
+	watched := make([]string, 0, len(issues.Repositories))
+	for _, text := range issues.Repositories {
+		text = strings.TrimSpace(text)
+		// Bare owner/name means a repository on the forge itself.
+		name := text
+		if !strings.Contains(text, "://") && strings.Count(strings.Trim(text, "/"), "/") == 1 {
+			name = entry.Host + "/" + strings.Trim(text, "/")
+		}
+		index := slices.IndexFunc(entry.Repositories, func(listed string) bool { return strings.EqualFold(listed, name) })
+		if index < 0 {
+			return ForgeIssues{}, fmt.Errorf(".repositories: %s must also be listed in the forge's repositories", text)
+		}
+		if canonical := entry.Repositories[index]; !slices.Contains(watched, canonical) {
+			watched = append(watched, canonical)
+		}
+	}
+	issues.Repositories = watched
+	return issues, nil
 }

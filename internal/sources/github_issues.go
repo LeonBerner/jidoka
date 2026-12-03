@@ -68,6 +68,15 @@ var _ Tracker = (*GitHubIssues)(nil)
 
 func (g *GitHubIssues) Name() string { return "github" }
 
+// Scope is empty: Jidoka takes issues from one GitHub.
+func (g *GitHubIssues) Scope() string { return "" }
+
+// Unrouted says to connect the issue's repository.
+func (g *GitHubIssues) Unrouted(reason string) string {
+	return "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
+		"Add the repository to Jidoka's config, then hand the issue to Jidoka again."
+}
+
 func (g *GitHubIssues) label() string {
 	if strings.TrimSpace(g.Label) == "" {
 		return defaultGitHubLabel

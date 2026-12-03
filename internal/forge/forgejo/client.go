@@ -233,8 +233,13 @@ type (
 	}
 
 	issue struct {
-		Title       string `json:"title"`
-		Body        string `json:"body"`
+		Number      int       `json:"number"`
+		Title       string    `json:"title"`
+		Body        string    `json:"body"`
+		State       string    `json:"state"`
+		URL         string    `json:"html_url"`
+		Labels      []label   `json:"labels"`
+		UpdatedAt   time.Time `json:"updated_at"`
 		PullRequest *struct {
 			Merged bool `json:"merged"`
 		} `json:"pull_request"`
@@ -308,10 +313,16 @@ func (c *client) addLabel(ctx context.Context, repo forge.RepoRef, number int, n
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("%s/issues/%d/labels", repoPath(repo), number), nil, map[string][]string{"labels": {name}}, nil)
 }
 
-// removeLabel takes a label off by its ID, since a name may hold a slash.
-// A label that is not there is already off.
+func (c *client) issue(ctx context.Context, repo forge.RepoRef, number int) (issue, error) {
+	var found issue
+	err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, nil, &found)
+	return found, err
+}
+
+// removeLabel takes a label off an issue or pull request by its ID, since a
+// name may hold a slash. A label that is not there is already off.
 func (c *client) removeLabel(ctx context.Context, repo forge.RepoRef, number int, name string) error {
-	found, err := c.pull(ctx, repo, number)
+	found, err := c.issue(ctx, repo, number)
 	if err != nil {
 		return err
 	}

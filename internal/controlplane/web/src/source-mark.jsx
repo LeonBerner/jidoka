@@ -1,5 +1,5 @@
 import React from "react";
-import { CalendarClock, CircleDot, Globe, MessageSquare, SquareKanban, Terminal, Ticket, Webhook, Zap } from "lucide-react";
+import { Anvil, CalendarClock, CircleDot, Globe, MessageSquare, SquareKanban, Terminal, Ticket, Webhook, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "./jobs.js";
 
@@ -13,6 +13,7 @@ const icons = {
   linear: SquareKanban,
   jira: Ticket,
   github: CircleDot,
+  forgejo: Anvil,
   slack: MessageSquare,
 };
 

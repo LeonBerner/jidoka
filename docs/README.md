@@ -22,7 +22,7 @@ Start with the [quick start](../README.md#quick-start).
 | [Runners](runners.md) | Add local, Docker (with optional gVisor), and Kubernetes runners |
 | [Credentials](credentials.md) | Choose the credentials steps get |
 | [GitHub App](github-app.md) | Give each run a short-lived token for its own repository |
-| [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg |
+| [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg, and start jobs from its issues |
 | [VM deployment](vm-deployment.md) | Run the control plane and a runner on a VM |
 | [Cloud Run deployment](cloud-run.md) | Run the control plane on Google Cloud Run with PostgreSQL and Secret Manager |
 | [GKE releases](local-factory/continuous-deployment.md) | Release new images to a GKE cluster with a backup first |

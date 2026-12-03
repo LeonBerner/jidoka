@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -119,6 +120,13 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	if nextGitHubIssues != nil {
 		nextGitHubIssues.Intake = s.intake
 	}
+	nextForgejoIssues, err := forgejoIssuesPollers(effectiveConfig, nextFactory, candidateIntake, nextForges, s.store, s.log)
+	if err != nil {
+		return ReloadResult{}, invalidReload(err)
+	}
+	for _, poller := range nextForgejoIssues {
+		poller.Intake = s.intake
+	}
 
 	var queuedTickets []tickets.Ticket
 	if s.store != nil {
@@ -131,6 +139,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	changed := diffReload(prev.config, prev.appKeyHash, prev.factory, effectiveConfig, nextAppKeyHash, nextFactory)
 	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, effectiveConfig, nextLinear != nil)
 	githubIssuesChanged := githubIssuesPollerChanged(prev.config, prev.appKeyHash, prev.githubIssues != nil, effectiveConfig, nextAppKeyHash, nextGitHubIssues != nil)
+	forgejoIssuesChanged := forgejoIssuesPollersChanged(prev.config, effectiveConfig)
 
 	s.engine.Reload(
 		queuedTickets,
@@ -167,14 +176,20 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	if githubIssuesChanged {
 		s.githubIssues = nextGitHubIssues
 	}
+	if forgejoIssuesChanged {
+		s.forgejoIssues = nextForgejoIssues
+	}
 	s.githubCache.clear()
 	s.mu.Unlock()
 
 	if linearChanged {
-		s.notifyLinear()
+		notify(s.linearChanged)
 	}
 	if githubIssuesChanged {
-		s.notifyGitHubIssues()
+		notify(s.githubIssuesChanged)
+	}
+	if forgejoIssuesChanged {
+		notify(s.forgejoIssuesChanged)
 	}
 
 	warning := factory.WarningLine(nextFactory.Updates)
@@ -327,6 +342,7 @@ func diffForges(prev, next []config.Forge) []string {
 			{"api_url", old.APIURL != current.APIURL},
 			{"token_env", old.TokenEnv != current.TokenEnv},
 			{"token", old.Token != current.Token},
+			{"issues", !reflect.DeepEqual(old.Issues, current.Issues)},
 		} {
 			if setting.differs {
 				settings = append(settings, setting.name)
@@ -463,6 +479,26 @@ func diffLinear(prevCfg, nextCfg config.Config) string {
 		return ""
 	}
 	return "linear: updated (" + strings.Join(fields, ", ") + ")"
+}
+
+// forgejoIssuesPollersChanged reports whether any Forgejo's issue poller
+// would differ: a forge's settings, its issues block, or the pipeline its
+// issues fall back to.
+func forgejoIssuesPollersChanged(prevCfg, nextCfg config.Config) bool {
+	type poller struct {
+		forge    config.Forge
+		pipeline string
+	}
+	pollers := func(cfg config.Config) []poller {
+		var all []poller
+		for _, entry := range cfg.Forges {
+			if entry.Issues != nil {
+				all = append(all, poller{entry, forgeIssuesPipeline(cfg, *entry.Issues)})
+			}
+		}
+		return all
+	}
+	return !reflect.DeepEqual(pollers(prevCfg), pollers(nextCfg))
 }
 
 func effectiveGitHubIssuesPreset(cfg config.Config) string {
