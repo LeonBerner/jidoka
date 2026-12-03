@@ -82,8 +82,7 @@ code { font-size: .92em; }
 .app-main { min-width: 0; flex: 1; background: radial-gradient(980px 260px at 26% -120px, color-mix(in srgb, var(--primary) 7%, transparent), transparent 70%) no-repeat; }
 .app-sidebar { position: sticky; top: 0; z-index: 20; display: flex; width: 212px; height: 100vh; flex: none; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); background: var(--sidebar); padding: 16px 10px; }
 .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; }
-.brand-mark { display: grid; width: 22px; height: 22px; flex: none; place-items: center; border-radius: 6px; background: var(--primary); box-shadow: inset 0 1px 0 rgb(255 255 255 / .18); }
-.brand-mark svg { width: 100%; height: 100%; }
+.brand-mark { width: 20px; height: 20px; flex: none; color: var(--foreground); }
 .brand-wordmark { font-size: 14px; font-weight: 600; letter-spacing: -.018em; }
 .primary-nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }

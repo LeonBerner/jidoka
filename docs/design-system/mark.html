@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jidoka mark</title>
+  <meta name="description" content="The Jidoka mark, an andon cord drawn as a J: its construction, sizes, lockup and state-lit favicon in dark and light.">
+  <link rel="icon" href="../../internal/controlplane/web/public/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./mock.css">
+  <style>
+    .mark { color: var(--color-text-primary); flex: none; }
+    /* Custom properties inherit into <use>, so a state colours the handle and nothing else. */
+    .mark[data-state="stopped"] { --lit: var(--status-stopped); }
+    .mark[data-state="attention"] { --lit: var(--status-attention); }
+    .mark[data-state="running"] { --lit: var(--status-running); }
+
+    .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--spacing-3); }
+    .panel { display: flex; min-width: 0; flex-direction: column; gap: var(--spacing-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-container); background: var(--color-background-surface); padding: var(--spacing-4); box-shadow: var(--shadow-low); }
+    .panel h4 { margin: 0; font-size: var(--text-base); line-height: var(--text-base--line-height); font-weight: var(--weight-semibold); }
+    .well { display: grid; place-items: center; min-height: 176px; border-radius: var(--radius-element); background: var(--color-background-sunken); padding: var(--spacing-4); }
+    .grid-overlay { position: relative; width: 160px; height: 160px; }
+    .grid-overlay .mark, .grid-overlay .lines { position: absolute; inset: 0; }
+    .grid-overlay .mark { opacity: 0.85; }
+    .lines { color: var(--color-border-strong); }
+    .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--spacing-4); }
+    .size { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-1); color: var(--color-text-tertiary); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-family: var(--font-mono); }
+    .lockup { display: inline-flex; align-items: center; gap: var(--spacing-2); font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
+    .lockup.small { gap: 6px; font-size: var(--text-base); line-height: var(--text-base--line-height); }
+    .tabs { display: flex; flex-wrap: wrap; gap: var(--spacing-1); border-radius: var(--radius-element); background: var(--color-background-sunken); padding: var(--spacing-1); }
+    .tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; border-radius: var(--radius-inner); background: var(--color-background-overlay); padding: 0 var(--spacing-2); font-size: var(--text-xs); line-height: var(--text-xs--line-height); white-space: nowrap; }
+    .rules { margin: 0; padding-left: var(--spacing-4); color: var(--color-text-secondary); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  </style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <!-- The cord: a rail, a cord falling from it and curling up as a J, and a handle at the end.
+         32 grid, 4-unit strokes on even coordinates, so every edge lands on a whole pixel at 16px and 32px. -->
+    <symbol id="m-cord" viewBox="0 0 32 32">
+      <path d="M2 4H30V8H2Z" fill="currentColor"/>
+      <path d="M18 8H22V20A9 9 0 0 1 4 20H8A5 5 0 0 0 18 20Z" fill="currentColor"/>
+      <circle cx="6" cy="20" r="4" style="fill: var(--lit, currentColor)"/>
+    </symbol>
+    <symbol id="grid" viewBox="0 0 32 32">
+      <path d="M0 0H32V32H0Z M0 4H32M0 8H32M0 12H32M0 16H32M0 20H32M0 24H32M0 28H32M4 0V32M8 0V32M12 0V32M16 0V32M20 0V32M24 0V32M28 0V32" fill="none" stroke="currentColor" stroke-width="0.08"/>
+      <circle cx="13" cy="20" r="9" fill="none" stroke="currentColor" stroke-width="0.12" stroke-dasharray="0.5 0.5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="doc-head">
+  <h1>Jidoka mark</h1>
+  <p>The andon cord any worker may pull to stop the line, hanging from its rail as a J. It is ink, like every other part of the interface that is not a state. Read with <a href="../design-system.md#mark">design-system.md</a>.</p>
+</header>
+
+<main class="themes" id="themes"></main>
+
+<script>
+  // The two theme panels are identical, so they are built once from this function.
+  const mark = (size, state = "") =>
+    `<svg class="mark" width="${size}" height="${size}" aria-hidden="true"${state ? ` data-state="${state}"` : ""}><use href="#m-cord"/></svg>`;
+  const states = [["running", "Running"], ["attention", "Needs you"], ["stopped", "Failed"]];
+
+  const sheet = () => `
+    <div class="sheet">
+      <section class="panel">
+        <h4>Construction</h4>
+        <div class="well"><div class="grid-overlay"><svg class="lines" viewBox="0 0 32 32" aria-hidden="true"><use href="#grid"/></svg>${mark(160)}</div></div>
+        <ul class="rules">
+          <li>32 grid. Rail, cord and bowl are 4 units thick.</li>
+          <li>The bowl is concentric, radius 9 outside and 5 inside.</li>
+          <li>The handle is 8 units across, twice the stroke, so it still reads as a knob at 16px.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h4>Sizes</h4>
+        <div class="well"><div class="row">${[16, 20, 24, 32, 48, 64].map((s) => `<span class="size">${mark(s)}${s}</span>`).join("")}</div></div>
+        <ul class="rules">
+          <li>Smallest size is 16px. Below that, use the word.</li>
+          <li>Clear space on every side is half the rail’s height.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h4>Lockup and favicon</h4>
+        <div class="well" style="gap: var(--spacing-4)">
+          <div class="row"><span class="lockup">${mark(24)}Jidoka</span><span class="lockup small">${mark(20)}Jidoka</span></div>
+          <div class="tabs" aria-label="Favicon by dashboard state">
+            <span class="tab">${mark(16)}Jobs</span>
+            ${states.map(([s, label]) => `<span class="tab">${mark(16, s)}${label}</span>`).join("")}
+          </div>
+        </div>
+        <ul class="rules">
+          <li>The mark is never coloured, never on a tile, never outlined.</li>
+          <li>Only the favicon’s handle takes an andon colour, for the worst state on the dashboard.</li>
+        </ul>
+      </section>
+    </div>`;
+
+  const main = document.getElementById("themes");
+  for (const [theme, title] of [["dark", "Dark"], ["light", "Light"]]) {
+    const section = document.createElement("section");
+    section.className = "theme";
+    section.dataset.theme = theme;
+    section.setAttribute("aria-labelledby", `${theme}-title`);
+    section.innerHTML = `<h2 id="${theme}-title">${title}</h2>${sheet()}`;
+    main.append(section);
+  }
+</script>
+</body>
+</html>

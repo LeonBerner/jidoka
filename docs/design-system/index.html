@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jidoka design direction</title>
+  <meta name="description" content="A one-page mock of Jidoka’s andon status palette, surfaces, type scale and job rows in dark and light.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./mock.css">
+</head>
+<body>
+<header class="doc-head">
+  <h1>Jidoka design direction</h1>
+  <p>Only a job’s state is coloured. Everything else is steel and ink, so a stopped line is the first thing you see. Read with <a href="../design-system.md">design-system.md</a>.</p>
+</header>
+<main class="themes">
+  <section class="theme" data-theme="dark" aria-labelledby="dark-title">
+    <h2 id="dark-title">Dark</h2>
+
+    <section class="block" id="dark-jobs" aria-labelledby="dark-jobs-title">
+      <h3 id="dark-jobs-title">Job rows</h3>
+      <div class="table-wrap">
+        <table class="jobs">
+          <thead><tr><th scope="col">State</th><th scope="col">Job</th><th scope="col" class="wide">Repository</th><th scope="col" class="wide">Pull request</th><th scope="col" class="num wide">Took</th><th scope="col" class="num">Updated</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge" data-state="stopped"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>Failed</span></td>
+              <td class="title"><a href="#dark-jobs">ENG-13: Toasts are not centred at the bottom of the screen</a></td>
+              <td class="meta wide">owainlewis/airtime</td>
+              <td class="meta mono wide">#44</td>
+              <td class="num mono wide">2m 40s</td>
+              <td class="num">9m ago</td>
+            </tr>
+            <tr>
+              <td><span class="badge" data-state="attention"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Needs you</span></td>
+              <td class="title"><a href="#dark-jobs">Design direction and docs/design-system.md</a></td>
+              <td class="meta wide">LeonBerner/jidoka</td>
+              <td class="meta mono wide">#41</td>
+              <td class="num mono wide">6m 12s</td>
+              <td class="num">12m ago</td>
+            </tr>
+            <tr>
+              <td><span class="badge" data-state="running"><svg class="icon spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Running</span></td>
+              <td class="title"><a href="#dark-jobs">Put code-host operations behind a Forge seam</a></td>
+              <td class="meta wide">LeonBerner/jidoka</td>
+              <td class="meta wide">Not yet</td>
+              <td class="num mono wide">1m 05s</td>
+              <td class="num">just now</td>
+            </tr>
+            <tr>
+              <td><span class="badge" data-state="done"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Merged</span></td>
+              <td class="title"><a href="#dark-jobs">Bump modernc.org/sqlite</a></td>
+              <td class="meta wide">LeonBerner/jidoka</td>
+              <td class="meta mono wide">#35</td>
+              <td class="num mono wide">48s</td>
+              <td class="num">2h ago</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions"><button class="button button-primary" type="button">Start job</button><button class="button button-secondary" type="button">Retry</button><button class="button button-secondary" type="button" disabled>Cancel</button></div>
+    </section>
+
+    <section class="block" aria-labelledby="dark-andon-title">
+      <h3 id="dark-andon-title">Andon states</h3>
+      <ul class="states" role="list">
+        <li class="state">
+          <span class="badge" data-state="stopped"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>Failed</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-stopped)"></span><span class="chip" style="background: var(--status-stopped-tint)"></span><span class="chip" style="background: var(--status-stopped-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-stopped</code></dd><dt>Tint</dt><dd><code>--status-stopped-tint</code></dd><dt>Text</dt><dd><code>--status-stopped-fg</code></dd></dl>
+          <p class="note">Stopped. The line waits for someone to look.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="attention"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Needs you</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-attention)"></span><span class="chip" style="background: var(--status-attention-tint)"></span><span class="chip" style="background: var(--status-attention-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-attention</code></dd><dt>Tint</dt><dd><code>--status-attention-tint</code></dd><dt>Text</dt><dd><code>--status-attention-fg</code></dd></dl>
+          <p class="note">Waiting on a person: a gate, an approval, a review.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="running"><svg class="icon spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Running</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-running)"></span><span class="chip" style="background: var(--status-running-tint)"></span><span class="chip" style="background: var(--status-running-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-running</code></dd><dt>Tint</dt><dd><code>--status-running-tint</code></dd><dt>Text</dt><dd><code>--status-running-fg</code></dd></dl>
+          <p class="note">A runner holds the job. Also: waiting for CI.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="queued"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></svg>Queued</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-queued)"></span><span class="chip" style="background: var(--status-queued-tint)"></span><span class="chip" style="background: var(--status-queued-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-queued</code></dd><dt>Tint</dt><dd><code>--status-queued-tint</code></dd><dt>Text</dt><dd><code>--status-queued-fg</code></dd></dl>
+          <p class="note">Accepted, no runner yet</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="done"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-done)"></span><span class="chip" style="background: var(--status-done-tint)"></span><span class="chip" style="background: var(--status-done-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-done</code></dd><dt>Tint</dt><dd><code>--status-done-tint</code></dd><dt>Text</dt><dd><code>--status-done-fg</code></dd></dl>
+          <p class="note">Finished. A merged pull request is done too.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="cancelled"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></svg>Cancelled</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-cancelled)"></span><span class="chip" style="background: var(--status-cancelled-tint)"></span><span class="chip" style="background: var(--status-cancelled-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-cancelled</code></dd><dt>Tint</dt><dd><code>--status-cancelled-tint</code></dd><dt>Text</dt><dd><code>--status-cancelled-fg</code></dd></dl>
+          <p class="note">Stopped on purpose. Nothing to fix.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="dark-surfaces-title">
+      <h3 id="dark-surfaces-title">Surfaces</h3>
+      <ul class="surfaces" role="list">
+        <li class="surface" style="background: var(--color-background-sunken)">Sunken<span><code>--color-background-sunken</code></span></li>
+        <li class="surface" style="background: var(--color-background-body)">Body<span><code>--color-background-body</code></span></li>
+        <li class="surface" style="background: var(--color-background-surface)">Surface<span><code>--color-background-surface</code></span></li>
+        <li class="surface" style="background: var(--color-background-overlay)">Overlay<span><code>--color-background-overlay</code></span></li>
+        <li class="surface" style="background: var(--color-background-hover)">Hover<span><code>--color-background-hover</code></span></li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="dark-type-title">
+      <h3 id="dark-type-title">Type</h3>
+      <dl class="scale">
+        <div><dt>xl 23/30</dt><dd class="t-xl">Design direction and docs/design-system.md</dd></div>
+        <div><dt>lg 19/26</dt><dd class="t-lg">Jobs</dd></div>
+        <div><dt>md 16/24</dt><dd class="t-md">Attempt 2</dd></div>
+        <div><dt>base 14/20</dt><dd class="t-base">The runner checked out the branch and started the plan step</dd></div>
+        <div><dt>sm 13/20</dt><dd class="t-sm">Succeeded on runner-1 after 2m 40s</dd></div>
+        <div><dt>xs 12/16</dt><dd class="t-xs">Updated 9m ago</dd></div>
+        <div><dt>mono 13/20</dt><dd class="t-sm mono">7341e5c checkout 5s, plan 10s, implement 1m 11s</dd></div>
+      </dl>
+      <pre class="log">$ go test ./internal/controlplane/...
+ok   github.com/LeonBerner/jidoka/internal/controlplane  4.212s</pre>
+    </section>
+  </section>
+  <section class="theme" data-theme="light" aria-labelledby="light-title">
+    <h2 id="light-title">Light</h2>
+
+    <section class="block" id="light-jobs" aria-labelledby="light-jobs-title">
+      <h3 id="light-jobs-title">Job rows</h3>
+      <div class="table-wrap">
+        <table class="jobs">
+          <thead><tr><th scope="col">State</th><th scope="col">Job</th><th scope="col" class="wide">Repository</th><th scope="col" class="wide">Pull request</th><th scope="col" class="num wide">Took</th><th scope="col" class="num">Updated</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge" data-state="stopped"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>Failed</span></td>
+              <td class="title"><a href="#light-jobs">ENG-13: Toasts are not centred at the bottom of the screen</a></td>
+              <td class="meta wide">owainlewis/airtime</td>
+              <td class="meta mono wide">#44</td>
+              <td class="num mono wide">2m 40s</td>
+              <td class="num">9m ago</td>
+            </tr>
+            <tr>
+              <td><span class="badge" data-state="attention"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Needs you</span></td>
+              <td class="title"><a href="#light-jobs">Design direction and docs/design-system.md</a></td>
+              <td class="meta wide">LeonBerner/jidoka</td>
+              <td class="meta mono wide">#41</td>
+              <td class="num mono wide">6m 12s</td>
+              <td class="num">12m ago</td>
+            </tr>
+            <tr>
+              <td><span class="badge" data-state="running"><svg class="icon spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Running</span></td>
+              <td class="title"><a href="#light-jobs">Put code-host operations behind a Forge seam</a></td>
+              <td class="meta wide">LeonBerner/jidoka</td>
+              <td class="meta wide">Not yet</td>
+              <td class="num mono wide">1m 05s</td>
+              <td class="num">just now</td>
+            </tr>
+            <tr>
+              <td><span class="badge" data-state="done"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Merged</span></td>
+              <td class="title"><a href="#light-jobs">Bump modernc.org/sqlite</a></td>
+              <td class="meta wide">LeonBerner/jidoka</td>
+              <td class="meta mono wide">#35</td>
+              <td class="num mono wide">48s</td>
+              <td class="num">2h ago</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions"><button class="button button-primary" type="button">Start job</button><button class="button button-secondary" type="button">Retry</button><button class="button button-secondary" type="button" disabled>Cancel</button></div>
+    </section>
+
+    <section class="block" aria-labelledby="light-andon-title">
+      <h3 id="light-andon-title">Andon states</h3>
+      <ul class="states" role="list">
+        <li class="state">
+          <span class="badge" data-state="stopped"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>Failed</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-stopped)"></span><span class="chip" style="background: var(--status-stopped-tint)"></span><span class="chip" style="background: var(--status-stopped-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-stopped</code></dd><dt>Tint</dt><dd><code>--status-stopped-tint</code></dd><dt>Text</dt><dd><code>--status-stopped-fg</code></dd></dl>
+          <p class="note">Stopped. The line waits for someone to look.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="attention"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Needs you</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-attention)"></span><span class="chip" style="background: var(--status-attention-tint)"></span><span class="chip" style="background: var(--status-attention-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-attention</code></dd><dt>Tint</dt><dd><code>--status-attention-tint</code></dd><dt>Text</dt><dd><code>--status-attention-fg</code></dd></dl>
+          <p class="note">Waiting on a person: a gate, an approval, a review.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="running"><svg class="icon spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Running</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-running)"></span><span class="chip" style="background: var(--status-running-tint)"></span><span class="chip" style="background: var(--status-running-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-running</code></dd><dt>Tint</dt><dd><code>--status-running-tint</code></dd><dt>Text</dt><dd><code>--status-running-fg</code></dd></dl>
+          <p class="note">A runner holds the job. Also: waiting for CI.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="queued"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></svg>Queued</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-queued)"></span><span class="chip" style="background: var(--status-queued-tint)"></span><span class="chip" style="background: var(--status-queued-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-queued</code></dd><dt>Tint</dt><dd><code>--status-queued-tint</code></dd><dt>Text</dt><dd><code>--status-queued-fg</code></dd></dl>
+          <p class="note">Accepted, no runner yet</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="done"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-done)"></span><span class="chip" style="background: var(--status-done-tint)"></span><span class="chip" style="background: var(--status-done-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-done</code></dd><dt>Tint</dt><dd><code>--status-done-tint</code></dd><dt>Text</dt><dd><code>--status-done-fg</code></dd></dl>
+          <p class="note">Finished. A merged pull request is done too.</p>
+        </li>
+        <li class="state">
+          <span class="badge" data-state="cancelled"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></svg>Cancelled</span>
+          <div class="chips" aria-hidden="true"><span class="chip" style="background: var(--status-cancelled)"></span><span class="chip" style="background: var(--status-cancelled-tint)"></span><span class="chip" style="background: var(--status-cancelled-fg)"></span></div>
+          <dl><dt>Solid</dt><dd><code>--status-cancelled</code></dd><dt>Tint</dt><dd><code>--status-cancelled-tint</code></dd><dt>Text</dt><dd><code>--status-cancelled-fg</code></dd></dl>
+          <p class="note">Stopped on purpose. Nothing to fix.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="light-surfaces-title">
+      <h3 id="light-surfaces-title">Surfaces</h3>
+      <ul class="surfaces" role="list">
+        <li class="surface" style="background: var(--color-background-sunken)">Sunken<span><code>--color-background-sunken</code></span></li>
+        <li class="surface" style="background: var(--color-background-body)">Body<span><code>--color-background-body</code></span></li>
+        <li class="surface" style="background: var(--color-background-surface)">Surface<span><code>--color-background-surface</code></span></li>
+        <li class="surface" style="background: var(--color-background-overlay)">Overlay<span><code>--color-background-overlay</code></span></li>
+        <li class="surface" style="background: var(--color-background-hover)">Hover<span><code>--color-background-hover</code></span></li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="light-type-title">
+      <h3 id="light-type-title">Type</h3>
+      <dl class="scale">
+        <div><dt>xl 23/30</dt><dd class="t-xl">Design direction and docs/design-system.md</dd></div>
+        <div><dt>lg 19/26</dt><dd class="t-lg">Jobs</dd></div>
+        <div><dt>md 16/24</dt><dd class="t-md">Attempt 2</dd></div>
+        <div><dt>base 14/20</dt><dd class="t-base">The runner checked out the branch and started the plan step</dd></div>
+        <div><dt>sm 13/20</dt><dd class="t-sm">Succeeded on runner-1 after 2m 40s</dd></div>
+        <div><dt>xs 12/16</dt><dd class="t-xs">Updated 9m ago</dd></div>
+        <div><dt>mono 13/20</dt><dd class="t-sm mono">7341e5c checkout 5s, plan 10s, implement 1m 11s</dd></div>
+      </dl>
+      <pre class="log">$ go test ./internal/controlplane/...
+ok   github.com/LeonBerner/jidoka/internal/controlplane  4.212s</pre>
+    </section>
+  </section>
+</main>
+</body>
+</html>

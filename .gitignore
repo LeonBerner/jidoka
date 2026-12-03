@@ -8,3 +8,6 @@ __pycache__/
 internal/controlplane/web/node_modules/
 !internal/controlplane/web/dist/
 !internal/controlplane/web/dist/**
+
+# Hallmark sloplint screenshots and records
+.hallmark/
