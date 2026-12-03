@@ -71,7 +71,6 @@ release-notes version:
     scripts/release-notes.sh {{version}}
 
 check:
-    node --test .github/scripts/issue-triage.test.cjs
     python3 -m unittest discover -s scripts -p 'test_*.py'
     cd internal/controlplane/web && npm ci && npm test && npm run build
     just format-check

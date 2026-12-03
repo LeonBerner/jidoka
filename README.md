@@ -5,8 +5,6 @@ same predefined steps on machines you control: a laptop, a VM, Docker (with opti
 or Kubernetes. Everyone can see what is running and what is waiting on a person. It is
 early-access, open-source software.
 
-<a href=".github/assets/jidoka-explainer.mp4"><img src=".github/assets/jidoka-explainer.png" alt="Watch how Jidoka works: a 50-second explainer with sound. A job is assigned from the web app or a Linear issue, a runner checks out the repository, an agent implements it, a second model family reviews it, and Jidoka opens the pull request, merges it once checks pass and moves the issue to Done." width="100%"></a>
-
 - **One place for the team.** One control plane holds every job. Anyone signed in can see
   what each job is doing, step by step, and open its pull request.
 - **Runs anywhere.** A runner is a small daemon that asks the control plane for runs. Start
@@ -21,10 +19,6 @@ early-access, open-source software.
 - **Any trigger.** The web app (**New job** and **Automations**),
   [GitHub Issues](docs/github-issues.md), [Linear](docs/linear.md), a schedule, an
   [MCP](docs/mcp.md) bot, or `curl` against the [run API](docs/run-api.md).
-
-<img src=".github/assets/screenshot-job.png" alt="A job started from a Linear issue, running on vm-runner. Its pipeline shows checkout passed, implement running, and review, revise, publish and merge waiting, each step with its model." width="100%">
-
-<img src=".github/assets/screenshot-spending.png" alt="The Spending dashboard: total spend this month, spend over 14 days, cost per merged pull request, tokens, daily spend, and spend by harness and model." width="100%">
 
 **Supported harnesses:** <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-claude-dark.svg"><img src=".github/assets/harness-claude-light.svg" alt="Claude logo" height="20" align="top"></picture> Claude Code by Anthropic, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-openai-dark.svg"><img src=".github/assets/harness-openai-light.svg" alt="OpenAI logo" height="20" align="top"></picture> Codex by OpenAI, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-google-dark.svg"><img src=".github/assets/harness-google-light.svg" alt="Google logo" height="20" align="top"></picture> Antigravity by Google, and Pi. Logos belong to their owners. Jidoka is not made by or tied to these companies.
 

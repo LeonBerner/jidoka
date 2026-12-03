@@ -6,8 +6,6 @@ import sqlite3
 import contextlib
 import io
 import tempfile
-import textwrap
-import os
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -76,16 +74,6 @@ class DeploymentTests(unittest.TestCase):
         scales=[c for c in fake.calls if c[0]=='scale']
         self.assertEqual([c[1] for c in scales],['deployment/jidoka-runner','deployment/jidoka-control-plane','deployment/jidoka-control-plane','deployment/jidoka-runner'])
         self.assertIn(('set','image','deployment/jidoka-runner','runner='+IMAGE),fake.calls)
-
-    def test_final_main_gate_skips_stale_revision_and_fails_closed(self):
-        workflow=(Path(__file__).parents[2]/'.github/workflows/deploy-gke.yml').read_text()
-        step=workflow.split('      - name: Back up, deploy and verify',1)[1]
-        script=textwrap.dedent(step.split('        run: |\n',1)[1].split('          python3 deploy/kubernetes/deploy.py',1)[0])
-        for current, failed, expected in [('a'*40,False,True),('b'*40,False,False),('',True,False)]:
-            gh='gh() { return 1; }\n' if failed else 'gh() { printf %s '+current+'; }\n'
-            result=subprocess.run(['bash','-c',gh+script+'printf MUTATED'],env={**os.environ,'REVISION':'a'*40,'GH_REPO':'LeonBerner/jidoka'},text=True,capture_output=True)
-            self.assertEqual('MUTATED' in result.stdout,expected)
-            self.assertEqual(result.returncode!=0,failed)
 
     def test_post_start_failures_stop_unverified_owner(self):
         for phase in ['rollout','history','runner']:

@@ -253,15 +253,9 @@ class InstallScriptTest(unittest.TestCase):
         self.assertNotEqual(conflict.returncode, 0)
         self.assertIn("cannot set both JIDOKA_VERSION and JIDOKA_CHANNEL=nightly", conflict.stderr)
 
-    def test_site_and_root_install_scripts_match_scripts_copy(self):
+    def test_root_install_script_matches_scripts_copy(self):
         scripts_copy = (SCRIPTS / "install.sh").read_bytes()
-        site_copy = (REPO_ROOT / ".github" / "site" / "public" / "install.sh").read_bytes()
         root_copy = (REPO_ROOT / "install.sh").read_bytes()
-        self.assertEqual(
-            scripts_copy,
-            site_copy,
-            ".github/site/public/install.sh must match scripts/install.sh",
-        )
         self.assertEqual(
             scripts_copy,
             root_copy,

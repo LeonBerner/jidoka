@@ -24,7 +24,7 @@ Start with the [quick start](../README.md#quick-start).
 | [GitHub App](github-app.md) | Give each run a short-lived token for its own repository |
 | [VM deployment](vm-deployment.md) | Run the control plane and a runner on a VM |
 | [Cloud Run deployment](cloud-run.md) | Run the control plane on Google Cloud Run with PostgreSQL and Secret Manager |
-| [Continuous deployment](local-factory/continuous-deployment.md) | Release to GKE |
+| [GKE releases](local-factory/continuous-deployment.md) | Release new images to a GKE cluster with a backup first |
 | [Architecture](../ARCHITECTURE.md) | See how the pieces fit |
 | [Security](../SECURITY.md) | Understand what a step can do |
 
@@ -43,4 +43,3 @@ Start with the [quick start](../README.md#quick-start).
 | [Gates, inputs & triggers](designs/gates-and-triggers.md) | Read the engineering spec for human approval gates, preset inputs, and linked job triggers |
 | [Earlier design](designs/jidoka-redesign.md) | Read the GitHub-first design the code still follows |
 | [Examples](../examples/README.md) | See the files `jidoka init` installs |
-| [Issue triage demo](issue-triage-demo.md) | See a standalone GitHub Actions demo |
