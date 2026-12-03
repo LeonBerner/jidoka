@@ -154,11 +154,11 @@ On the other machine, set `control_plane` and `token_file` in `runner.yaml`. See
 
 ## Upgrade
 
-As root, keep the old binary and update in place with `jidoka update` (or `jidoka update --nightly` for the latest nightly build from `main`; `upgrade` is an alias):
+As root, keep the old binary and update in place with `jidoka update` (`upgrade` is an alias):
 
 ```sh
 cp -p /usr/local/bin/jidoka /usr/local/bin/jidoka.previous
-jidoka update            # or: jidoka update --nightly
+jidoka update
 ```
 
 If you are installing a binary you built yourself instead of a GitHub release, copy it in place with the same owner and mode:

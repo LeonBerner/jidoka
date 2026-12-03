@@ -3,12 +3,10 @@
 # Install Jidoka from GitHub Releases and verify its SHA-256 checksum.
 #
 #   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_CHANNEL=nightly sh
 #   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_VERSION=v0.5.0 sh
 #
 # Environment variables:
-#   JIDOKA_CHANNEL      stable (default) or nightly
-#   JIDOKA_VERSION      exact release tag, e.g. v0.5.0 (cannot combine with nightly)
+#   JIDOKA_VERSION      exact release tag, e.g. v0.5.0 (default latest release)
 #   JIDOKA_INSTALL_DIR  target directory (default /usr/local/bin if writable, else ~/.local/bin)
 #   JIDOKA_REPOSITORY   GitHub repository owner/name (default LeonBerner/jidoka)
 #   JIDOKA_API_BASE     override GitHub API base URL (for testing/mirrors)
@@ -19,7 +17,6 @@ set -eu
 REPOSITORY=${JIDOKA_REPOSITORY:-LeonBerner/jidoka}
 API_BASE=${JIDOKA_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
 RELEASE_BASE=${JIDOKA_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
-CHANNEL=${JIDOKA_CHANNEL:-}
 VERSION=${JIDOKA_VERSION:-}
 INSTALL_DIR=${JIDOKA_INSTALL_DIR:-}
 
@@ -73,40 +70,6 @@ extract_latest_stable() {
   fi
 }
 
-extract_latest_nightly() {
-  if command -v python3 >/dev/null 2>&1; then
-    python3 -c '
-import json, re, sys
-pattern = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$")
-matches = [
-    rel for rel in json.load(sys.stdin)
-    if not rel.get("draft")
-    and rel.get("prerelease")
-    and "-nightly." in rel.get("tag_name", "")
-    and pattern.match(rel.get("tag_name", ""))
-]
-if matches:
-    best = max(matches, key=lambda r: r.get("published_at") or r.get("created_at") or "")
-    print(best["tag_name"])
-'
-  elif command -v jq >/dev/null 2>&1; then
-    jq -r '[.[] | select(.draft == false and .prerelease == true and (.tag_name | contains("-nightly.")) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-z.-]+)?$")))] | sort_by(.published_at // .created_at // "") | last.tag_name // empty'
-  elif command -v node >/dev/null 2>&1; then
-    node -e '
-const fs = require("fs");
-const re = /^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/;
-const list = JSON.parse(fs.readFileSync(0, "utf8"));
-const matches = list.filter((r) => !r.draft && r.prerelease && typeof r.tag_name === "string" && r.tag_name.includes("-nightly.") && re.test(r.tag_name));
-if (matches.length) {
-  matches.sort((a, b) => String(b.published_at || b.created_at || "").localeCompare(String(a.published_at || a.created_at || "")));
-  console.log(matches[0].tag_name);
-}
-'
-  else
-    fail "need python3, jq, or node to resolve the latest nightly release (or set JIDOKA_VERSION)"
-  fi
-}
-
 need_cmd curl
 need_cmd tar
 
@@ -124,34 +87,12 @@ case "$arch_raw" in
   *)             fail "unsupported architecture: $arch_raw" ;;
 esac
 
-if [ -n "$CHANNEL" ]; then
-  CHANNEL=$(printf '%s' "$CHANNEL" | tr 'A-Z' 'a-z')
-fi
-
-if [ -n "$VERSION" ] && [ -n "$CHANNEL" ] && [ "$CHANNEL" != "stable" ]; then
-  fail "cannot set both JIDOKA_VERSION and JIDOKA_CHANNEL=$CHANNEL"
-fi
-
-if [ -z "$CHANNEL" ]; then
-  CHANNEL=stable
-fi
-
-case "$CHANNEL" in
-  stable|nightly) ;;
-  *) fail "invalid JIDOKA_CHANNEL \"$CHANNEL\"; expected stable or nightly" ;;
-esac
-
 api_base_clean=$(printf '%s' "$API_BASE" | sed 's:/*$::')
 release_base_clean=$(printf '%s' "$RELEASE_BASE" | sed 's:/*$::')
 
 if [ -z "$VERSION" ]; then
-  if [ "$CHANNEL" = "nightly" ]; then
-    VERSION=$(fetch "$api_base_clean/releases?per_page=30" | extract_latest_nightly)
-    [ -n "$VERSION" ] || fail "no nightly release found"
-  else
-    VERSION=$(fetch "$api_base_clean/releases/latest" | extract_latest_stable)
-    [ -n "$VERSION" ] || fail "could not determine latest stable release"
-  fi
+  VERSION=$(fetch "$api_base_clean/releases/latest" | extract_latest_stable)
+  [ -n "$VERSION" ] || fail "could not determine latest stable release"
 fi
 
 validate_version "$VERSION"

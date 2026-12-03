@@ -246,5 +246,5 @@ internal/runner        workspaces, steps, process supervision and the event log
 internal/harness       agent files and Claude Code, Codex, Pi and agy commands and stream formatters
 internal/protocol      wire types shared between control plane and runners
 internal/triggers      cron schedule parsing
-internal/updater       self-update for stable and nightly releases
+internal/updater       self-update from GitHub releases
 ```

@@ -17,7 +17,6 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
-	"time"
 )
 
 const (
@@ -27,18 +26,12 @@ const (
 	maxChecksumsSize   = 1 << 20
 	maxArchiveSize     = 100 << 20
 	maxBinarySize      = 100 << 20
-
-	// ChannelStable installs the latest stable GitHub release.
-	ChannelStable = "stable"
-	// ChannelNightly installs the newest published nightly pre-release.
-	ChannelNightly = "nightly"
 )
 
 var releaseVersionPattern = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$`)
 
 type Options struct {
 	Version     string
-	Channel     string
 	Current     string
 	Executable  string
 	GOOS        string
@@ -54,23 +47,7 @@ type Result struct {
 }
 
 type release struct {
-	TagName     string `json:"tag_name"`
-	Draft       bool   `json:"draft"`
-	Prerelease  bool   `json:"prerelease"`
-	PublishedAt string `json:"published_at"`
-	CreatedAt   string `json:"created_at"`
-}
-
-func (r release) timestamp() time.Time {
-	for _, raw := range []string{r.PublishedAt, r.CreatedAt} {
-		if raw == "" {
-			continue
-		}
-		if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
-			return parsed
-		}
-	}
-	return time.Time{}
+	TagName string `json:"tag_name"`
 }
 
 func Update(ctx context.Context, options Options) (Result, error) {
@@ -90,14 +67,6 @@ func Update(ctx context.Context, options Options) (Result, error) {
 		options.GOARCH = runtime.GOARCH
 	}
 
-	channel, err := normalizeChannel(options.Channel)
-	if err != nil {
-		return Result{}, err
-	}
-	if options.Version != "" && options.Channel != "" && channel != ChannelStable {
-		return Result{}, fmt.Errorf("cannot combine version %q with channel %q", options.Version, channel)
-	}
-
 	if options.Executable == "" {
 		path, err := os.Executable()
 		if err != nil {
@@ -108,15 +77,11 @@ func Update(ctx context.Context, options Options) (Result, error) {
 
 	version := options.Version
 	if version == "" {
-		switch channel {
-		case ChannelNightly:
-			version, err = latestNightlyVersion(ctx, options.Client, options.APIBase)
-		default:
-			version, err = latestVersion(ctx, options.Client, options.APIBase)
-		}
+		latest, err := latestVersion(ctx, options.Client, options.APIBase)
 		if err != nil {
 			return Result{}, err
 		}
+		version = latest
 	}
 	if err := validateVersion(version); err != nil {
 		return Result{}, err
@@ -158,51 +123,6 @@ func Update(ctx context.Context, options Options) (Result, error) {
 		return Result{}, err
 	}
 	return Result{Version: version}, nil
-}
-
-func normalizeChannel(raw string) (string, error) {
-	channel := strings.ToLower(strings.TrimSpace(raw))
-	if channel == "" {
-		return ChannelStable, nil
-	}
-	switch channel {
-	case ChannelStable, ChannelNightly:
-		return channel, nil
-	default:
-		return "", fmt.Errorf("invalid release channel %q; expected stable or nightly", raw)
-	}
-}
-
-func latestNightlyVersion(ctx context.Context, client *http.Client, apiBase string) (string, error) {
-	body, err := download(ctx, client, strings.TrimRight(apiBase, "/")+"/releases?per_page=30", maxMetadataSize)
-	if err != nil {
-		return "", fmt.Errorf("find latest nightly release: %w", err)
-	}
-	var releases []release
-	if err := json.Unmarshal(body, &releases); err != nil {
-		return "", fmt.Errorf("decode releases: %w", err)
-	}
-	var bestTag string
-	var bestTime time.Time
-	hasBest := false
-	for _, rel := range releases {
-		if rel.Draft || !rel.Prerelease || !strings.Contains(rel.TagName, "-nightly.") {
-			continue
-		}
-		if err := validateVersion(rel.TagName); err != nil {
-			continue
-		}
-		ts := rel.timestamp()
-		if !hasBest || ts.After(bestTime) {
-			bestTag = rel.TagName
-			bestTime = ts
-			hasBest = true
-		}
-	}
-	if hasBest {
-		return bestTag, nil
-	}
-	return "", errors.New("no nightly release found")
 }
 
 func latestVersion(ctx context.Context, client *http.Client, apiBase string) (string, error) {

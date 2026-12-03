@@ -35,17 +35,11 @@ Install the latest stable release for Linux or macOS (`amd64` / `arm64`), verifi
 curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
 ```
 
-To install the latest automated nightly build from `main` instead:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_CHANNEL=nightly sh
-```
-
 Upgrade an existing install in place:
 
 ```sh
-jidoka update            # latest stable release
-jidoka update --nightly  # latest nightly build (alias: jidoka upgrade)
+jidoka update                   # latest release (alias: jidoka upgrade)
+jidoka update --version=v0.5.0  # a specific release
 ```
 
 <a id="quick-start"></a>

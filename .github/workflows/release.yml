@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - "v[0-9]*"
-      - "!v*-nightly.*"
   workflow_dispatch:
     inputs:
       version:
@@ -103,16 +102,30 @@ jobs:
             "${flags[@]}"
 
   publish-image:
-    name: Publish Cloud Run container image
+    name: Publish ${{ matrix.image.title }} image
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - title: Cloud Run
+            suffix: ""
+            file: deploy/cloudrun/Dockerfile
+          - title: Kubernetes control-plane
+            suffix: -control-plane
+            file: deploy/kubernetes/control-plane.Dockerfile
+          - title: Kubernetes runner
+            suffix: -runner
+            file: deploy/kubernetes/runner.Dockerfile
     permissions:
       contents: read
       packages: write
     env:
       RELEASE_VERSION: ${{ github.ref_name }}
+      IMAGE_SUFFIX: ${{ matrix.image.suffix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,20 +142,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          repo="${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}${IMAGE_SUFFIX}"
           {
             echo "tags<<EOF"
-            echo "ghcr.io/${repo}:${RELEASE_VERSION}"
+            echo "${image}:${RELEASE_VERSION}"
             if [[ "${RELEASE_VERSION}" != *-* ]]; then
-              echo "ghcr.io/${repo}:latest"
+              echo "${image}:latest"
             fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
-      - name: Build and push multi-arch control-plane image
+      - name: Build and push multi-arch image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: deploy/cloudrun/Dockerfile
+          file: ${{ matrix.image.file }}
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
