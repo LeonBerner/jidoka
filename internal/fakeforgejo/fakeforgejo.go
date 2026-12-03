@@ -8,6 +8,7 @@ package fakeforgejo
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
@@ -32,6 +33,9 @@ type Server struct {
 	repos    map[string]*Repo
 	failures []failure
 	calls    []string
+	// comments numbers issue comments across every repository, as
+	// Forgejo's comment IDs are.
+	comments int64
 }
 
 // User is the account the token belongs to.
@@ -93,10 +97,33 @@ type Pull struct {
 	ChangedAt time.Time
 }
 
-// Issue is one issue.
+// Issue is one issue. Its number is its key in Repo.Issues.
 type Issue struct {
 	Title, Body string
-	Comments    []string
+	Closed      bool
+	Labels      []string
+	Comments    []Comment
+	// Events are the issue's label changes, oldest first, as its timeline
+	// shows them.
+	Events    []LabelEvent
+	UpdatedAt time.Time
+}
+
+// Comment is one comment on an issue.
+type Comment struct {
+	ID        int64
+	Login     string
+	Body      string
+	CreatedAt time.Time
+}
+
+// LabelEvent is one label put on an issue or taken off it. An empty Login
+// stands for an account Forgejo no longer has.
+type LabelEvent struct {
+	Login   string
+	Label   string
+	Removed bool
+	At      time.Time
 }
 
 // Label is one repository label.
@@ -211,7 +238,11 @@ func (s *Server) routes() http.Handler {
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/update", withPull(s, s.updatePull))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews", withPull(s, s.listReviews))
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
+	handle("GET /api/v1/repos/{owner}/{repo}/issues", s.listIssues)
+	handle("GET /api/v1/repos/{owner}/{repo}/issues/comments", s.listRepoComments)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/{index}", s.getIssue)
+	handle("PATCH /api/v1/repos/{owner}/{repo}/issues/{index}", s.editIssue)
+	handle("GET /api/v1/repos/{owner}/{repo}/issues/{index}/timeline", s.timeline)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/{index}/comments", s.listComments)
 	handle("POST /api/v1/repos/{owner}/{repo}/issues/{index}/comments", s.createComment)
 	handle("POST /api/v1/repos/{owner}/{repo}/issues/{index}/labels", s.addLabels)
@@ -439,29 +470,170 @@ func (s *Server) combinedStatus(w http.ResponseWriter, r *http.Request, repo *Re
 func (s *Server) getIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	number, _ := strconv.Atoi(r.PathValue("index"))
 	if issue, ok := repo.Issues[number]; ok {
-		writeJSON(w, http.StatusOK, map[string]any{"number": number, "title": issue.Title, "body": issue.Body})
+		writeJSON(w, http.StatusOK, repo.issueJSON(number, issue))
 		return
 	}
 	for _, pull := range repo.Pulls {
 		if pull.Number == number {
-			writeJSON(w, http.StatusOK, map[string]any{"number": number, "title": pull.Title, "body": pull.Body, "pull_request": map[string]any{"merged": pull.Merged}})
+			writeJSON(w, http.StatusOK, map[string]any{"number": number, "title": pull.Title, "body": pull.Body, "labels": repo.labelsJSON(pull.Labels), "pull_request": map[string]any{"merged": pull.Merged}})
 			return
 		}
 	}
 	writeError(w, http.StatusNotFound, "The target couldn't be found.")
 }
 
+// listIssues lists issues, never pull requests, as Forgejo does when asked
+// for type=issues. It filters by state, by labels that must all be on the
+// issue, and by since, the time an issue was last updated. It pages by page
+// and limit, newest first, at most 50 to a page.
+func (s *Server) listIssues(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	query := r.URL.Query()
+	if query.Get("type") != "issues" {
+		writeError(w, http.StatusUnprocessableEntity, "the fake lists only type=issues")
+		return
+	}
+	var since time.Time
+	if text := query.Get("since"); text != "" {
+		parsed, err := time.Parse(time.RFC3339, text)
+		if err != nil {
+			writeError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		since = parsed
+	}
+	var labels []string
+	if text := query.Get("labels"); text != "" {
+		labels = strings.Split(text, ",")
+	}
+	numbers := slices.Sorted(maps.Keys(repo.Issues))
+	var found []map[string]any
+	for _, number := range slices.Backward(numbers) {
+		issue := repo.Issues[number]
+		switch state := query.Get("state"); {
+		case state == "closed" && !issue.Closed, (state == "" || state == "open") && issue.Closed:
+			continue
+		}
+		if issue.UpdatedAt.Before(since) {
+			continue
+		}
+		if !slices.ContainsFunc(labels, func(want string) bool { return !slices.Contains(issue.Labels, want) }) {
+			found = append(found, repo.issueJSON(number, issue))
+		}
+	}
+	writePage(w, r, found)
+}
+
+func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	var request struct{ State string }
+	if !readJSON(w, r, &request) {
+		return
+	}
+	number, _ := strconv.Atoi(r.PathValue("index"))
+	issue, ok := repo.Issues[number]
+	if !ok {
+		writeError(w, http.StatusNotFound, "The target couldn't be found.")
+		return
+	}
+	switch request.State {
+	case "open", "closed":
+		issue.Closed = request.State == "closed"
+		issue.UpdatedAt = time.Now().UTC()
+	case "":
+	default:
+		writeError(w, http.StatusUnprocessableEntity, "state: invalid "+request.State)
+		return
+	}
+	writeJSON(w, http.StatusCreated, repo.issueJSON(number, issue))
+}
+
+// timeline lists an issue's label changes as Forgejo's timeline does: a
+// "label" entry whose body is "1" when the label went on and empty when it
+// came off.
+func (s *Server) timeline(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	number, _ := strconv.Atoi(r.PathValue("index"))
+	issue, ok := repo.Issues[number]
+	if !ok {
+		writeError(w, http.StatusNotFound, "The target couldn't be found.")
+		return
+	}
+	events := []map[string]any{}
+	for _, event := range issue.Events {
+		body := "1"
+		if event.Removed {
+			body = ""
+		}
+		var user any
+		if event.Login != "" {
+			user = map[string]string{"login": event.Login}
+		}
+		var label any
+		for _, known := range repo.Labels {
+			if known.Name == event.Label {
+				label = known
+			}
+		}
+		events = append(events, map[string]any{"type": "label", "body": body, "user": user, "label": label, "created_at": event.At})
+	}
+	writePage(w, r, events)
+}
+
 func (s *Server) listComments(w http.ResponseWriter, r *http.Request, repo *Repo) {
-	comments := repo.comments(r.PathValue("index"))
-	if comments == nil {
+	number, _ := strconv.Atoi(r.PathValue("index"))
+	if issue, ok := repo.Issues[number]; ok {
+		found := []map[string]any{}
+		for _, comment := range issue.Comments {
+			found = append(found, repo.commentJSON(number, comment))
+		}
+		writeJSON(w, http.StatusOK, found)
+		return
+	}
+	pull := repo.pull(r.PathValue("index"))
+	if pull == nil {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
 	found := []map[string]any{}
-	for index, body := range *comments {
+	for index, body := range pull.Comments {
 		found = append(found, map[string]any{"id": index + 1, "body": body})
 	}
 	writeJSON(w, http.StatusOK, found)
+}
+
+// listRepoComments lists the comments on every issue of a repository updated
+// since a time, oldest first, as Forgejo does.
+func (s *Server) listRepoComments(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	var since time.Time
+	if text := r.URL.Query().Get("since"); text != "" {
+		parsed, err := time.Parse(time.RFC3339, text)
+		if err != nil {
+			writeError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		since = parsed
+	}
+	type numbered struct {
+		number  int
+		comment Comment
+	}
+	var all []numbered
+	for number, issue := range repo.Issues {
+		for _, comment := range issue.Comments {
+			if !comment.CreatedAt.Before(since) {
+				all = append(all, numbered{number, comment})
+			}
+		}
+	}
+	slices.SortFunc(all, func(a, b numbered) int {
+		if c := a.comment.CreatedAt.Compare(b.comment.CreatedAt); c != 0 {
+			return c
+		}
+		return int(a.comment.ID - b.comment.ID)
+	})
+	found := make([]map[string]any, len(all))
+	for index, each := range all {
+		found[index] = repo.commentJSON(each.number, each.comment)
+	}
+	writePage(w, r, found)
 }
 
 func (s *Server) createComment(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -469,13 +641,22 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, repo *Rep
 	if !readJSON(w, r, &request) {
 		return
 	}
-	comments := repo.comments(r.PathValue("index"))
-	if comments == nil {
+	number, _ := strconv.Atoi(r.PathValue("index"))
+	if issue, ok := repo.Issues[number]; ok {
+		s.comments++
+		comment := Comment{ID: s.comments, Login: s.user.Login, Body: request.Body, CreatedAt: time.Now().UTC()}
+		issue.Comments = append(issue.Comments, comment)
+		issue.UpdatedAt = comment.CreatedAt
+		writeJSON(w, http.StatusCreated, repo.commentJSON(number, comment))
+		return
+	}
+	pull := repo.pull(r.PathValue("index"))
+	if pull == nil {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
-	*comments = append(*comments, request.Body)
-	writeJSON(w, http.StatusCreated, map[string]any{"id": len(*comments), "body": request.Body})
+	pull.Comments = append(pull.Comments, request.Body)
+	writeJSON(w, http.StatusCreated, map[string]any{"id": len(pull.Comments), "body": request.Body})
 }
 
 func (s *Server) addLabels(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -483,8 +664,8 @@ func (s *Server) addLabels(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	if !readJSON(w, r, &request) {
 		return
 	}
-	pull := repo.pull(r.PathValue("index"))
-	if pull == nil {
+	labels, issue := repo.labelsOn(r.PathValue("index"))
+	if labels == nil {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
@@ -493,27 +674,78 @@ func (s *Server) addLabels(w http.ResponseWriter, r *http.Request, repo *Repo) {
 			writeError(w, http.StatusUnprocessableEntity, "label does not exist [name: "+name+"]")
 			return
 		}
-		if !slices.Contains(pull.Labels, name) {
-			pull.Labels = append(pull.Labels, name)
+		if !slices.Contains(*labels, name) {
+			*labels = append(*labels, name)
+			if issue != nil {
+				issue.labelled(s.user.Login, name, false)
+			}
 		}
 	}
-	writeJSON(w, http.StatusOK, repo.labelsJSON(pull.Labels))
+	writeJSON(w, http.StatusOK, repo.labelsJSON(*labels))
 }
 
 func (s *Server) removeLabel(w http.ResponseWriter, r *http.Request, repo *Repo) {
-	pull := repo.pull(r.PathValue("index"))
+	labels, issue := repo.labelsOn(r.PathValue("index"))
 	name := r.PathValue("identifier")
 	for _, label := range repo.Labels {
 		if strconv.FormatInt(label.ID, 10) == name {
 			name = label.Name
 		}
 	}
-	if pull == nil || !slices.Contains(pull.Labels, name) {
+	if labels == nil || !slices.Contains(*labels, name) {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
-	pull.Labels = slices.DeleteFunc(pull.Labels, func(label string) bool { return label == name })
+	*labels = slices.DeleteFunc(*labels, func(label string) bool { return label == name })
+	if issue != nil {
+		issue.labelled(s.user.Login, name, true)
+	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// AddIssue opens an issue numbered after every pull request and issue so far,
+// and returns its number.
+func (s *Server) AddIssue(repo *Repo, issue *Issue) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	repo.next++
+	for repo.Issues[repo.next] != nil {
+		repo.next++
+	}
+	if issue.UpdatedAt.IsZero() {
+		issue.UpdatedAt = time.Now().UTC()
+	}
+	repo.Issues[repo.next] = issue
+	return repo.next
+}
+
+// Label has login put label on an issue at a time, or take it off, as a
+// person does in Forgejo's web page.
+func (s *Server) Label(issue *Issue, login, label string, removed bool, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if removed {
+		issue.Labels = slices.DeleteFunc(issue.Labels, func(on string) bool { return on == label })
+	} else if !slices.Contains(issue.Labels, label) {
+		issue.Labels = append(issue.Labels, label)
+	}
+	issue.Events = append(issue.Events, LabelEvent{Login: login, Label: label, Removed: removed, At: at})
+	issue.UpdatedAt = at
+}
+
+// Comment has login comment on an issue at a time.
+func (s *Server) Comment(issue *Issue, login, body string, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.comments++
+	issue.Comments = append(issue.Comments, Comment{ID: s.comments, Login: login, Body: body, CreatedAt: at})
+	issue.UpdatedAt = at
+}
+
+func (issue *Issue) labelled(login, label string, removed bool) {
+	now := time.Now().UTC()
+	issue.Events = append(issue.Events, LabelEvent{Login: login, Label: label, Removed: removed, At: now})
+	issue.UpdatedAt = now
 }
 
 func (s *Server) listLabels(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -568,15 +800,48 @@ func (repo *Repo) pull(index string) *Pull {
 	return nil
 }
 
-func (repo *Repo) comments(index string) *[]string {
+// labelsOn is the labels on an issue or pull request, and the issue when it
+// is one. Both are nil when there is neither.
+func (repo *Repo) labelsOn(index string) (*[]string, *Issue) {
 	if pull := repo.pull(index); pull != nil {
-		return &pull.Comments
+		return &pull.Labels, nil
 	}
 	number, _ := strconv.Atoi(index)
 	if issue, ok := repo.Issues[number]; ok {
-		return &issue.Comments
+		return &issue.Labels, issue
 	}
-	return nil
+	return nil, nil
+}
+
+func (repo *Repo) htmlURL(kind string, number int) string {
+	return "https://forgejo.test/" + repo.Owner + "/" + repo.Name + "/" + kind + "/" + strconv.Itoa(number)
+}
+
+func (repo *Repo) issueJSON(number int, issue *Issue) map[string]any {
+	state := "open"
+	if issue.Closed {
+		state = "closed"
+	}
+	return map[string]any{
+		"number":     number,
+		"title":      issue.Title,
+		"body":       issue.Body,
+		"state":      state,
+		"html_url":   repo.htmlURL("issues", number),
+		"labels":     repo.labelsJSON(issue.Labels),
+		"updated_at": issue.UpdatedAt,
+	}
+}
+
+func (repo *Repo) commentJSON(number int, comment Comment) map[string]any {
+	return map[string]any{
+		"id":         comment.ID,
+		"body":       comment.Body,
+		"user":       map[string]string{"login": comment.Login},
+		"issue_url":  repo.htmlURL("issues", number),
+		"created_at": comment.CreatedAt,
+		"updated_at": comment.CreatedAt,
+	}
 }
 
 func (repo *Repo) pullJSON(pull *Pull) map[string]any {
@@ -593,7 +858,7 @@ func (repo *Repo) pullJSON(pull *Pull) map[string]any {
 		"title":      pull.Title,
 		"body":       pull.Body,
 		"state":      state,
-		"html_url":   "https://forgejo.test/" + repo.Owner + "/" + repo.Name + "/pulls/" + strconv.Itoa(pull.Number),
+		"html_url":   repo.htmlURL("pulls", pull.Number),
 		"mergeable":  !pull.Unmergeable,
 		"merged":     pull.Merged,
 		"merge_base": repo.mergeBase(pull),
@@ -667,6 +932,16 @@ func nonNil[T any](items []T) []T {
 		return []T{}
 	}
 	return items
+}
+
+// writePage answers with one page of items, by page and limit, at most 50 to
+// a page.
+func writePage[T any](w http.ResponseWriter, r *http.Request, items []T) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	page, limit = max(page, 1), min(max(limit, 1), 50)
+	start := min((page-1)*limit, len(items))
+	writeJSON(w, http.StatusOK, nonNil(items[start:min(start+limit, len(items))]))
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {

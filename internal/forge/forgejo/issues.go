@@ -1,0 +1,395 @@
+package forgejo
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/sources"
+)
+
+// TrackerName is the ticket source of jobs from Forgejo issues, on any
+// Forgejo.
+const TrackerName = "forgejo"
+
+const (
+	// maxIssuePages bounds the issues read from one repository in one poll.
+	maxIssuePages = 8
+	// maxTimelinePages bounds an issue's timeline. A longer one fails closed.
+	maxTimelinePages = 20
+	// maxReplyPages bounds the comments read from one repository in one
+	// poll. More fail with sources.ErrTooManyReplies.
+	maxReplyPages = 40
+
+	// commentMarker ends every comment Jidoka posts on an issue, so its own
+	// comments never read as a person's reply, even when the bot's token
+	// belongs to an allowed user.
+	commentMarker = "<!-- jidoka -->"
+	startComment  = "Jidoka started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
+	finishComment = "Jidoka's pull request was merged. Closing this issue."
+)
+
+// IssueOptions configure a Forgejo's issues as a place work comes from.
+type IssueOptions struct {
+	// Repositories are the host/owner/name repositories to watch.
+	Repositories []string
+	// Label is the trigger label: putting it on an issue hands the issue to
+	// Jidoka.
+	Label string
+	// InProgressLabel, when set, is put on while a job runs.
+	InProgressLabel string
+}
+
+// Issues is one Forgejo's issues as a tracker. An issue is Jidoka's while it
+// is open and carries the trigger label, and the person who put the label on
+// is read from the issue's timeline.
+type Issues struct {
+	host    string
+	options IssueOptions
+	client  *client
+}
+
+var _ sources.Tracker = (*Issues)(nil)
+
+// NewIssues returns the issues of the Forgejo server describes.
+func NewIssues(server Options, options IssueOptions) *Issues {
+	return &Issues{host: server.Host, options: options, client: newClient(server.APIURL, server.Token)}
+}
+
+func (t *Issues) Name() string { return TrackerName }
+
+// Scope is the host, so each Forgejo keeps its own cursors and jobs.
+func (t *Issues) Scope() string { return t.host }
+
+// Unrouted says to list the repository on its forge.
+func (t *Issues) Unrouted(reason string) string {
+	return "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
+		"List the repository in the `issues.repositories` of the forge for " + t.host + " in Jidoka's config, then hand the issue to Jidoka again."
+}
+
+// The parts of Forgejo's timeline and comments the tracker reads.
+type (
+	timelineEvent struct {
+		Type      string    `json:"type"`
+		Body      string    `json:"body"`
+		User      *user     `json:"user"`
+		Label     *label    `json:"label"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+
+	issueComment struct {
+		ID        int64     `json:"id"`
+		Body      string    `json:"body"`
+		User      *user     `json:"user"`
+		IssueURL  string    `json:"issue_url"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+)
+
+// Assignments lists the open issues carrying the trigger label and updated
+// after since, oldest first, with the person who last put the label on.
+func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]sources.Assignment, error) {
+	var assignments []sources.Assignment
+	for _, name := range t.options.Repositories {
+		repo, err := t.repo(name)
+		if err != nil {
+			return nil, err
+		}
+		query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
+		issues, err := t.labelled(ctx, repo, query)
+		if err != nil {
+			return nil, err
+		}
+		for _, found := range issues {
+			if !found.UpdatedAt.After(since) {
+				continue
+			}
+			actor, givenAt, err := t.labelActor(ctx, repo, found.Number)
+			if err != nil {
+				return nil, err
+			}
+			reference := issueRef(repo, found.Number)
+			link := found.URL
+			if link == "" {
+				link = issueURL(repo, found.Number)
+			}
+			labels := make([]string, 0, len(found.Labels))
+			for _, on := range found.Labels {
+				labels = append(labels, on.Name)
+			}
+			assignments = append(assignments, sources.Assignment{
+				Key:        TrackerName + ":" + reference,
+				Issue:      reference,
+				Identifier: reference,
+				Title:      found.Title,
+				Body:       found.Body,
+				URL:        link,
+				Repo:       repo.String(),
+				Labels:     labels,
+				Actor:      actor,
+				GivenAt:    givenAt,
+				UpdatedAt:  found.UpdatedAt,
+			})
+		}
+	}
+	slices.SortStableFunc(assignments, func(a, b sources.Assignment) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
+	return assignments, nil
+}
+
+// labelled lists a repository's open issues that carry the trigger label.
+func (t *Issues) labelled(ctx context.Context, repo forge.RepoRef, query url.Values) ([]issue, error) {
+	query = cloneQuery(query)
+	query.Set("state", "open")
+	query.Set("type", "issues")
+	query.Set("labels", t.options.Label)
+	found, err := list[issue](ctx, t.client, repoPath(repo)+"/issues", query, maxIssuePages, nil)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(found, func(candidate issue) bool {
+		return candidate.PullRequest != nil || candidate.State != "open" || !hasLabel(candidate.Labels, t.options.Label)
+	}), nil
+}
+
+// labelActor reads who last put the trigger label on an issue, and when. It
+// fails closed, with no actor, when the label last came off, when the
+// account that put it on is gone, or when the timeline is longer than Jidoka
+// reads.
+func (t *Issues) labelActor(ctx context.Context, repo forge.RepoRef, number int) (string, time.Time, error) {
+	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
+	events, err := list[timelineEvent](ctx, t.client, path, nil, maxTimelinePages+1, nil)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	if len(events) > maxTimelinePages*pageSize {
+		return "", time.Time{}, nil
+	}
+	var actor string
+	var givenAt time.Time
+	for _, event := range events {
+		if event.Type != "label" || event.Label == nil || !strings.EqualFold(event.Label.Name, t.options.Label) || event.CreatedAt.Before(givenAt) {
+			continue
+		}
+		givenAt, actor = event.CreatedAt, ""
+		if event.Body == "1" && event.User != nil {
+			actor = event.User.Login
+		}
+	}
+	return actor, givenAt, nil
+}
+
+// Start opens the issue, puts the trigger and in-progress labels on, and
+// says Jidoka is on it.
+func (t *Issues) Start(ctx context.Context, reference string) error {
+	repo, number, err := t.parse(reference)
+	if err != nil {
+		return err
+	}
+	if err := t.setState(ctx, repo, number, "open"); err != nil {
+		return err
+	}
+	labels := []string{t.options.Label}
+	if t.options.InProgressLabel != "" {
+		labels = append(labels, t.options.InProgressLabel)
+	}
+	path := fmt.Sprintf("%s/issues/%d/labels", repoPath(repo), number)
+	if err := t.client.do(ctx, http.MethodPost, path, nil, map[string][]string{"labels": labels}, nil); err != nil {
+		return err
+	}
+	return t.Comment(ctx, reference, startComment)
+}
+
+// Replies lists the comments people left on open issues carrying the trigger
+// label, created after since and, unless until is zero, no later than until,
+// oldest first. Jidoka's own comments carry its marker and are left out.
+func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]sources.Reply, error) {
+	var replies []sources.Reply
+	for _, name := range t.options.Repositories {
+		repo, err := t.repo(name)
+		if err != nil {
+			return nil, err
+		}
+		issues, err := t.labelled(ctx, repo, nil)
+		if err != nil {
+			return nil, err
+		}
+		if len(issues) == 0 {
+			continue
+		}
+		assigned := map[int]bool{}
+		for _, found := range issues {
+			assigned[found.Number] = true
+		}
+		// Forgejo lists a repository's comments oldest first, so the first
+		// past until ends the read.
+		pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
+		query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
+		comments, err := list(ctx, t.client, repoPath(repo)+"/issues/comments", query, maxReplyPages+1, pastUntil)
+		if err != nil {
+			return nil, err
+		}
+		if len(comments) > maxReplyPages*pageSize && !pastUntil(comments[len(comments)-1]) {
+			return nil, fmt.Errorf("forgejo: more than %d replies on %s since %s: %w", maxReplyPages*pageSize, repo, since.Format(time.RFC3339), sources.ErrTooManyReplies)
+		}
+		for _, comment := range comments {
+			if pastUntil(comment) || !comment.CreatedAt.After(since) {
+				continue
+			}
+			if comment.User == nil || comment.User.Login == "" || strings.TrimSpace(comment.Body) == "" || strings.Contains(comment.Body, commentMarker) {
+				continue
+			}
+			number, ok := issueNumber(comment.IssueURL)
+			if !ok || !assigned[number] {
+				continue
+			}
+			reference := issueRef(repo, number)
+			replies = append(replies, sources.Reply{
+				Key: TrackerName + ":" + reference,
+				// Comment IDs are only unique on one Forgejo.
+				ID:        t.host + "/" + strconv.FormatInt(comment.ID, 10),
+				Issue:     reference,
+				Author:    comment.User.Login,
+				Body:      comment.Body,
+				CreatedAt: comment.CreatedAt,
+			})
+		}
+	}
+	slices.SortStableFunc(replies, func(a, b sources.Reply) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return replies, nil
+}
+
+// Comment posts body on the issue with Jidoka's marker.
+func (t *Issues) Comment(ctx context.Context, reference, body string) error {
+	repo, number, err := t.parse(reference)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(body, commentMarker) {
+		body = strings.TrimRight(body, "\n") + "\n\n" + commentMarker
+	}
+	return t.client.comment(ctx, repo, number, body)
+}
+
+// Return takes the in-progress label off and comments, because the job
+// ended with no pull request.
+func (t *Issues) Return(ctx context.Context, reference, comment string) error {
+	if err := t.stopProgress(ctx, reference); err != nil {
+		return err
+	}
+	return t.Comment(ctx, reference, comment)
+}
+
+// Fail takes the in-progress label off and says why the job failed. The
+// trigger label stays, so a reply runs the job again.
+func (t *Issues) Fail(ctx context.Context, reference, reason string) error {
+	if err := t.stopProgress(ctx, reference); err != nil {
+		return err
+	}
+	return t.Comment(ctx, reference, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+}
+
+// Finish takes Jidoka's labels off, closes the issue and says why.
+func (t *Issues) Finish(ctx context.Context, reference string) error {
+	repo, number, err := t.parse(reference)
+	if err != nil {
+		return err
+	}
+	if err := t.client.removeLabel(ctx, repo, number, t.options.Label); err != nil {
+		return err
+	}
+	if err := t.stopProgress(ctx, reference); err != nil {
+		return err
+	}
+	if err := t.setState(ctx, repo, number, "closed"); err != nil {
+		return err
+	}
+	return t.Comment(ctx, reference, finishComment)
+}
+
+// States reads whether each issue still carries the trigger label and is
+// still open. An issue Forgejo no longer has is left out.
+func (t *Issues) States(ctx context.Context, references []string) (map[string]sources.IssueState, error) {
+	states := make(map[string]sources.IssueState, len(references))
+	for _, reference := range references {
+		repo, number, err := t.parse(reference)
+		if err != nil {
+			return nil, err
+		}
+		found, err := t.client.issue(ctx, repo, number)
+		if forge.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		states[reference] = sources.IssueState{Assigned: hasLabel(found.Labels, t.options.Label), Active: found.State == "open"}
+	}
+	return states, nil
+}
+
+func (t *Issues) stopProgress(ctx context.Context, reference string) error {
+	if t.options.InProgressLabel == "" {
+		return nil
+	}
+	repo, number, err := t.parse(reference)
+	if err != nil {
+		return err
+	}
+	return t.client.removeLabel(ctx, repo, number, t.options.InProgressLabel)
+}
+
+func (t *Issues) setState(ctx context.Context, repo forge.RepoRef, number int, state string) error {
+	return t.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, map[string]string{"state": state}, nil)
+}
+
+// repo parses a watched repository, which must be on this Forgejo.
+func (t *Issues) repo(name string) (forge.RepoRef, error) {
+	repo, err := forge.ParseRepo(name)
+	if err != nil {
+		return forge.RepoRef{}, fmt.Errorf("forgejo: %w", err)
+	}
+	if repo.Host != t.host {
+		return forge.RepoRef{}, fmt.Errorf("forgejo: %s is not on %s", name, t.host)
+	}
+	return repo, nil
+}
+
+// parse reads an issue reference, host/owner/name#number.
+func (t *Issues) parse(reference string) (forge.RepoRef, int, error) {
+	name, text, ok := strings.Cut(reference, "#")
+	number, err := strconv.Atoi(text)
+	if !ok || err != nil || number <= 0 {
+		return forge.RepoRef{}, 0, fmt.Errorf("forgejo: %q is not an issue", reference)
+	}
+	repo, err := t.repo(name)
+	return repo, number, err
+}
+
+func issueRef(repo forge.RepoRef, number int) string {
+	return repo.String() + "#" + strconv.Itoa(number)
+}
+
+// issueNumber reads the number from an issue's web link, which ends in
+// /issues/<number>.
+func issueNumber(link string) (int, bool) {
+	parsed, err := url.Parse(link)
+	if err != nil {
+		return 0, false
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) < 2 || parts[len(parts)-2] != "issues" {
+		return 0, false
+	}
+	number, err := strconv.Atoi(parts[len(parts)-1])
+	return number, err == nil && number > 0
+}
+
+func hasLabel(labels []label, name string) bool {
+	return slices.ContainsFunc(labels, func(on label) bool { return strings.EqualFold(on.Name, name) })
+}
