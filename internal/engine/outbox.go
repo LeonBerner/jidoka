@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 const (
@@ -16,9 +16,6 @@ const (
 	// deliverBackoff keeps a GitHub outage to a few failed calls a minute.
 	deliverBackoff = 30 * time.Second
 )
-
-// Poster posts a comment on an issue or PR.
-type Poster func(ctx context.Context, repository string, number int, body string) error
 
 func (e *Engine) runDeliveries(ctx context.Context) {
 	ticker := time.NewTicker(tickInterval)
@@ -46,7 +43,8 @@ func (e *Engine) deliverDue(ctx context.Context) {
 // Deliver posts every waiting message. One failure does not hold up the rest. A
 // crash between posting and recording can post a message twice.
 func (e *Engine) Deliver(ctx context.Context) error {
-	if e.Post == nil {
+	forges := e.forges()
+	if forges == nil {
 		return nil
 	}
 	messages, err := e.Store.UnpostedMessages(ctx)
@@ -59,8 +57,8 @@ func (e *Engine) Deliver(ctx context.Context) error {
 		if len(body) > maxPostBytes {
 			body = strings.ToValidUTF8(body[:maxPostBytes], "") + "\n[truncated]"
 		}
-		if err := e.Post(ctx, message.Repo, message.Number, body); err != nil {
-			if ghclient.IsPermanentClientError(err) {
+		if err := postComment(ctx, forges, message.Repo, message.Number, body); err != nil {
+			if forge.IsPermanent(err) {
 				fmt.Fprintf(e.Log, "jidoka: drop unpostable message for %s#%d: %v\n", message.Repo, message.Number, err)
 				if markErr := e.Store.MarkPosted(ctx, message.EntryID); markErr != nil {
 					failures = append(failures, markErr)
@@ -75,4 +73,14 @@ func (e *Engine) Deliver(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// postComment comments on an issue or pull request. A repository no forge serves
+// can never be posted to, so that failure is permanent.
+func postComment(ctx context.Context, forges forge.Forges, repository string, number int, body string) error {
+	host, repo, err := forges.Resolve(repository)
+	if err != nil {
+		return forge.Classify(forge.Permanent, err)
+	}
+	return host.Comment(ctx, repo, number, body)
 }

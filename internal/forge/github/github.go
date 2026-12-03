@@ -1,0 +1,240 @@
+// Package github is the GitHub forge. It drives GitHub through the gh command
+// and is the only package that knows gh's states and error text.
+package github
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
+)
+
+// Forge is GitHub, reached through gh. With a GitHub App, every gh command
+// uses an installation token for its repository, runs get their own tokens
+// and commit as the app's bot account.
+type Forge struct {
+	client *ghclient.Client
+	app    *githubapp.App
+}
+
+var _ forge.Forge = (*Forge)(nil)
+
+// New returns the GitHub forge. app may be nil, in which case gh uses the
+// process's GH_TOKEN and runs use the runner's own.
+func New(app *githubapp.App) *Forge {
+	f := &Forge{client: ghclient.New(), app: app}
+	if app != nil {
+		f.client.WithToken(app.CachedToken)
+	}
+	return f
+}
+
+// TokenScopes returns the classic scopes of the gh token in the environment.
+// Fine-grained tokens report none.
+func TokenScopes(ctx context.Context) ([]string, error) {
+	scopes, err := ghclient.New().TokenScopes(ctx)
+	return scopes, classify(err)
+}
+
+func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
+	found, err := f.client.FindPR(ctx, repo.Path(), branch)
+	if err != nil || found == nil {
+		return nil, classify(err)
+	}
+	pr := &forge.PR{Number: found.Number, Closed: found.State == ghclient.StateClosed, Merged: found.State == ghclient.StateMerged, OpenedAt: found.CreatedAt}
+	if pr.Merged {
+		pr.ChangedAt = found.MergedAt
+		pr.MergeSHA = found.MergeSHA
+	} else if pr.Closed {
+		pr.ChangedAt = found.ClosedAt
+	}
+	return pr, nil
+}
+
+func (f *Forge) PullRequest(ctx context.Context, repo forge.RepoRef, number int) (forge.PullRequest, error) {
+	found, err := f.client.PullRequest(ctx, repo.Path(), number)
+	if err != nil {
+		return forge.PullRequest{}, classify(err)
+	}
+	return forge.PullRequest{
+		Number:     found.Number,
+		URL:        found.URL,
+		State:      prState(found.State),
+		MergeState: mergeState(found.MergeStateStatus),
+		HeadSHA:    found.HeadRefOid,
+	}, nil
+}
+
+func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
+	found, err := f.client.Checks(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	checks := make([]forge.Check, len(found))
+	for i, check := range found {
+		checks[i] = forge.Check{Name: check.Name, State: checkState(check.Bucket), Link: check.Link}
+	}
+	return checks, nil
+}
+
+func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
+	sha, err := f.client.MergePR(ctx, repo.Path(), number, head)
+	return sha, refusal(err)
+}
+
+func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
+	return refusal(f.client.UpdateBranch(ctx, repo.Path(), number))
+}
+
+func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
+	found, err := f.client.Reviews(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	reviews := make([]forge.Review, len(found))
+	for i, review := range found {
+		reviews[i] = forge.Review(review)
+	}
+	return reviews, nil
+}
+
+func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	return classify(f.client.PostComment(ctx, repo.Path(), number, body))
+}
+
+func (f *Forge) AddLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
+	return classify(f.client.AddLabel(ctx, repo.Path(), number, label))
+}
+
+func (f *Forge) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
+	return classify(f.client.RemoveLabel(ctx, repo.Path(), number, label))
+}
+
+func (f *Forge) Issue(ctx context.Context, repo forge.RepoRef, number int) (forge.Issue, error) {
+	found, err := f.client.Issue(ctx, repo.Path(), number)
+	if err != nil {
+		return forge.Issue{}, classify(err)
+	}
+	return forge.Issue{Title: found.Title, Body: found.Body, IsPR: found.IsPR()}, nil
+}
+
+func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, error) {
+	found, err := f.client.RepositoryAccess(ctx, repo.Path())
+	if err != nil {
+		return forge.Access{}, classify(err)
+	}
+	return forge.Access(found), nil
+}
+
+func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef) (string, error) {
+	if f.app == nil {
+		return "", forge.ErrNoStepToken
+	}
+	return f.app.Token(ctx, repo.Path())
+}
+
+func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
+	if f.app == nil {
+		return forge.Identity{}, forge.ErrNoIdentity
+	}
+	found, err := f.app.Identity(ctx)
+	return forge.Identity{Name: found.Name, Email: found.Email}, err
+}
+
+func (f *Forge) PRURL(repo forge.RepoRef, number int) string {
+	return fmt.Sprintf("https://github.com/%s/pull/%d", repo.Path(), number)
+}
+
+func (f *Forge) IssueURL(repo forge.RepoRef, number int) string {
+	return fmt.Sprintf("https://github.com/%s/issues/%d", repo.Path(), number)
+}
+
+func prState(state string) forge.PRState {
+	switch state {
+	case ghclient.StateMerged:
+		return forge.PRMerged
+	case ghclient.StateClosed:
+		return forge.PRClosed
+	default:
+		return forge.PROpen
+	}
+}
+
+// mergeState reads gh's mergeStateStatus. A value Jidoka does not know reads
+// as MergeBlocked, so Jidoka asks GitHub to merge and reports its answer.
+func mergeState(status string) forge.MergeState {
+	switch status {
+	case "CLEAN", "HAS_HOOKS", "UNSTABLE":
+		return forge.MergeReady
+	case "BEHIND":
+		return forge.MergeBehind
+	case "DIRTY":
+		return forge.MergeConflicting
+	case "UNKNOWN":
+		return forge.MergeUnknown
+	default:
+		return forge.MergeBlocked
+	}
+}
+
+// checkState reads gh's check bucket. A bucket Jidoka does not know reads as
+// skipped: it neither holds a merge nor fails the job.
+func checkState(bucket string) forge.CheckState {
+	switch bucket {
+	case "pass":
+		return forge.CheckPass
+	case "fail":
+		return forge.CheckFail
+	case "pending":
+		return forge.CheckPending
+	case "cancel":
+		return forge.CheckCancelled
+	default:
+		return forge.CheckSkipped
+	}
+}
+
+// classify gives a gh failure its neutral kind. A failure that fits none is
+// returned as it is.
+func classify(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case ghclient.IsRateLimit(err):
+		return forge.Classify(forge.RateLimited, err)
+	case ghclient.IsNotFound(err):
+		return forge.Classify(forge.NotFound, err)
+	case ghclient.IsTransient(err):
+		return forge.Classify(forge.Transient, err)
+	case ghclient.IsPermanentClientError(err):
+		return forge.Classify(forge.Permanent, err)
+	default:
+		return err
+	}
+}
+
+// refusal classifies a failed merge or branch update. A refusal reads as
+// GitHub's own message, which the person sees in why their pull request
+// stays open.
+func refusal(err error) error {
+	classified := classify(err)
+	if classified == nil || forge.IsTransient(classified) {
+		return classified
+	}
+	var failure *ghclient.Error
+	if errors.As(err, &failure) && failure.Detail != "" {
+		err = errors.New(failure.Detail)
+	}
+	kind := forge.KindOf(classified)
+	if strings.Contains(strings.ToLower(err.Error()), "conflict") {
+		kind = forge.Conflict
+	}
+	if kind == "" {
+		return err
+	}
+	return forge.Classify(kind, err)
+}

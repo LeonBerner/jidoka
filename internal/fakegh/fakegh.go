@@ -118,6 +118,8 @@ case "$method $endpoint" in
   payload=$(cat)
   printf '%%s\t%%s\n' "$number" "$payload" >> "$dir/posted"
   echo '{}';;
+"POST repos/"*"/labels") cat > /dev/null; echo '[]';;
+"DELETE repos/"*"/labels/"*) echo '[]';;
 "GET repos/"*"/permission")
   login=$(printf %%s "$endpoint" | sed -n 's/.*collaborators\/\(.*\)\/permission/\1/p')
   if [ -f "$dir/permission-$login" ]; then cat "$dir/permission-$login"; else echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi;;

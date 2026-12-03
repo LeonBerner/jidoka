@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -424,6 +425,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 	store.SetClock(func() time.Time { return p.now })
 	p.poller = &Poller{
 		Tracker: tracker,
+		Forges:  forgetest.New().Forges(),
 		Rules: TrackerRules{
 			AllowedUsers:         []string{"alice"},
 			CaseInsensitiveUsers: true,

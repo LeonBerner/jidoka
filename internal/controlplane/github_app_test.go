@@ -1,10 +1,12 @@
 package controlplane
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -54,7 +57,15 @@ func TestNewLoadsTheGitHubApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if server.engine.GitHubToken == nil {
+	// A cancelled context stops the app before it calls GitHub, which still
+	// shows that runs ask the app for their token.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	host, repo, err := server.state().forges.Resolve("owner/repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.StepToken(ctx, repo); errors.Is(err, forge.ErrNoStepToken) {
 		t.Fatal("runs get no token from the app")
 	}
 }

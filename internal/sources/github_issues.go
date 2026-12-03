@@ -9,11 +9,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 // GitHubAPIEndpoint is GitHub's REST API base URL.
@@ -37,7 +38,6 @@ const (
 )
 
 var (
-	githubRepoPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 	errGitHubNotFound = errors.New("github: not found")
 )
 
@@ -590,7 +590,7 @@ func formatGitHubIssue(repo string, number int) string {
 }
 
 func validateGitHubRepo(repo string) error {
-	if !githubRepoPattern.MatchString(repo) || strings.Contains(repo, "..") {
+	if _, err := forge.ParseGitHubRepo(repo); err != nil {
 		return fmt.Errorf("github: invalid repository %q", repo)
 	}
 	return nil

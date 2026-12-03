@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -19,7 +20,7 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	return &Intake{Client: ghclient.New(), Store: store, DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
+	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
 }
 
 func TestAssignFromTextHasNoIssue(t *testing.T) {

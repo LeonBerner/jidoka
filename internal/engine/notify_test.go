@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -87,21 +89,21 @@ func newPrivateTicket(t *testing.T, e *Engine, title string) tickets.Ticket {
 func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 	tests := []struct {
 		name       string
-		pr         *PR
+		pr         *forge.PR
 		completion protocol.Completion
 		wantState  string
 		wantAction string
 	}{
 		{
 			name:       "pr_ready waiting for a person",
-			pr:         &PR{Number: 42},
+			pr:         &forge.PR{Number: 42},
 			completion: succeed(protocol.OutcomePRReady, "PRIVATE_AGENT_OUTPUT_SECRET"),
 			wantState:  tickets.StatePRReady,
 			wantAction: "PR ready",
 		},
 		{
 			name:       "no_change with open PR waiting for a person",
-			pr:         &PR{Number: 42},
+			pr:         &forge.PR{Number: 42},
 			completion: succeed(protocol.OutcomeNoChange, "PRIVATE_AGENT_OUTPUT_SECRET"),
 			wantState:  tickets.StatePRReady,
 			wantAction: "PR ready",
@@ -121,7 +123,7 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 			notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com/", io.Discard)
 			e := newEngine(t)
 			e.Notify = notifier
-			e.FindPR = func(context.Context, string, string) (*PR, error) { return tc.pr, nil }
+			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return tc.pr, nil }
 
 			ticket := newPrivateTicket(t, e, "Fix flaky test")
 			run := assignRun(t, e)
@@ -162,7 +164,7 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 	notifier := NewWebhookNotifier(spy.server.URL, "", io.Discard)
 	e := newEngine(t)
 	e.Notify = notifier
-	e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 42}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 
 	ticket := newPrivateTicket(t, e, "Add webhook")
 	run := assignRun(t, e)
@@ -208,7 +210,9 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 42, Merged: true}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+			return &forge.PR{Number: 42, Merged: true}, nil
+		}
 		newPrivateTicket(t, e, "Merged directly")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomeNoChange, "Merged")); err != nil {
@@ -260,7 +264,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 42}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 		ticket := newPrivateTicket(t, e, "Follow-up arrived")
 		run := assignRun(t, e)
 		if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{Kind: tickets.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
@@ -291,7 +295,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		}
 
 		// Passing check merges automatically: no notification.
-		pull.checks = []ship.Check{{Name: "test", Bucket: "pass"}}
+		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 		checkPRs(t, e)
 		notifier.Wait()
 		if posts := spy.snapshot(); len(posts) != 0 {
@@ -306,11 +310,11 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		e.Notify = notifier
 		e.AutoMerge = false
 		withPR(e)
-		pull := &fakePull{
-			pr:     ship.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: "OPEN", MergeStateStatus: "CLEAN", HeadRefOid: "sha1"},
-			checks: []ship.Check{{Name: "test", Bucket: "pending"}},
+		pull := &forgetest.Pull{
+			PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
+			Checks: []forge.Check{{Name: "test", State: forge.CheckPending}},
 		}
-		e.PullRequests = func(string, int) ship.GitHub { return pull }
+		fakeForge(e).SetPull("owner/repo", pull)
 		ticket := newPrivateTicket(t, e, "Review me")
 		run := assignRun(t, e)
 		completion := succeed(protocol.OutcomeNoChange, "Waiting on checks")
@@ -323,7 +327,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 			t.Fatalf("notified before checks finished: %+v", posts)
 		}
 
-		pull.checks = []ship.Check{{Name: "test", Bucket: "pass"}}
+		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 		checkPRs(t, e)
 		notifier.Wait()
 		posts := spy.snapshot()
@@ -345,7 +349,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
 		e.Notify = notifier
 
-		pull.checks = []ship.Check{{Name: "test", Bucket: "fail", Link: "https://ci.example.test/secret"}}
+		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/secret"}}
 		checkPRs(t, e)
 		notifier.Wait()
 		posts := spy.snapshot()
@@ -407,7 +411,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		e.GitHubToken = func(context.Context, string) (string, error) {
+		fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
 			return "", errors.New("app not installed")
 		}
 		ticket := newPrivateTicket(t, e, "Token failure")
@@ -462,7 +466,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 		notifier := NewWebhookNotifier(webhookURL, "", &log)
 		e := newEngine(t)
 		e.Notify = notifier
-		e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 9}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 9}, nil }
 		ticket := newPrivateTicket(t, e, "Unreachable webhook")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomePRReady, "Opened")); err != nil {
@@ -527,7 +531,7 @@ func TestNoWebhookConfigured(t *testing.T) {
 		t.Fatalf("expected nil notifier for empty webhook URL, got %+v", notifier)
 	}
 	e := newEngine(t)
-	e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 12}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 12}, nil }
 
 	prTicket := newPrivateTicket(t, e, "PR without webhook")
 	run := assignRun(t, e)

@@ -22,9 +22,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -51,7 +51,6 @@ type Server struct {
 	config   config.Config
 	store    *tickets.Store
 	engine   *engine.Engine
-	client   *ghclient.Client
 	intake   *sources.Intake
 	schedule *sources.Schedule
 	version  string
@@ -68,6 +67,7 @@ type Server struct {
 	// app is the GitHub App, or nil when there is none.
 	app                    githubApp
 	appKeyHash             [32]byte
+	forges                 forge.Forges
 	csrf                   *http.CrossOriginProtection
 	authLimiter            *ipRateLimiter
 	auditLog               *auditLogger
@@ -88,6 +88,7 @@ type serverState struct {
 	presets      []presetView
 	app          githubApp
 	appKeyHash   [32]byte
+	forges       forge.Forges
 	linear       *sources.Poller
 	githubIssues *sources.Poller
 }
@@ -101,6 +102,7 @@ func (s *Server) state() serverState {
 		presets:      s.presets,
 		app:          s.app,
 		appKeyHash:   s.appKeyHash,
+		forges:       s.forges,
 		linear:       s.linear,
 		githubIssues: s.githubIssues,
 	}
@@ -177,23 +179,13 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 	if err != nil {
 		return nil, err
 	}
-	client := ghclient.New()
-	var tokens engine.TokenMinter
-	var identity engine.IdentityFinder
-	if app != nil {
-		client.WithToken(app.CachedToken)
-		tokens = app.Token
-		identity = func(ctx context.Context) (string, string, error) {
-			found, err := app.Identity(ctx)
-			return found.Name, found.Email, err
-		}
-	}
+	forges := newForges(app)
 	var notifier engine.Notifier
 	if jidokaConfig.Notify.Webhook != "" {
 		notifier = engine.NewWebhookNotifier(jidokaConfig.Notify.Webhook, jidokaConfig.Server.PublicURL, log)
 	}
 	intake := &sources.Intake{
-		Client:        client,
+		Forges:        forges,
 		Store:         store,
 		DefaultPreset: jidokaConfig.Server.EffectiveDefaultPipeline(),
 		Repositories:  jidokaConfig.GitHub.Repositories,
@@ -206,13 +198,8 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 		Handle:         jidokaConfig.GitHub.Handle,
 		AutoMerge:      jidokaConfig.GitHub.AutoMerges(),
 		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
-		FindPR:         findPR(client),
-		PullRequests: func(repository string, number int) ship.GitHub {
-			return pullRequest{client: client, repository: repository, number: number}
-		},
-		Reviews: humanReviews(client),
-		Post:    client.PostComment,
-		Notify:  notifier,
+		Forges:         forges,
+		Notify:         notifier,
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
@@ -230,16 +217,14 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 			}
 			return tk, created, err
 		},
-		PublicURL:   jidokaConfig.Server.PublicURL,
-		GitHubToken: tokens,
-		Identity:    identity,
-		Log:         log,
+		PublicURL: jidokaConfig.Server.PublicURL,
+		Log:       log,
 	})
-	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
+	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, forges, store, log)
 	if err != nil {
 		return nil, err
 	}
-	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, intake, store, log)
+	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, intake, forges, store, log)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +239,7 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 		config:              jidokaConfig,
 		store:               store,
 		engine:              ticketEngine,
-		client:              client,
+		forges:              forges,
 		intake:              intake,
 		schedule:            schedule,
 		version:             version,
@@ -322,7 +307,7 @@ func validateAuthStartup(cfg config.Config) error {
 // connected repositories, so a mistake stops startup instead of dropping work.
 // A connected repository is one in github.repositories or one added in
 // Settings → Projects.
-func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
 	linear := jidokaConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
@@ -370,6 +355,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 		Interval:       linear.Poll,
 		MaxJobsPerHour: linear.MaxJobsPerHour,
 		PublicURL:      jidokaConfig.Server.PublicURL,
+		Forges:         forges,
 		Log:            log,
 	}, nil
 }
@@ -377,7 +363,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 // githubIssuesPoller validates the github_issues section against the factory
 // and github.repositories, and builds a sources.Poller backed by either the
 // GitHub App installation token or GH_TOKEN.
-func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
 	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
@@ -446,6 +432,7 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 		Interval:       ghIssues.PollInterval(),
 		MaxJobsPerHour: ghIssues.EffectiveMaxJobsPerHour(),
 		PublicURL:      jidokaConfig.Server.PublicURL,
+		Forges:         forges,
 		Log:            log,
 	}, nil
 }
@@ -491,103 +478,15 @@ func stepsFitInAToken(name string, preset factory.Preset, runDeadline time.Durat
 	return nil
 }
 
-func findPR(client *ghclient.Client) engine.PRFinder {
-	return func(ctx context.Context, repository, branch string) (*engine.PR, error) {
-		found, err := client.FindPR(ctx, repository, branch)
-		if err != nil || found == nil {
-			return nil, err
-		}
-		pr := &engine.PR{Number: found.Number, Closed: found.State == ghclient.StateClosed, Merged: found.State == ghclient.StateMerged, OpenedAt: found.CreatedAt}
-		if pr.Merged {
-			pr.ChangedAt = found.MergedAt
-			pr.MergeSHA = found.MergeSHA
-		} else if pr.Closed {
-			pr.ChangedAt = found.ClosedAt
-		}
-		return pr, nil
-	}
-}
-
-// pullRequest is one pull request the engine watches until its checks pass.
-type pullRequest struct {
-	client     *ghclient.Client
-	repository string
-	number     int
-}
-
-func (p pullRequest) PullRequest(ctx context.Context) (ship.PullRequest, error) {
-	found, err := p.client.PullRequest(ctx, p.repository, p.number)
-	return ship.PullRequest(found), err
-}
-
-func (p pullRequest) Checks(ctx context.Context) ([]ship.Check, error) {
-	found, err := p.client.Checks(ctx, p.repository, p.number)
-	checks := make([]ship.Check, len(found))
-	for i, check := range found {
-		checks[i] = ship.Check(check)
-	}
-	return checks, err
-}
-
-func (p pullRequest) Merge(ctx context.Context, head string) (string, error) {
-	sha, err := p.client.MergePR(ctx, p.repository, p.number, head)
-	return sha, githubAnswer(err)
-}
-
-func (p pullRequest) UpdateBranch(ctx context.Context) error {
-	return githubAnswer(p.client.UpdateBranch(ctx, p.repository, p.number))
-}
-
-// githubAnswer turns a ghclient failure from Merge or UpdateBranch into either
-// a ship.TransientError (so the watcher keeps waiting and retries) or GitHub's
-// refusal message, which the person reads in why their pull request stays open.
-func githubAnswer(err error) error {
-	if err == nil {
-		return nil
-	}
-	if ghclient.IsTransient(err) {
-		return &ship.TransientError{Err: err}
-	}
-	var failure *ghclient.Error
-	if errors.As(err, &failure) && failure.Detail != "" {
-		return errors.New(failure.Detail)
-	}
-	return err
+// newForges is the code hosts Jidoka works on: GitHub, through the GitHub App
+// when one is configured.
+func newForges(app *githubapp.App) forge.Forges {
+	return forge.Forges{forge.GitHubHost: githubforge.New(app)}
 }
 
 // SetPRInterval changes how often open pull requests are checked. Tests use it.
 func (s *Server) SetPRInterval(interval time.Duration) {
 	s.engine.PRInterval = interval
-}
-
-// humanReviews counts the reviews people submitted on a pull request up to
-// until (when non-zero). Bots' reviews and post-merge reviews are left out.
-func humanReviews(client *ghclient.Client) engine.ReviewReader {
-	return func(ctx context.Context, repository string, number int, until time.Time) (tickets.Reviews, error) {
-		found, err := client.Reviews(ctx, repository, number)
-		if err != nil {
-			return tickets.Reviews{}, err
-		}
-		return countHumanReviews(found, until), nil
-	}
-}
-
-func countHumanReviews(found []ghclient.Review, until time.Time) tickets.Reviews {
-	var reviews tickets.Reviews
-	for _, review := range found {
-		if review.Bot {
-			continue
-		}
-		if !until.IsZero() && review.SubmittedAt.After(until) {
-			continue
-		}
-		if reviews.First == nil || review.SubmittedAt.Before(*reviews.First) {
-			at := review.SubmittedAt
-			reviews.First = &at
-		}
-		reviews.Count++
-	}
-	return reviews
 }
 
 // SetPollInterval changes how often schedules are checked. Tests use it.

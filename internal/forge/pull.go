@@ -1,0 +1,39 @@
+package forge
+
+import "context"
+
+// Pull is the per-pull-request part of a Forge: what watching one pull
+// request until it merges needs.
+type Pull interface {
+	Read(ctx context.Context) (PullRequest, error)
+	Checks(ctx context.Context) ([]Check, error)
+	Merge(ctx context.Context, head string) (string, error)
+	UpdateBranch(ctx context.Context) error
+}
+
+// PullOn binds a forge to one pull request.
+func PullOn(f Forge, repo RepoRef, number int) Pull {
+	return boundPull{forge: f, repo: repo, number: number}
+}
+
+type boundPull struct {
+	forge  Forge
+	repo   RepoRef
+	number int
+}
+
+func (p boundPull) Read(ctx context.Context) (PullRequest, error) {
+	return p.forge.PullRequest(ctx, p.repo, p.number)
+}
+
+func (p boundPull) Checks(ctx context.Context) ([]Check, error) {
+	return p.forge.Checks(ctx, p.repo, p.number)
+}
+
+func (p boundPull) Merge(ctx context.Context, head string) (string, error) {
+	return p.forge.Merge(ctx, p.repo, p.number, head)
+}
+
+func (p boundPull) UpdateBranch(ctx context.Context) error {
+	return p.forge.UpdateBranch(ctx, p.repo, p.number)
+}

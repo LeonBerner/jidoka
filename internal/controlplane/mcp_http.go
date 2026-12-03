@@ -477,13 +477,6 @@ func decodeMCPArgs(raw []byte, target any) error {
 	return nil
 }
 
-func githubPRURL(repo string, number int) string {
-	if repo == "" || number <= 0 {
-		return ""
-	}
-	return fmt.Sprintf("https://github.com/%s/pull/%d", repo, number)
-}
-
 type mcpMergeGate struct {
 	Decision string `json:"decision,omitempty"`
 	Risk     string `json:"risk,omitempty"`
@@ -718,6 +711,7 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 		hasMore = page.HasMore
 	}
 
+	forges := s.state().forges
 	jobs := make([]mcpJobSummary, 0, len(matched))
 	for _, ticket := range matched {
 		runs, err := s.store.Runs(ctx, ticket.ID)
@@ -748,7 +742,7 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 			CurrentStep: currentStep,
 			PRNumber:    ticket.PRNumber,
 			PRState:     ticket.PRState,
-			PRURL:       githubPRURL(ticket.Repo, ticket.PRNumber),
+			PRURL:       forges.PRURL(ticket.Repo, ticket.PRNumber),
 			MergeGate:   mcpMergeGateForTicket(ticket),
 			CreatedBy:   ticket.CreatedBy,
 			CreatedAt:   ticket.CreatedAt,
@@ -795,7 +789,7 @@ func (s *Server) mcpListAutomations(ctx context.Context, raw []byte) (any, error
 				State:     mcpJobState(status.LastTicket.Ticket, runs),
 				PRNumber:  status.LastTicket.PRNumber,
 				PRState:   status.LastTicket.PRState,
-				PRURL:     githubPRURL(status.LastTicket.Repo, status.LastTicket.PRNumber),
+				PRURL:     s.state().forges.PRURL(status.LastTicket.Repo, status.LastTicket.PRNumber),
 				Outcome:   status.LastTicket.Outcome,
 				CreatedAt: status.LastTicket.CreatedAt,
 				UpdatedAt: status.LastTicket.UpdatedAt,
@@ -1098,7 +1092,7 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 		Children:      children,
 		PRNumber:      ticket.PRNumber,
 		PRState:       ticket.PRState,
-		PRURL:         githubPRURL(ticket.Repo, ticket.PRNumber),
+		PRURL:         s.state().forges.PRURL(ticket.Repo, ticket.PRNumber),
 		MergeGate:     mcpMergeGateForTicket(ticket),
 		LatestMessage: latestMessage,
 		CreatedBy:     ticket.CreatedBy,

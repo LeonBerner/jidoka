@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -35,38 +35,8 @@ var ErrInvalidCompletion = errors.New("invalid run completion")
 // logging instead of retrying indefinitely.
 var ErrPermanentTrigger = errors.New("permanent trigger failure")
 
-// PR is a pull request found for a ticket's branch.
-type PR struct {
-	Number int
-	// Closed means closed without merging.
-	Closed bool
-	Merged bool
-	// MergeSHA is the commit SHA landed on the base branch when Merged is true.
-	MergeSHA string
-	// ChangedAt is when it merged or closed, if GitHub said.
-	ChangedAt time.Time
-	// OpenedAt is when it was opened, if GitHub said.
-	OpenedAt time.Time
-}
-
 // BotEmail is the commit author email of every agent run.
 func BotEmail(handle string) string { return handle + "@users.noreply.github.com" }
-
-// PRFinder finds the pull request for a branch, or nil if there is none.
-type PRFinder func(ctx context.Context, repository, branch string) (*PR, error)
-
-// PullRequests returns what watching one pull request needs.
-type PullRequests func(repository string, number int) ship.GitHub
-
-// ReviewReader returns the reviews people submitted on a pull request up to
-// until (when non-zero), leaving out bots' and post-merge reviews.
-type ReviewReader func(ctx context.Context, repository string, number int, until time.Time) (tickets.Reviews, error)
-
-// TokenMinter returns a short-lived GitHub token for one repository.
-type TokenMinter func(ctx context.Context, repository string) (string, error)
-
-// IdentityFinder returns the name and email that runs commit as.
-type IdentityFinder func(ctx context.Context) (name, email string, err error)
 
 // TriggerRequest describes a linked child job created from a parent run's
 // trigger step (or on_merge rule).
@@ -97,14 +67,11 @@ type Options struct {
 	// on the same branch when its pull request fails CI or hits a merge
 	// conflict. Zero disables automatic steward retries.
 	StewardRetries int
-	FindPR         PRFinder
-	// PullRequests reaches one pull request on GitHub, to wait for its checks
-	// and merge it. Without it, a pull request a run hands over stays open.
-	PullRequests PullRequests
-	// Reviews, when set, reads who reviewed a pull request once it merges,
-	// for the dashboard.
-	Reviews ReviewReader
-	Post    Poster
+	// Forges reach the code hosts: they find each job's pull request, watch
+	// and merge it, read who reviewed it, post messages, and give runs their
+	// tokens and git identity. Without them, no pull request is tracked or
+	// merged and runs use the runner's own credentials.
+	Forges forge.Forges
 	// Notify, when set, tells someone when a job pauses at an approval gate,
 	// opens a pull request that waits for a person, or fails.
 	Notify Notifier
@@ -112,13 +79,6 @@ type Options struct {
 	Trigger TriggerStarter
 	// PublicURL, when set, links triggered child jobs back to their parent job.
 	PublicURL string
-	// GitHubToken, when set, gives each run its own token for its repository.
-	// Without it, a runner uses its own GH_TOKEN.
-	GitHubToken TokenMinter
-	// Identity, when set, is the git author of every run, in place of Handle.
-	// With a GitHub App it is the app's bot account, so commits show as the
-	// app's and not a person's.
-	Identity IdentityFinder
 	// PRInterval is the time between checks of open pull requests.
 	PRInterval time.Duration
 	Log        io.Writer
@@ -128,12 +88,11 @@ type Options struct {
 // uses. Runs already queued before a reload keep the runConfig they started
 // with.
 type runConfig struct {
-	factory     *factory.Factory
-	runTimeout  time.Duration
-	handle      string
-	autoMerge   bool
-	githubToken TokenMinter
-	identity    IdentityFinder
+	factory    *factory.Factory
+	runTimeout time.Duration
+	handle     string
+	autoMerge  bool
+	forges     forge.Forges
 }
 
 type pinnedConfig struct {
@@ -160,12 +119,11 @@ func New(options Options) *Engine {
 
 func (e *Engine) snapshotLocked() *runConfig {
 	return &runConfig{
-		factory:     e.Factory,
-		runTimeout:  e.RunTimeout,
-		handle:      e.Handle,
-		autoMerge:   e.AutoMerge,
-		githubToken: e.GitHubToken,
-		identity:    e.Identity,
+		factory:    e.Factory,
+		runTimeout: e.RunTimeout,
+		handle:     e.Handle,
+		autoMerge:  e.AutoMerge,
+		forges:     e.Forges,
 	}
 }
 
@@ -251,10 +209,10 @@ func (e *Engine) stewardRetries() int {
 	return e.StewardRetries
 }
 
-func (e *Engine) githubToken() TokenMinter {
+func (e *Engine) forges() forge.Forges {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.GitHubToken
+	return e.Forges
 }
 
 func (e *Engine) currentFactory() *factory.Factory {
@@ -332,7 +290,7 @@ func (e *Engine) pruneRunConfigs(ctx context.Context) {
 // Reload swaps the engine's factory and reloadable config atomically while
 // pinning every currently queued or awaiting-run ticket to the configuration
 // it started with, tied to that ticket's current UpdatedAt generation.
-func (e *Engine) Reload(queuedTickets []tickets.Ticket, loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, tokens TokenMinter, identity IdentityFinder) {
+func (e *Engine) Reload(queuedTickets []tickets.Ticket, loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, forges forge.Forges) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	previous := e.snapshotLocked()
@@ -350,8 +308,7 @@ func (e *Engine) Reload(queuedTickets []tickets.Ticket, loaded *factory.Factory,
 	e.Handle = handle
 	e.AutoMerge = autoMerge
 	e.StewardRetries = stewardRetries
-	e.GitHubToken = tokens
-	e.Identity = identity
+	e.Forges = forges
 }
 
 // Run advances tickets and posts messages until ctx ends. Posting has its own
@@ -497,25 +454,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 		timeoutMillis = *claim.Ticket.RemainingTimeoutMillis
 	}
-	token := ""
-	if cfg.githubToken != nil {
-		token, err = cfg.githubToken(ctx, claim.Ticket.Repo)
-		if err != nil {
-			message := sentence(fmt.Sprintf("Jidoka could not get a GitHub token from the GitHub App: %v", err))
-			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
-				return tickets.Transition{State: tickets.StateFailed, Message: message}
-			})
-		}
-	}
-	gitName, gitEmail := cfg.handle, BotEmail(cfg.handle)
-	if cfg.identity != nil {
-		gitName, gitEmail, err = cfg.identity(ctx)
-		if err != nil {
-			message := sentence(fmt.Sprintf("Jidoka could not look up the GitHub App's bot account: %v", err))
-			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
-				return tickets.Transition{State: tickets.StateFailed, Message: message}
-			})
-		}
+	token, identity, failure := runCredentials(ctx, cfg, claim.Ticket.Repo)
+	if failure != "" {
+		return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
+			return tickets.Transition{State: tickets.StateFailed, Message: failure}
+		})
 	}
 	preset = preset.WithOverride(claim.Ticket.Harness, claim.Ticket.Model)
 	steps := make([]runner.Step, len(preset.Steps))
@@ -561,12 +504,41 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		Files:          cfg.factory.Files,
 		Steps:          steps,
 		TimeoutMillis:  timeoutMillis,
-		GitName:        gitName,
-		GitEmail:       gitEmail,
+		GitName:        identity.Name,
+		GitEmail:       identity.Email,
 		GitHubToken:    token,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
 	}, nil
+}
+
+// runCredentials is the token and git identity a run of repo gets, or why
+// the run must fail. Without a forge token, the runner uses its own; without
+// a forge identity, the run commits as the handle.
+func runCredentials(ctx context.Context, cfg *runConfig, repo string) (string, forge.Identity, string) {
+	identity := forge.Identity{Name: cfg.handle, Email: BotEmail(cfg.handle)}
+	if cfg.forges == nil {
+		return "", identity, ""
+	}
+	host, ref, err := cfg.forges.Resolve(repo)
+	if err != nil {
+		return "", identity, sentence(fmt.Sprintf("Jidoka could not get a GitHub token from the GitHub App: %v", err))
+	}
+	token, err := host.StepToken(ctx, ref)
+	if errors.Is(err, forge.ErrNoStepToken) {
+		token = ""
+	} else if err != nil {
+		return "", identity, sentence(fmt.Sprintf("Jidoka could not get a GitHub token from the GitHub App: %v", err))
+	}
+	found, err := host.Identity(ctx)
+	switch {
+	case errors.Is(err, forge.ErrNoIdentity):
+	case err != nil:
+		return "", identity, sentence(fmt.Sprintf("Jidoka could not look up the GitHub App's bot account: %v", err))
+	default:
+		identity = found
+	}
+	return token, identity, ""
 }
 
 // ErrNoGitHubApp means the control plane has no GitHub App to make tokens with.
@@ -575,8 +547,8 @@ var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs us
 // RunToken makes a new token for an active run's repository, and nothing
 // else, so a run can last longer than one token.
 func (e *Engine) RunToken(ctx context.Context, runID string) (string, error) {
-	githubToken := e.githubToken()
-	if githubToken == nil {
+	forges := e.forges()
+	if forges == nil {
 		return "", ErrNoGitHubApp
 	}
 	run, err := e.Store.Run(ctx, runID)
@@ -590,7 +562,15 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return githubToken(ctx, ticket.Repo)
+	host, ref, err := forges.Resolve(ticket.Repo)
+	if err != nil {
+		return "", err
+	}
+	token, err := host.StepToken(ctx, ref)
+	if errors.Is(err, forge.ErrNoStepToken) {
+		return "", ErrNoGitHubApp
+	}
+	return token, err
 }
 
 // Heartbeat renews a run's lease and reports whether the runner should stop it.
@@ -626,7 +606,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 			reason, report = err.Error(), nil
 		}
 	}
-	var pr *PR
+	var pr *forge.PR
 	var err error
 	if completion.State != tickets.RunWaiting {
 		pr, err = e.findPR(ctx, runID)
@@ -1155,7 +1135,7 @@ func sentence(text string) string {
 // reached labels a run's report with what its pull request reached when the
 // run ended. A step that opens or merges a pull request reports no change,
 // because only the control plane can see what became of it.
-func reached(report *protocol.Report, pr *PR) *protocol.Report {
+func reached(report *protocol.Report, pr *forge.PR) *protocol.Report {
 	if report == nil || report.Outcome != protocol.OutcomeNoChange || pr == nil {
 		return report
 	}
@@ -1172,15 +1152,15 @@ func reached(report *protocol.Report, pr *PR) *protocol.Report {
 func (e *Engine) firstPR(ticket tickets.Ticket, number int) *tickets.FirstPR {
 	first := &tickets.FirstPR{}
 	if ticket.IssueNumber != 0 {
-		first.Link = fmt.Sprintf("Opened a PR: https://github.com/%s/pull/%d", ticket.Repo, number)
+		first.Link = "Opened a PR: " + e.forges().PRURL(ticket.Repo, number)
 	}
 	return first
 }
 
 // findPR looks up the ticket's PR after an agent run. An error is returned to
 // the runner, which retries, so a passing GitHub failure cannot lose a report.
-func (e *Engine) findPR(ctx context.Context, runID string) (*PR, error) {
-	if e.FindPR == nil {
+func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
+	if e.forges() == nil {
 		return nil, nil
 	}
 	run, err := e.Store.Run(ctx, runID)
@@ -1194,7 +1174,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	pr, err := e.FindPR(ctx, ticket.Repo, ticket.Branch())
+	pr, err := e.lookUpPR(ctx, ticket)
 	if err != nil || pr == nil {
 		return nil, err
 	}
@@ -1210,7 +1190,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*PR, error) {
 // readReviews reads the reviews of a run's merged pull request up to mergedAt.
 // Nil means they were not read.
 func (e *Engine) readReviews(ctx context.Context, runID string, number int, mergedAt time.Time) (*tickets.Reviews, error) {
-	if e.Reviews == nil {
+	if e.forges() == nil {
 		return nil, nil
 	}
 	run, err := e.Store.Run(ctx, runID)
@@ -1221,7 +1201,7 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := e.Reviews(ctx, ticket.Repo, number, mergedAt)
+	reviews, err := e.humanReviews(ctx, ticket.Repo, number, mergedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -1230,7 +1210,7 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 
 // decide is the state table for the end of a run. A job ends done (with a pull
 // request or without one), waiting at a gate, or failed.
-func decide(status string, report *protocol.Report, reason string, pr *PR) tickets.Transition {
+func decide(status string, report *protocol.Report, reason string, pr *forge.PR) tickets.Transition {
 	transition := tickets.Transition{}
 	if pr != nil {
 		transition.PRNumber = pr.Number

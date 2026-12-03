@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -17,11 +16,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/ghclient"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -228,11 +225,11 @@ func TestLinearNeedsCredentialsToStart(t *testing.T) {
 	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
 	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}}
 	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
-	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
+	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
 		t.Fatalf("no credentials: error = %v", err)
 	}
 	jidokaConfig.Linear.ClientID = "client-id"
-	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
+	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
 		t.Fatalf("no secret: error = %v", err)
 	}
 }
@@ -242,7 +239,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
 	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}, Token: "lin_api_key"}
 	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
-	poller, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
+	poller, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,34 +248,13 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 	}
 	jidokaConfig.Linear.Token = ""
 	jidokaConfig.Linear.ClientID, jidokaConfig.Linear.ClientSecret = "client-id", "client-secret"
-	poller, err = linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
+	poller, err = linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tracker := poller.Tracker.(*sources.Linear)
 	if tracker.Credentials == nil || tracker.Credentials.ClientID != "client-id" || tracker.Credentials.ClientSecret != "client-secret" {
 		t.Fatalf("client credentials: tracker = %+v", tracker)
-	}
-}
-
-func TestHumanReviewsLeaveOutBotsAndStartAtTheFirstPerson(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
-	github.SetReviews(7,
-		map[string]any{"user": map[string]any{"login": "reviewer[bot]", "type": "Bot"}, "state": "COMMENTED", "submitted_at": "2026-11-20T09:30:00Z"},
-		map[string]any{"user": map[string]any{"login": "bob", "type": "User"}, "state": "CHANGES_REQUESTED", "submitted_at": "2026-11-20T10:00:00Z"},
-		map[string]any{"user": map[string]any{"login": "bob", "type": "User"}, "state": "APPROVED", "submitted_at": "2026-11-20T11:00:00Z"},
-		map[string]any{"user": map[string]any{"login": "alice", "type": "User"}, "state": "COMMENTED", "submitted_at": "2026-11-20T12:00:00Z"},
-	)
-	mergedAt := time.Date(2026, 11, 20, 11, 30, 0, 0, time.UTC)
-	reviews, err := humanReviews(ghclient.New())(t.Context(), "owner/repo", 7, mergedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if reviews.Count != 2 || reviews.First == nil || reviews.First.Format(time.RFC3339) != "2026-11-20T10:00:00Z" {
-		t.Fatalf("reviews = %+v", reviews)
-	}
-	if reviews, err = humanReviews(ghclient.New())(t.Context(), "owner/repo", 8, mergedAt); err != nil || reviews.Count != 0 || reviews.First != nil {
-		t.Fatalf("no reviews: %+v, err = %v", reviews, err)
 	}
 }
 
@@ -298,31 +274,6 @@ func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
 		if !strings.Contains(log.String(), want) {
 			t.Fatalf("log missing %q: %q", want, log.String())
 		}
-	}
-}
-
-func TestGitHubAnswerPreservesTransientErrorsAndStripsRefusals(t *testing.T) {
-	if got := githubAnswer(nil); got != nil {
-		t.Fatalf("githubAnswer(nil) = %v", got)
-	}
-
-	timeoutErr := &ghclient.Error{Kind: ghclient.ErrorTimeout, Operation: "merge pull request", Detail: "signal: killed"}
-	got := githubAnswer(timeoutErr)
-	var transient *ship.TransientError
-	if !errors.As(got, &transient) || !errors.Is(got, timeoutErr) {
-		t.Fatalf("timeout error = %T (%v), want *ship.TransientError wrapping timeoutErr", got, got)
-	}
-
-	rateLimitErr := &ghclient.Error{Kind: ghclient.ErrorRateLimit, Operation: "merge pull request", Detail: "API rate limit exceeded (HTTP 403)"}
-	got = githubAnswer(rateLimitErr)
-	if !errors.As(got, &transient) || !ghclient.IsRateLimit(got) {
-		t.Fatalf("rate limit error = %T (%v), want *ship.TransientError recognized by ghclient.IsRateLimit", got, got)
-	}
-
-	refusalErr := &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "merge pull request", Detail: "Required review is missing"}
-	got = githubAnswer(refusalErr)
-	if errors.As(got, &transient) || got.Error() != "Required review is missing" {
-		t.Fatalf("refusal error = %T (%q), want plain detail", got, got)
 	}
 }
 

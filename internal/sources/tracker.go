@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -280,9 +281,11 @@ type Poller struct {
 	// PublicURL is the control plane's base URL, used to link to jobs in
 	// tracker comments (such as gate approval alerts).
 	PublicURL string
-	Log       io.Writer
-	now       func() time.Time
-	sleep     func(context.Context, time.Duration) bool
+	// Forges link to the pull requests jobs open.
+	Forges forge.Forges
+	Log    io.Writer
+	now    func() time.Time
+	sleep  func(context.Context, time.Duration) bool
 
 	mu      sync.Mutex
 	started []time.Time
@@ -752,7 +755,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 		}
 	}
 	if job.PRNumber > 0 {
-		link := fmt.Sprintf("https://github.com/%s/pull/%d", job.Repo, job.PRNumber)
+		link := p.Forges.PRURL(job.Repo, job.PRNumber)
 		if err := report(tickets.ReportPR, func() error { return p.Tracker.Comment(ctx, issue, "Jidoka opened a pull request: "+link) }); err != nil {
 			return fmt.Errorf("comment the pull request: %w", err)
 		}
@@ -763,7 +766,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 			return fmt.Errorf("move to Done: %w", err)
 		}
 	case tickets.PRClosed:
-		link := fmt.Sprintf("https://github.com/%s/pull/%d", job.Repo, job.PRNumber)
+		link := p.Forges.PRURL(job.Repo, job.PRNumber)
 		if err := report(tickets.ReportClosed, func() error {
 			return p.Tracker.Comment(ctx, issue, "Jidoka's pull request was closed without merging: "+link)
 		}); err != nil {

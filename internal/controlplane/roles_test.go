@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -97,7 +99,11 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, path, f.token, struct{}{}); response.StatusCode != http.StatusNotFound {
 		t.Fatalf("without an app = %d: %s", response.StatusCode, body)
 	}
-	f.server.engine.GitHubToken = func(_ context.Context, repository string) (string, error) { return "fresh-for-" + repository, nil }
+	app := forgetest.New()
+	app.StepTokenFunc = func(_ context.Context, repository forge.RepoRef) (string, error) {
+		return "fresh-for-" + repository.String(), nil
+	}
+	f.server.engine.Forges = app.Forges()
 	response, body := f.call(t, http.MethodPost, path, f.token, struct{}{})
 	var reply protocol.GitHubToken
 	if err := json.Unmarshal(body, &reply); err != nil || response.StatusCode != http.StatusOK || reply.Token != "fresh-for-owner/repo" {

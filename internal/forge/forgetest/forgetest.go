@@ -1,0 +1,306 @@
+// Package forgetest is an in-memory forge for tests. It serves github.com, so
+// stored owner/name repositories resolve to it.
+package forgetest
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"sync"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+)
+
+// Pull is one pull request as the fake keeps it. Tests change its fields
+// between looks; Merge and UpdateBranch record what they were asked.
+type Pull struct {
+	PR        forge.PullRequest
+	Checks    []forge.Check
+	MergeSHA  string
+	MergeErr  error
+	UpdateErr error
+	// Merged lists the heads Merge was asked to merge.
+	Merged []string
+	// Updated counts UpdateBranch calls.
+	Updated int
+	// Looks counts PullRequest calls.
+	Looks int
+	// OnChecks runs before Checks answers.
+	OnChecks func()
+}
+
+// Comment is one comment posted through the fake.
+type Comment struct {
+	Repo   string
+	Number int
+	Body   string
+}
+
+// Forge is an in-memory forge. A hook, when set, answers in place of the
+// in-memory state.
+type Forge struct {
+	FindPRFunc    func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
+	ReviewsFunc   func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
+	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
+	StepTokenFunc func(ctx context.Context, repo forge.RepoRef) (string, error)
+	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
+
+	mu       sync.Mutex
+	prs      map[string]forge.PR
+	pulls    map[string]*Pull
+	reviews  map[string][]forge.Review
+	issues   map[string]forge.Issue
+	access   map[string]forge.Access
+	labels   map[string][]string
+	comments []Comment
+}
+
+var _ forge.Forge = (*Forge)(nil)
+
+// New returns an empty fake forge.
+func New() *Forge {
+	return &Forge{
+		prs:     map[string]forge.PR{},
+		pulls:   map[string]*Pull{},
+		reviews: map[string][]forge.Review{},
+		issues:  map[string]forge.Issue{},
+		access:  map[string]forge.Access{},
+		labels:  map[string][]string{},
+	}
+}
+
+// Forges is a registry with the fake serving github.com.
+func (f *Forge) Forges() forge.Forges { return forge.Forges{forge.GitHubHost: f} }
+
+func ref(repo string) forge.RepoRef {
+	parsed, err := forge.ParseRepo(repo)
+	if err != nil {
+		panic(err)
+	}
+	return parsed
+}
+
+func numbered(repo forge.RepoRef, number int) string {
+	return repo.String() + "#" + strconv.Itoa(number)
+}
+
+// SetPR makes pr the pull request FindPR returns for a branch. A nil pr
+// removes it.
+func (f *Forge) SetPR(repo, branch string, pr *forge.PR) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := ref(repo).String() + " " + branch
+	if pr == nil {
+		delete(f.prs, key)
+		return
+	}
+	f.prs[key] = *pr
+}
+
+// SetPull puts a pull request on the fake, numbered by pull.PR.Number.
+func (f *Forge) SetPull(repo string, pull *Pull) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pulls[numbered(ref(repo), pull.PR.Number)] = pull
+}
+
+// SetReviews sets a pull request's submitted reviews.
+func (f *Forge) SetReviews(repo string, number int, reviews ...forge.Review) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reviews[numbered(ref(repo), number)] = reviews
+}
+
+// SetIssue puts an issue on the fake.
+func (f *Forge) SetIssue(repo string, number int, issue forge.Issue) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.issues[numbered(ref(repo), number)] = issue
+}
+
+// SetAccess sets what Access reports for a repository.
+func (f *Forge) SetAccess(repo string, access forge.Access) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.access[ref(repo).String()] = access
+}
+
+// Comments lists what was posted, oldest first.
+func (f *Forge) Comments() []Comment {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]Comment(nil), f.comments...)
+}
+
+// Labels lists the labels on an issue or pull request.
+func (f *Forge) Labels(repo string, number int) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.labels[numbered(ref(repo), number)]...)
+}
+
+func notFound(what string) error {
+	return forge.Classify(forge.NotFound, fmt.Errorf("%s not found", what))
+}
+
+func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
+	if f.FindPRFunc != nil {
+		return f.FindPRFunc(ctx, repo, branch)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pr, ok := f.prs[repo.String()+" "+branch]
+	if !ok {
+		return nil, nil
+	}
+	return &pr, nil
+}
+
+func (f *Forge) pull(repo forge.RepoRef, number int) (*Pull, error) {
+	pull, ok := f.pulls[numbered(repo, number)]
+	if !ok {
+		return nil, notFound("pull request " + numbered(repo, number))
+	}
+	return pull, nil
+}
+
+func (f *Forge) PullRequest(_ context.Context, repo forge.RepoRef, number int) (forge.PullRequest, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return forge.PullRequest{}, err
+	}
+	pull.Looks++
+	return pull.PR, nil
+}
+
+func (f *Forge) Checks(_ context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
+	f.mu.Lock()
+	pull, err := f.pull(repo, number)
+	f.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if pull.OnChecks != nil {
+		pull.OnChecks()
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]forge.Check(nil), pull.Checks...), nil
+}
+
+func (f *Forge) Merge(_ context.Context, repo forge.RepoRef, number int, head string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return "", err
+	}
+	pull.Merged = append(pull.Merged, head)
+	if pull.MergeErr != nil {
+		return "", pull.MergeErr
+	}
+	return pull.MergeSHA, nil
+}
+
+func (f *Forge) UpdateBranch(_ context.Context, repo forge.RepoRef, number int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return err
+	}
+	pull.Updated++
+	return pull.UpdateErr
+}
+
+func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
+	if f.ReviewsFunc != nil {
+		return f.ReviewsFunc(ctx, repo, number)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]forge.Review{}, f.reviews[numbered(repo, number)]...), nil
+}
+
+func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	if f.CommentFunc != nil {
+		if err := f.CommentFunc(ctx, repo, number, body); err != nil {
+			return err
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.comments = append(f.comments, Comment{Repo: repo.String(), Number: number, Body: body})
+	return nil
+}
+
+func (f *Forge) AddLabel(_ context.Context, repo forge.RepoRef, number int, label string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := numbered(repo, number)
+	for _, existing := range f.labels[key] {
+		if existing == label {
+			return nil
+		}
+	}
+	f.labels[key] = append(f.labels[key], label)
+	return nil
+}
+
+func (f *Forge) RemoveLabel(_ context.Context, repo forge.RepoRef, number int, label string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := numbered(repo, number)
+	kept := f.labels[key][:0]
+	for _, existing := range f.labels[key] {
+		if existing != label {
+			kept = append(kept, existing)
+		}
+	}
+	f.labels[key] = kept
+	return nil
+}
+
+func (f *Forge) Issue(_ context.Context, repo forge.RepoRef, number int) (forge.Issue, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	issue, ok := f.issues[numbered(repo, number)]
+	if !ok {
+		return forge.Issue{}, notFound("issue " + numbered(repo, number))
+	}
+	return issue, nil
+}
+
+func (f *Forge) Access(_ context.Context, repo forge.RepoRef) (forge.Access, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	access, ok := f.access[repo.String()]
+	if !ok {
+		return forge.Access{}, notFound("repository " + repo.String())
+	}
+	return access, nil
+}
+
+func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef) (string, error) {
+	if f.StepTokenFunc != nil {
+		return f.StepTokenFunc(ctx, repo)
+	}
+	return "", forge.ErrNoStepToken
+}
+
+func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
+	if f.IdentityFunc != nil {
+		return f.IdentityFunc(ctx)
+	}
+	return forge.Identity{}, forge.ErrNoIdentity
+}
+
+func (f *Forge) PRURL(repo forge.RepoRef, number int) string {
+	return "https://" + repo.Host + "/" + repo.Path() + "/pull/" + strconv.Itoa(number)
+}
+
+func (f *Forge) IssueURL(repo forge.RepoRef, number int) string {
+	return "https://" + repo.Host + "/" + repo.Path() + "/issues/" + strconv.Itoa(number)
+}

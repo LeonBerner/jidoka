@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -18,7 +19,7 @@ func newIssueTicket(t *testing.T, e *Engine) tickets.Ticket {
 }
 
 func withPR(e *Engine) {
-	e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 42}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 }
 
 // prReady runs a ticket to pr_ready.

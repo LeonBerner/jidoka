@@ -11,6 +11,8 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -18,27 +20,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
-type onMergeFakePull struct {
-	pr       ship.PullRequest
-	checks   []ship.Check
-	mergeSHA string
-	merged   []string
-}
-
-func (f *onMergeFakePull) PullRequest(context.Context) (ship.PullRequest, error) { return f.pr, nil }
-func (f *onMergeFakePull) Checks(context.Context) ([]ship.Check, error)          { return f.checks, nil }
-func (f *onMergeFakePull) UpdateBranch(context.Context) error                    { return nil }
-func (f *onMergeFakePull) Merge(_ context.Context, head string) (string, error) {
-	f.merged = append(f.merged, head)
-	return f.mergeSHA, nil
-}
-
 type onMergeTestEnv struct {
 	store  *tickets.Store
 	intake *sources.Intake
 	eng    *engine.Engine
-	pr     *engine.PR
-	pull   *onMergeFakePull
+	pr     *forge.PR
+	pull   *forgetest.Pull
+	forge  *forgetest.Forge
 }
 
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
@@ -114,19 +102,28 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	env := &onMergeTestEnv{
 		store:  store,
 		intake: intake,
-		pull: &onMergeFakePull{
-			pr: ship.PullRequest{
-				Number:           42,
-				URL:              "https://github.com/owner/repo/pull/42",
-				State:            "OPEN",
-				MergeStateStatus: "CLEAN",
-				HeadRefOid:       "headsha1",
+		forge:  forgetest.New(),
+		pull: &forgetest.Pull{
+			PR: forge.PullRequest{
+				Number:     42,
+				URL:        "https://github.com/owner/repo/pull/42",
+				State:      forge.PROpen,
+				MergeState: forge.MergeReady,
+				HeadSHA:    "headsha1",
 			},
-			checks:   []ship.Check{{Name: "test", Bucket: "pass"}},
-			mergeSHA: "automerge1111111111111111111111111111111",
+			Checks:   []forge.Check{{Name: "test", State: forge.CheckPass}},
+			MergeSHA: "automerge1111111111111111111111111111111",
 		},
 	}
 
+	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		if env.pr == nil {
+			return nil, nil
+		}
+		copied := *env.pr
+		return &copied, nil
+	}
+	env.forge.SetPull("owner/repo", env.pull)
 	env.eng = engine.New(engine.Options{
 		Store:      store,
 		Factory:    fac,
@@ -134,16 +131,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		Handle:     "jidoka-bot",
 		AutoMerge:  true,
 		PublicURL:  "https://jidoka.example.com",
-		FindPR: func(context.Context, string, string) (*engine.PR, error) {
-			if env.pr == nil {
-				return nil, nil
-			}
-			copied := *env.pr
-			return &copied, nil
-		},
-		PullRequests: func(string, int) ship.GitHub {
-			return env.pull
-		},
+		Forges:     env.forge.Forges(),
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
@@ -197,7 +185,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}, "Ship billing v2\n\nFull prompt details.")
 
 	// Run completes with an open PR handed over to control-plane auto-merge.
-	env.pr = &engine.PR{Number: 42}
+	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 		State:  tickets.RunSucceeded,
 		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
@@ -234,8 +222,8 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	if child.Repo != "owner/repo" || child.Agent != "deploy" || child.Title != "Ship billing v2" {
 		t.Fatalf("child metadata = %+v", child)
 	}
-	if child.MergeSHA != env.pull.mergeSHA {
-		t.Fatalf("child.MergeSHA = %q, want %q", child.MergeSHA, env.pull.mergeSHA)
+	if child.MergeSHA != env.pull.MergeSHA {
+		t.Fatalf("child.MergeSHA = %q, want %q", child.MergeSHA, env.pull.MergeSHA)
 	}
 	wantVars := map[string]string{"environment": "staging", "region": "ap-south-1", "tag": "latest"}
 	if !maps.Equal(child.Vars, wantVars) {
@@ -247,7 +235,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}
 
 	// Duplicate CheckPRs polls and duplicate Intake.Trigger retries do not create duplicates.
-	env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: env.pull.mergeSHA, ChangedAt: time.Now().UTC()}
+	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: env.pull.MergeSHA, ChangedAt: time.Now().UTC()}
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("second CheckPRs: %v", err)
 	}
@@ -258,7 +246,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		Prompt:         "Ship billing v2",
 		Vars:           map[string]string{"environment": "staging"},
 		ParentTicketID: parent.ID,
-		MergeSHA:       env.pull.mergeSHA,
+		MergeSHA:       env.pull.MergeSHA,
 	})
 	if err != nil || created || dup.ID != child.ID {
 		t.Fatalf("idempotent Trigger = (%s, %v, %v), want (%s, false, nil)", dup.ID, created, err, child.ID)
@@ -276,7 +264,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	if err != nil || childReq == nil || childReq.TicketID != child.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
-	if childReq.MergeSHA != env.pull.mergeSHA || childReq.ParentTicketID != parent.ID {
+	if childReq.MergeSHA != env.pull.MergeSHA || childReq.ParentTicketID != parent.ID {
 		t.Fatalf("childReq MergeSHA=%q ParentTicketID=%q", childReq.MergeSHA, childReq.ParentTicketID)
 	}
 	ws, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
@@ -292,7 +280,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	if res.State != runner.StateSucceeded || res.Report == nil {
 		t.Fatalf("RunSteps = %+v", res)
 	}
-	wantSummary := parent.ID + "|" + env.pull.mergeSHA + "|staging"
+	wantSummary := parent.ID + "|" + env.pull.MergeSHA + "|staging"
 	if res.Report.Summary != wantSummary {
 		t.Fatalf("step saw %q, want %q", res.Report.Summary, wantSummary)
 	}
@@ -303,7 +291,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	ctx := t.Context()
 
 	parent, req := env.startParent(t, "auto-merge-fallback", "feature", nil, "Fallback SHA test")
-	env.pr = &engine.PR{Number: 42}
+	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 		State:  tickets.RunSucceeded,
 		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
@@ -313,14 +301,14 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	}
 
 	// Simulate MergePR succeeding without mergeCommit lookup, then FindPR returning MergeSHA.
-	env.pull.mergeSHA = ""
+	env.pull.MergeSHA = ""
 	calls := 0
-	env.eng.FindPR = func(context.Context, string, string) (*engine.PR, error) {
+	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
 		calls++
 		if calls == 1 {
-			return &engine.PR{Number: 42}, nil
+			return &forge.PR{Number: 42}, nil
 		}
-		return &engine.PR{Number: 42, Merged: true, MergeSHA: "fallbacksha2222222222222222222222222222"}, nil
+		return &forge.PR{Number: 42, Merged: true, MergeSHA: "fallbacksha2222222222222222222222222222"}, nil
 	}
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
@@ -337,7 +325,7 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 
 	parent, req := env.startParent(t, "human-merge-1", "feature", map[string]string{"region": "eu-central-1"}, "Fix checkout race")
 
-	env.pr = &engine.PR{Number: 42}
+	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 		State:  tickets.RunSucceeded,
 		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Left open for review."},
@@ -355,7 +343,7 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 
 	// Human merges the PR -> CheckPRs detects it and fires on_merge once.
 	const humanSHA = "humanmerge333333333333333333333333333333"
-	env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: humanSHA, ChangedAt: time.Now().UTC()}
+	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: humanSHA, ChangedAt: time.Now().UTC()}
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("CheckPRs merged: %v", err)
 	}
@@ -380,7 +368,7 @@ func TestOnMergeAlreadyMergedOnCompleteFiresOnce(t *testing.T) {
 	parent, req := env.startParent(t, "complete-merged-1", "feature", nil, "Quick hotfix")
 
 	const alreadySHA = "alreadymerged444444444444444444444444444"
-	env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: alreadySHA, ChangedAt: time.Now().UTC()}
+	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: alreadySHA, ChangedAt: time.Now().UTC()}
 	if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 		State:  tickets.RunSucceeded,
 		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Merged #42."},
@@ -403,7 +391,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 
 	parent, req := env.startParent(t, "multi-target-1", "multi", map[string]string{"region": "us-west-2"}, "Multi deploy change")
 
-	env.pr = &engine.PR{Number: 42}
+	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 		State:  tickets.RunSucceeded,
 		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
@@ -412,7 +400,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 	}
 
 	const multiSHA = "multisha55555555555555555555555555555555"
-	env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: multiSHA, ChangedAt: time.Now().UTC()}
+	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: multiSHA, ChangedAt: time.Now().UTC()}
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}
@@ -462,14 +450,14 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		env := newOnMergeTestEnv(t)
 		ctx := t.Context()
 		parent, req := env.startParent(t, "closed-pr", "feature", nil, "Abandon PR")
-		env.pr = &engine.PR{Number: 42}
+		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State:  tickets.RunSucceeded,
 			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		env.pr = &engine.PR{Number: 42, Closed: true, ChangedAt: time.Now().UTC()}
+		env.pr = &forge.PR{Number: 42, Closed: true, ChangedAt: time.Now().UTC()}
 		if err := env.eng.CheckPRs(ctx); err != nil {
 			t.Fatalf("CheckPRs: %v", err)
 		}
@@ -482,7 +470,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		env := newOnMergeTestEnv(t)
 		ctx := t.Context()
 		parent, req := env.startParent(t, "cancelled-pr", "feature", nil, "Cancel before merge")
-		env.pr = &engine.PR{Number: 42}
+		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State:  tickets.RunSucceeded,
 			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
@@ -492,7 +480,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		if _, err := env.store.Cancel(ctx, parent.ID, "alice"); err != nil {
 			t.Fatalf("Cancel: %v", err)
 		}
-		env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: "cancelledsha6666666666666666666666666666", ChangedAt: time.Now().UTC()}
+		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "cancelledsha6666666666666666666666666666", ChangedAt: time.Now().UTC()}
 		if err := env.eng.CheckPRs(ctx); err != nil {
 			t.Fatalf("CheckPRs: %v", err)
 		}
@@ -512,7 +500,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		if _, err := env.store.Cancel(ctx, parent.ID, "alice"); err != nil {
 			t.Fatalf("Cancel: %v", err)
 		}
-		env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: "cancelledrunsha777777777777777777777777", ChangedAt: time.Now().UTC()}
+		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "cancelledrunsha777777777777777777777777", ChangedAt: time.Now().UTC()}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State:  tickets.RunSucceeded,
 			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Merged."},
@@ -528,7 +516,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		env := newOnMergeTestEnv(t)
 		ctx := t.Context()
 		parent, req := env.startParent(t, "failed-complete", "feature", nil, "Run fails")
-		env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: "failedsha8888888888888888888888888888888", ChangedAt: time.Now().UTC()}
+		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "failedsha8888888888888888888888888888888", ChangedAt: time.Now().UTC()}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State: tickets.RunFailed,
 			Error: "tests failed",
@@ -569,7 +557,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		ctx := t.Context()
 
 		parent, req := env.startParent(t, "onmerge-ship-retry", "multi", map[string]string{"region": "us-west-2"}, "Multi retry ship")
-		env.pr = &engine.PR{Number: 42}
+		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State:  tickets.RunSucceeded,
 			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
@@ -608,8 +596,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after Tick recovery = %d (err=%v), want 3", len(children), err)
 		}
 		for _, child := range children {
-			if child.MergeSHA != env.pull.mergeSHA {
-				t.Fatalf("child %s MergeSHA = %q, want %q", child.ID, child.MergeSHA, env.pull.mergeSHA)
+			if child.MergeSHA != env.pull.MergeSHA {
+				t.Fatalf("child %s MergeSHA = %q, want %q", child.ID, child.MergeSHA, env.pull.MergeSHA)
 			}
 		}
 
@@ -628,7 +616,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		ctx := t.Context()
 
 		parent, req := env.startParent(t, "onmerge-prstate-retry", "feature", map[string]string{"region": "eu-central-1"}, "Human merge retry")
-		env.pr = &engine.PR{Number: 42}
+		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State:  tickets.RunSucceeded,
 			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42."},
@@ -642,7 +630,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		const sha = "humanretry111111111111111111111111111111"
-		env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
+		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
 		if err := env.eng.CheckPRs(ctx); err != nil {
 			t.Fatalf("CheckPRs merged: %v", err)
 		}
@@ -679,7 +667,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		const sha = "completeretry222222222222222222222222222"
-		env.pr = &engine.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
+		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
 		if err := env.eng.Complete(ctx, req.RunID, protocol.Completion{
 			State:  tickets.RunSucceeded,
 			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Merged #42."},
@@ -775,9 +763,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
-		FindPR: func(context.Context, string, string) (*engine.PR, error) {
-			return &engine.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}, nil
-		},
+		Forges:     mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}),
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
@@ -810,4 +796,14 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" {
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)
 	}
+}
+
+// mergedForge is a forge whose every branch has pr.
+func mergedForge(pr *forge.PR) forge.Forges {
+	fake := forgetest.New()
+	fake.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		copied := *pr
+		return &copied, nil
+	}
+	return fake.Forges()
 }

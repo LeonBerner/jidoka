@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -325,6 +326,7 @@ func newPolling(t *testing.T) *polling {
 		Rules:          TrackerRules{AllowedUsers: []string{"octo"}, Preset: "default", Teams: map[string]string{"ENG": "owner/repo"}},
 		Intake:         intake,
 		Store:          intake.Store,
+		Forges:         forgetest.New().Forges(),
 		Interval:       time.Minute,
 		MaxJobsPerHour: 20,
 		Log:            p.log,
@@ -397,7 +399,7 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 	p.linear.issues[0].UpdatedAt = p.now
 	p.linear.mu.Unlock()
 	p.poll(t)
-	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
+	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Forges: p.poller.Forges, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
 	if err := restarted.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
