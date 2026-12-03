@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -138,4 +140,70 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 			t.Fatalf("Forgejo pulls = %+v", app.Pulls)
 		}
 	})
+}
+
+// A labelled Forgejo issue goes the whole way: an allowed person's label
+// starts the job, its pull request merges, and the issue links the pull
+// request and closes.
+func TestLabelledForgejoIssueEndsClosedWithItsPullRequestLinked(t *testing.T) {
+	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test"})
+	app := server.AddRepo("owner", "app")
+	app.Remote = newRemote(t)
+	app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka"}}
+	app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}}
+	t.Setenv("FORGEJO_TOKEN", forgejoToken)
+	s := startWith(t, options{claude: claudeScript, config: `
+forges:
+  - host: forgejo.test
+    kind: forgejo
+    handle: jidoka
+    repositories: [owner/app]
+    api_url: ` + server.APIURL() + `
+    token_env: FORGEJO_TOKEN
+    issues:
+      allowed_users: [alice]
+`})
+	listed := func() bool {
+		return slices.ContainsFunc(server.Calls(), func(call string) bool { return strings.HasPrefix(call, "GET /repos/owner/app/issues?") })
+	}
+	eventually(t, "the first poll of the issues", listed)
+
+	issue := &fakeforgejo.Issue{Title: "Add a thing", Body: "THE REQUEST"}
+	number := server.AddIssue(app, issue)
+	server.Label(issue, "alice", "jidoka", false, time.Now().UTC())
+	key := "forgejo:forgejo.test/owner/app#" + strconv.Itoa(number)
+	var job tickets.Ticket
+	eventually(t, "a job for the labelled issue", func() bool {
+		found, err := s.store.TicketBySourceKey(t.Context(), key)
+		job = found
+		return err == nil
+	})
+	if job.Source != "forgejo" || job.Repo != "forgejo.test/owner/app" {
+		t.Fatalf("job = %+v", job)
+	}
+	s.waitForState(t, job.ID, tickets.StateDone)
+	eventually(t, "the issue to close", func() bool {
+		closed := false
+		server.Read(func() { closed = issue.Closed })
+		return closed
+	})
+
+	var pull int
+	var comments []string
+	server.Read(func() {
+		pull = app.Pulls[0].Number
+		for _, comment := range issue.Comments {
+			comments = append(comments, comment.Body)
+		}
+	})
+	link := "Jidoka opened a pull request: https://forgejo.test/owner/app/pulls/" + strconv.Itoa(pull)
+	if !slices.ContainsFunc(comments, func(body string) bool { return strings.HasPrefix(body, link+"\n") }) {
+		t.Fatalf("comments = %q, want %q", comments, link)
+	}
+	if last := comments[len(comments)-1]; !strings.HasPrefix(last, "Jidoka's pull request was merged. Closing this issue.") {
+		t.Fatalf("last comment = %q", last)
+	}
+	if calls := s.github.Calls(); len(calls) != 0 {
+		t.Fatalf("a Forgejo issue reached GitHub: %q", calls)
+	}
 }

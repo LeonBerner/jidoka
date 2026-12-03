@@ -547,9 +547,15 @@ func (s *Server) SetPRInterval(interval time.Duration) {
 	s.engine.PRInterval = interval
 }
 
-// SetPollInterval changes how often schedules are checked. Tests use it.
+// SetPollInterval changes how often schedules and trackers are checked,
+// before the server runs them. Tests use it.
 func (s *Server) SetPollInterval(interval time.Duration) {
 	s.schedule.Interval = interval
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, poller := range append(append(one(s.linear), one(s.githubIssues)...), s.forgejoIssues...) {
+		poller.Interval = interval
+	}
 }
 
 // Handler returns the routes of the control plane.
