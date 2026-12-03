@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -118,7 +117,7 @@ func readBody(path string, options *commandOptions) (string, error) {
 		_, err := io.Copy(&body, options.stdin)
 		return body.String(), err
 	}
-	body, err := os.ReadFile(filepath.Clean(path))
+	body, err := os.ReadFile(path)
 	return string(body), err
 }
 

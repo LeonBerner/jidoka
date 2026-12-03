@@ -193,10 +193,3 @@ func applyGateLabel(ctx context.Context, options MergeOptions, pr *forge.BranchP
 		}
 	}
 }
-
-func firstLine(stderr string, err error) string {
-	if line, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n"); line != "" {
-		return line
-	}
-	return err.Error()
-}

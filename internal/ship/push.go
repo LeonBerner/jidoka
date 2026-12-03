@@ -146,6 +146,15 @@ func gitOutput(ctx context.Context, git Git, args ...string) (string, error) {
 	return strings.TrimSpace(stdout.String()), nil
 }
 
+// firstLine is the first line git printed on stderr, or err when it printed
+// nothing.
+func firstLine(stderr string, err error) string {
+	if line, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n"); line != "" {
+		return line
+	}
+	return err.Error()
+}
+
 // pushReason picks the lines of git's answer that say why the push failed:
 // each refused ref, with the reason GitHub gave, and what the remote said.
 // git's closing "failed to push some refs" says nothing new, so it is left out.

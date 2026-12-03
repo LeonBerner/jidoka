@@ -25,7 +25,6 @@ import (
 
 const (
 	commandTimeout           = 30 * time.Second
-	cloneTimeout             = 10 * time.Minute
 	commandWaitDelay         = 2 * time.Second
 	maxConcurrentGHProcesses = 6
 	maxErrorBytes            = 512
@@ -124,13 +123,15 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
+// run runs gh with the client's timeout, which suits an API call.
 func (c *Client) run(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
-	return c.runFor(ctx, c.timeout, repository, operation, input, args...)
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	return c.runUntil(ctx, repository, operation, input, args...)
 }
 
-func (c *Client) runFor(ctx context.Context, timeout time.Duration, repository, operation string, input []byte, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+// runUntil runs gh until it exits or ctx ends.
+func (c *Client) runUntil(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
 	sem := c.sem
 	if sem == nil {
 		sem = ghProcessSem
@@ -681,12 +682,13 @@ func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Acces
 }
 
 // Clone clones a repository into directory, quietly. A clone may take far
-// longer than an API call, so it has its own timeout.
+// longer than an API call, so only ctx, such as the step's own timeout, ends
+// it.
 func (c *Client) Clone(ctx context.Context, repository, directory string) error {
 	if err := validRepository(repository); err != nil {
 		return err
 	}
-	_, err := c.runFor(ctx, cloneTimeout, repository, "clone repository", nil, "repo", "clone", repository, directory, "--", "--quiet")
+	_, err := c.runUntil(ctx, repository, "clone repository", nil, "repo", "clone", repository, directory, "--", "--quiet")
 	return err
 }
 
