@@ -1,7 +1,8 @@
-package githubauth
+package forgeauth
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func parseEnv(t *testing.T, env []string) map[string]string {
@@ -63,6 +66,15 @@ func parseGitConfig(t *testing.T, parsed map[string]string) [][2]string {
 	return pairs
 }
 
+func repo(t *testing.T, text string) forge.RepoRef {
+	t.Helper()
+	parsed, err := forge.ParseRepo(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed
+}
+
 func extractCredentialHelper(t *testing.T, pairs [][2]string) string {
 	t.Helper()
 	for _, pair := range pairs {
@@ -74,27 +86,30 @@ func extractCredentialHelper(t *testing.T, pairs [][2]string) string {
 	return ""
 }
 
-func TestGitHubEnvironmentValid(t *testing.T) {
+func TestStepEnvironmentOnGitHub(t *testing.T) {
 	const (
 		token      = "ghs_secret_token_12345"
 		repository = "LeonBerner/jidoka"
 	)
 
-	env, err := GitHubEnvironment(token, repository)
+	env, err := StepEnvironment(token, repo(t, repository))
 	if err != nil {
-		t.Fatalf("GitHubEnvironment(%q, %q) unexpected error: %v", token, repository, err)
+		t.Fatalf("StepEnvironment(%q, %q) unexpected error: %v", token, repository, err)
 	}
 
 	parsed := parseEnv(t, env)
 
+	// gh's own variables stay, so factories that call gh keep working.
 	wantStatic := map[string]string{
-		"GH_TOKEN":                 token,
-		"GITHUB_TOKEN":             token,
-		"GH_HOST":                  "github.com",
-		"JIDOKA_GITHUB_REPOSITORY": repository,
-		"GIT_TERMINAL_PROMPT":      "0",
-		"GIT_ASKPASS":              "",
-		"SSH_ASKPASS":              "",
+		"JIDOKA_FORGE_HOST":   "github.com",
+		"JIDOKA_FORGE_KIND":   "github",
+		"JIDOKA_FORGE_TOKEN":  token,
+		"GH_TOKEN":            token,
+		"GITHUB_TOKEN":        token,
+		"GH_HOST":             "github.com",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_ASKPASS":         "",
+		"SSH_ASKPASS":         "",
 	}
 	for key, want := range wantStatic {
 		got, ok := parsed[key]
@@ -142,35 +157,57 @@ func TestGitHubEnvironmentValid(t *testing.T) {
 	}
 }
 
-func TestGitHubEnvironmentValidRepositories(t *testing.T) {
-	validRepos := []string{
-		"owner/repo",
-		"a/b",
-		"My-Org_1/My.Repo-2_3",
-		"org.name/repo.name.v2",
-		".hidden/repo",
-		"owner/.repo",
-		"owner/repo..v1",
-		"owner/..repo",
-		"owner/repo.",
-		"123/456",
+// Off GitHub, a step gets the neutral variables and a helper for its own
+// host, and none of gh's.
+func TestStepEnvironmentOffGitHub(t *testing.T) {
+	const token = "forgejo_token_123"
+	env, err := environment(token, repo(t, "codeberg.org/team/app"), "forgejo")
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	for _, repo := range validRepos {
-		t.Run(repo, func(t *testing.T) {
-			env, err := GitHubEnvironment("ghs_valid_token", repo)
-			if err != nil {
-				t.Fatalf("GitHubEnvironment with repo %q returned error: %v", repo, err)
-			}
-			parsed := parseEnv(t, env)
-			if got := parsed["JIDOKA_GITHUB_REPOSITORY"]; got != repo {
-				t.Errorf("JIDOKA_GITHUB_REPOSITORY = %q, want %q", got, repo)
-			}
-		})
+	parsed := parseEnv(t, env)
+	for key, want := range map[string]string{"JIDOKA_FORGE_HOST": "codeberg.org", "JIDOKA_FORGE_KIND": "forgejo", "JIDOKA_FORGE_TOKEN": token} {
+		if parsed[key] != want {
+			t.Errorf("%s = %q, want %q", key, parsed[key], want)
+		}
+	}
+	for _, key := range []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_HOST"} {
+		if _, ok := parsed[key]; ok {
+			t.Errorf("%s is set off GitHub", key)
+		}
+	}
+	pairs := parseGitConfig(t, parsed)
+	helper := extractCredentialHelper(t, pairs)
+	for _, want := range [][2]string{
+		{"credential.https://codeberg.org.helper", helper},
+		{"http.https://codeberg.org/.extraHeader", ""},
+		{"url.https://codeberg.org/.insteadOf", "git@codeberg.org:"},
+	} {
+		if !slices.Contains(pairs, want) {
+			t.Errorf("git config lacks %q in %q", want, pairs)
+		}
+	}
+	for stdin, allowed := range map[string]bool{
+		"protocol=https\nhost=codeberg.org\npath=team/app.git\n\n": true,
+		"protocol=https\nhost=codeberg.org\npath=team/other\n\n":   false,
+		"protocol=https\nhost=github.com\npath=team/app\n\n":       false,
+	} {
+		out, err := runShellHelper(t, env, helper, "get", stdin)
+		if allowed != (err == nil) || allowed != (out == "username=x-access-token\npassword="+token+"\n") {
+			t.Errorf("helper for %q = %q, %v; allowed = %v", stdin, out, err, allowed)
+		}
 	}
 }
 
-func TestGitHubEnvironmentRejectsInvalidTokens(t *testing.T) {
+// A host Jidoka knows no forge for gets no credentials.
+func TestStepEnvironmentRefusesAHostWithNoForge(t *testing.T) {
+	env, err := StepEnvironment("token", repo(t, "codeberg.org/team/app"))
+	if !errors.Is(err, forge.ErrNoForge) || env != nil {
+		t.Fatalf("env = %v, err = %v", env, err)
+	}
+}
+
+func TestStepEnvironmentRejectsInvalidTokens(t *testing.T) {
 	cases := []struct {
 		name  string
 		token string
@@ -192,7 +229,7 @@ func TestGitHubEnvironmentRejectsInvalidTokens(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			env, err := GitHubEnvironment(tc.token, "owner/repo")
+			env, err := StepEnvironment(tc.token, forge.RepoRef{Host: "github.com", Owner: "owner", Name: "repo"})
 			if err == nil {
 				t.Fatalf("expected error for token %q, got env %v", tc.token, env)
 			}
@@ -203,66 +240,23 @@ func TestGitHubEnvironmentRejectsInvalidTokens(t *testing.T) {
 	}
 }
 
-func TestGitHubEnvironmentRejectsInvalidRepositories(t *testing.T) {
-	cases := []struct {
-		name       string
-		repository string
-		wantErr    string
-	}{
-		// Missing or malformed slashes
-		{name: "empty", repository: "", wantErr: "owner/repository"},
-		{name: "missing slash", repository: "owner", wantErr: "owner/repository"},
-		{name: "only slash", repository: "/", wantErr: "owner/repository"},
-		{name: "missing owner", repository: "/repo", wantErr: "owner/repository"},
-		{name: "missing repo", repository: "owner/", wantErr: "owner/repository"},
-		{name: "extra slash", repository: "owner/repo/extra", wantErr: "owner/repository"},
-		{name: "double slash", repository: "owner//repo", wantErr: "owner/repository"},
-		{name: "leading slash with two segments", repository: "/owner/repo", wantErr: "owner/repository"},
-		{name: "trailing slash with two segments", repository: "owner/repo/", wantErr: "owner/repository"},
-
-		// Disallowed characters
-		{name: "space in repo", repository: "owner/repo name", wantErr: "owner/repository"},
-		{name: "leading space", repository: " owner/repo", wantErr: "owner/repository"},
-		{name: "trailing space", repository: "owner/repo ", wantErr: "owner/repository"},
-		{name: "newline in repo", repository: "owner/repo\n", wantErr: "owner/repository"},
-		{name: "tab in repo", repository: "owner/\trepo", wantErr: "owner/repository"},
-		{name: "full https url", repository: "https://github.com/owner/repo", wantErr: "owner/repository"},
-		{name: "ssh url", repository: "git@github.com:owner/repo", wantErr: "owner/repository"},
-		{name: "semicolon injection", repository: "owner/repo;id", wantErr: "owner/repository"},
-		{name: "dollar expansion", repository: "owner/$repo", wantErr: "owner/repository"},
-		{name: "backtick injection", repository: "owner/`id`", wantErr: "owner/repository"},
-		{name: "at sign", repository: "owner/repo@main", wantErr: "owner/repository"},
-		{name: "colon", repository: "owner:repo/name", wantErr: "owner/repository"},
-		{name: "question mark", repository: "owner/repo?foo=bar", wantErr: "owner/repository"},
-		{name: "hash fragment", repository: "owner/repo#ref", wantErr: "owner/repository"},
-		{name: "backslash", repository: `owner\repo/name`, wantErr: "owner/repository"},
-		{name: "nul byte", repository: "owner/repo\x00", wantErr: "owner/repository"},
-		{name: "non-ascii", repository: "ownér/repo", wantErr: "owner/repository"},
-
-		// Path traversal segments
-		{name: "dot owner", repository: "./repo", wantErr: "invalid GitHub repository"},
-		{name: "dotdot owner", repository: "../repo", wantErr: "invalid GitHub repository"},
-		{name: "dot repo", repository: "owner/.", wantErr: "invalid GitHub repository"},
-		{name: "dotdot repo", repository: "owner/..", wantErr: "invalid GitHub repository"},
-		{name: "both dot", repository: "./.", wantErr: "invalid GitHub repository"},
-		{name: "both dotdot", repository: "../..", wantErr: "invalid GitHub repository"},
-		{name: "dot and dotdot", repository: "./..", wantErr: "invalid GitHub repository"},
-		{name: "dotdot and dot", repository: "../.", wantErr: "invalid GitHub repository"},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			env, err := GitHubEnvironment("ghs_valid_token", tc.repository)
-			if err == nil {
-				t.Fatalf("expected error for repository %q, got env %v", tc.repository, env)
-			}
-			if env != nil {
-				t.Errorf("expected nil env on error, got %v", env)
-			}
-			if !strings.Contains(err.Error(), tc.wantErr) {
-				t.Errorf("error = %q, want substring %q", err.Error(), tc.wantErr)
-			}
-		})
+// Only a repository ParseRepo gives back unchanged reaches the helper, so
+// nothing can break out of its quotes.
+func TestStepEnvironmentRejectsInvalidRepositories(t *testing.T) {
+	for _, bad := range []forge.RepoRef{
+		{},
+		{Host: "github.com", Owner: "owner"},
+		{Host: "github.com", Owner: "owner", Name: "repo'; id; '"},
+		{Host: "github.com", Owner: "..", Name: "repo"},
+		{Host: "github.com", Owner: "owner/x", Name: "repo"},
+		{Host: "evil.example' x", Owner: "owner", Name: "repo"},
+		{Host: "GitHub.com", Owner: "owner", Name: "repo"},
+		{Host: "github.com", Owner: "owner", Name: "repo\n"},
+	} {
+		env, err := environment("ghs_valid_token", bad, forge.KindGitHub)
+		if err == nil || env != nil {
+			t.Errorf("environment(%+v) = %v, %v", bad, env, err)
+		}
 	}
 }
 
@@ -288,9 +282,9 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 		repository = "LeonBerner/jidoka"
 	)
 
-	env, err := GitHubEnvironment(token, repository)
+	env, err := StepEnvironment(token, repo(t, repository))
 	if err != nil {
-		t.Fatalf("GitHubEnvironment error: %v", err)
+		t.Fatalf("StepEnvironment error: %v", err)
 	}
 	parsed := parseEnv(t, env)
 	pairs := parseGitConfig(t, parsed)
@@ -432,14 +426,14 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		repository   = "LeonBerner/jidoka"
 	)
 
-	env, err := GitHubEnvironment(token, repository)
+	env, err := StepEnvironment(token, repo(t, repository))
 	if err != nil {
-		t.Fatalf("GitHubEnvironment error: %v", err)
+		t.Fatalf("StepEnvironment error: %v", err)
 	}
 
 	// Poison global Git config with fallback credential helpers for both default
 	// and github.com scopes, plus an Authorization extraHeader, to verify that
-	// GitHubEnvironment resets all of them.
+	// StepEnvironment resets all of them.
 	homeDir := t.TempDir()
 	globalConfig := filepath.Join(homeDir, "gitconfig")
 	poisonedConfig := `[credential]

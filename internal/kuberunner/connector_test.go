@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -178,6 +179,24 @@ func TestInstallAllowsModelsGitHubAndConfiguredHosts(t *testing.T) {
 	}
 	if defaults := strings.Join(defaultAllowedHosts, ","); strings.Contains(defaults, "registry.example.test") {
 		t.Fatal("configured hosts changed the defaults")
+	}
+}
+
+// The forge hosts come from the forges runs work on, not a fixed list.
+func TestInstallAllowsTheHostsOfEachForge(t *testing.T) {
+	saved := forgeHosts
+	t.Cleanup(func() { forgeHosts = saved })
+	forgeHosts = []string{"codeberg.org"}
+	allowed := allowedHosts(nil)
+	if !slices.Contains(allowed, "codeberg.org") || slices.Contains(allowed, "github.com") {
+		t.Fatalf("allowed = %q", allowed)
+	}
+	forgeHosts = saved
+	allowed = allowedHosts([]string{"registry.example.test"})
+	for _, host := range []string{"github.com", "api.github.com", "codeload.github.com", "uploads.github.com", "registry.example.test"} {
+		if !slices.Contains(allowed, host) {
+			t.Fatalf("%s is blocked: %q", host, allowed)
+		}
 	}
 }
 

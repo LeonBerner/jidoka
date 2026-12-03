@@ -123,9 +123,15 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
+// run runs gh with the client's timeout, which suits an API call.
 func (c *Client) run(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+	return c.runUntil(ctx, repository, operation, input, args...)
+}
+
+// runUntil runs gh until it exits or ctx ends.
+func (c *Client) runUntil(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
 	sem := c.sem
 	if sem == nil {
 		sem = ghProcessSem
@@ -673,4 +679,106 @@ func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Acces
 	}
 	access.Protected = branch.Protected
 	return access, nil
+}
+
+// Clone clones a repository into directory, quietly. A clone may take far
+// longer than an API call, so only ctx, such as the step's own timeout, ends
+// it.
+func (c *Client) Clone(ctx context.Context, repository, directory string) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	_, err := c.runUntil(ctx, repository, "clone repository", nil, "repo", "clone", repository, directory, "--", "--quiet")
+	return err
+}
+
+// BranchPR is the pull request on a branch with what the merge step reads:
+// its comments, whether each is minimized, and its labels.
+type BranchPR struct {
+	Number     int    `json:"number"`
+	URL        string `json:"url"`
+	State      string `json:"state"`
+	HeadRefOid string `json:"headRefOid"`
+	Comments   []struct {
+		Body        string `json:"body"`
+		IsMinimized bool   `json:"isMinimized"`
+	} `json:"comments"`
+	Labels []struct {
+		Name string `json:"name"`
+	} `json:"labels"`
+}
+
+// BranchPR reads the pull request gh picks for a branch. It is nil when the
+// branch has none.
+func (c *Client) BranchPR(ctx context.Context, repository, branch string) (*BranchPR, error) {
+	if err := validRepository(repository); err != nil {
+		return nil, err
+	}
+	output, err := c.run(ctx, repository, "read branch pull request", nil, "pr", "view", branch, "--repo", repository, "--json", "number,url,state,headRefOid,comments,labels")
+	var failure *Error
+	if errors.As(err, &failure) && strings.Contains(failure.Detail, "no pull requests found") {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var pr BranchPR
+	if err := decode("read branch pull request", output, &pr); err != nil {
+		return nil, err
+	}
+	return &pr, nil
+}
+
+// CreatePR opens a ready-for-review pull request and returns its URL. An
+// empty base targets the repository's default branch. The body goes on
+// stdin, so it never appears in a process list.
+func (c *Client) CreatePR(ctx context.Context, repository, head, base, title, body string) (string, error) {
+	if err := validRepository(repository); err != nil {
+		return "", err
+	}
+	args := []string{"pr", "create", "--repo", repository, "--head", head, "--title", title, "--body-file", "-"}
+	if base != "" {
+		args = append(args, "--base", base)
+	}
+	output, err := c.run(ctx, repository, "open pull request", []byte(body), args...)
+	if err != nil {
+		return "", err
+	}
+	return lastLine(output), nil
+}
+
+// EditPR replaces a pull request's title and body, and its base when base is
+// set.
+func (c *Client) EditPR(ctx context.Context, repository string, number int, base, title, body string) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	args := []string{"pr", "edit", strconv.Itoa(number), "--repo", repository, "--title", title, "--body-file", "-"}
+	if base != "" {
+		args = append(args, "--base", base)
+	}
+	_, err := c.run(ctx, repository, "edit pull request", []byte(body), args...)
+	return err
+}
+
+// CreateLabel creates a repository label. GitHub answers 422 with the code
+// already_exists in the body gh prints when it exists, which is done.
+func (c *Client) CreateLabel(ctx context.Context, repository, name, color, description string) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	input, err := json.Marshal(map[string]string{"name": name, "color": color, "description": description})
+	if err != nil {
+		return err
+	}
+	output, err := c.run(ctx, repository, "create label", input, "api", "--method", "POST", "repos/"+repository+"/labels", "--input", "-")
+	if HTTPStatus(err) == http.StatusUnprocessableEntity && bytes.Contains(append(output, err.Error()...), []byte("already_exists")) {
+		return nil
+	}
+	return err
+}
+
+func lastLine(output []byte) string {
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }

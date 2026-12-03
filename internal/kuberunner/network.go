@@ -29,7 +29,8 @@ func ProbeNetwork(ctx context.Context) error {
 	if err != nil || proxy.Host == "" {
 		return fmt.Errorf("sandbox proxy configuration is missing")
 	}
-	const allowed = "github.com"
+	// The first forge's host must be reachable, or no run can clone.
+	allowed := forgeHosts[0]
 	for _, host := range []string{"example.com", allowed} {
 		connection, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", proxy.Host)
 		if err != nil {
@@ -44,7 +45,7 @@ func ProbeNetwork(ctx context.Context) error {
 		response, err := http.ReadResponse(bufio.NewReader(connection), &http.Request{Method: "CONNECT"})
 		connection.Close()
 		if err != nil || (host == "example.com" && response.StatusCode != 403) || (host == allowed && response.StatusCode != 200) {
-			return fmt.Errorf("sandbox proxy allowlist is not enforced or GitHub is unavailable")
+			return fmt.Errorf("sandbox proxy allowlist is not enforced or %s is unavailable", allowed)
 		}
 	}
 	return nil

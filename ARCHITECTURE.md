@@ -14,7 +14,9 @@ Jidoka has one Go control plane with an embedded React UI, and any number of run
   merge, review, comment, label, issue, step token and web link through the `forge.Forge`
   interface (`internal/forge`). A repository is named by a `RepoRef` (host, owner, name),
   stored as `owner/name` on github.com and `host/owner/name` elsewhere, and `forge.Forges`
-  finds the forge for its host. GitHub is the only adapter today.
+  finds the forge for its host. Inside a run, steps reach the job's forge through `jidoka`
+  commands (`checkout`, `push`, `pr open`, `merge`), which use `forge.Step`, the per-pull-request
+  part of a forge, with the step's own token. GitHub is the only adapter today.
 
 ## Control plane and UI
 
@@ -233,7 +235,7 @@ with `agent: <name>` runs `jidoka agent <name>`, which builds the command for `c
 ## Packages
 
 ```text
-internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship)
+internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
 internal/tickets       jobs (tickets), runs, automations, users, sessions, invites, tokens, leases, in SQLite or PostgreSQL
 internal/engine        job state machine, run queue, leases, PR Steward, webhooks and posted messages
@@ -242,7 +244,7 @@ internal/sources       schedules, Linear poller and the single intake path
 internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states
 internal/forge/github  the GitHub forge, through the gh CLI with no shell (its internal/ghclient)
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
-internal/githubauth    process-scoped GitHub credential environment for runners
+internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
 internal/factory       loads pipelines (and legacy presets), agents, prompts, scripts, automations and manifests
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
 internal/agentrunner   runner daemon and local, Docker and Kubernetes executors

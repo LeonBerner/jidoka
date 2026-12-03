@@ -15,7 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/githubauth"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 )
@@ -170,11 +171,15 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		environment = append(environment, "JIDOKA_INPUT_"+strings.ToUpper(name)+"="+value)
 	}
 	if request.Repository != "" {
-		github, err := githubauth.GitHubEnvironment(options.GitHubToken, request.Repository)
+		repo, err := forge.ParseRepo(request.Repository)
 		if err != nil {
 			return nil, err
 		}
-		environment = append(environment, github...)
+		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo)
+		if err != nil {
+			return nil, err
+		}
+		environment = append(environment, credentials...)
 	}
 	return environment, nil
 }
@@ -482,7 +487,7 @@ func readControlFile(directory, name string) (string, error) {
 
 // runStep starts one step with sh -c and waits for it. The step gets the
 // prompt on stdin too, so a command such as claude -p can read it there.
-// freshToken swaps a new GitHub token into the step environment, when the
+// freshToken swaps a new forge token into the step environment, when the
 // run's token came from the control plane and it can make another. If it
 // cannot, the step keeps the token it had, which may still be valid.
 func freshToken(ctx context.Context, request RunRequest, environment []string) []string {
@@ -495,11 +500,9 @@ func freshToken(ctx context.Context, request RunRequest, environment []string) [
 	}
 	fresh := make([]string, len(environment))
 	for index, entry := range environment {
-		switch {
-		case strings.HasPrefix(entry, "GH_TOKEN="):
-			entry = "GH_TOKEN=" + token
-		case strings.HasPrefix(entry, "GITHUB_TOKEN="):
-			entry = "GITHUB_TOKEN=" + token
+		name, _, _ := strings.Cut(entry, "=")
+		if slices.Contains(forgeauth.TokenVariables, name) {
+			entry = name + "=" + token
 		}
 		fresh[index] = entry
 	}

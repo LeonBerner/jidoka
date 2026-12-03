@@ -6,7 +6,7 @@ delay="${JIDOKA_CLONE_RETRY_DELAY:-2}"
 attempt=1
 while true; do
   status=0
-  gh repo clone "$JIDOKA_REPO" . -- --quiet || status=$?
+  jidoka checkout || status=$?
   if [ "$status" -eq 0 ]; then
     break
   fi

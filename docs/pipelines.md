@@ -105,6 +105,23 @@ Use this recipe for sensitive repositories, new team rollouts, or when you want 
 per job instead of turning off `github.auto_merge` globally. If you do not want merge-gate
 evaluation or comments at all, define a pipeline whose steps end at `publish`.
 
+## Reaching the forge from your own steps
+
+Recipes reach the job's forge only through `jidoka`, so they work on any forge Jidoka
+supports. Use the same commands in your own scripts and agent prompts:
+
+| Command | What it does |
+| --- | --- |
+| `jidoka checkout` | Clone `$JIDOKA_REPO` into the workspace |
+| `jidoka push` | Push the job's branch |
+| `jidoka pr open --title T --body-file F` | Open the branch's pull request against `$JIDOKA_BASE_BRANCH`, or update the open one, and print its URL |
+| `jidoka merge` | Comment and label the merge gate's judgment, and hand the pull request to the control plane |
+
+Every step gets `JIDOKA_REPO`, `JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND` and
+`JIDOKA_FORGE_TOKEN`, and `git` gets the token for the job's repository only. On GitHub,
+`GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are set too, so steps that call `gh` keep working.
+See [What a step gets](factory.md#what-a-step-gets).
+
 ## Installing and reloading recipes
 
 ```sh

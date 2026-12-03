@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 // GateFile is the file the merge-gate step writes in the control directory.
@@ -154,11 +156,6 @@ func FormatGateComment(gate Gate, head string, willAutoMerge bool, hold string) 
 	return b.String()
 }
 
-type prComment struct {
-	Body        string `json:"body"`
-	IsMinimized bool   `json:"isMinimized"`
-}
-
 func gateCommentHeading(body string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
 	return strings.TrimSpace(line)
@@ -169,16 +166,16 @@ func isGateApprovalHeading(heading string) bool {
 }
 
 // shouldCommentGate reports whether Merge should post nextComment on a pull
-// request that already has comments. Once the latest non-minimized merge-gate
+// request that already has comments. Once the latest visible merge-gate
 // comment approved the PR with the same approval outcome, further approved runs
 // (such as PR Steward conflict-resolution retries) stop commenting. Changes in
 // outcome (for example, an approval downgraded to human review or a held PR
 // upgraded to approved) still post, while duplicate comments for the same
 // commit and outcome are skipped.
-func shouldCommentGate(comments []prComment, nextComment, head string) bool {
+func shouldCommentGate(comments []forge.PRComment, nextComment, head string) bool {
 	var latestBody, latestHeading string
 	for i := len(comments) - 1; i >= 0; i-- {
-		if comments[i].IsMinimized {
+		if comments[i].Hidden {
 			continue
 		}
 		heading := gateCommentHeading(comments[i].Body)
@@ -204,7 +201,7 @@ func shouldCommentGate(comments []prComment, nextComment, head string) bool {
 	return latestBody != strings.ReplaceAll(strings.TrimSpace(nextComment), "\r\n", "\n")
 }
 
-// GateLabel returns the GitHub label name, hex color (without #), and short
+// GateLabel returns the label name, hex color (without #), and short
 // description for a merge-gate outcome so teams can count gate results weekly.
 func GateLabel(gate Gate, willAutoMerge bool, autoMergeEnabled bool) (name, color, description string) {
 	switch {

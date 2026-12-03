@@ -1,7 +1,6 @@
 package ship
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -9,38 +8,23 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
-// stepGH answers the merge step's gh calls.
-type stepGH struct {
-	state    string // "" means there is no pull request
-	head     string // defaults to "sha1"
-	comments []prComment
-	calls    []string
-}
+var testRepo = forge.RepoRef{Host: forge.GitHubHost, Owner: "o", Name: "r"}
 
-func (f *stepGH) run(_ context.Context, args ...string) ([]byte, string, error) {
-	f.calls = append(f.calls, strings.Join(args, " "))
-	if f.state == "" {
-		return nil, "no pull requests found for branch \"jidoka/t_1\"", errors.New("exit status 1")
+// stepForge is the forge with the job branch's pull request, numbered 7, in
+// state. An empty state means the branch has none, and head defaults to sha1.
+func stepForge(state forge.PRState, head string, comments ...forge.PRComment) *forgetest.Step {
+	if state == "" {
+		return &forgetest.Step{}
 	}
-	if len(args) >= 4 && args[0] == "pr" && args[1] == "comment" && args[3] == "--body" && len(args) >= 5 {
-		f.comments = append(f.comments, prComment{Body: args[4]})
-		return nil, "", nil
-	}
-	head := f.head
 	if head == "" {
 		head = "sha1"
 	}
-	body, err := json.Marshal(pullRequest{
-		Number:     7,
-		URL:        "https://github.com/o/r/pull/7",
-		State:      f.state,
-		HeadRefOid: head,
-		Comments:   f.comments,
-	})
-	return body, "", err
+	return &forgetest.Step{PR: &forge.BranchPR{Number: 7, URL: "https://github.com/o/r/pull/7", State: state, HeadSHA: head, Comments: comments}}
 }
 
 func control(t *testing.T, review string) string {
@@ -80,8 +64,8 @@ const accepted = `{"verdict":"accepted","summary":"Fine.","findings":[]}`
 
 func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	directory := control(t, accepted)
-	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh.run}); err != nil {
+	gh := stepForge(forge.PROpen, "")
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request == nil || *request != (protocol.Ship{Verdict: Accepted, Head: "sha1"}) {
@@ -91,8 +75,8 @@ func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 		t.Fatalf("result.md = %q", result)
 	}
 	// The step looks at the pull request once: it never waits on checks.
-	if len(gh.calls) != 1 || !strings.HasPrefix(gh.calls[0], "pr view jidoka/t_1") {
-		t.Fatalf("calls = %q", gh.calls)
+	if len(gh.Calls) != 1 || gh.Calls[0] != "find jidoka/t_1" {
+		t.Fatalf("calls = %q", gh.Calls)
 	}
 }
 
@@ -111,8 +95,8 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := control(t, test.review)
-			gh := &stepGH{state: "OPEN"}
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: test.autoMerge, GH: gh.run}); err != nil {
+			gh := stepForge(forge.PROpen, "")
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: test.autoMerge, Forge: gh, Repo: testRepo}); err != nil {
 				t.Fatal(err)
 			}
 			// The control plane still watches its checks, so a failed one fails the job.
@@ -129,8 +113,8 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 
 func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 	directory := control(t, "")
-	gh := &stepGH{state: "OPEN"}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, WithoutReview: true, GH: gh.run}); err != nil {
+	gh := stepForge(forge.PROpen, "")
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, WithoutReview: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
@@ -141,8 +125,8 @@ func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 
 func TestMergeDoesNothingWithoutAPullRequest(t *testing.T) {
 	directory := control(t, accepted)
-	gh := &stepGH{}
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh.run}); err != nil {
+	gh := stepForge("", "")
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request != nil {
@@ -154,11 +138,11 @@ func TestMergeDoesNothingWithoutAPullRequest(t *testing.T) {
 }
 
 func TestMergeRecordsAPullRequestAPersonAlreadySettled(t *testing.T) {
-	for state, want := range map[string]string{"MERGED": "Merged: ", "CLOSED": "Closed without merging: "} {
-		t.Run(state, func(t *testing.T) {
+	for state, want := range map[forge.PRState]string{forge.PRMerged: "Merged: ", forge.PRClosed: "Closed without merging: "} {
+		t.Run(string(state), func(t *testing.T) {
 			directory := control(t, accepted)
-			gh := &stepGH{state: state}
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh.run}); err != nil {
+			gh := stepForge(state, "")
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 				t.Fatal(err)
 			}
 			if request := handedOver(t, directory); request != nil {
@@ -173,10 +157,8 @@ func TestMergeRecordsAPullRequestAPersonAlreadySettled(t *testing.T) {
 
 func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 	directory := control(t, accepted)
-	gh := func(context.Context, ...string) ([]byte, string, error) {
-		return nil, "HTTP 502: Bad Gateway", errors.New("exit status 1")
-	}
-	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, GH: gh})
+	gh := &forgetest.Step{Err: errors.New("HTTP 502: Bad Gateway")}
+	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, Forge: gh, Repo: testRepo})
 	if err == nil || !strings.Contains(err.Error(), "Bad Gateway") {
 		t.Fatalf("err = %v", err)
 	}
