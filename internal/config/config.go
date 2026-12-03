@@ -428,7 +428,10 @@ type Config struct {
 	GitHubIssues GitHubIssues `yaml:"github_issues"`
 	Linear       Linear       `yaml:"linear"`
 	Notify       Notify       `yaml:"notify"`
-	path         string
+	// Forges are the code hosts besides github.com, which the github
+	// section configures.
+	Forges []Forge `yaml:"forges"`
+	path   string
 }
 
 func (c Config) Path() string { return c.path }
@@ -459,6 +462,10 @@ func LoadConfig(path string) (Config, error) {
 		return Config{}, err
 	}
 	if err := applyGitHubDefaults(jidokaConfig.GitHub, jidokaConfig.Server.configDir); err != nil {
+		return Config{}, err
+	}
+	jidokaConfig.Forges, err = applyForgeDefaults(jidokaConfig.Forges, os.Getenv)
+	if err != nil {
 		return Config{}, err
 	}
 	jidokaConfig.GitHubIssues, err = applyGitHubIssuesDefaults(jidokaConfig.GitHubIssues, jidokaConfig.GitHub, os.Getenv)

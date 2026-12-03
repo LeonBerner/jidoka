@@ -38,7 +38,7 @@ type Watch struct {
 	// must come back on the new head before the pull request may merge, or a
 	// look that sees none would merge without CI.
 	Seen []string `json:"seen,omitempty"`
-	// OldHead is the head commit before the last branch update. Until GitHub
+	// OldHead is the head commit before the last branch update. Until the forge
 	// reports a new head, gh still shows the old head's passed checks.
 	OldHead string `json:"old_head,omitempty"`
 	// Updates counts the branch updates so far.
@@ -90,7 +90,7 @@ type Steward struct {
 	Reason string
 	// Check is the failed check's name when Reason is StewardCheckFailed.
 	Check string
-	// Link is the failed check's URL, if GitHub provided one.
+	// Link is the failed check's URL, if the forge provided one.
 	Link string
 	// Detail describes the failing check or merge conflict.
 	Detail string
@@ -122,7 +122,7 @@ type Look struct {
 // looks again later. A failed check is CheckFailed whether or not the pull
 // request may merge, so a pull request left for a person never hides one. A
 // passing pull request merges when the watch has no hold, naming the head
-// commit whose checks passed, so GitHub refuses any other. Only the head the
+// commit whose checks passed, so the forge refuses any other. Only the head the
 // review saw, or the one Jidoka's own branch update made from it, may
 // merge: a commit pushed after that leaves the pull request for a person. A
 // branch behind its base is updated, and its new head's checks must pass in
@@ -209,7 +209,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		watch.Head = pr.HeadSHA
 	}
 	if pr.MergeState == forge.MergeUnknown {
-		return waitForMergeState(pr, watch, now), nil
+		return waitForMergeState(pull, pr, watch, now), nil
 	}
 	if pr.MergeState != forge.MergeBehind {
 		mergeSHA, err := pull.Merge(ctx, watch.Head)
@@ -219,10 +219,10 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		if isTransient(ctx, err) {
 			return waiting(watch), err
 		}
-		refused := "GitHub refused the merge: " + err.Error()
+		refused := pull.Name() + " refused the merge: " + err.Error()
 		// Another pull request can land between the look and the merge,
 		// which leaves this branch behind. Look again, and update the branch
-		// if that is why GitHub refused.
+		// if that is why the forge refused.
 		if pr, err = pull.Read(ctx); err != nil {
 			return waiting(watch), err
 		}
@@ -236,7 +236,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 			return mergeConflict(pr, baseConflictMessage(watch.BaseBranch)), nil
 		}
 		if pr.MergeState == forge.MergeUnknown {
-			return waitForMergeState(pr, watch, now), nil
+			return waitForMergeState(pull, pr, watch, now), nil
 		}
 		if pr.MergeState != forge.MergeBehind {
 			return leaveOpen(pr, refused), nil
@@ -249,7 +249,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		if isTransient(ctx, err) {
 			return waiting(watch), err
 		}
-		updateDetail := "GitHub could not update the branch: " + err.Error()
+		updateDetail := pull.Name() + " could not update the branch: " + err.Error()
 		if forge.IsConflict(err) {
 			latest, readErr := pull.Read(ctx)
 			if readErr != nil {
@@ -292,12 +292,12 @@ func baseBehindMessage(baseBranch string) string {
 
 func waiting(watch Watch) Look { return Look{Outcome: Waiting, Watch: watch} }
 
-func waitForMergeState(pr forge.PullRequest, watch Watch, now time.Time) Look {
+func waitForMergeState(pull forge.Pull, pr forge.PullRequest, watch Watch, now time.Time) Look {
 	if watch.UnknownSince.IsZero() {
 		watch.UnknownSince = now
 	}
 	if now.Sub(watch.UnknownSince) >= StartGrace {
-		return leaveOpen(pr, "GitHub did not finish computing whether the pull request can be merged")
+		return leaveOpen(pr, pull.Name()+" did not finish computing whether the pull request can be merged")
 	}
 	return waiting(watch)
 }

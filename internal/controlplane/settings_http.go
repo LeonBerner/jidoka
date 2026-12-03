@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -65,7 +66,8 @@ type RepositoryAccess struct {
 	// Warnings say what could go wrong, such as a pull request merging
 	// with no checks.
 	Warnings []string `json:"warnings"`
-	// Problem says why GitHub could not be asked, if it couldn't.
+	// Problem says why the repository's forge could not be asked, if it
+	// couldn't.
 	Problem string `json:"problem,omitempty"`
 }
 
@@ -144,7 +146,11 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 	view := RepositoryAccess{Repo: repository, Warnings: []string{}}
 	access, err := s.repoAccess(ctx, repository, refresh)
 	if err != nil {
-		view.Problem = "Jidoka could not read this repository from GitHub: " + err.Error()
+		name := "its forge"
+		if ref, parseErr := forge.ParseRepo(repository); parseErr == nil {
+			name = ref.ForgeName()
+		}
+		view.Problem = "Jidoka could not read this repository from " + name + ": " + err.Error()
 		return view
 	}
 	view.DefaultBranch, view.Protected, view.Admin = access.DefaultBranch, access.Protected, access.Admin

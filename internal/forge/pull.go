@@ -5,6 +5,8 @@ import "context"
 // Pull is the per-pull-request part of a Forge: what watching one pull
 // request until it merges needs.
 type Pull interface {
+	// Name is what people call the forge: GitHub, or the host.
+	Name() string
 	Read(ctx context.Context) (PullRequest, error)
 	Checks(ctx context.Context) ([]Check, error)
 	Merge(ctx context.Context, head string) (string, error)
@@ -21,6 +23,8 @@ type boundPull struct {
 	repo   RepoRef
 	number int
 }
+
+func (p boundPull) Name() string { return p.repo.ForgeName() }
 
 func (p boundPull) Read(ctx context.Context) (PullRequest, error) {
 	return p.forge.PullRequest(ctx, p.repo, p.number)

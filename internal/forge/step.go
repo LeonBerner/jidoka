@@ -3,22 +3,35 @@ package forge
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
-// KindGitHub is the kind of forge that serves github.com.
-const KindGitHub = "github"
+// The kinds of forge Jidoka can work on.
+const (
+	// KindGitHub is the kind of forge that serves github.com.
+	KindGitHub = "github"
+	// KindForgejo is a Forgejo server, reached through its REST API.
+	KindForgejo = "forgejo"
+)
 
-// Kind is the kind of forge that serves the repository's host, or "" when
-// Jidoka knows none.
-func (r RepoRef) Kind() string { return HostKind(r.Host) }
-
-// HostKind is the kind of forge that serves host, or "" when Jidoka knows
-// none.
+// HostKind is the kind of forge a host has with no configuration: GitHub for
+// github.com, and "" for any other, whose kind only config.yaml says.
 func HostKind(host string) string {
 	if host == GitHubHost {
 		return KindGitHub
 	}
 	return ""
+}
+
+// Endpoint is how a run's steps reach a forge.
+type Endpoint struct {
+	// Kind is the kind of forge, such as KindGitHub.
+	Kind string
+	// APIURL is the forge's API root, for a kind that has no fixed one.
+	APIURL string
+	// TokenLifetime is how long a step token lasts, or 0 when it does not
+	// expire.
+	TokenLifetime time.Duration
 }
 
 // StepHosts are the hosts a run's steps reach for the forge on host: the

@@ -64,6 +64,8 @@ func (f *fakeGitHub) Merge(_ context.Context, head string) (string, error) {
 	return f.mergeSHA, nil
 }
 
+func (f *fakeGitHub) Name() string { return "GitHub" }
+
 func (f *fakeGitHub) UpdateBranch(context.Context) error {
 	f.updates++
 	return f.updateErr

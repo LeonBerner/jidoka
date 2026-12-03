@@ -16,6 +16,9 @@ const (
 	HostEnv  = "JIDOKA_FORGE_HOST"
 	KindEnv  = "JIDOKA_FORGE_KIND"
 	TokenEnv = "JIDOKA_FORGE_TOKEN"
+	// APIURLEnv is the forge's API root, for a kind of forge that has no
+	// fixed one, such as Forgejo.
+	APIURLEnv = "JIDOKA_FORGE_API_URL"
 )
 
 // TokenVariables are every variable that holds the step's forge token, so a
@@ -23,15 +26,12 @@ const (
 var TokenVariables = []string{TokenEnv, "GH_TOKEN", "GITHUB_TOKEN"}
 
 // StepEnvironment is the forge part of a step's environment: the forge's host,
-// kind and token, and a git credential helper that gives the token for the
-// repository's own host and path and nothing else. No credential is written
-// to Git configuration, command arguments, or remote URLs. On GitHub, gh's own
-// variables are set too, so factories that call gh keep working.
-func StepEnvironment(token string, repo forge.RepoRef) ([]string, error) {
-	return environment(token, repo, repo.Kind())
-}
-
-func environment(token string, repo forge.RepoRef, kind string) ([]string, error) {
+// kind, API root and token, and a git credential helper that gives the token
+// for the repository's own host and path and nothing else. No credential is
+// written to Git configuration, command arguments, or remote URLs. On GitHub,
+// gh's own variables are set too, so factories that call gh keep working.
+func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint) ([]string, error) {
+	kind := endpoint.Kind
 	if token == "" || strings.ContainsAny(token, "\r\n\x00") {
 		return nil, fmt.Errorf("forge credentials for %s need a token on one line", repo)
 	}
@@ -54,6 +54,9 @@ func environment(token string, repo forge.RepoRef, kind string) ([]string, error
 		{"url.https://" + repo.Host + "/.insteadOf", "ssh://git@" + repo.Host + "/"},
 	}
 	env := []string{HostEnv + "=" + repo.Host, KindEnv + "=" + kind, TokenEnv + "=" + token}
+	if endpoint.APIURL != "" {
+		env = append(env, APIURLEnv+"="+endpoint.APIURL)
+	}
 	if kind == forge.KindGitHub {
 		env = append(env, "GH_TOKEN="+token, "GITHUB_TOKEN="+token, "GH_HOST="+repo.Host)
 	}

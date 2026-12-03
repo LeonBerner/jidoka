@@ -1,0 +1,282 @@
+// Package forgejo is the Forgejo forge. It drives a Forgejo server through
+// its REST API with the bot account's access token, and is the only package
+// that knows Forgejo's states and error answers.
+package forgejo
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+)
+
+// Options configure one Forgejo server.
+type Options struct {
+	// Host is the server's host name, which repositories are named by.
+	Host string
+	// APIURL is the API root, such as https://git.example.com/api/v1.
+	APIURL string
+	// Token is the bot account's access token.
+	Token string
+	// Handle is the bot account's login, which the token must belong to.
+	Handle string
+}
+
+// Forge is one Forgejo server. Runs' steps get the bot's own token, which
+// does not expire, and commit as the bot.
+type Forge struct {
+	options Options
+	client  *client
+}
+
+var _ forge.Forge = (*Forge)(nil)
+
+// New returns the Forgejo server options describes.
+func New(options Options) *Forge {
+	return &Forge{options: options, client: newClient(options.APIURL, options.Token)}
+}
+
+func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
+	found, err := f.client.branchPull(ctx, repo, branch)
+	if err != nil || found == nil {
+		return nil, err
+	}
+	pr := &forge.PR{Number: found.Number, Merged: found.Merged, Closed: found.state() == forge.PRClosed, OpenedAt: found.CreatedAt}
+	if pr.Merged {
+		pr.MergeSHA = found.MergeCommitSHA
+		if found.MergedAt != nil {
+			pr.ChangedAt = *found.MergedAt
+		}
+	} else if pr.Closed && found.ClosedAt != nil {
+		pr.ChangedAt = *found.ClosedAt
+	}
+	return pr, nil
+}
+
+func (f *Forge) PullRequest(ctx context.Context, repo forge.RepoRef, number int) (forge.PullRequest, error) {
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil {
+		return forge.PullRequest{}, err
+	}
+	return forge.PullRequest{
+		Number:     found.Number,
+		URL:        found.URL,
+		State:      found.state(),
+		MergeState: mergeState(found),
+		HeadSHA:    found.Head.SHA,
+	}, nil
+}
+
+// mergeState reads Forgejo's mergeable and whether the branch has every
+// commit of its base. Forgejo's mergeable is false while it is still
+// checking, for a draft, and for a conflict alike. Only a branch behind its
+// base can conflict with it, so such a branch reads as behind, and updating
+// it says whether it conflicts.
+func mergeState(found pull) forge.MergeState {
+	behind := found.MergeBase != "" && found.Base.SHA != "" && found.MergeBase != found.Base.SHA
+	switch {
+	case behind:
+		return forge.MergeBehind
+	case found.Mergeable:
+		return forge.MergeReady
+	default:
+		return forge.MergeUnknown
+	}
+}
+
+// Checks reads the commit statuses on the head commit, which is where
+// Forgejo Actions and other CI report.
+func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	var combined combinedStatus
+	path := repoPath(repo) + "/commits/" + url.PathEscape(found.Head.SHA) + "/status"
+	if err := f.client.do(ctx, http.MethodGet, path, url.Values{"limit": {"100"}}, nil, &combined); err != nil {
+		return nil, err
+	}
+	checks := make([]forge.Check, len(combined.Statuses))
+	for i, status := range combined.Statuses {
+		checks[i] = forge.Check{Name: status.Context, State: checkState(status.Status), Link: status.TargetURL}
+	}
+	return checks, nil
+}
+
+// checkState reads a commit status. A warning neither holds a merge nor
+// fails the job, like GitHub's neutral, and a state Jidoka does not know
+// reads as skipped.
+func checkState(status string) forge.CheckState {
+	switch status {
+	case "success", "warning":
+		return forge.CheckPass
+	case "failure", "error":
+		return forge.CheckFail
+	case "pending":
+		return forge.CheckPending
+	default:
+		return forge.CheckSkipped
+	}
+}
+
+// mergeStyles are Forgejo's merge styles in the order Jidoka prefers them.
+var mergeStyles = []struct {
+	name    string
+	allowed func(repository) bool
+}{
+	{"merge", func(r repository) bool { return r.AllowMerge }},
+	{"rebase", func(r repository) bool { return r.AllowRebase }},
+	{"rebase-merge", func(r repository) bool { return r.AllowRebaseMerge }},
+	{"squash", func(r repository) bool { return r.AllowSquash }},
+	{"fast-forward-only", func(r repository) bool { return r.AllowFastForward }},
+}
+
+// Merge merges with the first style the repository allows, only if head is
+// still the head, and deletes the branch. Forgejo merges before it deletes
+// the branch and refuses the request when the deletion fails, so a refusal
+// of a pull request that did merge still reads as merged.
+func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
+	settings, err := f.client.repository(ctx, repo)
+	if err != nil {
+		return "", err
+	}
+	style := ""
+	for _, candidate := range mergeStyles {
+		if candidate.allowed(settings) {
+			style = candidate.name
+			break
+		}
+	}
+	if style == "" {
+		return "", forge.Classify(forge.Permanent, fmt.Errorf("%s allows no merge style Jidoka can use", repo.Path()))
+	}
+	request := map[string]any{"Do": style, "head_commit_id": head, "delete_branch_after_merge": true}
+	err = f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/merge", repoPath(repo), number), nil, request, nil)
+	if err != nil && forge.IsTransient(err) {
+		return "", err
+	}
+	merged, readErr := f.client.pull(ctx, repo, number)
+	switch {
+	case readErr == nil && merged.Merged:
+		return merged.MergeCommitSHA, nil
+	case err != nil:
+		return "", err
+	default:
+		return "", readErr
+	}
+}
+
+// UpdateBranch brings the branch up to date with its base the way the
+// repository updates branches by default.
+func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
+	settings, err := f.client.repository(ctx, repo)
+	if err != nil {
+		return err
+	}
+	var query url.Values
+	if settings.DefaultUpdateStyle != "" {
+		query = url.Values{"style": {settings.DefaultUpdateStyle}}
+	}
+	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), query, nil, nil)
+}
+
+// Reviews lists submitted reviews. Forgejo has no bot accounts, so only
+// Jidoka's own reviews count as a bot's.
+func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
+	found, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	var reviews []forge.Review
+	for _, review := range found {
+		// A pending review is a draft, and a requested one is a request.
+		if review.State == "PENDING" || review.State == "REQUEST_REVIEW" {
+			continue
+		}
+		login := review.User.Login
+		reviews = append(reviews, forge.Review{Login: login, Bot: strings.EqualFold(login, f.options.Handle), SubmittedAt: review.SubmittedAt})
+	}
+	return reviews, nil
+}
+
+func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	return f.client.comment(ctx, repo, number, body)
+}
+
+func (f *Forge) AddLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
+	return f.client.addLabel(ctx, repo, number, label)
+}
+
+func (f *Forge) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
+	return f.client.removeLabel(ctx, repo, number, label)
+}
+
+func (f *Forge) Issue(ctx context.Context, repo forge.RepoRef, number int) (forge.Issue, error) {
+	var found issue
+	if err := f.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, nil, &found); err != nil {
+		return forge.Issue{}, err
+	}
+	return forge.Issue{Title: found.Title, Body: found.Body, IsPR: found.PullRequest != nil}, nil
+}
+
+func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, error) {
+	settings, err := f.client.repository(ctx, repo)
+	if err != nil {
+		return forge.Access{}, err
+	}
+	var protection branch
+	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapeBranch(settings.DefaultBranch), nil, nil, &protection); err != nil {
+		return forge.Access{}, err
+	}
+	return forge.Access{DefaultBranch: settings.DefaultBranch, Protected: protection.Protected, Admin: settings.Permissions.Admin}, nil
+}
+
+// StepToken is the bot's own token. It reaches every repository the bot
+// can, and does not expire.
+func (f *Forge) StepToken(context.Context, forge.RepoRef) (string, error) {
+	return f.options.Token, nil
+}
+
+// Identity is the account the token belongs to, which must be the handle's.
+// It is read each time, so a token replaced on the server shows at once.
+func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
+	var found user
+	if err := f.client.do(ctx, http.MethodGet, "/user", nil, nil, &found); err != nil {
+		return forge.Identity{}, err
+	}
+	if !strings.EqualFold(found.Login, f.options.Handle) {
+		return forge.Identity{}, fmt.Errorf("the token for %s belongs to %q, not the handle %q", f.options.Host, found.Login, f.options.Handle)
+	}
+	identity := forge.Identity{Name: found.Login, Email: found.Email}
+	if identity.Email == "" {
+		identity.Email = found.Login + "@noreply." + f.options.Host
+	}
+	return identity, nil
+}
+
+func (f *Forge) Endpoint() forge.Endpoint {
+	return forge.Endpoint{Kind: forge.KindForgejo, APIURL: f.options.APIURL}
+}
+
+func (f *Forge) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
+
+func prURL(repo forge.RepoRef, number int) string {
+	return fmt.Sprintf("https://%s/%s/pulls/%d", repo.Host, repo.Path(), number)
+}
+
+func (f *Forge) IssueURL(repo forge.RepoRef, number int) string {
+	return fmt.Sprintf("https://%s/%s/issues/%d", repo.Host, repo.Path(), number)
+}
+
+// escapeBranch escapes each part of a branch name for a path, keeping its
+// slashes, as Forgejo's branch routes expect.
+func escapeBranch(name string) string {
+	parts := strings.Split(name, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	return strings.Join(parts, "/")
+}

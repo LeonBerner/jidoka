@@ -13,11 +13,20 @@ export function setupLine(setup) {
   return `${done} of ${required.length} required steps are done.`;
 }
 
-// repoName turns what a person typed or pasted into owner/name. It returns ""
-// when the text is not a repository.
+const segment = "[A-Za-z0-9][A-Za-z0-9_.-]{0,99}";
+const ownerName = new RegExp(`^${segment}/${segment}$`);
+const host = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$/;
+
+// repoName turns what a person typed or pasted into the name Jidoka stores:
+// owner/name on GitHub, host/owner/name on another forge. It returns "" when
+// the text is not a repository.
 export function repoName(text) {
-  const value = text.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
-  return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(value) ? value : "";
+  const value = text.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").replace(/\.git$/i, "");
+  if (ownerName.test(value)) return value;
+  const slash = value.indexOf("/");
+  const [server, rest] = [value.slice(0, slash).toLowerCase(), value.slice(slash + 1)];
+  if (slash < 0 || !host.test(server) || !ownerName.test(rest)) return "";
+  return server === "github.com" ? rest : `${server}/${rest}`;
 }
 
 // shouldOpenSetup is true when someone opens the app at its start page and a

@@ -145,6 +145,16 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	return forge.Identity{Name: found.Name, Email: found.Email}, err
 }
 
+// Endpoint is GitHub's. A GitHub App's step tokens expire; the runner's own
+// token is the runner's business.
+func (f *Forge) Endpoint() forge.Endpoint {
+	endpoint := forge.Endpoint{Kind: forge.KindGitHub}
+	if f.app != nil {
+		endpoint.TokenLifetime = githubapp.TokenLifetime
+	}
+	return endpoint
+}
+
 func (f *Forge) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
 
 func prURL(repo forge.RepoRef, number int) string {

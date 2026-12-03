@@ -94,7 +94,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	if err != nil {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}
-	if err := nextFactory.Validate(effectiveConfig.Server.EffectiveDefaultPipeline(), effectiveConfig.GitHub.Repositories); err != nil {
+	if err := nextFactory.Validate(effectiveConfig.Server.EffectiveDefaultPipeline(), effectiveConfig.Repositories()); err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
 
@@ -103,8 +103,8 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(err)
 	}
 
-	candidateIntake := &sources.Intake{Store: s.store, Repositories: effectiveConfig.GitHub.Repositories}
-	nextForges := newForges(nextApp)
+	candidateIntake := &sources.Intake{Store: s.store, Repositories: effectiveConfig.Repositories()}
+	nextForges := newForges(nextApp, effectiveConfig.Forges)
 	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, nextForges, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
@@ -144,7 +144,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	s.intake.SetForges(nextForges)
 	s.intake.Update(
 		effectiveConfig.Server.EffectiveDefaultPipeline(),
-		effectiveConfig.GitHub.Repositories,
+		effectiveConfig.Repositories(),
 		nextFactory.Preset,
 	)
 	s.schedule.SetAutomations(nextFactory.Automations)
@@ -278,9 +278,10 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	if nextCfg.GitHub.StewardRetryLimit() != prevCfg.GitHub.StewardRetryLimit() {
 		changed = append(changed, fmt.Sprintf("github.steward_retries: %d -> %d", prevCfg.GitHub.StewardRetryLimit(), nextCfg.GitHub.StewardRetryLimit()))
 	}
-	if repoDiff := diffRepositories(prevCfg.GitHub.Repositories, nextCfg.GitHub.Repositories); repoDiff != "" {
+	if repoDiff := diffRepositories("github.repositories", prevCfg.GitHub.Repositories, nextCfg.GitHub.Repositories); repoDiff != "" {
 		changed = append(changed, repoDiff)
 	}
+	changed = append(changed, diffForges(prevCfg.Forges, nextCfg.Forges)...)
 	if appDiff := diffGitHubApp(prevCfg.GitHub.App, prevKeyHash, nextCfg.GitHub.App, nextKeyHash); appDiff != "" {
 		changed = append(changed, appDiff)
 	}
@@ -294,7 +295,61 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	return changed
 }
 
-func diffRepositories(prev, next []string) string {
+// diffForges says which forges were added, removed or changed, naming the
+// settings that changed but never a token.
+func diffForges(prev, next []config.Forge) []string {
+	byHost := func(forges []config.Forge) map[string]config.Forge {
+		hosts := make(map[string]config.Forge, len(forges))
+		for _, entry := range forges {
+			hosts[entry.Host] = entry
+		}
+		return hosts
+	}
+	before, after := byHost(prev), byHost(next)
+	hosts := func(forges map[string]config.Forge) []string { return slices.Collect(maps.Keys(forges)) }
+	var changed []string
+	if diff := diffRepositories("forges", hosts(before), hosts(after)); diff != "" {
+		changed = append(changed, diff)
+	}
+	for _, host := range slices.Sorted(maps.Keys(after)) {
+		old, ok := before[host]
+		if !ok {
+			continue
+		}
+		current := after[host]
+		var settings []string
+		for _, setting := range []struct {
+			name    string
+			differs bool
+		}{
+			{"kind", old.Kind != current.Kind},
+			{"handle", old.Handle != current.Handle},
+			{"api_url", old.APIURL != current.APIURL},
+			{"token_env", old.TokenEnv != current.TokenEnv},
+			{"token", old.Token != current.Token},
+		} {
+			if setting.differs {
+				settings = append(settings, setting.name)
+			}
+		}
+		if len(settings) > 0 {
+			changed = append(changed, fmt.Sprintf("forges: changed %s (%s)", host, strings.Join(settings, ", ")))
+		}
+	}
+	repositories := func(forges []config.Forge) []string {
+		var all []string
+		for _, entry := range forges {
+			all = append(all, entry.Repositories...)
+		}
+		return all
+	}
+	if diff := diffRepositories("forges.repositories", repositories(prev), repositories(next)); diff != "" {
+		changed = append(changed, diff)
+	}
+	return changed
+}
+
+func diffRepositories(label string, prev, next []string) string {
 	prevSet := make(map[string]bool, len(prev))
 	for _, repo := range prev {
 		prevSet[repo] = true
@@ -326,7 +381,7 @@ func diffRepositories(prev, next []string) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return "github.repositories: " + strings.Join(parts, "; ")
+	return label + ": " + strings.Join(parts, "; ")
 }
 
 func diffGitHubApp(prev *config.GitHubApp, prevHash [32]byte, next *config.GitHubApp, nextHash [32]byte) string {

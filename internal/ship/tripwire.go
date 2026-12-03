@@ -38,7 +38,8 @@ var skippedTestMarkers = []skippedTestMarker{
 
 // CheckTripwire runs deterministic checks on the branch diff against base
 // (defaulting to origin/HEAD) that no LLM judgment can override:
-//   - changes to CI/CD workflow files (.github/workflows/)
+//   - changes to CI/CD workflow files (.github/workflows/, and Forgejo
+//     Actions' .forgejo/workflows/ and .gitea/workflows/)
 //   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
 //   - changes to database/SQL migration files
 //   - added skipped/disabled tests in test files
@@ -115,7 +116,7 @@ func protectedPathReason(path string) string {
 	clean := filepath.ToSlash(strings.TrimPrefix(path, "./"))
 	lower := strings.ToLower(clean)
 	switch {
-	case strings.HasPrefix(lower, ".github/workflows/"):
+	case strings.HasPrefix(lower, ".github/workflows/"), strings.HasPrefix(lower, ".forgejo/workflows/"), strings.HasPrefix(lower, ".gitea/workflows/"):
 		return "modifies workflow file " + clean
 	case lower == ".jidoka/merge-policy.md" || lower == "merge_policy.md":
 		return "modifies merge policy " + clean
