@@ -31,7 +31,7 @@ jobs:
         run: python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
       - name: Test Cloud Run packaging safety
         run: python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
-      - name: Test release notes
+      - name: Test install script
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Confirm toolchain
         run: test "$(go env GOVERSION)" = "go1.26.6"

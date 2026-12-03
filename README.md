@@ -37,10 +37,12 @@ curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh |
 
 Upgrade an existing install in place:
 
+<!-- x-release-please-start-version -->
 ```sh
 jidoka update                   # latest release (alias: jidoka upgrade)
-jidoka update --version=v0.5.0  # a specific release
+jidoka update --version=v0.1.0  # a specific release
 ```
+<!-- x-release-please-end -->
 
 <a id="quick-start"></a>
 

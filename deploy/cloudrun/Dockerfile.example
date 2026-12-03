@@ -5,7 +5,9 @@
 # Linear secrets, or webhook URLs) into this image — inject them via GCP Secret
 # Manager on Cloud Run.
 
-FROM ghcr.io/leonberner/jidoka:v0.5.0
+# x-release-please-start-version
+FROM ghcr.io/leonberner/jidoka:v0.1.0
+# x-release-please-end
 
 COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml
 COPY --chmod=0755 factory/ /srv/jidoka/factory/
