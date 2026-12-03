@@ -34,7 +34,7 @@ func (s *Step) Clone(ctx context.Context, repo forge.RepoRef, directory string) 
 		return err
 	}
 	if settings.CloneURL == "" {
-		return fmt.Errorf("Forgejo gave no clone URL for %s", repo.Path())
+		return fmt.Errorf("no clone URL from Forgejo for %s", repo.Path())
 	}
 	var stderr bytes.Buffer
 	command := exec.CommandContext(ctx, "git", "clone", "--quiet", "--", settings.CloneURL, directory)

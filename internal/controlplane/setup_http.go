@@ -261,7 +261,7 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 		return s.appInstalled(ctx, app, repository, refresh)
 	}
 	if _, err := s.repoAccess(ctx, repository, refresh); err != nil {
-		return fmt.Errorf("Jidoka cannot read this repository on %s: %w", ref.Host, err)
+		return fmt.Errorf("cannot read this repository on %s: %w", ref.Host, err)
 	}
 	return nil
 }
