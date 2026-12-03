@@ -53,6 +53,8 @@ type Workspace struct {
 	Directory   string
 	Control     string
 	Environment []string
+	// Sandbox, when set, confines every step.
+	Sandbox Sandbox
 }
 
 // PrepareWorkspace makes an empty workspace and writes the prompt beside it.
@@ -560,6 +562,7 @@ func runStep(ctx context.Context, request RunRequest, step Step, workspace Works
 		DataDirectory: dataDirectory,
 		Stdout:        io.Discard,
 		Stderr:        stderr,
+		Sandbox:       workspace.Sandbox,
 		log:           log,
 	})
 }

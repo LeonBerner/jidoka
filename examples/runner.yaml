@@ -15,6 +15,17 @@ env: [ANTHROPIC_API_KEY]
 # This is for your own machine only.
 # login: true
 
+# On macOS, run every step inside a Seatbelt sandbox. A step can then read the
+# system and the programs on its PATH, write only its own run (workspace,
+# control directory, private home and TMPDIR), and use the network. Your home,
+# other runs, .jidoka/ and container engines stay out of reach. The runner
+# refuses to start if it cannot apply the sandbox, for example when it already
+# runs inside one. Not yet available with login: true, Docker or Kubernetes.
+# sandbox:
+#   enabled: true
+#   read: []    # extra paths steps may read, such as ~/.cache/tool
+#   write: []   # extra paths steps may read and write
+
 # Add this block to run each job in a hardened, ephemeral Docker container.
 # Set runtime: runsc to run containers under gVisor on Linux.
 # docker:

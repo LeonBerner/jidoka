@@ -47,6 +47,12 @@ type Command struct {
 	IdleTimeout time.Duration
 }
 
+// Sandbox confines a process: it rewrites the command that starts it, for
+// example to run it under macOS Seatbelt.
+type Sandbox interface {
+	Wrap(command []string) []string
+}
+
 type Options struct {
 	Environment []string
 	// Prompt is written to the process's stdin.
@@ -57,6 +63,8 @@ type Options struct {
 	DataDirectory string
 	Stdout        io.Writer
 	Stderr        io.Writer
+	// Sandbox, when set, confines the process and everything it starts.
+	Sandbox Sandbox
 
 	// log is the open event log of a run with steps. Execute appends to it
 	// and leaves it open, so every step writes to one file.
@@ -161,7 +169,17 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		return result, &RuntimeError{Cause: err}
 	}
 
-	command := exec.Command(options.Command.Args[0], options.Command.Args[1:]...)
+	args := options.Command.Args
+	if options.Sandbox != nil {
+		// Find the program as an unsandboxed start would, with the runner's
+		// own PATH, not the PATH the sandbox launcher sees.
+		program, err := exec.LookPath(args[0])
+		if err != nil {
+			return completeFailure(&result, log, runDirectory, fmt.Errorf("start command %q: %w", args[0], err))
+		}
+		args = options.Sandbox.Wrap(append([]string{program}, args[1:]...))
+	}
+	command := exec.Command(args[0], args[1:]...)
 	command.Dir = directory
 	command.Env = append(append([]string(nil), options.Environment...), "JIDOKA_RUN_ID="+runID)
 	processOwner, err := randomID("owner", 16)
