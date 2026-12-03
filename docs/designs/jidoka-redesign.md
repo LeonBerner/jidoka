@@ -108,7 +108,10 @@ they return a Git bundle, and a separate publisher pushes it using GitHub App cr
 *   **Enforced triage or specification.** The agent decides whether to do them.
 *   **A hosted service.** Jidoka is software the team runs.
 *   **Forges and trackers other than GitHub.** A developer can pass the text of a ticket
-    from any tracker through MCP.
+    from any tracker through MCP. The control plane now reaches GitHub only through a
+    `Forge` seam with host-qualified repositories
+    ([#1](https://github.com/LeonBerner/jidoka/issues/1)), so another forge is an adapter,
+    not a redesign; none ships yet.
 *   **Project planning, a conversational foreman, a workflow language or a step editor.**
     The playbook is the process.
 *   **Replicated control planes or an external database.** A deployment has one control

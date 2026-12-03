@@ -10,6 +10,11 @@ Jidoka has one Go control plane with an embedded React UI, and any number of run
   have more than one run when it is retried, rerun, or replied to.
 - **Step:** one shell command or agent inside a pipeline, run in order during a run.
 - **Runner:** a daemon that asks the control plane for runs and executes their steps.
+- **Forge:** a code host, such as GitHub. The control plane reaches every pull request, check,
+  merge, review, comment, label, issue, step token and web link through the `forge.Forge`
+  interface (`internal/forge`). A repository is named by a `RepoRef` (host, owner, name),
+  stored as `owner/name` on github.com and `host/owner/name` elsewhere, and `forge.Forges`
+  finds the forge for its host. GitHub is the only adapter today.
 
 ## Control plane and UI
 
@@ -234,7 +239,8 @@ internal/tickets       jobs (tickets), runs, automations, users, sessions, invit
 internal/engine        job state machine, run queue, leases, PR Steward, webhooks and posted messages
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
 internal/sources       schedules, Linear poller and the single intake path
-internal/ghclient      gh CLI wrapper, with no shell
+internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states
+internal/forge/github  the GitHub forge, through the gh CLI with no shell (its internal/ghclient)
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/githubauth    process-scoped GitHub credential environment for runners
 internal/factory       loads pipelines (and legacy presets), agents, prompts, scripts, automations and manifests
