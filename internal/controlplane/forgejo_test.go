@@ -5,8 +5,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
@@ -91,5 +93,87 @@ func TestSettingsShowForgejoRepositoryAccess(t *testing.T) {
 	access := settings.Repositories[0]
 	if access.Repo != "forgejo.test/owner/app" || access.DefaultBranch != "main" || access.Problem != "" || len(access.Warnings) != 2 || !strings.Contains(access.Warnings[0], "no branch protection") {
 		t.Fatalf("access = %+v", access)
+	}
+}
+
+// A Forgejo's issues block turns its poller on, off and over on a live
+// reload, and a mistake in it changes nothing.
+func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
+	t.Setenv("FORGEJO_TOKEN", "forgejo-token")
+	rf := newReloadFixture(t)
+	write := func(issues string) {
+		writeFile(t, rf.configPath, `server:
+  listen: 127.0.0.1:0
+  database: .jidoka/tickets.db
+  factory: factory
+  default_preset: default
+  run_timeout: 30m
+
+github:
+  handle: jidoka-bot
+  repositories: [owner/alpha]
+
+forges:
+  - host: forgejo.test
+    kind: forgejo
+    handle: jidoka
+    repositories: [owner/app, owner/site]
+    api_url: https://forgejo.test/api/v1
+    token_env: FORGEJO_TOKEN
+`+issues)
+	}
+	reload := func() ReloadResult {
+		t.Helper()
+		status, result, message := rf.postReload(t, rf.token)
+		if status != http.StatusOK {
+			t.Fatalf("reload = %d %q", status, message)
+		}
+		return result
+	}
+
+	write("")
+	reload()
+	if pollers := rf.server.state().forgejoIssues; len(pollers) != 0 {
+		t.Fatalf("pollers with no issues block = %+v", pollers)
+	}
+
+	write("    issues:\n      allowed_users: [alice]\n      repositories: [owner/site]\n      poll_seconds: 15\n")
+	reload()
+	pollers := rf.server.state().forgejoIssues
+	if len(pollers) != 1 {
+		t.Fatalf("pollers = %+v", pollers)
+	}
+	on := pollers[0]
+	if on.Tracker.Name() != "forgejo" || on.Tracker.Scope() != "forgejo.test" || on.Interval != 15*time.Second || on.MaxJobsPerHour != 10 ||
+		on.Rules.Preset != "default" || !slices.Equal(on.Rules.Repositories, []string{"forgejo.test/owner/site"}) || !slices.Equal(on.Rules.AllowedUsers, []string{"alice"}) {
+		t.Fatalf("poller = %+v, rules = %+v", on, on.Rules)
+	}
+
+	if reload(); rf.server.state().forgejoIssues[0] != on {
+		t.Fatal("a reload with no change replaced the poller")
+	}
+
+	write("    issues:\n      allowed_users: [alice, bob]\n      repositories: [owner/site]\n      poll_seconds: 15\n")
+	result := reload()
+	if !slices.Contains(result.Changed, "forges: changed forgejo.test (issues)") {
+		t.Fatalf("changed = %q", result.Changed)
+	}
+	changed := rf.server.state().forgejoIssues
+	if len(changed) != 1 || changed[0] == on || !slices.Equal(changed[0].Rules.AllowedUsers, []string{"alice", "bob"}) {
+		t.Fatalf("pollers after a change = %+v", changed)
+	}
+
+	write("    issues:\n      allowed_users: [alice]\n      pipeline: missing\n")
+	if status, _, message := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(message, `forges[0].issues.pipeline "missing" is not in the factory`) {
+		t.Fatalf("reload with an unknown pipeline = %d %q", status, message)
+	}
+	if rf.server.state().forgejoIssues[0] != changed[0] {
+		t.Fatal("a failed reload replaced the poller")
+	}
+
+	write("")
+	reload()
+	if pollers := rf.server.state().forgejoIssues; len(pollers) != 0 {
+		t.Fatalf("pollers after removing the issues block = %+v", pollers)
 	}
 }

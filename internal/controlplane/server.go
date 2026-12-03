@@ -62,9 +62,12 @@ type Server struct {
 	// githubIssues takes work from GitHub Issues, when it is on.
 	githubIssues        *sources.Poller
 	githubIssuesChanged chan struct{}
-	now                 func() time.Time
-	presets             []presetView
-	factory             *factory.Factory
+	// forgejoIssues take work from each Forgejo whose issues are on.
+	forgejoIssues        []*sources.Poller
+	forgejoIssuesChanged chan struct{}
+	now                  func() time.Time
+	presets              []presetView
+	factory              *factory.Factory
 	// app is the GitHub App, or nil when there is none.
 	app                    githubApp
 	appKeyHash             [32]byte
@@ -84,55 +87,51 @@ type Server struct {
 }
 
 type serverState struct {
-	config       config.Config
-	factory      *factory.Factory
-	presets      []presetView
-	app          githubApp
-	appKeyHash   [32]byte
-	forges       forge.Forges
-	linear       *sources.Poller
-	githubIssues *sources.Poller
+	config        config.Config
+	factory       *factory.Factory
+	presets       []presetView
+	app           githubApp
+	appKeyHash    [32]byte
+	forges        forge.Forges
+	linear        *sources.Poller
+	githubIssues  *sources.Poller
+	forgejoIssues []*sources.Poller
 }
 
 func (s *Server) state() serverState {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return serverState{
-		config:       s.config,
-		factory:      s.factory,
-		presets:      s.presets,
-		app:          s.app,
-		appKeyHash:   s.appKeyHash,
-		forges:       s.forges,
-		linear:       s.linear,
-		githubIssues: s.githubIssues,
+		config:        s.config,
+		factory:       s.factory,
+		presets:       s.presets,
+		app:           s.app,
+		appKeyHash:    s.appKeyHash,
+		forges:        s.forges,
+		linear:        s.linear,
+		githubIssues:  s.githubIssues,
+		forgejoIssues: s.forgejoIssues,
 	}
 }
 
-func (s *Server) notifyLinear() {
-	if s.linearChanged == nil {
+// notify tells a poller loop its pollers changed. A nil channel means the
+// server runs no loops, as in tests.
+func notify(changed chan struct{}) {
+	if changed == nil {
 		return
 	}
 	select {
-	case s.linearChanged <- struct{}{}:
+	case changed <- struct{}{}:
 	default:
 	}
 }
 
-func (s *Server) notifyGitHubIssues() {
-	if s.githubIssuesChanged == nil {
-		return
-	}
-	select {
-	case s.githubIssuesChanged <- struct{}{}:
-	default:
-	}
-}
-
-func (s *Server) runPoller(ctx context.Context, current func() *sources.Poller, changed <-chan struct{}) {
+// runPollers runs the current pollers until ctx ends, and starts them over
+// with the new ones each time they change.
+func (s *Server) runPollers(ctx context.Context, current func() []*sources.Poller, changed <-chan struct{}) {
 	for {
-		poller := current()
-		if poller == nil {
+		pollers := current()
+		if len(pollers) == 0 {
 			select {
 			case <-ctx.Done():
 				return
@@ -141,29 +140,40 @@ func (s *Server) runPoller(ctx context.Context, current func() *sources.Poller, 
 			}
 		}
 		pollCtx, cancelPoll := context.WithCancel(ctx)
-		done := make(chan struct{})
-		go func() {
-			poller.Run(pollCtx)
-			close(done)
-		}()
+		var running sync.WaitGroup
+		for _, poller := range pollers {
+			running.Go(func() { poller.Run(pollCtx) })
+		}
 		select {
 		case <-ctx.Done():
 			cancelPoll()
-			<-done
+			running.Wait()
 			return
 		case <-changed:
 			cancelPoll()
-			<-done
+			running.Wait()
 		}
 	}
 }
 
+// one is a poller that may be nil as a list of pollers.
+func one(poller *sources.Poller) []*sources.Poller {
+	if poller == nil {
+		return nil
+	}
+	return []*sources.Poller{poller}
+}
+
 func (s *Server) runLinear(ctx context.Context) {
-	s.runPoller(ctx, func() *sources.Poller { return s.state().linear }, s.linearChanged)
+	s.runPollers(ctx, func() []*sources.Poller { return one(s.state().linear) }, s.linearChanged)
 }
 
 func (s *Server) runGitHubIssues(ctx context.Context) {
-	s.runPoller(ctx, func() *sources.Poller { return s.state().githubIssues }, s.githubIssuesChanged)
+	s.runPollers(ctx, func() []*sources.Poller { return one(s.state().githubIssues) }, s.githubIssuesChanged)
+}
+
+func (s *Server) runForgejoIssues(ctx context.Context) {
+	s.runPollers(ctx, func() []*sources.Poller { return s.state().forgejoIssues }, s.forgejoIssuesChanged)
 }
 
 func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
@@ -229,32 +239,38 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 	if err != nil {
 		return nil, err
 	}
+	forgejoIssues, err := forgejoIssuesPollers(jidokaConfig, loaded, intake, forges, store, log)
+	if err != nil {
+		return nil, err
+	}
 	schedule := sources.NewSchedule(store, loaded.Automations, log)
 	schedule.Intake = intake
 	server := &Server{
-		linear:              linear,
-		linearChanged:       make(chan struct{}, 1),
-		githubIssues:        ghIssues,
-		githubIssuesChanged: make(chan struct{}, 1),
-		now:                 time.Now,
-		config:              jidokaConfig,
-		store:               store,
-		engine:              ticketEngine,
-		forges:              forges,
-		intake:              intake,
-		schedule:            schedule,
-		version:             version,
-		presets:             presetViews(loaded),
-		factory:             loaded,
-		appKeyHash:          appKeyHash,
-		log:                 log,
-		csrf:                http.NewCrossOriginProtection(),
-		authLimiter:         newIPRateLimiter(authRateLimitMaxEntries, authRateLimitPerSec, authRateLimitBurst, time.Now),
-		auditLog:            newAuditLogger(log),
-		githubOAuthBase:     defaultGitHubOAuthBase,
-		githubAPIBase:       defaultGitHubAPIBase,
-		oauthHTTPClient:     &http.Client{Timeout: 10 * time.Second},
-		githubSem:           make(chan struct{}, maxConcurrentGitHubLookups),
+		linear:               linear,
+		linearChanged:        make(chan struct{}, 1),
+		githubIssues:         ghIssues,
+		githubIssuesChanged:  make(chan struct{}, 1),
+		forgejoIssues:        forgejoIssues,
+		forgejoIssuesChanged: make(chan struct{}, 1),
+		now:                  time.Now,
+		config:               jidokaConfig,
+		store:                store,
+		engine:               ticketEngine,
+		forges:               forges,
+		intake:               intake,
+		schedule:             schedule,
+		version:              version,
+		presets:              presetViews(loaded),
+		factory:              loaded,
+		appKeyHash:           appKeyHash,
+		log:                  log,
+		csrf:                 http.NewCrossOriginProtection(),
+		authLimiter:          newIPRateLimiter(authRateLimitMaxEntries, authRateLimitPerSec, authRateLimitBurst, time.Now),
+		auditLog:             newAuditLogger(log),
+		githubOAuthBase:      defaultGitHubOAuthBase,
+		githubAPIBase:        defaultGitHubAPIBase,
+		oauthHTTPClient:      &http.Client{Timeout: 10 * time.Second},
+		githubSem:            make(chan struct{}, maxConcurrentGitHubLookups),
 	}
 	if app != nil {
 		server.app = app
@@ -436,6 +452,56 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 		Forges:         forges,
 		Log:            log,
 	}, nil
+}
+
+// forgejoIssuesPollers checks the issues block of each Forgejo against the
+// factory, and builds a poller for each Forgejo whose issues are on.
+func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) ([]*sources.Poller, error) {
+	var pollers []*sources.Poller
+	for index, entry := range jidokaConfig.Forges {
+		issues := entry.Issues
+		if issues == nil {
+			continue
+		}
+		preset := forgeIssuesPipeline(jidokaConfig, *issues)
+		loadedPreset, ok := loaded.Preset(preset)
+		if !ok {
+			return nil, fmt.Errorf("forges[%d].issues.pipeline %q is not in the factory", index, preset)
+		}
+		if required := loadedPreset.RequiredInputs(); len(required) > 0 {
+			return nil, fmt.Errorf("forges[%d].issues.pipeline %q declares required inputs (%s) and cannot be used with issues", index, preset, strings.Join(required, ", "))
+		}
+		tracker := forgejo.NewIssues(
+			forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle},
+			forgejo.IssueOptions{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel},
+		)
+		pollers = append(pollers, &sources.Poller{
+			Tracker: tracker,
+			Rules: sources.TrackerRules{
+				AllowedUsers:         slices.Clone(issues.AllowedUsers),
+				CaseInsensitiveUsers: true,
+				Preset:               preset,
+				Repositories:         slices.Clone(issues.Repositories),
+			},
+			Intake:         intake,
+			Store:          store,
+			Interval:       issues.PollInterval(),
+			MaxJobsPerHour: issues.MaxJobsPerHour,
+			PublicURL:      jidokaConfig.Server.PublicURL,
+			Forges:         forges,
+			Log:            log,
+		})
+	}
+	return pollers, nil
+}
+
+// forgeIssuesPipeline is the pipeline a forge's issues run: their own, or
+// the server's default.
+func forgeIssuesPipeline(jidokaConfig config.Config, issues config.ForgeIssues) string {
+	if issues.Pipeline != "" {
+		return issues.Pipeline
+	}
+	return jidokaConfig.Server.EffectiveDefaultPipeline()
 }
 
 // loadApp loads the GitHub App, when one is configured. Its tokens last an
