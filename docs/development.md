@@ -60,7 +60,7 @@ python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
 go test ./internal/runner
 ```
 
-CI requires `check`, `Linux checks`, `macOS checks`, and `PostgreSQL 16 tests` on the current PR
+CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, and `Web screenshot gate` on the current PR
 revision. Run frontend builds before Go checks, not concurrently: Go embeds
 `web/dist`, so replacing that directory during a build can race file discovery.
 For infrastructure changes, distinguish fake-client tests from live cluster proof.
