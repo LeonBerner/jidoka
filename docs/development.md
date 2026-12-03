@@ -60,7 +60,7 @@ python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
 go test ./internal/runner
 ```
 
-CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, and `Web screenshot gate` on the current PR
+CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, and `Web UI checks` on the current PR
 revision. Run frontend builds before Go checks, not concurrently: Go embeds
 `web/dist`, so replacing that directory during a build can race file discovery.
 For infrastructure changes, distinguish fake-client tests from live cluster proof.
@@ -141,9 +141,11 @@ them side by side with a slider:
 npx playwright show-report e2e/report
 ```
 
-In CI both folders are uploaded as the `web-e2e-results` artifact when the gate fails. Download
-it and open `report/index.html`. If the change is intended, update the baselines; if not, the red
-pixels show where to look.
+In CI, `Web UI checks` requires the layout checks and sloplint (`npm run e2e -- --no-screenshots`)
+but only warns about screenshots: a changed screen adds a "Screenshots changed" warning to the
+run and does not fail it. Both folders are uploaded as the `web-e2e-results` artifact when either
+fails. Download it and open `report/index.html`. If the change is intended, update the baselines;
+if not, the red pixels show where to look.
 
 ## Project layout
 

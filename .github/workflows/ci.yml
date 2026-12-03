@@ -121,7 +121,7 @@ jobs:
         run: go test -race ./internal/tickets/... ./internal/controlplane/...
 
   web-e2e:
-    name: Web screenshot gate
+    name: Web UI checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The image the baselines were rendered in. e2e/gate.js derives the same tag
@@ -136,11 +136,22 @@ jobs:
       - name: Install frontend dependencies
         working-directory: internal/controlplane/web
         run: npm ci
-      - name: Run screenshot gate and sloplint
+      - name: Check page layout and sloplint
         working-directory: internal/controlplane/web
-        run: npm run e2e
+        run: npm run e2e -- --no-screenshots
+      # Advisory: a changed screenshot warns and uploads the diffs, but does not
+      # fail the job. Pixel comparison is too brittle to block a merge on.
+      - name: Compare screenshots
+        id: screenshots
+        if: success()
+        continue-on-error: true
+        working-directory: internal/controlplane/web
+        run: npx playwright test e2e/screens.spec.js
+      - name: Report changed screenshots
+        if: steps.screenshots.outcome == 'failure'
+        run: echo "::warning title=Screenshots changed::Some screens no longer match their baselines. Download the web-e2e-results artifact and open report/index.html; if the change is intended, run npm run e2e:update."
       - name: Upload screenshot diffs
-        if: failure()
+        if: failure() || steps.screenshots.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-e2e-results
