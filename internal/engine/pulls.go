@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -16,23 +16,24 @@ import (
 
 var errShippingStopped = errors.New("job is no longer shipping")
 
-// guardedPull wraps ship.GitHub so Merge and UpdateBranch re-verify that the
-// job is still waiting to ship on the same generation before mutating GitHub.
+// guardedPull wraps a forge.Pull so Merge and UpdateBranch re-verify that the
+// job is still waiting to ship on the same generation before mutating the
+// forge.
 type guardedPull struct {
-	inner   ship.GitHub
+	inner   forge.Pull
 	store   *tickets.Store
 	ticket  tickets.Ticket
 	stopped bool
 }
 
-func (g *guardedPull) PullRequest(ctx context.Context) (ship.PullRequest, error) {
+func (g *guardedPull) Read(ctx context.Context) (forge.PullRequest, error) {
 	if g.stopped {
-		return ship.PullRequest{}, errShippingStopped
+		return forge.PullRequest{}, errShippingStopped
 	}
-	return g.inner.PullRequest(ctx)
+	return g.inner.Read(ctx)
 }
 
-func (g *guardedPull) Checks(ctx context.Context) ([]ship.Check, error) {
+func (g *guardedPull) Checks(ctx context.Context) ([]forge.Check, error) {
 	if g.stopped {
 		return nil, errShippingStopped
 	}
@@ -118,7 +119,7 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 // repositories keep being tracked; a rate-limit error stops the round early so
 // the rate limit is not made worse.
 func (e *Engine) CheckPRs(ctx context.Context) error {
-	if e.FindPR == nil {
+	if e.forges() == nil {
 		return nil
 	}
 	open, err := e.Store.TicketsWithOpenPRs(ctx)
@@ -129,7 +130,7 @@ func (e *Engine) CheckPRs(ctx context.Context) error {
 	for _, listed := range open {
 		if err := e.checkPR(ctx, listed); err != nil {
 			failures = append(failures, err)
-			if ghclient.IsRateLimit(err) || ctx.Err() != nil {
+			if forge.IsRateLimited(err) || ctx.Err() != nil {
 				break
 			}
 		}
@@ -138,7 +139,7 @@ func (e *Engine) CheckPRs(ctx context.Context) error {
 }
 
 func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
-	pr, err := e.FindPR(ctx, listed.Repo, listed.Branch())
+	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {
 		return fmt.Errorf("job %s (%s): %w", listed.ID, listed.Repo, err)
 	}
@@ -157,8 +158,8 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 		at = e.now()
 	}
 	update := tickets.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
-	if state == tickets.PRMerged && e.Reviews != nil {
-		reviews, err := e.Reviews(ctx, listed.Repo, pr.Number, at)
+	if state == tickets.PRMerged {
+		reviews, err := e.humanReviews(ctx, listed.Repo, pr.Number, at)
 		if err != nil {
 			return fmt.Errorf("job %s (%s): reviews: %w", listed.ID, listed.Repo, err)
 		}
@@ -209,8 +210,13 @@ func (e *Engine) startWatch(request protocol.Ship) string {
 // fails the job when a check failed. A check still running waits for the
 // next look.
 func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) error {
-	if e.PullRequests == nil || ticket.State != tickets.StatePRReady {
+	forges := e.forges()
+	if forges == nil || ticket.State != tickets.StatePRReady {
 		return nil
+	}
+	host, repo, err := forges.Resolve(ticket.Repo)
+	if err != nil {
+		return err
 	}
 	var watch ship.Watch
 	if err := json.Unmarshal([]byte(ticket.Shipping), &watch); err != nil {
@@ -230,7 +236,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		// merging, while still failing the job if a check fails.
 		watchForLook.Hold = "auto-merge is off"
 	}
-	guarded := &guardedPull{inner: e.PullRequests(ticket.Repo, number), store: e.Store, ticket: ticket}
+	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, ticket: ticket}
 	look, err := ship.LookOnce(ctx, guarded, watchForLook, e.now())
 	if guarded.stopped || errors.Is(err, errShippingStopped) {
 		return nil
@@ -253,7 +259,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		maxRetries := e.stewardRetries()
 		if maxRetries > 0 && ticket.StewardRetries < maxRetries {
 			attempt := ticket.StewardRetries + 1
-			prompt := stewardPrompt(ticket.Repo, number, attempt, maxRetries, ticket.BaseBranch, look.Steward)
+			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, ticket.BaseBranch, look.Steward)
 			_, requeued, err := e.Store.StewardRequeue(ctx, ticket, tickets.StewardRequeueRequest{
 				MaxRetries: maxRetries,
 				Prompt:     prompt,
@@ -303,22 +309,20 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		shipped.Shipping = string(body)
 	case ship.LeftOpen:
 		if autoMergeTurnedOff && shipped.Message == "" {
-			shipped.Message = fmt.Sprintf("Left open: auto-merge is off. https://github.com/%s/pull/%d", ticket.Repo, number)
+			shipped.Message = "Left open: auto-merge is off. " + host.PRURL(repo, number)
 		}
 	case ship.Merged:
 		shipped.Merged = true
 		mergeSHA = look.MergeSHA
-		if mergeSHA == "" && e.FindPR != nil && e.hasOnMerge(ticket.Agent) {
-			if found, findErr := e.FindPR(ctx, ticket.Repo, ticket.Branch()); findErr == nil && found != nil && found.Merged {
+		if mergeSHA == "" && e.hasOnMerge(ticket.Agent) {
+			if found, findErr := host.FindPR(ctx, repo, ticket.Branch()); findErr == nil && found != nil && found.Merged {
 				mergeSHA = found.MergeSHA
 			}
 		}
-		if e.Reviews != nil {
-			if reviews, err := e.Reviews(ctx, ticket.Repo, number, shipped.At); err != nil {
-				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: reviews: %v\n", ticket.ID, number, err)
-			} else {
-				shipped.Reviews = &reviews
-			}
+		if reviews, err := e.humanReviews(ctx, ticket.Repo, number, shipped.At); err != nil {
+			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: reviews: %v\n", ticket.ID, number, err)
+		} else {
+			shipped.Reviews = &reviews
 		}
 		shipped.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), ticket, mergeSHA)
 	case ship.CheckFailed:
@@ -332,6 +336,40 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		e.deliverTriggersBestEffort(ctx, updated.ID)
 	}
 	return nil
+}
+
+// lookUpPR finds the pull request on a job's branch, or nil when it has none.
+func (e *Engine) lookUpPR(ctx context.Context, ticket tickets.Ticket) (*forge.PR, error) {
+	host, repo, err := e.forges().Resolve(ticket.Repo)
+	if err != nil {
+		return nil, err
+	}
+	return host.FindPR(ctx, repo, ticket.Branch())
+}
+
+// humanReviews counts the reviews people submitted on a pull request up to
+// until (when non-zero). Bots' reviews and post-merge reviews are left out.
+func (e *Engine) humanReviews(ctx context.Context, repository string, number int, until time.Time) (tickets.Reviews, error) {
+	host, repo, err := e.forges().Resolve(repository)
+	if err != nil {
+		return tickets.Reviews{}, err
+	}
+	found, err := host.Reviews(ctx, repo, number)
+	if err != nil {
+		return tickets.Reviews{}, err
+	}
+	var reviews tickets.Reviews
+	for _, review := range found {
+		if review.Bot || (!until.IsZero() && review.SubmittedAt.After(until)) {
+			continue
+		}
+		if reviews.First == nil || review.SubmittedAt.Before(*reviews.First) {
+			at := review.SubmittedAt
+			reviews.First = &at
+		}
+		reviews.Count++
+	}
+	return reviews, nil
 }
 
 func sameTime(a, b *time.Time) bool {
@@ -382,10 +420,12 @@ func stewardSummary(number, attempt, maxRetries int, baseBranch string, s *ship.
 	}
 }
 
-func stewardPrompt(repo string, number, attempt, maxRetries int, baseBranch string, s *ship.Steward) string {
+// stewardPrompt asks a rerun to bring a pull request back to green. fallbackURL
+// links the pull request when the look did not report its URL.
+func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBranch string, s *ship.Steward) string {
 	prURL := s.PRURL
 	if prURL == "" {
-		prURL = fmt.Sprintf("https://github.com/%s/pull/%d", repo, number)
+		prURL = fallbackURL
 	}
 	baseRef := protocol.BaseRef(baseBranch)
 	mergeStep := fmt.Sprintf("1. Fetch the latest default branch (`git fetch origin`) and merge `%s` into this branch (prefer merging over rebasing published commits so the pipeline's non-force push stays fast-forward).\n", baseRef)

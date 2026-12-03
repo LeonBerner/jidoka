@@ -3,17 +3,39 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
+
+// fakeForge is the in-memory forge behind e, installed on first use.
+func fakeForge(e *Engine) *forgetest.Forge {
+	if fake, ok := e.Forges[forge.GitHubHost].(*forgetest.Forge); ok {
+		return fake
+	}
+	fake := forgetest.New()
+	e.Forges = fake.Forges()
+	return fake
+}
+
+// reviewsAt is one person's review submitted at each time.
+func reviewsAt(times ...time.Time) []forge.Review {
+	reviews := make([]forge.Review, len(times))
+	for i, at := range times {
+		reviews[i] = forge.Review{Login: fmt.Sprintf("person%d", i), SubmittedAt: at}
+	}
+	return reviews
+}
 
 func newEngine(t *testing.T) *Engine {
 	t.Helper()
@@ -140,8 +162,8 @@ func TestAssignPassesTicketVarsAsRunRequestInputs(t *testing.T) {
 func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 	e := newEngine(t)
 	asked := ""
-	e.GitHubToken = func(_ context.Context, repository string) (string, error) {
-		asked = repository
+	fakeForge(e).StepTokenFunc = func(_ context.Context, repository forge.RepoRef) (string, error) {
+		asked = repository.String()
 		return "ghs_scoped", nil
 	}
 	newTicket(t, e, "api")
@@ -154,8 +176,8 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 // configured handle, so its commits never show a person as their author.
 func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 	e := newEngine(t)
-	e.Identity = func(context.Context) (string, string, error) {
-		return "jidokaagent[bot]", "1+jidokaagent[bot]@users.noreply.github.com", nil
+	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
+		return forge.Identity{Name: "jidokaagent[bot]", Email: "1+jidokaagent[bot]@users.noreply.github.com"}, nil
 	}
 	newTicket(t, e, "api")
 	if request := assignRun(t, e); request.GitName != "jidokaagent[bot]" || request.GitEmail != "1+jidokaagent[bot]@users.noreply.github.com" {
@@ -165,8 +187,8 @@ func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 
 func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 	e := newEngine(t)
-	e.Identity = func(context.Context) (string, string, error) {
-		return "", "", errors.New("GitHub replied 401")
+	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
+		return forge.Identity{Name: "", Email: ""}, errors.New("GitHub replied 401")
 	}
 	ticket := newTicket(t, e, "api")
 	if err := e.Tick(t.Context()); err != nil {
@@ -182,7 +204,7 @@ func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 
 func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 	e := newEngine(t)
-	e.GitHubToken = func(context.Context, string) (string, error) {
+	fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
 		return "", errors.New("the GitHub App is not installed on owner/repo")
 	}
 	ticket := newTicket(t, e, "api")
@@ -196,6 +218,24 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 		t.Fatalf("state = %q", got)
 	}
 	if message := lastMessage(t, e, ticket.ID); !strings.Contains(message, "not installed on owner/repo") {
+		t.Fatalf("message = %q", message)
+	}
+}
+
+func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
+	e := newEngine(t)
+	fakeForge(e)
+	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "codeberg.org/owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:codeberg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != tickets.StateFailed || !strings.Contains(message, "cannot reach the repository") || !strings.Contains(message, "codeberg.org/owner/repo") {
 		t.Fatalf("message = %q", message)
 	}
 }
@@ -240,16 +280,16 @@ func TestTickQueuesOneRunPerTicket(t *testing.T) {
 // the report is labelled with what the job reached.
 func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 	for _, test := range []struct {
-		pr   *PR
+		pr   *forge.PR
 		want string
 	}{
 		{nil, "no_change: Done"},
-		{&PR{Number: 42}, "pr_ready: Done"},
-		{&PR{Number: 42, Merged: true}, "merged: Done"},
-		{&PR{Number: 42, Closed: true}, "no_change: Done"},
+		{&forge.PR{Number: 42}, "pr_ready: Done"},
+		{&forge.PR{Number: 42, Merged: true}, "merged: Done"},
+		{&forge.PR{Number: 42, Closed: true}, "no_change: Done"},
 	} {
 		e := newEngine(t)
-		e.FindPR = func(context.Context, string, string) (*PR, error) { return test.pr, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return test.pr, nil }
 		ticket := newTicket(t, e, "api")
 		request := assignRun(t, e)
 		if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
@@ -278,21 +318,21 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 }
 
 func TestReportRows(t *testing.T) {
-	found := &PR{Number: 42}
+	found := &forge.PR{Number: 42}
 	for _, test := range []struct {
 		name       string
 		completion protocol.Completion
-		pr         *PR
+		pr         *forge.PR
 		want       string
 		message    string
 	}{
 		{"pr ready with PR", succeed("pr_ready", "Opened"), found, tickets.StatePRReady, ""},
 		{"pr ready without PR", succeed("pr_ready", "Opened"), nil, tickets.StateFailed, "Reported a PR but none is open for this branch."},
-		{"pr ready with only a closed PR", succeed("pr_ready", "Opened"), &PR{Number: 42, Closed: true}, tickets.StateFailed, "Reported a PR but none is open for this branch."},
+		{"pr ready with only a closed PR", succeed("pr_ready", "Opened"), &forge.PR{Number: 42, Closed: true}, tickets.StateFailed, "Reported a PR but none is open for this branch."},
 		{"no change", succeed("no_change", "Nothing to do"), nil, tickets.StateDone, "Nothing to do"},
 		{"no change with an open PR", succeed("no_change", "Left open: needs a decision"), found, tickets.StatePRReady, "Left open: needs a decision"},
-		{"no change with a merged PR", succeed("no_change", "Merged"), &PR{Number: 42, Merged: true}, tickets.StateDone, "Merged"},
-		{"no change with a closed PR", succeed("no_change", "Closed"), &PR{Number: 42, Closed: true}, tickets.StateDone, "Closed"},
+		{"no change with a merged PR", succeed("no_change", "Merged"), &forge.PR{Number: 42, Merged: true}, tickets.StateDone, "Merged"},
+		{"no change with a closed PR", succeed("no_change", "Closed"), &forge.PR{Number: 42, Closed: true}, tickets.StateDone, "Closed"},
 		{"failed report", succeed("failed", "Tests cannot run"), nil, tickets.StateFailed, "Tests cannot run"},
 		{"no report", protocol.Completion{State: tickets.RunSucceeded}, nil, tickets.StateFailed, "The run ended without a report: succeeded"},
 		{"malformed report", succeed("complete", "old"), nil, tickets.StateFailed, "The run ended without a report: report outcome"},
@@ -302,7 +342,7 @@ func TestReportRows(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
-			e.FindPR = func(context.Context, string, string) (*PR, error) { return test.pr, nil }
+			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return test.pr, nil }
 			ticket := newTicket(t, e, "api")
 			request := assignRun(t, e)
 			if err := e.Complete(t.Context(), request.RunID, test.completion); err != nil {
@@ -390,7 +430,7 @@ func TestPRLookupFailureLeavesRunActiveSoRunnerRetries(t *testing.T) {
 	e := newEngine(t)
 	ticket := newTicket(t, e, "api")
 	failures := 1
-	e.FindPR = func(context.Context, string, string) (*PR, error) {
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
 		if failures > 0 {
 			failures--
 			return nil, errors.New("github is down")
@@ -455,7 +495,7 @@ func TestALostRunnerIsRetriedAtMostThreeTimes(t *testing.T) {
 func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 	for _, outcome := range []string{"pr_ready", "no_change", "failed"} {
 		e := newEngine(t)
-		e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: 1}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 1}, nil }
 		ticket := newTicket(t, e, "api")
 		request := assignRun(t, e)
 		if err := e.Complete(t.Context(), request.RunID, succeed(outcome, "Summary")); err != nil {
@@ -667,13 +707,13 @@ func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 	notInstalled, unauthorized := "the GitHub App is not installed on owner/repo.", "GitHub replied 401."
 	for name, setup := range map[string]func(*Engine){
 		"token": func(e *Engine) {
-			e.GitHubToken = func(context.Context, string) (string, error) {
+			fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
 				return "", errors.New(notInstalled)
 			}
 		},
 		"identity": func(e *Engine) {
-			e.Identity = func(context.Context) (string, string, error) {
-				return "", "", errors.New(unauthorized)
+			fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
+				return forge.Identity{Name: "", Email: ""}, errors.New(unauthorized)
 			}
 		},
 	} {

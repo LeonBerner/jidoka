@@ -99,7 +99,7 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
   assert.doesNotMatch(running, />Delete<\/button>/);
 
   const needsYouDetail = {
-    ticket: { ...ticket, state: "pr_ready", pr_number: 12, pr_state: "open", pr_state_at: now },
+    ticket: { ...ticket, state: "pr_ready", pr_number: 12, pr_url: "https://github.com/owner/repo/pull/12", pr_state: "open", pr_state_at: now },
     steps: [{ name: "merge-gate", agents: [] }, { name: "merge", agents: [] }],
     runs: [{
       id: "run_1",
@@ -132,7 +132,7 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
   assert.doesNotMatch(needsYouViewer, />Delete<\/button>/);
 
   const heldShipping = page({
-    ticket: { ...ticket, state: "pr_ready", pr_number: 13, pr_state: "open", pr_state_at: now, shipping: '{"hold":"merge gate requires human review"}' },
+    ticket: { ...ticket, state: "pr_ready", pr_number: 13, pr_url: "https://github.com/owner/repo/pull/13", pr_state: "open", pr_state_at: now, shipping: '{"hold":"merge gate requires human review"}' },
     steps: [{ name: "merge-gate", agents: [] }, { name: "merge", agents: [] }],
     runs: [{
       id: "run_1",
@@ -152,7 +152,7 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
   assert.match(heldShipping, />Delete<\/button>/);
 
   const waitingForCI = page({
-    ticket: { ...ticket, state: "pr_ready", pr_number: 14, pr_state: "open", pr_state_at: now, shipping: '{"since":"2026-11-27T15:00:00Z","head":"abc"}' },
+    ticket: { ...ticket, state: "pr_ready", pr_number: 14, pr_url: "https://github.com/owner/repo/pull/14", pr_state: "open", pr_state_at: now, shipping: '{"since":"2026-11-27T15:00:00Z","head":"abc"}' },
     steps: [{ name: "merge-gate", agents: [] }, { name: "merge", agents: [] }],
     runs: [{
       id: "run_1",
@@ -268,7 +268,7 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
   const ticketRequests = [];
   const responses = [
     { ticket: { ...ticket, state: "working" }, entries: [], runs: [{ id: "run_1", status: "running", started_at: now }] },
-    { ticket: { ...ticket, state: "done", pr_number: 12, pr_state: "merged" }, entries: [], runs: [{ id: "run_1", status: "succeeded", started_at: now, ended_at: now }] },
+    { ticket: { ...ticket, state: "done", pr_number: 12, pr_url: "https://github.com/owner/repo/pull/12", pr_state: "merged" }, entries: [], runs: [{ id: "run_1", status: "succeeded", started_at: now, ended_at: now }] },
     { ticket: { ...ticket, state: "working" }, entries: [], runs: [{ id: "run_1", status: "succeeded", started_at: now, ended_at: now }, { id: "run_2", status: "queued" }] },
   ];
   let responseIndex = 0;
@@ -330,15 +330,15 @@ test("pollJob stops only on terminal states with no active run and no open or sh
   assert.equal(pollJob(null), true);
   assert.equal(pollJob({ ticket: { ...ticket, state: "working" }, runs: [] }), true);
   assert.equal(pollJob({ ticket: { ...ticket, state: "waiting", gate: { step: "approve-spec", message: "Build this spec?" } }, runs: [{ id: "run_1", status: "waiting", ended_at: now }] }), true);
-  assert.equal(pollJob({ ticket: { ...ticket, state: "pr_ready", pr_number: 1, pr_state: "open" }, runs: [] }), true);
-  assert.equal(pollJob({ ticket: { ...ticket, state: "pr_ready", pr_number: 1, pr_state: "open", shipping: '{"since":"2026-11-27T15:00:00Z","head":"abc"}' }, runs: [] }), true);
+  assert.equal(pollJob({ ticket: { ...ticket, state: "pr_ready", pr_number: 1, pr_url: "https://github.com/owner/repo/pull/1", pr_state: "open" }, runs: [] }), true);
+  assert.equal(pollJob({ ticket: { ...ticket, state: "pr_ready", pr_number: 1, pr_url: "https://github.com/owner/repo/pull/1", pr_state: "open", shipping: '{"since":"2026-11-27T15:00:00Z","head":"abc"}' }, runs: [] }), true);
   assert.equal(pollJob({ ticket: { ...ticket, state: "done" }, runs: [{ id: "run_1", status: "succeeded", ended_at: now }] }), false);
-  assert.equal(pollJob({ ticket: { ...ticket, state: "done", pr_number: 1, pr_state: "merged" }, runs: [{ id: "run_1", status: "succeeded", ended_at: now }] }), false);
+  assert.equal(pollJob({ ticket: { ...ticket, state: "done", pr_number: 1, pr_url: "https://github.com/owner/repo/pull/1", pr_state: "merged" }, runs: [{ id: "run_1", status: "succeeded", ended_at: now }] }), false);
   assert.equal(pollJob({ ticket: { ...ticket, state: "failed" }, runs: [{ id: "run_1", status: "failed", ended_at: now }] }), false);
   assert.equal(pollJob({ ticket: { ...ticket, state: "cancelled" }, runs: [{ id: "run_1", status: "cancelled", ended_at: now }] }), false);
   assert.equal(pollJob({ ticket: { ...ticket, state: "cancelled" }, runs: [{ id: "run_1", status: "cancelled" }] }), true);
   assert.equal(pollJob({ ticket: { ...ticket, state: "cancelled" }, runs: [{ id: "run_1", status: "running" }] }), true);
-  assert.equal(pollJob({ ticket: { ...ticket, state: "failed", pr_number: 1, pr_state: "open" }, runs: [{ id: "run_1", status: "failed", ended_at: now }] }), true);
+  assert.equal(pollJob({ ticket: { ...ticket, state: "failed", pr_number: 1, pr_url: "https://github.com/owner/repo/pull/1", pr_state: "open" }, runs: [{ id: "run_1", status: "failed", ended_at: now }] }), true);
   assert.equal(pollJob({ ticket: { ...ticket, state: "done", shipping: '{"hold":""}' }, runs: [{ id: "run_1", status: "succeeded", ended_at: now }] }), true);
 });
 
@@ -348,7 +348,7 @@ test("JobView shows the Merge gate panel for low, medium, and high verdicts and 
   const { JobView } = await server.ssrLoadModule("/src/job-page.jsx");
   const page = overrides => renderToStaticMarkup(React.createElement(JobView, {
     detail: {
-      ticket: { ...ticket, state: "pr_ready", pr_number: 42, pr_state: "open", ...overrides },
+      ticket: { ...ticket, state: "pr_ready", pr_number: 42, pr_url: "https://github.com/owner/repo/pull/42", pr_state: "open", ...overrides },
       runs: [{ id: "run_1", status: "succeeded", started_at: now, ended_at: now }],
     },
   }));
@@ -557,7 +557,7 @@ test("admin two-step Delete calls DELETE /api/v1/tickets/{id} and navigates to #
   });
   const { JobView } = await server.ssrLoadModule("/src/job-page.jsx");
   const detail = {
-    ticket: { ...ticket, state: "pr_ready", pr_number: 12, pr_state: "open", pr_state_at: now },
+    ticket: { ...ticket, state: "pr_ready", pr_number: 12, pr_url: "https://github.com/owner/repo/pull/12", pr_state: "open", pr_state_at: now },
     runs: [{ id: "run_1", status: "succeeded", started_at: now, ended_at: now }],
   };
   await act(async () => root.render(React.createElement(JobView, { detail, role: "admin" })));

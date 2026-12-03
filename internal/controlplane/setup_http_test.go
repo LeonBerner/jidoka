@@ -87,13 +87,26 @@ func TestSetupListsWhatIsMissingUntilEveryRequiredCheckPasses(t *testing.T) {
 func TestAddingAProjectNeedsARealNameAndTheAppInstalled(t *testing.T) {
 	f := newFixture(t)
 	f.server.app = fakeApp{}
-	for _, repo := range []string{"not a repo", "owner/", "owner/missing"} {
+	for _, repo := range []string{"not a repo", "owner/", "owner/missing", "codeberg.org/owner/repo"} {
 		if status, _ := f.setup(t, http.MethodPost, "/api/v1/projects", map[string]string{"repo": repo}); status != http.StatusBadRequest {
 			t.Fatalf("%q: status = %d", repo, status)
 		}
 	}
 	if projects, _ := f.store.Projects(t.Context()); len(projects) != 0 {
 		t.Fatalf("projects = %+v", projects)
+	}
+}
+
+func TestAddingAProjectStoresItsOwnerAndName(t *testing.T) {
+	f := newFixture(t)
+	for _, repo := range []string{"https://github.com/owner/one.git", "github.com/owner/two"} {
+		if status, _ := f.setup(t, http.MethodPost, "/api/v1/projects", map[string]string{"repo": repo}); status != http.StatusOK {
+			t.Fatalf("%q: status = %d", repo, status)
+		}
+	}
+	projects, err := f.store.Projects(t.Context())
+	if err != nil || len(projects) != 2 || projects[0].Repo != "owner/one" || projects[1].Repo != "owner/two" {
+		t.Fatalf("projects = %+v, err = %v", projects, err)
 	}
 }
 

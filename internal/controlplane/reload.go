@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -105,14 +104,15 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	}
 
 	candidateIntake := &sources.Intake{Store: s.store, Repositories: effectiveConfig.GitHub.Repositories}
-	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, s.store, s.log)
+	nextForges := newForges(nextApp)
+	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, nextForges, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
 	if nextLinear != nil {
 		nextLinear.Intake = s.intake
 	}
-	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, candidateIntake, s.store, s.log)
+	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, candidateIntake, nextForges, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
@@ -132,19 +132,6 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, effectiveConfig, nextLinear != nil)
 	githubIssuesChanged := githubIssuesPollerChanged(prev.config, prev.appKeyHash, prev.githubIssues != nil, effectiveConfig, nextAppKeyHash, nextGitHubIssues != nil)
 
-	var tokens engine.TokenMinter
-	var identity engine.IdentityFinder
-	if nextApp != nil {
-		s.client.WithToken(nextApp.CachedToken)
-		tokens = nextApp.Token
-		identity = func(ctx context.Context) (string, string, error) {
-			found, err := nextApp.Identity(ctx)
-			return found.Name, found.Email, err
-		}
-	} else {
-		s.client.WithToken(nil)
-	}
-
 	s.engine.Reload(
 		queuedTickets,
 		nextFactory,
@@ -152,9 +139,9 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		effectiveConfig.GitHub.Handle,
 		effectiveConfig.GitHub.AutoMerges(),
 		effectiveConfig.GitHub.StewardRetryLimit(),
-		tokens,
-		identity,
+		nextForges,
 	)
+	s.intake.SetForges(nextForges)
 	s.intake.Update(
 		effectiveConfig.Server.EffectiveDefaultPipeline(),
 		effectiveConfig.GitHub.Repositories,
@@ -168,6 +155,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	s.factory = nextFactory
 	s.presets = nextPresets
 	s.appKeyHash = nextAppKeyHash
+	s.forges = nextForges
 	if nextApp != nil {
 		s.app = nextApp
 	} else {

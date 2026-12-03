@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -21,8 +21,8 @@ type post struct {
 
 func recordPosts(e *Engine) *[]post {
 	posts := &[]post{}
-	e.Post = func(_ context.Context, repo string, number int, body string) error {
-		*posts = append(*posts, post{repo, number, body})
+	fakeForge(e).CommentFunc = func(_ context.Context, repo forge.RepoRef, number int, body string) error {
+		*posts = append(*posts, post{repo.String(), number, body})
 		return nil
 	}
 	return posts
@@ -96,7 +96,7 @@ func TestDeliverContinuesPastAFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	posted := []int{}
-	e.Post = func(_ context.Context, _ string, number int, _ string) error {
+	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		if number == 3 {
 			return errors.New("issue is locked")
 		}
@@ -120,7 +120,7 @@ func TestDeliverBacksOffAfterAFailure(t *testing.T) {
 	e := newEngine(t)
 	newIssueTicket(t, e)
 	attempts := 0
-	e.Post = func(context.Context, string, int, string) error {
+	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 		attempts++
 		return errors.New("down")
 	}
@@ -156,11 +156,11 @@ func TestDeliverTruncatesLongMessages(t *testing.T) {
 
 func TestDeliverDropsPermanent4xxErrorsAfterLoggingOnce(t *testing.T) {
 	for name, postErr := range map[string]error{
-		"400 bad request": &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Bad Request (HTTP 400)"},
-		"403 forbidden":   &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Issue is locked (HTTP 403)"},
-		"404 not found":   &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Not Found (HTTP 404)"},
-		"410 gone":        &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Gone (HTTP 410)"},
-		"422 validation":  &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Validation Failed (HTTP 422)"},
+		"400 bad request": forge.Classify(forge.Permanent, errors.New("gh: Bad Request (HTTP 400)")),
+		"403 forbidden":   forge.Classify(forge.Permanent, errors.New("gh: Issue is locked (HTTP 403)")),
+		"404 not found":   forge.Classify(forge.NotFound, errors.New("gh: Not Found (HTTP 404)")),
+		"410 gone":        forge.Classify(forge.Permanent, errors.New("gh: Gone (HTTP 410)")),
+		"422 validation":  forge.Classify(forge.Permanent, errors.New("gh: Validation Failed (HTTP 422)")),
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
@@ -168,7 +168,7 @@ func TestDeliverDropsPermanent4xxErrorsAfterLoggingOnce(t *testing.T) {
 			e.Log = &log
 			ticket := newIssueTicket(t, e)
 			attempts := 0
-			e.Post = func(context.Context, string, int, string) error {
+			fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 				attempts++
 				return postErr
 			}
@@ -194,17 +194,17 @@ func TestDeliverDropsPermanent4xxErrorsAfterLoggingOnce(t *testing.T) {
 
 func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 	for name, postErr := range map[string]error{
-		"429 too many requests": &ghclient.Error{Kind: ghclient.ErrorRateLimit, Operation: "post comment", Detail: "gh: Too Many Requests (HTTP 429)"},
-		"403 rate limit":        &ghclient.Error{Kind: ghclient.ErrorRateLimit, Operation: "post comment", Detail: "gh: API rate limit exceeded (HTTP 403)"},
-		"408 request timeout":   &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Request Timeout (HTTP 408)"},
-		"401 auth error":        &ghclient.Error{Kind: ghclient.ErrorAuth, Operation: "post comment", Detail: "gh: Bad credentials (HTTP 401)"},
-		"502 bad gateway":       &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "post comment", Detail: "gh: Bad Gateway (HTTP 502)"},
+		"429 too many requests": forge.Classify(forge.RateLimited, errors.New("gh: Too Many Requests (HTTP 429)")),
+		"403 rate limit":        forge.Classify(forge.RateLimited, errors.New("gh: API rate limit exceeded (HTTP 403)")),
+		"408 request timeout":   forge.Classify(forge.Transient, errors.New("gh: Request Timeout (HTTP 408)")),
+		"401 auth error":        forge.Classify(forge.Transient, errors.New("gh: Bad credentials (HTTP 401)")),
+		"502 bad gateway":       forge.Classify(forge.Transient, errors.New("gh: Bad Gateway (HTTP 502)")),
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
 			ticket := newIssueTicket(t, e)
 			attempts := 0
-			e.Post = func(context.Context, string, int, string) error {
+			fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 				attempts++
 				return postErr
 			}
@@ -222,5 +222,25 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 				t.Fatalf("transient failure was wrongly marked handled: %+v", entries[1])
 			}
 		})
+	}
+}
+
+func TestDeliverDropsMessagesForARepositoryNoForgeServes(t *testing.T) {
+	e := newEngine(t)
+	var log bytes.Buffer
+	e.Log = &log
+	posts := recordPosts(e)
+	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "github", Repo: "codeberg.org/owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:codeberg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Deliver(t.Context()); err != nil {
+		t.Fatalf("Deliver = %v, want the unpostable message dropped", err)
+	}
+	if len(*posts) != 0 || !strings.Contains(log.String(), "codeberg.org/owner/repo#3") {
+		t.Fatalf("posts = %+v, log = %q", *posts, log.String())
+	}
+	if entries, _ := e.Store.Entries(t.Context(), ticket.ID); entries[1].PostedAt == nil {
+		t.Fatalf("entry was not marked handled: %+v", entries[1])
 	}
 }

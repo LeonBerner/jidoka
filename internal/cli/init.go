@@ -16,6 +16,7 @@ import (
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
@@ -34,7 +35,6 @@ var (
 		"runner.yaml",
 	}
 	initHandlePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
-	initRepoPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 )
 
 type initOptions struct {
@@ -79,10 +79,11 @@ func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, err
 	if len(opts.repos) > 0 {
 		repos := make([]string, 0, len(opts.repos))
 		for _, raw := range opts.repos {
-			repo := strings.TrimSpace(raw)
-			if !initRepoPattern.MatchString(repo) || strings.Contains(repo, "..") {
+			ref, err := forge.ParseRepo(raw)
+			if err != nil || ref.Host != forge.GitHubHost {
 				return initOptions{}, fmt.Errorf("invalid --repo %q: expected owner/name", raw)
 			}
+			repo := ref.String()
 			if slices.ContainsFunc(repos, func(existing string) bool { return strings.EqualFold(existing, repo) }) {
 				continue
 			}

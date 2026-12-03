@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -17,12 +18,12 @@ import (
 
 // githubPRs answers FindPR from a map of PR states, and counts the calls.
 type githubPRs struct {
-	pr    PR
+	pr    forge.PR
 	calls int
 	err   error
 }
 
-func (g *githubPRs) find(_ context.Context, _, _ string) (*PR, error) {
+func (g *githubPRs) find(_ context.Context, _ forge.RepoRef, _ string) (*forge.PR, error) {
 	g.calls++
 	if g.err != nil {
 		return nil, g.err
@@ -34,8 +35,8 @@ func (g *githubPRs) find(_ context.Context, _, _ string) (*PR, error) {
 func jobWithOpenPR(t *testing.T) (*Engine, *githubPRs, tickets.Ticket) {
 	t.Helper()
 	e := newEngine(t)
-	github := &githubPRs{pr: PR{Number: 42}}
-	e.FindPR = github.find
+	github := &githubPRs{pr: forge.PR{Number: 42}}
+	fakeForge(e).FindPRFunc = github.find
 	ticket := newTicket(t, e, "api")
 	prReady(t, e, ticket)
 	github.calls = 0
@@ -63,7 +64,7 @@ func TestAMergedPRIsRecordedAndThenNoLongerChecked(t *testing.T) {
 		t.Fatalf("still open: %+v", got)
 	}
 	merged := time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)
-	github.pr = PR{Number: 42, Merged: true, ChangedAt: merged}
+	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged}
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +83,7 @@ func TestAMergedPRIsRecordedAndThenNoLongerChecked(t *testing.T) {
 
 func TestAClosedPRIsRecordedWithoutAMerge(t *testing.T) {
 	e, github, ticket := jobWithOpenPR(t)
-	github.pr = PR{Number: 42, Closed: true}
+	github.pr = forge.PR{Number: 42, Closed: true}
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestARerunJobIsNotMovedByAnOldPRCheck(t *testing.T) {
 	if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	github.pr = PR{Number: 42, Merged: true}
+	github.pr = forge.PR{Number: 42, Merged: true}
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -144,18 +145,18 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 	now := time.Now().UTC()
 	opened, reviewed, merged := now.Add(-3*time.Hour), now.Add(-2*time.Hour), now.Add(-time.Hour)
 	var asked []string
-	e.Reviews = func(_ context.Context, repository string, number int, _ time.Time) (tickets.Reviews, error) {
+	fakeForge(e).ReviewsFunc = func(_ context.Context, repository forge.RepoRef, number int) ([]forge.Review, error) {
 		asked = append(asked, fmt.Sprintf("%s#%d", repository, number))
-		return tickets.Reviews{Count: 2, First: &reviewed}, nil
+		return reviewsAt(reviewed, reviewed), nil
 	}
-	github.pr = PR{Number: 42, OpenedAt: opened}
+	github.pr = forge.PR{Number: 42, OpenedAt: opened}
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if len(asked) != 0 {
 		t.Fatalf("an open PR's reviews were read: %v", asked)
 	}
-	github.pr = PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
+	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -171,15 +172,38 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 	}
 }
 
+func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
+	e, github, _ := jobWithOpenPR(t)
+	opened := time.Now().UTC().Add(-4 * time.Hour)
+	merged := opened.Add(150 * time.Minute)
+	fakeForge(e).SetReviews("owner/repo", 42,
+		forge.Review{Login: "reviewer[bot]", Bot: true, SubmittedAt: opened.Add(30 * time.Minute)},
+		forge.Review{Login: "bob", SubmittedAt: opened.Add(time.Hour)},
+		forge.Review{Login: "bob", SubmittedAt: opened.Add(2 * time.Hour)},
+		forge.Review{Login: "alice", SubmittedAt: opened.Add(3 * time.Hour)},
+	)
+	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
+	if err := e.CheckPRs(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := e.Store.Stats(t.Context(), 7, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The bot's review and alice's review after the merge are left out, so
+	// the first review is bob's, an hour after the pull request opened.
+	if stats.Touches.Reviews != 2 || stats.Cycle.Reviewed != 1 || *stats.Cycle.ToReview.Median != time.Hour.Milliseconds() {
+		t.Fatalf("cycle = %+v, touches = %+v", stats.Cycle, stats.Touches)
+	}
+}
+
 func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	e := newEngine(t)
 	opened := time.Now().UTC().Add(-time.Hour)
-	e.FindPR = func(context.Context, string, string) (*PR, error) {
-		return &PR{Number: 42, Merged: true, ChangedAt: time.Now().UTC(), OpenedAt: opened}, nil
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		return &forge.PR{Number: 42, Merged: true, ChangedAt: time.Now().UTC(), OpenedAt: opened}, nil
 	}
-	e.Reviews = func(context.Context, string, int, time.Time) (tickets.Reviews, error) {
-		return tickets.Reviews{Count: 1, First: &opened}, nil
-	}
+	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(opened)...)
 	newTicket(t, e, "api")
 	request := assignRun(t, e)
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Merged")); err != nil {
@@ -196,10 +220,10 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 
 func TestAMergedPRWaitsWhenItsReviewsCannotBeRead(t *testing.T) {
 	e, github, ticket := jobWithOpenPR(t)
-	e.Reviews = func(context.Context, string, int, time.Time) (tickets.Reviews, error) {
-		return tickets.Reviews{}, errors.New("rate limited")
+	fakeForge(e).ReviewsFunc = func(context.Context, forge.RepoRef, int) ([]forge.Review, error) {
+		return nil, errors.New("rate limited")
 	}
-	github.pr = PR{Number: 42, Merged: true}
+	github.pr = forge.PR{Number: 42, Merged: true}
 	if err := e.CheckPRs(t.Context()); err == nil || !strings.Contains(err.Error(), "rate limited") {
 		t.Fatalf("err = %v", err)
 	}
@@ -216,10 +240,12 @@ func newRepoPRReady(t *testing.T, e *Engine, repo, key string, prNumber int) tic
 	if err != nil {
 		t.Fatal(err)
 	}
-	prev := e.FindPR
-	e.FindPR = func(context.Context, string, string) (*PR, error) { return &PR{Number: prNumber}, nil }
+	prev := fakeForge(e).FindPRFunc
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		return &forge.PR{Number: prNumber}, nil
+	}
 	prReady(t, e, ticket)
-	e.FindPR = prev
+	fakeForge(e).FindPRFunc = prev
 	return ticket
 }
 
@@ -231,15 +257,15 @@ func TestCheckPRsContinuesPastNonRateLimitFailureOnOtherRepos(t *testing.T) {
 
 	merged := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	var checked []string
-	e.FindPR = func(_ context.Context, repo, _ string) (*PR, error) {
-		checked = append(checked, repo)
-		switch repo {
+	fakeForge(e).FindPRFunc = func(_ context.Context, repo forge.RepoRef, _ string) (*forge.PR, error) {
+		checked = append(checked, repo.String())
+		switch repo.String() {
 		case "owner/broken":
-			return nil, &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "find PR", Detail: "gh: Not Found (HTTP 404)"}
+			return nil, forge.Classify(forge.NotFound, errors.New("gh: Not Found (HTTP 404)"))
 		case "owner/missing":
-			return nil, &ghclient.Error{Kind: ghclient.ErrorAuth, Operation: "get a token for owner/missing", Detail: "the GitHub App is not installed on owner/missing"}
+			return nil, forge.Classify(forge.Transient, errors.New("the GitHub App is not installed on owner/missing"))
 		default:
-			return &PR{Number: 20, Merged: true, ChangedAt: merged}, nil
+			return &forge.PR{Number: 20, Merged: true, ChangedAt: merged}, nil
 		}
 	}
 
@@ -263,8 +289,8 @@ func TestCheckPRsContinuesPastNonRateLimitFailureOnOtherRepos(t *testing.T) {
 
 func TestCheckPRsStopsEarlyOnRateLimit(t *testing.T) {
 	for name, rateErr := range map[string]error{
-		"ghclient rate limit": &ghclient.Error{Kind: ghclient.ErrorRateLimit, Operation: "find PR", Detail: "API rate limit exceeded"},
-		"plain rate limit":    errors.New("API rate limit exceeded (HTTP 429)"),
+		"forge rate limit":   forge.Classify(forge.RateLimited, errors.New("API rate limit exceeded")),
+		"wrapped rate limit": fmt.Errorf("find PR: %w", forge.Classify(forge.RateLimited, errors.New("API rate limit exceeded (HTTP 429)"))),
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
@@ -272,12 +298,12 @@ func TestCheckPRsStopsEarlyOnRateLimit(t *testing.T) {
 			_ = newRepoPRReady(t, e, "owner/second", "k2", 20)
 
 			var checked []string
-			e.FindPR = func(_ context.Context, repo, _ string) (*PR, error) {
-				checked = append(checked, repo)
-				if repo == "owner/first" {
+			fakeForge(e).FindPRFunc = func(_ context.Context, repo forge.RepoRef, _ string) (*forge.PR, error) {
+				checked = append(checked, repo.String())
+				if repo.String() == "owner/first" {
 					return nil, rateErr
 				}
-				return &PR{Number: 20, Merged: true}, nil
+				return &forge.PR{Number: 20, Merged: true}, nil
 			}
 
 			err := e.CheckPRs(t.Context())
@@ -293,11 +319,11 @@ func TestCheckPRsStopsEarlyOnRateLimit(t *testing.T) {
 
 func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
-	github := &githubPRs{pr: PR{Number: 42}}
-	e.FindPR = github.find
+	github := &githubPRs{pr: forge.PR{Number: 42}}
+	fakeForge(e).FindPRFunc = github.find
 
 	// CI fails, so the job transitions to failed with an open PR.
-	pull.checks = []ship.Check{{Name: "test", Bucket: "fail", Link: "https://ci.example.test/fail"}}
+	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/fail"}}
 	checkPRs(t, e)
 	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed || got.PRState != tickets.PROpen || got.Shipping != "" {
 		t.Fatalf("after check failure: %+v", got)
@@ -307,14 +333,14 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	now := time.Now().UTC()
 	opened, reviewed, merged := now.Add(-3*time.Hour), now.Add(-2*time.Hour), now.Add(-time.Hour)
 	var reviewCalls int
-	e.Reviews = func(_ context.Context, repo string, number int, _ time.Time) (tickets.Reviews, error) {
+	fakeForge(e).ReviewsFunc = func(_ context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
 		reviewCalls++
-		if repo != "owner/repo" || number != 42 {
+		if repo.String() != "owner/repo" || number != 42 {
 			t.Errorf("unexpected review lookup %s#%d", repo, number)
 		}
-		return tickets.Reviews{Count: 2, First: &reviewed}, nil
+		return reviewsAt(reviewed, reviewed), nil
 	}
-	github.pr = PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
+	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
 	github.calls = 0
 
 	checkPRs(t, e)
@@ -347,17 +373,17 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 
 func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 	e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
-	github := &githubPRs{pr: PR{Number: 42}}
-	e.FindPR = github.find
+	github := &githubPRs{pr: forge.PR{Number: 42}}
+	fakeForge(e).FindPRFunc = github.find
 
-	pull.checks = []ship.Check{{Name: "test", Bucket: "fail"}}
+	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 	checkPRs(t, e)
 	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed || got.PRState != tickets.PROpen {
 		t.Fatalf("after check failure: %+v", got)
 	}
 
 	closed := time.Date(2026, 11, 26, 11, 0, 0, 0, time.UTC)
-	github.pr = PR{Number: 42, Closed: true, ChangedAt: closed}
+	github.pr = forge.PR{Number: 42, Closed: true, ChangedAt: closed}
 	github.calls = 0
 
 	checkPRs(t, e)
@@ -380,26 +406,26 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 
 func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *testing.T) {
 	for name, outcome := range map[string]struct {
-		pr        PR
+		pr        forge.PR
 		wantState string
 		wantMerge bool
 	}{
 		"merged": {
-			pr:        PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)},
+			pr:        forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)},
 			wantState: tickets.PRMerged,
 			wantMerge: true,
 		},
 		"closed": {
-			pr:        PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 26, 12, 5, 0, 0, time.UTC)},
+			pr:        forge.PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 26, 12, 5, 0, 0, time.UTC)},
 			wantState: tickets.PRClosed,
 			wantMerge: false,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
-			github := &githubPRs{pr: PR{Number: 42}}
-			e.FindPR = github.find
-			pull.checks = []ship.Check{{Name: "test", Bucket: "pass"}}
+			github := &githubPRs{pr: forge.PR{Number: 42}}
+			fakeForge(e).FindPRFunc = github.find
+			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 
 			if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 				t.Fatal(err)
@@ -407,8 +433,8 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 
 			// While still open, CheckPRs does not auto-merge or call PullRequests.
 			checkPRs(t, e)
-			if pull.looks != 0 || len(pull.merged) != 0 || pull.updated != 0 {
-				t.Fatalf("cancelled job touched ship client: looks=%d merged=%v updated=%d", pull.looks, pull.merged, pull.updated)
+			if pull.Looks != 0 || len(pull.Merged) != 0 || pull.Updated != 0 {
+				t.Fatalf("cancelled job touched ship client: looks=%d merged=%v updated=%d", pull.Looks, pull.Merged, pull.Updated)
 			}
 
 			github.pr = outcome.pr
@@ -422,8 +448,8 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 			if outcome.wantMerge && !got.MergedAt.Equal(outcome.pr.ChangedAt) {
 				t.Fatalf("merged_at = %v, want %v", got.MergedAt, outcome.pr.ChangedAt)
 			}
-			if pull.looks != 0 || len(pull.merged) != 0 || pull.updated != 0 {
-				t.Fatalf("cancelled job touched ship client after settle: looks=%d merged=%v updated=%d", pull.looks, pull.merged, pull.updated)
+			if pull.Looks != 0 || len(pull.Merged) != 0 || pull.Updated != 0 {
+				t.Fatalf("cancelled job touched ship client after settle: looks=%d merged=%v updated=%d", pull.Looks, pull.Merged, pull.Updated)
 			}
 
 			// Polling stops once settled.
@@ -439,13 +465,13 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		setup func(t *testing.T, e *Engine, pull *fakePull, ticket tickets.Ticket)
+		setup func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket tickets.Ticket)
 		want  string
 	}{
 		{
 			name: "failed",
-			setup: func(t *testing.T, e *Engine, pull *fakePull, ticket tickets.Ticket) {
-				pull.checks = []ship.Check{{Name: "test", Bucket: "fail"}}
+			setup: func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket tickets.Ticket) {
+				pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 				checkPRs(t, e)
 				if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed {
 					t.Fatalf("setup failed: got state %s", got.State)
@@ -455,7 +481,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 		},
 		{
 			name: "cancelled",
-			setup: func(t *testing.T, e *Engine, _ *fakePull, ticket tickets.Ticket) {
+			setup: func(t *testing.T, e *Engine, _ *forgetest.Pull, ticket tickets.Ticket) {
 				if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 					t.Fatal(err)
 				}
@@ -465,8 +491,8 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
-			github := &githubPRs{pr: PR{Number: 42}}
-			e.FindPR = github.find
+			github := &githubPRs{pr: forge.PR{Number: 42}}
+			fakeForge(e).FindPRFunc = github.find
 
 			tc.setup(t, e, pull, ticket)
 
@@ -474,18 +500,18 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 			// UpdateBranch, and Steward on a pr_ready job.
 			e.StewardRetries = 2
 			github.calls = 0
-			pull.looks = 0
-			pull.merged = nil
-			pull.updated = 0
-			pull.pr.MergeStateStatus = "BEHIND"
-			pull.checks = []ship.Check{{Name: "test", Bucket: "fail"}}
+			pull.Looks = 0
+			pull.Merged = nil
+			pull.Updated = 0
+			pull.PR.MergeState = forge.MergeBehind
+			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 
 			checkPRs(t, e)
 			if github.calls != 1 {
 				t.Fatalf("FindPR calls on %s job = %d, want 1", tc.name, github.calls)
 			}
-			if pull.looks != 0 || len(pull.merged) != 0 || pull.updated != 0 {
-				t.Fatalf("ship client called on %s job: looks=%d merged=%v updated=%d", tc.name, pull.looks, pull.merged, pull.updated)
+			if pull.Looks != 0 || len(pull.Merged) != 0 || pull.Updated != 0 {
+				t.Fatalf("ship client called on %s job: looks=%d merged=%v updated=%d", tc.name, pull.Looks, pull.Merged, pull.Updated)
 			}
 			got := ticketOf(t, e, ticket.ID)
 			if got.State != tc.want || got.PRState != tickets.PROpen || got.StewardRetries != 0 {
@@ -493,14 +519,14 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 			}
 
 			// Also verify with passing/clean checks (would auto-merge on pr_ready).
-			pull.pr.MergeStateStatus = "CLEAN"
-			pull.checks = []ship.Check{{Name: "test", Bucket: "pass"}}
+			pull.PR.MergeState = forge.MergeReady
+			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 			checkPRs(t, e)
 			if github.calls != 2 {
 				t.Fatalf("FindPR calls on %s job = %d, want 2", tc.name, github.calls)
 			}
-			if pull.looks != 0 || len(pull.merged) != 0 || pull.updated != 0 {
-				t.Fatalf("ship client called on %s job with green checks: looks=%d merged=%v updated=%d", tc.name, pull.looks, pull.merged, pull.updated)
+			if pull.Looks != 0 || len(pull.Merged) != 0 || pull.Updated != 0 {
+				t.Fatalf("ship client called on %s job with green checks: looks=%d merged=%v updated=%d", tc.name, pull.Looks, pull.Merged, pull.Updated)
 			}
 			got = ticketOf(t, e, ticket.ID)
 			if got.State != tc.want || got.PRState != tickets.PROpen || got.StewardRetries != 0 {
@@ -515,7 +541,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 
 	// The first run's PR #42 merges.
 	merged := time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)
-	github.pr = PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: merged.Add(-time.Hour)}
+	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: merged.Add(-time.Hour)}
 	checkPRs(t, e)
 	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateDone || got.PRNumber != 42 || got.PRState != tickets.PRMerged {
 		t.Fatalf("after merge: %+v", got)
@@ -527,9 +553,9 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reviewCalls int
-	e.Reviews = func(context.Context, string, int, time.Time) (tickets.Reviews, error) {
+	fakeForge(e).ReviewsFunc = func(context.Context, forge.RepoRef, int) ([]forge.Review, error) {
 		reviewCalls++
-		return tickets.Reviews{Count: 1}, nil
+		return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 	}
 	req := assignRun(t, e)
 	if err := e.Complete(t.Context(), req.RunID, protocol.Completion{State: tickets.RunFailed, Error: "tests failed"}); err != nil {
@@ -559,21 +585,21 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		pr   PR
+		pr   forge.PR
 	}{
 		{
 			name: "closed",
-			pr:   PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)},
+			pr:   forge.PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)},
 		},
 		{
 			name: "merged",
-			pr:   PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)},
+			pr:   forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEngine(t)
-			github := &githubPRs{pr: PR{Number: 42}}
-			e.FindPR = github.find
+			github := &githubPRs{pr: forge.PR{Number: 42}}
+			fakeForge(e).FindPRFunc = github.find
 
 			// Use an issue ticket so FirstPR would post a GitHub comment if triggered.
 			ticket := newIssueTicket(t, e)
@@ -592,9 +618,9 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				t.Fatal(err)
 			}
 			var reviewCalls int
-			e.Reviews = func(context.Context, string, int, time.Time) (tickets.Reviews, error) {
+			fakeForge(e).ReviewsFunc = func(context.Context, forge.RepoRef, int) ([]forge.Review, error) {
 				reviewCalls++
-				return tickets.Reviews{Count: 1}, nil
+				return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 			}
 			req := assignRun(t, e)
 			if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Nothing to change")); err != nil {
@@ -635,18 +661,18 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 	t.Run("opens new open PR", func(t *testing.T) {
 		e := newEngine(t)
-		github := &githubPRs{pr: PR{Number: 42}}
-		e.FindPR = github.find
+		github := &githubPRs{pr: forge.PR{Number: 42}}
+		fakeForge(e).FindPRFunc = github.find
 		ticket := newIssueTicket(t, e)
 		prReady(t, e, ticket)
 
-		github.pr = PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
+		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
 		if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		github.pr = PR{Number: 43}
+		github.pr = forge.PR{Number: 43}
 		prReady(t, e, ticket)
 
 		got := ticketOf(t, e, ticket.ID)
@@ -662,18 +688,18 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 	t.Run("opens and merges new PR in same run", func(t *testing.T) {
 		e, github, ticket := jobWithOpenPR(t)
 		firstMerged := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
-		github.pr = PR{Number: 42, Merged: true, ChangedAt: firstMerged}
+		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: firstMerged}
 		checkPRs(t, e)
 
 		if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
 		secondMerged := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
-		github.pr = PR{Number: 43, Merged: true, ChangedAt: secondMerged, OpenedAt: secondMerged.Add(-time.Hour)}
+		github.pr = forge.PR{Number: 43, Merged: true, ChangedAt: secondMerged, OpenedAt: secondMerged.Add(-time.Hour)}
 		var reviewedPR int
-		e.Reviews = func(_ context.Context, _ string, number int, _ time.Time) (tickets.Reviews, error) {
+		fakeForge(e).ReviewsFunc = func(_ context.Context, _ forge.RepoRef, number int) ([]forge.Review, error) {
 			reviewedPR = number
-			return tickets.Reviews{Count: 1}, nil
+			return reviewsAt(secondMerged.Add(-time.Minute)), nil
 		}
 		req := assignRun(t, e)
 		if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Merged #43")); err != nil {
@@ -690,13 +716,13 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 
 	t.Run("failed rerun that opens new open PR keeps watching new PR", func(t *testing.T) {
 		e, github, ticket := jobWithOpenPR(t)
-		github.pr = PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
+		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
 		if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		github.pr = PR{Number: 43}
+		github.pr = forge.PR{Number: 43}
 		req := assignRun(t, e)
 		if err := e.Complete(t.Context(), req.RunID, protocol.Completion{State: tickets.RunFailed, Error: "ci failed"}); err != nil {
 			t.Fatal(err)
@@ -706,7 +732,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatalf("after failed rerun with new open PR: %+v", got)
 		}
 		merged := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
-		github.pr = PR{Number: 43, Merged: true, ChangedAt: merged}
+		github.pr = forge.PR{Number: 43, Merged: true, ChangedAt: merged}
 		checkPRs(t, e)
 		got = ticketOf(t, e, ticket.ID)
 		if got.State != tickets.StateDone || got.PRNumber != 43 || got.PRState != tickets.PRMerged {
@@ -716,7 +742,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 
 	t.Run("multiple consecutive reruns without new PR never reattach historical PR", func(t *testing.T) {
 		e, github, ticket := jobWithOpenPR(t)
-		github.pr = PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
+		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
 		// First rerun fails without opening a PR.
@@ -747,14 +773,14 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 
 	t.Run("reopened closed PR is attached and can later merge", func(t *testing.T) {
 		e, github, ticket := jobWithOpenPR(t)
-		github.pr = PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
+		github.pr = forge.PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
 		if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
 		// Someone reopens PR #42 on GitHub before the rerun completes.
-		github.pr = PR{Number: 42}
+		github.pr = forge.PR{Number: 42}
 		prReady(t, e, ticket)
 		if got := ticketOf(t, e, ticket.ID); got.State != tickets.StatePRReady || got.PRNumber != 42 || got.PRState != tickets.PROpen {
 			t.Fatalf("after reopened PR: %+v", got)
@@ -765,7 +791,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		merged := time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)
-		github.pr = PR{Number: 42, Merged: true, ChangedAt: merged}
+		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged}
 		req := assignRun(t, e)
 		if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Merged reopened PR")); err != nil {
 			t.Fatal(err)

@@ -257,6 +257,9 @@ type Ticket struct {
 	RunsOn      []string          `json:"runs_on,omitempty"`
 	Vars        map[string]string `json:"vars,omitempty"`
 	PRNumber    int               `json:"pr_number,omitempty"`
+	// PRURL links to the pull request. The API sets it from the repository's
+	// forge; the store never keeps it.
+	PRURL string `json:"pr_url,omitempty"`
 	// PreviousPRNumber is the highest pull request number that merged or closed
 	// before a rerun or reply cleared it, so later runs on the reused branch do
 	// not re-attach historical pull requests.

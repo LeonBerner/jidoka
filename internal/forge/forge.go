@@ -1,0 +1,197 @@
+// Package forge is the seam between Jidoka and the code hosts it works on.
+// Every pull request, issue, comment, label, token and web link the control
+// plane needs goes through a Forge, so nothing outside an adapter knows how a
+// host spells its states or its errors.
+package forge
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Forge is one code host, such as GitHub.
+type Forge interface {
+	// FindPR returns the pull request for a branch: the open one, or
+	// otherwise the newest. It is nil when the branch has none.
+	FindPR(ctx context.Context, repo RepoRef, branch string) (*PR, error)
+	// PullRequest reads a pull request's state, head commit and merge state.
+	PullRequest(ctx context.Context, repo RepoRef, number int) (PullRequest, error)
+	// Checks lists the checks on a pull request's head commit.
+	Checks(ctx context.Context, repo RepoRef, number int) ([]Check, error)
+	// Merge merges a pull request only if its head is still head, deletes
+	// its branch, and returns the commit landed on the base branch when the
+	// host reports it.
+	Merge(ctx context.Context, repo RepoRef, number int, head string) (string, error)
+	// UpdateBranch brings a pull request's branch up to date with its base.
+	UpdateBranch(ctx context.Context, repo RepoRef, number int) error
+	// Reviews lists a pull request's submitted reviews, oldest first.
+	Reviews(ctx context.Context, repo RepoRef, number int) ([]Review, error)
+	// Comment adds a comment to an issue or pull request.
+	Comment(ctx context.Context, repo RepoRef, number int, body string) error
+	AddLabel(ctx context.Context, repo RepoRef, number int, label string) error
+	RemoveLabel(ctx context.Context, repo RepoRef, number int, label string) error
+	// Issue reads an issue. A pull request reads with IsPR set.
+	Issue(ctx context.Context, repo RepoRef, number int) (Issue, error)
+	// Access reads the repository's default branch, whether it is protected,
+	// and whether Jidoka's login administers it.
+	Access(ctx context.Context, repo RepoRef) (Access, error)
+	// StepToken mints a short-lived token for one repository, for a run's
+	// steps. It returns ErrNoStepToken when runs use the runner's own
+	// credentials instead.
+	StepToken(ctx context.Context, repo RepoRef) (string, error)
+	// Identity is the bot account runs commit as. It returns ErrNoIdentity
+	// when runs commit as the configured handle instead.
+	Identity(ctx context.Context) (Identity, error)
+	PRURL(repo RepoRef, number int) string
+	IssueURL(repo RepoRef, number int) string
+}
+
+var (
+	// ErrNoStepToken means the forge mints no tokens, so a run uses the
+	// runner's own credentials.
+	ErrNoStepToken = errors.New("the forge mints no step tokens")
+	// ErrNoIdentity means the forge has no bot account of its own.
+	ErrNoIdentity = errors.New("the forge has no bot identity")
+	// ErrNoForge means no configured forge serves a repository's host.
+	ErrNoForge = errors.New("no forge is configured for this host")
+)
+
+// Forges finds the forge for a repository by its host.
+type Forges map[string]Forge
+
+// For returns the forge that serves repo's host.
+func (fs Forges) For(repo RepoRef) (Forge, error) {
+	if f, ok := fs[repo.Host]; ok && f != nil {
+		return f, nil
+	}
+	return nil, fmt.Errorf("%s: %w", repo, ErrNoForge)
+}
+
+// Resolve parses a stored repository name and finds its forge.
+func (fs Forges) Resolve(repo string) (Forge, RepoRef, error) {
+	ref, err := ParseRepo(repo)
+	if err != nil {
+		return nil, RepoRef{}, err
+	}
+	f, err := fs.For(ref)
+	return f, ref, err
+}
+
+// PRURL links to a pull request, or is empty when repo names no configured
+// forge or number is not a pull request.
+func (fs Forges) PRURL(repo string, number int) string {
+	f, ref, err := fs.Resolve(repo)
+	if err != nil || number <= 0 {
+		return ""
+	}
+	return f.PRURL(ref, number)
+}
+
+// IssueURL links to an issue, or is empty when repo names no configured forge.
+func (fs Forges) IssueURL(repo string, number int) string {
+	f, ref, err := fs.Resolve(repo)
+	if err != nil || number <= 0 {
+		return ""
+	}
+	return f.IssueURL(ref, number)
+}
+
+// PRState is whether a pull request is open, merged or closed unmerged.
+type PRState string
+
+const (
+	PROpen   PRState = "open"
+	PRClosed PRState = "closed"
+	PRMerged PRState = "merged"
+)
+
+// PR is the pull request found for a branch.
+type PR struct {
+	Number int
+	// Closed means closed without merging.
+	Closed bool
+	Merged bool
+	// MergeSHA is the commit landed on the base branch when Merged is true.
+	MergeSHA string
+	// ChangedAt is when it merged or closed, if the host said.
+	ChangedAt time.Time
+	// OpenedAt is when it was opened, if the host said.
+	OpenedAt time.Time
+}
+
+// MergeState is what the host says about merging a pull request's branch.
+type MergeState string
+
+const (
+	// MergeReady means nothing stops a merge once checks pass.
+	MergeReady MergeState = "ready"
+	// MergeBlocked means the host may refuse a merge for its own reasons,
+	// such as a required review. Jidoka still asks, so the person reads the
+	// host's answer.
+	MergeBlocked MergeState = "blocked"
+	// MergeBehind means the branch is behind its base and must be updated.
+	MergeBehind MergeState = "behind"
+	// MergeConflicting means the branch conflicts with its base.
+	MergeConflicting MergeState = "conflicting"
+	// MergeUnknown means the host is still working it out.
+	MergeUnknown MergeState = "unknown"
+)
+
+// PullRequest is one pull request as the host reports it.
+type PullRequest struct {
+	Number     int
+	URL        string
+	State      PRState
+	MergeState MergeState
+	HeadSHA    string
+}
+
+// CheckState is where one check on a commit stands.
+type CheckState string
+
+const (
+	CheckPass      CheckState = "pass"
+	CheckFail      CheckState = "fail"
+	CheckPending   CheckState = "pending"
+	CheckSkipped   CheckState = "skipped"
+	CheckCancelled CheckState = "cancelled"
+)
+
+// Check is one check on a pull request's head commit.
+type Check struct {
+	Name  string
+	State CheckState
+	Link  string
+}
+
+// Review is one submitted review of a pull request.
+type Review struct {
+	Login       string
+	Bot         bool
+	SubmittedAt time.Time
+}
+
+// Issue is an issue's title and text.
+type Issue struct {
+	Title string
+	Body  string
+	// IsPR is true when the number belongs to a pull request.
+	IsPR bool
+}
+
+// Access is what Jidoka's login may do on a repository.
+type Access struct {
+	DefaultBranch string
+	Protected     bool
+	// Admin means the login can change settings, and so get around branch
+	// protection.
+	Admin bool
+}
+
+// Identity is the name and email runs commit as.
+type Identity struct {
+	Name  string
+	Email string
+}

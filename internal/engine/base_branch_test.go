@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -15,37 +17,39 @@ import (
 func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		mergeState string
-		checks     []ship.Check
+		mergeState forge.MergeState
+		checks     []forge.Check
 		updateErr  error
 	}{
 		{
 			name:       "failing check",
-			mergeState: "CLEAN",
-			checks:     []ship.Check{{Name: "ci", Bucket: "fail", Link: "https://ci.example.test/1"}},
+			mergeState: forge.MergeReady,
+			checks:     []forge.Check{{Name: "ci", State: forge.CheckFail, Link: "https://ci.example.test/1"}},
 		},
 		{
 			name:       "DIRTY merge conflict",
-			mergeState: "DIRTY",
-			checks:     []ship.Check{{Name: "ci", Bucket: "pending"}},
+			mergeState: forge.MergeConflicting,
+			checks:     []forge.Check{{Name: "ci", State: forge.CheckPending}},
 		},
 		{
 			name:       "UpdateBranch conflict",
-			mergeState: "BEHIND",
-			checks:     []ship.Check{{Name: "ci", Bucket: "pass"}},
-			updateErr:  errors.New("merge conflict between base and head"),
+			mergeState: forge.MergeBehind,
+			checks:     []forge.Check{{Name: "ci", State: forge.CheckPass}},
+			updateErr:  forge.Classify(forge.Conflict, errors.New("merge conflict between base and head")),
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEngine(t)
 			e.AutoMerge = true
 			e.StewardRetries = 2
-			pull := &fakePull{
-				pr:     ship.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: "OPEN", MergeStateStatus: tc.mergeState, HeadRefOid: "sha1"},
-				checks: tc.checks,
+			pull := &forgetest.Pull{
+				PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: tc.mergeState, HeadSHA: "sha1"},
+				Checks: tc.checks,
 			}
-			e.FindPR = func(_ context.Context, _, _ string) (*PR, error) { return &PR{Number: 42}, nil }
-			e.PullRequests = func(string, int) ship.GitHub { return pull }
+			fakeForge(e).FindPRFunc = func(_ context.Context, _ forge.RepoRef, _ string) (*forge.PR, error) {
+				return &forge.PR{Number: 42}, nil
+			}
+			fakeForge(e).SetPull("owner/repo", pull)
 			log := &bytes.Buffer{}
 			e.Log = log
 
@@ -72,7 +76,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			pull.updateErr = tc.updateErr
+			pull.UpdateErr = tc.updateErr
 			checkPRs(t, e)
 
 			got := ticketOf(t, e, ticket.ID)

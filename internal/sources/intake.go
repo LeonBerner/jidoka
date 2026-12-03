@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -33,7 +33,8 @@ type AssignRequest struct {
 
 // Intake is the one way the Assign box, the run API and schedules create tickets.
 type Intake struct {
-	Client        *ghclient.Client
+	// Forges read the issues a request names.
+	Forges        forge.Forges
 	Store         *tickets.Store
 	DefaultPreset string
 	Repositories  []string
@@ -49,6 +50,19 @@ func (i *Intake) Update(defaultPreset string, repositories []string, presets fun
 	i.Repositories = slices.Clone(repositories)
 	i.Presets = presets
 	i.mu.Unlock()
+}
+
+// SetForges replaces the forges issues are read from.
+func (i *Intake) SetForges(forges forge.Forges) {
+	i.mu.Lock()
+	i.Forges = forges
+	i.mu.Unlock()
+}
+
+func (i *Intake) forges() forge.Forges {
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	return i.Forges
 }
 
 // ConfigRepositories returns a copy of the repositories listed in config.yaml.
@@ -68,7 +82,7 @@ func invalid(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidRequest, fmt.Sprintf(format, arguments...))
 }
 
-func issueText(issue ghclient.Issue, author, request string) string {
+func issueText(issue forge.Issue, author, request string) string {
 	return fmt.Sprintf("%s\n\n%s\n\nRequest from %s:\n%s", issue.Title, issue.Body, author, request)
 }
 
@@ -158,18 +172,22 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 		if existing, found, err := i.existing(ctx, key, repository, request.IssueNumber); err != nil || found {
 			return existing, false, err
 		}
-		issue, err := i.Client.Issue(ctx, repository, request.IssueNumber)
-		if ghclient.IsNotFound(err) {
+		host, repo, err := i.forges().Resolve(repository)
+		if err != nil {
+			return tickets.Ticket{}, false, invalid("%v", err)
+		}
+		issue, err := host.Issue(ctx, repo, request.IssueNumber)
+		if forge.IsNotFound(err) {
 			return tickets.Ticket{}, false, invalid("%s has no issue %d", repository, request.IssueNumber)
 		}
 		if err != nil {
 			return tickets.Ticket{}, false, err
 		}
-		if issue.IsPR() {
+		if issue.IsPR {
 			return tickets.Ticket{}, false, invalid("%d is a pull request, not an issue", request.IssueNumber)
 		}
 		ticket.IssueNumber, ticket.Title = request.IssueNumber, issue.Title
-		ticket.SourceURL = tickets.GitHubIssueURL(repository, request.IssueNumber)
+		ticket.SourceURL = host.IssueURL(repo, request.IssueNumber)
 		ticket.Body = issueText(issue, by, "Work on this issue.")
 	}
 	return i.Store.CreateTicket(ctx, ticket)

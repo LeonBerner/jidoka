@@ -32,7 +32,21 @@ const maxGateReasonBytes = 1024
 var errGateUnresumable = errors.New("gate cannot be resumed")
 
 func (s *Server) writeTicket(w http.ResponseWriter, _ *http.Request, status int, ticket tickets.Ticket) {
-	writeJSON(w, status, ticket)
+	writeJSON(w, status, s.linkPR(ticket))
+}
+
+// linkPR sets the ticket's pull request link from its repository's forge.
+func (s *Server) linkPR(ticket tickets.Ticket) tickets.Ticket {
+	ticket.PRURL = s.state().forges.PRURL(ticket.Repo, ticket.PRNumber)
+	return ticket
+}
+
+// linkPRs sets every ticket's pull request link.
+func (s *Server) linkPRs(list []tickets.Ticket) {
+	forges := s.state().forges
+	for i := range list {
+		list[i].PRURL = forges.PRURL(list[i].Repo, list[i].PRNumber)
+	}
 }
 
 func writeTicketError(w http.ResponseWriter, err error) {
@@ -109,6 +123,7 @@ func (s *Server) listTickets(w http.ResponseWriter, r *http.Request, _ string) {
 			writeTicketError(w, err)
 			return
 		}
+		s.linkPRs(page.Tickets)
 		writeJSON(w, http.StatusOK, page)
 		return
 	}
@@ -135,6 +150,7 @@ func (s *Server) listTickets(w http.ResponseWriter, r *http.Request, _ string) {
 		writeTicketError(w, err)
 		return
 	}
+	s.linkPRs(page.Tickets)
 	writeJSON(w, http.StatusOK, page)
 }
 
@@ -166,7 +182,7 @@ func (s *Server) getTicket(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	loaded := s.factoryForTicket(ticket)
-	detail := map[string]any{"ticket": ticket, "entries": entries, "runs": runs, "figures": figures, "steps": presetStepsFrom(loaded, ticket.Agent, ticket.Harness, ticket.Model)}
+	detail := map[string]any{"ticket": s.linkPR(ticket), "entries": entries, "runs": runs, "figures": figures, "steps": presetStepsFrom(loaded, ticket.Agent, ticket.Harness, ticket.Model)}
 	if ticket.ParentTicketID != "" {
 		detail["parent_id"] = ticket.ParentTicketID
 	}
@@ -584,7 +600,7 @@ func (s *Server) rerunTicket(w http.ResponseWriter, r *http.Request, tokenName s
 	}
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "job.rerun", actorID, actorName, ticket.ID, "succeeded")
-	writeJSON(w, http.StatusOK, ticket)
+	writeJSON(w, http.StatusOK, s.linkPR(ticket))
 }
 
 func (s *Server) cancelTicket(w http.ResponseWriter, r *http.Request, tokenName string) {

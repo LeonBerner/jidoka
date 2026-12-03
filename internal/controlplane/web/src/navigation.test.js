@@ -13,7 +13,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   }
   let signedIn = false;
   const now = new Date().toISOString();
-  const ticket = { id: "t_new", state: "done", repo: "owner/repo", agent: "coding", pr_number: 44, title: "Center the toasts", created_by: "alice", created_at: now, updated_at: now };
+  const ticket = { id: "t_new", state: "done", repo: "owner/repo", agent: "coding", pr_number: 44, pr_url: "https://github.com/owner/repo/pull/44", title: "Center the toasts", created_by: "alice", created_at: now, updated_at: now };
   const older = { ...ticket, id: "t_old", title: "An older job", pr_number: undefined, created_at: "2026-11-01T00:00:00Z" };
   const run = { id: "run_1", ticket_id: "t_new", kind: "agent", runner: "runner-1", status: "failed", started_at: now, ended_at: now, stages: [{ name: "checkout", state: "succeeded", duration_millis: 5088 }, { name: "test", state: "failed", duration_millis: 900, error: "command exited with status 1" }, { name: "publish", state: "skipped" }] };
   const events = [

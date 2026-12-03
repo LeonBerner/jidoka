@@ -52,7 +52,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	}
 
 	// Default repositories inherit all github.repositories.
-	poller, err := githubIssuesPoller(base, testFactory(), nil, intake, intake.Store, io.Discard)
+	poller, err := githubIssuesPoller(base, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
 	}
@@ -66,7 +66,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	// Explicit subset of github.repositories.
 	subset := base
 	subset.GitHubIssues.Repositories = []string{"Owner/Beta"}
-	poller, err = githubIssuesPoller(subset, testFactory(), nil, intake, intake.Store, io.Discard)
+	poller, err = githubIssuesPoller(subset, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("subset poller = %v, err = %v", poller, err)
 	}
@@ -77,14 +77,14 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	// Repository outside github.repositories is rejected.
 	outside := base
 	outside.GitHubIssues.Repositories = []string{"owner/unknown"}
-	if _, err := githubIssuesPoller(outside, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
+	if _, err := githubIssuesPoller(outside, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
 		t.Fatalf("outside repo err = %v", err)
 	}
 
 	// Unknown preset is rejected.
 	badPreset := base
 	badPreset.GitHubIssues.Preset = "nonexistent"
-	if _, err := githubIssuesPoller(badPreset, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
+	if _, err := githubIssuesPoller(badPreset, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
 		t.Fatalf("bad preset err = %v", err)
 	}
 
@@ -93,7 +93,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "")
 	noCreds := base
 	noCreds.GitHubIssues.Token = ""
-	if _, err := githubIssuesPoller(noCreds, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.GitHubTokenEnv) {
+	if _, err := githubIssuesPoller(noCreds, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.GitHubTokenEnv) {
 		t.Fatalf("missing creds err = %v", err)
 	}
 
@@ -328,7 +328,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 	}
 
 	// Preset with only optional inputs (including empty-string default) is accepted via fallback.
-	if poller, err := githubIssuesPoller(base, loaded, nil, intake, intake.Store, io.Discard); err != nil || poller == nil {
+	if poller, err := githubIssuesPoller(base, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
 		t.Fatalf("optional-input fallback preset rejected: poller = %v, err = %v", poller, err)
 	}
 
@@ -346,7 +346,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 	// Explicit github_issues.preset with required inputs is rejected by githubIssuesPoller and New.
 	explicitCfg := base
 	explicitCfg.GitHubIssues.Preset = "deploy"
-	if _, err := githubIssuesPoller(explicitCfg, loaded, nil, intake, intake.Store, io.Discard); err == nil ||
+	if _, err := githubIssuesPoller(explicitCfg, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
@@ -372,7 +372,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 	// Fallback server.default_preset with required inputs is rejected by githubIssuesPoller and New.
 	fallbackCfg := base
 	fallbackCfg.Server.DefaultPreset = "deploy"
-	if _, err := githubIssuesPoller(fallbackCfg, loaded, nil, intake, intake.Store, io.Discard); err == nil ||
+	if _, err := githubIssuesPoller(fallbackCfg, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {

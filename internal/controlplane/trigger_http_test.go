@@ -450,7 +450,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}
 
-	// CheckPRs auto-merges via ghclient.MergePR -> pr view --json mergeCommit -> fires on_merge with MergeSHA.
+	// CheckPRs auto-merges through the GitHub forge (gh pr merge, then pr view --json mergeCommit) and fires on_merge with MergeSHA.
 	if err := f.server.engine.CheckPRs(t.Context()); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}

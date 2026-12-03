@@ -205,7 +205,7 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
     {
       ...makeTicket(1, { state: "done", source: "linear", minutesAgo: 1 }),
       title: "Auto-merged low risk",
-      pr_number: 101,
+      pr_number: 101, pr_url: "https://github.com/owner/repo/pull/101",
       pr_state: "merged",
       merge_gate_decision: "approve",
       merge_gate_risk: "low",
@@ -214,7 +214,7 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
     {
       ...makeTicket(2, { state: "pr_ready", source: "linear", minutesAgo: 2 }),
       title: "Held medium risk",
-      pr_number: 102,
+      pr_number: 102, pr_url: "https://github.com/owner/repo/pull/102",
       pr_state: "open",
       merge_gate_decision: "approve",
       merge_gate_risk: "medium",
@@ -223,7 +223,7 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
     {
       ...makeTicket(3, { state: "pr_ready", source: "api", minutesAgo: 3 }),
       title: "Held high risk",
-      pr_number: 103,
+      pr_number: 103, pr_url: "https://github.com/owner/repo/pull/103",
       pr_state: "open",
       merge_gate_decision: "human_review",
       merge_gate_risk: "high",
@@ -236,7 +236,7 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
     {
       ...makeTicket(5, { state: "pr_ready", source: "api", minutesAgo: 5 }),
       title: "Legacy PR without merge gate",
-      pr_number: 105,
+      pr_number: 105, pr_url: "https://github.com/owner/repo/pull/105",
       pr_state: "open",
     },
   ];
@@ -303,14 +303,14 @@ test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI
     {
       ...makeTicket(1, { state: "pr_ready", source: "linear", minutesAgo: 1 }),
       title: "Approved PR waiting on CI",
-      pr_number: 201,
+      pr_number: 201, pr_url: "https://github.com/owner/repo/pull/201",
       pr_state: "open",
       shipping: '{"since":"2026-11-27T15:00:00Z","head":"abc"}',
     },
     {
       ...makeTicket(2, { state: "pr_ready", source: "linear", minutesAgo: 2 }),
       title: "Held PR needing review",
-      pr_number: 202,
+      pr_number: 202, pr_url: "https://github.com/owner/repo/pull/202",
       pr_state: "open",
       shipping: '{"hold":"merge gate requires human review"}',
     },
@@ -356,7 +356,7 @@ test("Board places waiting gate jobs in Review with a Gate badge and includes th
     {
       ...makeTicket(2, { state: "pr_ready", source: "linear", minutesAgo: 2 }),
       title: "Open PR needing review",
-      pr_number: 301,
+      pr_number: 301, pr_url: "https://github.com/owner/repo/pull/301",
       pr_state: "open",
     },
     {

@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 const (
@@ -36,7 +38,6 @@ const (
 )
 
 var (
-	repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,99})/[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,99})$`)
 	secretPattern     = regexp.MustCompile(`(?i)(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_]+)`)
 	httpStatusPattern = regexp.MustCompile(`(?i)\bhttp\s+([1-5][0-9]{2})\b`)
 )
@@ -199,7 +200,7 @@ func decode(operation string, output []byte, target any) error {
 }
 
 func validRepository(repository string) error {
-	if !repositoryPattern.MatchString(repository) || strings.Contains(repository, "..") {
+	if _, err := forge.ParseGitHubRepo(repository); err != nil {
 		return fmt.Errorf("invalid GitHub repository %q", repository)
 	}
 	return nil
@@ -345,6 +346,28 @@ func (c *Client) PostComment(ctx context.Context, repository string, number int,
 		return err
 	}
 	_, err = c.run(ctx, repository, "post comment", input, "api", "--method", "POST", fmt.Sprintf("repos/%s/issues/%d/comments", repository, number), "--input", "-")
+	return err
+}
+
+// AddLabel adds a label to an issue or PR.
+func (c *Client) AddLabel(ctx context.Context, repository string, number int, label string) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	input, err := json.Marshal(map[string][]string{"labels": {label}})
+	if err != nil {
+		return err
+	}
+	_, err = c.run(ctx, repository, "add label", input, "api", "--method", "POST", fmt.Sprintf("repos/%s/issues/%d/labels", repository, number), "--input", "-")
+	return err
+}
+
+// RemoveLabel removes a label from an issue or PR.
+func (c *Client) RemoveLabel(ctx context.Context, repository string, number int, label string) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	_, err := c.run(ctx, repository, "remove label", nil, "api", "--method", "DELETE", fmt.Sprintf("repos/%s/issues/%d/labels/%s", repository, number, url.PathEscape(label)))
 	return err
 }
 

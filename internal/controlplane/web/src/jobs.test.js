@@ -44,7 +44,9 @@ test("a job a runner holds is running", () => {
 });
 
 test("helpers", () => {
-  assert.equal(prLink({ repo: "owner/repo", pr_number: 4 }), "https://github.com/owner/repo/pull/4");
+  assert.equal(prLink({ repo: "owner/repo", pr_number: 4, pr_url: "https://github.com/owner/repo/pull/4" }), "https://github.com/owner/repo/pull/4");
+  assert.equal(prLink({ repo: "codeberg.org/o/n", pr_number: 4, pr_url: "https://codeberg.org/o/n/pulls/4" }), "https://codeberg.org/o/n/pulls/4");
+  assert.equal(prLink({ repo: "owner/repo", pr_number: 4 }), "");
   assert.equal(prLink({ repo: "owner/repo" }), "");
   assert.equal(formatDuration(5088), "5s");
   assert.equal(formatDuration(125000), "2m 5s");
@@ -174,8 +176,8 @@ test("quick filters pick jobs by state, and count within the source", () => {
 });
 
 test("a job's pull request chip has its number, state and GitHub link", () => {
-  assert.deepEqual(prChip({ repo: "owner/repo", pr_number: 4, pr_state: "merged" }), { number: 4, state: "merged", label: "Merged", href: "https://github.com/owner/repo/pull/4" });
-  assert.deepEqual(prChip({ repo: "owner/repo", pr_number: 4 }), { number: 4, state: "", label: "", href: "https://github.com/owner/repo/pull/4" });
+  assert.deepEqual(prChip({ repo: "owner/repo", pr_number: 4, pr_state: "merged", pr_url: "https://github.com/owner/repo/pull/4" }), { number: 4, state: "merged", label: "Merged", href: "https://github.com/owner/repo/pull/4" });
+  assert.deepEqual(prChip({ repo: "owner/repo", pr_number: 4, pr_url: "https://github.com/owner/repo/pull/4" }), { number: 4, state: "", label: "", href: "https://github.com/owner/repo/pull/4" });
   assert.equal(prChip({ repo: "owner/repo" }), null);
 });
 

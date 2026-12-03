@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -174,8 +175,8 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 				},
 			},
 		}}
-		e.FindPR = func(context.Context, string, string) (*PR, error) {
-			return &PR{Number: 7}, nil
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+			return &forge.PR{Number: 7}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		e.now = func() time.Time { return now }
@@ -280,8 +281,8 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 				},
 			},
 		}}
-		e.FindPR = func(context.Context, string, string) (*PR, error) {
-			return &PR{Number: 9}, nil
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+			return &forge.PR{Number: 9}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		e.now = func() time.Time { return now }

@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/ghclient"
+	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
@@ -136,7 +136,7 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 		executor, err := agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
 		if err == nil {
 			// A failed scope lookup must not prevent the runner from taking work.
-			if scopes, scopeErr := ghclient.New().TokenScopes(ctx); scopeErr == nil {
+			if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
 				warnAboutTokenScopes(options.stderr, scopes)
 			}
 		}
@@ -145,7 +145,7 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 	executor, err := agentrunner.NewLocal(runnerConfig)
 	if err == nil {
 		// A failed scope lookup must not prevent the runner from taking work.
-		if scopes, scopeErr := ghclient.New().TokenScopes(ctx); scopeErr == nil {
+		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
 			warnAboutTokenScopes(options.stderr, scopes)
 		}
 	}
