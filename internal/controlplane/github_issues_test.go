@@ -24,6 +24,8 @@ type stubGitHubTracker struct {
 }
 
 func (s *stubGitHubTracker) Name() string { return "github" }
+func (s *stubGitHubTracker) Scope() string { return "" }
+func (s *stubGitHubTracker) Unrouted(reason string) string { return reason }
 func (s *stubGitHubTracker) Assignments(context.Context, time.Time) ([]sources.Assignment, error) {
 	s.polls.Add(1)
 	return nil, nil
@@ -566,6 +568,8 @@ type recordingTracker struct {
 }
 
 func (r *recordingTracker) Name() string { return r.name }
+func (r *recordingTracker) Scope() string { return "" }
+func (r *recordingTracker) Unrouted(reason string) string { return reason }
 func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]sources.Assignment, error) {
 	var out []sources.Assignment
 	for _, a := range r.assignments {
