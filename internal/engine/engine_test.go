@@ -222,6 +222,24 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 	}
 }
 
+func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
+	e := newEngine(t)
+	fakeForge(e)
+	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "codeberg.org/owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:codeberg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != tickets.StateFailed || !strings.Contains(message, "cannot reach the repository") || !strings.Contains(message, "codeberg.org/owner/repo") {
+		t.Fatalf("message = %q", message)
+	}
+}
+
 func TestAPresetTimeoutReplacesTheRunDeadline(t *testing.T) {
 	e := newEngine(t)
 	preset := testPreset()

@@ -224,3 +224,23 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestDeliverDropsMessagesForARepositoryNoForgeServes(t *testing.T) {
+	e := newEngine(t)
+	var log bytes.Buffer
+	e.Log = &log
+	posts := recordPosts(e)
+	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "github", Repo: "codeberg.org/owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:codeberg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Deliver(t.Context()); err != nil {
+		t.Fatalf("Deliver = %v, want the unpostable message dropped", err)
+	}
+	if len(*posts) != 0 || !strings.Contains(log.String(), "codeberg.org/owner/repo#3") {
+		t.Fatalf("posts = %+v, log = %q", *posts, log.String())
+	}
+	if entries, _ := e.Store.Entries(t.Context(), ticket.ID); entries[1].PostedAt == nil {
+		t.Fatalf("entry was not marked handled: %+v", entries[1])
+	}
+}

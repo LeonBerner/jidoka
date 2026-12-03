@@ -522,7 +522,7 @@ func runCredentials(ctx context.Context, cfg *runConfig, repo string) (string, f
 	}
 	host, ref, err := cfg.forges.Resolve(repo)
 	if err != nil {
-		return "", identity, sentence(fmt.Sprintf("Jidoka could not get a GitHub token from the GitHub App: %v", err))
+		return "", identity, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
 	}
 	token, err := host.StepToken(ctx, ref)
 	if errors.Is(err, forge.ErrNoStepToken) {
