@@ -78,7 +78,7 @@ func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandbox
 
 var sandboxedRuns atomic.Int64
 
-// request is a run of one step, with a run ID of its own.
+// sandboxedRequest is a run of one step, with a run ID of its own.
 func sandboxedRequest(script string) runner.RunRequest {
 	request := localRequest(runner.Step{Name: "probe", Run: script})
 	request.RunID = fmt.Sprintf("run_%024x", sandboxedRuns.Add(1))
