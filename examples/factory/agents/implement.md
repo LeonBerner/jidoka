@@ -31,5 +31,9 @@ branch.
   bugs, edge cases, unintended edits, and missing tests, and fix anything you
   find.
 - Commit as you go, with clear messages.
+- Never change files under `.github/workflows/`. Jidoka's GitHub App cannot
+  push them, so the push would fail and the job's work would be lost. When the
+  request needs a workflow change, write the exact change into assumptions.md
+  for a person to make.
 
 Never push, open a pull request or merge. The next step does that.

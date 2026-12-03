@@ -213,6 +213,14 @@ func TestCheckpointRespectsMaxPatchBytesCap(t *testing.T) {
 	if res.Checkpoint != nil {
 		t.Fatalf("expected oversized checkpoint to be dropped, got %d bytes", res.Checkpoint.SizeBytes())
 	}
+	// Losing the work must not be silent: the failed step says why it cannot resume.
+	const lost = "no checkpoint saved, so this run cannot resume: checkpoint exceeds maximum size"
+	if stage := res.Stages[2]; !strings.Contains(stage.Error, lost) {
+		t.Fatalf("stage error = %q, want it to contain %q", stage.Error, lost)
+	}
+	if !strings.Contains(res.Error, lost) {
+		t.Fatalf("run error = %q, want it to contain %q", res.Error, lost)
+	}
 }
 
 func TestCheckpointHandlesMergeCommitsAndReusesChangePatch(t *testing.T) {

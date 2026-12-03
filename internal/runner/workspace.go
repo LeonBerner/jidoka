@@ -352,18 +352,22 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			if said := stderr.String(); said != "" && result.State == StateFailed {
 				entry.Error = strings.TrimPrefix(entry.Error+": "+said, ": ")
 			}
-			output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 			// Keep an explanation the failing step left in result.md.
 			if result.State == StateFailed || result.State == StateTimedOut {
 				if summary, readErr := readControlFile(workspace.Control, "result.md"); readErr == nil && summary != "" && summary != beforeResult {
 					output.Report = &protocol.Report{Outcome: protocol.OutcomeFailed, Summary: summary, FailedStep: step.Name}
 				}
 				if canCheckpointStep(request.Steps, index) {
-					if cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name); cpErr == nil {
-						output.Checkpoint = cp
+					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name)
+					if cpErr != nil {
+						// The workspace is deleted after the run, so without a
+						// checkpoint every earlier step's work is gone.
+						entry.Error = strings.TrimPrefix(entry.Error+"; no checkpoint saved, so this run cannot resume: "+cpErr.Error(), "; ")
 					}
+					output.Checkpoint = cp
 				}
 			}
+			output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 			break
 		}
 		if resumeIdx >= 0 && index == checkoutIdx && index < resumeIdx && !restored {
