@@ -69,7 +69,11 @@ func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) 
 		}
 	}
 	if len(testFiles) > 0 {
-		args := append([]string{"diff", "--no-renames", "--unified=0", "--no-color", diffRange, "--"}, testFiles...)
+		// Here a moved test file must show only the lines it changed, or the
+		// skips it already had read as added. Renames are found only between
+		// test files, so a file that becomes a test by its move still shows
+		// every line.
+		args := append([]string{"diff", "--find-renames", "--unified=0", "--no-color", diffRange, "--"}, testFiles...)
 		patchOut, err := gitOutput(ctx, git, args...)
 		if err != nil {
 			return nil, fmt.Errorf("tripwire could not inspect test diff: %w", err)

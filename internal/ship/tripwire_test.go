@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -13,7 +16,7 @@ func TestCheckTripwireCleanChangePasses(t *testing.T) {
 		switch {
 		case len(args) >= 4 && args[0] == "diff" && args[1] == "--no-renames" && args[2] == "--name-only" && args[3] == "-z":
 			_, _ = io.WriteString(stdout, "pkg/math/multiply.go\x00pkg/math/multiply_test.go\x00")
-		case len(args) >= 3 && args[0] == "diff" && args[1] == "--no-renames" && args[2] == "--unified=0":
+		case len(args) >= 3 && args[0] == "diff" && args[1] == "--find-renames" && args[2] == "--unified=0":
 			_, _ = io.WriteString(stdout, "+++ b/pkg/math/multiply_test.go\n+func TestMultiply(t *testing.T) { os.Exit(1) }\n")
 		default:
 			t.Fatalf("unexpected git call: %v", args)
@@ -43,7 +46,7 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 				"src/__tests__/widget.js",
 				"src/lib.rs",
 			}, "\x00")+"\x00")
-		case len(args) >= 3 && args[0] == "diff" && args[1] == "--no-renames" && args[2] == "--unified=0":
+		case len(args) >= 3 && args[0] == "diff" && args[1] == "--find-renames" && args[2] == "--unified=0":
 			_, _ = io.WriteString(stdout, strings.Join([]string{
 				"--- a/pkg/calc/calc_test.go",
 				"+++ b/pkg/calc/calc_test.go",
@@ -185,5 +188,72 @@ func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 	}
 	if calls[3] != "pr edit 7 --remove-label merge-gate:auto-merge" {
 		t.Fatalf("expected stale label removal (keeping unrelated 'bug' label), got %q", calls[3])
+	}
+}
+
+// skippedTestFile is Go test code with a test that is already skipped.
+const skippedTestFile = "package old\n\nimport \"testing\"\n\nfunc TestNeedsGit(t *testing.T) {\n\tt.Skip(\"git not available\")\n}\n\nfunc TestOne(t *testing.T) {}\n\nfunc TestTwo(t *testing.T) {}\n\nfunc TestThree(t *testing.T) {}\n"
+
+// tripwireRepo makes a repository whose main branch has skippedTestFile at
+// path, lets branch shape the job branch and runs the tripwire on it against
+// main.
+func tripwireRepo(t *testing.T, path string, branch func(repo string)) []string {
+	t.Helper()
+	repo := t.TempDir()
+	run(t, repo, "init", "--quiet")
+	if err := os.MkdirAll(filepath.Join(repo, filepath.Dir(path)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(repo, path), skippedTestFile)
+	run(t, repo, "add", ".")
+	run(t, repo, "commit", "--quiet", "-m", "Start")
+	run(t, repo, "checkout", "--quiet", "-b", "jidoka/t_1")
+	branch(repo)
+	run(t, repo, "add", "--all")
+	run(t, repo, "commit", "--quiet", "-m", "Change")
+	findings, err := CheckTripwire(t.Context(), repoGit(repo), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return findings
+}
+
+// Moving a test file keeps the skips it already had, so it trips nothing.
+func TestCheckTripwireIgnoresSkipsAMovedTestFileAlreadyHad(t *testing.T) {
+	findings := tripwireRepo(t, "old/old_test.go", func(repo string) {
+		run(t, repo, "mv", "old", "new")
+		run(t, repo, "mv", "new/old_test.go", "new/new_test.go")
+	})
+	if len(findings) != 0 {
+		t.Fatalf("findings = %v", findings)
+	}
+}
+
+// A skip added while moving a test file still trips.
+func TestCheckTripwireCatchesASkipAddedToAMovedTestFile(t *testing.T) {
+	findings := tripwireRepo(t, "old/old_test.go", func(repo string) {
+		run(t, repo, "mv", "old/old_test.go", "old/new_test.go")
+		path := filepath.Join(repo, "old", "new_test.go")
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, path, strings.Replace(string(body), "func TestOne(t *testing.T) {}", "func TestOne(t *testing.T) {\n\tt.Skip(\"later\")\n}", 1))
+	})
+	want := "skips tests in old/new_test.go (t.Skip)"
+	if !slices.Contains(findings, want) {
+		t.Fatalf("findings = %v, want %q", findings, want)
+	}
+}
+
+// A file that only becomes a test file when moved is new test code, so its
+// skips trip.
+func TestCheckTripwireCatchesSkipsInAFileMovedIntoATestName(t *testing.T) {
+	findings := tripwireRepo(t, "old/helpers.go", func(repo string) {
+		run(t, repo, "mv", "old/helpers.go", "old/helpers_test.go")
+	})
+	want := "skips tests in old/helpers_test.go (t.Skip)"
+	if !slices.Contains(findings, want) {
+		t.Fatalf("findings = %v, want %q", findings, want)
 	}
 }
