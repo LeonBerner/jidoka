@@ -23,8 +23,8 @@ type stubGitHubTracker struct {
 	polls atomic.Int32
 }
 
-func (s *stubGitHubTracker) Name() string { return "github" }
-func (s *stubGitHubTracker) Scope() string { return "" }
+func (s *stubGitHubTracker) Name() string                  { return "github" }
+func (s *stubGitHubTracker) Scope() string                 { return "" }
 func (s *stubGitHubTracker) Unrouted(reason string) string { return reason }
 func (s *stubGitHubTracker) Assignments(context.Context, time.Time) ([]sources.Assignment, error) {
 	s.polls.Add(1)
@@ -567,8 +567,8 @@ type recordingTracker struct {
 	comments    map[string][]string
 }
 
-func (r *recordingTracker) Name() string { return r.name }
-func (r *recordingTracker) Scope() string { return "" }
+func (r *recordingTracker) Name() string                  { return r.name }
+func (r *recordingTracker) Scope() string                 { return "" }
 func (r *recordingTracker) Unrouted(reason string) string { return reason }
 func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]sources.Assignment, error) {
 	var out []sources.Assignment
