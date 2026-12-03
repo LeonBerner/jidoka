@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func loadForges(t *testing.T, body string) (Config, error) {
@@ -135,5 +136,79 @@ func TestForgesNeverReadATokenFromTheFile(t *testing.T) {
 	_, err := loadForges(t, "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token: secret\n")
 	if err == nil || !strings.Contains(err.Error(), "unknown key token") {
 		t.Fatalf("err = %v, want the token key refused", err)
+	}
+}
+
+func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
+	t.Setenv("FORGEJO_TOKEN", "token")
+	loaded, err := loadForges(t, `forges:
+  - host: git.example.com
+    kind: forgejo
+    handle: jidoka
+    repositories: [team/app, team/site]
+    token_env: FORGEJO_TOKEN
+    issues:
+      allowed_users: [alice, " bob "]
+  - host: codeberg.org
+    kind: forgejo
+    handle: jidoka
+    repositories: [team/app, team/site]
+    token_env: FORGEJO_TOKEN
+    issues:
+      label: agent
+      in_progress_label: agent-working
+      allowed_users: [alice]
+      repositories: [Team/Site, codeberg.org/team/site]
+      pipeline: fast
+      poll_seconds: 30
+      max_jobs_per_hour: 3
+  - host: git.other.test
+    kind: forgejo
+    handle: jidoka
+    token_env: FORGEJO_TOKEN
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := loaded.Forges[0].Issues
+	if defaults == nil || defaults.Label != "jidoka" || defaults.InProgressLabel != "" || !slices.Equal(defaults.AllowedUsers, []string{"alice", "bob"}) ||
+		!slices.Equal(defaults.Repositories, []string{"git.example.com/team/app", "git.example.com/team/site"}) ||
+		defaults.Pipeline != "" || defaults.PollInterval() != time.Minute || defaults.MaxJobsPerHour != 10 {
+		t.Fatalf("defaults = %+v", defaults)
+	}
+	set := loaded.Forges[1].Issues
+	if set.Label != "agent" || set.InProgressLabel != "agent-working" || !slices.Equal(set.Repositories, []string{"codeberg.org/team/site"}) ||
+		set.Pipeline != "fast" || set.PollInterval() != 30*time.Second || set.MaxJobsPerHour != 3 {
+		t.Fatalf("issues = %+v", set)
+	}
+	if loaded.Forges[2].Issues != nil {
+		t.Fatalf("a forge with no issues block takes issues: %+v", loaded.Forges[2].Issues)
+	}
+}
+
+func TestForgeIssuesRejectInvalidSettings(t *testing.T) {
+	t.Setenv("FORGEJO_TOKEN", "token")
+	forge := func(repositories string, issues ...string) string {
+		return "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: " + repositories +
+			"\n    issues:\n      " + strings.Join(issues, "\n      ") + "\n"
+	}
+	for _, test := range []struct {
+		name, body, want string
+	}{
+		{"no allowed users", forge("[team/app]", "label: jidoka"), "forges[0].issues.allowed_users: list the logins allowed to label issues"},
+		{"bad login", forge("[team/app]", "allowed_users: [a b]"), `forges[0].issues.allowed_users: "a b" is not a login`},
+		{"same labels", forge("[team/app]", "allowed_users: [alice]", "in_progress_label: Jidoka"), "forges[0].issues.in_progress_label must differ from label"},
+		{"fast poll", forge("[team/app]", "allowed_users: [alice]", "poll_seconds: 5"), "forges[0].issues.poll_seconds must be at least 10"},
+		{"negative cap", forge("[team/app]", "allowed_users: [alice]", "max_jobs_per_hour: -1"), "forges[0].issues.max_jobs_per_hour must be positive"},
+		{"unlisted repository", forge("[team/app]", "allowed_users: [alice]", "repositories: [team/other]"), "forges[0].issues.repositories: team/other must also be listed in the forge's repositories"},
+		{"no repositories", forge("[]", "allowed_users: [alice]"), "forges[0].issues: list the forge's repositories, whose issues Jidoka watches"},
+		{"unknown key", forge("[team/app]", "allowed_users: [alice]", "preset: default"), "unknown key preset"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := loadForges(t, test.body)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("err = %v, want %q", err, test.want)
+			}
+		})
 	}
 }
