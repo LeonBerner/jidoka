@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -197,10 +198,14 @@ func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
 	}
 }
 
+var httpStatusLine = regexp.MustCompile(`\n[1-5][0-9]{2}\n$`)
+
 func TestSandboxedStepsReachTheNetworkOverTLS(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	output := s.mustSucceed(t, "/usr/bin/git ls-remote https://github.com/git/git HEAD\ncurl -sS -o /dev/null -w '%{http_code}\\n' https://api.github.com/zen")
-	if !strings.Contains(output, "\tHEAD\n") || !strings.HasSuffix(output, "200\n") {
+	// Any HTTP status proves the TLS handshake went through; api.github.com
+	// answers 403 to unauthenticated callers on shared CI addresses.
+	if !strings.Contains(output, "\tHEAD\n") || !httpStatusLine.MatchString(output) {
 		t.Fatalf("output:\n%s", output)
 	}
 }

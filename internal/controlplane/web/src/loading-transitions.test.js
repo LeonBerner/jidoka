@@ -362,15 +362,16 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
   await act(async () => root.unmount());
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.jsx");
   root = await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
-  assert.ok(document.querySelector(".new-job-skeleton[role='status'][aria-busy='true']"));
-  assert.ok(document.querySelector(".new-job-skeleton .skeleton-textarea"));
+  assert.ok(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']"));
+  assert.ok(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place");
+  assert.equal(document.querySelector("h1").textContent, "New job", "the title shows while the form loads");
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
 
   await act(async () => pipelinesDeferred.resolve(reply(200, { default: "ship", pipelines: [{ name: "ship", steps: [{ name: "work", agents: [] }] }] })));
   await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
-  assert.equal(document.querySelector(".new-job-skeleton"), null);
+  assert.equal(document.querySelector("[data-new-job-skeleton]"), null);
 });
 
 test("Automations renders list skeleton and shows option loading + retryable errors in both Editor and Run dialogs", { timeout: 30000 }, async context => {
