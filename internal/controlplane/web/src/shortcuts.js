@@ -35,3 +35,26 @@ export function isNewJobShortcut(event, doc = typeof document !== "undefined" ? 
   if (hasOpenDialog(doc)) return false;
   return true;
 }
+
+// isPaletteShortcut reports whether a keydown event opens the command palette:
+// ⌘K on a Mac, Ctrl+K elsewhere. Both work everywhere, even in a text field,
+// because a modifier key cannot be typing.
+export function isPaletteShortcut(event) {
+  if (!event || event.defaultPrevented || event.isComposing || event.repeat) return false;
+  if (event.altKey || event.shiftKey || event.metaKey === event.ctrlKey) return false;
+  return event.key === "k" || event.key === "K";
+}
+
+// isApplePlatform picks which modifier the app shows: ⌘ on a Mac, iPhone or
+// iPad, Ctrl everywhere else.
+export function isApplePlatform(nav = typeof navigator !== "undefined" ? navigator : null) {
+  return /Mac|iPhone|iPad/.test(nav?.userAgentData?.platform || nav?.platform || "");
+}
+
+// shortcutKeys are the keys of the app's shortcut for a command, or none. The
+// command palette shows them beside the command.
+export function shortcutKeys(command, apple = isApplePlatform()) {
+  if (command === "palette") return [apple ? "⌘" : "Ctrl", "K"];
+  if (command === "new-job") return ["N"];
+  return [];
+}

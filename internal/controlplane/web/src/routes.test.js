@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jobHref, redirectFor, routeFromHash, settingsHref } from "./routes.js";
+import { jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref } from "./routes.js";
 
 test("the dashboard, jobs, automations, the new job form and runners are addressable", () => {
   for (const view of ["dashboard", "jobs", "automations", "new", "runners"]) assert.deepEqual(routeFromHash(`#/${view}`), { view, jobID: "" });
@@ -46,4 +46,61 @@ test("a job has its own route", () => {
 
 test("a malformed job route opens the list", () => {
   assert.deepEqual(routeFromHash("#/jobs/%E0%A4%A"), { view: "jobs", jobID: "" });
+});
+
+// Every address that worked before the inbox and the palette, and where it
+// lands for each role. An old address may move, but only through redirectFor.
+const addresses = [
+  ["", { view: "dashboard", jobID: "" }],
+  ["#/", { view: "dashboard", jobID: "" }],
+  ["#/dashboard", { view: "dashboard", jobID: "" }],
+  ["#/jobs", { view: "jobs", jobID: "" }],
+  ["#/jobs/", { view: "jobs", jobID: "" }],
+  ["#/jobs/t_123", { view: "job", jobID: "t_123" }],
+  ["#/automations", { view: "automations", jobID: "" }],
+  ["#/new", { view: "new", jobID: "" }],
+  ["#/runners", { view: "runners", jobID: "" }],
+  ["#/unknown", { view: "dashboard", jobID: "" }],
+];
+
+test("every address from before the inbox still opens the same page", () => {
+  for (const [hash, route] of addresses) {
+    assert.deepEqual(routeFromHash(hash), route, hash);
+    assert.equal(redirectFor(hash), "", hash);
+  }
+});
+
+test("every old address resolves for every role, through redirectFor where it moved", () => {
+  const moved = {
+    admin: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "" },
+    member: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account" },
+    viewer: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
+  };
+  for (const [role, redirects] of Object.entries(moved)) {
+    for (const [hash, target] of Object.entries(redirects)) {
+      assert.equal(redirectFor(hash, role), target, `${role} ${hash}`);
+      const landed = routeFromHash(target || hash, role);
+      assert.equal(redirectFor(target || hash, role), "", `${role} ${hash} lands where it stays`);
+      assert.notEqual(landed.view, undefined);
+    }
+  }
+});
+
+test("the inbox has its own route, and the nav names it first", () => {
+  assert.deepEqual(routeFromHash("#/inbox"), { view: "inbox", jobID: "" });
+  assert.equal(redirectFor("#/inbox"), "");
+  assert.deepEqual(navigation.map(item => item.page), ["inbox", "dashboard", "jobs", "automations", "runners", "settings"]);
+});
+
+test("a phone's bottom bar keeps five pages, and Settings moves to its top bar", () => {
+  assert.deepEqual(phoneBarPages, ["inbox", "dashboard", "jobs", "automations", "runners"]);
+});
+
+test("a nav item goes to its page, and Settings to the first one the role may see", () => {
+  assert.equal(navHref("inbox"), "#/inbox");
+  assert.equal(navHref("settings", "admin"), "#/settings/overview");
+  assert.equal(navHref("settings", "viewer"), "#/settings/account");
+  assert.equal(navPage(routeFromHash("#/jobs/t_1")), "jobs");
+  assert.equal(navPage(routeFromHash("#/new")), "jobs");
+  assert.equal(navPage(routeFromHash("#/settings/github")), "settings");
 });
