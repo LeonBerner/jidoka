@@ -15,18 +15,25 @@ const followSlack = 24;
 // last lines; scrolling up stops the following until they scroll back down.
 export function StepLog({ text, trimmed = false, label }) {
   const pane = useRef(null);
+  const lines = useRef(null);
   const following = useRef(true);
-  useLayoutEffect(() => {
-    if (pane.current && following.current) pane.current.scrollTop = pane.current.scrollHeight;
-  }, [text]);
-  // Lines re-wrap when the width changes or the mono face arrives, which grows
-  // the log without new text; a log that follows stays at its end.
-  useEffect(() => {
+  // pinnedTop is where the log last pinned itself. Its own scroll event lands
+  // a frame later, after a re-wrap may have grown the log again, so a scroll
+  // that ends there is the log's doing and not the reader's.
+  const pinnedTop = useRef(null);
+  const pin = () => {
     const node = pane.current;
-    if (!node) return undefined;
-    const pin = () => { if (following.current) node.scrollTop = node.scrollHeight; };
+    if (!node || !following.current) return;
+    node.scrollTop = node.scrollHeight;
+    pinnedTop.current = node.scrollTop;
+  };
+  useLayoutEffect(pin, [text]);
+  // Lines re-wrap when the width changes or the mono face arrives, which grows
+  // the log without new text; a log that follows stays at its end. The pane
+  // stops growing at its cap, so the lines inside it are watched as well.
+  useEffect(() => {
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(pin) : null;
-    observer?.observe(node);
+    for (const node of [pane.current, lines.current]) if (node) observer?.observe(node);
     document.fonts?.ready.then(pin);
     document.fonts?.addEventListener?.("loadingdone", pin);
     return () => {
@@ -36,6 +43,7 @@ export function StepLog({ text, trimmed = false, label }) {
   }, []);
   const scrolled = () => {
     const node = pane.current;
+    if (node.scrollTop === pinnedTop.current) return pin();
     following.current = node.scrollHeight - node.scrollTop - node.clientHeight < followSlack;
   };
   return <div className="flex min-w-0 flex-col gap-1 border-t border-border-subtle bg-background-sunken px-4 py-3">
@@ -47,7 +55,9 @@ export function StepLog({ text, trimmed = false, label }) {
       aria-label={label}
       onScroll={scrolled}
       className={cn("max-h-96 rounded-none border-0 bg-transparent p-0 text-sm text-text-primary", focusRing)}
-    >{text}</CodeBlock>
+    >
+      <span ref={lines} className="block">{text}</span>
+    </CodeBlock>
   </div>;
 }
 
