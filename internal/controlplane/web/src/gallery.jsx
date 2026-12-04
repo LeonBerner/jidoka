@@ -334,8 +334,9 @@ function States() {
   </Section>;
 }
 
-// Drawings shows each Hairline figure once, named by the moment it belongs to.
-// A product screen shows one at most.
+// Drawings shows each Hairline figure once, named by the moment it belongs to,
+// then the sign-in figure on the page's own ground. A product screen shows one
+// at most.
 function Drawings() {
   return <Section title="Hairline figures">
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -343,6 +344,10 @@ function Drawings() {
         <Figure name={name} />
         <figcaption className="text-xs text-text-secondary">{name}</figcaption>
       </figure>)}
+      <figure className="m-0 flex flex-col gap-2 p-3">
+        <Figure name="sign-in" ground="body" />
+        <figcaption className="text-xs text-text-secondary">sign-in, on the page (ground body)</figcaption>
+      </figure>
     </div>
   </Section>;
 }

@@ -341,23 +341,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .table-scroll { overflow-x: auto; }
 .chart-title { font-size: 14px; font-weight: 600; }
 
-/* #28 Sign-in. */
-.sign-in { display: grid; min-height: 100vh; place-items: center; align-content: center; gap: 8px; padding: 16px; }
-/* Sign-in is still on the dark legacy palette, so its figure is too, on the
- * page behind the card. It moves to the tokens with the screen. */
-.sign-in-figure { width: 176px; }
-.sign-in-figure [data-hairline] { --hairline-plate: var(--background); --hairline-hi: var(--muted-foreground); --hairline-edge: var(--faint); --hairline-mid: color-mix(in srgb, var(--foreground) 20%, var(--background)); --hairline-lo: var(--border); }
-.sign-in-card { display: flex; width: min(100%, 380px); flex-direction: column; align-items: stretch; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 28px; }
-.sign-in-card form { display: flex; flex-direction: column; align-items: stretch; }
-.sign-in .form-error, .sign-in .page-error { margin-top: 12px; }
-.sign-in form button { margin-top: 16px; }
-.sign-in-oauth-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 8px; background: var(--foreground); color: var(--background); font-size: 14px; font-weight: 500; text-decoration: none; transition: opacity .15s ease; }
-.sign-in-oauth-btn:hover { opacity: .9; }
-.sign-in-invite { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); font-size: 13px; line-height: 1.45; }
-.sign-in-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; color: var(--faint); font-size: 12px; }
-.sign-in-divider::before, .sign-in-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.sign-in-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; }
-
 /* Shared. Motion. */
 @keyframes run-spin { to { transform: rotate(360deg); } }
 @keyframes run-sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }

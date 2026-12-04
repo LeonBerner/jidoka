@@ -315,8 +315,8 @@ because none of what it shows is an empty state.
   if it fails the empty state keeps its words.
 - `styles.css` maps `--hairline-plate` to `--color-background-surface`, `--hairline-hi` to `--color-text-secondary`,
   `--hairline-edge` to `--color-border-control`, `--hairline-mid` to `--color-border-strong` and `--hairline-lo` to
-  `--color-border-subtle`, so a figure follows dark and light. The plate must be the colour the figure sits on.
-  Sign-in still sits on the legacy dark palette, and so does its figure, until that screen moves to the tokens.
+  `--color-border-subtle`, so a figure follows dark and light. The plate must be the colour the figure sits on:
+  an empty state's figure sits on a surface, the default; sign-in's sits on the page, so it passes `ground="body"`.
 
 ## Voice
 

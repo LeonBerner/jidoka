@@ -19,12 +19,20 @@ const figures = {
 
 export const figureNames = Object.keys(figures);
 
+// grounds names what a figure can sit on. Its plate must be that colour, or
+// the plate shows as a patch: an EmptyState sits on a surface, sign-in on the
+// page itself.
+const grounds = {
+  surface: "",
+  body: "[&_[data-hairline]]:[--hairline-plate:var(--color-background-body)]",
+};
+
 // Figure draws the Hairline figure for name: still, and answering the pointer
 // only faintly. Until its chunk arrives it holds the figure's 5:4 box, so
 // nothing moves when it draws. styles.css maps its colours to the tokens.
-export function Figure({ name, className }) {
+export function Figure({ name, ground = "surface", className }) {
   const { Drawing, label } = figures[name];
-  return <div data-slot="figure" className={cn("w-full", className)}>
+  return <div data-slot="figure" data-ground={ground} className={cn("w-full", grounds[ground], className)}>
     <FigureBoundary>
       <Suspense fallback={<div className="aspect-[5/4]" aria-busy="true" />}>
         <Drawing label={label} intensity={0.2} />

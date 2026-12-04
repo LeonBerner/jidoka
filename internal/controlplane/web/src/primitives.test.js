@@ -364,6 +364,18 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
   assert.equal(details().open, true, "a held disclosure waits for its caller");
 });
 
+// A figure's plate must be the colour under it. On a surface (an empty state)
+// the default plate fits; on the page itself (sign-in) ground="body" swaps it.
+test("a figure's plate follows the ground it sits on", async context => {
+  const { Figure } = await load(context, "/src/components/ui/figure.jsx");
+  const onSurface = renderToStaticMarkup(React.createElement(Figure, { name: "jobs" }));
+  assert.match(onSurface, /data-ground="surface"/);
+  assert.doesNotMatch(onSurface, /--hairline-plate/);
+  const onBody = renderToStaticMarkup(React.createElement(Figure, { name: "sign-in", ground: "body" }));
+  assert.match(onBody, /data-ground="body"/);
+  assert.match(onBody, /\[--hairline-plate:var\(--color-background-body\)\]/);
+});
+
 test("a segmented control is a named group of buttons, one pressed, whose labels never wrap", async context => {
   const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
   const options = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
