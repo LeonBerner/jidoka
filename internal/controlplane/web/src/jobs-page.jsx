@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, CirclePause, Columns3, List, Plus, RefreshCw, Rows3 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { Select } from "@/components/ui/select";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
+import { Select } from "@/components/legacy/select";
 import { AgentBadges } from "./agent-badge.jsx";
 import { api, SignedOutError } from "./api.js";
 import { State, relativeTime, useNow } from "./display.jsx";

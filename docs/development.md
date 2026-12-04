@@ -81,9 +81,11 @@ and starts the real sandbox code.
 `npm run e2e` (or `just e2e`) is the browser gate for the web app. It builds `dist/`, serves it with
 every `/api/*` call answered from fixtures, and:
 
-- opens every screen in Playwright at desktop (1440×900) and phone (390×844), in every theme the app
-  ships (dark only until the light theme lands), and compares a full-page screenshot with the
-  committed baseline in `internal/controlplane/web/e2e/screenshots/`;
+- opens every screen in Playwright at desktop (1440×900) and phone (390×844) and compares a
+  full-page screenshot with the committed baseline in `internal/controlplane/web/e2e/screenshots/`.
+  A screen is shot in dark until its redesign moves it onto the design tokens; then it lists
+  `themes` in `e2e/screens.spec.js` and is shot in light too. The primitives gallery at `#/gallery`
+  is shot in both;
 - asserts layout promises on the rendered page (`e2e/layout.spec.js`): one heading per page, five
   items in the phone navigation, board columns of one height, skeletons while loading, and so on;
 - runs Hallmark's `sloplint --scope app --render`, pinned to a commit in `package.json`, over

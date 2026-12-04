@@ -25,11 +25,11 @@ test("the jobs list shows each job's source and its pull request as a chip", { t
   const rows = [...list.matchAll(/<tr>(.*?)<\/tr>/g)].map(match => match[1]).filter(row => row.includes("<td"));
   const linear = rows.find(row => row.includes("Fix the toasts"));
   const curl = rows.find(row => row.includes("Bump the deps"));
-  assert.match(linear, /<span class="source" data-source="linear"><svg[^>]*>.*?<\/svg><span>Linear<\/span><\/span>/);
+  assert.match(linear, /<span data-slot="badge" class="[^"]*\bsource" data-source="linear"><svg[^>]*>.*?<\/svg><span>Linear<\/span><\/span>/);
   assert.match(curl, /data-source="api"><svg[^>]*>.*?<\/svg><span>API<\/span>/);
-  assert.match(linear, /<a class="pr-chip" data-state="open" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" aria-label="Pull request #12, open">.*<span>#12<\/span><span class="pr-chip-state">Open<\/span><\/a>/);
+  assert.match(linear, /<a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" class="[^"]*\bpr-chip" data-state="open" aria-label="Pull request #12, open"><svg[^>]*lucide-git-pull-request[^>]*>.*?<\/svg><span class="tabular-nums">#12<\/span><span class="pr-chip-state font-normal">Open<\/span><\/a>/);
   assert.match(linear, /<span class="pill pill-warning"><svg[^>]*>.*?<\/svg><span>Needs you<\/span><\/span>/);
-  assert.match(curl, /class="pr-chip" data-state="merged"[^>]*>.*Merged<\/span><\/a>/);
+  assert.match(curl, /<a data-slot="status-badge"[^>]*\bpr-chip" data-andon="done" data-state="merged"[^>]*><svg[^>]*lucide-git-merge[^>]*>.*Merged<\/span><\/a>/);
   assert.match(curl, /<span class="pill pill-success"><svg[^>]*>.*?<\/svg><span>Done<\/span><\/span>/);
 
   for (const label of ["Running", "Done", "Failed", "Needs a person", "Cancelled"]) assert.ok(list.includes(`>${label}<span class="filter-chip-count">`), label);
@@ -41,10 +41,10 @@ test("a job from Linear links to its issue, and one from curl links nowhere", { 
   const page = ticket => renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [] } }));
 
   const linear = page(fromLinear);
-  assert.match(linear, /<dt>Source<\/dt><dd class="job-source"><span class="source" data-source="linear">.*?Linear<\/span><\/span><a href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer">Open in Linear/);
+  assert.match(linear, /<dt>Source<\/dt><dd class="job-source"><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer">Open in Linear/);
 
   const curl = page(fromCurl);
-  assert.match(curl, /<dt>Source<\/dt><dd class="job-source"><span class="source" data-source="api">.*?API<\/span><\/span><\/dd>/);
+  assert.match(curl, /<dt>Source<\/dt><dd class="job-source"><span data-slot="badge" class="[^"]*\bsource" data-source="api">.*?API<\/span><\/span><\/dd>/);
 
   const unsafe = page({ ...fromLinear, source_url: "javascript:alert(1)" });
   assert.doesNotMatch(unsafe, /javascript:/);
@@ -140,6 +140,6 @@ test("a job from Forgejo issues shows the Forgejo mark and label", { timeout: 30
   const { Source } = await load(context, "/src/source-mark.jsx");
   const { orderSources } = await load(context, "/src/jobs.js");
   const mark = renderToStaticMarkup(React.createElement(Source, { source: "forgejo" }));
-  assert.match(mark, /^<span class="source" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
+  assert.match(mark, /^<span data-slot="badge" class="[^"]*\bsource" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
   assert.deepEqual(orderSources(["forgejo", "api", "github"]), ["api", "github", "forgejo"]);
 });

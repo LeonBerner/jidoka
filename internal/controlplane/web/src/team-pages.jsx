@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, LoaderCircle, RefreshCw, Shield, Trash2, UserPlus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { Select } from "@/components/ui/select";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
+import { Select } from "@/components/legacy/select";
 import { copyText } from "@/lib/clipboard";
 import { api, SignedOutError } from "./api.js";
 import { relativeTime } from "./display.jsx";

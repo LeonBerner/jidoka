@@ -29,8 +29,14 @@ export function SettingsPage({ page, setup, me, role = "admin", onSignedOut, onS
   const missing = isAdmin && missingSteps(setup).length > 0;
   const outdatedFactory = isAdmin && factoryUpdates(setup).length > 0;
 
+  // The active topic scrolls into view now, and again once the web fonts have
+  // loaded, since they change how wide every topic before it is.
   useEffect(() => {
-    document.querySelector(".settings-nav-item-active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    let current = true;
+    const reveal = () => current && document.querySelector(".settings-nav-item-active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    reveal();
+    document.fonts?.ready.then(reveal);
+    return () => { current = false; };
   }, [resolvedPage]);
 
   return <div className="page settings-page">

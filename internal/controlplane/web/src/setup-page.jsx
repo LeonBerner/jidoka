@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, CircleAlert, ExternalLink, LoaderCircle, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
 import { api, SignedOutError } from "./api.js";
 import { checkLink } from "./settings.js";
 import { repoName, setupLine } from "./setup.js";

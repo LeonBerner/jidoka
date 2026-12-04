@@ -1,5 +1,6 @@
 import React from "react";
 import { Anvil, CalendarClock, CircleDot, Globe, MessageSquare, SquareKanban, Terminal, Ticket, Webhook, Zap } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "./jobs.js";
 
@@ -17,16 +18,17 @@ const icons = {
   slack: MessageSquare,
 };
 
-export function SourceIcon({ source, className = "size-3.5" }) {
+export function SourceIcon({ source, className }) {
   const Icon = icons[source] || Webhook;
   return <Icon className={className} aria-hidden="true" />;
 }
 
-// Source is a job's source as an icon and its name. With a link it opens the
-// original issue or message.
+// Source is a job's source as a neutral badge of an icon and its name. With a
+// link it opens the original issue or message. A compact one shows the icon
+// alone and keeps the name for screen readers and the tooltip.
 export function Source({ source, href, compact = false, className }) {
-  const body = <><SourceIcon source={source} /><span className={compact ? "sr-only" : undefined}>{sourceLabel(source)}</span></>;
-  const title = compact ? sourceLabel(source) : undefined;
-  if (href) return <a className={cn("source", className)} href={href} target="_blank" rel="noreferrer" title={title} data-source={source}>{body}</a>;
-  return <span className={cn("source", className)} title={title} data-source={source}>{body}</span>;
+  return <Badge className={cn("source", className)} href={href} title={compact ? sourceLabel(source) : undefined} data-source={source}>
+    <SourceIcon source={source} />
+    <span className={compact ? "sr-only" : undefined}>{sourceLabel(source)}</span>
+  </Badge>;
 }

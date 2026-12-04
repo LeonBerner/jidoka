@@ -87,3 +87,25 @@ test("every ink passes AA on every surface, and controls and focus stand out", a
     atLeast(theme, name, "--color-on-accent", "--color-accent-hover", 4.5);
   }
 });
+
+// declarations reads the custom properties in css from the first line that
+// starts with opener to the closing brace at its indent.
+function declarations(css, opener) {
+  const start = css.indexOf(opener);
+  assert.notEqual(start, -1, opener);
+  const indent = opener.match(/^ */)[0];
+  const end = css.indexOf(`\n${indent}}`, start);
+  const body = css.slice(start, end).replace(/\/\*[\s\S]*?\*\//g, "");
+  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/\s+/g, " ")]));
+}
+
+test("the app's tokens are the design system's, in both themes", async () => {
+  const docs = (await readFile(tokensURL, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const scales = docs.slice(docs.indexOf(`[data-theme="light"] {`));
+  const app = await readFile(new URL("./styles.css", import.meta.url), "utf8");
+  // --animate-spin-running is Tailwind's animation utility, built from --duration-spin.
+  const { "--animate-spin-running": spin, ...appDark } = declarations(app, "@theme static {");
+  assert.ok(spin.includes("var(--duration-spin)"), "the running icon turns at --duration-spin");
+  assert.deepEqual(appDark, { ...declarations(docs, `:root, [data-theme="dark"] {`), ...declarations(scales, ":root {") });
+  assert.deepEqual(declarations(app, "@media (prefers-color-scheme: light) {"), declarations(docs, `[data-theme="light"] {`));
+});

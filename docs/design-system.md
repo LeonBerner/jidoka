@@ -180,6 +180,16 @@ Motion shows a change of state and nothing else.
 - No reveal-on-scroll and no load choreography.
 - `prefers-reduced-motion: reduce`: every transition and animation drops to 0.01ms, the running icon stands still (the word still says Running), and scrolling is instant.
 
+## Primitives
+
+The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
+nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
+Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, ErrorBanner, Code, CodeBlock
+and CopyButton. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
+Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
+their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
+`--size-tooltip` and `--size-prose` for widths.
+
 ## Icons
 
 [lucide](https://lucide.dev), already a dependency (`lucide-react`).

@@ -1,30 +1,21 @@
-import React from "react";
-import { CircleAlert, LoaderCircle, RotateCw } from "lucide-react";
+import { LoaderCircle, OctagonX, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// ErrorBanner displays a page- or section-level error in a framed danger
-// banner matching .page-warning, with an optional Retry button for failed loads.
+// ErrorBanner says what broke and what to do, in the stopped colours, with a
+// Retry button when the thing that broke was a load.
 export function ErrorBanner({ message, onRetry, retrying = false, className, children }) {
   const body = message ?? children;
   if (!body) return null;
-  return <div className={cn("page-error", className)} role="alert">
-    <div className="page-error-body">
-      <CircleAlert className="size-4" aria-hidden="true" />
-      <p>{body}</p>
+  return <div data-slot="error-banner" role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-container bg-(--status-stopped-tint) px-4 py-3 text-base text-(--status-stopped-fg)", className)}>
+    <div className="flex min-w-0 items-start gap-2">
+      <span className="flex h-5 shrink-0 items-center"><OctagonX className="size-(--size-icon-md)" aria-hidden="true" /></span>
+      <p className="min-w-0 text-pretty">{body}</p>
     </div>
-    {onRetry && <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="page-error-retry"
-      onClick={onRetry}
-      disabled={retrying}
-      aria-busy={retrying || undefined}
-    >
+    {onRetry && <Button size="sm" onClick={onRetry} disabled={retrying} aria-busy={retrying || undefined}>
       {retrying
-        ? <LoaderCircle className="size-3.5 state-working" aria-hidden="true" />
-        : <RotateCw className="size-3.5" aria-hidden="true" />}
+        ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />
+        : <RotateCw aria-hidden="true" />}
       {retrying ? "Retrying" : "Retry"}
     </Button>}
   </div>;

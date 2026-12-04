@@ -6,7 +6,8 @@ import { open, themes, viewports } from "./app.js";
 const listView = { "jidoka-jobs-view": "list" };
 
 // screens names every route and the fixture state it is shown in. The name is
-// the baseline's file name.
+// the baseline's file name. themes lists the themes a screen is shot in, dark
+// alone unless given. A standalone screen has no app shell around it.
 export const screens = [
   { name: "dashboard", hash: "#/dashboard" },
   { name: "dashboard-models", hash: "#/dashboard", tab: "Models" },
@@ -52,6 +53,11 @@ export const screens = [
   { name: "error-automations", hash: "#/automations", scenario: "error" },
   { name: "error-runners", hash: "#/runners", scenario: "error" },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true },
+  // The primitives gallery, then its dialog open, then a control under
+  // keyboard focus with its tooltip.
+  { name: "gallery", hash: "#/gallery", standalone: true, themes },
+  { name: "gallery-dialog", hash: "#/gallery", standalone: true, themes, click: "Remove runner" },
+  { name: "gallery-focus", hash: "#/gallery", standalone: true, themes, focus: "Pipeline settings" },
 ];
 
 for (const theme of themes) {
@@ -59,11 +65,17 @@ for (const theme of themes) {
     test.describe(`${theme} ${viewport}`, () => {
       test.use({ viewport: size, colorScheme: theme });
 
-      for (const screen of screens) {
+      for (const screen of screens.filter(screen => (screen.themes || ["dark"]).includes(theme))) {
         test(screen.name, async ({ page }) => {
           await open(page, screen.hash, screen);
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
-          if (!screen.signedOut && !screen.failedJob) {
+          if (screen.click) await page.getByRole("button", { name: screen.click }).click();
+          if (screen.focus) {
+            await page.keyboard.press("Tab");
+            await page.getByRole("button", { name: screen.focus }).focus();
+            await expect(page.getByRole("tooltip")).toBeVisible();
+          }
+          if (!screen.signedOut && !screen.failedJob && !screen.standalone) {
             await expect(page.locator(".app-main .page h1"), "one heading, in the page frame").toHaveCount(1);
           }
           if (!(screen.overflowsOnPhone && viewport === "phone")) {

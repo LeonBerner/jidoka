@@ -1,4 +1,5 @@
 import React from "react";
+import { Badge } from "@/components/ui/badge";
 import { HarnessMark } from "./harness-mark.jsx";
 import { agentSummary, agentTitle } from "./agents.js";
 
@@ -7,12 +8,12 @@ import { agentSummary, agentTitle } from "./agents.js";
 // A compact badge, inside a pipeline node, says "default" where the mark
 // already names the harness.
 export function AgentBadge({ agent, step = "", compact = false }) {
-  return <span className="agent-badge" data-harness={agent.harness} title={agentTitle(agent)}>
-    <HarnessMark harness={agent.harness} className="agent-badge-mark" />
-    {agent.name !== step && <span className="agent-badge-name">{agent.name}</span>}
-    <span className="agent-badge-model">{compact ? agent.model || "default" : agentSummary(agent)}</span>
+  return <Badge className="agent-badge" data-harness={agent.harness} title={agentTitle(agent)}>
+    <HarnessMark harness={agent.harness} className="text-text-primary" />
+    {agent.name !== step && <span className="agent-badge-name text-text-primary">{agent.name}</span>}
+    <span className="agent-badge-model min-w-0 truncate font-mono font-normal">{compact ? agent.model || "default" : agentSummary(agent)}</span>
     <span className="sr-only">{agentTitle(agent)}</span>
-  </span>;
+  </Badge>;
 }
 
 // AgentBadges lists the agents a step runs. A step that runs none shows nothing.

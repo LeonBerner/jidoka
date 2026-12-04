@@ -363,7 +363,7 @@ test("JobView shows the Merge gate panel for low, medium, and high verdicts and 
   assert.match(approvedLow, /<section class="panel merge-gate" data-decision="approve" data-risk="low" aria-labelledby="job-merge-gate">/);
   assert.match(approvedLow, /<h2 id="job-merge-gate" class="label">Merge gate<\/h2>/);
   assert.match(approvedLow, /class="merge-gate-decision merge-gate-decision-approved"[^>]*>.*<span>Approved<\/span><\/span>/);
-  assert.match(approvedLow, /class="risk-badge" data-risk="low"[^>]*>.*<span>Low<\/span><\/span>/);
+  assert.match(approvedLow, /data-slot="badge" class="[^"]*\brisk-badge" data-risk="low"[^>]*>Low<\/span>/);
   assert.match(approvedLow, /Low-risk UI copy fix covered by unit tests\./);
   assert.ok(approvedLow.indexOf("job-merge-gate") < approvedLow.indexOf("Attempt 1"), "merge gate panel sits before attempts");
 
@@ -374,7 +374,7 @@ test("JobView shows the Merge gate panel for low, medium, and high verdicts and 
   });
   assert.match(mediumRisk, /<section class="panel merge-gate" data-decision="approve" data-risk="medium"/);
   assert.match(mediumRisk, /<span>Approved<\/span>/);
-  assert.match(mediumRisk, /class="risk-badge" data-risk="medium"[^>]*>.*<span>Medium<\/span><\/span>/);
+  assert.match(mediumRisk, /data-slot="badge" class="[^"]*\brisk-badge" data-risk="medium"[^>]*>Medium<\/span>/);
   assert.match(mediumRisk, /Changes API response schema\./);
 
   const highRisk = page({
@@ -384,18 +384,18 @@ test("JobView shows the Merge gate panel for low, medium, and high verdicts and 
   });
   assert.match(highRisk, /<section class="panel merge-gate" data-decision="human_review" data-risk="high"/);
   assert.match(highRisk, /class="merge-gate-decision merge-gate-decision-review"[^>]*>.*<span>Human review<\/span><\/span>/);
-  assert.match(highRisk, /class="risk-badge" data-risk="high"[^>]*>.*<span>High<\/span><\/span>/);
+  assert.match(highRisk, /<span data-slot="status-badge"[^>]*\brisk-badge" data-andon="attention" data-risk="high"[^>]*><svg[^>]*lucide-hand[^>]*>.*?<\/svg>High<\/span>/);
   assert.match(highRisk, /Alters authentication token handling and session cookies\./);
 
   const reasonOnly = page({ merge_gate_reason: "Held for manual verification." });
   assert.match(reasonOnly, /<section class="panel merge-gate"/);
   assert.match(reasonOnly, /Held for manual verification\./);
-  assert.doesNotMatch(reasonOnly, /class="risk-badge"/);
+  assert.doesNotMatch(reasonOnly, /\brisk-badge\b/);
   assert.doesNotMatch(reasonOnly, /class="merge-gate-decision/);
 
   const absent = page({});
   assert.doesNotMatch(absent, /job-merge-gate/, "panel is omitted when no merge-gate fields exist");
-  assert.doesNotMatch(absent, /class="risk-badge"/);
+  assert.doesNotMatch(absent, /\brisk-badge\b/);
 });
 
 test("failed jobs past checkout with a checkpoint show Retry from <step> alongside Run again", { timeout: 30000 }, async context => {
