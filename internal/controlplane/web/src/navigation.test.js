@@ -101,19 +101,19 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
 
   await act(async () => document.querySelector('a[href="#/jobs/t_new"]').click());
   await eventually(() => assert.equal(document.querySelector("h1").textContent, "Center the toasts"));
-  assert.match(document.querySelector(".job-head .pill").textContent, /Done/);
+  assert.match(document.querySelector("[data-job-actions] [data-slot=status-badge]").textContent, /Done/);
   assert.ok(document.querySelector('a[href="https://github.com/owner/repo/pull/44"]'));
-  await eventually(() => assert.match(document.querySelector(".step-output")?.textContent || "", /FAIL tests\/styles.test.ts/));
-  assert.deepEqual([...document.querySelectorAll(".step-name")].map(name => name.textContent), ["checkout", "test", "publish"]);
-  assert.equal(document.querySelectorAll(".step-output").length, 1, "only the failed step opens by itself");
-  await act(async () => document.querySelector('.step[data-state="succeeded"] .step-row').click());
-  await eventually(() => assert.ok([...document.querySelectorAll(".step-output")].some(pane => /Cloning into/.test(pane.textContent))));
-  assert.equal(document.querySelector('.step[data-state="skipped"] .step-row').disabled, true);
-  assert.deepEqual([...document.querySelectorAll(".pipeline-node")].map(node => node.getAttribute("aria-label")), ["checkout: Passed", "test: Failed", "publish: Skipped"]);
-  assert.deepEqual([...document.querySelectorAll(".pipeline .agent-badge")].map(badge => badge.title), ["Agent publish, on Codex, model gpt-5-codex"]);
-  await act(async () => document.querySelector('.step[data-state="succeeded"] .step-row').click());
-  await act(async () => document.querySelector('.pipeline li[data-state="succeeded"] .pipeline-node').click());
-  await eventually(() => assert.ok([...document.querySelectorAll(".step-output")].some(pane => /Cloning into/.test(pane.textContent))));
+  await eventually(() => assert.match(document.querySelector("[data-log]")?.textContent || "", /FAIL tests\/styles.test.ts/));
+  assert.deepEqual([...document.querySelectorAll("[data-step-name]")].map(name => name.textContent), ["checkout", "test", "publish"]);
+  assert.equal(document.querySelectorAll("[data-log]").length, 1, "only the failed step opens by itself");
+  await act(async () => document.querySelector('li[data-step][data-state="succeeded"] > button').click());
+  await eventually(() => assert.ok([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))));
+  assert.equal(document.querySelector('li[data-step][data-state="skipped"] > button').disabled, true);
+  assert.deepEqual([...document.querySelectorAll("[data-pipeline-node]")].map(node => node.getAttribute("aria-label")), ["checkout: Passed", "test: Failed", "publish: Skipped"]);
+  assert.deepEqual([...document.querySelectorAll("[data-pipeline] .agent-badge")].map(badge => badge.title), ["Agent publish, on Codex, model gpt-5-codex"]);
+  await act(async () => document.querySelector('li[data-step][data-state="succeeded"] > button').click());
+  await act(async () => document.querySelector('[data-pipeline] li[data-state="succeeded"] [data-pipeline-node]').click());
+  await eventually(() => assert.ok([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))));
   await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent === "Run again").click());
   await eventually(() => assert.equal(reruns, 1));
 

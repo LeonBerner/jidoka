@@ -13,7 +13,7 @@ import { cn, focusRing } from "@/lib/utils";
 import { SignedOutError } from "./api.js";
 import { relativeTime } from "./display.jsx";
 import { canDecideGates, decideGate } from "./inbox.js";
-import { formatCountdown } from "./job-page.jsx";
+import { formatCountdown } from "./job/gate-panel.jsx";
 import { jobHref } from "./routes.js";
 
 const titleLink = cn("font-medium text-text-primary underline-offset-2 hover:underline", focusRing);

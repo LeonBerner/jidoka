@@ -303,15 +303,15 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     },
   });
 
-  const { JobPage } = await env.server.ssrLoadModule("/src/job-page.jsx");
+  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.jsx");
   await env.render(React.createElement(JobPage, { jobID: "t_99", onSignedOut: () => {} }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
-  assert.ok(document.querySelector(".page.job-page .back-link"));
-  assert.ok(document.querySelector(".job-skeleton[role='status'][aria-busy='true']"));
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.equal(document.querySelectorAll(".job-skeleton .skeleton-pipeline-node").length, 4);
-  assert.equal(document.querySelectorAll(".job-skeleton .skeleton-step-row").length, 4);
+  assert.ok(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads");
+  assert.ok(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']"));
+  assert.equal(document.querySelector("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden"), "true");
+  assert.equal(document.querySelectorAll("[data-job-skeleton] [data-skeleton-node]").length, 4);
+  assert.equal(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length, 4);
 
   // Resolve job detail with a running run that has no stages yet -> step list renders skeleton while events load.
   await act(async () => detailDeferred.resolve(reply(200, {
@@ -321,10 +321,10 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     runs: [{ id: "run_99", status: "running", runner: "vm-1", started_at: now }],
   })));
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Build skeletons"));
-  assert.equal(document.querySelector(".job-skeleton"), null);
-  assert.ok(document.querySelector(".steps-skeleton[role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll(".steps-skeleton .skeleton-step-row").length, 3);
-  assert.equal(document.querySelector(".run p.page-note"), null, "no bare Loading steps note while skeleton shows");
+  assert.equal(document.querySelector("[data-job-skeleton]"), null);
+  assert.ok(document.querySelector("[data-steps-skeleton][role='status'][aria-busy='true']"));
+  assert.equal(document.querySelectorAll("[data-steps-skeleton] [data-skeleton-step]").length, 3);
+  assert.equal(document.querySelector("[data-attempt-note]"), null, "no bare Loading steps note while skeleton shows");
 
   // Resolve events -> step list replaces skeleton cleanly.
   await act(async () => eventsDeferred.resolve(reply(200, {
@@ -334,8 +334,8 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
       { sequence: 2, time: now, type: "process.output", encoding: "base64", data: btoa("cloned\n") },
     ],
   })));
-  await eventually(() => assert.equal(document.querySelector(".steps-skeleton"), null));
-  assert.match(document.querySelector(".step-output")?.textContent || "", /cloned/);
+  await eventually(() => assert.equal(document.querySelector("[data-steps-skeleton]"), null));
+  assert.match(document.querySelector("[data-log]")?.textContent || "", /cloned/);
 });
 
 test("Runners and NewJob render layout-matched skeletons and Runners reserves subtitle height", { timeout: 30000 }, async context => {

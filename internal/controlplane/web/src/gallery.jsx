@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, GitBranch, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, CircleDashed, GitBranch, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
@@ -8,17 +8,20 @@ import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Disclosure } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Figure, figureNames } from "@/components/ui/figure";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
+import { Notice } from "@/components/ui/notice";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { andonStates } from "@/components/ui/status";
+import { StatusIcon } from "@/components/ui/status-icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
@@ -121,6 +124,12 @@ function Badges() {
     <Row label="Status">
       {andonStates.map(state => <StatusBadge key={state} state={state} />)}
     </Row>
+    <Row label="Status icon, beside a word that says the state">
+      {andonStates.map(state => <span key={state} className="inline-flex items-center gap-2 text-sm"><StatusIcon state={state} /><Code>{state}</Code></span>)}
+      <span className="inline-flex items-center gap-2 text-sm"><StatusIcon state="queued" icon={CircleDashed} />Pending</span>
+      <span className="inline-flex items-center gap-2 text-sm"><StatusIcon state="cancelled" icon={Minus} />Skipped</span>
+      <StatusIcon state="stopped" label="Failed" />
+    </Row>
     <Row label="Neutral">
       <Badge>Admin</Badge>
       <Badge>Default</Badge>
@@ -158,6 +167,14 @@ function Containers() {
           <Description term="Last contact">
             <Tooltip content="3 December 2026, 23:38 UTC"><Badge tabIndex={0}><time dateTime="2026-12-03T23:38:00Z">4m ago</time></Badge></Tooltip>
           </Description>
+        </DescriptionList>
+      </PanelSection>
+      <PanelSection>
+        <DescriptionList label="Job" layout="inline">
+          <Description term="Repository">acme/api</Description>
+          <Description term="Pipeline"><Code>ship</Code></Description>
+          <Description term="Run time">11m 56s</Description>
+          <Description term="Started by">deploy-bot</Description>
         </DescriptionList>
       </PanelSection>
       <PanelSection>
@@ -243,6 +260,7 @@ function States() {
     <EmptyState title="No jobs yet" figure="jobs" action={<Button variant="primary">Start job</Button>}>
       <p>Start one from an issue, or with New job.</p>
     </EmptyState>
+    <Notice>No online runner has Codex, which this job’s agents run, so it cannot start. Install it on a runner and restart the runner.</Notice>
     <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
     <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />
     <ErrorBanner message="This token can’t start jobs." />
@@ -263,12 +281,18 @@ function Figures() {
 }
 
 function Mono() {
-  return <Section title="Code">
+  return <Section title="Code and disclosure">
     <p className="text-base">Job <Code>t_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
     <CodeBlock>{`$ go test ./internal/queue/...
 --- FAIL: TestRetryBackoff (0.42s)
     retry_test.go:88: attempt 3 started before its backoff ended
 FAIL	github.com/acme/api/internal/queue	1.204s`}</CodeBlock>
+    <Disclosure summary="Prompt" className="rounded-container border border-border-subtle bg-background-surface px-4 py-1">
+      <p className="pb-3 text-base text-pretty">Fix the flaky retry test in the queue worker.</p>
+    </Disclosure>
+    <Disclosure summary="Workspace restored on build-02" defaultOpen>
+      <CodeBlock>{`Switched to a new branch 'jidoka/t_8f2c41'`}</CodeBlock>
+    </Disclosure>
   </Section>;
 }
 

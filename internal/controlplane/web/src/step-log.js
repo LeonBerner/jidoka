@@ -22,7 +22,7 @@ export function steps(events = [], stages = [], runStatus = "") {
   for (const event of events) {
     const name = stepName(event);
     if (name !== null) {
-      current = { name, output: "", started_at: event.time };
+      current = { name, output: "", trimmed: false, started_at: event.time };
       found.push(current);
       decoders.clear();
       continue;
@@ -32,14 +32,16 @@ export function steps(events = [], stages = [], runStatus = "") {
       const stream = event.stream || "stdout";
       if (!decoders.has(stream)) decoders.set(stream, new TextDecoder());
       const bytes = Uint8Array.from(atob(event.data), char => char.charCodeAt(0));
-      current.output = (current.output + decoders.get(stream).decode(bytes, { stream: true })).slice(-outputLimit);
+      const joined = current.output + decoders.get(stream).decode(bytes, { stream: true });
+      if (joined.length > outputLimit) current.trimmed = true;
+      current.output = joined.slice(-outputLimit);
     } catch { /* One malformed chunk does not hide the rest. */ }
   }
   const going = runStatus === "running" || runStatus === "queued";
   const started = new Map(found.map(step => [step.name, step]));
   const named = stages.length ? stages : found.map(step => ({ name: step.name }));
   return named.map((stage, index) => {
-    const step = started.get(stage.name) || { name: stage.name, output: "" };
+    const step = started.get(stage.name) || { name: stage.name, output: "", trimmed: false };
     let state = stage.state;
     if (!state) state = going && index === named.length - 1 ? "running" : going ? "succeeded" : "unknown";
     const result = { ...step, kind: stage.kind || "", state, outcome: stage.outcome || "", duration_millis: stage.duration_millis, error: stage.error || "", tokens: stage.tokens, cost: stage.cost, cost_unknown: !!stage.cost_unknown };

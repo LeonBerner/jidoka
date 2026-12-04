@@ -32,6 +32,17 @@ test("a step keeps the end of long output", () => {
   assert.ok(step.output.endsWith("the failure"));
 });
 
+test("200 kB of output keeps its last 64 kB and says it was trimmed", () => {
+  const chunk = `${"x".repeat(1023)}\n`;
+  const events = [started("test"), ...Array.from({ length: 200 }, () => output(chunk)), output("the failure\n")];
+  const [step] = steps(events, [{ name: "test", state: "failed" }], "failed");
+  assert.equal(step.output.length, outputLimit);
+  assert.ok(step.output.endsWith("the failure\n"));
+  assert.equal(step.trimmed, true);
+  const [short] = steps([started("test"), output("ok\n")], [{ name: "test", state: "succeeded" }], "succeeded");
+  assert.equal(short.trimmed, false);
+});
+
 test("a multibyte character split across chunks decodes whole", () => {
   const bytes = Buffer.from("é");
   const events = [started("plan"), { type: "process.output", encoding: "base64", data: bytes.subarray(0, 1).toString("base64") }, { type: "process.output", encoding: "base64", data: bytes.subarray(1).toString("base64") }];
