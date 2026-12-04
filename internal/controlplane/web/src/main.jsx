@@ -14,7 +14,7 @@ import { InboxPage } from "./inbox-page.jsx";
 import { AutomationsPage } from "./automations-view.jsx";
 import { DashboardPage } from "./dashboard-page.jsx";
 import { JobPage } from "./job-page.jsx";
-import { JobsPage } from "./jobs-page.jsx";
+import { JobsPage } from "./jobs/jobs-page.jsx";
 import { NewJobPage } from "./new-job-page.jsx";
 import { RunnersPage } from "./runners.jsx";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
@@ -215,7 +215,7 @@ function App() {
     avatar={user?.avatar_url}
     onOpenPalette={() => setPaletteOpen(true)}
     signOut={{ busy: signingOut, run: signOut }}
-    tokens={route.view === "inbox"}
+    tokens={route.view === "inbox" || route.view === "jobs"}
   >
     {route.view === "inbox" && <InboxPage inbox={{ ...inbox, items }} role={role} onRefresh={refreshInbox} onSignedOut={signedOut} />}
     {route.view === "jobs" && <JobsPage runners={status.runners} role={role} onSignedOut={signedOut} />}

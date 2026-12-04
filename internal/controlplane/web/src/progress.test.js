@@ -8,21 +8,21 @@ import { createServer } from "vite";
 test("a running job shows its step, how long it has run and what it is doing", { timeout: 30000 }, async context => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
   context.after(() => server.close());
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   const { JobView } = await server.ssrLoadModule("/src/job-page.jsx");
 
   const minutesAgo = minutes => new Date(Date.now() - minutes * 60000).toISOString();
   const ticket = { id: "t_1", title: "Center the toasts", repo: "owner/repo", agent: "default", state: "working", created_at: minutesAgo(9), updated_at: minutesAgo(1) };
   const job = { run_id: "run_1", ticket_id: "t_1", started_at: minutesAgo(9), step: "work", step_started_at: minutesAgo(7), action: "Run go test ./..." };
   const board = renderToStaticMarkup(React.createElement(JobsPage, { tickets: [ticket], runners: [{ name: "runner-1", jobs: [job] }], loaded: true }));
-  assert.match(board, /<span class="board-card-step">work · 7m \ds<\/span>/);
-  assert.ok(board.includes('<span class="board-card-action" title="Run go test ./...">Run go test ./...</span>'), board);
+  assert.match(board, /<code data-slot="code"[^>]*data-step="true">work<\/code><span data-elapsed="true"[^>]*>7m \ds<\/span>/);
+  assert.match(board, /<p data-action="true"[^>]*title="Run go test \.\/\.\.\.">Run go test \.\/\.\.\.<\/p>/);
 
-  assert.match(board, /<li class="board-card" data-state="running">/, "the running card is marked so it can show it is live");
-  assert.match(board, /<span class="board-dot" data-column="running" aria-hidden="true"><\/span>Running/);
+  assert.match(board, /<li data-job-card="t_1" data-state="running"/, "the running card is marked so it can show it is live");
+  assert.match(board, /data-andon="running"[^>]*><svg[^>]*animate-spin-running[^>]*>.*?<\/svg>Running</, "its state badge is the one thing that moves");
 
   const quiet = renderToStaticMarkup(React.createElement(JobsPage, { tickets: [ticket], runners: [{ name: "runner-1", jobs: [{ ...job, step: "", action: "" }] }], loaded: true }));
-  assert.doesNotMatch(quiet, /board-card-now/, "a job with no progress yet shows none");
+  assert.doesNotMatch(quiet, /data-now-doing/, "a job with no progress yet shows none");
 });
 
 test("a run that saved its change as a patch links to it from the job page", async context => {

@@ -497,11 +497,11 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   });
 
   // JobsPage
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs-page.jsx");
+  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   let root = await env.render(React.createElement(JobsPage, { runners: [], onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('.page .page-error[role="alert"]')?.textContent || "", /jobs fetch failed/));
-  await act(async () => document.querySelector(".page-error button").click());
-  await eventually(() => assert.equal(document.querySelector(".page-error"), null));
+  await eventually(() => assert.match(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /jobs fetch failed/));
+  await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
+  await eventually(() => assert.equal(document.querySelector('[data-slot="error-banner"]'), null));
   await act(async () => root.unmount());
 
   // DashboardPage
