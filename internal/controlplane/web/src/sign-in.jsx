@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
 import { api, SignedOutError } from "./api.js";
 
 const oauthErrorMessages = {

@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import test from "node:test";
+import React, { act } from "react";
+import { JSDOM } from "jsdom";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+
+const ui = new URL("./components/ui/", import.meta.url);
+
+async function load(context, file) {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  context.after(() => server.close());
+  return server.ssrLoadModule(file);
+}
+
+async function primitiveSources() {
+  const names = (await readdir(ui)).filter(name => /\.jsx?$/.test(name));
+  return Promise.all(names.map(async name => ({ name, source: await readFile(new URL(name, ui), "utf8") })));
+}
+
+// The token layer is styles.css. A primitive that writes its own colour or
+// length has stepped outside it.
+test("primitives use tokens: no colour literal, no px or rem, nothing off the 4px grid", async () => {
+  const banned = [
+    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
+    [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function"],
+    [/\d(?:px|rem)\b/, "a px or rem length"],
+    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
+  ];
+  for (const { name, source } of [...await primitiveSources(), { name: "gallery.jsx", source: await readFile(new URL("./gallery.jsx", import.meta.url), "utf8") }]) {
+    const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [pattern, what] of banned) assert.doesNotMatch(code, pattern, `${name} has ${what}`);
+  }
+});
+
+test("every control a keyboard reaches shows the focus ring", async context => {
+  const { focusRing } = await load(context, "/src/lib/utils.js");
+  const { Button } = await load(context, "/src/components/ui/button.jsx");
+  const { IconButton } = await load(context, "/src/components/ui/icon-button.jsx");
+  const { Input, Textarea } = await load(context, "/src/components/ui/input.jsx");
+  const { Select } = await load(context, "/src/components/ui/select.jsx");
+  const { Checkbox, Switch } = await load(context, "/src/components/ui/checkbox.jsx");
+  const { Badge, StatusBadge } = await load(context, "/src/components/ui/badge.jsx");
+  const { Tabs, TabsList, TabsTrigger, TabsContent } = await load(context, "/src/components/ui/tabs.jsx");
+  const { CopyButton } = await load(context, "/src/components/ui/copy-button.jsx");
+  const h = React.createElement;
+  const controls = {
+    button: h(Button, null, "Start job"),
+    "icon-button": h(IconButton, { label: "Retry step" }, "x"),
+    "copy-button": h(CopyButton, { value: "t_1" }),
+    input: h(Input),
+    textarea: h(Textarea),
+    select: h(Select, null, h("option", null, "ship")),
+    checkbox: h(Checkbox),
+    switch: h(Switch),
+    "badge link": h(Badge, { href: "https://example.com" }, "main"),
+    "status badge link": h(StatusBadge, { state: "done", href: "https://example.com" }),
+    tab: h(Tabs, { defaultValue: "a" }, h(TabsList, null, h(TabsTrigger, { value: "a" }, "A")), h(TabsContent, { value: "a" }, "a")),
+  };
+  const ring = focusRing.split(" ");
+  for (const [name, element] of Object.entries(controls)) {
+    const dom = new JSDOM(renderToStaticMarkup(element));
+    const focusable = dom.window.document.querySelector("a, button, input, select, textarea, [role=tab]");
+    assert.ok(focusable, `${name} renders a focusable element`);
+    for (const utility of ring) assert.ok(focusable.classList.contains(utility), `${name} has ${utility}`);
+    assert.ok(focusable.closest("[data-slot]"), `${name} carries data-slot, so legacy element styles skip it`);
+  }
+});
+
+test("a status badge is an icon and a word for each andon state, never colour alone", async context => {
+  const { StatusBadge } = await load(context, "/src/components/ui/badge.jsx");
+  const { andon, andonStates } = await load(context, "/src/components/ui/status.js");
+  assert.deepEqual(andonStates, ["stopped", "attention", "running", "queued", "done", "cancelled"]);
+  const icons = new Set();
+  for (const state of andonStates) {
+    const badge = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state }))).window.document.querySelector("[data-slot=status-badge]");
+    assert.equal(badge.dataset.andon, state);
+    assert.equal(badge.textContent, andon[state].label);
+    assert.match(badge.className, new RegExp(`--status-${state}-tint`));
+    const icon = badge.querySelector("svg");
+    assert.equal(icon.getAttribute("aria-hidden"), "true");
+    icons.add(icon.getAttribute("class").split(" ")[1]);
+    assert.equal(icon.getAttribute("class").includes("animate-spin-running"), state === "running", `only running spins (${state})`);
+  }
+  assert.equal(icons.size, andonStates.length, "each state has its own icon");
+
+  const merged = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state: "done", icon: () => React.createElement("svg", { "data-icon": "merge" }) }, "Merged"))).window.document;
+  assert.equal(merged.querySelector("[data-andon=done]").textContent, "Merged");
+  assert.ok(merged.querySelector("[data-icon=merge]"), "an icon replaces the state's own");
+  const unknown = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state: "exploded" }))).window.document;
+  assert.equal(unknown.querySelector("[data-slot=status-badge]").dataset.andon, "queued", "an unknown state is shown as queued");
+});
+
+test("a field labels its control and announces its hint or error", async context => {
+  const { Field } = await load(context, "/src/components/ui/field.jsx");
+  const { Input } = await load(context, "/src/components/ui/input.jsx");
+  const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Branch", ...props }, React.createElement(Input, { id: props.id })))).window.document;
+
+  const hinted = render({ hint: "Jobs push here", id: "branch" });
+  const input = hinted.querySelector("input");
+  assert.equal(input.id, "branch", "a control keeps its own id");
+  assert.equal(hinted.querySelector("label").htmlFor, "branch");
+  assert.equal(hinted.getElementById(input.getAttribute("aria-describedby")).textContent, "Jobs push here");
+  assert.equal(input.hasAttribute("aria-invalid"), false);
+
+  const failed = render({ hint: "Jobs push here", error: "A branch name can’t contain spaces" });
+  const bad = failed.querySelector("input");
+  assert.ok(bad.id, "a control without an id gets one");
+  assert.equal(failed.querySelector("label").htmlFor, bad.id);
+  assert.equal(bad.getAttribute("aria-invalid"), "true");
+  const note = failed.getElementById(bad.getAttribute("aria-describedby"));
+  assert.equal(note.textContent, "A branch name can’t contain spaces", "the error replaces the hint");
+  assert.equal(note.getAttribute("role"), "alert");
+
+  assert.equal(render({}).querySelector("input").hasAttribute("aria-describedby"), false);
+});
+
+test("confirm in place offers a way back and the action, and holds both while busy", async context => {
+  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.jsx");
+  const render = props => new JSDOM(renderToStaticMarkup(React.createElement(ConfirmInline, { label: "Revoke ci-bot?", message: "Its runner stops.", confirmLabel: "Revoke", busyLabel: "Revoking", ...props }))).window.document;
+  const idle = render({});
+  const group = idle.querySelector("[role=group]");
+  assert.equal(group.getAttribute("aria-label"), "Revoke ci-bot?");
+  assert.deepEqual([...group.querySelectorAll("button")].map(button => button.textContent), ["Keep", "Revoke"]);
+  const busy = render({ busy: true });
+  assert.deepEqual([...busy.querySelectorAll("button")].map(button => [button.textContent, button.disabled]), [["Keep", true], ["Revoking", true]]);
+  assert.equal(busy.querySelectorAll("button")[1].getAttribute("aria-busy"), "true");
+});
+
+// The gallery is where #17 screenshots the primitives, so a primitive missing
+// from it would go unseen.
+test("the gallery shows every primitive", async () => {
+  const gallery = await readFile(new URL("./gallery.jsx", import.meta.url), "utf8");
+  const imported = new Set([...gallery.matchAll(/import \{([^}]+)\} from "@\/components\/ui\//g)].flatMap(m => m[1].split(",").map(name => name.trim())));
+  for (const { name, source } of await primitiveSources()) {
+    if (name === "brand.jsx") continue; // the mark has its own page, docs/design-system/mark.html
+    for (const [, exported] of source.matchAll(/export (?:function|const) (\w+)/g)) {
+      if (/Variants$|^controlBase$/.test(exported)) continue;
+      assert.ok(imported.has(exported) || gallery.includes(`<${exported}`) || exported === "andon", `${name}: ${exported} is in the gallery`);
+    }
+  }
+});
+
+test("#/gallery shows the primitives without signing in", { timeout: 30000 }, async context => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/gallery", pretendToBeVisual: true });
+  const names = ["window", "document", "navigator", "localStorage", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"];
+  const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
+  const requests = [];
+  globalThis.fetch = async url => { requests.push(url); return { ok: false, status: 401, json: async () => ({}) }; };
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  let root;
+  context.after(async () => {
+    await act(async () => root?.unmount());
+    await server.close();
+    dom.window.close();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  for (let i = 0; i < 100 && !document.querySelector("h1"); i++) await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  assert.equal(document.querySelector("h1")?.textContent, "Primitives");
+  assert.deepEqual(requests, [], "the gallery asks the API for nothing");
+});

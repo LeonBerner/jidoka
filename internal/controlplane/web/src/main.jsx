@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
 import { CalendarClock, ChartColumn, LoaderCircle, LogOut, Rows3, Server, Settings2 } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
 import { cn } from "@/lib/utils";
-import { redirectFor, routeFromHash, settingsHref } from "@/routes";
+import { galleryHash, redirectFor, routeFromHash, settingsHref } from "@/routes";
 import { createStatusLoader } from "@/status-loader";
 import { api, SignedOutError } from "./api.js";
 import { AutomationsPage } from "./automations-view.jsx";
@@ -246,5 +249,20 @@ function App() {
   </div>;
 }
 
+const Gallery = lazy(() => import("./gallery.jsx"));
+
+// Root shows the primitives gallery at its hidden address, and the app
+// everywhere else. The gallery needs no sign-in and loads only when asked for.
+function Root() {
+  const [gallery, setGallery] = useState(() => window.location.hash === galleryHash);
+  useEffect(() => {
+    const update = () => setGallery(window.location.hash === galleryHash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  if (gallery) return <Suspense fallback={null}><Gallery /></Suspense>;
+  return <App />;
+}
+
 export const appRoot = createRoot(document.getElementById("root"));
-appRoot.render(<App />);
+appRoot.render(<Root />);

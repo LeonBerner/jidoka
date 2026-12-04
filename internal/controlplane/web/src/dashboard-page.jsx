@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChartColumn, ChevronRight, Plus, RefreshCw, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { Select } from "@/components/ui/select";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
+import { Select } from "@/components/legacy/select";
 import { harnessLabel } from "./agents.js";
 import { api, SignedOutError } from "./api.js";
 import { HarnessMark } from "./harness-mark.jsx";

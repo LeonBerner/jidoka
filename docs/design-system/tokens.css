@@ -27,6 +27,7 @@
   --color-shadow: oklch(0 0 0 / 0.5);
   --shadow-low: none;
   --shadow-med: 0 8px 24px var(--color-shadow);
+  --color-scrim: oklch(0 0 0 / 0.6);   /* behind a dialog: solid, never blurred */
 
   /* Andon. Solid: icons, bars, the left rule on a stopped row. Tint: the badge ground. Fg: text on tint or on any surface. */
   --status-stopped: oklch(0.64 0.19 27);
@@ -73,6 +74,7 @@
   --color-shadow: oklch(0.22 0.010 250 / 0.10);
   --shadow-low: 0 1px 2px var(--color-shadow);
   --shadow-med: 0 8px 24px var(--color-shadow);
+  --color-scrim: oklch(0.22 0.010 250 / 0.4);
 
   --status-stopped: oklch(0.56 0.19 27);
   --status-stopped-tint: oklch(0.95 0.025 27);
@@ -96,7 +98,7 @@
 
 /* Theme-independent scales. */
 :root {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Type: six steps, ratio about 1.15 to 1.2. Sizes in rem against a 16px root. */
@@ -151,4 +153,9 @@
   --size-icon-md: 16px;
   --size-icon-lg: 20px;
   --icon-stroke-width: 1.75;
+
+  /* Widths: a dialog, a tooltip, a line of prose. */
+  --size-dialog: 32rem;
+  --size-tooltip: 20rem;
+  --size-prose: 64ch;
 }

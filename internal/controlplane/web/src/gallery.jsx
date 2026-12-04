@@ -1,0 +1,265 @@
+import React, { useState } from "react";
+import { GitBranch, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox, Switch } from "@/components/ui/checkbox";
+import { Code, CodeBlock } from "@/components/ui/code";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Description, DescriptionList } from "@/components/ui/description-list";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Field } from "@/components/ui/field";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input, Textarea } from "@/components/ui/input";
+import { Panel, PanelSection } from "@/components/ui/panel";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { andonStates } from "@/components/ui/status";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip } from "@/components/ui/tooltip";
+import { AgentBadge } from "./agent-badge.jsx";
+import { HarnessBadge } from "./harness-mark.jsx";
+import { PRChip } from "./pr-chip.jsx";
+import { RiskBadge } from "./risk-badge.jsx";
+import { Source } from "./source-mark.jsx";
+
+// The primitives gallery, at #/gallery: every primitive in every variant, on
+// the tokens alone, in whichever theme the system asks for. Nothing links
+// here. The screenshot gate shoots it in dark and light.
+
+const variants = ["primary", "secondary", "ghost", "destructive"];
+const sizes = ["sm", "md", "lg"];
+const pr = { pr_number: 412, pr_url: "https://github.com/acme/api/pull/412" };
+
+const jobs = [
+  { id: "t_8f2c41", title: "Fix flaky retry test in the queue worker", state: "stopped", label: "Failed", updated: "4m ago" },
+  { id: "t_77ab09", title: "Approve the schema migration for billing", state: "attention", label: "Needs approval", updated: "9m ago" },
+  { id: "t_5d1e3a", title: "Upgrade the Go toolchain", state: "running", label: "Running", updated: "just now" },
+  { id: "t_2b9c70", title: "Add pagination to the runners API", state: "queued", label: "Queued", updated: "12m ago" },
+  { id: "t_19f4d2", title: "Rename the settings route", state: "done", label: "Merged", updated: "2h ago" },
+];
+
+function Section({ title, children }) {
+  return <section className="flex min-w-0 flex-col gap-4 border-t border-border-subtle pt-6">
+    <h2 className="text-md font-semibold text-balance">{title}</h2>
+    {children}
+  </section>;
+}
+
+function Row({ label, children }) {
+  return <div className="flex min-w-0 flex-col gap-2">
+    <h3 className="text-xs font-medium text-text-secondary">{label}</h3>
+    <div className="flex min-w-0 flex-wrap items-center gap-3">{children}</div>
+  </div>;
+}
+
+function Buttons() {
+  return <Section title="Buttons">
+    {variants.map(variant => <Row key={variant} label={variant[0].toUpperCase() + variant.slice(1)}>
+      {sizes.map(size => <Button key={size} variant={variant} size={size}>{variant === "destructive" ? "Revoke token" : "Start job"}</Button>)}
+      <Button variant={variant}><Play aria-hidden="true" />With icon</Button>
+      <Button variant={variant} disabled>Disabled</Button>
+    </Row>)}
+    <Row label="Icon buttons">
+      <IconButton label="Retry step" size="sm"><RefreshCw aria-hidden="true" /></IconButton>
+      <IconButton label="Pipeline settings"><Settings2 aria-hidden="true" /></IconButton>
+      <IconButton label="Delete runner" disabled><Trash2 aria-hidden="true" /></IconButton>
+      <CopyButton value="t_8f2c41" label="Copy job ID" />
+    </Row>
+  </Section>;
+}
+
+function Forms() {
+  const [notify, setNotify] = useState(true);
+  return <Section title="Form fields">
+    <div className="grid min-w-0 gap-4 md:grid-cols-2">
+      <Field label="Repository" hint="Jobs open pull requests here">
+        <Input defaultValue="acme/api" />
+      </Field>
+      <Field label="Model" optional>
+        <Input placeholder="The harness default" />
+      </Field>
+      <Field label="Pipeline">
+        <Select defaultValue="ship">
+          <option value="ship">ship</option>
+          <option value="review">review</option>
+        </Select>
+      </Field>
+      <Field label="Branch" error="A branch name can’t contain spaces">
+        <Input defaultValue="fix retry" />
+      </Field>
+      <Field label="Prompt" hint="The first line becomes the job’s title">
+        <Textarea defaultValue="Fix the flaky retry test in the queue worker." rows={3} />
+      </Field>
+      <Field label="Disabled">
+        <Input defaultValue="Read only" disabled />
+      </Field>
+    </div>
+    <Row label="Checkbox and switch">
+      <label className="inline-flex items-center gap-2"><Checkbox defaultChecked />Run the merge gate</label>
+      <label className="inline-flex items-center gap-2"><Checkbox />Skip review</label>
+      <label className="inline-flex items-center gap-2"><Checkbox disabled />Disabled</label>
+      <label className="inline-flex items-center gap-2"><Switch checked={notify} onChange={event => setNotify(event.target.checked)} />Notify on failure</label>
+      <label className="inline-flex items-center gap-2"><Switch disabled />Disabled</label>
+    </Row>
+  </Section>;
+}
+
+function Badges() {
+  return <Section title="Badges">
+    <Row label="Status">
+      {andonStates.map(state => <StatusBadge key={state} state={state} />)}
+    </Row>
+    <Row label="Neutral">
+      <Badge>Admin</Badge>
+      <Badge>Default</Badge>
+      <Badge href="https://github.com/acme/api"><GitBranch aria-hidden="true" />main</Badge>
+    </Row>
+    <Row label="Merge gate risk">
+      <RiskBadge ticket={{ merge_gate_risk: "low" }} />
+      <RiskBadge ticket={{ merge_gate_risk: "medium" }} />
+      <RiskBadge ticket={{ merge_gate_risk: "high", merge_gate_reason: "Alters session handling" }} />
+    </Row>
+    <Row label="Pull request">
+      <PRChip ticket={{ ...pr, pr_state: "open" }} />
+      <PRChip ticket={{ ...pr, pr_state: "merged" }} />
+      <PRChip ticket={{ ...pr, pr_state: "closed" }} />
+    </Row>
+    <Row label="Agent, harness and source">
+      <AgentBadge agent={{ name: "implement", harness: "claude", model: "claude-opus-5-5" }} />
+      <AgentBadge agent={{ name: "review", harness: "codex", model: "" }} />
+      <HarnessBadge harness="claude" />
+      <HarnessBadge harness="pi" />
+      <Source source="github" />
+      <Source source="linear" href="https://linear.app" />
+      <Source source="schedule" compact />
+    </Row>
+  </Section>;
+}
+
+function Containers() {
+  return <Section title="Panel, table and description list">
+    <Panel title="Runner" actions={<Button size="sm">Edit runner</Button>}>
+      <PanelSection>
+        <DescriptionList label="Runner">
+          <Description term="Name"><Code>mac-mini-2</Code></Description>
+          <Description term="Harnesses" hint="What the runner reported when it last checked in">Claude Code, Codex</Description>
+          <Description term="Last contact">
+            <Tooltip content="3 December 2026, 23:38 UTC"><Badge tabIndex={0}><time dateTime="2026-12-03T23:38:00Z">4m ago</time></Badge></Tooltip>
+          </Description>
+        </DescriptionList>
+      </PanelSection>
+      <PanelSection>
+        <p className="text-sm text-text-secondary">A panel inside a panel becomes a section of it, with a rule between.</p>
+      </PanelSection>
+    </Panel>
+    <Table label="Jobs">
+      <TableHeader>
+        <TableRow><TableHead>State</TableHead><TableHead>Job</TableHead><TableHead>ID</TableHead><TableHead className="text-right">Updated</TableHead></TableRow>
+      </TableHeader>
+      <TableBody>
+        {jobs.map(job => <TableRow key={job.id}>
+          <TableCell><StatusBadge state={job.state}>{job.label}</StatusBadge></TableCell>
+          <TableCell className="font-medium">{job.title}</TableCell>
+          <TableCell><Code>{job.id}</Code></TableCell>
+          <TableCell className="text-right text-text-tertiary">{job.updated}</TableCell>
+        </TableRow>)}
+      </TableBody>
+    </Table>
+  </Section>;
+}
+
+function Overlays() {
+  const [confirming, setConfirming] = useState(false);
+  return <Section title="Dialog, confirm and tooltip">
+    <Row label="Dialog">
+      <Dialog>
+        <DialogTrigger asChild><Button>Remove runner</Button></DialogTrigger>
+        <DialogContent
+          title="Remove mac-mini-2?"
+          description="It comes back if it asks for work again."
+          footer={<>
+            <DialogClose asChild><Button variant="ghost">Keep</Button></DialogClose>
+            <DialogClose asChild><Button variant="destructive">Remove runner</Button></DialogClose>
+          </>}
+        >
+          <p className="text-sm text-text-secondary">Its two running jobs stop and go back to the queue.</p>
+        </DialogContent>
+      </Dialog>
+    </Row>
+    <Row label="Confirm in place">
+      {confirming
+        ? <ConfirmInline label="Revoke ci-bot?" message="Its runner stops." confirmLabel="Revoke" onConfirm={() => setConfirming(false)} onCancel={() => setConfirming(false)} />
+        : <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}><Trash2 aria-hidden="true" />Revoke</Button>}
+      <ConfirmInline label="Regenerate ci-bot?" message="Its old token stops working." confirmLabel="Regenerate" busyLabel="Regenerating" busy destructive={false} />
+    </Row>
+  </Section>;
+}
+
+function Navigation() {
+  return <Section title="Tabs">
+    <Tabs defaultValue="jobs">
+      <TabsList aria-label="Dashboard">
+        <TabsTrigger value="jobs">Jobs</TabsTrigger>
+        <TabsTrigger value="models">Models</TabsTrigger>
+        <TabsTrigger value="spending">Spending</TabsTrigger>
+      </TabsList>
+      <TabsContent value="jobs"><p className="text-sm text-text-secondary">Jobs started, finished and failed, by day.</p></TabsContent>
+      <TabsContent value="models"><p className="text-sm text-text-secondary">Which models ran which steps.</p></TabsContent>
+      <TabsContent value="spending"><p className="text-sm text-text-secondary">What each repository spent.</p></TabsContent>
+    </Tabs>
+  </Section>;
+}
+
+function States() {
+  return <Section title="Loading, empty and error">
+    <Row label="Skeleton">
+      <div className="flex w-full max-w-(--size-prose) flex-col gap-2" aria-hidden="true">
+        <Skeleton shape="title" />
+        <Skeleton />
+        <Skeleton className="w-2/3" />
+        <Skeleton shape="control" />
+        <Skeleton shape="row" />
+        <Skeleton shape="block" />
+      </div>
+    </Row>
+    <EmptyState title="No jobs yet" action={<Button variant="primary">Start job</Button>}>
+      Start one from an issue, or with New job.
+    </EmptyState>
+    <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
+    <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />
+    <ErrorBanner message="This token can’t start jobs." />
+  </Section>;
+}
+
+function Mono() {
+  return <Section title="Code">
+    <p className="text-base">Job <Code>t_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
+    <CodeBlock>{`$ go test ./internal/queue/...
+--- FAIL: TestRetryBackoff (0.42s)
+    retry_test.go:88: attempt 3 started before its backoff ended
+FAIL	github.com/acme/api/internal/queue	1.204s`}</CodeBlock>
+  </Section>;
+}
+
+export default function Gallery() {
+  return <div data-standalone className="min-h-dvh bg-background-body font-sans text-base tracking-normal text-text-primary [font-feature-settings:normal]">
+    <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-lg font-semibold text-balance">Primitives</h1>
+        <p className="max-w-(--size-prose) text-sm text-text-secondary">Every shared component in every variant, drawn from the design tokens alone.</p>
+      </header>
+      <Buttons />
+      <Forms />
+      <Badges />
+      <Containers />
+      <Overlays />
+      <Navigation />
+      <States />
+      <Mono />
+    </main>
+  </div>;
+}

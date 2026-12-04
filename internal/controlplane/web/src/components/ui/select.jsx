@@ -1,12 +1,12 @@
-import React from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { controlBase } from "@/components/ui/input";
 
-// Select is the app's one select: the browser's own control with a chevron
-// drawn over it, so it looks the same everywhere.
-export function Select({ onChange, children, className, ...props }) {
-  return <span className={cn("select-field", className)}>
-    <select className="field-control" onChange={event => onChange(event.target.value)} {...props}>{children}</select>
-    <ChevronDown className="select-field-chevron size-4" aria-hidden="true" />
+// Select is the browser's own select, with a chevron drawn over it, so it
+// keeps the platform's keyboard and screen reader behaviour.
+export function Select({ className, children, ...props }) {
+  return <span data-slot="select" className={cn("relative inline-flex w-full min-w-0", className)}>
+    <select className={cn(controlBase, "h-(--size-element-md) appearance-none pr-8 pl-3")} data-slot="select-control" {...props}>{children}</select>
+    <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-(--size-icon-md) -translate-y-1/2 text-text-secondary" aria-hidden="true" />
   </span>;
 }

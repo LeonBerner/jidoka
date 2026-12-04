@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, LoaderCircle, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { Select } from "@/components/ui/select";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
+import { Select } from "@/components/legacy/select";
 import { harnessLabel } from "./agents.js";
 import { api, SignedOutError } from "./api.js";
 import {

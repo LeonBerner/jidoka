@@ -1,8 +1,8 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, CircleAlert, CirclePause, Copy, ExternalLink, FileCode2, GitFork, LoaderCircle, Plus, RefreshCw, ShieldCheck, ShieldOff, Terminal, Trash2, X, Zap } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { Select } from "@/components/ui/select";
+import { Button } from "@/components/legacy/button";
+import { ErrorBanner } from "@/components/legacy/error-banner";
+import { Select } from "@/components/legacy/select";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import { api, SignedOutError } from "./api.js";
@@ -610,7 +610,7 @@ function PipelineCard({ pipeline, isDefault, agentsByName }) {
         {isDefault && <span className="pill pill-info">Default</span>}
         {pipeline.extends && <span className="pill preset-extends"><GitFork className="size-3" aria-hidden="true" />extends <code>{pipeline.extends}</code></span>}
         {(pipeline.harness || pipeline.model) && <span className="agent-badge preset-override-badge" data-harness={pipeline.harness || undefined}>
-          {pipeline.harness && <HarnessMark harness={pipeline.harness} className="agent-badge-mark" />}
+          {pipeline.harness && <HarnessMark harness={pipeline.harness} />}
           <span>{pipeline.harness ? harnessLabel(pipeline.harness) : "Model override"}</span>
           {pipeline.model && <span className="agent-badge-model">{pipeline.model}</span>}
         </span>}

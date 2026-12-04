@@ -1,0 +1,25 @@
+import { Children, cloneElement, isValidElement, useId } from "react";
+import { cn } from "@/lib/utils";
+
+// Field puts a label over one control, with a hint under it, or the error in
+// its place. It gives the control its id and points aria-describedby at the
+// words under it, so the control announces them.
+export function Field({ label, hint, error, optional = false, className, children }) {
+  const id = useId();
+  const control = Children.only(children);
+  const controlID = (isValidElement(control) && control.props.id) || id;
+  const noteID = `${controlID}-note`;
+  const note = error || hint;
+  return <div data-slot="field" className={cn("flex min-w-0 flex-col gap-1", className)}>
+    <label htmlFor={controlID} className="text-xs font-medium text-text-secondary">
+      {label}
+      {optional && <span className="font-normal text-text-tertiary"> (optional)</span>}
+    </label>
+    {cloneElement(control, {
+      id: controlID,
+      "aria-describedby": note ? noteID : undefined,
+      "aria-invalid": error ? true : undefined,
+    })}
+    {note && <p id={noteID} className={cn("text-xs", error ? "text-(--status-stopped-fg)" : "text-text-tertiary")} role={error ? "alert" : undefined}>{note}</p>}
+  </div>;
+}

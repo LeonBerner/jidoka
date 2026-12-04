@@ -38,6 +38,9 @@ export function redirectFor(hash, role = "admin") {
   return "";
 }
 
+// galleryHash is the primitives gallery. Nothing links to it.
+export const galleryHash = "#/gallery";
+
 export function jobHref(id) {
   return `#/jobs/${encodeURIComponent(id)}`;
 }

@@ -1,16 +1,172 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "colour is the andon: only a job's state is coloured, everything else is steel and ink" · vibe: "machine floor, dense, calm until something stops"
+ * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
+ * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
+ * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) */
 @import "tailwindcss" source("./");
 
+/* ── Tokens ──────────────────────────────────────────────────────────────────
+ * The values of docs/design-system.md, the same as docs/design-system/tokens.css
+ * (design-tokens.test.js holds them equal). Dark is the default; the light
+ * values below replace the colours under prefers-color-scheme: light.
+ * Primitives in components/ui use these and nothing else. */
+@theme static {
+  --color-background-sunken: oklch(0.145 0.005 250);
+  --color-background-body: oklch(0.17 0.006 250);
+  --color-background-surface: oklch(0.205 0.007 250);
+  --color-background-overlay: oklch(0.24 0.008 250);
+  --color-background-hover: oklch(0.255 0.008 250);
+  --color-border-subtle: oklch(0.30 0.008 250);
+  --color-border-strong: oklch(0.40 0.010 250);
+  --color-border-control: oklch(0.56 0.010 250);
+  --color-text-primary: oklch(0.95 0.004 250);
+  --color-text-secondary: oklch(0.76 0.008 250);
+  --color-text-tertiary: oklch(0.66 0.010 250);
+  --color-accent: oklch(0.95 0.004 250);
+  --color-accent-hover: oklch(0.86 0.006 250);
+  --color-on-accent: oklch(0.17 0.006 250);
+  --focus-outline-color: oklch(0.95 0.004 250);
+  --color-shadow: oklch(0 0 0 / 0.5);
+  --shadow-low: none;
+  --shadow-med: 0 8px 24px var(--color-shadow);
+  --color-scrim: oklch(0 0 0 / 0.6);
 
-@theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --status-stopped: oklch(0.64 0.19 27);
+  --status-stopped-tint: oklch(0.27 0.06 27);
+  --status-stopped-fg: oklch(0.80 0.11 27);
+  --status-attention: oklch(0.82 0.16 85);
+  --status-attention-tint: oklch(0.28 0.05 85);
+  --status-attention-fg: oklch(0.87 0.13 88);
+  --status-running: oklch(0.70 0.13 235);
+  --status-running-tint: oklch(0.27 0.05 235);
+  --status-running-fg: oklch(0.82 0.09 235);
+  --status-queued: oklch(0.62 0.01 250);
+  --status-queued-tint: oklch(0.25 0.008 250);
+  --status-queued-fg: oklch(0.80 0.01 250);
+  --status-done: oklch(0.70 0.15 150);
+  --status-done-tint: oklch(0.26 0.045 150);
+  --status-done-fg: oklch(0.82 0.12 150);
+  --status-cancelled: oklch(0.56 0.008 250);
+  --status-cancelled-tint: oklch(0.23 0.006 250);
+  --status-cancelled-fg: oklch(0.72 0.008 250);
+
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
-  --text-sm: 0.875rem;
+  --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
-  --text-xl: 1.375rem;
-  --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.625rem;
-  --text-2xl--line-height: 2.5rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-md: 1rem;
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.4375rem;
+  --text-xl--line-height: 1.875rem;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --spacing-0: 0;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+
+  --radius-none: 0;
+  --radius-inner: 2px;
+  --radius-element: 4px;
+  --radius-container: 6px;
+
+  --size-row-compact: 28px;
+  --size-row-default: 40px;
+  --size-row-touch: 48px;
+  --size-element-sm: 28px;
+  --size-element-md: 32px;
+  --size-element-lg: 36px;
+  --size-hit-target: 44px;
+  --size-icon-sm: 14px;
+  --size-icon-md: 16px;
+  --size-icon-lg: 20px;
+  --icon-stroke-width: 1.75;
+  --size-dialog: 32rem;
+  --size-tooltip: 20rem;
+  --size-prose: 64ch;
+
+  --duration-instant: 0ms;
+  --duration-fast: 80ms;
+  --duration-medium: 160ms;
+  --duration-slow: 240ms;
+  --duration-spin: 1200ms;
+  --ease-entrance: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-spin-running: spin-running var(--duration-spin) linear infinite;
+
+  @keyframes spin-running {
+    to { transform: rotate(360deg); }
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-background-sunken: oklch(0.965 0.003 250);
+    --color-background-body: oklch(0.985 0.002 250);
+    --color-background-surface: oklch(1 0 0);
+    --color-background-overlay: oklch(1 0 0);
+    --color-background-hover: oklch(0.96 0.004 250);
+    --color-border-subtle: oklch(0.90 0.005 250);
+    --color-border-strong: oklch(0.82 0.008 250);
+    --color-border-control: oklch(0.60 0.010 250);
+    --color-text-primary: oklch(0.22 0.010 250);
+    --color-text-secondary: oklch(0.45 0.012 250);
+    --color-text-tertiary: oklch(0.53 0.012 250);
+    --color-accent: oklch(0.22 0.010 250);
+    --color-accent-hover: oklch(0.32 0.012 250);
+    --color-on-accent: oklch(0.985 0.002 250);
+    --focus-outline-color: oklch(0.22 0.010 250);
+    --color-shadow: oklch(0.22 0.010 250 / 0.10);
+    --shadow-low: 0 1px 2px var(--color-shadow);
+    --shadow-med: 0 8px 24px var(--color-shadow);
+    --color-scrim: oklch(0.22 0.010 250 / 0.4);
+
+    --status-stopped: oklch(0.56 0.19 27);
+    --status-stopped-tint: oklch(0.95 0.025 27);
+    --status-stopped-fg: oklch(0.48 0.16 27);
+    --status-attention: oklch(0.64 0.145 62);
+    --status-attention-tint: oklch(0.96 0.05 90);
+    --status-attention-fg: oklch(0.47 0.10 65);
+    --status-running: oklch(0.58 0.13 240);
+    --status-running-tint: oklch(0.95 0.025 240);
+    --status-running-fg: oklch(0.47 0.12 245);
+    --status-queued: oklch(0.60 0.01 250);
+    --status-queued-tint: oklch(0.95 0.004 250);
+    --status-queued-fg: oklch(0.45 0.01 250);
+    --status-done: oklch(0.58 0.15 150);
+    --status-done-tint: oklch(0.95 0.035 150);
+    --status-done-fg: oklch(0.45 0.11 150);
+    --status-cancelled: oklch(0.60 0.006 250);
+    --status-cancelled-tint: oklch(0.94 0.003 250);
+    --status-cancelled-fg: oklch(0.52 0.008 250);
+  }
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────────── */
+:root { color-scheme: dark; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; } }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+time { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+/* ── Legacy theme ─────────────────────────────────────────────────────────────
+ * The dark-only palette and type the screens were drawn with. Each screen issue
+ * moves its screen onto the tokens above; the last one deletes this block. */
+@theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -26,12 +182,11 @@
   --color-info: var(--info);
   --color-danger: var(--danger);
   --color-ring: var(--ring);
-  --shadow-xs: 0 1px 2px rgb(15 23 42 / .05);
 }
 
-/* Jidoka is dark only. Surfaces step gently from obsidian to raised slate, with translucent status tints. */
 :root {
-  color-scheme: dark;
+  --legacy-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --legacy-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --sidebar: #0e0f12;
   --background: #131418;
   --surface: #181a1f;
@@ -40,6 +195,7 @@
   --border: #292b33;
   --border-subtle: rgb(255 255 255 / .055);
   --specular: inset 0 1px 0 rgb(255 255 255 / .04);
+  --specular-strong: inset 0 1px 0 rgb(255 255 255 / .14);
   --foreground: #edeef2;
   --muted-foreground: #999ca8;
   --faint: #787b89;
@@ -62,22 +218,24 @@
   --chart-4: #b27de0;
 }
 
-* { border-color: var(--border); scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+/* Legacy element styles skip the primitives (every one carries data-slot), so
+ * the primitives' token utilities win. */
+:where(:not([data-slot])) { border-color: var(--border); scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
 html { background: var(--background); }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.5; letter-spacing: -.006em; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
-
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--legacy-sans); font-size: 13.5px; line-height: 1.5; letter-spacing: -.006em; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
+:where(code, kbd, samp, pre):where(:not([data-slot])) { font-family: var(--legacy-mono); }
 ::selection { background: color-mix(in srgb, var(--primary) 28%, transparent); }
-:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-input, textarea { caret-color: var(--primary); }
-time { font-variant-numeric: tabular-nums; }
-a { text-underline-offset: 3px; }
-code { font-size: .92em; }
+:where(:not([data-slot])):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+:where(input, textarea):where(:not([data-slot])) { caret-color: var(--primary); }
+:where(a:not([data-slot])) { text-underline-offset: 3px; }
+:where(code:not([data-slot])) { font-size: .92em; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+/* ── Screens ──────────────────────────────────────────────────────────────────
+ * The class blocks the screens were drawn with, each under the issue that
+ * deletes it when it moves its screen onto components/ui. Order is kept, so
+ * the cascade is what it was. "Shared" blocks go with the last screen issue. */
 
-/* The shell is a sidebar beside the page. On a phone the sidebar is a top bar and the pages move to a tab bar. */
+/* #19 Navigation. The shell is a sidebar beside the page. On a phone the sidebar is a top bar and the pages move to a tab bar. */
 .app-shell { display: flex; min-height: 100vh; }
 .app-main { min-width: 0; flex: 1; background: radial-gradient(980px 260px at 26% -120px, color-mix(in srgb, var(--primary) 7%, transparent), transparent 70%) no-repeat; }
 .app-sidebar { position: sticky; top: 0; z-index: 20; display: flex; width: 212px; height: 100vh; flex: none; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); background: var(--sidebar); padding: 16px 10px; }
@@ -96,7 +254,7 @@ code { font-size: .92em; }
 .nav-item-active::before { position: absolute; top: 7px; bottom: 7px; left: -10px; width: 2px; border-radius: 0 2px 2px 0; background: var(--primary); content: ""; }
 
 @media (max-width: 767px) {
-  body { padding-bottom: calc(4.15rem + env(safe-area-inset-bottom)); }
+  body:not(:has([data-standalone])) { padding-bottom: calc(4.15rem + env(safe-area-inset-bottom)); }
   .app-shell { display: block; }
   .app-sidebar { width: auto; height: auto; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px 12px; }
   .brand { height: 36px; padding: 0 4px; }
@@ -111,7 +269,7 @@ code { font-size: .92em; }
   .app-sidebar nav .nav-dot { position: absolute; top: .45rem; left: calc(50% + 8px); margin: 0; }
 }
 
-/* Every page is a left-aligned column of blocks with golden-ratio spacing rhythm (8 / 13 / 21 / 34px). */
+/* Shared (#21 to #32). Every page is a left-aligned column of blocks with golden-ratio spacing rhythm (8 / 13 / 21 / 34px). */
 .page { display: flex; flex-direction: column; gap: 18px; padding: 24px 34px 56px; }
 .page-head { display: flex; min-height: 36px; align-items: center; justify-content: space-between; gap: 16px; }
 main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -.024em; }
@@ -141,7 +299,7 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .field-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
 .field-control:disabled { opacity: .6; cursor: not-allowed; }
 
-/* A pill is a status. Its color says which, and the words say it again. */
+/* Shared (#21 to #32). A pill is a status. Its color says which, and the words say it again. */
 .pill { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; border-radius: 999px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); padding: 2px 9px; color: var(--muted-foreground); font-size: 11.5px; line-height: 17px; font-weight: 500; white-space: nowrap; }
 .pill-warning { background: var(--warning-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 24%, transparent); color: var(--warning); }
 .pill-info { background: var(--info-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 24%, transparent); color: var(--info); }
@@ -150,7 +308,7 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .state-working { animation: run-spin 1.5s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .state-working { animation: none; } }
 
-/* A list is one card of rows. Nothing in it is grouped: each row carries its own status. */
+/* Shared (#21 to #32). A list is one card of rows. Nothing in it is grouped: each row carries its own status. */
 .list, .list-card { overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--specular); }
 .list { margin: 0; padding: 0; list-style: none; }
 .list > li + li { border-top: 1px solid var(--border-subtle); }
@@ -160,7 +318,7 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .back-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 13px; transition: color .12s ease; }
 .back-link:hover { color: var(--foreground); }
 
-/* Jobs, newest first. */
+/* #23 Jobs. Jobs, newest first. */
 .jobs { width: 100%; border-collapse: collapse; }
 .jobs th { border-bottom: 1px solid var(--border); padding: 9px 14px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; text-align: left; white-space: nowrap; }
 .jobs td { padding: 11px 14px; white-space: nowrap; }
@@ -171,32 +329,10 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .jobs .job-title a::after { position: absolute; inset: 0; content: ""; }
 .jobs .job-detail { color: var(--muted-foreground); font-size: 12.5px; }
 .jobs .job-updated { color: var(--faint); font-size: 12px; text-align: right; }
-/* Links inside a row sit above the row's own link, so they can be clicked. */
+/* #23 Jobs. Links inside a row sit above the row's own link, so they can be clicked. */
 .jobs .pr-chip, .board-card .pr-chip, .board-card a.source { position: relative; z-index: 1; }
 
-/* Where a job came from: an icon and the source's name. */
-.source { display: inline-flex; align-items: center; gap: 5px; color: inherit; vertical-align: middle; white-space: nowrap; }
-.source svg { flex: none; color: var(--faint); }
-a.source:hover { color: var(--foreground); }
-a.source:hover span { text-decoration: underline; }
-
-/* A job's pull request, coloured as GitHub colours it. */
-.pr-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); padding: 1px 8px 1px 6px; color: var(--muted-foreground); font-size: 11.5px; line-height: 17px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; transition: box-shadow .15s ease; }
-.pr-chip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, var(--border)); }
-.pr-chip[data-state="open"] { background: var(--success-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 24%, transparent); color: var(--success); }
-.pr-chip[data-state="merged"] { background: var(--review-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--review) 24%, transparent); color: var(--review); }
-.pr-chip[data-state="closed"] { background: var(--danger-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent); color: var(--danger); }
-.pr-chip[data-state]:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); }
-.pr-chip-state { font-weight: 400; opacity: .85; }
-
-/* Merge gate risk badge: subtle emerald (low), amber (medium), rose (high) pill. */
-.risk-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; border-radius: 999px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); padding: 1px 8px 1px 7px; color: var(--muted-foreground); font-size: 11.5px; line-height: 17px; font-weight: 500; white-space: nowrap; }
-.risk-badge-dot { width: 5.5px; height: 5.5px; flex: none; border-radius: 999px; background: currentColor; }
-.risk-badge[data-risk="low"] { background: var(--success-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 24%, transparent); color: var(--success); }
-.risk-badge[data-risk="medium"] { background: var(--warning-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 24%, transparent); color: var(--warning); }
-.risk-badge[data-risk="high"] { background: var(--danger-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent); color: var(--danger); }
-
-/* Filters above the jobs: quick chips by state, and the source. */
+/* #23 Jobs. Filters above the jobs: quick chips by state, and the source. */
 .job-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .quick-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .filter-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); padding: 3px 10px; color: var(--muted-foreground); font-size: 12.5px; line-height: 19px; font-weight: 500; transition: color .12s ease, background-color .12s ease, box-shadow .12s ease; }
@@ -211,7 +347,7 @@ a.source:hover span { text-decoration: underline; }
 
 .page-actions { display: flex; align-items: center; gap: 10px; }
 
-/* The board: 4 Linear-style columns (Queued, Running, In review, Done). */
+/* #23 Jobs. The board: 4 Linear-style columns (Queued, Running, In review, Done). */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 12px; }
 .board-column { display: flex; min-width: 0; min-height: calc(100vh - 220px); flex-direction: column; gap: 8px; border-radius: 11px; background: rgb(255 255 255 / .018); box-shadow: inset 0 0 0 1px var(--border-subtle); padding: 10px; }
 .board-column-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; letter-spacing: -.005em; }
@@ -227,7 +363,7 @@ a.source:hover span { text-decoration: underline; }
 .board-card[data-state="running"], .board-card[data-state="waiting_for_ci"] { border-color: color-mix(in srgb, var(--info) 36%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--info) 6%, var(--surface)), var(--surface) 60%); }
 .board-card[data-state="needs_you"], .board-card[data-state="waiting"] { border-color: color-mix(in srgb, var(--warning) 40%, var(--border)); }
 .gate-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; border-radius: 999px; background: var(--warning-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 28%, transparent); padding: 1px 8px 1px 6px; color: var(--warning); font-size: 11.5px; line-height: 17px; font-weight: 500; white-space: nowrap; }
-.preset-badge { display: inline-flex; flex-shrink: 0; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); padding: 1px 7px; color: var(--muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; line-height: 17px; white-space: nowrap; }
+.preset-badge { display: inline-flex; flex-shrink: 0; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); padding: 1px 7px; color: var(--muted-foreground); font-family: var(--legacy-mono); font-size: 11px; line-height: 17px; white-space: nowrap; }
 .board-card[data-state="running"]::before, .board-card[data-state="waiting_for_ci"]::before { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, var(--info), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: run-sweep 1.8s ease-in-out infinite; content: ""; }
 .board-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 18px; color: var(--faint); font-size: 11.5px; line-height: 18px; }
 .board-card-repo { display: inline-flex; min-width: 0; align-items: center; gap: 6px; color: var(--muted-foreground); }
@@ -237,7 +373,7 @@ a.source:hover span { text-decoration: underline; }
 .board-card-title::after { position: absolute; inset: 0; content: ""; }
 .board-card-now { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; border-top: 1px solid var(--border-subtle); padding-top: 7px; font-size: 11.5px; }
 .board-card-step { color: var(--info, var(--primary)); font-weight: 500; font-variant-numeric: tabular-nums; }
-.board-card-action { overflow: hidden; color: var(--muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); text-overflow: ellipsis; white-space: nowrap; }
+.board-card-action { overflow: hidden; color: var(--muted-foreground); font-family: var(--legacy-mono); text-overflow: ellipsis; white-space: nowrap; }
 .board-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 2px; }
 .board-empty { margin: 0; padding: 8px 4px; color: var(--faint); font-size: 12.5px; }
 .board-column-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; border-top: 1px solid var(--border-subtle); padding: 7px 4px 2px; font-size: 12px; }
@@ -258,7 +394,7 @@ a.source:hover span { text-decoration: underline; }
   .board-column { min-height: auto; }
 }
 
-/* One job: its facts, then each attempt and the steps it ran. */
+/* #24 Job detail. One job: its facts, then each attempt and the steps it ran. */
 .job-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .job-head-title { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
 .job-head h1 { min-width: 0; font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -.022em; overflow-wrap: anywhere; }
@@ -280,7 +416,7 @@ a.source:hover span { text-decoration: underline; }
 .job-facts .job-source a { display: inline-flex; align-items: center; gap: 2px; }
 .job-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
 .job-input { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); font-size: 12px; line-height: 18px; }
-.job-input code { color: var(--muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+.job-input code { color: var(--muted-foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
 .job-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .job-actions .pill { margin-top: 0; }
 .job-failure { border-color: color-mix(in srgb, var(--danger) 38%, var(--border)); background: var(--danger-soft); }
@@ -337,7 +473,7 @@ a.source:hover span { text-decoration: underline; }
 .run-again, .cancel-job, .delete-job { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .run-again-buttons, .delete-job-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-/* The pipeline: one node per step, left to right, compact so 6-7 steps fit cleanly on desktop. */
+/* #24 Job detail and #31 Pipelines. The pipeline: one node per step, left to right, compact so 6-7 steps fit cleanly on desktop. */
 .pipeline { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .045) 1px, transparent 0) 0 0 / 16px 16px, var(--surface); box-shadow: var(--specular); padding: 8px; }
 /* The list's own padding keeps the running node's ring inside the scroll area, at both ends. */
 .pipeline ol { display: flex; width: max-content; min-width: 100%; align-items: stretch; margin: 0; padding: 4px; list-style: none; }
@@ -372,8 +508,8 @@ a.source:hover span { text-decoration: underline; }
 .prompt[open] summary { margin-bottom: 8px; }
 .run { display: flex; flex-direction: column; gap: 10px; }
 .run-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--muted-foreground); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.run-now { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; color: var(--muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run-now-step { flex: none; font-family: var(--font-sans, inherit); font-size: 12.5px; line-height: 18px; color: var(--info, var(--primary)); font-weight: 500; }
+.run-now { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; color: var(--muted-foreground); font-family: var(--legacy-mono); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-now-step { flex: none; font-family: var(--legacy-sans); font-size: 12.5px; line-height: 18px; color: var(--info, var(--primary)); font-weight: 500; }
 .run-patch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted-foreground); font-size: 12.5px; }
 .run-patch a { display: inline-flex; align-items: center; gap: 6px; color: var(--foreground); font-weight: 500; }
 .run-patch a:hover { text-decoration: underline; }
@@ -415,7 +551,7 @@ a.source:hover span { text-decoration: underline; }
 .history-meta time { color: var(--faint); }
 .history p { margin-top: 2px; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* The New job form. */
+/* #25 New job. The New job form. */
 .new-job { display: flex; flex-direction: column; gap: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 20px; }
 .new-job-fields-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .select-field { position: relative; display: block; }
@@ -431,13 +567,13 @@ a.source:hover span { text-decoration: underline; }
 .preset-about { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
 .preset-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .preset-steps li { display: flex; align-items: center; }
-.preset-steps li span { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--muted-foreground); background: var(--muted); border-radius: 6px; padding: 1px 7px; }
+.preset-steps li span { font-family: var(--legacy-mono); font-size: 12px; color: var(--muted-foreground); background: var(--muted); border-radius: 6px; padding: 1px 7px; }
 .preset-steps li + li::before { content: "→"; margin-right: 6px; color: var(--faint); }
 .preset-inputs { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .preset-inputs > legend { padding: 0 4px; margin-bottom: 0; }
 .preset-inputs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .preset-input-field .field-label { display: flex; align-items: center; gap: 6px; }
-.preset-input-field .field-label code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--foreground); }
+.preset-input-field .field-label code { font-family: var(--legacy-mono); font-size: 12px; color: var(--foreground); }
 .field-required { color: var(--danger); font-weight: 600; }
 @media (max-width: 640px) {
   .new-job { padding: 16px; }
@@ -446,7 +582,7 @@ a.source:hover span { text-decoration: underline; }
   .preset-inputs-grid { grid-template-columns: 1fr; }
 }
 
-/* Runners. */
+/* #27 Runners. */
 .runner-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 170px 128px; align-items: center; gap: 16px; padding: 14px 16px; }
 .runner-row > :last-child { justify-self: end; }
 .runner-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: -8px; padding: 0 16px 10px; }
@@ -460,9 +596,8 @@ a.source:hover span { text-decoration: underline; }
 .live-dot[data-live] { animation: live-pulse 2s ease-in-out infinite; }
 .runner-name { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .runner-harnesses { display: flex; flex-wrap: wrap; gap: 6px; }
-.runner-harness { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-foreground); font-size: 12px; }
 .runner-labels { display: flex; flex-wrap: wrap; gap: 6px; }
-.runner-label { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border)); border-radius: 999px; background: var(--info-soft); color: var(--foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+.runner-label { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border)); border-radius: 999px; background: var(--info-soft); color: var(--foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
 .runner-name strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .runner-jobs { margin: 0; padding: 0 16px 12px; list-style: none; }
 .runner-jobs li { display: flex; align-items: center; gap: 16px; border-left: 2px solid var(--border); padding: 4px 0 4px 14px; font-size: 14px; }
@@ -470,7 +605,7 @@ a.source:hover span { text-decoration: underline; }
 .runner-jobs a:hover { text-decoration: underline; }
 .runner-jobs .ticket-meta { flex: none; }
 
-/* Dashboard: tiles, then charts and tables in pairs. */
+/* #22 Dashboard. Tiles, then charts and tables in pairs. */
 .dashboard-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .repo-filter { width: 210px; }
 .repo-filter .field-control { min-height: 34px; padding-block: 5px; font-size: 13px; }
@@ -573,7 +708,7 @@ a.source:hover span { text-decoration: underline; }
 .rate-none { color: var(--faint); }
 .daily .table-scroll, .daily .table-scroll table { margin-top: 0; }
 
-/* Sign-in. */
+/* #28 Sign-in. */
 .sign-in { display: grid; min-height: 100vh; place-items: center; padding: 16px; }
 .sign-in-card { display: flex; width: min(100%, 380px); flex-direction: column; align-items: stretch; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 28px; }
 .sign-in-card form { display: flex; flex-direction: column; align-items: stretch; }
@@ -587,6 +722,7 @@ a.source:hover span { text-decoration: underline; }
 .sign-in-divider::before, .sign-in-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .sign-in-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; }
 
+/* Shared (#22 to #27). Motion and the narrow layouts of Jobs, Job detail, Dashboard and Runners. */
 @keyframes run-spin { to { transform: rotate(360deg); } }
 @keyframes run-sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 @keyframes live-pulse { 50% { opacity: .45; } }
@@ -626,7 +762,7 @@ a.source:hover span { text-decoration: underline; }
   .chart-body, .chart-dates { padding-right: 20px; }
 }
 
-/* Settings: a side nav of topics beside one topic's page. */
+/* #21 Settings shell. A side nav of topics beside one topic's page. */
 .settings-page { display: grid; grid-template-columns: 188px minmax(0, 1fr); align-items: start; gap: 32px; }
 .settings-nav { position: sticky; top: 28px; display: flex; flex-direction: column; gap: 2px; }
 .settings-nav-title { padding: 4px 10px 8px; }
@@ -740,14 +876,14 @@ a.source:hover span { text-decoration: underline; }
 .pipeline-meta .inline-icon { display: inline-block; margin-right: 4px; vertical-align: -1px; }
 .pipeline-shell-cmd { grid-column: 2; max-width: 150px; overflow: hidden; margin-top: 6px; border-radius: 5px; background: var(--muted); padding: 1px 6px; color: var(--muted-foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Read-only inspectors for preset steps and agent files. */
+/* #31 Pipelines and agents. Read-only inspectors for preset steps and agent files. */
 .inspector { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); padding: 14px 16px; }
 .inspector-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
 .inspector-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .inspector-file-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; }
 .inspector-file-label code, .inspector code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--foreground); }
 .inspector-code, .inspector-prompt { max-height: 360px; overflow: auto; margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 10px 12px; color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.inspector-prompt { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.65; }
+.inspector-prompt { font-family: var(--legacy-sans); font-size: 13.5px; line-height: 1.65; }
 .inspector-agent { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
 .inspector-agent-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .inspector-variants { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -760,7 +896,7 @@ a.source:hover span { text-decoration: underline; }
 .inspector-var dt, .inspector-var dd { margin: 0; }
 .inspector-var dt::after { content: "="; margin-left: 4px; color: var(--faint); }
 
-/* Grouped, expandable agent rows. */
+/* #31 Pipelines and agents. Grouped, expandable agent rows. */
 .agent-section-group { display: flex; flex-direction: column; gap: 8px; }
 .agent-preset-groups { display: flex; width: 100%; flex-direction: column; gap: 14px; }
 .agent-row-toggle { display: grid; width: 100%; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; text-align: left; }
@@ -774,7 +910,7 @@ a.source:hover span { text-decoration: underline; }
 .agent-row-usage { color: var(--faint); }
 .agent-inspector { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
 
-/* Setup: the checklist, then the projects. */
+/* #21 Overview and Projects. The checklist, then the projects. */
 .setup-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; border-color: color-mix(in srgb, var(--success) 40%, var(--border)); background: color-mix(in srgb, var(--success-soft) 45%, var(--surface)); }
 .setup-ready-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .setup-ready-copy strong { font-weight: 600; color: var(--foreground); }
@@ -824,12 +960,8 @@ a.source:hover span { text-decoration: underline; }
 }
 .nav-dot { margin-left: auto; width: 7px; height: 7px; border-radius: 999px; background: var(--warning); }
 
-/* Agent badges: which agent runs a step, on which harness and model. */
+/* #23, #24, #25, #27 and #31. Where agent badges sit: in pipeline nodes, on New job, on board cards and runners. */
 .agent-badges { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.agent-badge { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 5px; background: var(--muted); padding: 1px 6px 1px 5px; font-size: 10.5px; line-height: 15px; color: var(--muted-foreground); white-space: nowrap; }
-.agent-badge-mark { width: 11px; height: 11px; flex: none; color: var(--foreground); }
-.agent-badge-name { color: var(--foreground); font-weight: 500; }
-.agent-badge-model { overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
 .pipeline-agents { grid-column: 1 / -1; grid-row: 3; flex-direction: column; align-items: flex-start; align-self: end; margin-top: 6px; }
 .pipeline-agents .agent-badge-model { max-width: 132px; }
 .pipeline li[data-state="skipped"] .agent-badge, .pipeline li[data-state="pending"] .agent-badge { opacity: .7; }
@@ -840,7 +972,7 @@ a.source:hover span { text-decoration: underline; }
 .runner-jobs .agent-badges { flex: none; }
 .runner-job-step { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-/* Automations table, empty state, and run-prompt modal. */
+/* #26 Automations. The table, empty state, and run-prompt modal. */
 .automations { width: 100%; border-collapse: collapse; }
 .automations th { border-bottom: 1px solid var(--border); padding: 9px 14px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; text-align: left; white-space: nowrap; }
 .automations td { padding: 12px 14px; vertical-align: middle; white-space: nowrap; }
@@ -908,7 +1040,7 @@ a.source:hover span { text-decoration: underline; }
   .modal-head, .modal-body { padding: 14px 16px; }
 }
 
-/* Sidebar user badge & Settings Team / My Account. */
+/* #19 Navigation (sidebar user) and #32 Team and My Account. */
 .sidebar-user { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 4px; border-radius: 8px; color: var(--muted-foreground); font-size: 12.5px; text-decoration: none; }
 .sidebar-user:hover { background: var(--muted); color: var(--foreground); }
 .sidebar-avatar, .team-avatar, .account-avatar { border-radius: 999px; object-fit: cover; flex-shrink: 0; }
@@ -948,7 +1080,7 @@ a.source:hover span { text-decoration: underline; }
   .team-invite-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Shared page skeletons, steady header slots, and subtle refreshing transitions. */
+/* Shared (#21 to #32). Page skeletons, steady header slots, and subtle refreshing transitions. */
 .page-head-main { min-width: 0; }
 .page-head-title { display: flex; align-items: center; gap: 8px; }
 .page-refresh { display: inline-flex; width: 16px; height: 16px; flex: none; align-items: center; justify-content: center; color: var(--faint); }

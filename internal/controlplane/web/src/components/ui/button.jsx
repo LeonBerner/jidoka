@@ -1,24 +1,42 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
-import { cn } from "@/lib/utils";
+import { cn, focusRing, pressable } from "@/lib/utils";
 
-const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+// Button is a verb and its object: "Start job", "Revoke token". The primary
+// button is the ink itself, not a hue; destructive is the one button with a
+// state colour, because it stops something.
+export const buttonVariants = cva(
+  cn(
+    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-element border font-medium",
+    "[&_svg]:size-(--size-icon-md) [&_svg]:shrink-0",
+    "disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-background-hover disabled:text-text-tertiary",
+    pressable,
+    focusRing,
+  ),
   {
     variants: {
       variant: {
-        default: "border-primary/80 bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-primary/90",
-        outline: "border-border bg-surface text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:bg-muted",
-        ghost: "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-        destructive: "border-danger/45 bg-danger/15 text-danger hover:bg-danger/25",
+        primary: "border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover",
+        secondary: "border-border-control bg-background-surface text-text-primary shadow-(--shadow-low) hover:bg-background-hover",
+        ghost: "border-transparent bg-transparent text-text-secondary hover:bg-background-hover hover:text-text-primary disabled:border-transparent disabled:bg-transparent",
+        destructive: "border-(--status-stopped-fg) bg-background-surface text-(--status-stopped-fg) hover:bg-(--status-stopped-tint)",
       },
-      size: { default: "h-[34px] px-3 text-[13px]", sm: "h-[30px] gap-1.5 px-2.5 text-[12.5px]", icon: "size-[34px]" },
+      size: {
+        sm: "h-(--size-element-sm) px-2 text-sm",
+        md: "h-(--size-element-md) px-3 text-base",
+        lg: "h-(--size-element-lg) px-4 text-base",
+      },
     },
-    defaultVariants: { variant: "default", size: "default" },
+    defaultVariants: { variant: "secondary", size: "md" },
   },
 );
 
-export function Button({ className, variant, size, asChild = false, ...props }) {
+export function Button({ className, variant, size, asChild = false, type, ...props }) {
   const Component = asChild ? Slot : "button";
-  return <Component className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  return <Component
+    data-slot="button"
+    type={asChild ? type : type ?? "button"}
+    className={cn(buttonVariants({ variant, size }), className)}
+    {...props}
+  />;
 }

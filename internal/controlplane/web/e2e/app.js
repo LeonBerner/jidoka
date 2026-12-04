@@ -8,9 +8,9 @@ export const viewports = {
   phone: { width: 390, height: 844 },
 };
 
-// The app ships one theme. Add "light" here when the light theme lands
-// (issue #18), and every screen gets a light baseline too.
-export const themes = ["dark"];
+// The themes the app follows from prefers-color-scheme. A screen is shot in
+// dark only until its redesign moves it onto the tokens; then it lists both.
+export const themes = ["dark", "light"];
 
 // shell is what the app loads before it shows a page.
 const shell = new Set(["/api/v1/auth/status", "/api/v1/me", "/api/v1/setup"]);
@@ -46,6 +46,7 @@ export async function open(page, hash, { scenario: name = "factory", storage = {
 
 export async function settled(page) {
   await expect(page.locator("#root > *")).not.toHaveCount(0);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  // A busy button is a state the page shows, not a load still running.
+  await expect(page.locator('[aria-busy="true"]:not(button)')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
