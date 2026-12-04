@@ -326,14 +326,14 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
 
   // 1. 0 repositories + admin: replaces form with empty state linking to #/settings/projects.
   await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-admin", role: "admin", onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector(".new-job-empty")));
+  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
   assert.equal(document.querySelector("form.new-job"), null, "broken disabled form is replaced when 0 repos exist");
-  assert.ok(document.querySelector('.new-job-empty a[href="#/settings/projects"]'), "admin sees link to Projects");
+  assert.ok(document.querySelector('[data-slot="empty-state"] a[href="#/settings/projects"]'), "admin sees link to Projects");
   assert.equal(document.querySelector(".page-warning"), null);
 
   // 2. 0 repositories + member: replaces form with member guidance and NO #/settings/projects dead-end link.
   await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-member", role: "member", onSignedOut: () => {} })));
-  await eventually(() => assert.match(document.querySelector(".new-job-empty")?.textContent || "", /Ask an admin/));
+  await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]')?.textContent || "", /Ask an admin/));
   assert.equal(document.querySelector("form.new-job"), null);
   assert.equal(document.querySelector('a[href="#/settings/projects"]'), null, "member must not see admin-only Projects link");
 

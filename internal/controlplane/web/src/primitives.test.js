@@ -166,3 +166,40 @@ test("#/gallery shows the primitives without signing in", { timeout: 30000 }, as
   assert.equal(document.querySelector("h1")?.textContent, "Primitives");
   assert.deepEqual(requests, [], "the gallery asks the API for nothing");
 });
+
+// A figure only illustrates. jsdom has no IntersectionObserver, so Hairline
+// cannot draw here, which is the case of a browser that can't, or a chunk
+// that fails to load: the empty state keeps its words and drops the picture.
+test("an empty state whose figure cannot draw keeps its words", { timeout: 30000 }, async context => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/" });
+  const names = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
+  const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const quiet = context.mock.method(console, "error", () => {});
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(document.getElementById("root"));
+  context.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  const { EmptyState } = await load(context, "/src/components/ui/empty-state.jsx");
+  await act(async () => root.render(React.createElement(EmptyState, { title: "No runners connected", figure: "runners" }, "Start a runner.")));
+  const state = document.querySelector('[data-slot="empty-state"]');
+  for (let i = 0; i < 100 && state.querySelector('[data-slot="figure"]').childElementCount; i++) await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  assert.equal(state.querySelector('[data-slot="figure"]').childElementCount, 0, "the figure is gone");
+  assert.ok(quiet.mock.callCount() > 0, "the figure did fail to draw");
+  assert.equal(document.getElementById(state.getAttribute("aria-labelledby")).textContent, "No runners connected");
+  assert.match(state.textContent, /Start a runner\./);
+});
+
+test("an empty state without a figure draws none", async context => {
+  const { EmptyState } = await load(context, "/src/components/ui/empty-state.jsx");
+  const html = renderToStaticMarkup(React.createElement(EmptyState, { title: "No jobs yet" }, "Start one."));
+  assert.doesNotMatch(html, /data-slot="figure"/);
+  assert.match(html, /No jobs yet/);
+});

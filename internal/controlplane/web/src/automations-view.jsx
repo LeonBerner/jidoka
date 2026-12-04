@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, LoaderCircle, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { LoaderCircle, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/legacy/button";
+import { Button as UIButton } from "@/components/ui/button";
+import { Code, CodeBlock } from "@/components/ui/code";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/legacy/error-banner";
 import { Select } from "@/components/legacy/select";
 import { harnessLabel } from "./agents.js";
@@ -100,25 +103,18 @@ function AutomationRow({ automation, running, now, canRun, confirmingDelete, del
 }
 
 function AutomationsEmpty({ canRun, onNew }) {
-  return <section className="panel automations-empty" aria-labelledby="automations-empty-title">
-    <div className="automations-empty-head">
-      <CalendarClock className="size-5" aria-hidden="true" />
-      <h2 id="automations-empty-title" className="chart-title">No automations yet</h2>
-    </div>
-    <p className="page-note">
+  return <EmptyState title="No automations yet" figure="automations" action={canRun && <UIButton variant="primary" onClick={onNew}>
+    <Plus aria-hidden="true" />
+    New automation
+  </UIButton>}>
+    <p>
       Save reusable agent prompts with a repository, pipeline, optional harness/model, and optional cron schedule — then run them on demand or on a schedule. Every run appears in <a href="#/jobs">Jobs</a>.
     </p>
-    {canRun && <div className="automations-empty-actions">
-      <Button type="button" onClick={onNew}>
-        <Plus className="size-4" aria-hidden="true" />
-        New automation
-      </Button>
-    </div>}
-    <div className="automations-example-block">
-      <span className="inspector-file-label">You can also check in files under <code>factory/automations/</code>:</span>
-      <pre className="inspector-code automations-example">{automationExample}</pre>
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">You can also check in files under <Code>factory/automations/</Code>:</span>
+      <CodeBlock>{automationExample}</CodeBlock>
     </div>
-  </section>;
+  </EmptyState>;
 }
 
 const automationSkeletonRows = [

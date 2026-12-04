@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, FolderGit2, LoaderCircle, Play, Plus } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Play, Plus } from "lucide-react";
 import { Button } from "@/components/legacy/button";
+import { Button as UIButton } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/legacy/error-banner";
 import { Select } from "@/components/legacy/select";
 import { api, SignedOutError } from "./api.js";
@@ -53,28 +55,20 @@ function NewJobSkeleton() {
 }
 
 function NewJobNoRepos({ isAdmin }) {
-  return <section className="panel empty-panel new-job-empty" aria-labelledby="new-job-empty-title">
-    <div className="empty-panel-head">
-      <FolderGit2 className="size-5" aria-hidden="true" />
-      <h2 id="new-job-empty-title" className="chart-title">No repositories connected</h2>
-    </div>
-    <p className="page-note">
+  return <EmptyState title="No repositories connected" figure="repositories" action={<>
+    {isAdmin && <UIButton asChild variant="primary">
+      <a href="#/settings/projects"><Plus aria-hidden="true" />Connect a repository</a>
+    </UIButton>}
+    <UIButton asChild>
+      <a href="#/jobs">Back to Jobs</a>
+    </UIButton>
+  </>}>
+    <p>
       {isAdmin
         ? "Connect at least one GitHub repository before starting a job."
         : "No repositories are connected yet. Ask an admin to connect a repository before starting a job."}
     </p>
-    <div className="empty-panel-actions">
-      {isAdmin && <Button asChild>
-        <a href="#/settings/projects">
-          <Plus className="size-4" aria-hidden="true" />
-          Connect a repository
-        </a>
-      </Button>}
-      <Button asChild variant="outline">
-        <a href="#/jobs">Back to Jobs</a>
-      </Button>
-    </div>
-  </section>;
+  </EmptyState>;
 }
 
 // NewJobPage starts a job through the run API, like curl or a tracker would.

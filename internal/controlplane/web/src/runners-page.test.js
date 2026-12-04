@@ -89,7 +89,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   const { RunnersPage } = await server.ssrLoadModule("/src/runners.jsx");
   await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role: "admin" })));
 
-  const panel = document.querySelector("section.panel.runners-empty");
+  const panel = document.querySelector('[data-slot="empty-state"]');
   assert.ok(panel, "expected structured runners-empty panel");
   assert.ok(panel.querySelector('a[href="#/settings/tokens"]'), "admin sees Tokens CTA");
   assert.match(panel.textContent, /control_plane: https:\/\/jidoka\.example/);
@@ -110,7 +110,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   // Non-admin roles (member, viewer) must not see dead-end #/settings/tokens link.
   for (const role of ["member", "viewer"]) {
     await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role })));
-    const nonAdminPanel = document.querySelector("section.panel.runners-empty");
+    const nonAdminPanel = document.querySelector('[data-slot="empty-state"]');
     assert.ok(nonAdminPanel);
     assert.equal(nonAdminPanel.querySelector('a[href="#/settings/tokens"]'), null, `${role} must not see admin-only Tokens link`);
     assert.match(nonAdminPanel.textContent, /Ask an admin/);

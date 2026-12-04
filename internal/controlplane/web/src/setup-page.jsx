@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, CircleAlert, ExternalLink, LoaderCircle, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/legacy/button";
 import { ErrorBanner } from "@/components/legacy/error-banner";
+import { EmptyState } from "@/components/ui/empty-state";
 import { api, SignedOutError } from "./api.js";
 import { checkLink } from "./settings.js";
 import { repoName, setupLine } from "./setup.js";
@@ -287,7 +288,7 @@ export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange
       {actionError && <ErrorBanner message={actionError} />}
       {count > 0
         ? <ul className="list">{setup.projects.map(project => <ProjectRow key={project.repo} project={project} onRemove={remove} busy={busy} removing={busyAction === `remove:${project.repo}`} />)}</ul>
-        : <p className="empty">No projects yet. Add a repository above.</p>}
+        : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
     </section>}
   </>;
 }

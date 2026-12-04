@@ -162,6 +162,18 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 time { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+/* Hairline figures draw in the tokens, so they follow dark and light. The plate
+ * is the surface an EmptyState sits on: plates are filled, and a plate in
+ * another colour would show as a patch. Under reduced motion a figure does not
+ * answer the pointer either, so it never moves. */
+[data-hairline] {
+  --hairline-plate: var(--color-background-surface);
+  --hairline-hi: var(--color-text-secondary);
+  --hairline-edge: var(--color-border-control);
+  --hairline-mid: var(--color-border-strong);
+  --hairline-lo: var(--color-border-subtle);
+}
+@media (prefers-reduced-motion: reduce) { [data-hairline] { pointer-events: none; } }
 
 /* ── Legacy theme ─────────────────────────────────────────────────────────────
  * The dark-only palette and type the screens were drawn with. Each screen issue
@@ -709,7 +721,11 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .daily .table-scroll, .daily .table-scroll table { margin-top: 0; }
 
 /* #28 Sign-in. */
-.sign-in { display: grid; min-height: 100vh; place-items: center; padding: 16px; }
+.sign-in { display: grid; min-height: 100vh; place-items: center; align-content: center; gap: 8px; padding: 16px; }
+/* Sign-in is still on the dark legacy palette, so its figure is too, on the
+ * page behind the card. It moves to the tokens with the screen. */
+.sign-in-figure { width: 176px; }
+.sign-in-figure [data-hairline] { --hairline-plate: var(--background); --hairline-hi: var(--muted-foreground); --hairline-edge: var(--faint); --hairline-mid: color-mix(in srgb, var(--foreground) 20%, var(--background)); --hairline-lo: var(--border); }
 .sign-in-card { display: flex; width: min(100%, 380px); flex-direction: column; align-items: stretch; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 28px; }
 .sign-in-card form { display: flex; flex-direction: column; align-items: stretch; }
 .sign-in .brand { padding: 0 0 24px; }
@@ -1003,18 +1019,12 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .automation-delete-button:hover { color: var(--danger); }
 .automation-fields-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field-optional { color: var(--faint); font-weight: 400; }
-.automations-empty-actions { display: flex; align-items: center; gap: 8px; }
 
-.automations-empty, .empty-panel { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
-.automations-empty-head, .empty-panel-head { display: flex; align-items: center; gap: 8px; color: var(--foreground); }
-.automations-empty-head svg, .empty-panel-head svg { color: var(--muted-foreground); }
-.automations-empty code, .empty-panel code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.empty-panel { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.empty-panel-head { display: flex; align-items: center; gap: 8px; color: var(--foreground); }
+.empty-panel-head svg { color: var(--muted-foreground); }
+.empty-panel code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 .empty-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.empty-panel-snippets { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
-.empty-panel-snippet { display: flex; flex-direction: column; gap: 6px; }
-.empty-panel-snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.automations-example-block { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
-.automations-example { font-size: 12.5px; line-height: 1.55; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(0 0 0 / .62); padding: 16px; backdrop-filter: blur(4px); }
 .modal { display: flex; width: min(100%, 620px); max-height: calc(100vh - 32px); flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--specular), 0 24px 60px rgb(0 0 0 / .55); }

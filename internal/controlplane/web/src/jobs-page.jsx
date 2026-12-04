@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, CirclePause, Columns3, List, Plus, RefreshCw, Rows3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CirclePause, Columns3, List, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/legacy/button";
+import { Button as UIButton } from "@/components/ui/button";
+import { Code } from "@/components/ui/code";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/legacy/error-banner";
 import { Select } from "@/components/legacy/select";
 import { AgentBadges } from "./agent-badge.jsx";
@@ -222,28 +225,20 @@ function JobsSkeleton({ view }) {
 }
 
 function JobsEmpty({ canRun }) {
-  return <section className="panel empty-panel jobs-empty" aria-labelledby="jobs-empty-title">
-    <div className="empty-panel-head">
-      <Rows3 className="size-5" aria-hidden="true" />
-      <h2 id="jobs-empty-title" className="chart-title">No jobs yet</h2>
-    </div>
-    <p className="page-note">
+  return <EmptyState title="No jobs yet" figure="jobs" action={canRun && <>
+    <UIButton asChild variant="primary">
+      <a href="#/new"><Plus aria-hidden="true" />New job</a>
+    </UIButton>
+    <UIButton asChild>
+      <a href="#/automations">Automations</a>
+    </UIButton>
+  </>}>
+    <p>
       {canRun
-        ? <>Start a one-off job from a prompt, set up recurring runs on <a href="#/automations">Automations</a>, or trigger jobs via the API with <code>POST /jidoka/run</code>.</>
-        : <>Jobs started from the web app, <a href="#/automations">Automations</a>, trackers, or <code>POST /jidoka/run</code> will appear here.</>}
+        ? <>Start a one-off job from a prompt, set up recurring runs on <a href="#/automations">Automations</a>, or trigger jobs via the API with <Code>POST /jidoka/run</Code>.</>
+        : <>Jobs started from the web app, <a href="#/automations">Automations</a>, trackers, or <Code>POST /jidoka/run</Code> will appear here.</>}
     </p>
-    {canRun && <div className="empty-panel-actions">
-      <Button asChild>
-        <a href="#/new">
-          <Plus className="size-4" aria-hidden="true" />
-          New job
-        </a>
-      </Button>
-      <Button asChild variant="outline">
-        <a href="#/automations">Automations</a>
-      </Button>
-    </div>}
-  </section>;
+  </EmptyState>;
 }
 
 export function JobsPage({ tickets, runners = [], loaded, error, role = "admin", onSignedOut, onRetry, pageSize = listPageSize }) {
