@@ -32,6 +32,6 @@
     "jsdom": "^31.0.1",
     "puppeteer-core": "26.0.0",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   }
 }
