@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import {
-  autoMergeRate, availableRepos, dailyTouchTrend, dashboardEmptyState, dayLabel, doneRate, formatCostPerPR,
+  autoMergeRate, availableRepos, dailyTouchTrend, dashboardEmptyState, dayLabel, detailParts, doneRate, emptyNote, formatCostPerPR,
   formatMedianCost, formatMillis, formatPercent, formatRatio, formatSpend, formatTokens, formatUSD,
   handsFreeDetail, handsFreeMerges, hasDashboardActivity, jobsDetail, linePoints, mergeGateRiskParts, mergedWindow, modelLabel, monthLabel, niceMax,
   runsActiveDetail, runsOn, sortBySpend, sparkPoints, spendShare, statsPath, stepDays, stepSeries,
@@ -79,10 +79,10 @@ test("overview factory output helpers compute today/7d merges, hands-free detail
   assert.equal(noMerges.auto, 0);
   assert.ok(Number.isNaN(noMerges.rate));
 
-  assert.equal(handsFreeDetail({ merged: 3, reviewed: 2 }, { rescued: 2 }), "1 of 3 merged PRs · 2 PR Steward saves");
-  assert.equal(handsFreeDetail({ merged: 1, reviewed: 0 }, { rescued: 1 }), "1 of 1 merged PR · 1 PR Steward save");
-  assert.equal(handsFreeDetail({ merged: 2, reviewed: 1 }, { rescued: 0 }), "1 of 2 merged PRs · 0 PR Steward saves");
-  assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 1 }), "No merged PRs · 1 PR Steward save");
+  assert.equal(handsFreeDetail({ merged: 3, reviewed: 2 }, { rescued: 2 }), "1 of 3 merged PRs, 2 PR Steward saves");
+  assert.equal(handsFreeDetail({ merged: 1, reviewed: 0 }, { rescued: 1 }), "1 of 1 merged PR, 1 PR Steward save");
+  assert.equal(handsFreeDetail({ merged: 2, reviewed: 1 }, { rescued: 0 }), "1 of 2 merged PRs, 0 PR Steward saves");
+  assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 1 }), "No merged PRs, 1 PR Steward save");
   assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 0 }), "No merged PRs");
 
   assert.equal(hasDashboardActivity({ jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 } }), false);
@@ -122,13 +122,13 @@ test("done rate leaves out jobs still running or waiting at a gate", () => {
 });
 
 test("jobsDetail and runsActiveDetail surface waiting counts only when waiting jobs exist", () => {
-  assert.equal(jobsDetail({ done: 5, active: 1, waiting: 0, failed: 2 }, 0.875), "1 active · 88% run success");
-  assert.equal(jobsDetail({ done: 5, active: 1, failed: 2 }, 1), "1 active · 100% run success");
-  assert.equal(jobsDetail({ done: 5, active: 1, waiting: 3, failed: 2 }, 0.8), "1 active · 3 waiting · 80% run success");
-  assert.equal(jobsDetail({ done: 0, active: 2, waiting: 0, failed: 0 }, null), "2 active · No finished runs");
+  assert.equal(jobsDetail({ done: 5, active: 1, waiting: 0, failed: 2 }, 0.875), "1 active, 88% run success");
+  assert.equal(jobsDetail({ done: 5, active: 1, failed: 2 }, 1), "1 active, 100% run success");
+  assert.equal(jobsDetail({ done: 5, active: 1, waiting: 3, failed: 2 }, 0.8), "1 active, 3 waiting, 80% run success");
+  assert.equal(jobsDetail({ done: 0, active: 2, waiting: 0, failed: 0 }, null), "2 active, No finished runs");
   assert.equal(runsActiveDetail({ active: 2, waiting: 0 }), "2 jobs active");
   assert.equal(runsActiveDetail({ active: 2 }), "2 jobs active");
-  assert.equal(runsActiveDetail({ active: 2, waiting: 3 }), "2 jobs active · 3 waiting");
+  assert.equal(runsActiveDetail({ active: 2, waiting: 3 }), "2 jobs active, 3 waiting");
 });
 
 test("a sparkline spans its box, with the largest day at the top", () => {
@@ -152,7 +152,18 @@ test("each known step keeps its color, whichever ran most", () => {
   assert.deepEqual(busy.map(({ label }) => label), ["Implement", "Review"]);
   assert.equal(busy[0].color, quiet[0].color);
   assert.equal(busy[1].color, quiet[1].color);
-  assert.equal(quiet[2].color, "var(--chart-4)");
+  assert.equal(quiet[2].color, "var(--color-border-strong)");
+});
+
+test("steps are not states, so their shades are neutral ink, never an andon hue", () => {
+  const series = stepSeries(["implement", "plan", "test", "lint", "docs"]);
+  for (const { color } of series) assert.match(color, /^var\(--color-(text|border)-/);
+});
+
+test("every chart and table says the same sentence when its range is empty", () => {
+  assert.equal(emptyNote("runs", { days: 14 }), "No runs in the last 14 days");
+  assert.equal(emptyNote("model spend", { days: 7, repo: "acme/api" }), "No model spend for acme/api in the last 7 days");
+  assert.equal(detailParts("3 runs", "", false, "12k tokens"), "3 runs, 12k tokens");
 });
 
 test("other steps take the free colors and the rest fold into Other", () => {
@@ -177,15 +188,15 @@ test("merge gate helpers compute auto-merge rate and risk summary", () => {
   assert.ok(Number.isNaN(autoMergeRate({ evaluated: 0, auto_merged: 0 })));
   assert.ok(Number.isNaN(autoMergeRate(null)));
 
-  assert.equal(mergeGateRiskParts({ evaluated: 8, low_risk: 5, medium_risk: 2, high_risk: 1 }), "5 low · 2 medium · 1 high risk");
+  assert.equal(mergeGateRiskParts({ evaluated: 8, low_risk: 5, medium_risk: 2, high_risk: 1 }), "5 low, 2 medium, 1 high risk");
   assert.equal(mergeGateRiskParts({ evaluated: 0, low_risk: 0, medium_risk: 0, high_risk: 0 }), "");
   assert.equal(mergeGateRiskParts(null), "");
 });
 
 test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spending, and filter by repo", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "Event", "MouseEvent", "HTMLElement", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -295,61 +306,52 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
 
   // 1. Overview tab: 4 KPI tiles, charts immediately below, breakdown tables, and collapsible detailed telemetry.
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"]#panel-overview')));
+  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
   assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map(el => el.textContent), ["Overview", "Models", "Spending"]);
-  const heroTiles = [...document.querySelectorAll("#panel-overview > .stat-tiles.stat-tiles-4 .stat-tile")];
+  const heroTiles = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')];
   assert.equal(heroTiles.length, 4);
-  assert.match(heroTiles[0].textContent, /PRs merged.*3.*1 today · 3 last 7d/);
-  assert.ok(heroTiles[0].querySelector("svg.sparkline"), "PRs merged renders a daily sparkline");
+  assert.match(heroTiles[0].textContent, /PRs merged.*3.*1 today, 3 in the last 7 days/);
+  assert.ok(heroTiles[0].querySelector("svg[data-sparkline]"), "PRs merged renders a daily sparkline");
   assert.match(heroTiles[1].textContent, /Cycle time.*1h 0m.*90% under 2h 0m/);
-  assert.match(heroTiles[2].textContent, /Hands-free merges.*33%.*1 of 3 merged PRs · 2 PR Steward saves/);
-  assert.match(heroTiles[3].textContent, /Jobs.*6.*0 active · 88% run success/);
-  assert.ok(heroTiles[3].querySelector("svg.sparkline"), "Jobs renders a daily sparkline");
-  assert.doesNotMatch(document.querySelector("#panel-overview").textContent, /Spend this month/);
+  assert.match(heroTiles[2].textContent, /Hands-free merges.*33%.*1 of 3 merged PRs, 2 PR Steward saves/);
+  assert.match(heroTiles[3].textContent, /Jobs.*6.*0 active, 88% run success/);
+  assert.ok(heroTiles[3].querySelector("svg[data-sparkline]"), "Jobs renders a daily sparkline");
+  assert.doesNotMatch(document.querySelector('[data-tab="overview"]').textContent, /Spend this month/);
 
-  const detailsPanel = document.querySelector("#panel-overview > details.dashboard-details");
+  const detailsPanel = document.querySelector('[data-tab="overview"] > details[data-slot=disclosure]');
   assert.ok(detailsPanel, "expected collapsible Detailed metrics section");
   assert.equal(detailsPanel.open, false, "Detailed metrics starts collapsed");
 
-  const mergeTiles = [...detailsPanel.querySelectorAll('[aria-labelledby="merge-heading"] .stat-tile')];
+  const mergeTiles = [...detailsPanel.querySelectorAll('[aria-labelledby="merge-heading"] [data-slot=stat]')];
   assert.equal(mergeTiles.length, 4);
-  assert.ok(mergeTiles[3].querySelector("svg.sparkline"), "Human touches per PR renders a daily sparkline");
+  assert.ok(mergeTiles[3].querySelector("svg[data-sparkline]"), "Human touches per PR renders a daily sparkline");
 
-  // Background sparklines mount before foreground text with accessible attributes and unique gradient IDs.
-  const sparklineTiles = [...document.querySelectorAll("#panel-overview .stat-tile")].filter(tile => tile.querySelector("svg.sparkline"));
+  // Sparklines are one neutral line under a figure's words, never behind them, and hidden from assistive tech.
+  const sparklineTiles = [...document.querySelectorAll('[data-tab="overview"] [data-slot=stat]')].filter(tile => tile.querySelector("svg[data-sparkline]"));
   assert.equal(sparklineTiles.length, 4, "PRs merged, Jobs, Human touches per PR, and Runs each render a sparkline");
-  const gradientIds = new Set();
   for (const tile of sparklineTiles) {
-    const sparkline = tile.firstElementChild;
-    assert.equal(sparkline?.tagName.toLowerCase(), "svg", "sparkline mounts first as the background layer");
-    assert.ok(sparkline.classList.contains("sparkline"));
-    assert.equal(sparkline.getAttribute("aria-hidden"), "true");
+    const sparkline = tile.querySelector("svg[data-sparkline]");
+    assert.equal(sparkline.closest("[aria-hidden]")?.getAttribute("aria-hidden"), "true");
     assert.equal(sparkline.getAttribute("preserveAspectRatio"), "none");
-    assert.equal(sparkline.getAttribute("viewBox"), "0 0 100 32");
-    const gradient = sparkline.querySelector("defs linearGradient");
-    assert.ok(gradient?.id, "sparkline defines a translucent area gradient");
-    assert.ok(gradient.querySelector("stop.sparkline-stop-top"));
-    assert.ok(gradient.querySelector("stop.sparkline-stop-bottom"));
-    assert.equal(sparkline.querySelector("polygon")?.getAttribute("fill"), `url(#${gradient.id})`);
     assert.equal(sparkline.querySelector("polyline")?.getAttribute("vector-effect"), "non-scaling-stroke");
-    gradientIds.add(gradient.id);
-    const label = tile.querySelector(".label");
-    assert.ok(sparkline.compareDocumentPosition(label) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "tile text follows the background sparkline");
+    assert.equal(sparkline.querySelector("polygon"), null, "no gradient wash under the line");
+    assert.match(sparkline.querySelector("polyline").getAttribute("class"), /stroke-text-tertiary/, "the line is neutral ink");
+    const label = tile.querySelector("dt");
+    assert.ok(label.compareDocumentPosition(sparkline) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the sparkline comes after the words");
   }
-  assert.equal(gradientIds.size, sparklineTiles.length, "each sparkline gradient has a unique ID");
 
   const mergeGateSection = document.querySelector('[aria-labelledby="merge-gate-heading"]');
   assert.ok(mergeGateSection, "Merge gate section renders when verdicts exist");
   assert.match(mergeGateSection.textContent, /Merge gate, for pull requests evaluated in the last 14 days/);
-  assert.match(mergeGateSection.textContent, /5 low · 2 medium · 1 high risk/);
-  const gateTiles = [...mergeGateSection.querySelectorAll(".stat-tile")];
+  assert.match(mergeGateSection.textContent, /5 low, 2 medium, 1 high risk/);
+  const gateTiles = [...mergeGateSection.querySelectorAll("[data-slot=stat]")];
   assert.equal(gateTiles.length, 4);
   assert.match(gateTiles[0].textContent, /Auto-merge rate.*50%.*4 of 8 evaluated PRs/);
-  assert.match(gateTiles[1].textContent, /Approved \(low risk\).*5.*63% of evaluated · 4 auto-merged/);
+  assert.match(gateTiles[1].textContent, /Approved \(low risk\).*5.*63% of evaluated, 4 auto-merged/);
   assert.match(gateTiles[2].textContent, /Held by policy.*2.*25% of evaluated/);
   assert.match(gateTiles[3].textContent, /Held by tripwire.*1.*13% of evaluated/);
 
@@ -359,39 +361,39 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
   assert.match(execText, /Median wait.*3s/);
 
   // 2. Models tab: compares claude-opus-5-5 vs gemini-4-neon-high, cost_unknown never shows $0.00.
-  await act(async () => document.querySelector("#tab-models").click());
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"]#panel-models')));
-  const modelRows = [...document.querySelectorAll("#panel-models tbody tr")];
+  await selectTab("Models");
+  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="models"]')));
+  const modelRows = [...document.querySelectorAll('[data-tab="models"] tbody tr')];
   assert.equal(modelRows.length, 2);
   assert.match(modelRows[0].textContent, /claude-opus-5-5.*Claude Code.*5 \/ 6.*83%.*75%.*1m 30s.*\$0\.95.*\$6\.00.*120k.*1\.5.*25% rework/);
   assert.match(modelRows[1].textContent, /gemini-4-neon-high.*Antigravity.*3 \/ 4.*100%.*100%.*45s.*Not reported.*Not reported.*4 steps unreported.*240k.*0\.5/);
   assert.doesNotMatch(modelRows[1].textContent, /\$0\.00/, "unmetered harness must never display $0.00");
 
   // Toggle "By step" and filter to "review".
-  await act(async () => [...document.querySelectorAll(".dashboard-toggle button")].find(b => b.textContent === "By step").click());
-  await eventually(() => assert.equal(document.querySelectorAll("#panel-models tbody tr").length, 3));
-  assert.ok(document.querySelector("#panel-models thead th.model-name-col")?.textContent === "Harness & model");
-  await act(async () => [...document.querySelectorAll(".model-step-filters button")].find(b => b.textContent === "review").click());
-  await eventually(() => assert.equal(document.querySelectorAll("#panel-models tbody tr").length, 1));
-  assert.match(document.querySelector("#panel-models tbody tr").textContent, /review.*gemini-4-neon-high/);
+  await act(async () => [...document.querySelectorAll('[aria-label="Group models by"] button')].find(b => b.textContent === "By step").click());
+  await eventually(() => assert.equal(document.querySelectorAll('[data-tab="models"] tbody tr').length, 3));
+  assert.ok(document.querySelector('[data-tab="models"] thead th[data-model-name]')?.textContent === "Harness & model");
+  await act(async () => [...document.querySelectorAll('[aria-label="Filter by step"] button')].find(b => b.textContent === "review").click());
+  await eventually(() => assert.equal(document.querySelectorAll('[data-tab="models"] tbody tr').length, 1));
+  assert.match(document.querySelector('[data-tab="models"] tbody tr').textContent, /review.*gemini-4-neon-high/);
 
   // 3. Spending tab: MTD, rolling-range, Cost per merged PR, Daily spend chart, Model/Repo/Pipeline tables.
-  await act(async () => document.querySelector("#tab-spending").click());
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"]#panel-spending')));
-  const spendText = document.querySelector("#panel-spending").textContent;
+  await selectTab("Spending");
+  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="spending"]')));
+  const spendText = document.querySelector('[data-tab="spending"]').textContent;
   assert.match(spendText, /Total spend this month.*\$18\.50\+.*Nov 2026/);
   assert.match(spendText, /Spend \(14 days\).*\$6\.00\+/);
   assert.match(spendText, /Cost per merged PR.*\$2\.00\+/);
   assert.ok(document.querySelector('[aria-labelledby="spend-chart"]'));
   assert.ok(document.querySelector('[aria-labelledby="spend-models-table"]'));
-  assert.ok(document.querySelector('[aria-labelledby="spend-repos-table"]')?.classList.contains("spend-group-table"));
-  assert.ok(document.querySelector('[aria-labelledby="spend-pipelines-table"]')?.classList.contains("spend-group-table"));
+  assert.ok(document.querySelector('[aria-labelledby="spend-repos-table"]')?.querySelector("[data-spend-table]"));
+  assert.ok(document.querySelector('[aria-labelledby="spend-pipelines-table"]')?.querySelector("[data-spend-table]"));
   assert.equal(document.querySelector("#spend-pipelines-table")?.textContent, "Spend by pipeline");
 
   // Hovering the last column of Daily spend shows reported spend + unreported runs.
-  const spendCols = document.querySelectorAll('[aria-labelledby="spend-chart"] .chart-column');
+  const spendCols = document.querySelectorAll('[aria-labelledby="spend-chart"] [data-day]');
   await act(async () => spendCols[spendCols.length - 1].dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-  await eventually(() => assert.match(document.querySelector('[aria-labelledby="spend-chart"] .chart-tooltip')?.textContent || "", /\$3\.50\+.*Tokens 20k.*Unreported 1 run/));
+  await eventually(() => assert.match(document.querySelector('[aria-labelledby="spend-chart"] [data-chart-reading]')?.textContent || "", /\$3\.50\+.*Tokens\s*20k.*Unreported\s*1 run/));
 
   // 4. Repository filter sends ?repo= and purely unmetered repo shows token/PR fallback and never displays $0.00.
   const repoSelect = document.querySelector('select[aria-label="Repository"]');
@@ -401,23 +403,23 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   await eventually(() => assert.ok(asked.includes("/api/v1/stats?days=14&repo=owner%2Funmetered")));
-  await eventually(() => assert.match(document.querySelector("#panel-spending .stat-tiles").textContent, /Tokens per merged PR.*80k \/ PR.*Token-only harnesses — USD not reported/));
-  const unmeteredSpendTiles = document.querySelector("#panel-spending .stat-tiles").textContent;
+  await eventually(() => assert.match(document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent, /Tokens per merged PR.*80k \/ PR.*Token-only harnesses: USD not reported/));
+  const unmeteredSpendTiles = document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent;
   assert.match(unmeteredSpendTiles, /Not reported/);
   assert.doesNotMatch(unmeteredSpendTiles, /\$0\.00/);
   assert.doesNotMatch(unmeteredSpendTiles, /runs unreported/, "token-only summary avoids repeating unreported run notes across tiles");
   assert.deepEqual([...document.querySelector('select[aria-label="Repository"]').options].map(o => o.value), ["", "owner/app", "owner/unmetered"]);
 
   // Switching back to Overview for a repo with zero merge-gate evaluations hides the Merge gate section.
-  await act(async () => document.querySelector("#tab-overview").click());
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"]#panel-overview')));
+  await selectTab("Overview");
+  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
   assert.equal(document.querySelector('[aria-labelledby="merge-gate-heading"]'), null);
 });
 
 test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles when waiting jobs exist", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "Event", "MouseEvent", "HTMLElement", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -457,21 +459,21 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"]#panel-overview')));
+  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
 
-  const heroTiles = [...document.querySelectorAll("#panel-overview > .stat-tiles .stat-tile")];
-  assert.match(heroTiles[3].textContent, /Jobs.*9.*1 active · 2 waiting · 89% run success/);
+  const heroTiles = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')];
+  assert.match(heroTiles[3].textContent, /Jobs.*9.*1 active, 2 waiting, 89% run success/);
 
-  const execTiles = [...document.querySelectorAll('[aria-labelledby="execution-heading"] .stat-tile')];
-  assert.match(execTiles[0].textContent, /Runs.*10.*1 jobs active · 2 waiting/);
+  const execTiles = [...document.querySelectorAll('[aria-labelledby="execution-heading"] [data-slot=stat]')];
+  assert.match(execTiles[0].textContent, /Runs.*10.*1 jobs active, 2 waiting/);
 });
 
 test("Dashboard renders role-aware empty state for zero jobs, one-click reset for empty filters, and zero-PR steward copy", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "Event", "MouseEvent", "HTMLElement", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -528,32 +530,32 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
 
   // 1. Brand-new workspace: admin and member see clean empty state with New job CTA and no empty tile wall.
   for (const role of ["admin", "member"]) {
     await act(async () => root.render(React.createElement(DashboardPage, { key: `ws-${role}`, role, onSignedOut: () => {} })));
-    await eventually(() => assert.ok(document.querySelector(".dashboard-empty")));
-    assert.equal(document.querySelectorAll(".stat-tile").length, 0, `${role} sees no empty stat tiles`);
+    await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
+    assert.equal(document.querySelectorAll("[data-slot=stat]").length, 0, `${role} sees no empty stat tiles`);
     assert.equal(document.querySelector('[role="tablist"]'), null);
-    assert.ok(document.querySelector('.dashboard-empty a[href="#/new"]'), `${role} sees New job CTA`);
+    assert.ok(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), `${role} sees New job CTA`);
   }
 
   // 2. Brand-new workspace: viewer sees empty state without New job CTA.
   await act(async () => root.render(React.createElement(DashboardPage, { key: "ws-viewer", role: "viewer", onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector(".dashboard-empty")));
+  await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");
 
   // 3. Filtered empty state (jobs exist older than 14 days) offers one-click Reset filters -> switches to 30 days and shows zero-PR steward copy.
   mode = "active";
   await act(async () => root.render(React.createElement(DashboardPage, { key: "filtered", role: "admin", onSignedOut: () => {} })));
-  await eventually(() => assert.match(document.querySelector(".dashboard-empty")?.textContent || "", /No jobs in the last 14 days/));
-  const resetBtn = [...document.querySelectorAll(".dashboard-empty button")].find(b => b.textContent.includes("Reset filters"));
+  await eventually(() => assert.match(document.querySelector("[data-slot=empty-state]")?.textContent || "", /No jobs in the last 14 days/));
+  const resetBtn = [...document.querySelectorAll("[data-slot=empty-state] button")].find(b => b.textContent.includes("Reset filters"));
   assert.ok(resetBtn, "expected Reset filters CTA");
   await act(async () => resetBtn.click());
-  await eventually(() => assert.ok(document.querySelector("#panel-overview > .stat-tiles")));
+  await eventually(() => assert.ok(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')));
   assert.ok(asked.includes("/api/v1/stats?days=30"), "Reset filters requests 30-day all-repos view");
-  const handsFreeTile = [...document.querySelectorAll("#panel-overview > .stat-tiles .stat-tile")][2];
+  const handsFreeTile = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')][2];
   assert.match(handsFreeTile.textContent, /Hands-free merges.*None yet.*No merged PRs/);
   assert.doesNotMatch(handsFreeTile.textContent, /No conflicts or CI fixes needed/);
 
@@ -563,11 +565,11 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     repoSelect.value = "owner/quiet";
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await eventually(() => assert.match(document.querySelector(".dashboard-empty")?.textContent || "", /No jobs match these filters.*owner\/quiet/));
-  const resetRepoBtn = [...document.querySelectorAll(".dashboard-empty button")].find(b => b.textContent.includes("Reset filters"));
+  await eventually(() => assert.match(document.querySelector("[data-slot=empty-state]")?.textContent || "", /No jobs match these filters.*owner\/quiet/));
+  const resetRepoBtn = [...document.querySelectorAll("[data-slot=empty-state] button")].find(b => b.textContent.includes("Reset filters"));
   assert.ok(resetRepoBtn);
   await act(async () => resetRepoBtn.click());
-  await eventually(() => assert.ok(document.querySelector("#panel-overview > .stat-tiles")));
+  await eventually(() => assert.ok(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')));
   assert.equal(document.querySelector('select[aria-label="Repository"]').value, "");
 });
 
@@ -576,4 +578,11 @@ async function eventually(check, attempts = 60) {
     try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));
   }
+}
+
+// selectTab picks a dashboard tab the way a pointer does: Radix tabs switch on
+// mousedown, not click.
+async function selectTab(name) {
+  const tab = [...document.querySelectorAll('[role="tab"]')].find(element => element.textContent === name);
+  await act(async () => tab.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
 }

@@ -2,9 +2,9 @@ import { cn } from "@/lib/utils";
 
 // Table is for a list of things with the same fields. Rows are a fixed 40px so
 // forty of them scan as one column; the head stays in view as the body
-// scrolls under it.
-export function Table({ label, className, children, ...props }) {
-  return <div data-slot="table" className={cn("min-w-0 overflow-auto rounded-container border border-border-subtle bg-background-surface shadow-(--shadow-low)", className)}>
+// scrolls under it. A flush table sits inside a Panel, which is its frame.
+export function Table({ label, flush = false, className, children, ...props }) {
+  return <div data-slot="table" className={cn("min-w-0 overflow-auto bg-background-surface", !flush && "rounded-container border border-border-subtle shadow-(--shadow-low)", className)}>
     <table aria-label={label} className="w-full border-collapse text-left text-sm text-text-primary" {...props}>{children}</table>
   </div>;
 }
@@ -27,4 +27,10 @@ export function TableHead({ className, ...props }) {
 
 export function TableCell({ className, ...props }) {
   return <td className={cn("px-3 align-middle tabular-nums", className)} {...props} />;
+}
+
+// TableRowHead is the cell that names its row, so a screen reader reads it
+// before each of the row's values.
+export function TableRowHead({ className, ...props }) {
+  return <th scope="row" className={cn("px-3 text-left align-middle font-medium tabular-nums", className)} {...props} />;
 }
