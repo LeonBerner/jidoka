@@ -74,7 +74,7 @@ function RemoveProject({ repo, busy, removing, onRemove }) {
       confirmLabel="Remove repository"
       busyLabel="Removing"
       busy={removing}
-      onConfirm={() => onRemove(repo)}
+      onConfirm={() => { if (!busy) onRemove(repo); }}
       onCancel={cancel}
     />
   </span>;
