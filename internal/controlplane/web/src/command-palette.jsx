@@ -152,7 +152,10 @@ function Palette({ role, inbox, onClose, onDecided, onSignedOut }) {
           </span>
           {busy === command.id && <LoaderCircle className="size-(--size-icon-md) shrink-0 text-text-secondary motion-safe:animate-spin-running" aria-hidden="true" />}
           {command.approve && busy !== command.id && <Check className="size-(--size-icon-md) shrink-0 text-text-secondary" aria-hidden="true" />}
-          {command.keys?.length > 0 && <span className="flex shrink-0 gap-1" aria-label={`Shortcut ${command.keys.join(" ")}`}>{command.keys.map(key => <Kbd key={key}>{key}</Kbd>)}</span>}
+          {command.keys?.length > 0 && <span className="flex shrink-0 gap-1">
+            <span className="sr-only">, shortcut {command.keys.join(" ")}</span>
+            {command.keys.map(key => <span key={key} aria-hidden="true"><Kbd>{key}</Kbd></span>)}
+          </span>}
         </div>)}
       </div>)}
       {!results.length && <p className="px-2 py-6 text-center text-sm text-text-secondary">No pages, jobs or commands match “{query.trim()}”</p>}

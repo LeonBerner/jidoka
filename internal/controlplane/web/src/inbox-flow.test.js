@@ -189,7 +189,7 @@ test("the palette lists shortcuts beside their commands and moves with the arrow
   const field = await palette();
   const options = [...document.querySelectorAll('[role="option"]')];
   const newJob = options.find(option => option.textContent.startsWith("Start a new job"));
-  assert.equal(newJob.querySelector("[aria-label]").getAttribute("aria-label"), "Shortcut N");
+  assert.equal(newJob.querySelector(".sr-only").textContent, ", shortcut N", "a screen reader hears the shortcut");
 
   const first = field.getAttribute("aria-activedescendant");
   await press(field, "ArrowDown");

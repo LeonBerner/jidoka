@@ -62,7 +62,7 @@ function SettingsAttention() {
 // groups, then who is signed in, Settings and Sign out.
 function Sidebar({ active, role, inboxCount, settingsAttention, handle, avatar, onOpenPalette, signOut }) {
   const keys = shortcutKeys("palette");
-  return <aside data-tokens className={cn("sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex", onTokens)}>
+  return <aside data-tokens className={cn("hidden h-dvh w-56 md:sticky md:top-0 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex", onTokens)}>
     <Brand className="px-2" />
     <button type="button" onClick={onOpenPalette} aria-keyshortcuts="Meta+K Control+K" className={cn(sidebarItem, "border border-border-subtle bg-background-body")}>
       <Search aria-hidden="true" />
@@ -116,13 +116,13 @@ function SignOutButton({ className, signOut, withLabel = false }) {
 // PhoneTopBar holds what a phone's bottom bar has no room for: the palette,
 // Settings and Sign out.
 function PhoneTopBar({ active, role, settingsAttention, onOpenPalette, signOut }) {
-  return <header data-tokens className={cn("sticky top-0 z-30 flex h-(--size-row-touch) items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden", onTokens)}>
+  return <header data-tokens className={cn("z-30 flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden", onTokens)}>
     <Brand className="mr-auto px-2" />
     <Tooltip content="Search">
       <button type="button" className={iconLink} onClick={onOpenPalette} aria-label="Search" aria-keyshortcuts="Meta+K Control+K"><Search aria-hidden="true" /></button>
     </Tooltip>
     <Tooltip content={settingsAttention ? "Settings need attention" : "Settings"}>
-      <a href={navHref("settings", role)} className={cn(iconLink, "relative")} aria-current={active === "settings" ? "page" : undefined} aria-label={settingsAttention ? "Settings, need attention" : "Settings"}>
+      <a href={navHref("settings", role)} className={cn(iconLink, "relative")} aria-current={active === "settings" ? "page" : undefined} aria-label={settingsAttention ? "Settings need attention" : "Settings"}>
         <Settings2 aria-hidden="true" />
         {settingsAttention && <Hand data-settings-attention aria-hidden="true" className="absolute top-2 right-2 size-(--size-icon-sm)! text-(--status-attention-fg)" />}
       </a>
@@ -175,7 +175,7 @@ const bootLabelWidths = ["w-12", "w-20", "w-10", "w-24", "w-16"];
 // the same frame, with the page as a title and rows.
 export function BootSkeleton() {
   return <div className="flex min-h-dvh flex-col md:flex-row">
-    <aside data-tokens aria-hidden="true" className={cn("sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex", onTokens)}>
+    <aside data-tokens aria-hidden="true" className={cn("hidden h-dvh w-56 md:sticky md:top-0 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex", onTokens)}>
       <Brand className="px-2" />
       <Skeleton shape="control" />
       <div className="flex flex-col gap-1">
@@ -185,7 +185,7 @@ export function BootSkeleton() {
         </div>)}
       </div>
     </aside>
-    <header data-tokens aria-hidden="true" className={cn("sticky top-0 flex h-(--size-row-touch) items-center border-b border-border-subtle bg-background-sunken px-2 md:hidden", onTokens)}>
+    <header data-tokens aria-hidden="true" className={cn("flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center border-b border-border-subtle bg-background-sunken px-2 md:hidden", onTokens)}>
       <Brand className="px-2" />
     </header>
     <main className={cn("app-main min-w-0 flex-1", phoneBarSpace)}>

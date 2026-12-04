@@ -41,7 +41,7 @@ function GateItem({ ticket, now, onDecided, onSignedOut }) {
   }
 
   const reasonID = `inbox-reason-${ticket.id}`;
-  return <PanelSection data-inbox-gate={ticket.id} aria-labelledby={`inbox-gate-${ticket.id}`}>
+  return <PanelSection role="group" data-inbox-gate={ticket.id} aria-labelledby={`inbox-gate-${ticket.id}`}>
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       <StatusBadge state="attention">Needs approval</StatusBadge>
       <a id={`inbox-gate-${ticket.id}`} href={jobHref(ticket.id)} className={cn(titleLink, "min-w-0 text-base text-pretty")}>{ticket.title || ticket.id}</a>
@@ -75,7 +75,8 @@ function FailedJobs({ items, now }) {
   return <section aria-labelledby="inbox-failed" className="flex flex-col gap-3">
     <h2 id="inbox-failed" className="text-md font-semibold text-balance">Failed jobs you started</h2>
     <Table label="Failed jobs you started">
-      <TableHeader>
+      {/* A week of one person's failures is short; the head need not stick. */}
+      <TableHeader className="static">
         <TableRow>
           <TableHead className="w-28">State</TableHead>
           <TableHead>Job</TableHead>
@@ -129,7 +130,7 @@ export function InboxPage({ inbox, role, now = Date.now(), onRefresh, onSignedOu
     {error && <ErrorBanner message={error} onRetry={onRefresh} retrying={retrying} />}
     {!loaded && !error && <InboxSkeleton />}
     {loaded && !items.length && !error && <Empty role={role} />}
-    {gates.length > 0 && <Panel title="Gates" aria-label="Gates">
+    {gates.length > 0 && <Panel title="Gates">
       {gates.map(({ ticket }) => <GateItem key={ticket.id} ticket={ticket} now={now} onDecided={onRefresh} onSignedOut={onSignedOut} />)}
     </Panel>}
     {failed.length > 0 && <FailedJobs items={failed} now={now} />}
