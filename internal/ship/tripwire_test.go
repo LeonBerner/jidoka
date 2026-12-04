@@ -232,3 +232,57 @@ func TestCheckTripwireCatchesSkipsInAFileMovedIntoATestName(t *testing.T) {
 		t.Fatalf("findings = %v, want %q", findings, want)
 	}
 }
+
+// TripwireFindings reads every path a forge's unified diff names: edits,
+// additions, deletions, renames in either direction, binary and mode-only
+// changes, and paths git quotes.
+func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
+	cases := map[string]struct {
+		diff string
+		want []string
+	}{
+		"edit": {
+			"diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-a\n+b\n",
+			[]string{"modifies workflow file .github/workflows/ci.yml"},
+		},
+		"deletion": {
+			"diff --git a/db/migrations/001.sql b/db/migrations/001.sql\ndeleted file mode 100644\n--- a/db/migrations/001.sql\n+++ /dev/null\n@@ -1 +0,0 @@\n-create table t();\n",
+			[]string{"modifies migration db/migrations/001.sql"},
+		},
+		"rename out of a protected folder": {
+			"diff --git a/.github/workflows/ci.yml b/ci.yml.disabled\nsimilarity index 100%\nrename from .github/workflows/ci.yml\nrename to ci.yml.disabled\n",
+			[]string{"modifies workflow file .github/workflows/ci.yml"},
+		},
+		"binary": {
+			"diff --git a/MERGE_POLICY.md b/MERGE_POLICY.md\nindex 1..2 100644\nBinary files a/MERGE_POLICY.md and b/MERGE_POLICY.md differ\n",
+			[]string{"modifies merge policy MERGE_POLICY.md"},
+		},
+		"mode only": {
+			"diff --git a/.gitea/workflows/x.yml b/.gitea/workflows/x.yml\nold mode 100644\nnew mode 100755\n",
+			[]string{"modifies workflow file .gitea/workflows/x.yml"},
+		},
+		"quoted": {
+			"diff --git \"a/.github/workflows/\\303\\251.yml\" \"b/.github/workflows/\\303\\251.yml\"\n--- \"a/.github/workflows/\\303\\251.yml\"\n+++ \"b/.github/workflows/\\303\\251.yml\"\n@@ -1 +1 @@\n-a\n+b\n",
+			[]string{"modifies workflow file .github/workflows/é.yml"},
+		},
+		"skipped test": {
+			"diff --git a/pkg/x_test.go b/pkg/x_test.go\n--- a/pkg/x_test.go\n+++ b/pkg/x_test.go\n@@ -1 +1,2 @@\n func TestX(t *testing.T) {\n+\tt.Skip(\"later\")\n",
+			[]string{"skips tests in pkg/x_test.go (t.Skip)"},
+		},
+		"skip outside a test file": {
+			"diff --git a/docs/testing.md b/docs/testing.md\n--- a/docs/testing.md\n+++ b/docs/testing.md\n@@ -1 +1 @@\n-x\n+Call t.Skip( to skip.\n",
+			nil,
+		},
+		"clean": {
+			"diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-a\n+b\n",
+			nil,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := TripwireFindings(tc.diff); !slices.Equal(got, tc.want) {
+				t.Fatalf("TripwireFindings() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

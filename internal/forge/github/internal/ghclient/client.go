@@ -564,6 +564,16 @@ func (c *Client) UpdateBranch(ctx context.Context, repository string, number int
 	return err
 }
 
+// PullDiff is a pull request's change against its base as a unified diff.
+// GitHub refuses a diff too large to send, so it is never truncated.
+func (c *Client) PullDiff(ctx context.Context, repository string, number int) (string, error) {
+	if err := validRepository(repository); err != nil {
+		return "", err
+	}
+	output, err := c.run(ctx, repository, "read pull request diff", nil, "pr", "diff", strconv.Itoa(number), "--repo", repository, "--color", "never")
+	return string(output), err
+}
+
 // Review is one submitted review of a PR.
 type Review struct {
 	Login       string

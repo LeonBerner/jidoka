@@ -221,6 +221,19 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		return waitForMergeState(pull, pr, watch, now), nil
 	}
 	if pr.MergeState != forge.MergeBehind {
+		// The tripwire in the run looked at the workspace its agents had
+		// in hand. This one reads the forge's own diff. The merge names
+		// watch.Head, so a head that moves after the read never merges.
+		diff, err := pull.Diff(ctx)
+		if err != nil {
+			if isTransient(ctx, err) {
+				return waiting(watch), err
+			}
+			return leaveOpen(pr, "the tripwire could not read the pull request's diff: "+err.Error()), nil
+		}
+		if findings := TripwireFindings(diff); len(findings) > 0 {
+			return leaveOpen(pr, "Tripwire: "+strings.Join(findings, "; ")), nil
+		}
 		mergeSHA, err := pull.Merge(ctx, watch.Head)
 		if err == nil {
 			return Look{Outcome: Merged, MergeSHA: mergeSHA, Message: "Merged: " + pr.URL, Log: "merged"}, nil

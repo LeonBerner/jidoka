@@ -413,3 +413,19 @@ func TestEveryRequestSendsTheToken(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestPullDiffReadsThePullRequestsDiffWhole(t *testing.T) {
+	server, app := newServer(t)
+	host := newForge(server)
+	pull := server.AddPull(app, "jidoka/t_1", "main")
+	want := "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-a\n+b\n"
+	server.Update(func() { pull.Diff = want })
+	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err != nil || got != want {
+		t.Fatalf("PullDiff = %q, %v", got, err)
+	}
+	// A diff over the read limit is an error, never a truncated diff.
+	server.Update(func() { pull.Diff = strings.Repeat("+x\n", maxResponseBytes/3+1) })
+	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err == nil {
+		t.Fatalf("PullDiff of an oversized diff = %d bytes, nil error", len(got))
+	}
+}

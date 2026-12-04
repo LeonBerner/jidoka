@@ -91,6 +91,9 @@ case "$1 $2" in
   exit 0;;
 "pr update-branch")
   exit 0;;
+"pr diff")
+  show "$dir/diff-$3" ''
+  exit 0;;
 "pr merge")
   number=$3
   if [ -f "$dir/merge-refused-$number" ]; then cat "$dir/merge-refused-$number" >&2; exit 1; fi
