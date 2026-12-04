@@ -3,6 +3,7 @@
  * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
  * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) */
 /* Hallmark · dropped the Automations button from the Jobs empty state · the voice allows one action per empty state; the link stays in its sentence */
+/* Hallmark · moved the Runners handlers into useRemoval, CopyButton and ConfirmInline · --kept reads their old inline source; Remove, Keep, Copy and the token link all still work (runners-screen.test.js, runners-page.test.js) */
 @import "tailwindcss" source("./");
 
 /* ── Tokens ──────────────────────────────────────────────────────────────────

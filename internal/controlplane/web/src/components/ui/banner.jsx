@@ -23,7 +23,7 @@ export function Banner({ state = "attention", title, action, className, children
       <span className="flex h-5 shrink-0 items-center"><Icon className="size-(--size-icon-md)" aria-hidden="true" /></span>
       <div className="flex min-w-0 flex-col gap-1 text-pretty">
         <p className="font-semibold text-balance">{title}</p>
-        {children && <div className="flex flex-col gap-1 [&_code]:bg-transparent [&_code]:text-current">{children}</div>}
+        {children && <div className="flex flex-col gap-1 [&_code]:bg-transparent [&_code]:px-0 [&_code]:text-current">{children}</div>}
       </div>
     </div>
     {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
