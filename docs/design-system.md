@@ -248,18 +248,20 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 ## Primitives
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
-nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Banner, Panel,
+nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
 Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton, EmptyState,
-Figure, ErrorBanner, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink and Progress. Banner is a
-notice about the whole screen on the tint of a state, a title then what to do: the line has stopped and a person
-must act, as when runs are queued and no runner is online. A failed load is an ErrorBanner. ConfirmInline takes the
-focus to its way back when it opens, and Escape cancels it. TextLink is
+Figure, ErrorBanner, Notice, Banner, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink and Progress.
+Banner is a notice about the whole screen on the tint of a state, a title then what to do: the line has stopped and a
+person must act, as when runs are queued and no runner is online. A failed load is an ErrorBanner. ConfirmInline takes
+the focus to its way back when it opens, and Escape cancels it. TextLink is
 a link inside text: ink and underlined, never a hue, with the external icon and “(opens in a new tab)” for a screen
 reader when it leaves Jidoka. Progress is a few steps as segments, done ones in the `--status-done` solid; IconButton
-with an `href` is a link drawn the same. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
+with an `href` is a link drawn the same. Notice is news that does not stop the page (“No runners are online”), in the tint and icon of the state
+it is about, read out politely; a failure is an ErrorBanner. Field adds its hint or error to the control’s own
+`aria-describedby`, so a select can also point at what it chooses. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
-`--size-tooltip` and `--size-prose` for widths.
+`--size-tooltip`, `--size-prose` and `--size-form` (the column a form page sits in) for widths.
 
 ## Icons
 

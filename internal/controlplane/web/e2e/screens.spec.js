@@ -32,7 +32,9 @@ export const screens = [
   // On a phone the automations table and the Team tables push the page wider
   // than the screen. That is a bug to fix, not a promise; drop the flag then.
   { name: "automations", hash: "#/automations", overflowsOnPhone: true },
-  { name: "new-job", hash: "#/new" },
+  { name: "new-job", hash: "#/new", themes },
+  // Start job on an empty form: the error sits on the prompt, which has focus.
+  { name: "new-job-invalid", hash: "#/new", click: "Start job", themes },
   { name: "runners", hash: "#/runners", themes },
   // Runs wait and no runner answers: the warning leads the screen.
   { name: "stalled-runners", hash: "#/runners", scenario: "runners-stalled", themes },
@@ -66,6 +68,7 @@ export const screens = [
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
   { name: "error-runners", hash: "#/runners", scenario: "error", themes },
+  { name: "error-new-job", hash: "#/new", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },

@@ -325,6 +325,12 @@
       "body": {
         "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
+    },
+    "GET /api/v1/pipelines": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t load the pipelines: the control plane did not answer within 5s. Check that it is running, then retry."
+      }
     }
   }
 }

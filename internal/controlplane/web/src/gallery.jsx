@@ -17,6 +17,7 @@ import { Figure, figureNames } from "@/components/ui/figure";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
+import { Notice } from "@/components/ui/notice";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -312,6 +313,8 @@ function States() {
     <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
     <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />
     <ErrorBanner message="This token can’t start jobs." />
+    <Notice>No runners are online. You can still start a job, and it waits in the queue until a runner connects. <TextLink href="#/gallery">View runners</TextLink></Notice>
+    <Notice state="attention">2 jobs wait for an approval</Notice>
   </Section>;
 }
 
