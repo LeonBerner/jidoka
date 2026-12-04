@@ -7,7 +7,8 @@ import { createServer } from "vite";
 async function load(context) {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
   context.after(() => server.close());
-  return server.ssrLoadModule("/src/runners.jsx");
+  const [fleet, page, row] = await Promise.all(["/src/runners/fleet.js", "/src/runners/runners-page.jsx", "/src/runners/runner-row.jsx"].map(file => server.ssrLoadModule(file)));
+  return { ...fleet, ...page, ...row };
 }
 
 const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString();
@@ -67,14 +68,14 @@ test("the queue line says how many runs wait and for how long", async context =>
   assert.equal(stalled([], { waiting: 0 }, now), false);
 });
 
-test("the slot meter lights one segment per busy slot", async context => {
+test("the slot meter is one compact bar and the count in words, at any size", async context => {
   const { SlotMeter } = await load(context);
   const meter = renderToStaticMarkup(React.createElement(SlotMeter, { busy: 2, slots: 4 }));
-  assert.match(meter, /aria-label="2 of 4 slots busy"/);
-  assert.equal(meter.match(/<span data-busy="true">/g).length, 2);
-  assert.equal(meter.match(/<span/g).length, 5);
+  assert.match(meter, /data-slot="meter"/);
+  assert.match(meter, />2 of 4 slots busy</);
+  assert.match(meter, /width:50%/);
   const large = renderToStaticMarkup(React.createElement(SlotMeter, { busy: 8, slots: 32 }));
-  assert.match(large, /slot-meter-bar/, "a large runner gets one bar, not 32 segments");
+  assert.equal((large.match(/<span/g) || []).length, 3, "a large runner gets one bar, not 32 segments");
   assert.match(large, /width:25%/);
 });
 
@@ -84,7 +85,7 @@ test("Runners shows the agent harnesses each runner has", async context => {
   assert.deepEqual(runnerHarnesses({ harnesses: ["steps"] }), []);
   const html = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [{ name: "vm", harnesses: ["steps", "agy", "claude"], last_contact: new Date().toISOString() }, { name: "old", harnesses: ["steps"], last_contact: new Date().toISOString() }] }));
   assert.match(html, /<span>Antigravity<\/span>.*<span>Claude Code<\/span>/);
-  assert.equal((html.match(/runner-harnesses/g) || []).length, 1);
+  assert.equal((html.match(/data-runner-harnesses/g) || []).length, 1);
 });
 
 test("Runners says which harness queued runs wait for, and offers to remove idle offline runners", async context => {
@@ -133,8 +134,8 @@ test("Runners shows each runner's label pills and missing label warnings", async
     runners,
     queue: { waiting: 1, blocked: [{ labels: ["gpu"], waiting: 1 }] },
   }));
-  assert.equal((html.match(/class="runner-labels"/g) || []).length, 1);
-  assert.match(html, /<span class="runner-label">arm64<\/span><span class="runner-label">macos<\/span>/);
+  assert.equal((html.match(/data-runner-labels/g) || []).length, 1);
+  assert.match(html, /<code[^>]*role="listitem"[^>]*>arm64<\/code><code[^>]*role="listitem"[^>]*>macos<\/code>/);
   assert.match(html, /1 run is waiting for a runner with label gpu\. No online runner has it\./);
   assert.match(html, /Add the label to a runner in runner\.yaml/);
 });

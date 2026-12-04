@@ -33,7 +33,9 @@ export const screens = [
   // than the screen. That is a bug to fix, not a promise; drop the flag then.
   { name: "automations", hash: "#/automations", overflowsOnPhone: true },
   { name: "new-job", hash: "#/new" },
-  { name: "runners", hash: "#/runners" },
+  { name: "runners", hash: "#/runners", themes },
+  // Runs wait and no runner answers: the warning leads the screen.
+  { name: "stalled-runners", hash: "#/runners", scenario: "runners-stalled", themes },
   { name: "settings-overview", hash: "#/settings/overview", themes },
   { name: "settings-projects", hash: "#/settings/projects", themes },
   { name: "settings-github", hash: "#/settings/github" },
@@ -63,7 +65,7 @@ export const screens = [
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
-  { name: "error-runners", hash: "#/runners", scenario: "error" },
+  { name: "error-runners", hash: "#/runners", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },

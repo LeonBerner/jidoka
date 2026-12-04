@@ -16,7 +16,7 @@ import { DashboardPage } from "./dashboard/dashboard-page.jsx";
 import { JobPage } from "./job-page.jsx";
 import { JobsPage } from "./jobs/jobs-page.jsx";
 import { NewJobPage } from "./new-job-page.jsx";
-import { RunnersPage } from "./runners.jsx";
+import { RunnersPage } from "./runners/runners-page.jsx";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
 import { settingsPageOnTokens } from "./settings.js";
 import { SettingsPage } from "./settings/shell.jsx";
@@ -216,7 +216,7 @@ function App() {
     avatar={user?.avatar_url}
     onOpenPalette={() => setPaletteOpen(true)}
     signOut={{ busy: signingOut, run: signOut }}
-    tokens={route.view === "inbox" || route.view === "jobs" || route.view === "dashboard" || (route.view === "settings" && settingsPageOnTokens(route.page, role))}
+    tokens={["inbox", "jobs", "dashboard", "runners"].includes(route.view) || (route.view === "settings" && settingsPageOnTokens(route.page, role))}
   >
     {route.view === "inbox" && <InboxPage inbox={{ ...inbox, items }} role={role} onRefresh={refreshInbox} onSignedOut={signedOut} />}
     {route.view === "jobs" && <JobsPage runners={status.runners} role={role} onSignedOut={signedOut} />}

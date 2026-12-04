@@ -163,6 +163,51 @@ test("confirm in place offers a way back and the action, and holds both while bu
   assert.equal(busy.querySelectorAll("button")[1].getAttribute("aria-busy"), "true");
 });
 
+test("confirm in place takes the focus to its way back, and Escape takes it unless busy", { timeout: 30000 }, async context => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const previous = new Map();
+  for (const name of ["window", "document", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"]) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
+  }
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.jsx");
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(document.getElementById("root"));
+  context.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  let cancelled = 0;
+  const show = busy => act(async () => root.render(React.createElement(ConfirmInline, { label: "Revoke ci-bot?", confirmLabel: "Revoke", busy, onCancel: () => { cancelled += 1; } })));
+  const escape = () => act(async () => document.querySelector("[role=group]").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await show(false);
+  assert.equal(document.activeElement.textContent, "Keep");
+  await escape();
+  assert.equal(cancelled, 1);
+  await show(true);
+  await escape();
+  assert.equal(cancelled, 1, "a busy confirm holds until its request ends");
+});
+
+test("a banner is a status on its state's tint: an icon, a title, and what to do", async context => {
+  const { Banner } = await load(context, "/src/components/ui/banner.jsx");
+  const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Banner, { title: "No runner is online", ...props }, React.createElement("p", null, "Start one.")))).window.document.querySelector("[data-slot=banner]");
+  const attention = render({});
+  assert.equal(attention.getAttribute("role"), "status");
+  assert.equal(attention.dataset.andon, "attention");
+  assert.match(attention.className, /bg-\(--status-attention-tint\)/);
+  assert.match(attention.className, /text-\(--status-attention-fg\)/);
+  assert.equal(attention.querySelector("svg").getAttribute("aria-hidden"), "true");
+  assert.deepEqual([...attention.querySelectorAll("p")].map(p => p.textContent), ["No runner is online", "Start one."]);
+  assert.equal(render({ state: "nonsense" }).dataset.andon, "attention");
+  assert.equal(render({ state: "stopped" }).dataset.andon, "stopped");
+});
+
 // The gallery is where #17 screenshots the primitives, so a primitive missing
 // from it would go unseen.
 test("the gallery shows every primitive", async () => {

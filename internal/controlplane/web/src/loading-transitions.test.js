@@ -354,11 +354,11 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
     },
   });
 
-  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners.jsx");
+  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.jsx");
   let root = await env.render(React.createElement(RunnersPage, { runners: [], queue: null, loaded: false, error: "", onSignedOut: () => {} }));
-  assert.ok(document.querySelector(".runners-head .page-sub .skeleton-sub"), "Runners reserves subtitle geometry during cold load");
-  assert.ok(document.querySelector(".runners-skeleton[role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll(".runners-skeleton .skeleton-runner-row").length, 3);
+  assert.ok(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load");
+  assert.ok(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']"));
+  assert.equal(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-row]").length, 3);
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
   await act(async () => root.unmount());
 
