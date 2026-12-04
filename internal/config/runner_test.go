@@ -1,7 +1,10 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -178,6 +181,72 @@ func TestLoadRunnerNormalizesAndValidatesLabels(t *testing.T) {
 	} {
 		if _, _, err := loadRunnerBody(t, runnerBase+bad); err == nil || !strings.Contains(err.Error(), "invalid label") {
 			t.Fatalf("%q: err = %v, want invalid label", bad, err)
+		}
+	}
+}
+
+func onHost(t *testing.T, name string) {
+	t.Helper()
+	previous := goos
+	goos = name
+	t.Cleanup(func() { goos = previous })
+}
+
+func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
+	onHost(t, "darwin")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	real := filepath.Join(t.TempDir(), "real")
+	if err := os.MkdirAll(filepath.Join(real, "cache"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	runner, directory, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: true\n  read: [\"~/tools\", "+strconv.Quote(link)+"]\n  write: [cache, "+strconv.Quote(filepath.Join(link, "cache", "not", "yet"))+"]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical := func(path string) string {
+		t.Helper()
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resolved
+	}
+	realCanonical := canonical(real)
+	wantRead := []string{filepath.Join(canonical(home), "tools"), realCanonical}
+	wantWrite := []string{filepath.Join(canonical(directory), "cache"), filepath.Join(realCanonical, "cache", "not", "yet")}
+	if !runner.Sandbox.Enabled || !slices.Equal(runner.Sandbox.Read, wantRead) || !slices.Equal(runner.Sandbox.Write, wantWrite) {
+		t.Fatalf("sandbox = %+v, want read %q write %q", runner.Sandbox, wantRead, wantWrite)
+	}
+}
+
+func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
+	onHost(t, "linux")
+	runner, _, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: false\n  read: [relative]\ndocker:\n  image: img:latest\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runner.Sandbox.Enabled || !slices.Equal(runner.Sandbox.Read, []string{"relative"}) {
+		t.Fatalf("sandbox = %+v", runner.Sandbox)
+	}
+}
+
+func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
+	const sandbox = "sandbox:\n  enabled: true\n"
+	for _, test := range []struct{ host, body, want string }{
+		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
+		{"darwin", runnerBase + sandbox + "kubernetes:\n  secret: s\n", "sandbox: Kubernetes runners"},
+		{"darwin", runnerBase + sandbox + "login: true\n", "LeonBerner/jidoka#9"},
+		{"linux", runnerBase + sandbox, "sandbox: the sandbox needs macOS, and this host runs linux"},
+		{"darwin", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
+	} {
+		onHost(t, test.host)
+		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Fatalf("%s %q: error = %v, want %q", test.host, test.body, err, test.want)
 		}
 	}
 }

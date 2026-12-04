@@ -8,6 +8,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/sandbox"
 )
 
 // The only variables a step inherits from the runner, besides the runner's env.
@@ -20,16 +21,29 @@ var loginAllowlist = []string{"USER", "LOGNAME"}
 type Local struct {
 	config config.Runner
 	getenv func(string) string
+	// sandbox confines every step, when runner.yaml enables it.
+	sandbox *sandbox.Seatbelt
 }
 
 // NewLocal checks that every variable this runner passes to steps is set.
 // GH_TOKEN is optional: a control plane with a GitHub App sends each run a
-// token of its own.
+// token of its own. With the sandbox enabled, it refuses to start a runner
+// that cannot sandbox its steps; it never runs them unsandboxed instead.
 func NewLocal(runnerConfig config.Runner) (*Local, error) {
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
 		if local.getenv(name) == "" {
 			return nil, fmt.Errorf("env: %s is not set; export %s, remove it from env in runner.yaml, or set env: [] and login: true in runner.yaml to use a local CLI login", name, name)
+		}
+	}
+	if runnerConfig.Sandbox.Enabled {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
+		}
+		local.sandbox, err = sandbox.New(sandbox.Options{Read: runnerConfig.Sandbox.Read, Write: runnerConfig.Sandbox.Write, Home: home})
+		if err != nil {
+			return nil, err
 		}
 	}
 	return local, nil
@@ -88,6 +102,13 @@ func (l *Local) Execute(ctx context.Context, request runner.RunRequest) runner.R
 	workspace, err := runner.PrepareWorkspace(options)
 	if err != nil {
 		return failure(err)
+	}
+	if l.sandbox != nil {
+		policy, environment, err := l.sandbox.Prepare(root, workspace.Environment)
+		if err != nil {
+			return failure(err)
+		}
+		workspace.Sandbox, workspace.Environment = policy, environment
 	}
 	return runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
 }

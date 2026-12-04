@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -14,6 +16,9 @@ const (
 	defaultRunnerData  = StateDir + "/runner"
 	defaultRunnerToken = StateDir + "/runner.token"
 )
+
+// goos is the host's operating system. Tests replace it.
+var goos = runtime.GOOS
 
 var (
 	environmentName    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -53,6 +58,8 @@ type Runner struct {
 	// Labels are optional host tags this runner advertises (e.g. macos, gpu, vpc)
 	// so presets and jobs can target specific hosts with runs_on.
 	Labels []string `yaml:"labels"`
+	// Sandbox confines every step of a local runner to its own run.
+	Sandbox Sandbox `yaml:"sandbox"`
 	// Login gives steps the OS user's home, so a tool can use an existing login.
 	Login         bool   `yaml:"login"`
 	ControlPlane  string `yaml:"control_plane"`
@@ -60,6 +67,16 @@ type Runner struct {
 	DataDirectory string `yaml:"data_directory"`
 	Slots         int    `yaml:"slots"`
 	configDir     string
+}
+
+// Sandbox runs each step of a local runner inside a macOS Seatbelt profile
+// that lets it read the system and write only its own run.
+type Sandbox struct {
+	Enabled bool `yaml:"enabled"`
+	// Read lists extra paths steps may read.
+	Read []string `yaml:"read"`
+	// Write lists extra paths steps may read and write.
+	Write []string `yaml:"write"`
 }
 
 func LoadRunner(path string) (Runner, error) {
@@ -166,6 +183,11 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.Login && runner.Docker != nil {
 		return Runner{}, errors.New("login: Docker runners do not support login")
 	}
+	if runner.Sandbox.Enabled {
+		if err := runner.applySandboxDefaults(); err != nil {
+			return Runner{}, err
+		}
+	}
 	if runner.Docker != nil {
 		runner.Docker.applyDefaults()
 		if err := runner.Docker.Validate(); err != nil {
@@ -179,4 +201,59 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 		}
 	}
 	return runner, nil
+}
+
+func (r *Runner) applySandboxDefaults() error {
+	switch {
+	case r.Kubernetes != nil:
+		return errors.New("sandbox: Kubernetes runners isolate steps in pods; remove the sandbox block")
+	case r.Docker != nil:
+		return errors.New("sandbox: Docker runners isolate steps in containers; remove the sandbox block")
+	case r.Login:
+		return errors.New("sandbox: login: true cannot be combined with the sandbox yet (LeonBerner/jidoka#9); remove one of them")
+	case goos != "darwin":
+		return fmt.Errorf("sandbox: the sandbox needs macOS, and this host runs %s", goos)
+	}
+	for _, list := range []struct {
+		name  string
+		paths []string
+	}{{"read", r.Sandbox.Read}, {"write", r.Sandbox.Write}} {
+		for index, path := range list.paths {
+			canonical, err := r.canonicalPath(path)
+			if err != nil {
+				return fmt.Errorf("sandbox.%s: %w", list.name, err)
+			}
+			list.paths[index] = canonical
+		}
+	}
+	return nil
+}
+
+// canonicalPath expands ~, makes path absolute and resolves its symlinks, so
+// it names the file Seatbelt sees: /tmp is /private/tmp there. A path that
+// does not exist yet keeps its missing tail under its canonical parent.
+func (r *Runner) canonicalPath(path string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", errors.New("a path is empty")
+	}
+	absolute, err := resolveConfigPath(path, r.configDir)
+	if err != nil {
+		return "", err
+	}
+	existing, missing := absolute, ""
+	for {
+		resolved, err := filepath.EvalSymlinks(existing)
+		if err == nil {
+			return filepath.Join(resolved, missing), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("resolve %q: %w", path, err)
+		}
+		parent := filepath.Dir(existing)
+		if parent == existing {
+			return "", fmt.Errorf("resolve %q: %w", path, err)
+		}
+		missing = filepath.Join(filepath.Base(existing), missing)
+		existing = parent
+	}
 }
