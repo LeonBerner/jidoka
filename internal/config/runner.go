@@ -209,8 +209,6 @@ func (r *Runner) applySandboxDefaults() error {
 		return errors.New("sandbox: Kubernetes runners isolate steps in pods; remove the sandbox block")
 	case r.Docker != nil:
 		return errors.New("sandbox: Docker runners isolate steps in containers; remove the sandbox block")
-	case r.Login:
-		return errors.New("sandbox: login: true cannot be combined with the sandbox yet (LeonBerner/jidoka#9); remove one of them")
 	case goos != "darwin":
 		return fmt.Errorf("sandbox: the sandbox needs macOS, and this host runs %s", goos)
 	}

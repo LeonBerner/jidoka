@@ -235,12 +235,22 @@ func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
 	}
 }
 
+func TestLoadRunnerAllowsTheSandboxWithLogin(t *testing.T) {
+	onHost(t, "darwin")
+	runner, _, err := loadRunnerBody(t, runnerBase+"login: true\nsandbox:\n  enabled: true\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !runner.Login || !runner.Sandbox.Enabled {
+		t.Fatalf("runner = %+v", runner)
+	}
+}
+
 func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 	const sandbox = "sandbox:\n  enabled: true\n"
 	for _, test := range []struct{ host, body, want string }{
 		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
 		{"darwin", runnerBase + sandbox + "kubernetes:\n  secret: s\n", "sandbox: Kubernetes runners"},
-		{"darwin", runnerBase + sandbox + "login: true\n", "LeonBerner/jidoka#9"},
 		{"linux", runnerBase + sandbox, "sandbox: the sandbox needs macOS, and this host runs linux"},
 		{"darwin", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
 	} {

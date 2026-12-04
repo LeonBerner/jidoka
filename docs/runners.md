@@ -51,6 +51,15 @@ start when a variable in `env` is unset.
 the OS user's own `HOME`, `USER` and `LOGNAME` instead, so a tool such as Claude Code can use
 a login made on that machine. See [Credentials](credentials.md).
 
+On macOS, `sandbox: {enabled: true}` runs every step inside a Seatbelt sandbox: a step reads
+the system and the programs on its `PATH` and writes only its own run. With `login: true` as
+well, steps keep the real `HOME` but can reach only the agent logins in it (`~/.claude`,
+`~/.claude.json`, `~/.codex`, `~/.gemini`, `~/.pi`) and `~/Library/Keychains`, where Claude
+Code keeps its OAuth login. `~/.ssh`, `~/.aws`, `~/.config/gh` and the rest of the home stay
+unreadable. A step can still query other keychain items. Their access lists normally refuse a
+process with no one at the screen, but the sandbox does not restrict which items it reads.
+See [`examples/runner.yaml`](../examples/runner.yaml).
+
 ### Which jobs a runner takes
 
 When a local runner starts, it looks for `agy`, `claude`, `codex` and `pi` on its `PATH`.

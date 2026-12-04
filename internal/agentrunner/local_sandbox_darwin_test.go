@@ -37,6 +37,13 @@ type sandboxedRunner struct {
 
 func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandboxedRunner {
 	t.Helper()
+	return newRunnerWithSecrets(t, config.Runner{Sandbox: extra}, home, map[string]string{".ssh/id_ed25519": "home secret"})
+}
+
+// newRunnerWithSecrets is newSandboxedRunner with the rest of runner.yaml and
+// the files to plant in the home, by path relative to it.
+func newRunnerWithSecrets(t *testing.T, runnerConfig config.Runner, home string, files map[string]string) sandboxedRunner {
+	t.Helper()
 	canonical := func(path string) string {
 		t.Helper()
 		resolved, err := filepath.EvalSymlinks(path)
@@ -53,11 +60,14 @@ func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandbox
 	state := filepath.Join(canonical(t.TempDir()), ".jidoka")
 	output := canonical(t.TempDir())
 	setup := sandboxedRunner{home: home, state: state, data: filepath.Join(state, "runner"), output: output}
-	for path, body := range map[string]string{
-		filepath.Join(home, ".ssh", "id_ed25519"):                        "home secret",
+	planted := map[string]string{
 		filepath.Join(state, "runner.token"):                             "runner secret",
 		filepath.Join(setup.data, "work", "run_other", "workspace", "f"): "other run secret",
-	} {
+	}
+	for path, body := range files {
+		planted[filepath.Join(home, filepath.FromSlash(path))] = body
+	}
+	for path, body := range planted {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -65,10 +75,11 @@ func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandbox
 			t.Fatal(err)
 		}
 	}
-	extra.Enabled = true
-	extra.Write = append(extra.Write, output)
+	runnerConfig.DataDirectory, runnerConfig.Slots = setup.data, 1
+	runnerConfig.Sandbox.Enabled = true
+	runnerConfig.Sandbox.Write = append(runnerConfig.Sandbox.Write, output)
 	t.Setenv("GH_TOKEN", "fixture-github")
-	local, err := NewLocal(config.Runner{DataDirectory: setup.data, Slots: 1, Sandbox: extra})
+	local, err := NewLocal(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,4 +336,66 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 	if syscall.Kill(pid, 0) != syscall.ESRCH {
 		t.Fatalf("detached child %d survived the cancel", pid)
 	}
+}
+
+func TestLoginSandboxOpensOnlyTheHarnessLogins(t *testing.T) {
+	s := newRunnerWithSecrets(t, config.Runner{Login: true}, "", map[string]string{
+		".claude/settings.json":               "claude settings",
+		".claude.json":                        "claude state",
+		".codex/auth.json":                    "codex login",
+		"Library/Keychains/login.keychain-db": "keychain",
+		"Library/Preferences/secret.plist":    "other preferences",
+		".ssh/id_ed25519":                     "home secret",
+		".pip/pip.conf":                       "package index secret",
+		".aws/credentials":                    "cloud secret",
+		".config/gh/hosts.yml":                "forge secret",
+		"src/other-repository/README":         "other repository",
+	})
+	output := s.mustSucceed(t, `set -e
+test "$HOME" = `+quote(s.home)+`
+cat "$HOME/.claude/settings.json" "$HOME/.codex/auth.json"
+echo refreshed > "$HOME/.claude.json.tmp.1" && mv "$HOME/.claude.json.tmp.1" "$HOME/.claude.json"
+echo session > "$HOME/.claude/session" && echo lock > "$HOME/.claude.lock"
+mkdir -p "$HOME/.pi/agent" "$HOME/.gemini"
+echo refreshed > "$HOME/Library/Keychains/login.keychain-db.sb-1" && mv "$HOME/Library/Keychains/login.keychain-db.sb-1" "$HOME/Library/Keychains/login.keychain-db"`)
+	if output != "claude settingscodex login" {
+		t.Fatalf("output = %q", output)
+	}
+	if body, err := os.ReadFile(filepath.Join(s.home, ".claude.json")); err != nil || string(body) != "refreshed\n" {
+		t.Fatalf("~/.claude.json = %q, %v", body, err)
+	}
+	for _, path := range []string{".ssh/id_ed25519", ".pip/pip.conf", ".aws/credentials", "Library/Preferences/secret.plist", ".config/gh/hosts.yml", "src/other-repository/README"} {
+		s.mustFail(t, "cat "+quote(filepath.Join(s.home, path)))
+	}
+	s.mustFail(t, "ls "+quote(s.home))
+	s.mustFail(t, "echo escaped > "+quote(filepath.Join(s.home, "escaped")))
+	s.mustFail(t, "cat "+filepath.Join(s.state, "runner.token"))
+}
+
+// claudeCredentials is the keychain item where Claude Code keeps its login.
+const claudeCredentials = "Claude Code-credentials"
+
+func TestLoginSandboxReachesTheClaudeCodeKeychainItem(t *testing.T) {
+	// Without the -w flag, security prints the item's attributes, never its secret.
+	if err := exec.Command("/usr/bin/security", "find-generic-password", "-s", claudeCredentials).Run(); err != nil {
+		t.Skipf("no %q item in this user's keychain: %v", claudeCredentials, err)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newRunnerWithSecrets(t, config.Runner{Login: true}, home, nil)
+	s.mustSucceed(t, "/usr/bin/security find-generic-password -s "+quote(claudeCredentials)+" > /dev/null")
+	// The rest of the real home stays shut.
+	s.mustFail(t, "ls "+quote(home))
+}
+
+func TestTokenSandboxKeepsTheHarnessLoginsOut(t *testing.T) {
+	// Without login, HOME is the run's own, and the real logins stay shut.
+	s := newRunnerWithSecrets(t, config.Runner{}, "", map[string]string{
+		".claude/settings.json":               "claude settings",
+		"Library/Keychains/login.keychain-db": "keychain",
+	})
+	s.mustFail(t, "cat "+quote(filepath.Join(s.home, ".claude", "settings.json")))
+	s.mustFail(t, "cat "+quote(filepath.Join(s.home, "Library", "Keychains", "login.keychain-db")))
 }

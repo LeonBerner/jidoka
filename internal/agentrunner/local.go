@@ -41,7 +41,7 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 		if err != nil {
 			return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
 		}
-		local.sandbox, err = sandbox.New(sandbox.Options{Read: runnerConfig.Sandbox.Read, Write: runnerConfig.Sandbox.Write, Home: home})
+		local.sandbox, err = sandbox.New(sandbox.Options{Read: runnerConfig.Sandbox.Read, Write: runnerConfig.Sandbox.Write, Home: home, Login: runnerConfig.Login})
 		if err != nil {
 			return nil, err
 		}

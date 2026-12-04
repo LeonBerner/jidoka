@@ -143,3 +143,60 @@ func canonical(t *testing.T, path string) string {
 	}
 	return resolved
 }
+
+func TestWrapGrantsWritePrefixesBeforeTheDenials(t *testing.T) {
+	policy := Policy{Write: []string{"/w0"}, WritePrefix: []string{"/home/.claude"}, Deny: []string{"/d0"}}
+	args := policy.Wrap([]string{"true"})
+	if want := []string{"-D", "WRITE_0=/w0", "-D", "WRITE_PREFIX_0=/home/.claude", "-D", "DENY_0=/d0", "--", "true"}; !slices.Equal(args[3:], want) {
+		t.Fatalf("args after the profile = %q, want %q", args[3:], want)
+	}
+	rule := "(allow file-read* file-write*\n  (prefix (param \"WRITE_PREFIX_0\")))"
+	profile := args[2]
+	if !strings.Contains(profile, rule) || strings.Index(profile, rule) > strings.Index(profile, "DENY_0") {
+		t.Fatalf("profile lacks %q before the denials:\n%s", rule, profile)
+	}
+}
+
+func TestLoginPathsCoverEachHarnessLoginAndTheKeychains(t *testing.T) {
+	base := canonical(t, t.TempDir())
+	home := filepath.Join(base, "home")
+	dotfiles := filepath.Join(base, "dotfiles", "codex")
+	for _, directory := range []string{home, dotfiles} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A login directory kept elsewhere is granted where it really is. One
+	// that leads to the home, or above it, opens nothing more.
+	if err := os.Symlink(dotfiles, filepath.Join(home, ".codex")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(base, filepath.Join(home, ".pi")); err != nil {
+		t.Fatal(err)
+	}
+	got := loginPaths(home, loginDirectories)
+	want := []string{
+		filepath.Join(home, ".codex"), dotfiles,
+		filepath.Join(home, ".gemini"),
+		filepath.Join(home, ".pi"),
+		filepath.Join(home, "Library", "Keychains"),
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("login directories = %q, want %q", got, want)
+	}
+	if got := loginPaths(home, loginPrefixes); !slices.Equal(got, []string{filepath.Join(home, ".claude")}) {
+		t.Fatalf("login prefixes = %q", got)
+	}
+}
+
+func TestPrepareGrantsTheWritePrefixes(t *testing.T) {
+	root := canonical(t, t.TempDir())
+	seatbelt := &Seatbelt{home: "/home", writePrefix: []string{"/home/.claude"}}
+	policy, _, err := seatbelt.Prepare(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(policy.WritePrefix, []string{"/home/.claude"}) {
+		t.Fatalf("write prefixes = %q", policy.WritePrefix)
+	}
+}

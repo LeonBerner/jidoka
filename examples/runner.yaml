@@ -20,7 +20,14 @@ env: [ANTHROPIC_API_KEY]
 # control directory, private home and TMPDIR), and use the network. Your home,
 # other runs, .jidoka/ and container engines stay out of reach. The runner
 # refuses to start if it cannot apply the sandbox, for example when it already
-# runs inside one. Not yet available with login: true, Docker or Kubernetes.
+# runs inside one. Not available with Docker or Kubernetes.
+#
+# With login: true, steps keep your real HOME, but can only read and write the
+# agent logins in it (~/.claude*, ~/.codex, ~/.gemini, ~/.pi) and your login
+# keychain, where Claude Code keeps its OAuth login. ~/.ssh, ~/.aws, other
+# repositories and the rest of your home stay out of reach. A step can still
+# ask the keychain for other items; their access lists normally refuse a
+# process with no one at the screen, but the sandbox does not.
 # sandbox:
 #   enabled: true
 #   read: []    # extra paths steps may read, such as ~/.cache/tool

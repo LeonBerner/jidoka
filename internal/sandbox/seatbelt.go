@@ -42,6 +42,18 @@ var containerEngines = []string{
 	"Library/Containers/com.docker.docker", "Library/Group Containers/group.com.docker",
 }
 
+// loginDirectories are where the harnesses keep their logins, relative to the
+// user's home: Codex's ~/.codex, Antigravity's ~/.gemini and Pi's ~/.pi. The
+// login keychain holds Claude Code's OAuth credentials, and the Security
+// framework reads and writes its file in the client process, so without it
+// Claude Code reports that it is not logged in.
+var loginDirectories = []string{".codex", ".gemini", ".pi", "Library/Keychains"}
+
+// loginPrefixes are logins matched as a prefix. Claude Code keeps ~/.claude,
+// ~/.claude.json and that file's lock, backups and temporary copies beside
+// each other in the home.
+var loginPrefixes = []string{".claude"}
+
 // hostContainerEngines are the container-engine sockets outside the home.
 var hostContainerEngines = []string{"/private/var/run/docker.sock", "/private/var/run/podman"}
 
@@ -52,6 +64,9 @@ type Policy struct {
 	Read []string
 	// Write lists paths that can be read and written.
 	Write []string
+	// WritePrefix lists path prefixes: every path that starts with one can be
+	// read and written.
+	WritePrefix []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
 }
@@ -72,16 +87,19 @@ func (p Policy) Wrap(command []string) []string {
 type pathList struct {
 	param string
 	rule  string
-	paths []string
+	// filter is the Seatbelt filter each path is matched with.
+	filter string
+	paths  []string
 }
 
 // lists are the profile's parameterised rules, in order. Seatbelt applies the
 // last rule that matches, so the denials come last and win.
 func (p Policy) lists() []pathList {
 	return []pathList{
-		{"READ", "allow file-read*", p.Read},
-		{"WRITE", "allow file-read* file-write*", p.Write},
-		{"DENY", "deny file-read* file-write* network-outbound", p.Deny},
+		{"READ", "allow file-read*", "subpath", p.Read},
+		{"WRITE", "allow file-read* file-write*", "subpath", p.Write},
+		{"WRITE_PREFIX", "allow file-read* file-write*", "prefix", p.WritePrefix},
+		{"DENY", "deny file-read* file-write* network-outbound", "subpath", p.Deny},
 	}
 }
 
@@ -97,7 +115,7 @@ func (p Policy) profile() string {
 		}
 		fmt.Fprintf(&profile, "\n(%s", list.rule)
 		for index := range list.paths {
-			fmt.Fprintf(&profile, "\n  (subpath (param \"%s_%d\"))", list.param, index)
+			fmt.Fprintf(&profile, "\n  (%s (param \"%s_%d\"))", list.filter, list.param, index)
 		}
 		profile.WriteString(")\n")
 	}
@@ -126,6 +144,9 @@ type Options struct {
 	// Home is the user's real home. Steps cannot read it, and its container
 	// engines are denied even when Read or Write would allow them.
 	Home string
+	// Login lets steps read and write the harness logins in Home and the
+	// login keychain, for a runner whose steps keep the real HOME.
+	Login bool
 }
 
 // Seatbelt runs a local runner's steps under macOS Seatbelt.
@@ -133,7 +154,9 @@ type Seatbelt struct {
 	home  string
 	read  []string
 	write []string
-	deny  []string
+	// writePrefix are the prefixes of the harness logins, in login mode.
+	writePrefix []string
+	deny        []string
 }
 
 // New checks that this process can sandbox its children and works out what
@@ -148,6 +171,10 @@ func New(options Options) (*Seatbelt, error) {
 	}
 	seatbelt := &Seatbelt{home: home, write: slices.Clone(options.Write)}
 	seatbelt.read = append(slices.Clone(systemPaths), options.Read...)
+	if options.Login {
+		seatbelt.write = append(seatbelt.write, loginPaths(home, loginDirectories)...)
+		seatbelt.writePrefix = loginPaths(home, loginPrefixes)
+	}
 	if developer := developerDirectory(); developer != "" {
 		seatbelt.read = append(seatbelt.read, developer)
 	}
@@ -160,6 +187,21 @@ func New(options Options) (*Seatbelt, error) {
 		seatbelt.deny = append(seatbelt.deny, filepath.Join(temporary, "podman"))
 	}
 	return seatbelt, nil
+}
+
+// loginPaths are the logins under home. A login kept elsewhere through a
+// symlink is granted where it really is too, unless that is the home or a
+// directory above it.
+func loginPaths(home string, logins []string) []string {
+	var paths []string
+	for _, login := range logins {
+		path := filepath.Join(home, filepath.FromSlash(login))
+		paths = append(paths, path)
+		if target, err := filepath.EvalSymlinks(path); err == nil && target != path && !within(home, target) {
+			paths = append(paths, target)
+		}
+	}
+	return paths
 }
 
 // developerDirectory is the active Xcode or Command Line Tools directory,
@@ -210,9 +252,10 @@ func (s *Seatbelt) Prepare(root string, environment []string) (Policy, []string,
 		"xcrun_db": filepath.Join(temporary, "xcrun_db"),
 	})
 	policy := Policy{
-		Read:  s.readable(root, filepath.SplitList(path)),
-		Write: append([]string{root}, s.write...),
-		Deny:  slices.Clone(s.deny),
+		Read:        s.readable(root, filepath.SplitList(path)),
+		Write:       append([]string{root}, s.write...),
+		WritePrefix: slices.Clone(s.writePrefix),
+		Deny:        slices.Clone(s.deny),
 	}
 	return policy, environment, nil
 }
