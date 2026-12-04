@@ -225,3 +225,28 @@ test("global n shortcut does nothing when signed out", { timeout: 30000 }, async
   });
   assert.equal(window.location.hash, "#/jobs", "signed-out user pressing n must not navigate to #/new");
 });
+
+test("⌘K or Ctrl+K opens the palette, even from a text field", async () => {
+  const { isPaletteShortcut } = await import("./shortcuts.js");
+  const key = (init) => ({ key: "k", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init });
+  assert.equal(isPaletteShortcut(key({ metaKey: true })), true);
+  assert.equal(isPaletteShortcut(key({ ctrlKey: true })), true);
+  assert.equal(isPaletteShortcut(key({ ctrlKey: true, key: "K" })), true, "with caps lock on");
+  assert.equal(isPaletteShortcut(key({})), false, "a bare k is typing");
+  assert.equal(isPaletteShortcut(key({ metaKey: true, ctrlKey: true })), false);
+  assert.equal(isPaletteShortcut(key({ metaKey: true, shiftKey: true })), false);
+  assert.equal(isPaletteShortcut(key({ metaKey: true, repeat: true })), false);
+  assert.equal(isPaletteShortcut(key({ metaKey: true, defaultPrevented: true })), false);
+  assert.equal(isPaletteShortcut(key({ metaKey: true, isComposing: true })), false);
+});
+
+test("the palette shows each shortcut in the platform's own keys", async () => {
+  const { isApplePlatform, shortcutKeys } = await import("./shortcuts.js");
+  assert.deepEqual(shortcutKeys("palette", true), ["⌘", "K"]);
+  assert.deepEqual(shortcutKeys("palette", false), ["Ctrl", "K"]);
+  assert.deepEqual(shortcutKeys("new-job", false), ["N"]);
+  assert.deepEqual(shortcutKeys("approve", false), []);
+  assert.equal(isApplePlatform({ platform: "MacIntel" }), true);
+  assert.equal(isApplePlatform({ userAgentData: { platform: "Windows" }, platform: "" }), false);
+  assert.equal(isApplePlatform(null), false);
+});

@@ -77,16 +77,15 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   await env.mountApp();
 
   // Before /api/v1/auth/status resolves, boot shell skeleton renders instead of null.
-  await eventually(() => assert.ok(document.querySelector(".app-shell .boot-skeleton")));
-  assert.ok(document.querySelector(".app-sidebar .brand"));
-  assert.equal(document.querySelector(".boot-skeleton").getAttribute("role"), "status");
-  assert.equal(document.querySelector(".boot-skeleton").getAttribute("aria-busy"), "true");
-  assert.ok(document.querySelectorAll(".boot-skeleton .skeleton").length > 5);
+  const booting = () => document.querySelector('[role="status"][aria-busy="true"]');
+  await eventually(() => assert.match(booting()?.textContent || "", /Loading Jidoka/));
+  assert.ok(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting");
+  assert.ok(document.querySelectorAll('[data-slot="skeleton"]').length > 5);
   assert.equal(document.querySelector("#token"), null);
 
   await act(async () => authDeferred.resolve(reply(200, { authenticated: true, methods: [], token_signin_enabled: true })));
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
-  assert.equal(document.querySelector(".boot-skeleton"), null);
+  assert.equal(booting(), null);
 });
 
 test("Dashboard renders skeletons + reserved header control on cold load, and preserves data with refreshing indicator on filter changes", { timeout: 30000 }, async context => {

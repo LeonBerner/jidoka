@@ -58,7 +58,7 @@ test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Ac
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
   assert.equal(fetchedSetup, false, "viewer must not call /api/v1/setup");
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job or Start one link");
-  assert.match(document.querySelector(".sidebar-user")?.textContent || "", /@obs/);
+  assert.match(document.querySelector("[data-sidebar-user]")?.textContent || "", /@obs/);
 
   // Viewer visiting #/runners sees no Remove button on offline runner.
   await act(async () => {

@@ -447,13 +447,17 @@ test("Sign Out button disables and shows spinner while signing out", { timeout: 
   });
 
   await env.mountApp();
-  await eventually(() => assert.ok(document.querySelector('button[aria-label="Sign out"]')));
+  const signOutButton = () => [...document.querySelectorAll("button")].find(button => /^Sign(ing)? out$/.test(button.textContent));
+  await eventually(() => assert.ok(signOutButton()));
 
-  const signOutBtn = document.querySelector('button[aria-label="Sign out"]');
+  const signOutBtn = signOutButton();
   await act(async () => { signOutBtn.click(); });
   assert.equal(signOutBtn.disabled, true, "Sign out button disabled while request is in flight");
+  assert.equal(signOutBtn.getAttribute("aria-busy"), "true");
   assert.match(signOutBtn.textContent, /Signing out/);
-  assert.ok(signOutBtn.querySelector(".state-working"), "expected spinner on Sign out button");
+  assert.ok(signOutBtn.querySelector(".animate-spin-running, [class*=animate-spin-running]"), "expected spinner on Sign out button");
+  const iconOnly = document.querySelector('button[aria-label="Signing out"]');
+  assert.equal(iconOnly?.disabled, true, "the phone's icon button says it is signing out too");
 
   await act(async () => signOutDeferred.resolve(reply(200, { ok: true })));
   await eventually(() => assert.ok(document.querySelector(".sign-in")));

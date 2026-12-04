@@ -14,7 +14,8 @@ test.describe("phone", () => {
   test("the navigation is a bar of the five pages along the bottom, clear of the page", async ({ page }) => {
     await open(page, "#/jobs");
     const nav = page.getByRole("navigation", { name: "Primary" });
-    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Jobs", "Automations", "Runners", "Settings"]);
+    await expect(nav.getByRole("link")).toHaveText([/^Inbox/, "Dashboard", "Jobs", "Automations", "Runners"]);
+    await expect(page.getByRole("banner").getByRole("link", { name: /^Settings/ }), "Settings moves to the top bar").toBeVisible();
     const [bar] = await box(nav);
     expect(bar.bottom).toBe(viewports.phone.height);
     const links = await box(nav.getByRole("link"));
