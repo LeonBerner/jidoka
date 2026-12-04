@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, GitBranch, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, Columns3, GitBranch, List, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
@@ -27,6 +27,7 @@ import { andonStates } from "@/components/ui/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
+import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AgentBadge } from "./agent-badge.jsx";
 import { HarnessBadge } from "./harness-mark.jsx";
@@ -212,6 +213,33 @@ function Overlays() {
   </Section>;
 }
 
+const quickFilters = [
+  { value: "", label: "All" },
+  { value: "running", label: "Running", count: 3 },
+  { value: "failed", label: "Failed", count: 2 },
+  { value: "needs_person", label: "Needs a person", count: 1 },
+];
+
+function Toolbars() {
+  const [view, setView] = useState("board");
+  const [quick, setQuick] = useState("");
+  return <Section title="Segmented control and toolbar">
+    <Row label="Segmented control">
+      <SegmentedControl label="Show jobs as" value={view} onChange={setView} options={[
+        { value: "board", label: "Board", icon: Columns3 },
+        { value: "list", label: "List", icon: List },
+      ]} />
+    </Row>
+    <Toolbar label="Filter jobs">
+      <SegmentedControl label="Show jobs that are" value={quick} onChange={next => setQuick(next === quick ? "" : next)} options={quickFilters} />
+      <Select className="sm:w-48" aria-label="Source" defaultValue="">
+        <option value="">All sources</option>
+        <option value="linear">Linear</option>
+      </Select>
+    </Toolbar>
+  </Section>;
+}
+
 function Navigation() {
   return <Section title="Tabs">
     <Tabs defaultValue="jobs">
@@ -320,6 +348,7 @@ export default function Gallery() {
       <Containers />
       <Overlays />
       <Navigation />
+      <Toolbars />
       <Figures />
       <States />
       <Drawings />

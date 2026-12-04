@@ -59,11 +59,11 @@ test("Jobs page shows only Board and List (Automations tab is removed)", { timeo
     throw new Error(`unexpected ${url}`);
   };
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   await act(async () => root.render(React.createElement(JobsPage, { runners: [], onSignedOut() {} })));
 
-  await eventually(() => assert.ok(document.querySelector(".range")));
-  assert.deepEqual([...document.querySelectorAll(".range button")].map(btn => btn.textContent), ["Board", "List"]);
+  await eventually(() => assert.ok(document.querySelector('[aria-label="Show jobs as"]')));
+  assert.deepEqual([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent), ["Board", "List"]);
   assert.equal(document.querySelector("table.automations"), null);
 });
 

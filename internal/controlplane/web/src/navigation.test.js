@@ -88,15 +88,15 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   await act(async () => document.querySelector("form button").click());
 
   // Jobs open as a board, and the List button shows the same jobs as rows.
-  await eventually(() => assert.ok(document.querySelector(".board-card")));
+  await eventually(() => assert.ok(document.querySelector("[data-job-card]")));
   assert.equal(document.querySelector("h1").textContent, "Jobs");
   assert.deepEqual([...document.querySelector('nav[aria-label="Primary"]').querySelectorAll("a")].map(link => link.textContent), ["Inbox", "Dashboard", "Jobs", "Automations", "Runners", "Settings"]);
-  assert.deepEqual([...document.querySelectorAll(".range button")].map(btn => btn.textContent), ["Board", "List"]);
-  assert.deepEqual([...document.querySelectorAll(".board-column-head")].map(head => head.textContent), ["Queued0", "Running0", "Review0", "Done2"]);
-  await act(async () => [...document.querySelectorAll(".range button")].find(button => button.textContent === "List").click());
-  await eventually(() => assert.ok(document.querySelector("table.jobs tbody tr")));
+  assert.deepEqual([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent), ["Board", "List"]);
+  assert.deepEqual([...document.querySelectorAll("[data-board-column] h2")].map(head => head.textContent), ["Queued0", "Running0", "Review0", "Done2"]);
+  await act(async () => [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(button => button.textContent === "List").click());
+  await eventually(() => assert.ok(document.querySelector("[data-job-row]")));
   assert.equal(localStorage.getItem("jidoka-jobs-view"), "list");
-  assert.deepEqual([...document.querySelectorAll(".job-title")].map(cell => cell.textContent), ["Center the toasts", "An older job"]);
+  assert.deepEqual([...document.querySelectorAll("[data-job-row] [data-job-title]")].map(cell => cell.textContent), ["Center the toasts", "An older job"]);
   assert.equal(document.querySelector('nav a[aria-current="page"]').textContent, "Jobs");
 
   await act(async () => document.querySelector('a[href="#/jobs/t_new"]').click());
@@ -141,7 +141,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   // Start a job from the form, and land on its page.
   await act(async () => { window.location.hash = "#/jobs"; });
   await eventually(() => assert.ok(document.querySelector('a[href="#/new"]')));
-  await act(async () => document.querySelector('.page-head a[href="#/new"]').click());
+  await act(async () => document.querySelector('[data-page="jobs"] header a[href="#/new"]').click());
   await eventually(() => assert.ok(document.querySelector("#new-job-pipeline")));
   assert.equal(document.querySelector("h1").textContent, "New job");
   assert.equal(document.querySelector('nav a[aria-current="page"]').textContent, "Jobs");
