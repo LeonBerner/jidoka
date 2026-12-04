@@ -5,7 +5,6 @@
   "39a src/styles.css disabled via opacity alone on .select-field select:disabled + .select-field-chevron": 1,
   "39a src/styles.css focus state via border on .field-control:focus": 1,
   "40 #/automations [#px] contrast #:# against the pixels behind < #:# on span.automation-source-tag \"File\"": 1,
-  "40 #/jobs/t_gate [#px] a field's edge is under #:# against what surrounds it: input.field-control #:#": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .modal-backdrop)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .pipeline)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (box-shadow on .modal)": 1,

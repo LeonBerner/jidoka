@@ -44,7 +44,7 @@ Solid is never under text, and text is never set in the solid colour.
 
 `queued` and `cancelled` are both grey on purpose: neither needs anyone. Their icon and word tell them apart.
 
-How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette:
+How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette (`job/states.js` holds the job and step rows as `jobAndon` and `stepAndon`):
 
 | UI value | Token | Label |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette:
 | `queued` | `queued` | Queued |
 | `done` | `done` | Done, or Merged with `git-merge` when the PR merged |
 | `cancelled` | `cancelled` | Cancelled |
-| Step `failed`, `timed_out`, `denied` | `stopped` | the step's word (`job-page.jsx` `stepStatusText`) |
+| Step `failed`, `timed_out`, `denied` | `stopped` | the step's word (`job/states.js` `stepStatusText`) |
 | Step `waiting`, `held` (at a gate) | `attention` | Waiting, Held |
 | Step `running` | `running` | the elapsed time |
 | Step `pending` | `queued` | Pending |
@@ -249,13 +249,19 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
-Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton, EmptyState,
-Figure, ErrorBanner, Notice, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink and Progress. TextLink is
-a link inside text: ink and underlined, never a hue, with the external icon and “(opens in a new tab)” for a screen
-reader when it leaves Jidoka. Progress is a few steps as segments, done ones in the `--status-done` solid; IconButton
-with an `href` is a link drawn the same. Notice is news that does not stop the page (“No runners are online”), in the tint and icon of the state
-it is about, read out politely; a failure is an ErrorBanner. Field adds its hint or error to the control’s own
-`aria-describedby`, so a select can also point at what it chooses. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
+Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton,
+EmptyState, Figure, ErrorBanner, Notice, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink,
+Progress and StatusIcon. TextLink is a link inside text: ink and underlined, never a hue, with the external icon and
+“(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a few steps as segments, done ones in the
+`--status-done` solid; IconButton with an `href` is a link drawn the same. StatusIcon is a state's icon alone in its
+solid, beside a word that says the state (a step row, a pipeline node). Notice is news that does not stop the page (“No
+runners are online”, a job no runner can take), in the tint and icon of the state it is about, read out politely; a
+load or an action that failed is an ErrorBanner. Disclosure is a summary that opens: with a `title` it is a section of
+the page, such as the Dashboard's detailed metrics; without one its summary is the whole line, such as a job's prompt.
+DescriptionList's `inline` layout sets each term over its value in a wrapping row: the facts under a job's title.
+CopyButton says "Copied" in a polite live region as well as its label. Field adds its hint or error to the control’s
+own `aria-describedby`, so a select can also point at what it chooses. Open `#/gallery` in the running app to see every
+one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
 `--size-tooltip`, `--size-prose` and `--size-form` (the column a form page sits in) for widths.

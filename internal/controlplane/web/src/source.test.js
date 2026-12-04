@@ -37,14 +37,14 @@ test("the jobs list shows each job's source and its pull request as a chip", { t
 });
 
 test("a job from Linear links to its issue, and one from curl links nowhere", { timeout: 30000 }, async context => {
-  const { JobView } = await load(context, "/src/job-page.jsx");
+  const { JobView } = await load(context, "/src/job/page.jsx");
   const page = ticket => renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [] } }));
 
   const linear = page(fromLinear);
-  assert.match(linear, /<dt>Source<\/dt><dd class="job-source"><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer">Open in Linear/);
+  assert.match(linear, /<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a data-slot="text-link" href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer"[^>]*>Open in Linear/);
 
   const curl = page(fromCurl);
-  assert.match(curl, /<dt>Source<\/dt><dd class="job-source"><span data-slot="badge" class="[^"]*\bsource" data-source="api">.*?API<\/span><\/span><\/dd>/);
+  assert.match(curl, /<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="api">.*?API<\/span><\/span><\/dd>/);
 
   const unsafe = page({ ...fromLinear, source_url: "javascript:alert(1)" });
   assert.doesNotMatch(unsafe, /javascript:/);

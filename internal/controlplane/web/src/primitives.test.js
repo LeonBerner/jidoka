@@ -59,8 +59,9 @@ test("every control a keyboard reaches shows the focus ring", async context => {
     "badge link": h(Badge, { href: "https://example.com" }, "main"),
     "status badge link": h(StatusBadge, { state: "done", href: "https://example.com" }),
     tab: h(Tabs, { defaultValue: "a" }, h(TabsList, null, h(TabsTrigger, { value: "a" }, "A")), h(TabsContent, { value: "a" }, "a")),
+    disclosure: h(Disclosure, { summary: "Prompt" }, "Fix it"),
     "segmented control": h(SegmentedControl, { label: "Time range", options: [{ value: 7, label: "7 days" }], value: 7, onChange() {} }),
-    disclosure: h(Disclosure, { title: "Detailed metrics" }, "more"),
+    "section disclosure": h(Disclosure, { title: "Detailed metrics" }, "more"),
   };
   const ring = focusRing.split(" ");
   for (const [name, element] of Object.entries(controls)) {
@@ -252,6 +253,70 @@ test("an empty state without a figure draws none", async context => {
   const html = renderToStaticMarkup(React.createElement(EmptyState, { title: "No jobs yet" }, "Start one."));
   assert.doesNotMatch(html, /data-slot="figure"/);
   assert.match(html, /No jobs yet/);
+});
+
+test("a status icon stands alone in its state's solid, and is named only when nothing beside it is", async context => {
+  const { StatusIcon } = await load(context, "/src/components/ui/status-icon.jsx");
+  const { andonStates } = await load(context, "/src/components/ui/status.js");
+  for (const state of andonStates) {
+    const html = renderToStaticMarkup(React.createElement(StatusIcon, { state }));
+    assert.match(html, new RegExp(`data-andon="${state}"`));
+    assert.match(html, new RegExp(`text-\\(--status-${state}\\)`), `${state} draws in its solid`);
+    assert.match(html, /aria-hidden="true"/);
+  }
+  assert.match(renderToStaticMarkup(React.createElement(StatusIcon, { state: "running" })), /motion-safe:animate-spin-running/, "only running turns");
+  const named = renderToStaticMarkup(React.createElement(StatusIcon, { state: "stopped", label: "Failed" }));
+  assert.match(named, /role="img" aria-label="Failed"/);
+  assert.doesNotMatch(named, /aria-hidden/);
+  assert.match(renderToStaticMarkup(React.createElement(StatusIcon, { state: "nonsense" })), /data-andon="queued"/);
+});
+
+test("an inline description list sets each term over its value", async context => {
+  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.jsx");
+  const h = React.createElement;
+  const inline = renderToStaticMarkup(h(DescriptionList, { label: "Job", layout: "inline" }, h(Description, { term: "Repository" }, "acme/api")));
+  assert.match(inline, /data-layout="inline"[^>]*class="[^"]*flex flex-wrap/);
+  assert.match(inline, /<div class="flex min-w-0 flex-col gap-1"><dt class="text-xs text-text-secondary">Repository<\/dt>/);
+  const columns = renderToStaticMarkup(h(DescriptionList, { label: "Runner" }, h(Description, { term: "Name" }, "mac-mini")));
+  assert.match(columns, /data-layout="columns"[^>]*class="[^"]*grid/);
+  assert.match(columns, /col-span-2 grid grid-cols-subgrid/);
+});
+
+test("a disclosure opens from its summary, holds its own state or the caller's, and renders its body only when open", async context => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const names = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
+  const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { Disclosure } = await load(context, "/src/components/ui/disclosure.jsx");
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(document.getElementById("root"));
+  context.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  const h = React.createElement;
+  const click = element => act(async () => element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true })));
+
+  await act(async () => root.render(h(Disclosure, { summary: "Prompt" }, h("p", { id: "body" }, "Fix it"))));
+  const details = () => document.querySelector("details[data-slot=disclosure]");
+  assert.equal(details().open, false);
+  assert.equal(document.getElementById("body"), null, "a closed disclosure renders no body");
+  await click(document.querySelector("summary"));
+  assert.equal(details().open, true);
+  assert.equal(document.getElementById("body").textContent, "Fix it");
+  await click(document.querySelector("summary"));
+  assert.equal(details().open, false);
+
+  const heard = [];
+  await act(async () => root.render(h(Disclosure, { summary: "Restore", open: true, onOpenChange: open => heard.push(open) }, h("p", { id: "body" }, "log"))));
+  await click(document.querySelector("summary"));
+  assert.deepEqual(heard, [false]);
+  assert.equal(details().open, true, "a held disclosure waits for its caller");
 });
 
 test("a segmented control is a named group of buttons, one pressed, whose labels never wrap", async context => {
