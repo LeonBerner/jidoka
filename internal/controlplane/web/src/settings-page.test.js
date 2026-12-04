@@ -666,7 +666,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     await act(async () => { for (const done of resolvers.splice(0)) done(); });
   }
   await go("#/settings/overview");
-  await eventually(() => assert.match(document.querySelector("[data-settings-sub]")?.textContent || "", /Jidoka is ready to take jobs\./));
+  await eventually(() => assert.match(document.querySelector("[data-settings-sub]")?.textContent || "", /^Jidoka is ready to take jobs$/));
   await go("#/settings/github");
   await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidoka-bot/));
   assert.match(document.querySelector(".settings-facts").textContent, /Auto-merge.*Observe mode/);

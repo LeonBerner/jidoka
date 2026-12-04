@@ -17,12 +17,12 @@ import { SettingsHead } from "./head.jsx";
 import { useSetup } from "./use-setup.js";
 
 const repoHint = "owner/name on GitHub, host/owner/name on a Forgejo, or a link to either";
-const badRepoHint = "Type it as owner/name on GitHub, such as octocat/hello-world, or host/owner/name on a Forgejo.";
+const badRepoHint = "Type it as owner/name on GitHub, such as octocat/hello-world, or host/owner/name on a Forgejo";
 
 // projectsLine says how many repositories are connected.
 export function projectsLine(count) {
-  if (!count) return "No repository is connected yet.";
-  return `${count} ${count === 1 ? "repository" : "repositories"} connected.`;
+  if (!count) return "No repository is connected yet";
+  return `${count} ${count === 1 ? "repository" : "repositories"} connected`;
 }
 
 function AddProject({ busy, adding, onAdd }) {
@@ -70,7 +70,7 @@ function RemoveProject({ repo, busy, removing, onRemove }) {
   return <span ref={group} onKeyDown={event => { if (event.key === "Escape" && !removing) cancel(); }}>
     <ConfirmInline
       label={`Remove ${repo}?`}
-      message="Jidoka stops working on it."
+      message="Jidoka stops working on it"
       confirmLabel="Remove repository"
       busyLabel="Removing"
       busy={removing}

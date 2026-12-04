@@ -17,8 +17,8 @@ async function loadSetupPage(context) {
 test("only required checks that fail are missing", () => {
   const setup = checks(["GitHub", true], ["Runner", false], ["Linear", false, false]);
   assert.deepEqual(missingSteps(setup).map(check => check.name), ["Runner"]);
-  assert.equal(setupLine(setup), "1 of 2 required steps are done.");
-  assert.equal(setupLine(checks(["GitHub", true], ["Linear", false, false])), "Jidoka is ready to take jobs.");
+  assert.equal(setupLine(setup), "1 of 2 required steps are done");
+  assert.equal(setupLine(checks(["GitHub", true], ["Linear", false, false])), "Jidoka is ready to take jobs");
 });
 
 test("a pasted link becomes owner/name on GitHub and host/owner/name elsewhere", () => {
@@ -74,7 +74,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
 
   // Warm loads with initial setup render checklist and projects immediately without skeletons.
   const warmOverview = renderToStaticMarkup(React.createElement(OverviewPage, { setup: initialSetup, onSignedOut: () => {} }));
-  assert.match(warmOverview, /Jidoka is ready to take jobs\./);
+  assert.match(warmOverview, /Jidoka is ready to take jobs</);
   assert.match(warmOverview, /Connected as jidoka-bot/);
   assert.match(warmOverview, /data-setup-ready/);
   assert.match(warmOverview, /role="progressbar" aria-label="Required setup steps" aria-valuemin="0" aria-valuemax="2" aria-valuenow="2"/);
@@ -91,7 +91,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
         { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot." },
         { name: "Linear", ok: false, required: false, detail: "Off. This is optional.", fix: "Set linear.teams." },
         { name: "Runner", ok: false, required: true, detail: "No runner has connected yet.", fix: "Start one with jidoka runner start." },
-        { name: "Projects", ok: false, required: true, detail: "No repository is connected yet." },
+        { name: "Projects", ok: false, required: true, detail: "No repository is connected yet" },
       ],
       projects: [],
     },
@@ -99,7 +99,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
   }));
   assert.doesNotMatch(unreadyOverview, /data-setup-ready/);
   assert.doesNotMatch(unreadyOverview, /Start your first job/);
-  assert.match(unreadyOverview, /aria-valuenow="1"[^>]*aria-valuetext="1 of 3 required steps are done\."/);
+  assert.match(unreadyOverview, /aria-valuenow="1"[^>]*aria-valuetext="1 of 3 required steps are done"/);
   assert.match(unreadyOverview, /data-setup-next[^>]*>.*Next step: Runner.*Start one with jidoka runner start\..*href="#\/runners"[^>]*>Open Runners/);
   assert.match(unreadyOverview, /data-setup-check="Runner" aria-current="step"/);
   assert.equal(unreadyOverview.match(/aria-current="step"/g).length, 1, "one step is next");
@@ -108,7 +108,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
   assert.match(unreadyOverview, /data-setup-check="Linear"[^>]*>.*?Not set up/);
 
   const warmProjects = renderToStaticMarkup(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {} }));
-  assert.match(warmProjects, /1 repository connected\./);
+  assert.match(warmProjects, /1 repository connected</);
   assert.match(warmProjects, /data-project="owner\/web"/);
   assert.match(warmProjects, /aria-label="Remove owner\/web"/);
   assert.match(warmProjects, /href="https:\/\/github.com\/apps\/jidokaagent\/installations\/new" target="_blank"/);
@@ -126,7 +126,7 @@ test("the next setup step is the first missing required check, then anything out
   assert.equal(nextStep([github, linear, factory]), factory);
   assert.equal(nextStep([github, linear]), null);
   assert.equal(nextStep(), null);
-  assert.equal(projectsLine(0), "No repository is connected yet.");
-  assert.equal(projectsLine(1), "1 repository connected.");
-  assert.equal(projectsLine(3), "3 repositories connected.");
+  assert.equal(projectsLine(0), "No repository is connected yet");
+  assert.equal(projectsLine(1), "1 repository connected");
+  assert.equal(projectsLine(3), "3 repositories connected");
 });

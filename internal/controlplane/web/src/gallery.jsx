@@ -226,8 +226,8 @@ function States() {
   return <Section title="Loading, empty and error">
     <Row label="Progress">
       <div className="flex w-full max-w-(--size-prose) flex-col gap-3">
-        <Progress value={1} max={3} label="Required setup steps" valueText="1 of 3 required steps are done." />
-        <Progress value={3} max={3} label="Required setup steps" valueText="Jidoka is ready to take jobs." />
+        <Progress value={1} max={3} label="Required setup steps" valueText="1 of 3 required steps are done" />
+        <Progress value={3} max={3} label="Required setup steps" valueText="Jidoka is ready to take jobs" />
       </div>
     </Row>
     <Row label="Skeleton">

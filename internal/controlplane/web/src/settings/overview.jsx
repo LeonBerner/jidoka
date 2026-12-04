@@ -81,7 +81,7 @@ function SetupProgress({ setup, next }) {
         ? <div data-setup-ready className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 id="setup-progress-title" className="text-md font-semibold text-balance">Every required step is done</h2>
-            <p className="text-sm text-pretty text-text-secondary">Everything is connected and ready for your first run.</p>
+            <p className="text-sm text-pretty text-text-secondary">Everything is connected and ready for your first run</p>
           </div>
           <Button asChild variant="primary">
             <a href="#/new"><Play aria-hidden="true" />Start your first job</a>
