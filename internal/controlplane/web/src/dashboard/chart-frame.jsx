@@ -19,9 +19,10 @@ export function ChartFrame({ id, title, actions, note, legend, days, repo, empty
       ? <p data-chart-empty className={cn("flex items-center justify-center px-4 text-center text-sm text-text-secondary", kind === "plot" ? plotHeight : "h-(--size-row-touch)")}>{emptyNote(empty, { days, repo })}</p>
       : children;
   return <Panel title={title} titleId={id} actions={actions} aria-busy={loading || undefined} data-chart={id} className={cn("flex flex-col", className)}>
-    {(note || legend) && !loading && !empty && <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-3">
-      {note && <p className="text-sm text-text-secondary">{note}</p>}
-      {legend}
+    {/* A plot always keeps its note row, so two plots side by side start level. */}
+    {(kind === "plot" || note || legend) && <div className="flex min-h-5 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-3">
+      {note && !loading && !empty && <p className="text-sm text-text-secondary">{note}</p>}
+      {legend && !loading && !empty && legend}
     </div>}
     <div className={cn("min-w-0", kind === "plot" && "px-4 pt-3 pb-4")}>{body}</div>
   </Panel>;

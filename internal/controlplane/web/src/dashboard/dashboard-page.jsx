@@ -95,13 +95,13 @@ export function DashboardPage({ role = "admin", onSignedOut }) {
         <h1 className="text-lg font-semibold text-balance">Dashboard</h1>
         {showRefreshing && <span role="status" aria-label="Refreshing Dashboard" data-refresh className="text-xs text-text-tertiary">Updating</span>}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
         {repos.length > 0
-          ? <Select className="w-52 max-sm:flex-1" value={repo} onChange={event => setRepo(event.target.value)} aria-label="Repository">
+          ? <Select className="w-52 max-sm:w-full" value={repo} onChange={event => setRepo(event.target.value)} aria-label="Repository">
             <option value="">All repositories</option>
             {repos.map(name => <option key={name} value={name}>{name}</option>)}
           </Select>
-          : loading && <Skeleton data-repo-skeleton shape="control" className="w-52 max-sm:flex-1" />}
+          : loading && <Skeleton data-repo-skeleton shape="control" className="w-52 max-sm:w-full" />}
         {!workspaceEmpty && <SegmentedControl label="Time range" options={rangeOptions} value={days} onChange={setDays} />}
       </div>
     </header>

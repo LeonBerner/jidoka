@@ -7,7 +7,7 @@ import { ColumnChart, LineChart, ReadingLine } from "./day-chart.jsx";
 // andon token only where the series is a state: a run that succeeded, failed
 // or was cancelled, a pull request that merged. Everything else is ink.
 
-const ink = "var(--color-text-secondary)";
+const ink = "var(--color-text-tertiary)";
 
 const runSeries = outcomes.map(([key, label]) => ({ key, label, color: { succeeded: "var(--status-done)", failed: "var(--status-stopped)", cancelled: "var(--status-cancelled)" }[key] }));
 

@@ -28,7 +28,7 @@ export function ModelName({ entry }) {
   return <span className="inline-flex min-w-0 items-center gap-2">
     <HarnessMark harness={entry.harness} className="size-(--size-icon-sm) shrink-0 text-text-primary" />
     <span className="flex min-w-0 flex-col">
-      <Code className="bg-transparent px-0 font-medium">{modelLabel(entry)}</Code>
+      <Code className="bg-transparent px-0 font-medium whitespace-nowrap">{modelLabel(entry)}</Code>
       <span className="text-xs font-normal text-text-tertiary">{harnessLabel(entry.harness)}</span>
     </span>
   </span>;

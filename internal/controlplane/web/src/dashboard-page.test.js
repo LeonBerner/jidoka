@@ -178,5 +178,5 @@ test("run outcomes and merged pull requests take andon colours; every other seri
   for (const [, color] of swatches("steps-chart")) assert.doesNotMatch(color, /--status-/);
   const jobBars = [...document.querySelectorAll('[data-chart="jobs-chart"] [data-day] span')];
   assert.ok(jobBars.length > 0);
-  for (const bar of jobBars) assert.equal(bar.style.background, "var(--color-text-secondary)");
+  for (const bar of jobBars) assert.equal(bar.style.background, "var(--color-text-tertiary)");
 });
