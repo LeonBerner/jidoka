@@ -2,6 +2,10 @@
  * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
  * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
  * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) */
+/* Hallmark · waive 39b · Job detail pipeline nodes stand 86px · a node is a step's tile (name, time, its agents), not a control bar; it is a button only so a step opens from the keyboard */
+/* Hallmark · waive 72 · Job detail step log "text crowds the edge" at a negative top · the log well scrolls to its last lines, so its first lines sit above the visible box on purpose */
+/* Hallmark · reworded Job detail's handlers and the pull request link · Cancel and Delete ask through ConfirmInline, Copy is CopyButton, the pull request is PRChip; every action and href is kept and tested in job-page.test.js */
+/* Hallmark · reworded ids job-chained, job-history, job-merge-gate, job-result · the panels name themselves with their Panel heading and carry data-chained, data-job-history, data-merge-gate, data-job-result */
 /* Hallmark · dropped "Back to Jobs" from New job's no-repositories empty state · the page head's Jobs link already goes there, and an empty state has one action */
 /* Hallmark · dropped the Automations button from the Jobs empty state · the voice allows one action per empty state; the link stays in its sentence */
 /* Hallmark · moved the Runners handlers into useRemoval, CopyButton and ConfirmInline · --kept reads their old inline source; Remove, Keep, Copy and the token link all still work (runners-screen.test.js, runners-page.test.js) */
@@ -295,167 +299,22 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .back-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 13px; transition: color .12s ease; }
 .back-link:hover { color: var(--foreground); }
 
-/* #24 Job detail. One job: its facts, then each attempt and the steps it ran. */
-/* A child job's pipeline, on its step. */
-.preset-badge { display: inline-flex; flex-shrink: 0; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); padding: 1px 7px; color: var(--muted-foreground); font-family: var(--legacy-mono); font-size: 11px; line-height: 17px; white-space: nowrap; }
-.job-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.job-head-title { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
-.job-head h1 { min-width: 0; font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -.022em; overflow-wrap: anywhere; }
-.job-head .pill { margin-top: 3px; }
-.job-id-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.job-id-value { border: 1px solid var(--border-subtle); border-radius: 5px; background: var(--surface); padding: 1px 6px; color: var(--muted-foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 18px; user-select: all; }
-.job-id-copy { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 2px 7px; color: var(--muted-foreground); font-size: 11.5px; line-height: 16px; font-weight: 500; transition: background-color .12s ease, border-color .12s ease, color .12s ease; }
-.job-id-copy:hover { background: var(--muted); color: var(--foreground); }
-.job-id-copy-copied { border-color: color-mix(in srgb, var(--success) 38%, var(--border)); background: var(--success-soft); color: var(--success); }
-.job-id-copy-copied:hover { background: var(--success-soft); color: var(--success); }
-.job-id-copy-error { color: var(--danger); font-size: 11.5px; line-height: 16px; }
-.job-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: -6px 0 0; }
-.job-facts > div { display: flex; flex-direction: column; gap: 2px; }
-.job-facts dt { color: var(--faint); font-size: 11.5px; line-height: 16px; }
-.job-facts dd { display: flex; min-height: 20px; align-items: center; margin: 0; font-size: 13px; line-height: 20px; }
-.job-facts a { color: var(--info); }
-.job-facts a:hover { text-decoration: underline; }
-.job-facts .job-source { display: inline-flex; align-items: center; gap: 8px; }
-.job-facts .job-source a { display: inline-flex; align-items: center; gap: 2px; }
-.job-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
-.job-input { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); font-size: 12px; line-height: 18px; }
-.job-input code { color: var(--muted-foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
-.job-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.job-actions .pill { margin-top: 0; }
-.job-failure { border-color: color-mix(in srgb, var(--danger) 38%, var(--border)); background: var(--danger-soft); }
-.job-failure .label { display: flex; align-items: center; gap: 6px; color: var(--danger); }
-.gate-panel { display: flex; flex-direction: column; gap: 12px; border-color: color-mix(in srgb, var(--warning) 44%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--warning) 7%, var(--surface)), var(--surface) 55%); }
-.gate-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.gate-panel-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.gate-panel .label { display: inline-flex; align-items: center; gap: 6px; color: var(--warning); }
-.gate-panel-step { border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--border)); border-radius: 6px; background: var(--warning-soft); padding: 1px 7px; color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 18px; }
-.gate-panel-timing { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
-.gate-panel-timeout { color: var(--warning); font-weight: 500; }
-.gate-panel-message { margin: 0; color: var(--foreground); font-weight: 500; }
-.gate-details { max-height: 360px; overflow: auto; margin: 0; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--background); padding: 12px 14px; color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.gate-panel-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.gate-reason-input { width: auto; flex: 1 1 240px; min-height: 30px; padding-block: 4px; font-size: 13px; }
-.gate-panel-buttons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.merge-gate { display: flex; flex-direction: column; gap: 8px; }
-.merge-gate[data-risk="low"] { border-color: color-mix(in srgb, var(--success) 26%, var(--border)); }
-.merge-gate[data-risk="medium"] { border-color: color-mix(in srgb, var(--warning) 30%, var(--border)); }
-.merge-gate[data-risk="high"] { border-color: color-mix(in srgb, var(--danger) 34%, var(--border)); }
-.merge-gate-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.merge-gate-head .label + * { margin-top: 0; }
-.merge-gate-verdict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.merge-gate-decision { display: inline-flex; align-items: center; gap: 5px; color: var(--foreground); font-size: 12.5px; line-height: 18px; font-weight: 500; }
-.merge-gate-decision-approved svg { color: var(--success); }
-.merge-gate-decision-review svg { color: var(--warning); }
-.merge-gate-reason { margin: 0; }
-.chained-pipelines { position: relative; display: flex; flex-direction: column; gap: 10px; margin-top: -8px; padding-left: 20px; }
-.chained-pipelines::before { position: absolute; top: 0; bottom: 18px; left: 8px; width: 1.5px; background: linear-gradient(180deg, var(--border), color-mix(in srgb, var(--info) 40%, var(--border))); content: ""; }
-.chained-connector { position: absolute; top: -12px; left: 8px; width: 1.5px; height: 14px; background: var(--border); }
-.chained-heading { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; }
-.chained-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.chained-card { position: relative; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--specular); padding: 12px 14px; }
-.chained-card::before { position: absolute; top: 20px; left: -12px; width: 12px; height: 1.5px; background: var(--border); content: ""; }
-.chained-card[data-state="waiting"] { border-color: color-mix(in srgb, var(--warning) 42%, var(--border)); }
-.chained-card[data-state="failed"] { border-color: color-mix(in srgb, var(--danger) 42%, var(--border)); }
-.chained-card[data-state="running"] { border-color: color-mix(in srgb, var(--info) 42%, var(--border)); }
-.chained-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-.chained-card-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-.chained-origin, .chained-runner { color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
-.chained-origin code { border: 1px solid var(--border-subtle); border-radius: 5px; background: var(--background); padding: 0 5px; color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
-.chained-job-link { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--info); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
-.chained-job-link:hover { text-decoration: underline; }
-.chained-title { margin: 0; color: var(--foreground); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
-.chained-gate { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border)); border-radius: 8px; background: var(--warning-soft); padding: 7px 10px; font-size: 12.5px; line-height: 18px; }
-.chained-gate-text { min-width: 0; flex: 1 1 200px; color: var(--foreground); overflow-wrap: anywhere; }
-.chained-gate-text code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.chained-gate-link { flex: none; color: var(--warning); font-weight: 500; white-space: nowrap; }
-.chained-gate-link:hover { text-decoration: underline; }
-.chained-summary { margin: 0; color: var(--muted-foreground); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.chained-summary-failed { color: var(--danger); }
-.job-page .prose a { color: var(--info); overflow-wrap: anywhere; }
-.job-page .prose a:hover { text-decoration: underline; }
-.run-again, .cancel-job, .delete-job { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.run-again-buttons, .delete-job-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
-/* #24 Job detail and #31 Pipelines. The pipeline: one node per step, left to right, compact so 6-7 steps fit cleanly on desktop. */
-/* A job's and a pipeline's runs_on labels, left behind by #27 Runners. */
-.runner-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+/* #31 Pipelines. A preset's runs_on labels, left behind by #27 Runners. */
 .runner-label { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border)); border-radius: 999px; background: var(--info-soft); color: var(--foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
+/* #31 Pipelines. The preset pipeline in Settings: one node per step, left to right. Job detail (#24) draws its own on the tokens. */
 .pipeline { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .045) 1px, transparent 0) 0 0 / 16px 16px, var(--surface); box-shadow: var(--specular); padding: 8px; }
 /* The list's own padding keeps the running node's ring inside the scroll area, at both ends. */
 .pipeline ol { display: flex; width: max-content; min-width: 100%; align-items: stretch; margin: 0; padding: 4px; list-style: none; }
 .pipeline li { display: flex; flex: 1 0 auto; align-items: stretch; }
 .pipeline-edge { display: block; width: 8px; height: 1.5px; flex: none; align-self: center; background: var(--border); }
-.pipeline-compact { border-color: var(--border-subtle); background: var(--background); box-shadow: none; padding: 6px; }
-.pipeline-compact .pipeline-node { padding: 5px 8px; }
-.pipeline li[data-state="succeeded"] + li .pipeline-edge, .pipeline li[data-state="succeeded"] + li[data-state] .pipeline-edge, .pipeline li[data-state="approved"] + li .pipeline-edge, .pipeline li[data-state="approved"] + li[data-state] .pipeline-edge { background: color-mix(in srgb, var(--success) 50%, var(--border)); }
 .pipeline-node { position: relative; display: grid; overflow: hidden; width: 100%; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-content: start; row-gap: 2px; column-gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--background); padding: 7px 9px; text-align: left; transition: border-color .14s ease, background-color .14s ease; }
 .pipeline-node:not(:disabled):hover { border-color: color-mix(in srgb, var(--foreground) 22%, var(--border)); background: var(--surface-raised); }
 .pipeline-node:disabled { cursor: default; }
 .pipeline-node > svg { grid-row: 1; width: 14px; height: 14px; }
 .pipeline-name { grid-column: 2; grid-row: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
 .pipeline-meta { grid-column: 2; grid-row: 2; color: var(--faint); font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pipeline li[data-state="running"] .pipeline-node { border-color: var(--info); box-shadow: 0 0 0 3px var(--info-soft), 0 6px 20px color-mix(in srgb, var(--info) 16%, transparent); }
-.pipeline li[data-state="running"] .pipeline-node::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--info), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: run-sweep 1.6s ease-in-out infinite; content: ""; }
-.pipeline li[data-state="running"] .pipeline-edge { background: linear-gradient(90deg, color-mix(in srgb, var(--success) 50%, var(--border)), var(--info)); }
-.pipeline li[data-state="failed"] .pipeline-node, .pipeline li[data-state="timed_out"] .pipeline-node, .pipeline li[data-state="denied"] .pipeline-node { border-color: color-mix(in srgb, var(--danger) 60%, var(--border)); background: var(--danger-soft); }
-.pipeline li[data-state="held"] .pipeline-node, .pipeline li[data-state="waiting"] .pipeline-node { border-color: color-mix(in srgb, var(--warning) 48%, var(--border)); background: color-mix(in srgb, var(--warning-soft) 55%, var(--background)); }
-.pipeline li[data-state="succeeded"] + li[data-state="held"] .pipeline-edge, .pipeline li[data-state="succeeded"] + li[data-state="waiting"] .pipeline-edge, .pipeline li[data-state="approved"] + li[data-state="held"] .pipeline-edge, .pipeline li[data-state="approved"] + li[data-state="waiting"] .pipeline-edge { background: linear-gradient(90deg, color-mix(in srgb, var(--success) 50%, var(--border)), var(--warning)); }
-.pipeline li[data-state="held"] .pipeline-meta, .step[data-state="held"] .step-time, .pipeline li[data-state="waiting"] .pipeline-meta, .step[data-state="waiting"] .step-time { color: var(--warning); }
-.pipeline li[data-state="approved"] .pipeline-meta, .step[data-state="approved"] .step-time { color: var(--success); }
-.pipeline li[data-state="denied"] .pipeline-meta, .step[data-state="denied"] .step-time, .pipeline li[data-state="timed_out"] .pipeline-meta, .step[data-state="timed_out"] .step-time { color: var(--danger); }
-.pipeline li[data-state="succeeded"] .pipeline-node, .pipeline li[data-state="approved"] .pipeline-node { border-color: color-mix(in srgb, var(--success) 34%, var(--border)); }
-.pipeline li[data-state="skipped"] .pipeline-name, .pipeline li[data-state="pending"] .pipeline-name { color: var(--muted-foreground); font-weight: 400; }
-.pipeline li[data-state="pending"] .pipeline-node { border-style: dashed; }
-.prompt { padding: 10px 16px; }
-.prompt summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; }
-.prompt summary::-webkit-details-marker { display: none; }
-.prompt summary::before { display: inline-block; width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid var(--faint); transition: transform .15s ease; content: ""; }
-.prompt[open] summary::before { transform: rotate(90deg); }
-.prompt[open] summary { margin-bottom: 8px; }
-.run { display: flex; flex-direction: column; gap: 10px; }
-.run-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--muted-foreground); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.run-now { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; color: var(--muted-foreground); font-family: var(--legacy-mono); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run-now-step { flex: none; font-family: var(--legacy-sans); font-size: 12.5px; line-height: 18px; color: var(--info, var(--primary)); font-weight: 500; }
-.run-patch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted-foreground); font-size: 12.5px; }
-.run-patch a { display: inline-flex; align-items: center; gap: 6px; color: var(--foreground); font-weight: 500; }
-.run-patch a:hover { text-decoration: underline; }
-.run-patch code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.run-head h2 { color: var(--foreground); font-size: 14.5px; font-weight: 600; letter-spacing: -.015em; }
-.steps { overflow: hidden; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--specular); list-style: none; }
-.step + .step { border-top: 1px solid var(--border-subtle); }
-.step-row { display: grid; width: 100%; grid-template-columns: auto auto minmax(0, 1fr) auto minmax(58px, auto) auto; align-items: center; gap: 12px; padding: 10px 14px; font-size: 13px; text-align: left; transition: background-color .12s ease; }
-.step-row:not(:disabled):hover { background: var(--surface-raised); }
-.step-row:disabled { cursor: default; }
 .step-name { font-weight: 500; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.step[data-state="skipped"] .step-name, .step[data-state="pending"] .step-name { color: var(--faint); font-weight: 400; }
-.step-error { overflow: hidden; color: var(--danger); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.step-note { overflow: hidden; color: var(--muted-foreground); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.step[data-state="denied"] .step-note { color: var(--danger); }
-.step-time { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.step-spend { color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .step-chevron { color: var(--faint); transition: transform .15s ease; }
-.step-row[aria-expanded="true"] .step-chevron { transform: rotate(90deg); }
-.step-row:disabled .step-chevron { visibility: hidden; }
-.step-output { max-height: 420px; overflow: auto; margin: 0; border-top: 1px solid var(--border-subtle); background: var(--background); padding: 12px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.step-restore { border-top: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--background) 65%, var(--surface)); font-size: 12px; color: var(--muted-foreground); }
-.step-restore[data-state="failed"], .step-restore[data-state="timed_out"] { background: color-mix(in srgb, var(--danger-soft) 65%, var(--surface)); }
-.step-restore-note, .step-restore-summary { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 40px; }
-.step-restore-summary { cursor: pointer; list-style: none; user-select: none; }
-.step-restore-summary::-webkit-details-marker { display: none; }
-.step-restore-summary:hover { background: var(--surface-raised); }
-.step-restore-chevron { color: var(--faint); transition: transform .15s ease; }
-.step-restore[open] .step-restore-chevron { transform: rotate(90deg); }
-.step-restore-label { color: var(--muted-foreground); }
-.step-restore[data-state="failed"] .step-restore-label, .step-restore[data-state="timed_out"] .step-restore-label { color: var(--danger); font-weight: 500; }
-.step-restore-error { min-width: 0; flex: 1 1 auto; overflow: hidden; color: var(--danger); text-overflow: ellipsis; white-space: nowrap; }
-.step-restore-time { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.history ol { margin: 0; padding: 0; list-style: none; }
-.history li { padding-block: 10px; }
-.history li + li { border-top: 1px solid var(--border); }
-.history-meta { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
-.history-meta strong { font-weight: 500; }
-.history-meta time { color: var(--faint); }
-.history p { margin-top: 2px; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Shared (#26 to #32). Left behind by #25 New job for the forms still drawn on them: Automations' editor and
  * run dialog, Sign-in, Settings and Team. */
@@ -499,7 +358,7 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .sign-in-divider::before, .sign-in-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .sign-in-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; }
 
-/* Shared (#24 to #26). Motion and the narrow layouts of Job detail. */
+/* Shared. Motion. */
 @keyframes run-spin { to { transform: rotate(360deg); } }
 @keyframes run-sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
@@ -509,13 +368,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 
 @media (max-width: 767px) {
   .page { gap: 16px; padding: 20px 16px 48px; }
-  .job-head { flex-direction: column; gap: 8px; }
-  .job-actions { justify-content: flex-start; }
-  .run-again, .cancel-job, .delete-job { align-items: flex-start; }
-  .job-head h1 { font-size: 19px; }
-  .job-facts { gap: 8px 20px; }
-  .step-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  .step-error, .step-note, .step-spend { display: none; }
 }
 
 /* Shared (#29 to #32). The Settings pages not yet on the tokens sit in .settings-body, a region on the legacy
@@ -673,11 +525,10 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
   .agent-row-summary { grid-column: 1 / -1; justify-content: flex-start; padding-left: 26px; }
 }
 
-/* #24 and #31. Where agent badges sit: in pipeline nodes. */
+/* #25 and #31. Where agent badges sit: in preset pipeline nodes and on New job. */
 .agent-badges { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pipeline-agents { grid-column: 1 / -1; grid-row: 3; flex-direction: column; align-items: flex-start; align-self: end; margin-top: 6px; }
 .pipeline-agents .agent-badge-model { max-width: 132px; }
-.pipeline li[data-state="skipped"] .agent-badge, .pipeline li[data-state="pending"] .agent-badge { opacity: .7; }
 
 /* #26 Automations. The table, empty state, and run-prompt modal. */
 .link-button { color: var(--info); text-decoration: underline; }
@@ -794,10 +645,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .skeleton-table-head { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding: 10px 14px; }
 .skeleton-table-row { display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
 .skeleton-table-row + .skeleton-table-row { border-top: 1px solid var(--border-subtle); }
-.skeleton-step-row { display: grid; grid-template-columns: 16px minmax(0, 120px) minmax(0, 1fr) 56px 14px; align-items: center; gap: 12px; padding: 11px 14px; }
-.skeleton-step-row + .skeleton-step-row { border-top: 1px solid var(--border-subtle); }
-.step-output-skeleton { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border-subtle); background: var(--background); padding: 14px 16px; }
-.skeleton-code-line { height: 12px; border-radius: 4px; opacity: .75; }
 .skeleton-session-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 13px 16px; }
 .skeleton-team-list { display: flex; flex-direction: column; margin-top: 8px; }
 .skeleton-team-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 116px 84px 96px auto; align-items: center; gap: 12px; padding: 11px 0; }

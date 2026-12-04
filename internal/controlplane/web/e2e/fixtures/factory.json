@@ -6045,6 +6045,105 @@
         ]
       }
     },
+    "GET /api/v1/tickets/t_fresh": {
+      "body": {
+        "ticket": {
+          "id": "t_fresh",
+          "intake": "run",
+          "source": "web",
+          "repo": "acme/web",
+          "title": "Add a dark mode toggle to the account menu",
+          "state": "working",
+          "agent": "reviewed",
+          "created_by": "mlindqvist",
+          "created_at": "2026-06-01T11:59:30Z",
+          "updated_at": "2026-06-01T11:59:30Z"
+        },
+        "entries": [
+          {
+            "id": 140,
+            "ticket_id": "t_fresh",
+            "kind": "request",
+            "author": "mlindqvist",
+            "body": "Add a dark mode toggle to the account menu that follows the system until someone picks a theme.",
+            "created_at": "2026-06-01T11:59:30Z"
+          }
+        ],
+        "runs": [],
+        "figures": {
+          "ticket_id": "t_fresh",
+          "feedback_rounds": 0,
+          "tokens": 0,
+          "elapsed": 0,
+          "merged": false
+        },
+        "steps": [
+          {
+            "name": "checkout",
+            "agents": []
+          },
+          {
+            "name": "implement",
+            "agents": [
+              {
+                "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "review",
+            "agents": [
+              {
+                "name": "review",
+                "harness": "codex",
+                "model": "gpt-5-codex"
+              }
+            ]
+          },
+          {
+            "name": "revise",
+            "agents": [
+              {
+                "name": "revise",
+                "harness": "claude",
+                "model": "opus"
+              },
+              {
+                "name": "review",
+                "harness": "codex",
+                "model": "gpt-5-codex"
+              }
+            ]
+          },
+          {
+            "name": "publish",
+            "agents": [
+              {
+                "name": "publish",
+                "harness": "claude",
+                "model": "sonnet"
+              }
+            ]
+          },
+          {
+            "name": "merge-gate",
+            "agents": [
+              {
+                "name": "merge-gate",
+                "harness": "claude",
+                "model": "haiku"
+              }
+            ]
+          },
+          {
+            "name": "merge",
+            "agents": []
+          }
+        ]
+      }
+    },
     "GET /api/v1/tickets/t_gate": {
       "body": {
         "ticket": {

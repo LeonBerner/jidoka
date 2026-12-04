@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, Columns3, GitBranch, List, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { andonStates } from "@/components/ui/status";
+import { StatusIcon } from "@/components/ui/status-icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
@@ -128,6 +129,12 @@ function Badges() {
     <Row label="Status">
       {andonStates.map(state => <StatusBadge key={state} state={state} />)}
     </Row>
+    <Row label="Status icon, beside a word that says the state">
+      {andonStates.map(state => <span key={state} className="inline-flex items-center gap-2 text-sm"><StatusIcon state={state} /><Code>{state}</Code></span>)}
+      <span className="inline-flex items-center gap-2 text-sm"><StatusIcon state="queued" icon={CircleDashed} />Pending</span>
+      <span className="inline-flex items-center gap-2 text-sm"><StatusIcon state="cancelled" icon={Minus} />Skipped</span>
+      <StatusIcon state="stopped" label="Failed" />
+    </Row>
     <Row label="Neutral">
       <Badge>Admin</Badge>
       <Badge>Default</Badge>
@@ -165,6 +172,14 @@ function Containers() {
           <Description term="Last contact">
             <Tooltip content="3 December 2026, 23:38 UTC"><Badge tabIndex={0}><time dateTime="2026-12-03T23:38:00Z">4m ago</time></Badge></Tooltip>
           </Description>
+        </DescriptionList>
+      </PanelSection>
+      <PanelSection>
+        <DescriptionList label="Job" layout="inline">
+          <Description term="Repository">acme/api</Description>
+          <Description term="Pipeline"><Code>ship</Code></Description>
+          <Description term="Run time">11m 56s</Description>
+          <Description term="Started by">deploy-bot</Description>
         </DescriptionList>
       </PanelSection>
       <PanelSection>
@@ -310,6 +325,7 @@ function States() {
       <p>Start one with <Code>jidoka runner start</Code>.</p>
     </Banner>
     <Banner title="1 run is waiting for a runner with Codex. No online runner has it." action={<Button size="sm">Open pipelines</Button>} />
+    <Notice state="attention">No online runner has Codex, which this job’s agents run, so it cannot start. Install it on a runner and restart the runner.</Notice>
     <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
     <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />
     <ErrorBanner message="This token can’t start jobs." />
@@ -332,12 +348,18 @@ function Drawings() {
 }
 
 function Mono() {
-  return <Section title="Code">
+  return <Section title="Code and disclosure">
     <p className="text-base">Job <Code>t_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
     <CodeBlock>{`$ go test ./internal/queue/...
 --- FAIL: TestRetryBackoff (0.42s)
     retry_test.go:88: attempt 3 started before its backoff ended
 FAIL	github.com/acme/api/internal/queue	1.204s`}</CodeBlock>
+    <Disclosure summary="Prompt" className="rounded-container border border-border-subtle bg-background-surface px-4 py-1">
+      <p className="pb-3 text-base text-pretty">Fix the flaky retry test in the queue worker.</p>
+    </Disclosure>
+    <Disclosure summary="Workspace restored on build-02" defaultOpen>
+      <CodeBlock>{`Switched to a new branch 'jidoka/t_8f2c41'`}</CodeBlock>
+    </Disclosure>
   </Section>;
 }
 
