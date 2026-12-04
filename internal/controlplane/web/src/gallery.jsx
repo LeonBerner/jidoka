@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
 import { Code, CodeBlock } from "@/components/ui/code";
@@ -299,7 +300,7 @@ function Figures() {
 }
 
 function States() {
-  return <Section title="Loading, empty and error">
+  return <Section title="Loading, empty, warning and error">
     <Row label="Progress">
       <div className="flex w-full max-w-(--size-prose) flex-col gap-3">
         <Progress value={1} max={3} label="Required setup steps" valueText="1 of 3 required steps are done" />
@@ -319,6 +320,11 @@ function States() {
     <EmptyState title="No jobs yet" figure="jobs" action={<Button variant="primary">Start job</Button>}>
       <p>Start one from an issue, or with New job.</p>
     </EmptyState>
+    <Banner title="No runner is online, so waiting runs cannot start">
+      <p>2 runs are waiting for a runner, the oldest for 5m 0s.</p>
+      <p>Start one with <Code>jidoka runner start</Code>.</p>
+    </Banner>
+    <Banner title="1 run is waiting for a runner with Codex. No online runner has it." action={<Button size="sm">Open pipelines</Button>} />
     <Notice state="attention">No online runner has Codex, which this job’s agents run, so it cannot start. Install it on a runner and restart the runner.</Notice>
     <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
     <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />

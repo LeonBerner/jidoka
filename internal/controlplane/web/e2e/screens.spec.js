@@ -38,7 +38,9 @@ export const screens = [
   { name: "new-job", hash: "#/new", themes },
   // Start job on an empty form: the error sits on the prompt, which has focus.
   { name: "new-job-invalid", hash: "#/new", click: "Start job", themes },
-  { name: "runners", hash: "#/runners" },
+  { name: "runners", hash: "#/runners", themes },
+  // Runs wait and no runner answers: the warning leads the screen.
+  { name: "stalled-runners", hash: "#/runners", scenario: "runners-stalled", themes },
   { name: "settings-overview", hash: "#/settings/overview", themes },
   { name: "settings-projects", hash: "#/settings/projects", themes },
   { name: "settings-github", hash: "#/settings/github" },
@@ -68,7 +70,7 @@ export const screens = [
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true, themes },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
-  { name: "error-runners", hash: "#/runners", scenario: "error" },
+  { name: "error-runners", hash: "#/runners", scenario: "error", themes },
   { name: "error-new-job", hash: "#/new", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },

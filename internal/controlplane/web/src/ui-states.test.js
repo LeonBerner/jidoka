@@ -206,7 +206,7 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
     },
   });
 
-  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners.jsx");
+  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.jsx");
   await env.render(React.createElement(RunnersPage, {
     runners: [{ name: "old-box", kind: "local", last_contact: "2026-01-01T00:00:00Z", jobs: [] }],
     queue: { waiting: 0 },
@@ -217,9 +217,9 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
     onSignedOut: () => {},
   }));
 
-  // Page error renders inside .page-error with Retry button.
-  const banner = document.querySelector('.page .page-error[role="alert"]');
-  assert.ok(banner, "expected .page-error banner on RunnersPage");
+  // Page error renders in the error banner with a Retry button.
+  const banner = document.querySelector('[data-page="runners"] [data-slot="error-banner"][role="alert"]');
+  assert.ok(banner, "expected an error banner on RunnersPage");
   assert.match(banner.textContent, /runner poll failed/);
   await act(async () => banner.querySelector("button").click());
   assert.equal(retried, 1);
@@ -234,13 +234,13 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
   assert.equal(keepBtn.disabled, true);
   assert.equal(removeBtn.disabled, true);
   assert.match(removeBtn.textContent, /Removing/);
-  assert.ok(removeBtn.querySelector(".state-working"), "expected spinner on Remove runner confirm button");
+  assert.ok(removeBtn.querySelector("svg[class*=animate-spin-running]"), "expected spinner on Remove runner confirm button");
 
   // On failure, confirmation state stays visible alongside the error.
   await act(async () => deleteDeferred.resolve(reply(409, { error: "runner has active lease" })));
   await eventually(() => assert.equal(removeBtn.disabled, false));
   assert.ok(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error");
-  assert.match(document.querySelector('.runner-actions [role="alert"]').textContent, /runner has active lease/);
+  assert.match(document.querySelector('[data-runner-actions] [role="alert"]').textContent, /runner has active lease/);
 });
 
 test("TokensPage disables sibling inputs and shows spinners during create, regenerate, and revoke", { timeout: 30000 }, async context => {

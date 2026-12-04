@@ -62,7 +62,7 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette (
 | Step `pending` | `queued` | Pending |
 | Step `succeeded`, `approved` | `done` | the duration, Approved |
 | Step `skipped`, `cancelled` | `cancelled` | Skipped, Resumed, Cancelled |
-| Runner online / not responding | `done` / `stopped` | Online / Not responding |
+| Runner busy / online / not responding | `running` / `done` / `stopped` | Busy (holds a job) / Online / Not responding |
 | PR open / merged / closed unmerged | neutral / `done` / `cancelled` | Open / Merged / Closed |
 | Merge-gate risk low, medium / high | neutral / `attention` | Low risk, Medium risk / High risk |
 
@@ -250,18 +250,20 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
 Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton,
-EmptyState, Figure, ErrorBanner, Notice, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink,
-Progress and StatusIcon. TextLink is a link inside text: ink and underlined, never a hue, with the external icon and
-“(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a few steps as segments, done ones in the
-`--status-done` solid; IconButton with an `href` is a link drawn the same. StatusIcon is a state's icon alone in its
-solid, beside a word that says the state (a step row, a pipeline node). Notice is news that does not stop the page (“No
-runners are online”, a job no runner can take), in the tint and icon of the state it is about, read out politely; a
-load or an action that failed is an ErrorBanner. Disclosure is a summary that opens: with a `title` it is a section of
-the page, such as the Dashboard's detailed metrics; without one its summary is the whole line, such as a job's prompt.
-DescriptionList's `inline` layout sets each term over its value in a wrapping row: the facts under a job's title.
-CopyButton says "Copied" in a polite live region as well as its label. Field adds its hint or error to the control’s
-own `aria-describedby`, so a select can also point at what it chooses. Open `#/gallery` in the running app to see every
-one in every variant; nothing links there.
+EmptyState, Figure, ErrorBanner, Notice, Banner, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton,
+TextLink, Progress and StatusIcon. Banner is a notice about the whole screen on the tint of a state, a title then what
+to do: the line has stopped and a person must act, as when runs are queued and no runner is online. ConfirmInline takes
+the focus to its way back when it opens, and Escape cancels it. TextLink is a link inside text: ink and underlined,
+never a hue, with the external icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a
+few steps as segments, done ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same.
+StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a pipeline node).
+Notice is news that does not stop the page (“No runners are online”, a job no runner can take), in the tint and icon of
+the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
+that opens: with a `title` it is a section of the page, such as the Dashboard's detailed metrics; without one its
+summary is the whole line, such as a job's prompt. DescriptionList's `inline` layout sets each term over its value in a
+wrapping row: the facts under a job's title. CopyButton says "Copied" in a polite live region as well as its label.
+Field adds its hint or error to the control’s own `aria-describedby`, so a select can also point at what it chooses.
+Open `#/gallery` in the running app to see every one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
 `--size-tooltip`, `--size-prose` and `--size-form` (the column a form page sits in) for widths.

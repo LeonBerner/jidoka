@@ -8,6 +8,7 @@
 /* Hallmark · reworded ids job-chained, job-history, job-merge-gate, job-result · the panels name themselves with their Panel heading and carry data-chained, data-job-history, data-merge-gate, data-job-result */
 /* Hallmark · dropped "Back to Jobs" from New job's no-repositories empty state · the page head's Jobs link already goes there, and an empty state has one action */
 /* Hallmark · dropped the Automations button from the Jobs empty state · the voice allows one action per empty state; the link stays in its sentence */
+/* Hallmark · moved the Runners handlers into useRemoval, CopyButton and ConfirmInline · --kept reads their old inline source; Remove, Keep, Copy and the token link all still work (runners-screen.test.js, runners-page.test.js) */
 @import "tailwindcss" source("./");
 
 /* ── Tokens ──────────────────────────────────────────────────────────────────
@@ -298,6 +299,8 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .back-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 13px; transition: color .12s ease; }
 .back-link:hover { color: var(--foreground); }
 
+/* #31 Pipelines. A preset's runs_on labels, left behind by #27 Runners. */
+.runner-label { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border)); border-radius: 999px; background: var(--info-soft); color: var(--foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
 /* #31 Pipelines. The preset pipeline in Settings: one node per step, left to right. Job detail (#24) draws its own on the tokens. */
 .pipeline { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .045) 1px, transparent 0) 0 0 / 16px 16px, var(--surface); box-shadow: var(--specular); padding: 8px; }
 /* The list's own padding keeps the running node's ring inside the scroll area, at both ends. */
@@ -333,29 +336,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
   .preset-inputs-grid { grid-template-columns: 1fr; }
 }
 
-/* #27 Runners. */
-.runner-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 170px 128px; align-items: center; gap: 16px; padding: 14px 16px; }
-.runner-row > :last-child { justify-self: end; }
-.runner-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: -8px; padding: 0 16px 10px; }
-.runner-slots { display: inline-flex; align-items: center; gap: 10px; }
-.slot-meter { display: inline-flex; flex: none; gap: 3px; }
-.slot-meter > span { width: 6px; height: 14px; border-radius: 2px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
-.slot-meter > span[data-busy] { background: var(--info); box-shadow: 0 0 6px color-mix(in srgb, var(--info) 45%, transparent); }
-.slot-meter-bar { width: 60px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--muted); }
-.slot-meter-bar > span { display: block; width: auto; height: 100%; border-radius: 3px; background: var(--info); box-shadow: none; }
-.live-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
-.live-dot[data-live] { animation: live-pulse 2s ease-in-out infinite; }
-.runner-name { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.runner-harnesses { display: flex; flex-wrap: wrap; gap: 6px; }
-.runner-labels { display: flex; flex-wrap: wrap; gap: 6px; }
-.runner-label { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border)); border-radius: 999px; background: var(--info-soft); color: var(--foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
-.runner-name strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.runner-jobs { margin: 0; padding: 0 16px 12px; list-style: none; }
-.runner-jobs li { display: flex; align-items: center; gap: 16px; border-left: 2px solid var(--border); padding: 4px 0 4px 14px; font-size: 14px; }
-.runner-jobs a { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.runner-jobs a:hover { text-decoration: underline; }
-.runner-jobs .ticket-meta { flex: none; }
-
 /* Shared (#21 to #32). Left behind by #22 Dashboard for the screens still drawn on them: the scrolling table frame
  * on Automations and Team, and the card titles on Settings. */
 .table-scroll { overflow-x: auto; }
@@ -378,22 +358,14 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .sign-in-divider::before, .sign-in-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .sign-in-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; }
 
-/* Shared (#25 to #27). Motion and the narrow layout of Runners. */
+/* Shared. Motion. */
 @keyframes run-spin { to { transform: rotate(360deg); } }
 @keyframes run-sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }
-@keyframes live-pulse { 50% { opacity: .45; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .live-dot { animation: none; }
+  .pipeline li[data-state="running"] .pipeline-node::after { animation: none; }
 }
 
-@media (max-width: 900px) {
-  .runner-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-  .runner-name { flex-basis: 100%; }
-  .runner-row > :last-child { margin-left: auto; }
-  .runner-jobs li { flex-wrap: wrap; gap: 4px 12px; }
-  .runner-jobs a { flex-basis: 100%; }
-}
 @media (max-width: 767px) {
   .page { gap: 16px; padding: 20px 16px 48px; }
 }
@@ -553,12 +525,10 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
   .agent-row-summary { grid-column: 1 / -1; justify-content: flex-start; padding-left: 26px; }
 }
 
-/* #25, #27 and #31. Where agent badges sit: in preset pipeline nodes, on New job and on runners. */
+/* #25 and #31. Where agent badges sit: in preset pipeline nodes and on New job. */
 .agent-badges { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pipeline-agents { grid-column: 1 / -1; grid-row: 3; flex-direction: column; align-items: flex-start; align-self: end; margin-top: 6px; }
 .pipeline-agents .agent-badge-model { max-width: 132px; }
-.runner-jobs .agent-badges { flex: none; }
-.runner-job-step { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* #26 Automations. The table, empty state, and run-prompt modal. */
 .link-button { color: var(--info); text-decoration: underline; }
@@ -667,7 +637,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .page-updating { transition: opacity .15s ease; }
 .page-updating[data-refreshing="true"] { opacity: .72; }
 .page-skeleton { display: flex; flex-direction: column; gap: 18px; }
-.runners-head { min-height: 52px; }
 .field-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted-foreground); font-size: 12.5px; }
 
 .skeleton-page-title { width: 132px; height: 24px; }
@@ -676,8 +645,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .skeleton-table-head { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding: 10px 14px; }
 .skeleton-table-row { display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
 .skeleton-table-row + .skeleton-table-row { border-top: 1px solid var(--border-subtle); }
-.skeleton-runner-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 170px 128px; align-items: center; gap: 16px; padding: 14px 16px; }
-.skeleton-runner-row > :last-child { justify-self: end; }
 .skeleton-session-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 13px 16px; }
 .skeleton-team-list { display: flex; flex-direction: column; margin-top: 8px; }
 .skeleton-team-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 116px 84px 96px auto; align-items: center; gap: 12px; padding: 11px 0; }
@@ -686,9 +653,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .skeleton-invite-row + .skeleton-invite-row { border-top: 1px solid var(--border-subtle); }
 
 @media (max-width: 900px) {
-  .skeleton-runner-row { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-  .skeleton-runner-row > :first-child { flex-basis: 100%; }
-  .skeleton-runner-row > :last-child { margin-left: auto; }
   .skeleton-table-head { display: none; }
   .skeleton-hide-narrow { display: none; }
 }

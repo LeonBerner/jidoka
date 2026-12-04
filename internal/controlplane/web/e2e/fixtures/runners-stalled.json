@@ -1,0 +1,15 @@
+{
+  "description": "The factory with every runner out of contact while runs wait: the line has stopped, and the Runners screen says so first.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/v1/runners": {
+      "body": {
+        "runners": [
+          { "name": "build-02", "kind": "docker (linux/amd64)", "harnesses": ["steps", "claude"], "labels": ["amd64", "linux"], "probed": true, "slots": 4, "last_contact": "2026-06-01T11:41:20Z", "jobs": [] },
+          { "name": "mac-studio", "kind": "local", "harnesses": ["steps", "claude"], "labels": ["arm64", "macos"], "probed": true, "slots": 2, "last_contact": "2026-06-01T11:37:02Z", "jobs": [] }
+        ],
+        "queue": { "waiting": 3, "oldest_queued_at": "2026-06-01T11:48:10Z" }
+      }
+    }
+  }
+}

@@ -49,13 +49,13 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
   root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  await eventually(() => assert.match(document.querySelector(".page-sub")?.textContent || "", /1 of 2 online/));
+  await eventually(() => assert.match(document.querySelector("[data-runners-sub]")?.textContent || "", /1 of 2 online/));
   assert.equal(document.querySelector('[aria-label="Remove laptop"]'), null, "an online runner cannot be removed");
   await act(async () => document.querySelector('[aria-label="Remove old-laptop"]').click());
   assert.deepEqual(removed, [], "removing asks first");
   assert.match(document.querySelector('[aria-label="Remove old-laptop?"]').textContent, /comes back if it asks for work again/);
   await act(async () => [...document.querySelectorAll('[aria-label="Remove old-laptop?"] button')].find(button => button.textContent === "Remove").click());
-  await eventually(() => assert.match(document.querySelector(".page-sub").textContent, /1 of 1 online/));
+  await eventually(() => assert.match(document.querySelector("[data-runners-sub]").textContent, /1 of 1 online/));
   assert.deepEqual(removed, ["old-laptop"]);
 });
 
@@ -86,7 +86,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
     }
   });
 
-  const { RunnersPage } = await server.ssrLoadModule("/src/runners.jsx");
+  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.jsx");
   await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role: "admin" })));
 
   const panel = document.querySelector('[data-slot="empty-state"]');
@@ -104,8 +104,8 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   assert.equal(copied.length, 2);
   assert.match(copied[0], /control_plane: https:\/\/jidoka\.example/);
   assert.equal(copied[1], "jidoka runner start");
-  assert.match(copyYamlBtn.textContent, /Copied/);
-  assert.match(copyStartBtn.textContent, /Copied/);
+  assert.equal(copyYamlBtn.getAttribute("aria-label"), "Copied");
+  assert.equal(copyStartBtn.getAttribute("aria-label"), "Copied");
 
   // Non-admin roles (member, viewer) must not see dead-end #/settings/tokens link.
   for (const role of ["member", "viewer"]) {
