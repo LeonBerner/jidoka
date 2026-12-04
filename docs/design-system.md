@@ -184,7 +184,7 @@ Motion shows a change of state and nothing else.
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
-Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, ErrorBanner, Code, CodeBlock
+Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, Figure, ErrorBanner, Code, CodeBlock
 and CopyButton. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
@@ -219,6 +219,26 @@ states** (a list with nothing in it yet) and **sign-in**. Never on a screen that
 screen, never as decoration in a panel. Use a figure from `@lucasmarkes/hairline` first; draw a new one with
 `/hairline-create` only when no library figure fits, and say why in the PR. The mock for this page has no figure,
 because none of what it shows is an empty state.
+
+| Moment | Figure | Why |
+| --- | --- | --- |
+| No jobs yet | Basket | An empty wire basket: the bin work arrives in, with nothing in it. |
+| No automations yet | Relay | A hub passing a signal down its branches, hop by hop: work that starts itself. |
+| No runners connected | Plug | A plug on the floor, short of its socket: nothing is connected. |
+| No repositories connected | Branches | A commit graph: the repository a job works on. |
+| No projects yet | Drawer | A filing cabinet whose drawer holds nothing yet. |
+| Sign-in | Padlock | The lock you open by signing in. |
+
+- A page never imports Hairline. It passes `figure="<moment>"` to `EmptyState`; sign-in renders `Figure` itself.
+  Both live in `components/ui/`, and `figure.jsx` holds the table above.
+- Every figure has a `label`, its accessible name, and an `intensity` of 0.2. None is given `play`, and none of the
+  six plays on its own, so a figure moves only under the pointer, and under `prefers-reduced-motion` not even then.
+- Hairline is one chunk, loaded the first time a figure shows. Until it arrives the figure holds its 5:4 box, and
+  if it fails the empty state keeps its words.
+- `styles.css` maps `--hairline-plate` to `--color-background-surface`, `--hairline-hi` to `--color-text-secondary`,
+  `--hairline-edge` to `--color-border-control`, `--hairline-mid` to `--color-border-strong` and `--hairline-lo` to
+  `--color-border-subtle`, so a figure follows dark and light. The plate must be the colour the figure sits on.
+  Sign-in still sits on the legacy dark palette, and so does its figure, until that screen moves to the tokens.
 
 ## Voice
 
