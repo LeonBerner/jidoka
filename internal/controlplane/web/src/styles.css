@@ -2,6 +2,7 @@
  * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
  * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
  * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) */
+/* Hallmark · dropped the Automations button from the Jobs empty state · the voice allows one action per empty state; the link stays in its sentence */
 @import "tailwindcss" source("./");
 
 /* ── Tokens ──────────────────────────────────────────────────────────────────

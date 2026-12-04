@@ -45,11 +45,9 @@ function NowDoing({ job, now }) {
 function JobCard({ ticket, state, progress, now }) {
   const attention = needsPerson(state);
   return <li data-job-card={ticket.id} data-state={state} className={cn(
-    "relative flex min-w-0 flex-col gap-2 rounded-container border p-3 shadow-(--shadow-low)",
-    "transition-colors duration-(--duration-fast) ease-standard",
-    attention
-      ? "border-(--status-attention) bg-(--status-attention-tint)"
-      : "border-border-subtle bg-background-surface hover:border-border-strong",
+    "relative flex min-w-0 flex-col gap-2 rounded-container border border-border-subtle p-3 shadow-(--shadow-low)",
+    "transition-colors duration-(--duration-fast) ease-standard hover:border-border-strong",
+    attention ? "bg-(--status-attention-tint)" : "bg-background-surface",
   )}>
     <div className={cn("flex min-w-0 items-center justify-between gap-3 text-xs text-text-secondary", aboveCover)}>
       <span className="flex min-w-0 items-center gap-2"><Source source={ticket.source} compact /><span className="truncate">{ticket.repo}</span></span>

@@ -15,8 +15,8 @@ import { JobStatus, needsPerson } from "./job-status.jsx";
 // The columns of the jobs table, and from which width each shows. The state
 // leads every row, so the column of badges is what the eye runs down.
 export const listColumns = [
-  { key: "status", label: "Status", className: "w-40" },
-  { key: "title", label: "Job" },
+  { key: "status", label: "Status" },
+  { key: "title", label: "Job", className: "w-full" },
   { key: "source", label: "Source", className: "max-lg:hidden" },
   { key: "repo", label: "Repository", className: "max-md:hidden" },
   { key: "pipeline", label: "Pipeline", className: "max-xl:hidden" },
@@ -34,7 +34,7 @@ function Updated({ ticket }) {
 function JobRow({ ticket, state }) {
   return <TableRow data-job-row={ticket.id} data-state={state} className={cn("relative", needsPerson(state) && "bg-(--status-attention-tint) [tbody_&]:hover:bg-(--status-attention-tint)")}>
     <TableCell data-column="status" className={column.status}><JobStatus state={state} ticket={ticket} /></TableCell>
-    <TableCell data-column="title" className="max-w-0 truncate"><a data-job-title className={coverLink} href={jobHref(ticket.id)} title={ticket.title || ticket.id}>{ticket.title || ticket.id}</a></TableCell>
+    <TableCell data-column="title" className={cn(column.title, "max-w-0 truncate")}><a data-job-title className={coverLink} href={jobHref(ticket.id)} title={ticket.title || ticket.id}>{ticket.title || ticket.id}</a></TableCell>
     <TableCell data-column="source" className={column.source}><Source source={ticket.source} /></TableCell>
     <TableCell data-column="repo" className={cn(column.repo, "whitespace-nowrap text-text-secondary")}>{ticket.repo}</TableCell>
     <TableCell data-column="pipeline" className={column.pipeline}><PipelineBadge ticket={ticket} /></TableCell>

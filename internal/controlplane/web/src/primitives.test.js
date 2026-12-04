@@ -44,6 +44,7 @@ test("every control a keyboard reaches shows the focus ring", async context => {
   const { Badge, StatusBadge } = await load(context, "/src/components/ui/badge.jsx");
   const { Tabs, TabsList, TabsTrigger, TabsContent } = await load(context, "/src/components/ui/tabs.jsx");
   const { CopyButton } = await load(context, "/src/components/ui/copy-button.jsx");
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
   const h = React.createElement;
   const controls = {
     button: h(Button, null, "Start job"),
@@ -56,6 +57,7 @@ test("every control a keyboard reaches shows the focus ring", async context => {
     switch: h(Switch),
     "badge link": h(Badge, { href: "https://example.com" }, "main"),
     "status badge link": h(StatusBadge, { state: "done", href: "https://example.com" }),
+    "segmented control": h(SegmentedControl, { label: "Show jobs as", value: "board", onChange() {}, options: [{ value: "board", label: "Board" }] }),
     tab: h(Tabs, { defaultValue: "a" }, h(TabsList, null, h(TabsTrigger, { value: "a" }, "A")), h(TabsContent, { value: "a" }, "a")),
   };
   const ring = focusRing.split(" ");
@@ -90,6 +92,37 @@ test("a status badge is an icon and a word for each andon state, never colour al
   assert.ok(merged.querySelector("[data-icon=merge]"), "an icon replaces the state's own");
   const unknown = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state: "exploded" }))).window.document;
   assert.equal(unknown.querySelector("[data-slot=status-badge]").dataset.andon, "queued", "an unknown state is shown as queued");
+});
+
+test("a segmented control presses one option, counts each, and hands back the one chosen", async context => {
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const { Toolbar } = await load(context, "/src/components/ui/toolbar.jsx");
+  const chosen = [];
+  const options = [{ value: "", label: "All" }, { value: "failed", label: "Failed", count: 2 }, { value: "running", label: "Running", count: 0 }];
+  const dom = new JSDOM('<div id="root"></div>');
+  const markup = renderToStaticMarkup(React.createElement(Toolbar, { label: "Filter jobs" }, React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "failed", onChange: value => chosen.push(value) })));
+  dom.window.document.getElementById("root").innerHTML = markup;
+  const document = dom.window.document;
+  assert.equal(document.querySelector('[data-slot="toolbar"]').getAttribute("role"), "group");
+  assert.equal(document.querySelector('[data-slot="toolbar"]').getAttribute("aria-label"), "Filter jobs");
+  const group = document.querySelector('[data-slot="segmented-control"]');
+  assert.equal(group.getAttribute("role"), "group");
+  assert.equal(group.getAttribute("aria-label"), "Show jobs that are");
+  const buttons = [...group.querySelectorAll("button")];
+  assert.deepEqual(buttons.map(button => [button.dataset.value, button.getAttribute("aria-pressed"), button.type]), [["", "false", "button"], ["failed", "true", "button"], ["running", "false", "button"]]);
+  assert.deepEqual(buttons.map(button => button.querySelector('[data-slot="segmented-count"]')?.textContent ?? null), [null, "2", "0"], "a count of 0 still shows");
+  assert.match(buttons[1].className, /aria-pressed:font-medium/, "the pressed option changes weight, not only colour");
+
+  const { createRoot } = await import("react-dom/client");
+  const live = new JSDOM('<div id="root"></div>');
+  const saved = ["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  Object.assign(globalThis, { window: live.window, document: live.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+  context.after(() => { for (const [name, descriptor] of saved) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
+  const root = createRoot(live.window.document.getElementById("root"));
+  await act(async () => root.render(React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "", onChange: value => chosen.push(value) })));
+  await act(async () => live.window.document.querySelector('[data-value="running"]').click());
+  assert.deepEqual(chosen, ["running"]);
+  await act(async () => root.unmount());
 });
 
 test("a field labels its control and announces its hint or error", async context => {

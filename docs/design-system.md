@@ -50,7 +50,7 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette:
 | --- | --- | --- |
 | `failed` | `stopped` | Failed |
 | `needs_you` | `attention` | Needs you |
-| `waiting` (approval gate) | `attention` | Needs approval (today: "Waiting") |
+| `waiting` (approval gate) | `attention` | Needs approval (Jobs; Job detail still says "Waiting") |
 | `running` | `running` | Running |
 | `waiting_for_ci` | `running` | Waiting for CI |
 | `queued` | `queued` | Queued |
@@ -249,8 +249,8 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
-Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, Figure, ErrorBanner, Code, CodeBlock
-and CopyButton. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
+Table, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton, EmptyState, Figure,
+ErrorBanner, Code, CodeBlock and CopyButton. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
 `--size-tooltip` and `--size-prose` for widths.
