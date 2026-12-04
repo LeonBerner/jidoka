@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
+import { Figure } from "@/components/ui/figure";
 import { Button } from "@/components/legacy/button";
 import { ErrorBanner } from "@/components/legacy/error-banner";
 import { api, SignedOutError } from "./api.js";
@@ -110,6 +111,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
   const startHref = buildOAuthStartURL(invite?.start_url, window.location.hash);
 
   return <main className="sign-in">
+    <Figure name="sign-in" className="sign-in-figure" />
     <div className="sign-in-card">
       <Brand />
       {preparingInvite && <p className="sign-in-invite">Checking invite link…</p>}

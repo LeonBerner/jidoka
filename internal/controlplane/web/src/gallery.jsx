@@ -11,6 +11,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
+import { Figure, figureNames } from "@/components/ui/figure";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Panel, PanelSection } from "@/components/ui/panel";
@@ -226,12 +227,25 @@ function States() {
         <Skeleton shape="block" />
       </div>
     </Row>
-    <EmptyState title="No jobs yet" action={<Button variant="primary">Start job</Button>}>
-      Start one from an issue, or with New job.
+    <EmptyState title="No jobs yet" figure="jobs" action={<Button variant="primary">Start job</Button>}>
+      <p>Start one from an issue, or with New job.</p>
     </EmptyState>
     <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
     <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />
     <ErrorBanner message="This token can’t start jobs." />
+  </Section>;
+}
+
+// Figures shows each Hairline figure once, named by the moment it belongs to.
+// A product screen shows one at most.
+function Figures() {
+  return <Section title="Figures">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {figureNames.map(name => <figure key={name} className="m-0 flex flex-col gap-2 rounded-container border border-border-subtle bg-background-surface p-3">
+        <Figure name={name} />
+        <figcaption className="text-xs text-text-secondary">{name}</figcaption>
+      </figure>)}
+    </div>
   </Section>;
 }
 
@@ -259,6 +273,7 @@ export default function Gallery() {
       <Overlays />
       <Navigation />
       <States />
+      <Figures />
       <Mono />
     </main>
   </div>;

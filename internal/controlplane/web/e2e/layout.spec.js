@@ -175,3 +175,34 @@ test.describe("loading", () => {
     });
   }
 });
+
+test.describe("figures", () => {
+  // drawing is the figure's SVG as it stands, after moving the pointer across
+  // it, so two readings differ only if the figure moved.
+  async function drawing(page, figure) {
+    const { x, y, width, height } = await figure.boundingBox();
+    for (const [fx, fy] of [[0.2, 0.8], [0.5, 0.5], [0.8, 0.2]]) await page.mouse.move(x + width * fx, y + height * fy, { steps: 4 });
+    await page.waitForTimeout(400);
+    return figure.locator("svg").innerHTML();
+  }
+
+  test("a figure holds still under reduced motion, and answers the pointer without it", async ({ page }) => {
+    await open(page, "#/runners", { scenario: "empty" });
+    const figure = page.locator("[data-hairline]");
+    await expect(figure.locator("svg")).toBeVisible();
+    const still = await figure.locator("svg").innerHTML();
+    expect(await drawing(page, figure), "reduced motion: the pointer moves nothing").toBe(still);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    expect(await drawing(page, figure), "full motion: the figure answers the pointer").not.toBe(still);
+  });
+
+  for (const [name, scenario, chunks] of [["a screen with data", "factory", 1], ["an empty state", "empty", 2]]) {
+    test(`${name} loads ${chunks === 1 ? "the main chunk alone" : "the figure's chunk too"}`, async ({ page }) => {
+      const loaded = [];
+      page.on("request", request => { if (/\/assets\/[^/]+\.js$/.test(request.url())) loaded.push(request.url()); });
+      await open(page, "#/jobs", { scenario });
+      expect(loaded).toHaveLength(chunks);
+    });
+  }
+});

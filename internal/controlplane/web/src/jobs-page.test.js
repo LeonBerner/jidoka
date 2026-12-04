@@ -453,7 +453,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
 
   for (const role of ["admin", "member"]) {
     await act(async () => root.render(React.createElement(JobsPage, { tickets: [], runners: [], loaded: true, role })));
-    const panel = document.querySelector("section.panel.jobs-empty");
+    const panel = document.querySelector('[data-slot="empty-state"]');
     assert.ok(panel, `${role} sees structured jobs-empty panel`);
     assert.match(panel.textContent, /No jobs yet/);
     assert.match(panel.textContent, /POST \/jidoka\/run/);
@@ -462,7 +462,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
   }
 
   await act(async () => root.render(React.createElement(JobsPage, { tickets: [], runners: [], loaded: true, role: "viewer" })));
-  const viewerPanel = document.querySelector("section.panel.jobs-empty");
+  const viewerPanel = document.querySelector('[data-slot="empty-state"]');
   assert.ok(viewerPanel, "viewer sees structured jobs-empty panel");
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");
   assert.ok(viewerPanel.querySelector('a[href="#/automations"]'), "viewer still sees Automations pointer");

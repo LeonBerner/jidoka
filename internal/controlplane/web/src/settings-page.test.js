@@ -258,7 +258,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.deepEqual(added, ["owner/missing", "owner/web"]);
   assert.equal(document.querySelector('[aria-label="Settings need attention"]'), null);
   await act(async () => document.querySelector('[aria-label="Remove owner/web"]').click());
-  await eventually(() => assert.match(document.querySelector(".empty").textContent, /No projects yet/));
+  await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /No projects yet/));
 
   // GitHub: the app, auto-merge and a warning for each unprotected branch.
   await go("#/settings/github");

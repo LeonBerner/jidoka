@@ -7,7 +7,9 @@ const listView = { "jidoka-jobs-view": "list" };
 
 // screens names every route and the fixture state it is shown in. The name is
 // the baseline's file name. themes lists the themes a screen is shot in, dark
-// alone unless given. A standalone screen has no app shell around it.
+// alone unless given. A standalone screen has no app shell around it. figure
+// marks the screens that show a Hairline figure: empty states and sign-in.
+// Every other screen has data, and must show none.
 export const screens = [
   { name: "dashboard", hash: "#/dashboard" },
   { name: "dashboard-models", hash: "#/dashboard", tab: "Models" },
@@ -40,19 +42,19 @@ export const screens = [
   { name: "viewer-job-gate", hash: "#/jobs/t_gate", scenario: "viewer" },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer" },
   { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty" },
-  { name: "empty-jobs", hash: "#/jobs", scenario: "empty" },
-  { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView },
-  { name: "empty-automations", hash: "#/automations", scenario: "empty" },
-  { name: "empty-runners", hash: "#/runners", scenario: "empty" },
-  { name: "empty-new-job", hash: "#/new", scenario: "empty" },
-  { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty" },
+  { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
+  { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true },
+  { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
+  { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
+  { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
+  { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error" },
   { name: "error-jobs", hash: "#/jobs", scenario: "error" },
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
   { name: "error-runners", hash: "#/runners", scenario: "error" },
-  { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true },
+  { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   // The primitives gallery, then its dialog open, then a control under
   // keyboard focus with its tooltip.
   { name: "gallery", hash: "#/gallery", standalone: true, themes },
@@ -77,6 +79,14 @@ for (const theme of themes) {
           }
           if (!screen.signedOut && !screen.failedJob && !screen.standalone) {
             await expect(page.locator(".app-main .page h1"), "one heading, in the page frame").toHaveCount(1);
+          }
+          if (!screen.standalone) {
+            const figures = page.locator("[data-hairline]");
+            await expect(figures, screen.figure ? "one figure" : "no figure on a screen with data").toHaveCount(screen.figure ? 1 : 0);
+            if (screen.figure) {
+              await expect(figures.locator("svg")).toBeVisible();
+              await expect(figures).toHaveAccessibleName(/\w/);
+            }
           }
           if (!(screen.overflowsOnPhone && viewport === "phone")) {
             expect(await horizontalOverflow(page), "nothing is wider than the screen").toEqual([]);

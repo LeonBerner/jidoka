@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, KeyRound, LoaderCircle, Server, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, LoaderCircle, Trash2 } from "lucide-react";
 import { api, SignedOutError } from "./api.js";
 import { AgentBadges } from "./agent-badge.jsx";
 import { harnessList, labelList } from "./agents.js";
@@ -8,6 +8,9 @@ import { relativeTime } from "./display.jsx";
 import { formatDuration } from "./jobs.js";
 import { jobHref } from "./routes.js";
 import { Button } from "@/components/legacy/button";
+import { Button as UIButton } from "@/components/ui/button";
+import { Code, CodeBlock } from "@/components/ui/code";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/legacy/error-banner";
 import { copyText } from "@/lib/clipboard";
 
@@ -224,44 +227,32 @@ function CopySnippet({ label, code, copyLabel }) {
     }
   }
 
-  return <div className="empty-panel-snippet">
-    <div className="empty-panel-snippet-head">
-      <span className="inspector-file-label">{label}</span>
-      <Button type="button" variant="outline" size="sm" onClick={handleCopy} aria-label={copied ? `${copyLabel} copied` : copyLabel}>
-        {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+  return <div className="flex flex-col gap-2">
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-sm font-medium">{label}</span>
+      <UIButton size="sm" onClick={handleCopy} aria-label={copied ? `${copyLabel} copied` : copyLabel}>
+        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {copied ? "Copied" : "Copy"}
-      </Button>
+      </UIButton>
     </div>
-    <pre className="inspector-code">{code}</pre>
-    {copyError && <p className="form-error" role="alert">{copyError}</p>}
+    <CodeBlock>{code}</CodeBlock>
+    {copyError && <p className="text-(--status-stopped-fg)" role="alert">{copyError}</p>}
   </div>;
 }
 
 function RunnersEmpty({ isAdmin }) {
   const origin = typeof window !== "undefined" ? window.location?.origin : "";
-  return <section className="panel empty-panel runners-empty" aria-labelledby="runners-empty-title">
-    <div className="empty-panel-head">
-      <Server className="size-5" aria-hidden="true" />
-      <h2 id="runners-empty-title" className="chart-title">No runners connected</h2>
-    </div>
-    <p className="page-note">
+  return <EmptyState title="No runners connected" figure="runners" action={isAdmin && <UIButton asChild variant="primary">
+    <a href="#/settings/tokens"><KeyRound aria-hidden="true" />Create runner token</a>
+  </UIButton>}>
+    <p>
       {isAdmin
-        ? <>Runners poll this control plane and execute job steps. Create a runner token on <a href="#/settings/tokens">Tokens</a> (or run <code>jidoka token create &lt;name&gt; --runner</code>), save it to <code>.jidoka/runner.token</code>, then start a runner.</>
+        ? <>Runners poll this control plane and execute job steps. Create a runner token on <a href="#/settings/tokens">Tokens</a> (or run <Code>jidoka token create &lt;name&gt; --runner</Code>), save it to <Code>.jidoka/runner.token</Code>, then start a runner.</>
         : <>Runners poll this control plane and execute job steps. Ask an admin to create a runner token and connect a runner before jobs can start.</>}
     </p>
-    {isAdmin && <div className="empty-panel-actions">
-      <Button asChild>
-        <a href="#/settings/tokens">
-          <KeyRound className="size-4" aria-hidden="true" />
-          Create runner token
-        </a>
-      </Button>
-    </div>}
-    <div className="empty-panel-snippets">
-      <CopySnippet label={<>Minimal <code>runner.yaml</code></>} code={runnerConfigSnippet(origin)} copyLabel="Copy runner.yaml" />
-      <CopySnippet label="Start the runner" code={runnerStartCommand} copyLabel="Copy start command" />
-    </div>
-  </section>;
+    <CopySnippet label={<>Minimal <Code>runner.yaml</Code></>} code={runnerConfigSnippet(origin)} copyLabel="Copy runner.yaml" />
+    <CopySnippet label="Start the runner" code={runnerStartCommand} copyLabel="Copy start command" />
+  </EmptyState>;
 }
 
 export function RunnersPage({ runners = [], queue, loaded, error, role = "admin", onChange, onSignedOut }) {

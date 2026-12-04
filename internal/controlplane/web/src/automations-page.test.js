@@ -301,8 +301,8 @@ test("Automations empty state offers New automation and documents factory/automa
   const { AutomationsPage } = await server.ssrLoadModule("/src/automations-view.jsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
 
-  await eventually(() => assert.ok(document.querySelector(".automations-empty")));
-  const text = document.querySelector(".automations-empty").textContent;
+  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
+  const text = document.querySelector('[data-slot="empty-state"]').textContent;
   assert.match(text, /No automations yet/);
   assert.match(text, /factory\/automations\//);
   assert.equal(document.querySelector("table.automations"), null);
@@ -358,7 +358,7 @@ test("Automations dialogs edit and override pipeline vars when the selected pipe
 
   const { AutomationsPage } = await server.ssrLoadModule("/src/automations-view.jsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
-  await eventually(() => assert.ok(document.querySelector(".automations-empty")));
+  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
 
   // Create automation with deploy pipeline -> vars inputs render and save in POST payload.
   const newBtn = [...document.querySelectorAll("header button")].find(btn => btn.textContent.includes("New automation"));

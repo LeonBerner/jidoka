@@ -148,17 +148,17 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
     window.location.hash = "#/runners";
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
-  await eventually(() => assert.ok(document.querySelector(".runners-empty")));
+  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
   assert.equal(document.querySelector('a[href="#/settings/tokens"]'), null, "member must not see admin-only Tokens link on Runners");
-  assert.match(document.querySelector(".runners-empty").textContent, /Ask an admin/);
+  assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /Ask an admin/);
 
   // New Job with 0 repos hides admin-only Projects link from member.
   await act(async () => {
     window.location.hash = "#/new";
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
-  await eventually(() => assert.ok(document.querySelector(".new-job-empty")));
+  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
   assert.equal(document.querySelector("form.new-job"), null);
   assert.equal(document.querySelector('a[href="#/settings/projects"]'), null, "member must not see admin-only Projects link on New Job");
-  assert.match(document.querySelector(".new-job-empty").textContent, /Ask an admin/);
+  assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /Ask an admin/);
 });
