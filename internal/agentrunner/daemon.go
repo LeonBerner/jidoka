@@ -167,6 +167,13 @@ func (d *Daemon) serveSlot(ctx context.Context) {
 			sleep(ctx, d.pollInterval)
 			continue
 		}
+		// The ID names this run's directories and its routes on the
+		// control plane, so a run without a valid one is never taken.
+		if !runner.ValidRunID(request.RunID) {
+			fmt.Fprintf(d.log, "jidoka: the control plane sent a run with an invalid ID %q; ignoring it\n", request.RunID)
+			sleep(ctx, d.pollInterval)
+			continue
+		}
 		d.handle(ctx, request)
 	}
 }

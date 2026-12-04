@@ -189,12 +189,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *pro
 func readCheckpointControlFiles(control string, extraFiles ...string) (map[string]string, error) {
 	files := map[string]string{}
 	for _, name := range protocol.CheckpointControlFiles {
-		path := filepath.Join(control, name)
-		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > maxControlFile {
-			continue
-		}
-		body, err := os.ReadFile(path)
+		body, err := readControlBytes(control, name, maxControlFile)
 		if err != nil || len(body) == 0 {
 			continue
 		}
@@ -210,24 +205,7 @@ func readCheckpointControlFiles(control string, extraFiles ...string) (map[strin
 		if _, exists := files[name]; exists {
 			continue
 		}
-		path := filepath.Join(control, name)
-		info, err := os.Lstat(path)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("stat %s: %w", name, err)
-		}
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s is not a regular file", name)
-		}
-		if info.Size() > maxControlFile {
-			return nil, fmt.Errorf("%s is larger than %d bytes", name, maxControlFile)
-		}
-		if info.Size() == 0 {
-			continue
-		}
-		body, err := os.ReadFile(path)
+		body, err := readControlBytes(control, name, maxControlFile)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
