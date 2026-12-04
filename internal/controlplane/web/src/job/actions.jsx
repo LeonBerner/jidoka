@@ -34,7 +34,8 @@ function ActionError({ message }) {
 }
 
 // Confirmable is a destructive action's button, which asks in place before it
-// acts. Escape, or Keep, puts the button back with focus on it.
+// acts. Escape, Keep, or the action finishing puts the button back with focus
+// on it, so the keyboard never drops to the page.
 function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyLabel, busy, onConfirm }) {
   const [confirming, setConfirming] = useState(false);
   const group = useRef(null);
@@ -52,6 +53,7 @@ function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyL
   async function confirm() {
     if (busy) return;
     await onConfirm();
+    backedOut.current = true;
     setConfirming(false);
   }
 

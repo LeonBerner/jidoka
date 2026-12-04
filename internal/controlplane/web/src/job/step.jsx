@@ -19,6 +19,21 @@ export function StepLog({ text, trimmed = false, label }) {
   useLayoutEffect(() => {
     if (pane.current && following.current) pane.current.scrollTop = pane.current.scrollHeight;
   }, [text]);
+  // Lines re-wrap when the width changes or the mono face arrives, which grows
+  // the log without new text; a log that follows stays at its end.
+  useEffect(() => {
+    const node = pane.current;
+    if (!node) return undefined;
+    const pin = () => { if (following.current) node.scrollTop = node.scrollHeight; };
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(pin) : null;
+    observer?.observe(node);
+    document.fonts?.ready.then(pin);
+    document.fonts?.addEventListener?.("loadingdone", pin);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener?.("loadingdone", pin);
+    };
+  }, []);
   const scrolled = () => {
     const node = pane.current;
     following.current = node.scrollHeight - node.scrollTop - node.clientHeight < followSlack;

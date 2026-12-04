@@ -264,6 +264,7 @@ test("Cancel job asks in place, Escape backs out, and confirming posts to cancel
   await click(button('[role="group"]', "Cancel job"));
   assert.match(document.querySelector('[data-job-actions] [role="alert"]').textContent, /ticket has already ended/);
   assert.equal(question(), null, "a failed cancel puts the button back");
+  assert.equal(document.activeElement, button("[data-job-actions]", "Cancel job"), "and focus with it");
 });
 
 test("JobPage stops polling on terminal jobs and restarts polling on Run again", { timeout: 30000 }, async context => {

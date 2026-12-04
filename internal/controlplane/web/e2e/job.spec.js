@@ -60,7 +60,9 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(failing.getByRole("button").first()).toHaveAttribute("aria-expanded", "true");
       const log = failing.locator("[data-log]");
       await expect(log).toBeVisible();
-      expect(await log.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight), "the log shows its last lines").toBeLessThan(2);
+      // The mono face can arrive after the first paint and re-wrap the lines;
+      // the log re-pins itself to its end when it does.
+      await expect.poll(() => log.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight), { message: "the log shows its last lines" }).toBeLessThan(2);
       expect(await log.evaluate(element => getComputedStyle(element).fontFamily)).toMatch(/IBM Plex Mono/);
     });
 
