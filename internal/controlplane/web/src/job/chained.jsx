@@ -48,7 +48,7 @@ function ChainedJob({ child, parentTitle }) {
 // state and runner, and its summary or the question its gate asks.
 export function ChainedPipelines({ children = [], parentTitle = "" }) {
   if (!children.length) return null;
-  return <Panel data-chained aria-label="Chained pipelines" title="Chained pipelines">
+  return <Panel data-chained title="Chained pipelines">
     {children.map(child => <ChainedJob key={child.id} child={child} parentTitle={parentTitle} />)}
   </Panel>;
 }

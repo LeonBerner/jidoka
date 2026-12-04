@@ -12,9 +12,9 @@ async function eventually(check, attempts = 60) {
 }
 
 async function mountApp(context, { url, fetchImpl }) {
-  const dom = new JSDOM('<div id="root"></div>', { url });
+  const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -140,8 +140,8 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
   });
 
   // Dashboard empty state lets member start a job.
-  await eventually(() => assert.ok(document.querySelector(".dashboard-empty")));
-  assert.ok(document.querySelector('.dashboard-empty a[href="#/new"]'), "member sees New job CTA on empty Dashboard");
+  await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
+  assert.ok(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), "member sees New job CTA on empty Dashboard");
 
   // Runners empty state hides admin-only Tokens link from member.
   await act(async () => {

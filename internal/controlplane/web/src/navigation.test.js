@@ -5,9 +5,9 @@ import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 
 test("sign in, find a job, then read what its steps printed", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -118,25 +118,25 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   await eventually(() => assert.equal(reruns, 1));
 
   await act(async () => { window.location.hash = "#/dashboard"; });
-  await eventually(() => assert.equal(document.querySelector(".stat-tile:nth-child(2) .stat-value")?.textContent, "2h 0m"));
+  await eventually(() => assert.equal(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent, "2h 0m"));
   assert.equal(document.querySelector("h1").textContent, "Dashboard");
-  assert.equal(document.querySelectorAll('[aria-labelledby="runs-chart"] .chart-column').length, 14);
-  assert.match(document.querySelector("#pipelines-table").parentElement.textContent, /coding.*50%.*1m 30s/);
+  assert.equal(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length, 14);
+  assert.match(document.querySelector('[aria-labelledby="pipelines-table"]').textContent, /coding.*50%.*1m 30s/);
   const merge = document.querySelector('[aria-labelledby="merge-heading"]');
-  assert.deepEqual([...merge.querySelectorAll(".stat-tile")].map(tile => tile.querySelector(".stat-value").textContent), ["30m 0s", "1h 0m", "None yet", "1.3"]);
+  assert.deepEqual([...merge.querySelectorAll("[data-slot=stat]")].map(tile => tile.querySelector("dd").textContent), ["30m 0s", "1h 0m", "None yet", "1.3"]);
   assert.match(merge.textContent, /2 of 3 merged PRs reviewed by a person/);
   assert.match(merge.textContent, /2 replies, 1 rerun, 1 review/);
   const exec = document.querySelector('[aria-labelledby="execution-heading"]');
   assert.match(exec.textContent, /Run success75%/);
   assert.match(document.querySelector('[aria-labelledby="prs-chart"]').textContent, /Merge rate 50% of 6 opened PRs/);
   assert.equal(document.querySelectorAll('[aria-labelledby="prs-chart"] polyline').length, 2);
-  assert.deepEqual([...document.querySelectorAll('[aria-labelledby="steps-chart"] .legend li')].map(item => item.textContent), ["Implement", "Review", "Lint"]);
-  await act(async () => document.querySelector('[aria-labelledby="steps-chart"] .chart-column').dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-  await eventually(() => assert.match(document.querySelector('[aria-labelledby="steps-chart"] .chart-tooltip')?.textContent || "", /Implement 2.*Review 1.*Lint 0/));
-  await act(async () => document.querySelector('.range button:nth-child(1)').click());
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-labelledby="runs-chart"] .chart-column').length, 7));
-  await act(async () => document.querySelector('[aria-labelledby="runs-chart"] .chart-column').dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-  await eventually(() => assert.match(document.querySelector('[aria-labelledby="runs-chart"] .chart-tooltip')?.textContent || "", /Nov 1.*Succeeded 0.*Failed 1/));
+  assert.deepEqual([...document.querySelectorAll('[aria-labelledby="steps-chart"] ul li')].map(item => item.textContent), ["Implement", "Review", "Lint"]);
+  await act(async () => document.querySelector('[aria-labelledby="steps-chart"] [data-day]').dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  await eventually(() => assert.match(document.querySelector('[aria-labelledby="steps-chart"] [data-chart-reading]')?.textContent || "", /Implement\s*2.*Review\s*1.*Lint\s*0/));
+  await act(async () => document.querySelector('[aria-label="Time range"] button:nth-child(1)').click());
+  await eventually(() => assert.equal(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length, 7));
+  await act(async () => document.querySelector('[aria-labelledby="runs-chart"] [data-day]').dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  await eventually(() => assert.match(document.querySelector('[aria-labelledby="runs-chart"] [data-chart-reading]')?.textContent || "", /Nov 1.*Succeeded\s*0.*Failed\s*1/));
 
   // Start a job from the form, and land on its page.
   await act(async () => { window.location.hash = "#/jobs"; });

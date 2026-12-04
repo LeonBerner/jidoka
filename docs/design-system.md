@@ -249,14 +249,17 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
-Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, Figure, ErrorBanner, Code, CodeBlock,
-CopyButton, TextLink, Progress, StatusIcon, Notice and Disclosure. TextLink is a link inside text: ink and underlined, never a hue, with the external
-icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a few steps as segments, done
-ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same. StatusIcon is a state's icon
-alone in its solid, beside a word that says the state (a step row, a pipeline node). Notice is a line of state on its
-tint, such as a job no runner can take; ErrorBanner stays for a load or an action that failed. Disclosure is a
-summary that opens, such as a job's prompt. DescriptionList's `inline` layout sets each term over its value in a
-wrapping row: the facts under a job's title. CopyButton says "Copied" in a polite live region as well as its label. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
+Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Tooltip, Skeleton, EmptyState,
+Figure, ErrorBanner, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink, Progress, StatusIcon and
+Notice. TextLink is a link inside text: ink and underlined, never a hue, with the external icon and “(opens in a new
+tab)” for a screen reader when it leaves Jidoka. Progress is a few steps as segments, done ones in the `--status-done`
+solid; IconButton with an `href` is a link drawn the same. StatusIcon is a state's icon alone in its solid, beside a word
+that says the state (a step row, a pipeline node). Notice is a line of state on its tint, such as a job no runner can
+take; ErrorBanner stays for a load or an action that failed. Disclosure is a summary that opens: with a `title` it is a
+section of the page, such as the Dashboard's detailed metrics; without one its summary is the whole line, such as a
+job's prompt. DescriptionList's `inline` layout sets each term over its value in a wrapping row: the facts under a
+job's title. CopyButton says "Copied" in a polite live region as well as its label. Open `#/gallery` in the running app
+to see every one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
 `--size-tooltip` and `--size-prose` for widths.
@@ -363,7 +366,7 @@ app uses, Tailwind's name wins.
 | `--color-background-*`, `--color-text-*`, `--color-border-control` | adopted | `body`, `surface`, `overlay`, plus `sunken` and `hover`; text `primary`, `secondary`, `tertiary` |
 | `--color-accent`, `--color-on-accent` | adopted | the accent is the ink, not a hue |
 | `--color-<status>`, `--color-<status>-muted`, `--color-text-<status>` (info, success, warning, error) | renamed to `--status-<state>`, `-tint`, `-fg` | six job states named by meaning, not four generic tones; one prefix so a state is one search |
-| named hues, syntax colours, data-viz ramps | skipped | no hue outside the andon; logs are plain mono; the dashboard chart uses `--status-*` solids and neutrals |
+| named hues, syntax colours, data-viz ramps | skipped | no hue outside the andon; logs are plain mono; a dashboard series takes a `--status-*` solid only when it is a state (a run's outcome, a merged pull request), and otherwise a neutral step of ink |
 | `--spacing-*` (4px base) | adopted | integer steps only, no `0-5` or `1-5` |
 | `--size-element-sm/md/lg` (28/32/36) | adopted | plus `--size-row-*` and `--size-hit-target`, which Astryx does not have |
 | `--radius-none/inner/element/container` | adopted, smaller | 0, 2, 4, 6px instead of 0, 8, 12, 16 |

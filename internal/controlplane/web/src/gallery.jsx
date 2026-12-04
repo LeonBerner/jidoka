@@ -7,8 +7,8 @@ import { Code, CodeBlock } from "@/components/ui/code";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Description, DescriptionList } from "@/components/ui/description-list";
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Disclosure } from "@/components/ui/disclosure";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
@@ -16,13 +16,16 @@ import { Figure, figureNames } from "@/components/ui/figure";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
+import { Meter } from "@/components/ui/meter";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Progress } from "@/components/ui/progress";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { andonStates } from "@/components/ui/status";
 import { StatusIcon } from "@/components/ui/status-icon";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -188,7 +191,7 @@ function Containers() {
       <TableBody>
         {jobs.map(job => <TableRow key={job.id}>
           <TableCell><StatusBadge state={job.state}>{job.label}</StatusBadge></TableCell>
-          <TableCell className="font-medium">{job.title}</TableCell>
+          <TableRowHead>{job.title}</TableRowHead>
           <TableCell><Code>{job.id}</Code></TableCell>
           <TableCell className="text-right text-text-tertiary">{job.updated}</TableCell>
         </TableRow>)}
@@ -239,6 +242,34 @@ function Navigation() {
   </Section>;
 }
 
+const ranges = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
+
+// Figures is how a screen shows numbers: a row of figures in one frame, a
+// share as a meter, a control that picks the range they cover, and detail
+// folded away.
+function Figures() {
+  const [days, setDays] = useState(14);
+  return <Section title="Figures">
+    <Row label="Segmented control">
+      <SegmentedControl label="Time range" options={ranges} value={days} onChange={setDays} />
+    </Row>
+    <StatGrid label="Overview">
+      <Stat label="PRs merged" value="55" detail="10 today, 27 in the last 7 days" />
+      <Stat label="Cycle time" value="41m 0s" detail="90% under 2h 12m" />
+      <Stat label="Hands-free merges" value="78%" detail="43 of 55 merged PRs" />
+      <Stat label="Jobs" value="78" detail="2 active, 1 waiting" />
+    </StatGrid>
+    <Row label="Meter">
+      <Meter value={0.84} label="84%" />
+      <Meter value={1} label="100%" />
+      <Meter value={0.06} label="6%" />
+    </Row>
+    <Disclosure title="Detailed metrics" summary="Time-to-merge stages and daily numbers">
+      <p className="text-sm text-text-secondary">What a person opens on purpose.</p>
+    </Disclosure>
+  </Section>;
+}
+
 function States() {
   return <Section title="Loading, empty and error">
     <Row label="Progress">
@@ -267,10 +298,10 @@ function States() {
   </Section>;
 }
 
-// Figures shows each Hairline figure once, named by the moment it belongs to.
+// Drawings shows each Hairline figure once, named by the moment it belongs to.
 // A product screen shows one at most.
-function Figures() {
-  return <Section title="Figures">
+function Drawings() {
+  return <Section title="Hairline figures">
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
       {figureNames.map(name => <figure key={name} className="m-0 flex flex-col gap-2 rounded-container border border-border-subtle bg-background-surface p-3">
         <Figure name={name} />
@@ -309,8 +340,9 @@ export default function Gallery() {
       <Containers />
       <Overlays />
       <Navigation />
-      <States />
       <Figures />
+      <States />
+      <Drawings />
       <Mono />
     </main>
   </div>;

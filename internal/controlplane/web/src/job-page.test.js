@@ -378,8 +378,8 @@ test("JobView shows the Merge gate panel for low, medium, and high verdicts and 
     merge_gate_risk: "low",
     merge_gate_reason: "Low-risk UI copy fix covered by unit tests.",
   });
-  assert.match(approvedLow, /<section data-slot="panel" class="[^"]*" data-merge-gate="true" data-decision="approve" data-risk="low">/);
-  assert.match(approvedLow, /<h2 class="[^"]*">Merge gate<\/h2>/);
+  assert.match(approvedLow, /<section data-slot="panel" aria-labelledby="[^"]+" class="[^"]*" data-merge-gate="true" data-decision="approve" data-risk="low">/);
+  assert.match(approvedLow, /<h2 id="[^"]+" class="[^"]*">Merge gate<\/h2>/);
   assert.match(approvedLow, /data-andon="done" data-merge-decision="true"><svg[^>]*lucide-shield-check[^>]*>.*?<\/svg>Approved<\/span>/);
   assert.match(approvedLow, /data-slot="badge" class="[^"]*\brisk-badge" data-risk="low"[^>]*>Low<\/span>/);
   assert.match(approvedLow, /Low-risk UI copy fix covered by unit tests\./);
@@ -868,7 +868,7 @@ test("JobView renders parent job link and inline chained pipeline cards below th
   const parentHTML = renderToStaticMarkup(React.createElement(JobView, { detail: parentDetail }));
   assert.match(parentHTML, /<dt[^>]*>Pipeline<\/dt><dd[^>]*><code[^>]*>feature<\/code><\/dd>/);
   assert.doesNotMatch(parentHTML, /Parent job/);
-  assert.match(parentHTML, /<section data-slot="panel" class="[^"]*" data-chained="true" aria-label="Chained pipelines">/);
+  assert.match(parentHTML, /<section data-slot="panel" aria-labelledby="[^"]+" class="[^"]*" data-chained="true">[\s\S]*?<h2 id="[^"]+"[^>]*>Chained pipelines<\/h2>/);
   assert.ok(parentHTML.indexOf("Attempt 1") < parentHTML.indexOf("data-chained="), "chained pipelines appear connected below the parent pipeline");
   assert.match(parentHTML, /href="#\/jobs\/t_child_1"/);
   assert.match(parentHTML, /data-chained-pipeline="true">gpu-tests<\/span>/);
