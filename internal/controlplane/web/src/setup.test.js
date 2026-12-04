@@ -10,7 +10,8 @@ const checks = (...states) => ({ checks: states.map(([name, ok, required = true]
 async function loadSetupPage(context) {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
   context.after(() => server.close());
-  return server.ssrLoadModule("/src/setup-page.jsx");
+  const [overview, projects] = await Promise.all([server.ssrLoadModule("/src/settings/overview.jsx"), server.ssrLoadModule("/src/settings/projects.jsx")]);
+  return { ...overview, ...projects };
 }
 
 test("only required checks that fail are missing", () => {
@@ -58,46 +59,74 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
     install_url: "https://github.com/apps/jidokaagent/installations/new",
   };
 
-  // Cold loads show skeletons with accessible status labels and preserved header subtitle geometry.
+  // Cold loads show skeletons in the page's shape, with a status for screen
+  // readers, and hold the line under the title.
   const coldOverview = renderToStaticMarkup(React.createElement(OverviewPage, { onSignedOut: () => {} }));
-  assert.match(coldOverview, /class="page-sub"[^>]*><span class="skeleton skeleton-sub"/);
-  assert.match(coldOverview, /class="settings-skeleton" role="status" aria-busy="true"/);
+  assert.match(coldOverview, /data-settings-sub="true" aria-hidden="true"[^>]*><span data-slot="skeleton"/);
+  assert.match(coldOverview, /data-settings-skeleton="true" role="status" aria-busy="true"/);
   assert.match(coldOverview, /<span class="sr-only">Checking setup<\/span>/);
-  assert.doesNotMatch(coldOverview, /<p class="page-note" role="status">/);
+  assert.equal(coldOverview.match(/data-skeleton-row/g).length, 4);
 
   const coldProjects = renderToStaticMarkup(React.createElement(ProjectsPage, { onSignedOut: () => {} }));
-  assert.match(coldProjects, /class="page-sub"[^>]*><span class="skeleton skeleton-sub"/);
-  assert.match(coldProjects, /class="settings-skeleton setup-projects" role="status" aria-busy="true"/);
+  assert.match(coldProjects, /data-settings-sub="true" aria-hidden="true"[^>]*><span data-slot="skeleton"/);
+  assert.match(coldProjects, /data-settings-skeleton="true" role="status" aria-busy="true"/);
   assert.match(coldProjects, /<span class="sr-only">Loading projects<\/span>/);
-  assert.doesNotMatch(coldProjects, /<p class="page-note" role="status">/);
 
   // Warm loads with initial setup render checklist and projects immediately without skeletons.
   const warmOverview = renderToStaticMarkup(React.createElement(OverviewPage, { setup: initialSetup, onSignedOut: () => {} }));
   assert.match(warmOverview, /Jidoka is ready to take jobs\./);
   assert.match(warmOverview, /Connected as jidoka-bot/);
-  assert.match(warmOverview, /class="panel setup-ready"/);
+  assert.match(warmOverview, /data-setup-ready/);
+  assert.match(warmOverview, /role="progressbar" aria-label="Required setup steps" aria-valuemin="0" aria-valuemax="2" aria-valuenow="2"/);
   assert.match(warmOverview, /href="#\/new"[^>]*>.*Start your first job/);
-  assert.doesNotMatch(warmOverview, /settings-skeleton/);
+  assert.doesNotMatch(warmOverview, /data-settings-skeleton/);
   assert.doesNotMatch(warmOverview, /Checking setup/);
+  assert.doesNotMatch(warmOverview, /aria-current="step"/, "nothing is next once setup is ready");
 
-  // Unready setup hides the Start your first job CTA.
+  // Unready setup hides the Start your first job CTA and leads with the next step.
   const unreadyOverview = renderToStaticMarkup(React.createElement(OverviewPage, {
     setup: {
       ready: false,
       checks: [
-        { name: "GitHub", ok: false, required: true, detail: "Neither a GitHub App nor GH_TOKEN is configured." },
-        { name: "Runner", ok: false, required: true, detail: "No runner has connected yet." },
+        { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot." },
+        { name: "Linear", ok: false, required: false, detail: "Off. This is optional.", fix: "Set linear.teams." },
+        { name: "Runner", ok: false, required: true, detail: "No runner has connected yet.", fix: "Start one with jidoka runner start." },
+        { name: "Projects", ok: false, required: true, detail: "No repository is connected yet." },
       ],
       projects: [],
     },
     onSignedOut: () => {},
   }));
-  assert.doesNotMatch(unreadyOverview, /setup-ready/);
+  assert.doesNotMatch(unreadyOverview, /data-setup-ready/);
   assert.doesNotMatch(unreadyOverview, /Start your first job/);
+  assert.match(unreadyOverview, /aria-valuenow="1"[^>]*aria-valuetext="1 of 3 required steps are done\."/);
+  assert.match(unreadyOverview, /data-setup-next[^>]*>.*Next step: Runner.*Start one with jidoka runner start\..*href="#\/runners"[^>]*>Open Runners/);
+  assert.match(unreadyOverview, /data-setup-check="Runner" aria-current="step"/);
+  assert.equal(unreadyOverview.match(/aria-current="step"/g).length, 1, "one step is next");
+  assert.match(unreadyOverview, /id="setup-required".*GitHub.*Runner.*Projects.*id="setup-optional".*Linear/, "required steps come first, optional after");
+  assert.match(unreadyOverview, /data-setup-check="Projects"[^>]*>.*?Needed/);
+  assert.match(unreadyOverview, /data-setup-check="Linear"[^>]*>.*?Not set up/);
 
   const warmProjects = renderToStaticMarkup(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {} }));
   assert.match(warmProjects, /1 repository connected\./);
-  assert.match(warmProjects, /owner\/web/);
-  assert.doesNotMatch(warmProjects, /settings-skeleton/);
+  assert.match(warmProjects, /data-project="owner\/web"/);
+  assert.match(warmProjects, /aria-label="Remove owner\/web"/);
+  assert.match(warmProjects, /href="https:\/\/github.com\/apps\/jidokaagent\/installations\/new" target="_blank"/);
+  assert.doesNotMatch(warmProjects, /data-settings-skeleton/);
   assert.doesNotMatch(warmProjects, /Loading projects/);
+});
+
+test("the next setup step is the first missing required check, then anything out of date, never an optional one", async context => {
+  const { nextStep, projectsLine } = await loadSetupPage(context);
+  const github = { name: "GitHub", ok: true, required: true };
+  const runner = { name: "Runner", ok: false, required: true };
+  const factory = { name: "Factory", ok: false, required: false, warning: true };
+  const linear = { name: "Linear", ok: false, required: false };
+  assert.equal(nextStep([github, factory, runner, linear]), runner);
+  assert.equal(nextStep([github, linear, factory]), factory);
+  assert.equal(nextStep([github, linear]), null);
+  assert.equal(nextStep(), null);
+  assert.equal(projectsLine(0), "No repository is connected yet.");
+  assert.equal(projectsLine(1), "1 repository connected.");
+  assert.equal(projectsLine(3), "3 repositories connected.");
 });

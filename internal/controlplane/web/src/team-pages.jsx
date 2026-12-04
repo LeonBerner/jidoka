@@ -7,8 +7,8 @@ import { copyText } from "@/lib/clipboard";
 import { api, SignedOutError } from "./api.js";
 import { relativeTime } from "./display.jsx";
 import { dayLabel } from "./settings.js";
-import { useResource } from "./settings-pages.jsx";
-import { SettingsHead } from "./setup-page.jsx";
+import { LegacySettingsHead as SettingsHead } from "./settings/legacy.jsx";
+import { useResource } from "./settings/use-resource.js";
 
 function roleBadgeClass(role) {
   if (role === "admin") return "pill pill-info";

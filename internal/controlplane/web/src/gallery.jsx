@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { GitBranch, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, GitBranch, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
@@ -15,11 +15,13 @@ import { Figure, figureNames } from "@/components/ui/figure";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Panel, PanelSection } from "@/components/ui/panel";
+import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { andonStates } from "@/components/ui/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TextLink } from "@/components/ui/text-link";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AgentBadge } from "./agent-badge.jsx";
 import { HarnessBadge } from "./harness-mark.jsx";
@@ -69,6 +71,11 @@ function Buttons() {
       <IconButton label="Pipeline settings"><Settings2 aria-hidden="true" /></IconButton>
       <IconButton label="Delete runner" disabled><Trash2 aria-hidden="true" /></IconButton>
       <CopyButton value="t_8f2c41" label="Copy job ID" />
+      <IconButton label="Open runners" href="#/gallery"><ChevronRight aria-hidden="true" /></IconButton>
+    </Row>
+    <Row label="Links">
+      <p className="text-base">Read the <TextLink href="#/gallery">runner guide</TextLink> first.</p>
+      <TextLink href="https://github.com/LeonBerner/jidoka" external>Read how</TextLink>
     </Row>
   </Section>;
 }
@@ -217,6 +224,12 @@ function Navigation() {
 
 function States() {
   return <Section title="Loading, empty and error">
+    <Row label="Progress">
+      <div className="flex w-full max-w-(--size-prose) flex-col gap-3">
+        <Progress value={1} max={3} label="Required setup steps" valueText="1 of 3 required steps are done." />
+        <Progress value={3} max={3} label="Required setup steps" valueText="Jidoka is ready to take jobs." />
+      </div>
+    </Row>
     <Row label="Skeleton">
       <div className="flex w-full max-w-(--size-prose) flex-col gap-2" aria-hidden="true">
         <Skeleton shape="title" />
