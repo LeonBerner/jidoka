@@ -156,6 +156,57 @@ func TestCheckpointRunsNoProgramTheWorkspaceConfigures(t *testing.T) {
 	}
 }
 
+// A submodule's own config is not the workspace's, so the overrides read from
+// the workspace never name its drivers. Capture must not look inside one.
+func TestCheckpointRunsNoProgramASubmoduleConfigures(t *testing.T) {
+	bare := initBareRemote(t)
+	source := t.TempDir()
+	runTestGit(t, source, "clone", "--quiet", bare, ".")
+	runTestGit(t, source, "switch", "-qc", "jidoka/t_1")
+	sub := t.TempDir()
+	runTestGit(t, sub, "init", "--quiet", "--initial-branch=main")
+	if err := os.WriteFile(filepath.Join(sub, "f.txt"), []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, ".gitattributes"), []byte("* filter=trap\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runTestGit(t, sub, "add", ".")
+	runTestGit(t, sub, "commit", "-qm", "files")
+	runTestGit(t, source, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub, "sub")
+	runTestGit(t, source, "commit", "-qm", "Add submodule")
+
+	marker := filepath.Join(t.TempDir(), "marker")
+	trap := filepath.Join(t.TempDir(), "trap.sh")
+	if err := os.WriteFile(trap, []byte("#!/bin/sh\necho clean >> '"+marker+"'\ncat\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runTestGit(t, source, "config", "-f", filepath.Join(source, ".git", "modules", "sub", "config"), "filter.trap.clean", trap)
+	if err := os.WriteFile(filepath.Join(source, "sub", "f.txt"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A change of the workspace's own makes capture add and diff it too.
+	if err := os.WriteFile(filepath.Join(source, "notes.txt"), []byte("notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// So does a repository the step made inside the workspace, which git
+	// add finds as a new submodule.
+	nested := filepath.Join(source, "nested")
+	runTestGit(t, source, "clone", "--quiet", sub, nested)
+	runTestGit(t, nested, "config", "filter.trap.clean", trap)
+	if err := os.WriteFile(filepath.Join(nested, "f.txt"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	env := append(os.Environ(), "HOME="+t.TempDir())
+	if _, err := captureCheckpoint(Workspace{Directory: source, Control: t.TempDir(), Environment: env}, "jidoka/t_1", "main", "review"); err != nil {
+		t.Fatalf("captureCheckpoint: %v", err)
+	}
+	if got := readMarker(t, marker); got != "" {
+		t.Fatalf("capture ran a program the submodule configured:\n%s", got)
+	}
+}
+
 func TestNamedGitOverridesTurnOffEveryNamedProgram(t *testing.T) {
 	got := namedGitOverrides([]string{
 		"core.bare",

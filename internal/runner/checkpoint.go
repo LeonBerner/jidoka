@@ -65,7 +65,7 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 		cp.ControlFiles = files
 	}
 
-	git := openWorkspaceGit(ctx, workspace.Directory, checkpointGitEnv(workspace.Environment))
+	git := openWorkspaceGit(ctx, workspace.Directory, checkpointGitEnv(workspace.Environment), workspace.Sandbox)
 	if isGitWorkTree(ctx, git) {
 		headSHA, err := git.output(ctx, "rev-parse", "--verify", "HEAD")
 		if err != nil {
@@ -130,7 +130,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *pro
 	cmdCtx, cancel := context.WithTimeout(ctx, checkpointCommandTimeout)
 	defer cancel()
 
-	git := openWorkspaceGit(cmdCtx, workspace.Directory, checkpointGitEnv(workspace.Environment))
+	git := openWorkspaceGit(cmdCtx, workspace.Directory, checkpointGitEnv(workspace.Environment), workspace.Sandbox)
 	if !isGitWorkTree(cmdCtx, git) {
 		return errors.New("workspace is not a git repository")
 	}
@@ -443,11 +443,11 @@ func squashCheckpointRange(ctx context.Context, git workspaceGit, base string) (
 }
 
 func captureWorktreePatch(ctx context.Context, git workspaceGit) ([]byte, error) {
-	status, err := git.output(ctx, "status", "--porcelain")
+	status, err := git.output(ctx, "status", "--porcelain", "--ignore-submodules=all")
 	if err != nil || status == "" {
 		return nil, err
 	}
-	tmpDir, err := os.MkdirTemp("", "jidoka-checkpoint-idx-*")
+	tmpDir, err := os.MkdirTemp(git.tempDir(), "jidoka-checkpoint-idx-*")
 	if err != nil {
 		return nil, err
 	}
@@ -457,8 +457,23 @@ func captureWorktreePatch(ctx context.Context, git workspaceGit) ([]byte, error)
 	if _, err := git.output(ctx, "read-tree", "HEAD"); err != nil {
 		return nil, err
 	}
-	if _, err := git.output(ctx, "add", "-A"); err != nil {
+	// git add refreshes the index, which runs git status inside each
+	// submodule with that submodule's own config. Leaving submodules out
+	// keeps it from running anything their config names.
+	add := []string{"add", "-A", "--", "."}
+	submodules, err := git.output(ctx, "ls-files", "-z", "--stage")
+	if err != nil {
 		return nil, err
 	}
-	return git.outputLimited(ctx, protocol.MaxPatchBytes, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "HEAD")
+	for entry := range strings.SplitSeq(submodules, "\x00") {
+		mode, rest, _ := strings.Cut(entry, " ")
+		_, path, found := strings.Cut(rest, "\t")
+		if mode == "160000" && found {
+			add = append(add, ":(exclude,literal)"+path)
+		}
+	}
+	if _, err := git.output(ctx, add...); err != nil {
+		return nil, err
+	}
+	return git.outputLimited(ctx, protocol.MaxPatchBytes, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "HEAD")
 }

@@ -17,10 +17,12 @@ import (
 // runner start a program: every command turns off hooks, fsmonitor, filters,
 // diff and merge drivers, credential helpers, pagers, signing and transports
 // that run commands. It is the only way runner code runs git; see
-// TestOnlyWorkspaceGitRunsGit.
+// TestOnlyWorkspaceGitRunsGit. With a sandbox, git runs inside it as the
+// steps do, so whatever these settings miss stays confined.
 type workspaceGit struct {
-	dir string
-	env []string
+	dir     string
+	env     []string
+	sandbox Sandbox
 }
 
 // staticGitOverrides turn off every program git would run from a setting
@@ -36,8 +38,13 @@ var staticGitOverrides = [][2]string{
 	{"log.showSignature", "false"},
 	{"gc.auto", "0"},
 	{"maintenance.auto", "false"},
+	// A submodule is a repository with config of its own, which the named
+	// overrides below never read, so git must not look inside one.
 	{"submodule.recurse", "false"},
 	{"fetch.recurseSubmodules", "false"},
+	{"diff.ignoreSubmodules", "all"},
+	{"status.submoduleSummary", "false"},
+	{"core.alternateRefsCommand", ""},
 	// ext:: runs a command, and ssh and git:// run core.sshCommand and
 	// core.gitProxy. Only transports that run nothing from config are allowed.
 	{"protocol.allow", "never"},
@@ -49,8 +56,8 @@ var staticGitOverrides = [][2]string{
 // openWorkspaceGit prepares git for dir. It reads the names of the
 // repository's settings, which runs nothing, to turn off the drivers, hooks
 // and helpers the repository defines under names of its own.
-func openWorkspaceGit(ctx context.Context, dir string, base []string) workspaceGit {
-	git := workspaceGit{dir: dir, env: workspaceGitEnv(base, staticGitOverrides)}
+func openWorkspaceGit(ctx context.Context, dir string, base []string, sandbox Sandbox) workspaceGit {
+	git := workspaceGit{dir: dir, env: workspaceGitEnv(base, staticGitOverrides), sandbox: sandbox}
 	names, err := git.output(ctx, "config", "--null", "--name-only", "--list")
 	if err != nil {
 		return git
@@ -132,13 +139,28 @@ func workspaceGitEnv(base []string, overrides [][2]string) []string {
 	return env
 }
 
+// tempDir is where git may keep scratch files: the steps' TMPDIR, which a
+// sandbox lets git write, or the runner's own.
+func (g workspaceGit) tempDir() string {
+	for _, entry := range slices.Backward(g.env) {
+		if value, ok := strings.CutPrefix(entry, "TMPDIR="); ok && value != "" {
+			return value
+		}
+	}
+	return os.TempDir()
+}
+
 // withEnv returns git with extra environment entries, such as GIT_INDEX_FILE.
 func (g workspaceGit) withEnv(extra ...string) workspaceGit {
-	return workspaceGit{dir: g.dir, env: append(slices.Clone(g.env), extra...)}
+	return workspaceGit{dir: g.dir, env: append(slices.Clone(g.env), extra...), sandbox: g.sandbox}
 }
 
 func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-pager"}, args...)...)
+	argv := append([]string{"git", "--no-pager"}, args...)
+	if g.sandbox != nil {
+		argv = g.sandbox.Wrap(argv)
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = g.dir
 	cmd.Env = g.env
 	return cmd
