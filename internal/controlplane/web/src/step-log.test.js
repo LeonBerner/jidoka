@@ -233,7 +233,7 @@ test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tu
   assert.equal(stitched.list[1].output, "wrote spec\n", "pre-gate step keeps original logs");
   assert.equal(stitched.list[2].decided_by, "alice");
   assert.equal(stitched.list[2].reason, "Looks solid");
-  assert.equal(gateDecisionNote(stitched.list[2]), "by alice · Looks solid");
+  assert.equal(gateDecisionNote(stitched.list[2]), "by alice: Looks solid");
   assert.equal(stitched.list[2].restore.runner, "vm-2");
   assert.equal(stitched.list[2].restore.state, "succeeded");
   assert.equal(stitched.list[2].restore.duration_millis, 2000);

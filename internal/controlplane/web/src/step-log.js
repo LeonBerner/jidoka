@@ -225,7 +225,7 @@ export function gateDecisionNote(step) {
   const parts = [];
   if (step.decided_by) parts.push(`by ${step.decided_by}`);
   if (step.reason) parts.push(step.reason);
-  return parts.join(" · ");
+  return parts.join(": ");
 }
 
 // stitchExecution combines one logical execution's runs (a single run, or a

@@ -1,5 +1,5 @@
 import React from "react";
-import { StatusBadge } from "@/components/ui/badge";
+import { StatusIcon } from "@/components/ui/status-icon";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Linked } from "./linked.jsx";
@@ -9,7 +9,7 @@ import { Linked } from "./linked.jsx";
 export function FailurePanel({ reason }) {
   return <section data-job-failure aria-labelledby="job-failure" className="min-w-0 rounded-container border border-(--status-stopped) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center gap-2 border-b border-border-subtle bg-(--status-stopped-tint) px-4 py-2">
-      <StatusBadge state="stopped" />
+      <StatusIcon state="stopped" />
       <h2 id="job-failure" className="text-md font-semibold text-(--status-stopped-fg)">Why it failed</h2>
     </header>
     <PanelSection>

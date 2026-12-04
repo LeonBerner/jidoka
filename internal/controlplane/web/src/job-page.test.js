@@ -1037,7 +1037,7 @@ test("gate-resumed runs render as one unified pipeline with pre-gate logs, resol
       ["implement", "succeeded", "40s"],
     ],
   );
-  assert.equal(stepRows[2].querySelector("[data-step-note]").textContent, "by alice · Looks solid");
+  assert.equal(stepRows[2].querySelector("[data-step-note]").textContent, "by alice: Looks solid");
 
   // Pre-gate checkout and spec are collapsed initially and expand to show pre-gate logs (never resumed checkout).
   const checkoutBtn = stepRows[0].querySelector("button[aria-expanded]");
@@ -1128,7 +1128,7 @@ test("failed workspace restore auto-expands, denied/timed-out gates resolve clea
       ],
     }],
   });
-  assert.match(denied, /<li data-step="approve-spec" data-state="denied"[^>]*>.*by carol · Hold off.*Denied/);
+  assert.match(denied, /<li data-step="approve-spec" data-state="denied"[^>]*>.*by carol: Hold off.*Denied/);
   assert.doesNotMatch(denied, /waiting on vm-1/);
 
   // 3. Timed-out gate renders Timed out (not stale Waiting).
@@ -1458,4 +1458,24 @@ test("a job with no attempt yet says so, and shows the pipeline it will run", { 
   assert.match(html, /aria-label="Planned pipeline"/);
   assert.doesNotMatch(html, /data-slot="figure"/, "a screen with data shows no figure");
   assert.match(html, /<button[^>]*data-pipeline-node="true"[^>]*disabled=""[^>]*aria-label="checkout: Pending"/, "a planned step has nothing to open");
+});
+
+// The token layer is styles.css. A job screen that writes its own colour or
+// length has stepped outside it, as the primitives may not either.
+test("the job screen draws from the tokens: no colour literal, no px or rem, nothing off the grid", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const folder = new URL("./job/", import.meta.url);
+  const banned = [
+    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
+    [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function"],
+    [/\d(?:px|rem|em)\b/, "a px, rem or em length"],
+    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
+    [/\bstyle=\{/, "an inline style"],
+    [/className="(?:[^"]*\s)?(?:text-(?:success|warning|danger|info|muted-foreground|faint)|pill|panel|label|prose|page|back-link|page-note|page-warning)(?=[\s"])/, "a legacy class"],
+  ];
+  for (const name of (await readdir(folder)).filter(file => /\.jsx?$/.test(file))) {
+    const code = (await readFile(new URL(name, folder), "utf8")).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [pattern, what] of banned) assert.doesNotMatch(code, pattern, `job/${name} has ${what}`);
+    assert.doesNotMatch(code, /components\/legacy\//, `job/${name} imports a legacy component`);
+  }
 });

@@ -2,6 +2,10 @@
  * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
  * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
  * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) */
+/* Hallmark · waive 39b · Job detail pipeline nodes stand 86px · a node is a step's tile (name, time, its agents), not a control bar; it is a button only so a step opens from the keyboard */
+/* Hallmark · waive 72 · Job detail step log "text crowds the edge" at a negative top · the log well scrolls to its last lines, so its first lines sit above the visible box on purpose */
+/* Hallmark · reworded Job detail's handlers and the pull request link · Cancel and Delete ask through ConfirmInline, Copy is CopyButton, the pull request is PRChip; every action and href is kept and tested in job-page.test.js */
+/* Hallmark · reworded ids job-chained, job-history, job-merge-gate, job-result · the panels name themselves with their Panel heading and carry data-chained, data-job-history, data-merge-gate, data-job-result */
 @import "tailwindcss" source("./");
 
 /* ── Tokens ──────────────────────────────────────────────────────────────────

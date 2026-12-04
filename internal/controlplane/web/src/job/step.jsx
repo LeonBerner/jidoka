@@ -79,7 +79,7 @@ function LogSkeleton() {
 
 // stepRow is the grid every step row shares, the skeleton's too: icon, name,
 // a note, spend, time and the chevron. The note and spend leave a phone.
-export const stepRow = "grid w-full grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_minmax(3.5rem,auto)_auto] items-center gap-3 px-4 max-sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]";
+export const stepRow = "grid w-full grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_minmax(var(--spacing-12),auto)_auto] items-center gap-3 px-4 max-sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]";
 
 // Step is one step of an attempt: a row that opens its output. A step that
 // stopped the attempt, or is running, opens on its own, so a failure shows its
@@ -109,7 +109,7 @@ export function Step({ step, chosen, now, eventsLoaded = true }) {
       <StatusIcon state={state} icon={icon} className="size-(--size-icon-sm)" />
       <span data-step-name className={cn("truncate font-mono", step.state === "skipped" || step.state === "pending" ? "text-text-secondary" : "font-medium text-text-primary")}>{step.name}</span>
       <span data-step-note title={note || undefined} className={cn("truncate max-sm:hidden", step.error || step.state === "denied" ? "text-(--status-stopped-fg)" : "text-text-secondary")}>{note}</span>
-      <span title={spendTitle(step.cost_unknown)} className="text-right text-xs whitespace-nowrap text-text-secondary tabular-nums max-sm:hidden">{spend(step)}</span>
+      <span data-step-spend title={spendTitle(step.cost_unknown)} className="text-right text-xs whitespace-nowrap text-text-secondary tabular-nums max-sm:hidden">{spend(step)}</span>
       <span data-step-time className={cn("text-right text-xs whitespace-nowrap tabular-nums", stepTone(step.state))}>{stepStatusText(step, now, false)}</span>
       <ChevronRight aria-hidden="true" className={cn("size-(--size-icon-sm) text-text-tertiary transition-transform duration-(--duration-fast) ease-standard", open && "rotate-90", empty && "invisible")} />
     </button>

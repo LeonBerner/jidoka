@@ -48,13 +48,13 @@ test.describe("phone", () => {
 
   test("a gate's step row keeps its chevron on one line", async ({ page }) => {
     await open(page, "#/jobs/t_gate");
-    const rows = page.locator(".step-row");
+    const rows = page.locator("li[data-step] > button");
     await expect(rows.first()).toBeVisible();
     for (const row of await rows.all()) {
       const middles = (await box(row.locator(":scope > *:visible"))).map(child => child.top + child.height / 2);
       expect(Math.max(...middles) - Math.min(...middles), "one line").toBeLessThan(4);
     }
-    await expect(page.locator(".step-error:visible, .step-note:visible, .step-spend:visible")).toHaveCount(0);
+    await expect(page.locator("[data-step-note]:visible, [data-step-spend]:visible")).toHaveCount(0);
   });
 
   test("a wide pipeline scrolls inside its settings card", async ({ page }) => {
@@ -86,7 +86,7 @@ test.describe("desktop", () => {
 
   test("pipeline nodes are one height and stay inside the pipeline", async ({ page }) => {
     await open(page, "#/jobs/t_running");
-    const pipeline = page.locator(".pipeline").first();
+    const pipeline = page.locator("[data-pipeline]").first();
     const nodes = await box(pipeline.locator("li"));
     expect(nodes.length).toBeGreaterThan(1);
     expect(new Set(nodes.map(node => node.height)).size).toBe(1);
@@ -140,7 +140,7 @@ test.describe("desktop", () => {
 
   test("a job's load error shows inside the page frame", async ({ page }) => {
     await open(page, "#/jobs/t_gate", { scenario: "error" });
-    await expect(page.locator(".app-main .page [role=alert]")).toBeVisible();
+    await expect(page.locator(".app-main [data-job-page] [role=alert]")).toBeVisible();
   });
 
   test("every CSS variable the app uses is defined", async ({ page }) => {
@@ -167,7 +167,7 @@ test.describe("loading", () => {
       let release;
       const held = new Promise(resolve => { release = resolve; });
       await open(page, hash, { held });
-      const skeleton = page.locator(".skeleton").first();
+      const skeleton = page.locator(".skeleton, [data-slot=skeleton]").first();
       await expect(skeleton).toBeVisible();
       await expect(skeleton, "reduced motion stops the shimmer").toHaveCSS("animation-name", "none");
       await expect(page.locator(".page-note").filter({ hasText: /^Loading\b/ })).toHaveCount(0);

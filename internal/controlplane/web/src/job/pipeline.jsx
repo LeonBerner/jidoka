@@ -44,7 +44,7 @@ export function Pipeline({ nodes, onChoose, now = Date.now(), compact = false, a
               <span data-pipeline-name className={cn("min-w-0 truncate font-mono text-sm", step.state === "skipped" || step.state === "pending" ? "text-text-secondary" : "font-medium text-text-primary")}>{step.name}</span>
             </span>
             <span data-pipeline-meta className={cn("pl-6 text-xs tabular-nums", stepTone(step.state))}>{meta}</span>
-            {!compact && <AgentBadges agents={step.agents} step={step.name} compact className="mt-1 flex-col items-start" />}
+            {!compact && <AgentBadges agents={step.agents} step={step.name} compact className="mt-1 w-full flex-col items-start" />}
           </button>
         </li>;
       })}

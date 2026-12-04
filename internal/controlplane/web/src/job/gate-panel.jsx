@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Check, LoaderCircle, X } from "lucide-react";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Code, CodeBlock } from "@/components/ui/code";
 import { Input } from "@/components/ui/input";
 import { PanelSection } from "@/components/ui/panel";
+import { StatusIcon } from "@/components/ui/status-icon";
+import { cn, focusRing } from "@/lib/utils";
 import { SignedOutError } from "../api.js";
 import { relativeTime, useNow } from "../display.jsx";
 import { decideGate } from "../inbox.js";
@@ -59,7 +60,7 @@ export function GatePanel({ ticket, canRun, onDone, onSignedOut }) {
   return <section data-gate aria-labelledby="job-gate" className="min-w-0 rounded-container border border-(--status-attention) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-subtle bg-(--status-attention-tint) px-4 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <StatusBadge state="attention">Needs approval</StatusBadge>
+        <StatusIcon state="attention" />
         <h2 id="job-gate" className="text-md font-semibold text-(--status-attention-fg)">Gate</h2>
         {gate.step && <Code data-gate-step>{gate.step}</Code>}
       </div>
@@ -70,7 +71,7 @@ export function GatePanel({ ticket, canRun, onDone, onSignedOut }) {
     </header>
     <PanelSection className="gap-4">
       {gate.message && <p className="max-w-(--size-prose) text-md font-medium text-pretty text-text-primary">{gate.message}</p>}
-      {gate.details && <CodeBlock data-gate-details tabIndex={0} aria-label="Gate details" className="max-h-96">{gate.details}</CodeBlock>}
+      {gate.details && <CodeBlock data-gate-details tabIndex={0} aria-label="Gate details" className={cn("max-h-96", focusRing)}>{gate.details}</CodeBlock>}
       {canRun && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
         <Input value={reason} onChange={event => setReason(event.target.value)} placeholder="Optional reason" aria-label="Reason" disabled={Boolean(busy)} className="sm:flex-1" />
         <div className="flex gap-2">

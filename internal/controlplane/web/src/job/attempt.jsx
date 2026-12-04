@@ -62,7 +62,7 @@ export function Attempt({ runs, number, presetSteps, waitingFor, waitingForLabel
     </header>
     {patchRun && <p data-attempt-patch className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
       <TextLink href={`/api/v1/runs/${encodeURIComponent(patchRun.id)}/patch`} download><Download aria-hidden="true" />Download the change as a patch</TextLink>
-      <span>This attempt couldn’t push its work. Apply it with <Code>git am</Code></span>
+      <span>This attempt couldn’t push its work. Apply it with <Code>git am</Code>.</span>
     </p>}
     {nowStep && <p data-attempt-now aria-live="polite" className="flex min-w-0 items-center gap-2 text-sm">
       <Code className="shrink-0 font-medium">{nowStep}</Code>

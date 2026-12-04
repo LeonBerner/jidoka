@@ -47,7 +47,7 @@ test("a queued job names the harness no online runner has", async context => {
   const run = { id: "run_1", ticket_id: "t_1", status: "queued" };
   const page = waiting_for => renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [run], waiting_for } }));
   assert.match(page(["codex"]), /Waiting for a runner with Codex/);
-  assert.match(page(["codex"]), /No online runner has Codex, which this job&#x27;s agents run, so it cannot start/);
+  assert.match(page(["codex"]), /No online runner has Codex, which this job’s agents run, so it cannot start/);
   assert.match(page(undefined), /Waiting for a runner</);
   assert.doesNotMatch(page(undefined), /data-slot="notice"/);
 
