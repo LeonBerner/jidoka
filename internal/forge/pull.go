@@ -11,6 +11,7 @@ type Pull interface {
 	Checks(ctx context.Context) ([]Check, error)
 	Merge(ctx context.Context, head string) (string, error)
 	UpdateBranch(ctx context.Context) error
+	Diff(ctx context.Context) (string, error)
 }
 
 // PullOn binds a forge to one pull request.
@@ -40,4 +41,8 @@ func (p boundPull) Merge(ctx context.Context, head string) (string, error) {
 
 func (p boundPull) UpdateBranch(ctx context.Context) error {
 	return p.forge.UpdateBranch(ctx, p.repo, p.number)
+}
+
+func (p boundPull) Diff(ctx context.Context) (string, error) {
+	return p.forge.PullDiff(ctx, p.repo, p.number)
 }

@@ -22,6 +22,8 @@ type fakeGitHub struct {
 	mergeSHA   string
 	mergeErr   error
 	updateErr  error
+	diff       string
+	diffErr    error
 	readErr    error
 	readErrs   []error
 	merged     []string // the head commits merges named
@@ -66,6 +68,10 @@ func (f *fakeGitHub) Merge(_ context.Context, head string) (string, error) {
 
 func (f *fakeGitHub) Name() string { return "GitHub" }
 
+func (f *fakeGitHub) Diff(context.Context) (string, error) {
+	return f.diff, f.diffErr
+}
+
 func (f *fakeGitHub) UpdateBranch(context.Context) error {
 	f.updates++
 	return f.updateErr
@@ -100,6 +106,33 @@ func TestLookMergesTheCheckedHeadOnceEveryCheckPassed(t *testing.T) {
 	second := look(t, github, first.Watch, start.Add(2*time.Minute))
 	if second.Outcome != Merged || second.MergeSHA != "landedsha123" || second.Message != "Merged: https://github.com/o/r/pull/7" || !slices.Equal(github.merged, []string{"sha1"}) {
 		t.Fatalf("second look = %+v, merged %v", second, github.merged)
+	}
+}
+
+// The tripwire runs on the forge's own diff of the pull request just before
+// it merges, so a step that hides a change from the diff it ran in the
+// workspace still cannot merge it.
+func TestLookRunsTheTripwireOnTheForgesDiffBeforeMerging(t *testing.T) {
+	workflow := "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-on: push\n+on: pull_request\n"
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, diff: workflow}
+	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
+	if got.Outcome != LeftOpen || len(github.merged) != 0 || got.Message != "Left open: Tripwire: modifies workflow file .github/workflows/ci.yml. https://github.com/o/r/pull/7" {
+		t.Fatalf("look = %+v, merged %v", got, github.merged)
+	}
+}
+
+// A diff the forge cannot give whole leaves the pull request for a person,
+// and one that fails for a moment is read again on the next look.
+func TestLookLeavesAPullRequestOpenWhenItsDiffCannotBeRead(t *testing.T) {
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, diffErr: errors.New("diff too large")}
+	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
+	if got.Outcome != LeftOpen || len(github.merged) != 0 || !strings.Contains(got.Message, "diff too large") {
+		t.Fatalf("look = %+v, merged %v", got, github.merged)
+	}
+	github.diffErr = forge.Classify(forge.Transient, errors.New("timeout"))
+	got, err := LookOnce(t.Context(), github, Watch{Since: start, Head: "sha1"}, start)
+	if err == nil || got.Outcome != Waiting || len(github.merged) != 0 {
+		t.Fatalf("look = %+v, err %v, merged %v", got, err, github.merged)
 	}
 }
 

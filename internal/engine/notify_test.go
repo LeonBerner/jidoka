@@ -318,7 +318,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		ticket := newPrivateTicket(t, e, "Review me")
 		run := assignRun(t, e)
 		completion := succeed(protocol.OutcomeNoChange, "Waiting on checks")
-		completion.Ship = &protocol.Ship{Verdict: ship.Accepted}
+		completion.Ship = &protocol.Ship{Verdict: ship.Accepted, Head: "sha1"}
 		if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
 			t.Fatal(err)
 		}

@@ -8,6 +8,7 @@ package fakeforgejo
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -89,7 +90,9 @@ type Pull struct {
 	// Conflicts makes a merge or a branch update fail with a conflict.
 	Conflicts bool
 	// Updates counts branch updates.
-	Updates   int
+	Updates int
+	// Diff is what /pulls/{index}.diff answers.
+	Diff      string
 	Comments  []string
 	Labels    []string
 	Reviews   []Review
@@ -232,7 +235,7 @@ func (s *Server) routes() http.Handler {
 	handle("GET /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.getBranch)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls", s.listPulls)
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls", s.createPull)
-	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}", withPull(s, s.getPull))
+	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}", s.getPullOrDiff)
 	handle("PATCH /api/v1/repos/{owner}/{repo}/pulls/{index}", withPull(s, s.editPull))
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/merge", withPull(s, s.mergePull))
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/update", withPull(s, s.updatePull))
@@ -298,6 +301,21 @@ func withPull(s *Server, handler func(http.ResponseWriter, *http.Request, *Repo,
 		}
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 	}
+}
+
+// getPullOrDiff answers /pulls/{index}, or /pulls/{index}.diff with the
+// pull request's Diff.
+func (s *Server) getPullOrDiff(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	index, isDiff := strings.CutSuffix(r.PathValue("index"), ".diff")
+	if !isDiff {
+		withPull(s, s.getPull)(w, r, repo)
+		return
+	}
+	r.SetPathValue("index", index)
+	withPull(s, func(w http.ResponseWriter, _ *http.Request, _ *Repo, pull *Pull) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, pull.Diff)
+	})(w, r, repo)
 }
 
 func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {

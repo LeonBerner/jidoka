@@ -62,6 +62,24 @@ func handedOver(t *testing.T, directory string) *protocol.Ship {
 
 const accepted = `{"verdict":"accepted","summary":"Fine.","findings":[]}`
 
+// A commit pushed to the branch after the review and merge gate looked at the
+// workspace's head leaves the pull request open, even when the gate approved.
+func TestMergeHoldsAPullRequestWhoseHeadIsNotTheJudgedCommit(t *testing.T) {
+	directory := control(t, accepted)
+	writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"Fine."}`)
+	gh := stepForge(forge.PROpen, "pushedlater")
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Head: "judged", Forge: gh, Repo: testRepo}); err != nil {
+		t.Fatal(err)
+	}
+	request := handedOver(t, directory)
+	if request == nil || request.Hold != ErrHeadMoved.Error() || request.Head != "pushedlater" {
+		t.Fatalf("ship.json = %+v", request)
+	}
+	if result := readFile(t, directory, "result.md"); !strings.HasPrefix(result, "Left open: "+ErrHeadMoved.Error()) {
+		t.Fatalf("result.md = %q", result)
+	}
+}
+
 func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	directory := control(t, accepted)
 	gh := stepForge(forge.PROpen, "")

@@ -161,6 +161,35 @@ func TestDaemonRunsAndReportsResult(t *testing.T) {
 	}
 }
 
+// A run ID names directories on the runner and paths on the control plane,
+// so the daemon takes no run whose ID is not one, whatever answered its poll.
+func TestDaemonTakesNoRunWithAnInvalidID(t *testing.T) {
+	plane := newFakeControlPlane("../../escape", fixtureRun)
+	var ran []string
+	var mu sync.Mutex
+	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(_ context.Context, request runner.RunRequest) runner.RunResult {
+		mu.Lock()
+		ran = append(ran, request.RunID)
+		mu.Unlock()
+		return runner.RunResult{State: runner.StateSucceeded}
+	}))
+	outside := filepath.Join(daemon.config.DataDirectory, "escape")
+	if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if id := waitDone(t, plane); id != fixtureRun {
+		t.Fatalf("completed %q", id)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(ran) != 1 || ran[0] != fixtureRun {
+		t.Fatalf("ran %q", ran)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatalf("a file outside runs/ is gone: %v", err)
+	}
+}
+
 func TestDaemonStopsAgentWhenControlPlaneSays(t *testing.T) {
 	for name, heartbeat := range map[string]func() (int, protocol.HeartbeatResponse){
 		"cancel": func() (int, protocol.HeartbeatResponse) {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -62,9 +63,7 @@ func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) 
 		if path == "" {
 			continue
 		}
-		if reason := protectedPathReason(path); reason != "" && !slices.Contains(findings, reason) {
-			findings = append(findings, reason)
-		}
+		findings = addFinding(findings, protectedPathReason(path))
 		if isTestFile(path) && !slices.Contains(testFiles, path) {
 			testFiles = append(testFiles, path)
 		}
@@ -157,23 +156,209 @@ func isTestFile(path string) bool {
 	return false
 }
 
+// TripwireFindings runs the tripwire on a unified diff, such as the one a forge
+// computes for a pull request. Unlike CheckTripwire it trusts nothing in the
+// workspace, so the control plane can run it just before a merge.
+func TripwireFindings(diff string) []string {
+	var findings []string
+	for _, file := range parseDiff(diff) {
+		for _, path := range file.paths {
+			findings = addFinding(findings, protectedPathReason(path))
+		}
+		// A forge's diff finds renames, so a file moved into a test name
+		// shows only the lines it changed, not skips it already had. The
+		// step's own check reads every line of it; here only the move shows.
+		if file.oldPath != "" && file.oldPath != file.newPath && isTestFile(file.newPath) && !isTestFile(file.oldPath) {
+			findings = addFinding(findings, fmt.Sprintf("moves %s into test file %s", file.oldPath, file.newPath))
+		}
+	}
+	for _, finding := range findSkippedTests(diff) {
+		findings = addFinding(findings, finding)
+	}
+	return findings
+}
+
+// addFinding adds finding to findings unless it is empty or already there.
+func addFinding(findings []string, finding string) []string {
+	if finding == "" || slices.Contains(findings, finding) {
+		return findings
+	}
+	return append(findings, finding)
+}
+
+// diffFile is one file in a unified diff: every path its header names, the
+// paths it has before and after the change, and the lines it adds.
+type diffFile struct {
+	paths   []string
+	oldPath string
+	newPath string
+	added   []string
+}
+
+// parseDiff splits a unified diff into its files. It counts each hunk's lines
+// as its @@ header gives them, as patch tools do, so a removed line that
+// reads like a header is never taken for one.
+func parseDiff(diff string) []diffFile {
+	var files []diffFile
+	oldLeft, newLeft := 0, 0
+	gitHeader := false
+	current := func() *diffFile {
+		if len(files) == 0 {
+			files = append(files, diffFile{})
+		}
+		return &files[len(files)-1]
+	}
+	name := func(path string, newSide bool) {
+		if path == "" || path == "/dev/null" {
+			return
+		}
+		file := current()
+		if !slices.Contains(file.paths, path) {
+			file.paths = append(file.paths, path)
+		}
+		if newSide {
+			file.newPath = path
+		} else {
+			file.oldPath = path
+		}
+	}
+	for raw := range strings.Lines(diff) {
+		line := strings.TrimRight(raw, "\r\n")
+		if rest, ok := strings.CutPrefix(line, "diff --git "); ok {
+			files = append(files, diffFile{})
+			oldLeft, newLeft, gitHeader = 0, 0, true
+			oldPath, newPath := gitHeaderPaths(rest)
+			name(oldPath, false)
+			name(newPath, true)
+			continue
+		}
+		if oldLeft > 0 || newLeft > 0 {
+			switch {
+			case strings.HasPrefix(line, "+"):
+				file := current()
+				file.added = append(file.added, line[1:])
+				newLeft--
+			case strings.HasPrefix(line, "-"):
+				oldLeft--
+			case strings.HasPrefix(line, `\`):
+				// "\ No newline at end of file" counts as no line.
+			default:
+				oldLeft--
+				newLeft--
+			}
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "--- "):
+			// A patch without "diff --git" lines starts each file here.
+			if !gitHeader {
+				files = append(files, diffFile{})
+			}
+			gitHeader = false
+			name(strings.TrimPrefix(diffPath(line[4:]), "a/"), false)
+		case strings.HasPrefix(line, "+++ "):
+			name(strings.TrimPrefix(diffPath(line[4:]), "b/"), true)
+		case strings.HasPrefix(line, "@@ "):
+			oldLeft, newLeft = hunkLengths(line)
+		case strings.HasPrefix(line, "rename from "), strings.HasPrefix(line, "copy from "):
+			_, path, _ := strings.Cut(line, " from ")
+			name(diffPath(path), false)
+		case strings.HasPrefix(line, "rename to "), strings.HasPrefix(line, "copy to "):
+			_, path, _ := strings.Cut(line, " to ")
+			name(diffPath(path), true)
+		case strings.HasPrefix(line, "+"):
+			// A patch with no file header, such as a bare hunk.
+			file := current()
+			file.added = append(file.added, line[1:])
+		}
+	}
+	return files
+}
+
+// hunkLengths reads how many old and new lines a "@@ -a,b +c,d @@" header
+// says its hunk has. A missing count is one line.
+func hunkLengths(header string) (int, int) {
+	fields := strings.Fields(header)
+	if len(fields) < 3 {
+		return 0, 0
+	}
+	return hunkLength(fields[1], "-"), hunkLength(fields[2], "+")
+}
+
+func hunkLength(field, sign string) int {
+	lines, ok := strings.CutPrefix(field, sign)
+	if !ok {
+		return 0
+	}
+	_, count, hasCount := strings.Cut(lines, ",")
+	if !hasCount {
+		return 1
+	}
+	n, err := strconv.Atoi(count)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
+
+// gitHeaderPaths reads the two paths of a "diff --git a/X b/Y" line. An
+// unquoted header is only unambiguous when both sides are the same path;
+// otherwise the rename or ---/+++ lines that follow name them.
+func gitHeaderPaths(rest string) (string, string) {
+	if strings.HasPrefix(rest, `"`) {
+		oldPath, tail := quotedPrefix(rest)
+		newPath := strings.TrimPrefix(tail, " ")
+		if strings.HasPrefix(newPath, `"`) {
+			newPath, _ = quotedPrefix(newPath)
+		}
+		return strings.TrimPrefix(oldPath, "a/"), strings.TrimPrefix(newPath, "b/")
+	}
+	if n := (len(rest) - len("a/ b/")) / 2; n > 0 && strings.HasPrefix(rest, "a/") && rest[2+n:] == " b/"+rest[2:2+n] {
+		return rest[2 : 2+n], rest[2 : 2+n]
+	}
+	return "", ""
+}
+
+// diffPath unquotes a path git quoted for its special characters.
+func diffPath(path string) string {
+	if strings.HasPrefix(path, `"`) {
+		unquoted, _ := quotedPrefix(path)
+		return unquoted
+	}
+	return strings.TrimSuffix(path, "\t")
+}
+
+// quotedPrefix unquotes the C-style quoted string at the start of s and
+// returns it with the rest of s.
+func quotedPrefix(s string) (string, string) {
+	for i := 1; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '"':
+			if unquoted, err := strconv.Unquote(s[:i+1]); err == nil {
+				return unquoted, s[i+1:]
+			}
+			return s[1:i], s[i+1:]
+		}
+	}
+	return s, ""
+}
+
+// findSkippedTests reports skip markers on lines a patch adds to test files.
 func findSkippedTests(patch string) []string {
 	var findings []string
-	var currentFile string
-	for raw := range strings.Lines(patch) {
-		line := strings.TrimRight(raw, "\r\n")
-		if after, ok := strings.CutPrefix(line, "+++ b/"); ok {
-			currentFile = after
+	for _, file := range parseDiff(patch) {
+		if file.newPath != "" && !isTestFile(file.newPath) {
 			continue
 		}
-		if strings.HasPrefix(line, "+++ ") || !strings.HasPrefix(line, "+") {
-			continue
-		}
-		added := line[1:]
-		for _, marker := range skippedTestMarkers {
-			if containsSkippedMarker(added, marker.needle) {
-				entry := fmt.Sprintf("skips tests in %s (%s)", currentFile, marker.label)
-				if currentFile == "" {
+		for _, added := range file.added {
+			for _, marker := range skippedTestMarkers {
+				if !containsSkippedMarker(added, marker.needle) {
+					continue
+				}
+				entry := fmt.Sprintf("skips tests in %s (%s)", file.newPath, marker.label)
+				if file.newPath == "" {
 					entry = fmt.Sprintf("skips tests (%s)", marker.label)
 				}
 				if !slices.Contains(findings, entry) {

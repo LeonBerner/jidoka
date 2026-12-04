@@ -419,13 +419,8 @@ func handedOver(control string) *protocol.Ship {
 // the only copy. A patch over protocol.MaxPatchBytes, or one that is not a
 // regular file, is not kept.
 func savedPatch(control string) []byte {
-	path := filepath.Join(control, protocol.PatchFile)
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > protocol.MaxPatchBytes {
-		return nil
-	}
-	body, err := os.ReadFile(path)
-	if err != nil || len(body) > protocol.MaxPatchBytes {
+	body, err := readControlBytes(control, protocol.PatchFile, protocol.MaxPatchBytes)
+	if err != nil || len(body) == 0 {
 		return nil
 	}
 	return body
@@ -470,21 +465,7 @@ func finalReport(directory string) (*protocol.Report, error) {
 
 // readControlFile reads a file a step left for Jidoka. A missing file is empty.
 func readControlFile(directory, name string) (string, error) {
-	path := filepath.Join(directory, name)
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a regular file", name)
-	}
-	if info.Size() > maxControlFile {
-		return "", fmt.Errorf("%s is larger than %d bytes", name, maxControlFile)
-	}
-	body, err := os.ReadFile(path)
+	body, err := readControlBytes(directory, name, maxControlFile)
 	if err != nil {
 		return "", err
 	}

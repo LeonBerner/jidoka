@@ -52,6 +52,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 				},
 				Steps: []runner.Step{
 					{Name: "work", Run: "true"},
+					{Name: "merge", Run: "jidoka merge"},
 				},
 			},
 			"multi": {
@@ -67,6 +68,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 				},
 				Steps: []runner.Step{
 					{Name: "work", Run: "true"},
+					{Name: "merge", Run: "jidoka merge"},
 				},
 			},
 			"deploy": {

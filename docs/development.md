@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Go 1.26.6 or newer
+- Go 1.26.11 or newer
 - Node.js 22.22.2 and npm for the control-plane frontend
 - `just` to use the repository shortcuts
 

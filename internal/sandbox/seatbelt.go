@@ -87,7 +87,7 @@ type pathList struct {
 func (p Policy) lists() []pathList {
 	return []pathList{
 		{"READ", "allow file-read*", p.Read, ""},
-		{"WRITE", "allow file-read* file-write*", p.Write, ""},
+		{"WRITE", "allow file-read* file-write* network-outbound network-bind", p.Write, ""},
 		{"DENY", "deny file-read* file-write* network-outbound", p.Deny, `(with message (param "TAG"))`},
 	}
 }
@@ -136,14 +136,18 @@ type Options struct {
 	// Home is the user's real home. Steps cannot read it, and its container
 	// engines are denied even when Read or Write would allow them.
 	Home string
+	// Protect lists the runner's own secrets, such as its token file and
+	// data directory. No PATH entry that holds one becomes readable.
+	Protect []string
 }
 
 // Seatbelt runs a local runner's steps under macOS Seatbelt.
 type Seatbelt struct {
-	home  string
-	read  []string
-	write []string
-	deny  []string
+	home    string
+	read    []string
+	write   []string
+	deny    []string
+	protect []string
 }
 
 // New checks that this process can sandbox its children and works out what
@@ -158,6 +162,21 @@ func New(options Options) (*Seatbelt, error) {
 	}
 	seatbelt := &Seatbelt{home: home, write: slices.Clone(options.Write)}
 	seatbelt.read = append(slices.Clone(systemPaths), options.Read...)
+	for _, path := range options.Protect {
+		resolved := canonicalPath(path)
+		seatbelt.protect = append(seatbelt.protect, resolved)
+		// A protected file, such as the token, is denied outright. A
+		// protected directory holds the runs themselves, so it is only
+		// kept off the readable paths.
+		if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
+			seatbelt.deny = append(seatbelt.deny, resolved)
+		}
+	}
+	// The runner puts its own directory on PATH so steps can run jidoka.
+	// Only the binary is readable, never what sits beside it.
+	if executable, err := os.Executable(); err == nil {
+		seatbelt.read = append(seatbelt.read, canonicalPath(executable))
+	}
 	if developer := developerDirectory(); developer != "" {
 		seatbelt.read = append(seatbelt.read, developer)
 	}
@@ -238,7 +257,8 @@ func (s *Seatbelt) Prepare(root string, environment []string) (Policy, []string,
 // those would expose every other file and every other run.
 func (s *Seatbelt) readable(root string, path []string) []string {
 	exposes := func(directory string) bool {
-		return within(s.home, directory) || within(root, directory)
+		return within(s.home, directory) || within(root, directory) ||
+			slices.ContainsFunc(s.protect, func(secret string) bool { return within(secret, directory) })
 	}
 	var found []string
 	for _, entry := range path {
@@ -265,6 +285,18 @@ func (s *Seatbelt) readable(root string, path []string) []string {
 		}
 	}
 	return covering(append(slices.Clone(s.read), found...))
+}
+
+// canonicalPath resolves path's symlinks, or makes it absolute when it does
+// not exist yet.
+func canonicalPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
 }
 
 // installRoot is the directory a linked program was installed into: the
