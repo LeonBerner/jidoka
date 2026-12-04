@@ -37,6 +37,8 @@ test("Runners shows where each runner runs, its slots and what it is doing", asy
   assert.equal(runnerKindLabel("kubernetes"), "Kubernetes");
   assert.equal(runnerKindLabel("docker"), "Docker");
   assert.equal(runnerKindLabel("docker (runsc)"), "Docker (runsc)");
+  assert.equal(runnerKindLabel("local (seatbelt)"), "Local (seatbelt)");
+  assert.equal(runnerKindLabel("vm (seatbelt)"), "");
   const runners = [
     { name: "cluster", kind: "kubernetes", slots: 4, last_contact: ago(5), jobs: [
       { run_id: "r1", ticket_id: "t_1", title: "Add dark mode", kind: "agent", started_at: ago(120) },
@@ -45,9 +47,10 @@ test("Runners shows where each runner runs, its slots and what it is doing", asy
     { name: "mac-mini", kind: "local", slots: 1, last_contact: ago(5), jobs: [] },
     { name: "docker-box", kind: "docker", slots: 2, last_contact: ago(5), jobs: [] },
     { name: "gvisor-box", kind: "docker (runsc)", slots: 2, last_contact: ago(5), jobs: [] },
+    { name: "sandboxed-mac", kind: "local (seatbelt)", slots: 1, last_contact: ago(5), jobs: [] },
   ];
   const html = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners, queue: { waiting: 3, oldest_queued_at: ago(250) } }));
-  for (const want of [/Kubernetes/, /Local/, /Docker<\/span>/, /Docker \(runsc\)/, /2 of 4 slots busy/, /0 of 1 slot busy/, /4 of 4 online, 2 of 9 slots busy/, /href="#\/jobs\/t_1"/, /Add dark mode/, /Fix login/, /3 runs are waiting for a runner, the oldest for 4m 1\ds/]) assert.match(html, want);
+  for (const want of [/Kubernetes/, /Local/, /Docker<\/span>/, /Docker \(runsc\)/, /Local \(seatbelt\)/, /2 of 4 slots busy/, /0 of 1 slot busy/, /5 of 5 online, 2 of 10 slots busy/, /href="#\/jobs\/t_1"/, /Add dark mode/, /Fix login/, /3 runs are waiting for a runner, the oldest for 4m 1\ds/]) assert.match(html, want);
   assert.doesNotMatch(html, /cannot start/);
 });
 

@@ -33,10 +33,9 @@ export const runnerStartCommand = "jidoka runner start";
 export function runnerKindLabel(kind) {
   if (!kind) return "";
   if (kinds[kind]) return kinds[kind];
-  if (kind.startsWith("docker (") && kind.endsWith(")")) {
-    return "Docker" + kind.slice("docker".length);
-  }
-  return "";
+  // A confined kind is its base kind and what confines it: "docker (runsc)".
+  const [, base, confinement] = kind.match(/^(\w+) (\(.+\))$/) || [];
+  return kinds[base] ? `${kinds[base]} ${confinement}` : "";
 }
 
 // runnerHarnesses is the agent harnesses a runner reported, without the steps

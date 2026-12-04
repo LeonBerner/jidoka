@@ -102,19 +102,23 @@ func LoadRunner(path string) (Runner, error) {
 // Token reads the bearer token this runner presents to the control plane.
 func (r Runner) Token() (string, error) { return readToken(r.TokenFile) }
 
-// Kind says where this runner's runs happen.
+// Kind says where this runner's runs happen, and what confines them.
 func (r Runner) Kind() string {
-	if r.Kubernetes != nil {
+	switch {
+	case r.Kubernetes != nil:
 		return "kubernetes"
-	}
-	if r.Docker != nil {
-		if r.Docker.Runtime != "" {
-			return fmt.Sprintf("docker (%s)", r.Docker.Runtime)
-		}
+	case r.Docker != nil && r.Docker.Runtime != "":
+		return fmt.Sprintf("docker (%s)", r.Docker.Runtime)
+	case r.Docker != nil:
 		return "docker"
+	case r.Sandbox.Enabled:
+		return "local (seatbelt)"
 	}
 	return "local"
 }
+
+// Local reports whether this runner runs steps as processes on this machine.
+func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil }
 
 // Harnesses lists what this runner runs: a preset's steps.
 func (r Runner) Harnesses() []string { return []string{"steps"} }

@@ -3,7 +3,9 @@
 package sandbox
 
 import (
+	"crypto/rand"
 	_ "embed"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"os"
@@ -54,12 +56,15 @@ type Policy struct {
 	Write []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
+	// Tag marks every denial in the unified log, so a watch finds this
+	// policy's denials among every other process's.
+	Tag string
 }
 
 // Wrap returns the command that runs command inside the policy. The paths
 // reach Seatbelt only as -D parameters, so no path can change the profile.
 func (p Policy) Wrap(command []string) []string {
-	args := []string{Executable, "-p", p.profile()}
+	args := []string{Executable, "-p", p.profile(), "-D", "TAG=" + p.Tag}
 	for _, list := range p.lists() {
 		for index, path := range list.paths {
 			args = append(args, "-D", fmt.Sprintf("%s_%d=%s", list.param, index, path))
@@ -73,15 +78,17 @@ type pathList struct {
 	param string
 	rule  string
 	paths []string
+	// modifier follows the rule's paths.
+	modifier string
 }
 
 // lists are the profile's parameterised rules, in order. Seatbelt applies the
 // last rule that matches, so the denials come last and win.
 func (p Policy) lists() []pathList {
 	return []pathList{
-		{"READ", "allow file-read*", p.Read},
-		{"WRITE", "allow file-read* file-write*", p.Write},
-		{"DENY", "deny file-read* file-write* network-outbound", p.Deny},
+		{"READ", "allow file-read*", p.Read, ""},
+		{"WRITE", "allow file-read* file-write*", p.Write, ""},
+		{"DENY", "deny file-read* file-write* network-outbound", p.Deny, `(with message (param "TAG"))`},
 	}
 }
 
@@ -98,6 +105,9 @@ func (p Policy) profile() string {
 		fmt.Fprintf(&profile, "\n(%s", list.rule)
 		for index := range list.paths {
 			fmt.Fprintf(&profile, "\n  (subpath (param \"%s_%d\"))", list.param, index)
+		}
+		if list.modifier != "" {
+			profile.WriteString("\n  " + list.modifier)
 		}
 		profile.WriteString(")\n")
 	}
@@ -209,10 +219,15 @@ func (s *Seatbelt) Prepare(root string, environment []string) (Policy, []string,
 		// The xcrun behind /usr/bin/git caches tool paths in this file.
 		"xcrun_db": filepath.Join(temporary, "xcrun_db"),
 	})
+	tag := make([]byte, 12)
+	if _, err := rand.Read(tag); err != nil {
+		return Policy{}, nil, fmt.Errorf("sandbox: %w", err)
+	}
 	policy := Policy{
 		Read:  s.readable(root, filepath.SplitList(path)),
 		Write: append([]string{root}, s.write...),
 		Deny:  slices.Clone(s.deny),
+		Tag:   "jidoka-" + hex.EncodeToString(tag),
 	}
 	return policy, environment, nil
 }

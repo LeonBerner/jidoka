@@ -9,12 +9,12 @@ import (
 )
 
 func TestWrapPassesEveryPathAsAParameter(t *testing.T) {
-	policy := Policy{Read: []string{"/r0", "/r1"}, Write: []string{"/w0"}, Deny: []string{"/d0"}}
+	policy := Policy{Read: []string{"/r0", "/r1"}, Write: []string{"/w0"}, Deny: []string{"/d0"}, Tag: "jidoka-tag"}
 	args := policy.Wrap([]string{"/bin/sh", "-e", "-c", "echo hi"})
 	if args[0] != Executable || args[1] != "-p" {
 		t.Fatalf("args = %q", args)
 	}
-	want := []string{"-D", "READ_0=/r0", "-D", "READ_1=/r1", "-D", "WRITE_0=/w0", "-D", "DENY_0=/d0", "--", "/bin/sh", "-e", "-c", "echo hi"}
+	want := []string{"-D", "TAG=jidoka-tag", "-D", "READ_0=/r0", "-D", "READ_1=/r1", "-D", "WRITE_0=/w0", "-D", "DENY_0=/d0", "--", "/bin/sh", "-e", "-c", "echo hi"}
 	if !slices.Equal(args[3:], want) {
 		t.Fatalf("args after the profile = %q, want %q", args[3:], want)
 	}
@@ -22,13 +22,13 @@ func TestWrapPassesEveryPathAsAParameter(t *testing.T) {
 	for _, rule := range []string{
 		"(allow file-read*\n  (subpath (param \"READ_0\"))\n  (subpath (param \"READ_1\")))",
 		"(allow file-read* file-write*\n  (subpath (param \"WRITE_0\")))",
-		"(deny file-read* file-write* network-outbound\n  (subpath (param \"DENY_0\")))",
+		"(deny file-read* file-write* network-outbound\n  (subpath (param \"DENY_0\"))\n  (with message (param \"TAG\")))",
 	} {
 		if !strings.Contains(profile, rule) {
 			t.Fatalf("profile lacks %q:\n%s", rule, profile)
 		}
 	}
-	if !strings.HasSuffix(profile, "(param \"DENY_0\")))\n") {
+	if !strings.HasSuffix(profile, "(with message (param \"TAG\")))\n") {
 		t.Fatal("the denials must be the last rules, so they win")
 	}
 }
@@ -65,7 +65,7 @@ func TestEmptyListsAddNoRule(t *testing.T) {
 			t.Fatalf("profile allows too much with %q", rule)
 		}
 	}
-	if !strings.Contains(profile, "(deny default)") {
+	if !strings.Contains(profile, "(deny default (with message (param \"TAG\")))") {
 		t.Fatal("the profile must deny by default")
 	}
 }
@@ -94,7 +94,7 @@ func TestPrepareGivesTheRunItsOwnTemporaryDirectoryAndShim(t *testing.T) {
 	if shim, err := os.ReadFile(filepath.Join(root, "bin", "mktemp")); err != nil || string(shim) != string(mktempShim) {
 		t.Fatalf("mktemp shim: %v", err)
 	}
-	if !slices.Equal(policy.Write, []string{root, "/extra"}) || !slices.Equal(policy.Deny, []string{"/denied"}) || !slices.Contains(policy.Read, "/usr") {
+	if !slices.Equal(policy.Write, []string{root, "/extra"}) || !slices.Equal(policy.Deny, []string{"/denied"}) || !slices.Contains(policy.Read, "/usr") || !strings.HasPrefix(policy.Tag, "jidoka-") {
 		t.Fatalf("policy = %+v", policy)
 	}
 }

@@ -51,6 +51,10 @@ type Command struct {
 // example to run it under macOS Seatbelt.
 type Sandbox interface {
 	Wrap(command []string) []string
+	// Watch records what the sandbox denies from now until stop. stop(true)
+	// returns text that names what was denied, for the output of a process
+	// that failed, or "" when there is nothing to say. stop(false) discards it.
+	Watch() (stop func(explain bool) string)
 }
 
 type Options struct {
@@ -169,6 +173,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		return result, &RuntimeError{Cause: err}
 	}
 
+	explainDenials := func(State) {}
 	args := options.Command.Args
 	if options.Sandbox != nil {
 		// Find the program as an unsandboxed start would, with the runner's
@@ -211,6 +216,24 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		return completeOutcome(&result, log, runDirectory, StateCancelled, 130, errors.New("run cancelled"))
 	}
 
+	if options.Sandbox != nil {
+		stopWatch := options.Sandbox.Watch()
+		defer func() {
+			if stopWatch != nil {
+				stopWatch(false)
+			}
+		}()
+		// explainDenials appends what the sandbox denied a process that
+		// failed to its recorded output, after everything the process wrote.
+		// The live stream keeps the process's own last line for its error.
+		explainDenials = func(state State) {
+			explain := state == StateFailed || state == StateTimedOut
+			if denied := stopWatch(explain); denied != "" {
+				_ = log.appendOutput("stderr", []byte(denied))
+			}
+			stopWatch = nil
+		}
+	}
 	if err := command.Start(); err != nil {
 		closeFiles(stdinReader, stdinWriter, stdoutReader, stdoutWriter, stderrReader, stderrWriter)
 		return completeFailure(&result, log, runDirectory, fmt.Errorf("start command %q: %w", options.Command.Args[0], err))
@@ -248,6 +271,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	closeInput := func() { _ = stdinWriter.Close() }
 	closeStreams := func() { closeFiles(stdoutReader, stderrReader) }
 	state, exitCode, outcome := supervise(ctx, command.Process, processOwner, options.Command.Timeout, options.Command.IdleTimeout, &lastOutput, processResult, inputResult, streamErrors, streamsDone, closeInput, closeStreams, options.Stdout, options.Stderr)
+	explainDenials(state)
 	var cleanupFailure *processCleanupError
 	result.CleanupUnconfirmed = errors.As(outcome, &cleanupFailure)
 	result.ProcessStopped = !result.CleanupUnconfirmed
