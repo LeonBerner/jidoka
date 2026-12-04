@@ -89,7 +89,7 @@ export function JobView({ detail, role = "admin", error = "", onRetry, retrying 
     {state === "waiting" && <GatePanel key={`${ticket.id}:${ticket.gate?.step || ""}`} ticket={ticket} canRun={canRun} onDone={onChange} onSignedOut={onSignedOut} />}
     {failure && <FailurePanel reason={failure} />}
     <JobFacts ticket={ticket} state={state} parentID={parentID} runsOn={runsOn} runs={runs} figures={figures} />
-    {warning && <Notice>{warning}</Notice>}
+    {warning && <Notice state="attention">{warning}</Notice>}
     <MergeGatePanel ticket={ticket} />
     {result && !failure && finished && <ResultPanel result={result} />}
     {prompt && <Prompt text={prompt} />}

@@ -84,24 +84,24 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
     },
   });
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.jsx");
   await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
 
-  // Initial fetch failure renders inside styled .page-error banner with Retry button.
+  // Initial fetch failure renders an ErrorBanner with a Retry button.
   await eventually(() => {
-    const banner = document.querySelector('.page .page-error[role="alert"]');
-    assert.ok(banner, "expected .page-error banner inside .page");
+    const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
+    assert.ok(banner, "expected an error banner");
     assert.match(banner.textContent, /pipelines temporarily unavailable/);
     assert.ok(banner.querySelector("button"), "expected Retry button in error banner");
   });
 
   // Clicking Retry reloads options and displays the form.
-  await act(async () => document.querySelector('.page-error button').click());
+  await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
   await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
-  assert.equal(document.querySelector(".page-error"), null);
+  assert.equal(document.querySelector('[data-slot="error-banner"]'), null);
 
   await act(async () => setValue(document.querySelector("#new-job-prompt"), "Fix the tests"));
-  const submitBtn = document.querySelector('form.new-job button[type="submit"]');
+  const submitBtn = document.querySelector('form[data-new-job] button[type="submit"]');
   await act(async () => { submitBtn.click(); });
 
   assert.equal(document.querySelector("#new-job-repo").disabled, true, "repo select disabled while starting");
@@ -111,7 +111,7 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
   assert.equal(document.querySelector("#new-job-prompt").disabled, true, "prompt textarea disabled while starting");
   assert.equal(submitBtn.disabled, true);
   assert.match(submitBtn.textContent, /Starting/);
-  assert.ok(submitBtn.querySelector(".state-working"), "expected spinning LoaderCircle on submit button");
+  assert.ok(submitBtn.querySelector(".lucide-loader-circle"), "expected the running LoaderCircle on submit button");
 
   // Rejecting submission re-enables controls and keeps the form usable.
   await act(async () => runDeferred.resolve(reply(500, { error: "runner queue full" })));
@@ -511,11 +511,11 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   });
 
   // JobsPage
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs-page.jsx");
+  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   let root = await env.render(React.createElement(JobsPage, { runners: [], onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('.page .page-error[role="alert"]')?.textContent || "", /jobs fetch failed/));
-  await act(async () => document.querySelector(".page-error button").click());
-  await eventually(() => assert.equal(document.querySelector(".page-error"), null));
+  await eventually(() => assert.match(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /jobs fetch failed/));
+  await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
+  await eventually(() => assert.equal(document.querySelector('[data-slot="error-banner"]'), null));
   await act(async () => root.unmount());
 
   // DashboardPage

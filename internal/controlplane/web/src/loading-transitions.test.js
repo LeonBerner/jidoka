@@ -210,22 +210,22 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     }),
   });
 
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs-page.jsx");
+  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   await env.render(React.createElement(JobsPage, { runners: [], pageSize: 3, onSignedOut: () => {} }));
 
   // Cold load on Board renders 4-column board skeleton instead of bare Loading jobs.
-  assert.ok(document.querySelector(".jobs-skeleton[data-view='board'][role='status'][aria-busy='true']"));
+  assert.ok(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']"));
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.equal(document.querySelectorAll(".jobs-skeleton .board-column").length, 4);
+  assert.equal(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-column]").length, 4);
 
   // Toggling to List while still cold loading swaps to List skeleton, then back to Board.
-  const listBtn = [...document.querySelectorAll(".range button")].find(btn => btn.textContent.includes("List"));
-  const boardBtn = [...document.querySelectorAll(".range button")].find(btn => btn.textContent.includes("Board"));
+  const listBtn = [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(btn => btn.textContent.includes("List"));
+  const boardBtn = [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(btn => btn.textContent.includes("Board"));
   await act(async () => listBtn.click());
-  assert.ok(document.querySelector(".jobs-skeleton[data-view='list'][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll(".jobs-skeleton .skeleton-table-row").length, 6);
+  assert.ok(document.querySelector("[data-jobs-skeleton][data-view='list'][role='status'][aria-busy='true']"));
+  assert.equal(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length, 6);
   await act(async () => boardBtn.click());
-  assert.ok(document.querySelector(".jobs-skeleton[data-view='board'][role='status'][aria-busy='true']"));
+  assert.ok(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']"));
 
   // Resolve latest Board load.
   await eventually(() => assert.ok(pending.some(req => req.url.includes("view=board"))));
@@ -240,16 +240,16 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     counts: { queued: 1, running: 0, done: 2, failed: 1, needs_person: 0, cancelled: 0 },
     sources: ["linear"],
   })));
-  await eventually(() => assert.equal(document.querySelectorAll(".board-card").length, 2));
-  assert.equal(document.querySelector(".jobs-skeleton"), null);
+  await eventually(() => assert.equal(document.querySelectorAll("[data-job-card]").length, 2));
+  assert.equal(document.querySelector("[data-jobs-skeleton]"), null);
 
   // Toggle Board -> List while List fetch is held: List renders immediately with preserved tickets (no blank collapse) + refreshing indicator.
   await act(async () => listBtn.click());
   await eventually(() => assert.ok(pending.some(req => req.url.includes("limit=3&offset=0"))));
-  assert.equal(document.querySelector(".jobs-skeleton"), null);
-  assert.equal(document.querySelectorAll("table.jobs tbody tr").length, 2, "List immediately projects loaded jobs with no blank collapse");
-  assert.ok(document.querySelector('.page-refresh[aria-label="Refreshing Jobs"]'));
-  assert.equal(document.querySelector(".page-updating").getAttribute("data-refreshing"), "true");
+  assert.equal(document.querySelector("[data-jobs-skeleton]"), null);
+  assert.equal(document.querySelectorAll("[data-job-row]").length, 2, "List immediately projects loaded jobs with no blank collapse");
+  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
+  assert.equal(document.querySelector("[data-jobs-body]").getAttribute("data-refreshing"), "true");
 
   // Resolve List Page 1.
   await act(async () => pending.pop().resolve(reply(200, {
@@ -260,15 +260,15 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     counts: { queued: 1, running: 0, done: 2, failed: 1, needs_person: 0, cancelled: 0 },
     sources: ["linear"],
   })));
-  await eventually(() => assert.equal(document.querySelectorAll("table.jobs tbody tr").length, 3));
-  assert.equal(document.querySelector(".page-refresh"), null);
+  await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 3));
+  assert.equal(document.querySelector('[aria-label="Refreshing Jobs"]'), null);
 
   // Click Next page while Page 2 fetch is held: Page 1 rows stay visible with refreshing indicator.
-  const nextBtn = [...document.querySelectorAll(".pagination button")].find(btn => btn.textContent.includes("Next"));
+  const nextBtn = [...document.querySelectorAll(`nav[aria-label="Jobs pages"] button`)].find(btn => btn.textContent.includes("Next"));
   await act(async () => nextBtn.click());
   await eventually(() => assert.ok(pending.some(req => req.url.includes("offset=3"))));
-  assert.equal(document.querySelectorAll("table.jobs tbody tr").length, 3, "previous page rows stay visible while next page loads");
-  assert.ok(document.querySelector('.page-refresh[aria-label="Refreshing Jobs"]'));
+  assert.equal(document.querySelectorAll("[data-job-row]").length, 3, "previous page rows stay visible while next page loads");
+  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
 
   await act(async () => pending.pop().resolve(reply(200, {
     tickets: listPage2,
@@ -278,20 +278,20 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     counts: { queued: 1, running: 0, done: 2, failed: 1, needs_person: 0, cancelled: 0 },
     sources: ["linear"],
   })));
-  await eventually(() => assert.equal(document.querySelectorAll("table.jobs tbody tr").length, 1));
-  assert.equal(document.querySelector(".page-refresh"), null);
+  await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 1));
+  assert.equal(document.querySelector('[aria-label="Refreshing Jobs"]'), null);
 
   // Toggle back List -> Board while Board revalidation is held: cached Board renders immediately with zero blank flash.
   await act(async () => boardBtn.click());
-  assert.equal(document.querySelectorAll(".board-card").length, 2, "cached Board snapshot renders immediately");
-  assert.ok(document.querySelector('.page-refresh[aria-label="Refreshing Jobs"]'));
+  assert.equal(document.querySelectorAll("[data-job-card]").length, 2, "cached Board snapshot renders immediately");
+  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
 
   // Apply quick filter Failed while request is held: previous Board stays visible with refreshing indicator.
-  const failedChip = document.querySelector('.filter-chip[data-filter="failed"]');
+  const failedChip = document.querySelector('[aria-label="Show jobs that are"] [data-value="failed"]');
   await act(async () => failedChip.click());
   await eventually(() => assert.ok(pending.some(req => req.url.includes("state=failed"))));
-  assert.equal(document.querySelectorAll(".board-card").length, 2, "previous cards stay visible while filter fetches");
-  assert.ok(document.querySelector('.page-refresh[aria-label="Refreshing Jobs"]'));
+  assert.equal(document.querySelectorAll("[data-job-card]").length, 2, "previous cards stay visible while filter fetches");
+  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
 });
 
 test("Job detail and step log render layout-matched skeletons during cold loads", { timeout: 30000 }, async context => {
@@ -362,15 +362,16 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
   await act(async () => root.unmount());
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.jsx");
   root = await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
-  assert.ok(document.querySelector(".new-job-skeleton[role='status'][aria-busy='true']"));
-  assert.ok(document.querySelector(".new-job-skeleton .skeleton-textarea"));
+  assert.ok(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']"));
+  assert.ok(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place");
+  assert.equal(document.querySelector("h1").textContent, "New job", "the title shows while the form loads");
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
 
   await act(async () => pipelinesDeferred.resolve(reply(200, { default: "ship", pipelines: [{ name: "ship", steps: [{ name: "work", agents: [] }] }] })));
   await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
-  assert.equal(document.querySelector(".new-job-skeleton"), null);
+  assert.equal(document.querySelector("[data-new-job-skeleton]"), null);
 });
 
 test("Automations renders list skeleton and shows option loading + retryable errors in both Editor and Run dialogs", { timeout: 30000 }, async context => {

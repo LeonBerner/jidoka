@@ -97,6 +97,37 @@ test("a status badge is an icon and a word for each andon state, never colour al
   assert.equal(unknown.querySelector("[data-slot=status-badge]").dataset.andon, "queued", "an unknown state is shown as queued");
 });
 
+test("a segmented control presses one option, counts each, and hands back the one chosen", async context => {
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const { Toolbar } = await load(context, "/src/components/ui/toolbar.jsx");
+  const chosen = [];
+  const options = [{ value: "", label: "All" }, { value: "failed", label: "Failed", count: 2 }, { value: "running", label: "Running", count: 0 }];
+  const dom = new JSDOM('<div id="root"></div>');
+  const markup = renderToStaticMarkup(React.createElement(Toolbar, { label: "Filter jobs" }, React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "failed", onChange: value => chosen.push(value) })));
+  dom.window.document.getElementById("root").innerHTML = markup;
+  const document = dom.window.document;
+  assert.equal(document.querySelector('[data-slot="toolbar"]').getAttribute("role"), "group");
+  assert.equal(document.querySelector('[data-slot="toolbar"]').getAttribute("aria-label"), "Filter jobs");
+  const group = document.querySelector('[data-slot="segmented-control"]');
+  assert.equal(group.getAttribute("role"), "group");
+  assert.equal(group.getAttribute("aria-label"), "Show jobs that are");
+  const buttons = [...group.querySelectorAll("button")];
+  assert.deepEqual(buttons.map(button => [button.dataset.value, button.getAttribute("aria-pressed"), button.type]), [["", "false", "button"], ["failed", "true", "button"], ["running", "false", "button"]]);
+  assert.deepEqual(buttons.map(button => button.querySelector('[data-slot="segmented-count"]')?.textContent ?? null), [null, "2", "0"], "a count of 0 still shows");
+  assert.match(buttons[1].className, /aria-pressed:font-medium/, "the pressed option changes weight, not only colour");
+
+  const { createRoot } = await import("react-dom/client");
+  const live = new JSDOM('<div id="root"></div>');
+  const saved = ["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  Object.assign(globalThis, { window: live.window, document: live.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+  context.after(() => { for (const [name, descriptor] of saved) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
+  const root = createRoot(live.window.document.getElementById("root"));
+  await act(async () => root.render(React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "", onChange: value => chosen.push(value) })));
+  await act(async () => live.window.document.querySelector('[data-value="running"]').click());
+  assert.deepEqual(chosen, ["running"]);
+  await act(async () => root.unmount());
+});
+
 test("a field labels its control and announces its hint or error", async context => {
   const { Field } = await load(context, "/src/components/ui/field.jsx");
   const { Input } = await load(context, "/src/components/ui/input.jsx");
@@ -119,6 +150,21 @@ test("a field labels its control and announces its hint or error", async context
   assert.equal(note.getAttribute("role"), "alert");
 
   assert.equal(render({}).querySelector("input").hasAttribute("aria-describedby"), false);
+
+  const described = new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Pipeline", hint: "Runs in order" }, React.createElement(Input, { id: "pipeline", "aria-describedby": "pipeline-about" })))).window.document;
+  assert.equal(described.querySelector("input").getAttribute("aria-describedby"), "pipeline-about pipeline-note", "the control's own description stays, and the note joins it");
+});
+
+test("a notice says what is so in a state's colours and icon, politely", async context => {
+  const { Notice } = await load(context, "/src/components/ui/notice.jsx");
+  const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Notice, props, "No runner is online"))).window.document;
+  const queued = render({}).querySelector("[data-slot=notice]");
+  assert.equal(queued.getAttribute("role"), "status");
+  assert.equal(queued.dataset.andon, "queued", "a notice is about waiting unless told otherwise");
+  assert.equal(queued.querySelector("svg").getAttribute("aria-hidden"), "true");
+  assert.match(queued.textContent, /No runner is online/);
+  assert.equal(render({ state: "attention" }).querySelector("[data-slot=notice]").dataset.andon, "attention");
+  assert.equal(render({ state: "exploded" }).querySelector("[data-slot=notice]").dataset.andon, "queued");
 });
 
 test("confirm in place offers a way back and the action, and holds both while busy", async context => {
@@ -225,15 +271,6 @@ test("a status icon stands alone in its state's solid, and is named only when no
   assert.match(renderToStaticMarkup(React.createElement(StatusIcon, { state: "nonsense" })), /data-andon="queued"/);
 });
 
-test("a notice is a status on its state's tint, with the state's icon", async context => {
-  const { Notice } = await load(context, "/src/components/ui/notice.jsx");
-  const html = renderToStaticMarkup(React.createElement(Notice, null, "No online runner has Codex"));
-  assert.match(html, /data-slot="notice" data-andon="attention" role="status"/);
-  assert.match(html, /bg-\(--status-attention-tint\) text-\(--status-attention-fg\)/);
-  assert.match(html, /lucide-hand/);
-  assert.match(renderToStaticMarkup(React.createElement(Notice, { state: "stopped" }, "x")), /lucide-octagon-x/);
-});
-
 test("an inline description list sets each term over its value", async context => {
   const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.jsx");
   const h = React.createElement;
@@ -282,7 +319,7 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
   assert.equal(details().open, true, "a held disclosure waits for its caller");
 });
 
-test("a segmented control is a named group of buttons, one pressed, that never wrap", async context => {
+test("a segmented control is a named group of buttons, one pressed, whose labels never wrap", async context => {
   const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
   const options = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
   const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Time range", options, value: 14, onChange() {} }))).window.document;
@@ -292,6 +329,15 @@ test("a segmented control is a named group of buttons, one pressed, that never w
   const buttons = [...group.querySelectorAll("button")];
   assert.deepEqual(buttons.map(button => [button.textContent, button.getAttribute("aria-pressed"), button.type]), [["7 days", "false", "button"], ["14 days", "true", "button"], ["30 days", "false", "button"]]);
   for (const button of buttons) assert.ok(button.classList.contains("whitespace-nowrap"), "a label never wraps to two lines");
+});
+
+test("a segmented control sets an option marked mono in the code face", async context => {
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const options = [{ value: "", label: "All steps" }, { value: "ship", label: "ship", mono: true }];
+  const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Filter by step", options, value: "", onChange() {} }))).window.document;
+  const [all, ship] = document.querySelectorAll("button");
+  assert.ok(ship.classList.contains("font-mono"), "a step name is in mono");
+  assert.ok(!all.classList.contains("font-mono"), "a plain label is not");
 });
 
 test("a figure is its label, its number in tabular figures and its detail, in one framed row", async context => {

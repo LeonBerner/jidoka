@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, CircleDashed, GitBranch, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Switch } from "@/components/ui/checkbox";
@@ -15,8 +15,8 @@ import { Field } from "@/components/ui/field";
 import { Figure, figureNames } from "@/components/ui/figure";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
-import { Notice } from "@/components/ui/notice";
 import { Meter } from "@/components/ui/meter";
+import { Notice } from "@/components/ui/notice";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -28,6 +28,7 @@ import { StatusIcon } from "@/components/ui/status-icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
+import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AgentBadge } from "./agent-badge.jsx";
 import { HarnessBadge } from "./harness-mark.jsx";
@@ -227,6 +228,33 @@ function Overlays() {
   </Section>;
 }
 
+const quickFilters = [
+  { value: "", label: "All" },
+  { value: "running", label: "Running", count: 3 },
+  { value: "failed", label: "Failed", count: 2 },
+  { value: "needs_person", label: "Needs a person", count: 1 },
+];
+
+function Toolbars() {
+  const [view, setView] = useState("board");
+  const [quick, setQuick] = useState("");
+  return <Section title="Segmented control and toolbar">
+    <Row label="Segmented control">
+      <SegmentedControl label="Show jobs as" value={view} onChange={setView} options={[
+        { value: "board", label: "Board", icon: Columns3 },
+        { value: "list", label: "List", icon: List },
+      ]} />
+    </Row>
+    <Toolbar label="Filter jobs">
+      <SegmentedControl label="Show jobs that are" value={quick} onChange={next => setQuick(next === quick ? "" : next)} options={quickFilters} />
+      <Select className="sm:w-48" aria-label="Source" defaultValue="">
+        <option value="">All sources</option>
+        <option value="linear">Linear</option>
+      </Select>
+    </Toolbar>
+  </Section>;
+}
+
 function Navigation() {
   return <Section title="Tabs">
     <Tabs defaultValue="jobs">
@@ -291,10 +319,12 @@ function States() {
     <EmptyState title="No jobs yet" figure="jobs" action={<Button variant="primary">Start job</Button>}>
       <p>Start one from an issue, or with New job.</p>
     </EmptyState>
-    <Notice>No online runner has Codex, which this job’s agents run, so it cannot start. Install it on a runner and restart the runner.</Notice>
+    <Notice state="attention">No online runner has Codex, which this job’s agents run, so it cannot start. Install it on a runner and restart the runner.</Notice>
     <ErrorBanner message="Couldn’t reach the runner. It last checked in 4m ago. Check the runner’s logs, then retry." onRetry={() => {}} />
     <ErrorBanner message="Couldn’t load the pipelines." onRetry={() => {}} retrying />
     <ErrorBanner message="This token can’t start jobs." />
+    <Notice>No runners are online. You can still start a job, and it waits in the queue until a runner connects. <TextLink href="#/gallery">View runners</TextLink></Notice>
+    <Notice state="attention">2 jobs wait for an approval</Notice>
   </Section>;
 }
 
@@ -340,6 +370,7 @@ export default function Gallery() {
       <Containers />
       <Overlays />
       <Navigation />
+      <Toolbars />
       <Figures />
       <States />
       <Drawings />

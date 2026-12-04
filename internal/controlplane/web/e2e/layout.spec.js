@@ -22,8 +22,20 @@ test.describe("phone", () => {
     expect(new Set(links.map(link => link.top)).size, "the five links share one row").toBe(1);
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const [last] = await box(page.locator(".app-main .page > *").last());
+    const [last] = await box(page.locator(".app-main [data-page] > *").last());
     expect(last.bottom, "the end of the page scrolls above the bar").toBeLessThanOrEqual(bar.top);
+  });
+
+  test("New job keeps Start job in view above the bar, past a long prompt", async ({ page }) => {
+    await open(page, "#/new");
+    const start = page.getByRole("button", { name: "Start job" });
+    const [bar] = await box(page.getByRole("navigation", { name: "Primary" }));
+    await expect(start, "Start job shows before any scrolling").toBeInViewport();
+    await page.locator("#new-job-prompt").fill(Array.from({ length: 40 }, (_, line) => `Line ${line + 1} of the spec`).join("\n"));
+    await page.locator("#new-job-prompt").focus();
+    await expect(start).toBeInViewport();
+    const [button] = await box(start);
+    expect(button.bottom, "Start job sits above the bottom bar").toBeLessThanOrEqual(bar.top);
   });
 
   test("the dashboard chart leaves room for its last date", async ({ page }) => {
@@ -68,7 +80,7 @@ test.describe("phone", () => {
 
   test("the board is one column", async ({ page }) => {
     await open(page, "#/jobs");
-    const columns = await box(page.locator(".board-column"));
+    const columns = await box(page.locator("[data-board-column]"));
     expect(new Set(columns.map(column => column.left)).size).toBe(1);
   });
 });
@@ -78,7 +90,7 @@ test.describe("desktop", () => {
 
   test("board columns sit side by side at one full height", async ({ page }) => {
     await open(page, "#/jobs");
-    const columns = await box(page.locator(".board-column"));
+    const columns = await box(page.locator("[data-board-column]"));
     expect(columns.length).toBeGreaterThan(1);
     expect(new Set(columns.map(column => column.top)).size, "one row").toBe(1);
     expect(new Set(columns.map(column => column.height)).size, "one height").toBe(1);
@@ -145,11 +157,30 @@ test.describe("desktop", () => {
   test("the New job form draws one chevron per select, one title hint, and keeps Start job in view", async ({ page }) => {
     await open(page, "#/new");
     const selects = page.locator(".app-main select");
-    await expect(page.locator(".app-main .select-field-chevron")).toHaveCount(await selects.count());
+    await expect(page.locator(".app-main [data-slot=select] > svg")).toHaveCount(await selects.count());
     for (const select of await selects.all()) await expect(select).toHaveCSS("background-image", "none");
-    await expect(page.getByText("The first line becomes the job's title.")).toHaveCount(1);
+    await expect(page.getByText("The first line becomes the job’s title")).toHaveCount(1);
     await expect(page.locator("#new-job-prompt")).toHaveAttribute("rows", "8");
     await expect(page.getByRole("button", { name: "Start job" })).toBeInViewport();
+  });
+
+  test("the New job form is used by keyboard alone, in reading order", async ({ page }) => {
+    await open(page, "#/new");
+    await page.locator("#new-job-repo").focus();
+    const order = ["#new-job-base-branch", "#new-job-pipeline", "#new-job-prompt", "#new-job-harness", "#new-job-model"];
+    for (const id of order) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator(id)).toBeFocused();
+      await expect(page.locator(id)).toHaveCSS("outline-style", "solid");
+    }
+    await page.keyboard.press("Tab");
+    const start = page.getByRole("button", { name: "Start job" });
+    await expect(start).toBeFocused();
+    await expect(start).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#new-job-prompt"), "a failed start takes focus to the field to fix").toBeFocused();
+    await expect(page.locator("#new-job-prompt")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Say what the agent should do")).toBeVisible();
   });
 
   test("Team tables scroll inside their own frame", async ({ page }) => {
@@ -188,7 +219,8 @@ test.describe("loading", () => {
       let release;
       const held = new Promise(resolve => { release = resolve; });
       await open(page, hash, { held });
-      const skeleton = page.locator(".skeleton, [data-slot=skeleton]").first();
+      // Legacy screens draw .skeleton; screens on the tokens draw the Skeleton primitive.
+      const skeleton = page.locator('.skeleton, [data-slot="skeleton"]').first();
       await expect(skeleton).toBeVisible();
       await expect(skeleton, "reduced motion stops the shimmer").toHaveCSS("animation-name", "none");
       await expect(page.locator(".page-note").filter({ hasText: /^Loading\b/ })).toHaveCount(0);

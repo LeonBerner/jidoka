@@ -18,8 +18,8 @@ export const screens = [
   { name: "dashboard", hash: "#/dashboard", themes },
   { name: "dashboard-models", hash: "#/dashboard", tab: "Models", themes },
   { name: "dashboard-spending", hash: "#/dashboard", tab: "Spending", themes },
-  { name: "jobs-board", hash: "#/jobs" },
-  { name: "jobs-list", hash: "#/jobs", storage: listView },
+  { name: "jobs-board", hash: "#/jobs", themes },
+  { name: "jobs-list", hash: "#/jobs", storage: listView, themes },
   // Job detail is on the tokens, so every state of it is shot in both themes.
   { name: "job-running", hash: "#/jobs/t_running", themes },
   { name: "job-queued", hash: "#/jobs/t_queued", themes },
@@ -35,7 +35,9 @@ export const screens = [
   // On a phone the automations table and the Team tables push the page wider
   // than the screen. That is a bug to fix, not a promise; drop the flag then.
   { name: "automations", hash: "#/automations", overflowsOnPhone: true },
-  { name: "new-job", hash: "#/new" },
+  { name: "new-job", hash: "#/new", themes },
+  // Start job on an empty form: the error sits on the prompt, which has focus.
+  { name: "new-job-invalid", hash: "#/new", click: "Start job", themes },
   { name: "runners", hash: "#/runners" },
   { name: "settings-overview", hash: "#/settings/overview", themes },
   { name: "settings-projects", hash: "#/settings/projects", themes },
@@ -46,7 +48,7 @@ export const screens = [
   { name: "settings-pipelines", hash: "#/settings/pipelines" },
   { name: "settings-account", hash: "#/settings/account" },
   { name: "viewer-inbox", hash: "#/inbox", scenario: "viewer", themes },
-  { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer" },
+  { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
   { name: "viewer-job-gate", hash: "#/jobs/t_gate", scenario: "viewer", themes },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer" },
   { name: "empty-inbox", hash: "#/inbox", scenario: "empty", themes },
@@ -54,7 +56,7 @@ export const screens = [
   // A set-up install before its first job: the dashboard's own empty state.
   { name: "no-jobs-dashboard", hash: "#/dashboard", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
-  { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true },
+  { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true, themes },
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
   { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
@@ -62,11 +64,12 @@ export const screens = [
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "error-inbox", hash: "#/inbox", scenario: "error" },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error", themes },
-  { name: "error-jobs", hash: "#/jobs", scenario: "error" },
+  { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true, themes },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
   { name: "error-runners", hash: "#/runners", scenario: "error" },
+  { name: "error-new-job", hash: "#/new", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },

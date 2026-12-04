@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
-import { canStart, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "./new-job.js";
+import { canStart, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "./new-job.js";
 
 test("a new job is a run API request with a key of its own", () => {
   assert.equal(newJobKey(() => "abc"), "ui-abc");
@@ -102,6 +102,18 @@ test("pipelineInputs, initialInputValues, canStart and runRequest handle declare
   );
 });
 
+test("fieldErrors names each field a job cannot start without, in the form's order", () => {
+  const declared = pipelineInputs({ inputs: { region: { default: "us-east-1" }, environment: {}, cluster: {} } });
+  assert.deepEqual(fieldErrors({ prompt: "  ", inputs: { environment: " ", region: "" }, pipelineInputs: declared }), {
+    "input:cluster": "Enter a value for cluster",
+    "input:environment": "Enter a value for environment",
+    prompt: "Say what the agent should do",
+  });
+  assert.deepEqual(Object.keys(fieldErrors({ prompt: "", pipelineInputs: declared })), ["input:cluster", "input:environment", "prompt"], "inputs come before the prompt, as on the form");
+  assert.deepEqual(fieldErrors({ prompt: "Deploy", inputs: { cluster: "a", environment: "b" }, pipelineInputs: declared }), {}, "an input with a default is optional");
+  assert.deepEqual(fieldErrors({ prompt: "Fix it" }), {});
+});
+
 test("harness labels show online status and model placeholders match the selected harness", () => {
   assert.deepEqual(supportedHarnesses, ["agy", "claude", "codex", "pi"]);
   assert.equal(harnessOptionLabel("claude", new Set()), "Claude Code");
@@ -185,27 +197,41 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     await server.close();
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
   await act(async () => root.render(React.createElement(NewJobPage, { onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector("#new-job-pipeline")));
 
+  // The pipeline select announces what the chosen pipeline runs.
+  assert.match(document.querySelector("#new-job-pipeline").getAttribute("aria-describedby"), /new-job-pipeline-about/);
+
   // Default pipeline declares no inputs.
-  assert.equal(document.querySelector(".preset-inputs"), null);
+  assert.equal(document.querySelector("[data-pipeline-inputs]"), null);
 
   // Switch to deploy pipeline: inputs render with default pre-filled and required marked.
   await choose("#new-job-pipeline", "deploy");
-  assert.ok(document.querySelector(".preset-inputs"));
-  assert.equal(document.querySelector(".preset-inputs legend").textContent, "Pipeline inputs");
+  assert.ok(document.querySelector("[data-pipeline-inputs]"));
+  assert.equal(document.querySelector("[data-pipeline-inputs] legend").textContent, "Pipeline inputs");
   assert.equal(document.querySelector("#new-job-input-region").value, "us-east-1");
   assert.equal(document.querySelector("#new-job-input-environment").required, true);
   assert.equal(document.querySelector("#new-job-input-region").required, false);
 
   await type("#new-job-prompt", "Deploy release");
   const submitBtn = () => document.querySelector('form button[type="submit"]');
-  assert.equal(submitBtn().disabled, true, "required input environment is still empty");
+  const environment = () => document.querySelector("#new-job-input-environment");
+  assert.equal(environment().hasAttribute("aria-invalid"), false, "no error shows before Start job is pressed");
+
+  // Start job with the required input empty: the error is on that field, focus goes to it, nothing is posted.
+  await act(async () => submitBtn().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  assert.equal(posted.length, 0, "required input environment is still empty");
+  assert.equal(environment().getAttribute("aria-invalid"), "true");
+  const note = document.getElementById(environment().getAttribute("aria-describedby"));
+  assert.equal(note.textContent, "Enter a value for environment");
+  assert.equal(note.getAttribute("role"), "alert");
+  assert.equal(document.activeElement, environment());
+  assert.equal(document.querySelector('[data-slot="error-banner"]'), null, "a field error is not a banner");
 
   await type("#new-job-input-environment", "staging");
-  assert.equal(submitBtn().disabled, false);
+  assert.equal(environment().hasAttribute("aria-invalid"), false, "the error clears as the field is filled");
 
   await act(async () => submitBtn().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   await eventually(() => assert.equal(posted.length, 1));
@@ -241,7 +267,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
     await server.close();
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
   await act(async () => root.render(React.createElement(NewJobPage, { onSignedOut: () => {} })));
 
   await eventually(() => assert.ok(document.querySelector("#new-job-harness")));
@@ -294,13 +320,13 @@ test("NewJobPage still loads when /api/v1/runners fails", { timeout: 30000 }, as
     await server.close();
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
   await act(async () => root.render(React.createElement(NewJobPage, { onSignedOut: () => {} })));
 
   await eventually(() => assert.ok(document.querySelector("#new-job-harness")));
   const harnessOptions = [...document.querySelectorAll("#new-job-harness option")].map(opt => opt.textContent);
   assert.deepEqual(harnessOptions, ["Pipeline default", "Antigravity", "Claude Code", "Codex", "Pi"]);
-  assert.equal(document.querySelector(".page-warning"), null, "runners fetch error must not show false 0-runner warning");
+  assert.equal(document.querySelector('[data-slot="notice"]'), null, "runners fetch error must not show false 0-runner warning");
 });
 
 test("NewJobPage replaces form with role-aware empty state when 0 repos exist, and warns without blocking when 0 runners are online", { timeout: 30000 }, async context => {
@@ -322,40 +348,41 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
     await server.close();
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
 
   // 1. 0 repositories + admin: replaces form with empty state linking to #/settings/projects.
   await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-admin", role: "admin", onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
-  assert.equal(document.querySelector("form.new-job"), null, "broken disabled form is replaced when 0 repos exist");
+  assert.equal(document.querySelector("form[data-new-job]"), null, "broken disabled form is replaced when 0 repos exist");
   assert.ok(document.querySelector('[data-slot="empty-state"] a[href="#/settings/projects"]'), "admin sees link to Projects");
-  assert.equal(document.querySelector(".page-warning"), null);
+  assert.equal(document.querySelectorAll('[data-slot="empty-state"] a').length, 1, "the empty state has one action: Projects");
+  assert.equal(document.querySelector('[data-slot="notice"]'), null);
 
   // 2. 0 repositories + member: replaces form with member guidance and NO #/settings/projects dead-end link.
   await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-member", role: "member", onSignedOut: () => {} })));
   await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]')?.textContent || "", /Ask an admin/));
-  assert.equal(document.querySelector("form.new-job"), null);
+  assert.equal(document.querySelector("form[data-new-job]"), null);
   assert.equal(document.querySelector('a[href="#/settings/projects"]'), null, "member must not see admin-only Projects link");
 
   // 3. >=1 repository + 0 online runners (offline runner only): shows non-blocking warning linking to #/runners while keeping form usable.
   repositories = ["owner/app"];
   runners = [{ name: "stale-box", last_contact: "2026-01-01T00:00:00Z", harnesses: ["steps", "claude"] }];
   await act(async () => root.render(React.createElement(NewJobPage, { key: "zero-runners", role: "member", onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector("form.new-job")));
-  const warning = document.querySelector('.page-warning[role="status"]');
+  await eventually(() => assert.ok(document.querySelector("form[data-new-job]")));
+  const warning = document.querySelector('[data-slot="notice"][role="status"]');
   assert.ok(warning, "expected non-blocking 0-runner warning banner");
   assert.match(warning.textContent, /No runners are online/);
   assert.ok(warning.querySelector('a[href="#/runners"]'), "warning links to #/runners");
   const staleHarnessOptions = [...document.querySelectorAll("#new-job-harness option")].map(opt => opt.textContent);
   assert.deepEqual(staleHarnessOptions, ["Pipeline default", "Antigravity", "Claude Code", "Codex", "Pi"], "stale offline runner must not populate onlineHarnesses");
   await type("#new-job-prompt", "Queue even while offline");
-  assert.equal(document.querySelector('form.new-job button[type="submit"]').disabled, false, "0-runner warning is non-blocking");
+  assert.equal(document.querySelector('form[data-new-job] button[type="submit"]').disabled, false, "0-runner warning is non-blocking");
 
   // 4. >=1 repository + online runner: hides 0-runner warning.
   runners = [{ name: "live-box", last_contact: new Date().toISOString(), harnesses: ["steps", "claude"] }];
   await act(async () => root.render(React.createElement(NewJobPage, { key: "online-runner", role: "member", onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector("form.new-job")));
-  assert.equal(document.querySelector(".page-warning"), null, "online runner hides 0-runner warning");
+  await eventually(() => assert.ok(document.querySelector("form[data-new-job]")));
+  assert.equal(document.querySelector('[data-slot="notice"]'), null, "online runner hides 0-runner warning");
 });
 
 async function type(selector, value) {

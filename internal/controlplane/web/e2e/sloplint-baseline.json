@@ -1,21 +1,15 @@
 {
   "19 src/automations-view.jsx dash \"—\" in copy": 1,
-  "19 src/jobs-page.jsx dash \"–\" in copy": 1,
   "19 src/team-pages.jsx dash \"—\" in copy": 1,
   "34 #/automations [#px] horizontal scroll: scrollWidth # > viewport #": 5,
   "39a src/styles.css disabled via opacity alone on .select-field select:disabled + .select-field-chevron": 1,
   "39a src/styles.css focus state via border on .field-control:focus": 1,
   "40 #/automations [#px] contrast #:# against the pixels behind < #:# on span.automation-source-tag \"File\"": 1,
-  "40 #/jobs [#px] a field's edge is under #:# against what surrounds it: select.field-control #:#": 1,
-  "40 #/new [#px] a field's edge is under #:# against what surrounds it: select.field-control #:#, input.field-control #:#…": 1,
-  "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .board-column)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .modal-backdrop)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .pipeline)": 1,
-  "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (box-shadow on .board-card)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (box-shadow on .modal)": 1,
   "67 src/styles.css .automations th: uppercase tracked #em at #px in a label role": 1,
   "67 src/styles.css .data-table th: uppercase tracked #em at #px in a label role": 1,
-  "67 src/styles.css .jobs th: uppercase tracked #em at #px in a label role": 1,
   "67 src/styles.css .label: uppercase tracked #em at #px in a label role": 1,
   "73 #/settings/pipelines [#px] text painted under another element: span.agent-badge-model over \"Apply this backf\"; span.agent-badge-model ove…": 1
 }

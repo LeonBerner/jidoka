@@ -154,8 +154,9 @@
   --size-icon-lg: 20px;
   --icon-stroke-width: 1.75;
 
-  /* Widths: a dialog, a tooltip, a line of prose. */
+  /* Widths: a dialog, a tooltip, a line of prose, a form page. */
   --size-dialog: 32rem;
   --size-tooltip: 20rem;
   --size-prose: 64ch;
+  --size-form: 48rem;
 }
