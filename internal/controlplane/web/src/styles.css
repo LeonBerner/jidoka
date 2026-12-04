@@ -249,7 +249,7 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--backgro
 /* Shared (#21 to #32). Every page is a left-aligned column of blocks with golden-ratio spacing rhythm (8 / 13 / 21 / 34px). */
 .page { display: flex; flex-direction: column; gap: 18px; padding: 24px 34px 56px; }
 .page-head { display: flex; min-height: 36px; align-items: center; justify-content: space-between; gap: 16px; }
-main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -.024em; }
+main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -.024em; }
 .page-sub { margin-top: 4px; color: var(--muted-foreground); font-size: 13.5px; }
 .page-note { max-width: 62ch; color: var(--muted-foreground); font-size: 13.5px; line-height: 1.6; }
 .page-note a, .empty a, .page-warning a { color: var(--info); text-decoration: underline; }
@@ -742,15 +742,11 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
   .chart-body, .chart-dates { padding-right: 20px; }
 }
 
-/* #21 Settings shell. A side nav of topics beside one topic's page. */
-.settings-page { display: grid; grid-template-columns: 188px minmax(0, 1fr); align-items: start; gap: 32px; }
-.settings-nav { position: sticky; top: 28px; display: flex; flex-direction: column; gap: 2px; }
-.settings-nav-title { padding: 4px 10px 8px; }
-.settings-nav-item { position: relative; display: flex; align-items: center; gap: 8px; border-radius: 8px; padding: 7px 10px; color: var(--muted-foreground); font-size: 14px; line-height: 20px; }
-.settings-nav-item:hover { background: var(--muted); color: var(--foreground); }
-.settings-nav-item-active, .settings-nav-item-active:hover { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); color: var(--foreground); font-weight: 500; }
-.settings-nav-item-active::before { position: absolute; top: 8px; bottom: 8px; left: 0; width: 2px; border-radius: 2px; background: var(--primary); content: ""; }
-.settings-body { display: flex; min-width: 0; max-width: 820px; flex-direction: column; gap: 20px; }
+/* Shared (#29 to #32). The Settings pages not yet on the tokens sit in .settings-body, a region on the legacy
+ * palette inside the token shell (settings/shell.jsx). In light it is a dark panel, as every older page is,
+ * until each page moves. Their head, skeletons, facts and rows follow. */
+.settings-body { display: flex; min-width: 0; max-width: 820px; flex: 1; flex-direction: column; gap: 20px; color: var(--foreground); font-family: var(--legacy-sans); font-size: 13.5px; line-height: 1.5; letter-spacing: -.006em; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+@media (prefers-color-scheme: light) { .settings-body { border-radius: 10px; background: var(--background); padding: 20px; } }
 .settings-head { min-height: 52px; }
 .settings-head-main { min-width: 0; }
 .settings-head-title { display: flex; align-items: center; gap: 8px; }
@@ -890,37 +886,7 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .agent-row-usage { color: var(--faint); }
 .agent-inspector { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
 
-/* #21 Overview and Projects. The checklist, then the projects. */
-.setup-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; border-color: color-mix(in srgb, var(--success) 40%, var(--border)); background: color-mix(in srgb, var(--success-soft) 45%, var(--surface)); }
-.setup-ready-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.setup-ready-copy strong { font-weight: 600; color: var(--foreground); }
-.setup-check { display: grid; grid-template-columns: 96px 1fr auto; align-items: start; gap: 12px; padding: 14px 16px; }
-.setup-check .pill { justify-content: center; }
-.setup-check strong, .project-row strong { font-weight: 600; }
-.setup-check p { margin-top: 2px; }
-.setup-fix { margin-top: 6px; color: var(--foreground); font-size: 14px; }
-.setup-check a, .section-head a { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); }
-.setup-check a.setup-check-open { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: var(--muted-foreground); }
-.setup-check a.setup-check-open:hover { background: var(--muted); color: var(--foreground); }
-.setup-projects { display: grid; gap: 12px; }
-.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.project-add-row { display: flex; gap: 8px; }
-.project-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
-.project-row .form-error { margin-top: 4px; font-size: 13px; }
-
-@media (max-width: 1023px) {
-  .settings-page { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .settings-nav { position: static; flex-direction: row; overflow-x: auto; margin: 0 -32px; border-bottom: 1px solid var(--border); padding: 0 32px; scrollbar-width: none; }
-  .settings-nav::-webkit-scrollbar { display: none; }
-  .settings-nav-title { display: none; }
-  .settings-nav-item { flex: none; border-radius: 0; padding: 8px 10px 10px; }
-  .settings-nav-item:hover { background: none; }
-  .settings-nav-item-active, .settings-nav-item-active:hover { background: none; box-shadow: none; }
-  .settings-nav-item-active::before { top: auto; right: 10px; bottom: -1px; left: 10px; width: auto; height: 2px; }
-  .settings-nav .nav-dot { margin-left: 0; }
-}
 @media (max-width: 767px) {
-  .settings-nav { margin: 0 -16px; padding: 0 16px; }
   .settings-fact { grid-template-columns: minmax(0, 1fr); }
   .preset-meta-row { grid-template-columns: minmax(0, 1fr); }
   .token-row { grid-template-columns: minmax(0, 1fr); }
@@ -931,14 +897,6 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
   .agent-row-toggle { grid-template-columns: auto auto minmax(0, 1fr); }
   .agent-row-summary { grid-column: 1 / -1; justify-content: flex-start; padding-left: 26px; }
 }
-@media (max-width: 560px) {
-  .setup-check { grid-template-columns: 1fr auto; gap: 8px; }
-  .setup-check .pill, .setup-check .skeleton-pill { justify-self: start; }
-  .setup-check > div { grid-column: 1 / -1; }
-  .setup-check a.setup-check-open, .setup-check .skeleton-icon { grid-row: 1; grid-column: 2; }
-  .project-row { flex-direction: column; align-items: flex-start; }
-}
-.nav-dot { margin-left: auto; width: 7px; height: 7px; border-radius: 999px; background: var(--warning); }
 
 /* #23, #24, #25, #27 and #31. Where agent badges sit: in pipeline nodes, on New job, on board cards and runners. */
 .agent-badges { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }

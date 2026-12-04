@@ -34,8 +34,8 @@ export const screens = [
   { name: "automations", hash: "#/automations", overflowsOnPhone: true },
   { name: "new-job", hash: "#/new" },
   { name: "runners", hash: "#/runners" },
-  { name: "settings-overview", hash: "#/settings/overview" },
-  { name: "settings-projects", hash: "#/settings/projects" },
+  { name: "settings-overview", hash: "#/settings/overview", themes },
+  { name: "settings-projects", hash: "#/settings/projects", themes },
   { name: "settings-github", hash: "#/settings/github" },
   { name: "settings-linear", hash: "#/settings/linear" },
   { name: "settings-tokens", hash: "#/settings/tokens" },
@@ -53,6 +53,7 @@ export const screens = [
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
   { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
+  { name: "empty-settings-overview", hash: "#/settings/overview", scenario: "empty", themes },
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "error-inbox", hash: "#/inbox", scenario: "error" },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error" },
@@ -61,6 +62,8 @@ export const screens = [
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
   { name: "error-runners", hash: "#/runners", scenario: "error" },
+  { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
+  { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   // The primitives gallery, then its dialog open, then a control under
   // keyboard focus with its tooltip.

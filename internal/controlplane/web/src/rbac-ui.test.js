@@ -74,7 +74,7 @@ test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Ac
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "My Account"));
-  assert.deepEqual([...document.querySelectorAll(".settings-nav a")].map(a => a.getAttribute("href")), ["#/settings/pipelines", "#/settings/account"]);
+  assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(a => a.getAttribute("href")), ["#/settings/pipelines", "#/settings/account"]);
   await eventually(() => assert.match(document.querySelector(".session-list")?.textContent || "", /Chrome/));
 });
 

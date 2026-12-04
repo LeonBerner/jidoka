@@ -249,8 +249,10 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
-Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, Figure, ErrorBanner, Code, CodeBlock
-and CopyButton. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
+Table, DescriptionList, Dialog, ConfirmInline, Tabs, Tooltip, Skeleton, EmptyState, Figure, ErrorBanner, Code, CodeBlock,
+CopyButton, TextLink and Progress. TextLink is a link inside text: ink and underlined, never a hue, with the external
+icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a few steps as segments, done
+ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same. Open `#/gallery` in the running app to see every one in every variant; nothing links there.
 Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
 their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
 `--size-tooltip` and `--size-prose` for widths.

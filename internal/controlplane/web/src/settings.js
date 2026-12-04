@@ -338,3 +338,22 @@ export function groupAgents(agents = []) {
     hasShared: false,
   };
 }
+
+// sentence starts a server message with a capital letter and ends it with a stop.
+export const sentence = text => text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.])$/, "$1.");
+
+// tokenSettingsPages are the Settings pages drawn on the design tokens. The
+// rest keep the legacy palette until their own screen issue moves them.
+const tokenSettingsPages = new Set(["overview", "projects"]);
+
+// resolveSettingsPage is the page a role lands on for a Settings address:
+// the one asked for when the role may see it, or the role's default.
+export function resolveSettingsPage(page, role = "admin") {
+  return visibleSettingsPages(role).some(([name]) => name === page) ? page : defaultSettingsPage(role);
+}
+
+// settingsPageOnTokens is true when the Settings page a role sees at page is
+// drawn on the tokens.
+export function settingsPageOnTokens(page, role = "admin") {
+  return tokenSettingsPages.has(resolveSettingsPage(page, role));
+}

@@ -5,12 +5,12 @@ export function missingSteps(setup) {
   return (setup?.checks || []).filter(check => check.required && !check.ok);
 }
 
-// setupLine says how far setup has got, in one short sentence.
+// setupLine says how far setup has got, in one short caption.
 export function setupLine(setup) {
   const required = (setup?.checks || []).filter(check => check.required);
   const done = required.filter(check => check.ok).length;
-  if (done === required.length) return "Jidoka is ready to take jobs.";
-  return `${done} of ${required.length} required steps are done.`;
+  if (done === required.length) return "Jidoka is ready to take jobs";
+  return `${done} of ${required.length} required steps are done`;
 }
 
 const segment = "[A-Za-z0-9][A-Za-z0-9_.-]{0,99}";

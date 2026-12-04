@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, githubLine, githubWarnings, groupAgents, pollLabel, roleLabel, scopeLabel, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, githubLine, githubWarnings, groupAgents, pollLabel, resolveSettingsPage, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
 
 test("the side nav lists one page per topic, overview first", () => {
   assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
@@ -157,4 +157,21 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
   assert.equal(disjoint.hasShared, false);
   assert.deepEqual(disjoint.primary, []);
   assert.deepEqual(disjoint.pipelineGroups.map(entry => entry.pipeline), ["coding", "spec"]);
+});
+
+test("a Settings address resolves to a page the role may see, and only Overview and Projects are on the tokens", () => {
+  assert.equal(resolveSettingsPage("projects", "admin"), "projects");
+  assert.equal(resolveSettingsPage("projects", "viewer"), "account");
+  assert.equal(resolveSettingsPage("nonsense", "admin"), "overview");
+  assert.equal(resolveSettingsPage("pipelines", "member"), "pipelines");
+  assert.equal(settingsPageOnTokens("overview"), true);
+  assert.equal(settingsPageOnTokens("projects", "admin"), true);
+  assert.equal(settingsPageOnTokens("projects", "viewer"), false, "a viewer lands on My Account, which is not on the tokens yet");
+  assert.equal(settingsPageOnTokens("github"), false);
+  assert.equal(settingsPageOnTokens(undefined, "admin"), true, "the default admin page is the overview");
+});
+
+test("sentence capitalises a server message and ends it with a stop", () => {
+  assert.equal(sentence("github rate limit exceeded"), "Github rate limit exceeded.");
+  assert.equal(sentence("Already done."), "Already done.");
 });
