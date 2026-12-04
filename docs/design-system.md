@@ -50,7 +50,7 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette:
 | --- | --- | --- |
 | `failed` | `stopped` | Failed |
 | `needs_you` | `attention` | Needs you |
-| `waiting` (approval gate) | `attention` | Needs approval (today: "Waiting") |
+| `waiting` (approval gate) | `attention` | Needs approval (Jobs; Job detail still says "Waiting") |
 | `running` | `running` | Running |
 | `waiting_for_ci` | `running` | Waiting for CI |
 | `queued` | `queued` | Queued |
@@ -249,7 +249,7 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
-Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Tooltip, Skeleton, EmptyState,
+Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton, EmptyState,
 Figure, ErrorBanner, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton, TextLink and Progress. TextLink is
 a link inside text: ink and underlined, never a hue, with the external icon and “(opens in a new tab)” for a screen
 reader when it leaves Jidoka. Progress is a few steps as segments, done ones in the `--status-done` solid; IconButton

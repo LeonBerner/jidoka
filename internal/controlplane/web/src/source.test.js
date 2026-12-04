@@ -16,23 +16,23 @@ async function load(context, file) {
 }
 
 test("the jobs list shows each job's source and its pull request as a chip", { timeout: 30000 }, async context => {
-  const { JobsPage } = await load(context, "/src/jobs-page.jsx");
+  const { JobsPage } = await load(context, "/src/jobs/jobs-page.jsx");
   const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => "list", setItem() {} } });
   context.after(() => saved ? Object.defineProperty(globalThis, "localStorage", saved) : delete globalThis.localStorage);
   const list = renderToStaticMarkup(React.createElement(JobsPage, { tickets: [fromLinear, fromCurl], runners: [], loaded: true }));
 
-  const rows = [...list.matchAll(/<tr>(.*?)<\/tr>/g)].map(match => match[1]).filter(row => row.includes("<td"));
+  const rows = [...list.matchAll(/<tr [^>]*data-job-row[^>]*>(.*?)<\/tr>/g)].map(match => match[1]);
   const linear = rows.find(row => row.includes("Fix the toasts"));
   const curl = rows.find(row => row.includes("Bump the deps"));
   assert.match(linear, /<span data-slot="badge" class="[^"]*\bsource" data-source="linear"><svg[^>]*>.*?<\/svg><span>Linear<\/span><\/span>/);
   assert.match(curl, /data-source="api"><svg[^>]*>.*?<\/svg><span>API<\/span>/);
   assert.match(linear, /<a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" class="[^"]*\bpr-chip" data-state="open" aria-label="Pull request #12, open"><svg[^>]*lucide-git-pull-request[^>]*>.*?<\/svg><span class="tabular-nums">#12<\/span><span class="pr-chip-state font-normal">Open<\/span><\/a>/);
-  assert.match(linear, /<span class="pill pill-warning"><svg[^>]*>.*?<\/svg><span>Needs you<\/span><\/span>/);
+  assert.match(linear, /<span data-slot="status-badge"[^>]*data-andon="attention"[^>]*><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs you<\/span>/);
   assert.match(curl, /<a data-slot="status-badge"[^>]*\bpr-chip" data-andon="done" data-state="merged"[^>]*><svg[^>]*lucide-git-merge[^>]*>.*Merged<\/span><\/a>/);
-  assert.match(curl, /<span class="pill pill-success"><svg[^>]*>.*?<\/svg><span>Done<\/span><\/span>/);
+  assert.match(curl, /<span data-slot="status-badge"[^>]*data-andon="done"[^>]*><svg[^>]*lucide-check[^>]*>.*?<\/svg>Done<\/span>/);
 
-  for (const label of ["Running", "Done", "Failed", "Needs a person", "Cancelled"]) assert.ok(list.includes(`>${label}<span class="filter-chip-count">`), label);
+  for (const label of ["Running", "Done", "Failed", "Needs a person", "Cancelled"]) assert.match(list, new RegExp(`>${label}<span data-slot="segmented-count"`), label);
   assert.match(list, /<option value="" selected="">All sources<\/option><option value="api">API<\/option><option value="linear">Linear<\/option>/);
 });
 
@@ -71,10 +71,10 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
       else delete globalThis[name];
     }
   });
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   const fromWeb = { ...fromCurl, id: "t_web", title: "Tidy the README", source: "web", state: "failed", pr_number: 0 };
   await act(async () => root.render(React.createElement(JobsPage, { tickets: [fromLinear, fromCurl, fromWeb], runners: [], loaded: true })));
-  const titles = () => [...document.querySelectorAll(".jobs tbody .job-title")].map(cell => cell.textContent).sort();
+  const titles = () => [...document.querySelectorAll("[data-job-row] [data-job-title]")].map(cell => cell.textContent).sort();
   assert.deepEqual(titles(), ["Bump the deps", "Fix the toasts", "Tidy the README"]);
 
   const select = document.querySelector('select[aria-label="Source"]');
@@ -88,7 +88,7 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
     select.value = "";
     select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
   });
-  const chip = document.querySelector('.filter-chip[data-filter="failed"]');
+  const chip = document.querySelector('[aria-label="Show jobs that are"] [data-value="failed"]');
   await act(async () => chip.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   assert.equal(chip.getAttribute("aria-pressed"), "true");
   assert.deepEqual(titles(), ["Tidy the README"]);

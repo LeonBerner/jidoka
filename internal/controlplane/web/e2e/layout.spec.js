@@ -22,7 +22,7 @@ test.describe("phone", () => {
     expect(new Set(links.map(link => link.top)).size, "the five links share one row").toBe(1);
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const [last] = await box(page.locator(".app-main .page > *").last());
+    const [last] = await box(page.locator(".app-main [data-page] > *").last());
     expect(last.bottom, "the end of the page scrolls above the bar").toBeLessThanOrEqual(bar.top);
   });
 
@@ -68,7 +68,7 @@ test.describe("phone", () => {
 
   test("the board is one column", async ({ page }) => {
     await open(page, "#/jobs");
-    const columns = await box(page.locator(".board-column"));
+    const columns = await box(page.locator("[data-board-column]"));
     expect(new Set(columns.map(column => column.left)).size).toBe(1);
   });
 });
@@ -78,7 +78,7 @@ test.describe("desktop", () => {
 
   test("board columns sit side by side at one full height", async ({ page }) => {
     await open(page, "#/jobs");
-    const columns = await box(page.locator(".board-column"));
+    const columns = await box(page.locator("[data-board-column]"));
     expect(columns.length).toBeGreaterThan(1);
     expect(new Set(columns.map(column => column.top)).size, "one row").toBe(1);
     expect(new Set(columns.map(column => column.height)).size, "one height").toBe(1);
@@ -188,7 +188,8 @@ test.describe("loading", () => {
       let release;
       const held = new Promise(resolve => { release = resolve; });
       await open(page, hash, { held });
-      const skeleton = page.locator(".skeleton, [data-slot=skeleton]").first();
+      // Legacy screens draw .skeleton; screens on the tokens draw the Skeleton primitive.
+      const skeleton = page.locator('.skeleton, [data-slot="skeleton"]').first();
       await expect(skeleton).toBeVisible();
       await expect(skeleton, "reduced motion stops the shimmer").toHaveCSS("animation-name", "none");
       await expect(page.locator(".page-note").filter({ hasText: /^Loading\b/ })).toHaveCount(0);
