@@ -9,6 +9,7 @@
 /* Hallmark · dropped "Back to Jobs" from New job's no-repositories empty state · the page head's Jobs link already goes there, and an empty state has one action */
 /* Hallmark · dropped the Automations button from the Jobs empty state · the voice allows one action per empty state; the link stays in its sentence */
 /* Hallmark · moved the Runners handlers into useRemoval, CopyButton and ConfirmInline · --kept reads their old inline source; Remove, Keep, Copy and the token link all still work (runners-screen.test.js, runners-page.test.js) */
+/* Hallmark · dropped #token-hint on sign-in · Field names the hint itself (token-note) and points aria-describedby at it */
 @import "tailwindcss" source("./");
 
 /* ── Tokens ──────────────────────────────────────────────────────────────────

@@ -46,7 +46,8 @@ function buildOAuthStartURL(startUrl, hash) {
 }
 
 // SignIn is the first screen a new person sees: what Jidoka is beside the way
-// in. On a desk the two sit side by side; on a phone the identity comes first.
+// in. On a desk the two sit side by side, centred in the window; on a phone
+// the identity comes first, from the top.
 export function SignIn({ authStatus = { methods: [], token_signin_enabled: true }, error: initialError = "", onRetry, onSignedIn }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
@@ -127,7 +128,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
   // error and Retry rather than claiming no method is on.
   const noMethod = !githubEnabled && !tokenEnabled && !showingBootError;
 
-  return <main data-tokens data-sign-in className={cn("flex min-h-dvh items-center justify-center bg-background-body px-4 py-8 md:px-8", onTokens)}>
+  return <main data-tokens data-sign-in className={cn("flex min-h-dvh items-start justify-center bg-background-body px-4 py-8 md:items-center md:px-8", onTokens)}>
     <div className="grid w-full max-w-4xl items-center gap-8 md:grid-cols-2 md:gap-12">
       <Identity />
       <Panel title="Sign in" className="w-full">
