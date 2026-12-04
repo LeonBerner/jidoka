@@ -118,6 +118,21 @@ test("a field labels its control and announces its hint or error", async context
   assert.equal(note.getAttribute("role"), "alert");
 
   assert.equal(render({}).querySelector("input").hasAttribute("aria-describedby"), false);
+
+  const described = new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Pipeline", hint: "Runs in order" }, React.createElement(Input, { id: "pipeline", "aria-describedby": "pipeline-about" })))).window.document;
+  assert.equal(described.querySelector("input").getAttribute("aria-describedby"), "pipeline-about pipeline-note", "the control's own description stays, and the note joins it");
+});
+
+test("a notice says what is so in a state's colours and icon, politely", async context => {
+  const { Notice } = await load(context, "/src/components/ui/notice.jsx");
+  const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Notice, props, "No runner is online"))).window.document;
+  const queued = render({}).querySelector("[data-slot=notice]");
+  assert.equal(queued.getAttribute("role"), "status");
+  assert.equal(queued.dataset.andon, "queued", "a notice is about waiting unless told otherwise");
+  assert.equal(queued.querySelector("svg").getAttribute("aria-hidden"), "true");
+  assert.match(queued.textContent, /No runner is online/);
+  assert.equal(render({ state: "attention" }).querySelector("[data-slot=notice]").dataset.andon, "attention");
+  assert.equal(render({ state: "exploded" }).querySelector("[data-slot=notice]").dataset.andon, "queued");
 });
 
 test("confirm in place offers a way back and the action, and holds both while busy", async context => {

@@ -158,7 +158,7 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
-  assert.equal(document.querySelector("form.new-job"), null);
+  assert.equal(document.querySelector("form[data-new-job]"), null);
   assert.equal(document.querySelector('a[href="#/settings/projects"]'), null, "member must not see admin-only Projects link on New Job");
   assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /Ask an admin/);
 });

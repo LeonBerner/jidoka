@@ -437,7 +437,7 @@ function AutomationEditorDialog({ automation, onlineHarnesses, onClose, onSaved,
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <footer className="modal-foot">
-          <span className="field-hint new-job-shortcut">Ctrl or ⌘ + Enter</span>
+          <span className="field-hint shortcut-hint">Ctrl or ⌘ + Enter</span>
           <div className="modal-foot-actions">
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
             <Button type="submit" disabled={!ready} aria-busy={pending || undefined}>
@@ -671,7 +671,7 @@ function RunAutomationDialog({ automation, running, onlineHarnesses, onClose, on
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <footer className="modal-foot">
-          <span className="field-hint new-job-shortcut">Ctrl or ⌘ + Enter</span>
+          <span className="field-hint shortcut-hint">Ctrl or ⌘ + Enter</span>
           <div className="modal-foot-actions">
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
             <Button type="submit" disabled={!ready} aria-busy={pending || undefined}>

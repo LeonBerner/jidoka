@@ -120,6 +120,18 @@ export function canStart({ pipeline, preset, repo, prompt, inputs = {}, pipeline
   return true;
 }
 
+// fieldErrors says, for each field the form cannot start a job without, what
+// to put there. Keys are the prompt and each required input as input:<name>.
+// The order is the form's, so the first key is the first field to fix.
+export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared = [] }) {
+  const errors = {};
+  for (const item of declared) {
+    if (item.required && !String(inputs?.[item.name] ?? "").trim()) errors[`input:${item.name}`] = `Enter a value for ${item.name}`;
+  }
+  if (!prompt.trim()) errors.prompt = "Say what the agent should do";
+  return errors;
+}
+
 // The pipeline to show first: the configured default, or else the first.
 export function initialPipeline(pipelines, preferred) {
   if (pipelines.some(pipeline => pipeline.name === preferred)) return preferred;
