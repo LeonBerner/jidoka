@@ -45,6 +45,29 @@ func accepted(listener net.Listener) bool {
 	}
 }
 
+// The runner's token is denied to steps even under a path they may read.
+func TestStepsCannotReadTheRunnersToken(t *testing.T) {
+	readable := shortTempDir(t)
+	token := filepath.Join(readable, "runner.token")
+	if err := os.WriteFile(token, []byte("mch_secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	seatbelt, err := New(Options{Home: t.TempDir(), Read: []string{readable}, Protect: []string{token}})
+	if err != nil {
+		t.Skipf("no Seatbelt here: %v", err)
+	}
+	policy, environment, err := seatbelt.Prepare(shortTempDir(t), os.Environ())
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := policy.Wrap([]string{"/bin/cat", token})
+	command := exec.Command(args[0], args[1:]...)
+	command.Env = environment
+	if output, err := command.Output(); err == nil || len(output) != 0 {
+		t.Fatalf("a step read the token: %q, %v", output, err)
+	}
+}
+
 // A step may reach hosts over IP and its run's own sockets, but not a Unix
 // socket elsewhere: tmux, an ssh agent or a gpg agent there would run
 // commands for it outside the sandbox.

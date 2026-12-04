@@ -163,7 +163,14 @@ func New(options Options) (*Seatbelt, error) {
 	seatbelt := &Seatbelt{home: home, write: slices.Clone(options.Write)}
 	seatbelt.read = append(slices.Clone(systemPaths), options.Read...)
 	for _, path := range options.Protect {
-		seatbelt.protect = append(seatbelt.protect, canonicalPath(path))
+		resolved := canonicalPath(path)
+		seatbelt.protect = append(seatbelt.protect, resolved)
+		// A protected file, such as the token, is denied outright. A
+		// protected directory holds the runs themselves, so it is only
+		// kept off the readable paths.
+		if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
+			seatbelt.deny = append(seatbelt.deny, resolved)
+		}
 	}
 	// The runner puts its own directory on PATH so steps can run jidoka.
 	// Only the binary is readable, never what sits beside it.

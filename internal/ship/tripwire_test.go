@@ -269,6 +269,14 @@ func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 			"diff --git a/pkg/x_test.go b/pkg/x_test.go\n--- a/pkg/x_test.go\n+++ b/pkg/x_test.go\n@@ -1 +1,2 @@\n func TestX(t *testing.T) {\n+\tt.Skip(\"later\")\n",
 			[]string{"skips tests in pkg/x_test.go (t.Skip)"},
 		},
+		"moved into a test name": {
+			"diff --git a/pkg/helpers.go b/pkg/helpers_test.go\nsimilarity index 96%\nrename from pkg/helpers.go\nrename to pkg/helpers_test.go\n--- a/pkg/helpers.go\n+++ b/pkg/helpers_test.go\n@@ -1 +1 @@\n-package pkg\n+package pkg_test\n",
+			[]string{"moves pkg/helpers.go into test file pkg/helpers_test.go"},
+		},
+		"moved between test names": {
+			"diff --git a/pkg/a_test.go b/pkg/b_test.go\nsimilarity index 100%\nrename from pkg/a_test.go\nrename to pkg/b_test.go\n",
+			nil,
+		},
 		"skip outside a test file": {
 			"diff --git a/docs/testing.md b/docs/testing.md\n--- a/docs/testing.md\n+++ b/docs/testing.md\n@@ -1 +1 @@\n-x\n+Call t.Skip( to skip.\n",
 			nil,

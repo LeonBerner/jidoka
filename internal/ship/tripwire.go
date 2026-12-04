@@ -63,9 +63,7 @@ func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) 
 		if path == "" {
 			continue
 		}
-		if reason := protectedPathReason(path); reason != "" && !slices.Contains(findings, reason) {
-			findings = append(findings, reason)
-		}
+		findings = addFinding(findings, protectedPathReason(path))
 		if isTestFile(path) && !slices.Contains(testFiles, path) {
 			testFiles = append(testFiles, path)
 		}
@@ -165,23 +163,34 @@ func TripwireFindings(diff string) []string {
 	var findings []string
 	for _, file := range parseDiff(diff) {
 		for _, path := range file.paths {
-			if reason := protectedPathReason(path); reason != "" && !slices.Contains(findings, reason) {
-				findings = append(findings, reason)
-			}
+			findings = addFinding(findings, protectedPathReason(path))
+		}
+		// A forge's diff finds renames, so a file moved into a test name
+		// shows only the lines it changed, not skips it already had. The
+		// step's own check reads every line of it; here only the move shows.
+		if file.oldPath != "" && file.oldPath != file.newPath && isTestFile(file.newPath) && !isTestFile(file.oldPath) {
+			findings = addFinding(findings, fmt.Sprintf("moves %s into test file %s", file.oldPath, file.newPath))
 		}
 	}
 	for _, finding := range findSkippedTests(diff) {
-		if !slices.Contains(findings, finding) {
-			findings = append(findings, finding)
-		}
+		findings = addFinding(findings, finding)
 	}
 	return findings
 }
 
+// addFinding adds finding to findings unless it is empty or already there.
+func addFinding(findings []string, finding string) []string {
+	if finding == "" || slices.Contains(findings, finding) {
+		return findings
+	}
+	return append(findings, finding)
+}
+
 // diffFile is one file in a unified diff: every path its header names, the
-// path it has after the change, and the lines it adds.
+// paths it has before and after the change, and the lines it adds.
 type diffFile struct {
 	paths   []string
+	oldPath string
 	newPath string
 	added   []string
 }
@@ -209,6 +218,8 @@ func parseDiff(diff string) []diffFile {
 		}
 		if newSide {
 			file.newPath = path
+		} else {
+			file.oldPath = path
 		}
 	}
 	for raw := range strings.Lines(diff) {
@@ -216,9 +227,9 @@ func parseDiff(diff string) []diffFile {
 		if rest, ok := strings.CutPrefix(line, "diff --git "); ok {
 			files = append(files, diffFile{})
 			oldLeft, newLeft, gitHeader = 0, 0, true
-			old, new := gitHeaderPaths(rest)
-			name(old, false)
-			name(new, true)
+			oldPath, newPath := gitHeaderPaths(rest)
+			name(oldPath, false)
+			name(newPath, true)
 			continue
 		}
 		if oldLeft > 0 || newLeft > 0 {
@@ -230,6 +241,7 @@ func parseDiff(diff string) []diffFile {
 			case strings.HasPrefix(line, "-"):
 				oldLeft--
 			case strings.HasPrefix(line, `\`):
+				// "\ No newline at end of file" counts as no line.
 			default:
 				oldLeft--
 				newLeft--
@@ -243,9 +255,9 @@ func parseDiff(diff string) []diffFile {
 				files = append(files, diffFile{})
 			}
 			gitHeader = false
-			name(stripSide(diffPath(line[4:]), "a/"), false)
+			name(strings.TrimPrefix(diffPath(line[4:]), "a/"), false)
 		case strings.HasPrefix(line, "+++ "):
-			name(stripSide(diffPath(line[4:]), "b/"), true)
+			name(strings.TrimPrefix(diffPath(line[4:]), "b/"), true)
 		case strings.HasPrefix(line, "@@ "):
 			oldLeft, newLeft = hunkLengths(line)
 		case strings.HasPrefix(line, "rename from "), strings.HasPrefix(line, "copy from "):
@@ -294,13 +306,12 @@ func hunkLength(field, sign string) int {
 // otherwise the rename or ---/+++ lines that follow name them.
 func gitHeaderPaths(rest string) (string, string) {
 	if strings.HasPrefix(rest, `"`) {
-		old, tail := quotedPrefix(rest)
-		tail = strings.TrimPrefix(tail, " ")
-		new := tail
-		if strings.HasPrefix(tail, `"`) {
-			new, _ = quotedPrefix(tail)
+		oldPath, tail := quotedPrefix(rest)
+		newPath := strings.TrimPrefix(tail, " ")
+		if strings.HasPrefix(newPath, `"`) {
+			newPath, _ = quotedPrefix(newPath)
 		}
-		return stripSide(old, "a/"), stripSide(new, "b/")
+		return strings.TrimPrefix(oldPath, "a/"), strings.TrimPrefix(newPath, "b/")
 	}
 	if n := (len(rest) - len("a/ b/")) / 2; n > 0 && strings.HasPrefix(rest, "a/") && rest[2+n:] == " b/"+rest[2:2+n] {
 		return rest[2 : 2+n], rest[2 : 2+n]
@@ -332,10 +343,6 @@ func quotedPrefix(s string) (string, string) {
 		}
 	}
 	return s, ""
-}
-
-func stripSide(path, side string) string {
-	return strings.TrimPrefix(path, side)
 }
 
 // findSkippedTests reports skip markers on lines a patch adds to test files.

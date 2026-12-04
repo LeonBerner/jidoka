@@ -121,11 +121,21 @@ open pull request puts the job in `pr_ready`, and a merged one puts it in `done`
 `merge-gate` and `jidoka merge --without-review --require-gate` (`internal/ship`). That step posts the merge
 gate's verdict on the pull request, saves its `decision`, `risk`, and `reason` on the job,
 hands the pull request to the control plane, and ends right away so the runner does not wait on
-CI.
+CI. The step names the head commit it judged, and holds the pull request when the forge's head
+is another commit.
+
+Any step can write the hand-off file, so the control plane trusts only the factory for how a
+pipeline merges. It reads `--without-review`, `--require-gate` and observe mode
+(`JIDOKA_AUTO_MERGE=false`) from the pipeline's own step whose `run:` is exactly `jidoka merge`,
+ignores a hand-off from a pipeline without one, and holds a hand-off that names no head commit.
 
 Every minute, `engine.CheckPRs` checks each watched pull request. It merges only when
 `github.auto_merge` is `true`, `merge-gate.json` approved it as `low` risk (plus `review.json`
-`accepted` in pipelines that run a review step without `--without-review`), and all checks pass. If a check fails or a parallel merge causes a conflict
+`accepted` in pipelines that run a review step without `--without-review`), and all checks pass.
+Just before it merges, it reads the pull request's diff from the forge (`forge.Forge.PullDiff`)
+and runs the tripwire on it, because the step's own tripwire ran in a workspace the job's agents
+could change. A hit, or a diff the forge cannot send whole, leaves the pull request open. The
+merge names the head it checked, so a later push never merges. If a check fails or a parallel merge causes a conflict
 (`DIRTY` or a conflicting branch update), **PR Steward** queues a fix run on the same branch up
 to `github.steward_retries` times (default `2`), without overwriting human commits or inflating
 human rerun counts. Once steward retries run out (or when set to `0`), a failed check fails the
@@ -210,7 +220,7 @@ current step, start time, and latest action line so the Jobs board can show live
 
 | Runner | Where steps run | Limits |
 | --- | --- | --- |
-| Local | Processes with a private home and allowlisted env, optionally under macOS Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. Seatbelt lets a step reach hosts over IP, but no Unix socket outside its run, so a local tmux, ssh agent or gpg agent stays out of reach | OS user and GitHub login |
+| Local | Processes with a private home and allowlisted env, optionally under macOS Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. Seatbelt lets a step reach hosts over IP, but no Unix socket outside its run, so a local tmux, ssh agent or gpg agent stays out of reach. The git the runner itself runs on a sandboxed workspace, to save or restore a checkpoint, runs inside the same sandbox and never looks inside submodules | OS user and GitHub login |
 | Docker | Ephemeral hardened container (`--cap-drop=ALL`, `no-new-privileges`, CPU/memory/PIDs caps, optional `runtime: runsc` gVisor) | Container sandbox, optional network/proxy, and GitHub login |
 | Kubernetes | One gVisor Job per run, through an egress proxy | Job sandbox, proxy allowlist, and GitHub login |
 

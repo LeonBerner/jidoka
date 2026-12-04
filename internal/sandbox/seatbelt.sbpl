@@ -101,7 +101,7 @@
 ; gpg agent, that would act for a step outside the sandbox, so a step reaches
 ; only the DNS responder and sockets under its WRITE_n paths.
 (allow network-outbound (remote ip))
-(allow network-bind network-inbound (local ip))
+(allow network-bind network-inbound (local ip "localhost:*"))
 (allow network-outbound (literal "/private/var/run/mDNSResponder"))
 
 (deny mach-lookup (xpc-service-name-regex #".*") (with message (param "TAG")))
