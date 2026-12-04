@@ -2,6 +2,7 @@ package ship
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -56,10 +57,18 @@ type Watch struct {
 	UnknownSince time.Time `json:"unknown_since,omitzero"`
 }
 
+// ErrNoHead holds a handed-over pull request that names no head commit, so
+// the control plane never merges whatever head the branch has by then.
+var ErrNoHead = errors.New("the merge step named no head commit")
+
 // NewWatch starts watching a pull request a run handed over. autoMerge is
 // the control plane's github.auto_merge.
 func NewWatch(autoMerge bool, request protocol.Ship, now time.Time) Watch {
-	return Watch{Hold: Blocker(autoMerge, request), Since: now, Head: request.Head}
+	hold := Blocker(autoMerge, request)
+	if hold == "" && request.Head == "" {
+		hold = ErrNoHead.Error()
+	}
+	return Watch{Hold: hold, Since: now, Head: request.Head}
 }
 
 // The outcomes of one look.

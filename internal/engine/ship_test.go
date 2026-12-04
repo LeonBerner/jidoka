@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -13,15 +14,27 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // handedOver runs a ticket whose run hands its pull request, #42, to the
-// control plane, as jidoka merge does.
+// control plane, as jidoka merge does. A request with no head names the pull
+// request's head, sha1, as jidoka merge would.
 func handedOver(t *testing.T, autoMerge bool, request *protocol.Ship) (*Engine, *forgetest.Pull, tickets.Ticket) {
 	t.Helper()
-	e := newEngine(t)
+	if request != nil && request.Head == "" {
+		named := *request
+		named.Head = "sha1"
+		request = &named
+	}
+	return handedOverOn(t, newEngine(t), autoMerge, request)
+}
+
+// handedOverOn is handedOver on an engine the test set up.
+func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *protocol.Ship) (*Engine, *forgetest.Pull, tickets.Ticket) {
+	t.Helper()
 	e.AutoMerge = autoMerge
 	withPR(e)
 	pull := &forgetest.Pull{
@@ -141,6 +154,60 @@ func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) 
 	}
 	if message := lastMessage(t, e, ticket.ID); message != "Left open: auto-merge is off. https://github.com/owner/repo/pull/42" {
 		t.Fatalf("message = %q", message)
+	}
+}
+
+// enginePresetSteps is an engine whose default pipeline runs these steps.
+func enginePresetSteps(t *testing.T, steps ...runner.Step) *Engine {
+	t.Helper()
+	e := newEngine(t)
+	e.Factory = &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Steps: steps}}}
+	return e
+}
+
+// Any step can write ship.json, so a pipeline with no jidoka merge step never
+// hands its pull request to the control plane, whatever its run reports.
+func TestAPipelineWithoutAMergeStepNeverHandsOverItsPullRequest(t *testing.T) {
+	e := enginePresetSteps(t, runner.Step{Name: "implement", Run: "claude -p"}, runner.Step{Name: "publish", Run: "publish.sh"})
+	e, pull, ticket := handedOverOn(t, e, true, &protocol.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow})
+	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
+	checkPRs(t, e)
+	got := ticketOf(t, e, ticket.ID)
+	if got.State != tickets.StatePRReady || got.Shipping != "" || got.MergeGateDecision != "" || len(pull.Merged) != 0 {
+		t.Fatalf("ticket = %+v, merged %v", got, pull.Merged)
+	}
+}
+
+// The merge rules come from the pipeline's merge step, not from what the run
+// wrote: a run cannot drop the review or the merge gate the pipeline asks for.
+func TestThePipelinesMergeStepSetsTheMergeRules(t *testing.T) {
+	for name, tc := range map[string]struct {
+		run     string
+		request protocol.Ship
+		hold    string
+	}{
+		"review required":    {"jidoka merge --require-gate", protocol.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow}, ship.ErrNoReview.Error()},
+		"gate required":      {"jidoka merge --without-review --require-gate", protocol.Ship{WithoutReview: true, Head: "sha1"}, ship.ErrNoGate.Error()},
+		"observe mode":       {"JIDOKA_AUTO_MERGE=false jidoka merge --without-review", protocol.Ship{WithoutReview: true, Head: "sha1"}, "auto-merge is off"},
+		"no head":            {"jidoka merge --without-review", protocol.Ship{WithoutReview: true}, ship.ErrNoHead.Error()},
+		"merges when it may": {"jidoka merge --without-review", protocol.Ship{Head: "sha1"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := enginePresetSteps(t, runner.Step{Name: "work", Run: "claude -p"}, runner.Step{Name: "merge", Run: tc.run})
+			e, pull, ticket := handedOverOn(t, e, true, &tc.request)
+			var watch ship.Watch
+			if err := json.Unmarshal([]byte(ticketOf(t, e, ticket.ID).Shipping), &watch); err != nil {
+				t.Fatal(err)
+			}
+			if watch.Hold != tc.hold {
+				t.Fatalf("hold = %q, want %q", watch.Hold, tc.hold)
+			}
+			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
+			checkPRs(t, e)
+			if merged := len(pull.Merged) == 1; merged != (tc.hold == "") {
+				t.Fatalf("merged %v with hold %q", pull.Merged, tc.hold)
+			}
+		})
 	}
 }
 

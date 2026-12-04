@@ -504,6 +504,11 @@ why. The job is `pr_ready` while the control plane watches the checks, about onc
 It merges the pull request with `gh pr merge` when all of these hold, and otherwise leaves it
 open for a person:
 
+- The pipeline has a step whose `run:` is exactly `jidoka merge` with its flags (an optional
+  `JIDOKA_AUTO_MERGE=false` prefix turns on observe mode). The control plane reads
+  `--without-review` and `--require-gate` from that step in the factory, not from the run, so no
+  step can drop a review or merge gate the pipeline asks for. A pipeline without such a step
+  never auto-merges, and neither does one that wraps `jidoka merge` in a script.
 - `github.auto_merge` is on. The control plane checks its own setting, whatever a step says.
 - When a pipeline requires a review step (`jidoka merge --require-gate`, without
   `--without-review`), `review.json` must be valid with verdict `accepted` (a missing review
