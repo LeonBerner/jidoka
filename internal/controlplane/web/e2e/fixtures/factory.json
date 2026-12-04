@@ -10890,6 +10890,104 @@
           }
         ]
       }
+    },
+    "GET /api/v1/tickets?state=waiting,failed&sort=updated&limit=100": {
+      "body": {
+        "tickets": [
+          {
+            "id": "t_gate",
+            "intake": "api",
+            "source": "api",
+            "repo": "acme/api",
+            "title": "Backfill the customer region column before the EU split",
+            "state": "waiting",
+            "agent": "schema-change",
+            "created_by": "deploy-bot",
+            "created_at": "2026-06-01T11:09:27Z",
+            "updated_at": "2026-06-01T11:21:26.8Z",
+            "gate": {
+              "step": "approve-migration",
+              "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
+              "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
+              "waiting_since": "2026-06-01T11:21:26.8Z",
+              "timeout_at": "2026-06-02T11:21:26.8Z"
+            }
+          },
+          {
+            "id": "t_failed",
+            "intake": "run",
+            "source": "web",
+            "repo": "acme/api",
+            "base_branch": "release/2026.06",
+            "title": "Backport the invoice rounding fix to the June release",
+            "state": "failed",
+            "agent": "default",
+            "created_by": "mlindqvist",
+            "created_at": "2026-06-01T10:12:41Z",
+            "updated_at": "2026-06-01T10:12:50Z"
+          },
+          {
+            "id": "t_long_output",
+            "intake": "schedule:nightly-e2e",
+            "source": "schedule",
+            "repo": "acme/web",
+            "title": "nightly-e2e",
+            "state": "failed",
+            "agent": "web",
+            "created_by": "schedule",
+            "created_at": "2026-06-01T02:30:01Z",
+            "updated_at": "2026-06-01T02:41:24Z"
+          }
+        ],
+        "total": 3,
+        "limit": 100,
+        "offset": 0,
+        "has_more": false
+      }
+    },
+    "POST /api/v1/tickets/t_gate/approve": {
+      "body": {
+        "id": "t_gate",
+        "intake": "api",
+        "source": "api",
+        "repo": "acme/api",
+        "title": "Backfill the customer region column before the EU split",
+        "state": "working",
+        "agent": "schema-change",
+        "created_by": "deploy-bot",
+        "created_at": "2026-06-01T11:09:27Z",
+        "updated_at": "2026-06-01T11:21:26.8Z",
+        "gate": {
+          "step": "approve-migration",
+          "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
+          "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
+          "decision": "approve",
+          "decided_by": "mlindqvist",
+          "decided_at": "2026-06-01T12:00:00Z"
+        }
+      }
+    },
+    "POST /api/v1/tickets/t_gate/deny": {
+      "body": {
+        "id": "t_gate",
+        "intake": "api",
+        "source": "api",
+        "repo": "acme/api",
+        "title": "Backfill the customer region column before the EU split",
+        "state": "failed",
+        "agent": "schema-change",
+        "created_by": "deploy-bot",
+        "created_at": "2026-06-01T11:09:27Z",
+        "updated_at": "2026-06-01T11:21:26.8Z",
+        "gate": {
+          "step": "approve-migration",
+          "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
+          "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
+          "decision": "deny",
+          "decided_by": "mlindqvist",
+          "decided_at": "2026-06-01T12:00:00Z"
+        }
+      }
     }
   }
 }

@@ -182,7 +182,6 @@ time { font-variant-numeric: tabular-nums; }
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
-  --color-sidebar: var(--sidebar);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-faint: var(--faint);
@@ -199,7 +198,6 @@ time { font-variant-numeric: tabular-nums; }
 :root {
   --legacy-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --legacy-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --sidebar: #0e0f12;
   --background: #131418;
   --surface: #181a1f;
   --surface-raised: #1e2027;
@@ -230,56 +228,23 @@ time { font-variant-numeric: tabular-nums; }
   --chart-4: #b27de0;
 }
 
-/* Legacy element styles skip the primitives (every one carries data-slot), so
- * the primitives' token utilities win. */
-:where(:not([data-slot])) { border-color: var(--border); scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+/* Legacy element styles skip the primitives (every one carries data-slot) and
+ * every region drawn on the tokens (data-tokens: the app shell, the palette and
+ * the screens already moved), so the token utilities win there. */
+:where(:not([data-slot], [data-tokens], [data-tokens] *)) { border-color: var(--border); scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
 html { background: var(--background); }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--legacy-sans); font-size: 13.5px; line-height: 1.5; letter-spacing: -.006em; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased; }
-:where(code, kbd, samp, pre):where(:not([data-slot])) { font-family: var(--legacy-mono); }
+:where(code, kbd, samp, pre):where(:not([data-slot], [data-tokens], [data-tokens] *)) { font-family: var(--legacy-mono); }
 ::selection { background: color-mix(in srgb, var(--primary) 28%, transparent); }
-:where(:not([data-slot])):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-:where(input, textarea):where(:not([data-slot])) { caret-color: var(--primary); }
-:where(a:not([data-slot])) { text-underline-offset: 3px; }
-:where(code:not([data-slot])) { font-size: .92em; }
+:where(:not([data-slot], [data-tokens], [data-tokens] *)):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+:where(input, textarea):where(:not([data-slot], [data-tokens], [data-tokens] *)) { caret-color: var(--primary); }
+:where(a:not([data-slot], [data-tokens], [data-tokens] *)) { text-underline-offset: 3px; }
+:where(code:not([data-slot], [data-tokens], [data-tokens] *)) { font-size: .92em; }
 
 /* ── Screens ──────────────────────────────────────────────────────────────────
  * The class blocks the screens were drawn with, each under the issue that
  * deletes it when it moves its screen onto components/ui. Order is kept, so
  * the cascade is what it was. "Shared" blocks go with the last screen issue. */
-
-/* #19 Navigation. The shell is a sidebar beside the page. On a phone the sidebar is a top bar and the pages move to a tab bar. */
-.app-shell { display: flex; min-height: 100vh; }
-.app-main { min-width: 0; flex: 1; background: radial-gradient(980px 260px at 26% -120px, color-mix(in srgb, var(--primary) 7%, transparent), transparent 70%) no-repeat; }
-.app-sidebar { position: sticky; top: 0; z-index: 20; display: flex; width: 212px; height: 100vh; flex: none; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); background: var(--sidebar); padding: 16px 10px; }
-.brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; }
-.brand-mark { width: 20px; height: 20px; flex: none; color: var(--foreground); }
-.brand-wordmark { font-size: 14px; font-weight: 600; letter-spacing: -.018em; }
-.primary-nav { display: flex; flex-direction: column; gap: 2px; }
-.sidebar-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
-.nav-item { position: relative; display: flex; width: 100%; align-items: center; gap: 9px; border-radius: 7px; padding: 6px 8px; color: var(--muted-foreground); font-size: 13.5px; line-height: 20px; font-weight: 450; text-align: left; transition: background-color .12s ease, color .12s ease; }
-.nav-item svg { width: 16px; height: 16px; flex: none; color: var(--faint); transition: color .12s ease; }
-.nav-item:hover { background: rgb(255 255 255 / .04); color: var(--foreground); }
-.nav-item:hover svg { color: var(--muted-foreground); }
-.nav-item:disabled { opacity: .6; pointer-events: none; }
-.nav-item-active, .nav-item-active:hover { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border), var(--specular); color: var(--foreground); font-weight: 500; }
-.nav-item-active svg, .nav-item-active:hover svg { color: var(--info); }
-.nav-item-active::before { position: absolute; top: 7px; bottom: 7px; left: -10px; width: 2px; border-radius: 0 2px 2px 0; background: var(--primary); content: ""; }
-
-@media (max-width: 767px) {
-  body:not(:has([data-standalone])) { padding-bottom: calc(4.15rem + env(safe-area-inset-bottom)); }
-  .app-shell { display: block; }
-  .app-sidebar { width: auto; height: auto; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px 12px; }
-  .brand { height: 36px; padding: 0 4px; }
-  .sidebar-foot { flex-direction: row; margin: 0 0 0 auto; }
-  .sidebar-foot .nav-item { width: 36px; height: 36px; justify-content: center; padding: 0; }
-  .sidebar-foot .nav-item span { display: none; }
-  .app-sidebar nav { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 0; overflow: visible; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--sidebar) 94%, transparent); padding: .4rem .3rem max(.4rem, env(safe-area-inset-bottom)); backdrop-filter: blur(14px); }
-  .app-sidebar nav .nav-item { height: 3.1rem; flex-direction: column; justify-content: center; gap: .2rem; padding: 0 .1rem; color: var(--muted-foreground); font-size: .6875rem; line-height: 1rem; }
-  .app-sidebar nav .nav-item-active { background: none; box-shadow: none; color: var(--foreground); }
-  .app-sidebar nav .nav-item-active svg { color: var(--primary); }
-  .app-sidebar nav .nav-item-active::before { top: -.4rem; bottom: auto; left: 30%; right: 30%; width: auto; height: 2px; border-radius: 0 0 2px 2px; }
-  .app-sidebar nav .nav-dot { position: absolute; top: .45rem; left: calc(50% + 8px); margin: 0; }
-}
 
 /* Shared (#21 to #32). Every page is a left-aligned column of blocks with golden-ratio spacing rhythm (8 / 13 / 21 / 34px). */
 .page { display: flex; flex-direction: column; gap: 18px; padding: 24px 34px 56px; }
@@ -728,7 +693,6 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .sign-in-figure [data-hairline] { --hairline-plate: var(--background); --hairline-hi: var(--muted-foreground); --hairline-edge: var(--faint); --hairline-mid: color-mix(in srgb, var(--foreground) 20%, var(--background)); --hairline-lo: var(--border); }
 .sign-in-card { display: flex; width: min(100%, 380px); flex-direction: column; align-items: stretch; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 28px; }
 .sign-in-card form { display: flex; flex-direction: column; align-items: stretch; }
-.sign-in .brand { padding: 0 0 24px; }
 .sign-in .form-error, .sign-in .page-error { margin-top: 12px; }
 .sign-in form button { margin-top: 16px; }
 .sign-in-oauth-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 8px; background: var(--foreground); color: var(--background); font-size: 14px; font-weight: 500; text-decoration: none; transition: opacity .15s ease; }
@@ -1050,12 +1014,8 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
   .modal-head, .modal-body { padding: 14px 16px; }
 }
 
-/* #19 Navigation (sidebar user) and #32 Team and My Account. */
-.sidebar-user { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 4px; border-radius: 8px; color: var(--muted-foreground); font-size: 12.5px; text-decoration: none; }
-.sidebar-user:hover { background: var(--muted); color: var(--foreground); }
-.sidebar-avatar, .team-avatar, .account-avatar { border-radius: 999px; object-fit: cover; flex-shrink: 0; }
-.sidebar-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: var(--foreground); font-weight: 500; }
-.sidebar-user-role { text-transform: capitalize; font-size: 11px; color: var(--faint); }
+/* #32 Team and My Account. */
+.team-avatar, .account-avatar { border-radius: 999px; object-fit: cover; flex-shrink: 0; }
 .settings-body .panel > .label, .settings-section .panel > .label { display: inline-flex; align-items: center; gap: 6px; }
 .panel .table-scroll { margin-top: 8px; }
 .account-profile { display: flex; align-items: center; gap: 14px; }
@@ -1101,8 +1061,6 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .field-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted-foreground); font-size: 12.5px; }
 
 .skeleton-page-title { width: 132px; height: 24px; }
-.skeleton-nav-icon { width: 16px; height: 16px; flex: none; border-radius: 4px; }
-.skeleton-avatar-sm { width: 20px; height: 20px; flex: none; border-radius: 999px; }
 .skeleton-avatar { width: 24px; height: 24px; flex: none; border-radius: 999px; }
 .skeleton-control { width: 100%; height: 36px; border-radius: 8px; }
 .skeleton-repo-filter { width: 210px; height: 34px; border-radius: 8px; }
@@ -1129,8 +1087,6 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
 .skeleton-team-row + .skeleton-team-row { border-top: 1px solid var(--border-subtle); }
 .skeleton-invite-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 84px 96px auto; align-items: center; gap: 12px; padding: 11px 0; }
 .skeleton-invite-row + .skeleton-invite-row { border-top: 1px solid var(--border-subtle); }
-.boot-nav-item { display: flex; align-items: center; gap: 9px; padding: 6px 8px; }
-.boot-user { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 4px; }
 
 @media (max-width: 900px) {
   .skeleton-runner-row { display: flex; flex-wrap: wrap; gap: 8px 16px; }
@@ -1144,8 +1100,6 @@ main h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 
   .skeleton-repo-filter { width: 168px; }
   .skeleton-team-row, .skeleton-invite-row { grid-template-columns: minmax(0, 1fr) auto; }
   .skeleton-hide-mobile { display: none; }
-  .app-sidebar .boot-nav-item { height: 3.1rem; flex-direction: column; justify-content: center; gap: .3rem; padding: 0 .1rem; }
-  .app-sidebar .boot-user { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; background: var(--muted); }

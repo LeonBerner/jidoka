@@ -1789,6 +1789,15 @@
       "body": {
         "invites": []
       }
+    },
+    "GET /api/v1/tickets?state=waiting,failed&sort=updated&limit=100": {
+      "body": {
+        "tickets": [],
+        "total": 0,
+        "limit": 100,
+        "offset": 0,
+        "has_more": false
+      }
     }
   }
 }

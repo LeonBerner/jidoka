@@ -4,6 +4,7 @@ import { copyText } from "@/lib/clipboard";
 import { api, SignedOutError } from "./api.js";
 import { AgentBadges } from "./agent-badge.jsx";
 import { harnessList, labelList, waitingForRunner } from "./agents.js";
+import { decideGate } from "./inbox.js";
 import { State, relativeTime, useNow } from "./display.jsx";
 import { failureReason, formatDuration, isFinished, jobState, linkParts, mergeGate, noPullRequest, prLink, prState, sourceLink, sourceLinkText, stateLabels } from "./jobs.js";
 import { RiskBadge } from "./risk-badge.jsx";
@@ -557,9 +558,7 @@ function GatePanel({ ticket, canRun, onDone, onSignedOut }) {
     setBusy(action);
     setError("");
     try {
-      const trimmed = reason.trim();
-      const options = trimmed ? { method: "POST", body: { reason: trimmed } } : { method: "POST" };
-      await api(`/api/v1/tickets/${encodeURIComponent(ticket.id)}/${action}`, options);
+      await decideGate(ticket.id, action, reason);
       setReason("");
       await onDone?.();
     } catch (failure) {

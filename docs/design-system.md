@@ -180,6 +180,71 @@ Motion shows a change of state and nothing else.
 - No reveal-on-scroll and no load choreography.
 - `prefers-reduced-motion: reduce`: every transition and animation drops to 0.01ms, the running icon stands still (the word still says Running), and scrolling is instant.
 
+## Information architecture
+
+Jidoka promises two things: you can see what is running, and you can see what is waiting on a person. Both are
+one click or one keystroke from any page.
+
+### Navigation
+
+The primary nav has two groups and Settings apart:
+
+| Group | Pages, in order | Why there |
+| --- | --- | --- |
+| Work | Inbox, Dashboard, Jobs | What waits on you, how the line runs, then every job. The order goes from most urgent to most complete. |
+| Factory | Automations, Runners | What makes jobs and what runs them. You change these, you don’t watch them. |
+| Settings | Settings, at the foot | Eight subpages, six admin only. It is visited, not watched, so it leaves the main list. |
+
+`navigation` in `src/routes.js` is the one list. The sidebar, the phone bar and the command palette all read it.
+The current item is `--color-background-hover` and weight 500, never a hue.
+
+### Landing page
+
+**The Dashboard stays the landing page.** `#/`, and any address the app does not know, opens it. The inbox does
+not take its place, for three reasons:
+
+- The inbox's count is in the nav on every page, the Dashboard included, so whatever waits is one click away without
+  making it the first screen.
+- A viewer’s inbox is always empty, because a viewer decides no gates and starts no jobs. A landing page that is
+  empty for a whole role is the wrong landing page.
+- Every link to `#/` and to the Dashboard keeps meaning what it meant.
+
+### Inbox
+
+`#/inbox` lists what waits on the person signed in (`src/inbox.js`):
+
+1. Every job paused at a gate, if their role may decide gates (admin, member, operator; not viewer). The one that
+   has waited longest is on top. Each has its question, an optional reason, and Approve and Deny, which send the
+   same request as the job page.
+2. Every job they started that failed in the last 7 days, newest first. A job’s `created_by` is matched against the
+   GitHub login, or the token name for a token. After a week a failure leaves the inbox. The Jobs list’s Failed
+   filter still has it.
+
+The shell loads the inbox, so the nav count, the page and the palette never disagree. The count is in the
+attention colours beside the word Inbox, and the link’s name says it: “Inbox, 2 waiting on you”.
+
+### Command palette
+
+⌘K on a Mac, Ctrl+K elsewhere, or the Search button in the sidebar or the phone’s top bar. It lists, in this order:
+gates waiting on you (Enter approves), actions (Start a new job, with its `N` shortcut shown beside it), every page,
+and every Settings page the role may see. Typing also searches the 100 most recently changed jobs by title, ID or
+repository; a job ID it has not loaded, such as `t_1a2b`, still offers to open that job.
+
+It is an ARIA combobox over a listbox: ↑ and ↓ move, Enter runs, Escape closes and gives focus back to whatever had
+it. A polite live region says how many results there are, and what an approval did.
+
+### Phone
+
+Five items along the bottom, never more: Inbox, Dashboard, Jobs, Automations, Runners. The phone’s top bar holds
+what the bar has no room for: Search, Settings and Sign out.
+
+### Addresses
+
+Every hash address that worked before still works. One that moved goes through `redirectFor` in `src/routes.js`,
+which replaces it in place so Back does not return to it: `#/setup` goes to the Settings overview (or My Account
+for a non-admin), `#/settings/presets` to `#/settings/pipelines`, a Settings page a role may not see to the first one
+it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
+
 ## Primitives
 
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and

@@ -1,33 +1,34 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
-import { CalendarClock, ChartColumn, LoaderCircle, LogOut, Rows3, Server, Settings2 } from "lucide-react";
-import { Brand } from "@/components/ui/brand";
-import { cn } from "@/lib/utils";
-import { galleryHash, redirectFor, routeFromHash, settingsHref } from "@/routes";
+import { galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
 import { createStatusLoader } from "@/status-loader";
 import { api, SignedOutError } from "./api.js";
+import { AppShell, BootSkeleton } from "./app-shell.jsx";
+import { CommandPalette } from "./command-palette.jsx";
+import { inboxItems, inboxPath } from "./inbox.js";
+import { InboxPage } from "./inbox-page.jsx";
 import { AutomationsPage } from "./automations-view.jsx";
 import { DashboardPage } from "./dashboard-page.jsx";
 import { JobPage } from "./job-page.jsx";
 import { JobsPage } from "./jobs-page.jsx";
 import { NewJobPage } from "./new-job-page.jsx";
 import { RunnersPage } from "./runners.jsx";
-import { defaultSettingsPage } from "./settings.js";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
 import { SettingsPage } from "./settings-page.jsx";
 import { clearSettingsCache } from "./settings-pages.jsx";
-import { isNewJobShortcut } from "./shortcuts.js";
+import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts.js";
 import { SignIn } from "./sign-in.jsx";
 import "./styles.css";
 
 const pollMillis = 2000;
+const inboxPollMillis = 10000;
 const emptyStatus = { runners: [], queue: null };
+const emptyInbox = { tickets: [], loaded: false, error: "", retrying: false };
 const defaultAuthStatus = { methods: [], token_signin_enabled: true };
-const navigation = [["dashboard", ChartColumn, "Dashboard"], ["jobs", Rows3, "Jobs"], ["automations", CalendarClock, "Automations"], ["runners", Server, "Runners"], ["settings", Settings2, "Settings"]];
 
 // followRedirect moves an old address, such as #/setup, to where it lives now,
 // in place, so Back does not return to it. It returns the hash to show.
@@ -42,64 +43,6 @@ async function loadStatus() {
   return { runners: runners.runners, queue: runners.queue };
 }
 
-const bootNavWidths = ["74px", "42px", "86px", "60px", "58px"];
-
-function AppBootSkeleton() {
-  return <div className="app-shell">
-    <aside className="app-sidebar" aria-hidden="true">
-      <Brand />
-      <div className="primary-nav">
-        {bootNavWidths.map((width, index) => <div key={index} className="boot-nav-item">
-          <span className="skeleton skeleton-nav-icon" />
-          <span className="skeleton skeleton-label" style={{ width }} />
-        </div>)}
-      </div>
-      <div className="sidebar-foot">
-        <div className="boot-user">
-          <span className="skeleton skeleton-avatar-sm" />
-          <span className="skeleton skeleton-label" style={{ width: "84px" }} />
-        </div>
-        <div className="boot-nav-item">
-          <span className="skeleton skeleton-nav-icon" />
-          <span className="skeleton skeleton-label" style={{ width: "56px" }} />
-        </div>
-      </div>
-    </aside>
-    <main className="app-main">
-      <div className="page page-skeleton boot-skeleton" role="status" aria-busy="true">
-        <span className="sr-only">Loading Jidoka</span>
-        <div className="page-head" aria-hidden="true">
-          <span className="skeleton skeleton-page-title" />
-          <div className="page-actions">
-            <span className="skeleton skeleton-button" style={{ width: "120px" }} />
-            <span className="skeleton skeleton-button" />
-          </div>
-        </div>
-        <div className="board" aria-hidden="true">
-          {[2, 2, 1, 2].map((count, colIndex) => <div key={colIndex} className="board-column">
-            <div className="board-column-head">
-              <span className="skeleton skeleton-label" style={{ width: "68px" }} />
-              <span className="skeleton skeleton-dot" />
-            </div>
-            <div className="board-cards">
-              {Array.from({ length: count }, (_, cardIndex) => <div key={cardIndex} className="skeleton-board-card">
-                <div className="board-card-top">
-                  <span className="skeleton skeleton-meta" style={{ width: "96px" }} />
-                  <span className="skeleton skeleton-meta" style={{ width: "36px" }} />
-                </div>
-                <span className="skeleton skeleton-title" style={{ width: cardIndex % 2 === 0 ? "88%" : "72%" }} />
-                <div className="board-card-foot">
-                  <span className="skeleton skeleton-pill" style={{ width: "58px" }} />
-                </div>
-              </div>)}
-            </div>
-          </div>)}
-        </div>
-      </div>
-    </main>
-  </div>;
-}
-
 function App() {
   const [session, setSession] = useState({ checked: false, signedIn: false, me: null });
   const [authStatus, setAuthStatus] = useState(defaultAuthStatus);
@@ -112,12 +55,16 @@ function App() {
   const [route, setRoute] = useState(() => routeFromHash(followRedirect("admin"), "admin"));
   const [setup, setSetup] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [inbox, setInbox] = useState(emptyInbox);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const signedOut = useCallback(() => {
     clearSettingsCache();
     setSetup(null);
     setSession({ checked: true, signedIn: false, me: null });
     setStatus(emptyStatus);
     setLoaded(false);
+    setInbox(emptyInbox);
+    setPaletteOpen(false);
     setBootError("");
   }, []);
   const loader = useRef(null);
@@ -132,6 +79,22 @@ function App() {
       else setError(result.message);
     },
   });
+
+  // The inbox is loaded here, not by its page, so the nav count, the Inbox page
+  // and the palette's gates always agree.
+  const inboxLoader = useRef(null);
+  if (!inboxLoader.current) inboxLoader.current = createStatusLoader({
+    request: () => api(inboxPath),
+    apply: result => {
+      if (result.kind === "success") setInbox({ tickets: result.status?.tickets || [], loaded: true, error: "", retrying: false });
+      else if (result.message === new SignedOutError().message) signedOut();
+      else setInbox(current => ({ ...current, error: result.message, retrying: false }));
+    },
+  });
+  const refreshInbox = useCallback(() => {
+    setInbox(current => (current.error ? { ...current, retrying: true } : current));
+    return inboxLoader.current.refresh();
+  }, []);
 
   const checkSession = useCallback(async () => {
     setBootError("");
@@ -179,6 +142,29 @@ function App() {
 
   useEffect(() => {
     if (!session.signedIn) return undefined;
+    const onKeyDown = event => {
+      if (!isPaletteShortcut(event)) return;
+      event.preventDefault();
+      setPaletteOpen(open => !open);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [session.signedIn]);
+
+  useEffect(() => {
+    if (!session.signedIn) return undefined;
+    let stopped = false;
+    let timer;
+    const load = async () => {
+      await inboxLoader.current.refresh();
+      if (!stopped) timer = window.setTimeout(load, inboxPollMillis);
+    };
+    load();
+    return () => { stopped = true; inboxLoader.current.cancel(); window.clearTimeout(timer); };
+  }, [session.signedIn]);
+
+  useEffect(() => {
+    if (!session.signedIn) return undefined;
     let stopped = false;
     let timer;
     const load = async () => {
@@ -213,40 +199,34 @@ function App() {
     }
   }
 
-  if (!session.checked) return <AppBootSkeleton />;
+  const items = useMemo(() => inboxItems(inbox.tickets, { me: session.me, role }), [inbox.tickets, session.me, role]);
+
+  if (!session.checked) return <BootSkeleton />;
   if (!session.signedIn) return <SignIn authStatus={authStatus} error={bootError} onRetry={checkSession} onSignedIn={checkSession} />;
-  const active = route.view === "job" || route.view === "new" ? "jobs" : route.view;
   const user = session.me?.user;
   const handle = user ? `@${user.github_login}` : session.me?.token_name;
 
-  return <div className="app-shell">
-    <aside className="app-sidebar">
-      <Brand />
-      <nav className="primary-nav" aria-label="Primary">
-        {navigation.map(([page, Icon, label]) => <a key={page} href={page === "settings" ? settingsHref(defaultSettingsPage(role)) : `#/${page}`} aria-current={active === page ? "page" : undefined} className={cn("nav-item", active === page && "nav-item-active")}><Icon aria-hidden="true" /><span>{label}</span>{page === "settings" && isAdmin && settingsNeedAttention(setup) && <span className="nav-dot" aria-label="Settings need attention" />}</a>)}
-      </nav>
-      <div className="sidebar-foot">
-        {handle && <a className="sidebar-user" href={settingsHref("account")}>
-          {user?.avatar_url && <img className="sidebar-avatar" src={user.avatar_url} alt="" width="20" height="20" />}
-          <span className="sidebar-user-name">{handle}</span>
-          <span className="sidebar-user-role">{role}</span>
-        </a>}
-        <button type="button" className="nav-item" onClick={signOut} disabled={signingOut} aria-busy={signingOut || undefined} aria-label={signingOut ? "Signing out" : "Sign out"}>
-          {signingOut ? <LoaderCircle className="state-working" aria-hidden="true" /> : <LogOut aria-hidden="true" />}
-          <span>{signingOut ? "Signing out" : "Sign out"}</span>
-        </button>
-      </div>
-    </aside>
-    <main className="app-main">
-      {route.view === "jobs" && <JobsPage runners={status.runners} role={role} onSignedOut={signedOut} />}
-      {route.view === "automations" && <AutomationsPage runners={status.runners} role={role} onSignedOut={signedOut} />}
-      {route.view === "new" && role !== "viewer" && <NewJobPage role={role} onSignedOut={signedOut} />}
-      {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} onSignedOut={signedOut} />}
-      {route.view === "dashboard" && <DashboardPage role={role} onSignedOut={signedOut} />}
-      {route.view === "settings" && <SettingsPage page={route.page} setup={setup} me={session.me} role={role} onSignedOut={signedOut} onSetupChange={setSetup} />}
-      {route.view === "runners" && <RunnersPage runners={status.runners} queue={status.queue} loaded={loaded} error={error} role={role} onChange={() => loader.current.refresh()} onSignedOut={signedOut} />}
-    </main>
-  </div>;
+  return <AppShell
+    active={navPage(route)}
+    role={role}
+    inboxCount={items.length}
+    settingsAttention={isAdmin && settingsNeedAttention(setup)}
+    handle={handle}
+    avatar={user?.avatar_url}
+    onOpenPalette={() => setPaletteOpen(true)}
+    signOut={{ busy: signingOut, run: signOut }}
+    tokens={route.view === "inbox"}
+  >
+    {route.view === "inbox" && <InboxPage inbox={{ ...inbox, items }} role={role} onRefresh={refreshInbox} onSignedOut={signedOut} />}
+    {route.view === "jobs" && <JobsPage runners={status.runners} role={role} onSignedOut={signedOut} />}
+    {route.view === "automations" && <AutomationsPage runners={status.runners} role={role} onSignedOut={signedOut} />}
+    {route.view === "new" && role !== "viewer" && <NewJobPage role={role} onSignedOut={signedOut} />}
+    {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} onSignedOut={signedOut} />}
+    {route.view === "dashboard" && <DashboardPage role={role} onSignedOut={signedOut} />}
+    {route.view === "settings" && <SettingsPage page={route.page} setup={setup} me={session.me} role={role} onSignedOut={signedOut} onSetupChange={setSetup} />}
+    {route.view === "runners" && <RunnersPage runners={status.runners} queue={status.queue} loaded={loaded} error={error} role={role} onChange={() => loader.current.refresh()} onSignedOut={signedOut} />}
+    <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} inbox={items} onDecided={refreshInbox} onSignedOut={signedOut} />
+  </AppShell>;
 }
 
 const Gallery = lazy(() => import("./gallery.jsx"));

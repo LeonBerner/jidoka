@@ -1,7 +1,7 @@
 // Every screen, at every viewport and theme, against fixture data. Each
 // screenshot is compared with the committed baseline in e2e/screenshots/.
 import { expect, test } from "@playwright/test";
-import { open, themes, viewports } from "./app.js";
+import { open, settled, themes, viewports } from "./app.js";
 
 const listView = { "jidoka-jobs-view": "list" };
 
@@ -11,6 +11,10 @@ const listView = { "jidoka-jobs-view": "list" };
 // marks the screens that show a Hairline figure: empty states and sign-in.
 // Every other screen has data, and must show none.
 export const screens = [
+  // The shell is in every shot; the inbox is on the tokens, so it and the
+  // palette show the shell in both themes.
+  { name: "inbox", hash: "#/inbox", themes },
+  { name: "inbox-palette", hash: "#/inbox", themes, palette: true },
   { name: "dashboard", hash: "#/dashboard" },
   { name: "dashboard-models", hash: "#/dashboard", tab: "Models" },
   { name: "dashboard-spending", hash: "#/dashboard", tab: "Spending" },
@@ -38,9 +42,11 @@ export const screens = [
   { name: "settings-team", hash: "#/settings/team", overflowsOnPhone: true },
   { name: "settings-pipelines", hash: "#/settings/pipelines" },
   { name: "settings-account", hash: "#/settings/account" },
+  { name: "viewer-inbox", hash: "#/inbox", scenario: "viewer", themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer" },
   { name: "viewer-job-gate", hash: "#/jobs/t_gate", scenario: "viewer" },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer" },
+  { name: "empty-inbox", hash: "#/inbox", scenario: "empty", themes },
   { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty" },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
   { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true },
@@ -48,6 +54,7 @@ export const screens = [
   { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
+  { name: "error-inbox", hash: "#/inbox", scenario: "error" },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error" },
   { name: "error-jobs", hash: "#/jobs", scenario: "error" },
   // A job that fails to load has no title to show, only the error.
@@ -72,13 +79,18 @@ for (const theme of themes) {
           await open(page, screen.hash, screen);
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
           if (screen.click) await page.getByRole("button", { name: screen.click }).click();
+          if (screen.palette) {
+            await page.keyboard.press("Control+K");
+            await expect(page.getByRole("combobox", { name: "Search pages, jobs and commands" })).toBeFocused();
+            await settled(page);
+          }
           if (screen.focus) {
             await page.keyboard.press("Tab");
             await page.getByRole("button", { name: screen.focus }).focus();
             await expect(page.getByRole("tooltip")).toBeVisible();
           }
           if (!screen.signedOut && !screen.failedJob && !screen.standalone) {
-            await expect(page.locator(".app-main .page h1"), "one heading, in the page frame").toHaveCount(1);
+            await expect(page.locator(".app-main h1"), "one heading, in the page frame").toHaveCount(1);
           }
           if (!screen.standalone) {
             const figures = page.locator("[data-hairline]");

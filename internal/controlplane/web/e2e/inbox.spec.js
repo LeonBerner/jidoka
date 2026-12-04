@@ -1,0 +1,76 @@
+// The inbox and the command palette in a browser, against the fixtures:
+// deciding a gate sends the job page's request, the palette works from the
+// keyboard alone, and every old address still lands somewhere.
+import { expect, test } from "@playwright/test";
+import { open, viewports } from "./app.js";
+
+const approval = page => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/tickets/t_gate/approve");
+
+for (const [viewport, size] of Object.entries(viewports)) {
+  test.describe(viewport, () => {
+    test.use({ viewport: size });
+
+    test("a gate is approved from the inbox, with its reason", async ({ page }) => {
+      await open(page, "#/inbox");
+      const gate = page.locator('[data-inbox-gate="t_gate"]');
+      await gate.getByRole("textbox", { name: /^Reason for/ }).fill("Checked the plan with the DBA");
+      const posted = approval(page);
+      await gate.getByRole("button", { name: "Approve" }).click();
+      expect((await posted).postDataJSON()).toEqual({ reason: "Checked the plan with the DBA" });
+    });
+
+    test("a gate is approved from the palette, by keyboard alone", async ({ page }) => {
+      await open(page, "#/dashboard");
+      await page.keyboard.press("Control+K");
+      const field = page.getByRole("combobox", { name: "Search pages, jobs and commands" });
+      await expect(field).toBeFocused();
+      await page.keyboard.type("backfill");
+      const option = page.getByRole("option", { selected: true });
+      await expect(option).toHaveText(/^Approve “Backfill the customer region column/);
+      await expect(page.getByRole("status").filter({ hasText: "2 results" }), "the gate, and its job").toBeAttached();
+      const posted = approval(page);
+      await page.keyboard.press("Enter");
+      expect((await posted).postData()).toBeNull();
+      await expect(page.getByRole("status").filter({ hasText: /^Approved\./ })).toBeAttached();
+    });
+  });
+}
+
+test("the palette opens from its button, moves with the arrows, and Escape gives focus back", async ({ page }) => {
+  await open(page, "#/jobs");
+  const trigger = page.getByRole("button", { name: /^Search/ }).first();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const field = page.getByRole("combobox", { name: "Search pages, jobs and commands" });
+  await expect(field).toBeFocused();
+  const first = await field.getAttribute("aria-activedescendant");
+  await page.keyboard.press("ArrowDown");
+  await expect(field).not.toHaveAttribute("aria-activedescendant", first);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("the inbox counts what waits on me in the nav, from any page", async ({ page }) => {
+  await open(page, "#/runners");
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Inbox, 2 waiting on you" })).toBeVisible();
+});
+
+test("every old address still lands on a page", async ({ page }) => {
+  const landings = {
+    "#/setup": "#/settings/overview",
+    "#/settings": "#/settings/overview",
+    "#/settings/presets": "#/settings/pipelines",
+    "#/dashboard": "#/dashboard",
+    "#/jobs": "#/jobs",
+    "#/jobs/t_gate": "#/jobs/t_gate",
+    "#/automations": "#/automations",
+    "#/new": "#/new",
+    "#/runners": "#/runners",
+  };
+  for (const [from, to] of Object.entries(landings)) {
+    await open(page, from);
+    await expect(page, from).toHaveURL(new RegExp(`${to.replace(/[/#]/g, "\\$&")}$`));
+    await expect(page.locator(".app-main h1"), from).toHaveCount(1);
+  }
+});

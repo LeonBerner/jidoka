@@ -113,7 +113,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
   return <main className="sign-in">
     <Figure name="sign-in" className="sign-in-figure" />
     <div className="sign-in-card">
-      <Brand />
+      <Brand className="pb-6" />
       {preparingInvite && <p className="sign-in-invite">Checking invite link…</p>}
       {invite && <p className="sign-in-invite" role="status">
         You have been invited as <strong>{invite.role}</strong>. Continue with GitHub to accept.
