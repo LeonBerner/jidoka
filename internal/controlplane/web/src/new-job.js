@@ -113,11 +113,8 @@ export function runRequest({ key, pipeline, preset, repo, baseBranch = "", base_
 export function canStart({ pipeline, preset, repo, prompt, inputs = {}, pipelineInputs: declared, presetInputs: legacyDeclared }) {
   const selectedPipeline = pipeline ?? preset;
   const declaredInputs = declared ?? legacyDeclared ?? [];
-  if (!selectedPipeline || !repo || !prompt.trim()) return false;
-  for (const item of declaredInputs) {
-    if (item.required && !String(inputs?.[item.name] ?? "").trim()) return false;
-  }
-  return true;
+  if (!selectedPipeline || !repo) return false;
+  return Object.keys(fieldErrors({ prompt, inputs, pipelineInputs: declaredInputs })).length === 0;
 }
 
 // fieldErrors says, for each field the form cannot start a job without, what

@@ -8,7 +8,7 @@ import { Select } from "@/components/ui/select";
 import { api, SignedOutError } from "../api.js";
 import { Kbd } from "../app-shell.jsx";
 import { onlineHarnessSet } from "../automations.js";
-import { fieldErrors, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "../new-job.js";
+import { canStart, fieldErrors, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "../new-job.js";
 import { jobHref } from "../routes.js";
 import { isApplePlatform } from "../shortcuts.js";
 import { PipelineInputs } from "./pipeline-inputs.jsx";
@@ -52,6 +52,7 @@ export function NewJobForm({ options, onSignedOut }) {
 
   function changePipeline(next) {
     setPipeline(next);
+    setChecked(false);
     setInputs(initialInputValues(options.pipelines.find(item => item.name === next)));
   }
 
@@ -63,9 +64,9 @@ export function NewJobForm({ options, onSignedOut }) {
   async function submit(event) {
     event.preventDefault();
     if (pending) return;
-    const firstError = Object.keys(errors)[0];
-    if (firstError || !pipeline || !repo) {
+    if (!canStart({ pipeline, repo, prompt, inputs, pipelineInputs: declaredInputs })) {
       setChecked(true);
+      const firstError = Object.keys(errors)[0];
       if (firstError) document.getElementById(fieldID(firstError))?.focus();
       return;
     }

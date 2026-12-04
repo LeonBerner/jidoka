@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 // one; anyone else is told who can.
 export function NoRepositories({ isAdmin }) {
   return <EmptyState
+    className="max-w-(--size-form)"
     title="No repositories connected"
     figure="repositories"
     action={isAdmin && <Button asChild variant="primary">

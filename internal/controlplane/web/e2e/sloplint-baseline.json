@@ -8,7 +8,6 @@
   "40 #/automations [#px] contrast #:# against the pixels behind < #:# on span.automation-source-tag \"File\"": 1,
   "40 #/jobs [#px] a field's edge is under #:# against what surrounds it: select.field-control #:#": 1,
   "40 #/jobs/t_gate [#px] a field's edge is under #:# against what surrounds it: input.field-control #:#": 1,
-  "40 #/new [#px] a field's edge is under #:# against what surrounds it: select.field-control #:#, input.field-control #:#…": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .board-column)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .modal-backdrop)": 1,
   "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .pipeline)": 1,

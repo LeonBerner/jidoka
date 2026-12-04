@@ -16,11 +16,11 @@ export function PipelineSummary({ id, pipeline, className }) {
       <Description term="Steps">
         <ol aria-label="Steps" data-pipeline-steps className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
           {pipeline.steps.map((step, index) => <li key={`${index}-${step.name}`} className="flex items-center gap-1">
-            {index > 0 && <ChevronRight className="size-(--size-icon-sm) text-text-tertiary" aria-hidden="true" />}
             <span className="inline-flex items-center gap-1 rounded-inner bg-background-hover px-1 font-mono text-xs text-text-primary">
               {step.name}
               {step.agents.map((agent, agentIndex) => <HarnessMark key={agentIndex} harness={agent.harness} className="size-(--size-icon-sm) text-text-secondary" />)}
             </span>
+            {index < pipeline.steps.length - 1 && <ChevronRight className="size-(--size-icon-sm) text-text-tertiary" aria-hidden="true" />}
           </li>)}
         </ol>
       </Description>
