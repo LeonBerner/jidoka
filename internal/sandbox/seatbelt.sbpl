@@ -96,7 +96,12 @@
   (regex #"^/dev/ttys[0-9]+$"))
 (allow pseudo-tty)
 
-; Network is open in this version: the sandbox protects files, not egress.
-(allow network*)
+; Hosts over IP are open in this version: the sandbox protects files, not
+; egress. A Unix socket is a local service, such as tmux, an ssh agent or a
+; gpg agent, that would act for a step outside the sandbox, so a step reaches
+; only the DNS responder and sockets under its WRITE_n paths.
+(allow network-outbound (remote ip))
+(allow network-bind network-inbound (local ip))
+(allow network-outbound (literal "/private/var/run/mDNSResponder"))
 
 (deny mach-lookup (xpc-service-name-regex #".*") (with message (param "TAG")))
