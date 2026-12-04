@@ -1,7 +1,10 @@
 # Run Jidoka on a VM
 
-A VM can host the control plane and a runner, or only a runner. Use a dedicated unprivileged
-account on a trusted Linux VM. Nothing on the VM needs to be reachable from the internet:
+A VM can host the control plane and a runner, or only a runner. Run each as its own
+unprivileged account on a trusted Linux VM: `jidoka` for the control plane and
+`jidoka-runner` for the runner. A local runner on Linux has no sandbox, so an agent can read
+anything its account can; a separate account keeps the control plane's database, environment
+and GitHub App key out of its reach. Nothing on the VM needs to be reachable from the internet:
 the control plane listens on `127.0.0.1`, you reach the UI over SSH, and Jidoka polls
 GitHub and Linear rather than taking webhooks.
 
@@ -15,10 +18,12 @@ JIDOKA_VERSION=v0.2.0 bash scripts/setup-vm.sh
 ```
 <!-- x-release-please-end -->
 
-It installs Jidoka, Git, the GitHub CLI, Claude Code and Codex, runs `jidoka init` as the
-`jidoka` user in `/home/jidoka`, and installs the systemd services, which run from that
-directory. It prints the remaining steps. To keep the config in git, make `/home/jidoka`
-a checkout of your repository before running the script; `init` keeps files that exist.
+It installs Jidoka, Git, the GitHub CLI, and Claude Code and Codex for the `jidoka-runner`
+user. It runs `jidoka init` as the `jidoka` user in `/home/jidoka`, moves `runner.yaml` and the
+runner's token to `/home/jidoka-runner`, and installs the hardened systemd services, which run
+from those directories. It prints the remaining steps. To keep the config in git, make
+`/home/jidoka` a checkout of your repository before running the script; `init` keeps files
+that exist.
 
 ## Or build from source
 
@@ -31,9 +36,14 @@ git clone https://github.com/LeonBerner/jidoka.git /usr/local/src/jidoka
 cd /usr/local/src/jidoka
 go build -o /usr/local/bin/jidoka ./cmd/jidoka
 useradd --create-home --shell /bin/bash jidoka
-runuser -u jidoka -- env HOME=/home/jidoka bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
-ln -sfn /home/jidoka/.local/bin/claude /usr/local/bin/claude
+useradd --create-home --shell /bin/bash jidoka-runner
+chmod 0700 /home/jidoka /home/jidoka-runner
+runuser -u jidoka-runner -- env HOME=/home/jidoka-runner bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
 runuser -u jidoka -- env HOME=/home/jidoka bash -c 'cd && jidoka init'
+install -d -o jidoka-runner -g jidoka-runner -m 0700 /home/jidoka-runner/.jidoka
+install -o jidoka-runner -g jidoka-runner -m 0600 /home/jidoka/runner.yaml /home/jidoka-runner/runner.yaml
+install -o jidoka-runner -g jidoka-runner -m 0600 /home/jidoka/.jidoka/runner.token /home/jidoka-runner/.jidoka/runner.token
+rm /home/jidoka/runner.yaml /home/jidoka/.jidoka/runner.token
 install -d -m 0700 /etc/jidoka
 install -m 0600 /dev/null /etc/jidoka/control-plane.env
 install -m 0600 /dev/null /etc/jidoka/runner.env
@@ -58,8 +68,9 @@ As the `jidoka` user (`su - jidoka`), in `/home/jidoka`:
 2.  Set up a [GitHub App](github-app.md), so each run gets a token for its own repository
     that lasts an hour. Put its key at `/home/jidoka/.jidoka/github-app.pem` and add
     `github.app` to `config.yaml`.
-3.  Choose how the agent signs in. To use a Claude login, set `env: []` and `login: true`
-    in `runner.yaml`, then run `claude` once as the `jidoka` user and sign in. To use an
+3.  As the `jidoka-runner` user (`su - jidoka-runner`), in `/home/jidoka-runner`, choose
+    how the agent signs in. To use a Claude login, set `env: []` and `login: true` in
+    `runner.yaml`, then run `claude` once as `jidoka-runner` and sign in. To use an
     API key instead, keep `env: [ANTHROPIC_API_KEY]` and put the key in
     `/etc/jidoka/runner.env`. See [Credentials](credentials.md).
 
@@ -136,6 +147,17 @@ For a first real job, select **New job**, pick a repository and give it a small 
 as adding a section to the README. The job page shows each step as it runs, and the job
 ends with a pull request, which merges once its checks pass when `github.auto_merge` is on. If it fails, the page shows which step failed and why.
 
+## Give an existing runner its own user
+
+An install from before the runner had its own user runs both services as `jidoka`. Run the
+setup script again from a release that has `jidoka-runner` (the script installs the units
+from the release you name): it creates `jidoka-runner`, installs Claude Code
+and Codex for it, moves `runner.yaml` and the runner's token, removes the old
+`/usr/local/bin/claude` and `codex` links, and installs the hardened services. Then, as
+`jidoka-runner`, sign in to Claude or Codex again if the runner uses `login: true`, and
+restart the runner. Remove `/home/jidoka/.claude` and `/home/jidoka/.codex` once nothing
+uses them.
+
 ## Move an old install
 
 An install from before this layout keeps TOML config in `~/.jidoka`. To move it:
@@ -189,7 +211,8 @@ the runner's token file, restart the runner, then revoke the old token by its na
 is `local`:
 
 ```sh
-su - jidoka -c 'umask 077; jidoka token create local-runner --runner > .jidoka/runner.token'
+su - jidoka -c 'jidoka token create local-runner --runner' | \
+  runuser -u jidoka-runner -- sh -c 'umask 077; cat > /home/jidoka-runner/.jidoka/runner.token'
 systemctl restart jidoka-runner
 su - jidoka -c 'jidoka token revoke local'
 ```

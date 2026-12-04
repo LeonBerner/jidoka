@@ -7,16 +7,44 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-User=jidoka
-Group=jidoka
-Environment=HOME=/home/jidoka
-WorkingDirectory=/home/jidoka
+# A user of its own: an agent this runner starts cannot read the control
+# plane's database, environment or keys.
+User=jidoka-runner
+Group=jidoka-runner
+Environment=HOME=/home/jidoka-runner
+# The agents' standalone installers put them in ~/.local/bin.
+Environment=PATH=/home/jidoka-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/jidoka-runner
 EnvironmentFile=/etc/jidoka/runner.env
 ExecStart=/usr/local/bin/jidoka runner start
 Restart=always
 RestartSec=5s
 # If the runner crashes, stop the agents it started.
 KillMode=control-group
+
+# Steps write only the runner's home and see no other home. Agents run
+# node and their own sandboxes, so this unit leaves JIT memory, system
+# calls and namespaces alone.
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/home/jidoka-runner
+ReadWritePaths=/home/jidoka-runner
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
 
 [Install]
 WantedBy=multi-user.target

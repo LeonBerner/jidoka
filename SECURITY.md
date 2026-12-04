@@ -56,7 +56,10 @@ See [Linear](docs/linear.md).
 
 **Local runners.** Concurrent runs under one OS user can read each other's files and
 environments, and the agent has open network access. Use a dedicated OS account. If a runner
-shares an OS user with the control plane, an agent can read and change its database.
+shares an OS user with the control plane, an agent can read and change its database. On macOS
+a runner can confine its steps with Seatbelt; on Linux a local runner has no sandbox, so use the
+Docker (runsc) runner there for untrusted work. The [VM setup](docs/vm-deployment.md) runs the
+runner as `jidoka-runner`, apart from the control plane's `jidoka`.
 
 **Kubernetes runners.** Each run is a gVisor Job with no service account token. An init
 container with no credentials proves the network is locked down before the Secret or the
