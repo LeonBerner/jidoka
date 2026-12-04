@@ -13,7 +13,7 @@ coordinate remediation and disclosure after the report is understood.
 ## Supported versions
 
 Jidoka is under active development. Only the latest release and the latest
-commit on `main` receive security fixes. Go 1.26.6 is the minimum supported
+commit on `main` receive security fixes. Go 1.26.11 is the minimum supported
 toolchain. Dependency and toolchain minimums may increase when a security fix
 requires it.
 
