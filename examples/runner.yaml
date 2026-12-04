@@ -21,6 +21,8 @@ env: [ANTHROPIC_API_KEY]
 # other runs, .jidoka/ and container engines stay out of reach. The runner
 # refuses to start if it cannot apply the sandbox, for example when it already
 # runs inside one. Not yet available with login: true, Docker or Kubernetes.
+# When a step fails, its log ends with what the sandbox denied it, and the
+# Runners page shows this runner as Local (seatbelt).
 # sandbox:
 #   enabled: true
 #   read: []    # extra paths steps may read, such as ~/.cache/tool

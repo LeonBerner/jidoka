@@ -210,7 +210,7 @@ current step, start time, and latest action line so the Jobs board can show live
 
 | Runner | Where steps run | Limits |
 | --- | --- | --- |
-| Local | Processes with a private home and allowlisted env | OS user and GitHub login |
+| Local | Processes with a private home and allowlisted env, optionally under macOS Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log | OS user and GitHub login |
 | Docker | Ephemeral hardened container (`--cap-drop=ALL`, `no-new-privileges`, CPU/memory/PIDs caps, optional `runtime: runsc` gVisor) | Container sandbox, optional network/proxy, and GitHub login |
 | Kubernetes | One gVisor Job per run, through an egress proxy | Job sandbox, proxy allowlist, and GitHub login |
 

@@ -1,9 +1,10 @@
 ; The Seatbelt profile every sandboxed step runs under. It grants nothing by
 ; default. Paths reach it only as parameters, which the runner passes with -D
 ; and appends rules for after this text: READ_n can be read, WRITE_n can be
-; read and written, DENY_n cannot be touched at all.
+; read and written, DENY_n cannot be touched at all. Every denial carries the
+; run's TAG in its unified log message, so the runner can find a step's own.
 (version 1)
-(deny default)
+(deny default (with message (param "TAG")))
 
 ; Children inherit the sandbox.
 (allow process-exec)
@@ -98,4 +99,4 @@
 ; Network is open in this version: the sandbox protects files, not egress.
 (allow network*)
 
-(deny mach-lookup (xpc-service-name-regex #".*"))
+(deny mach-lookup (xpc-service-name-regex #".*") (with message (param "TAG")))

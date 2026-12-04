@@ -3,7 +3,10 @@
 package agentrunner
 
 import (
+	"bufio"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -145,6 +148,53 @@ func TestSandboxedStepsCannotReadOutsideTheirRun(t *testing.T) {
 		s.mustFail(t, "cat "+path)
 	}
 	s.mustFail(t, "ls "+s.state)
+}
+
+// recordedStderr is what a run's event log recorded on stderr.
+func (s sandboxedRunner) recordedStderr(t *testing.T, runID string) string {
+	t.Helper()
+	file, err := os.Open(filepath.Join(s.data, "runs", runID, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	var recorded strings.Builder
+	lines := bufio.NewScanner(file)
+	lines.Buffer(nil, 1<<20)
+	for lines.Scan() {
+		var event runner.Event
+		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type == "process.output" && event.Stream == "stderr" {
+			chunk, err := base64.StdEncoding.DecodeString(event.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			recorded.Write(chunk)
+		}
+	}
+	return recorded.String()
+}
+
+func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
+	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	secret := filepath.Join(s.home, ".ssh", "id_ed25519")
+	request := sandboxedRequest("cat " + quote(secret) + " || exit 1")
+	result := s.local.Execute(t.Context(), request)
+	if result.State != runner.StateFailed || !strings.Contains(result.Error, "Operation not permitted") {
+		t.Fatalf("result = %+v", result)
+	}
+	recorded := s.recordedStderr(t, request.RunID)
+	for _, want := range []string{
+		"jidoka: sandbox denied ",
+		"  file-read-data " + secret + " (cat)\n",
+		"Allow paths with sandbox.read / sandbox.write in runner.yaml.\n",
+	} {
+		if !strings.Contains(recorded, want) {
+			t.Fatalf("recorded stderr lacks %q:\n%s", want, recorded)
+		}
+	}
 }
 
 func TestSandboxedStepsReachTheNetworkOverTLS(t *testing.T) {
