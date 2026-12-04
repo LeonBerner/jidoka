@@ -39,7 +39,7 @@ kubernetes:
 	if runner.Kubernetes.Kubeconfig != filepath.Join(directory, "cluster", "config") || runner.Kubernetes.Secret != "agent-credentials" || runner.Kubernetes.AllowedHosts[0] != "proxy.golang.org" {
 		t.Fatalf("kubernetes = %+v", runner.Kubernetes)
 	}
-	if runner.Kind() != "kubernetes" || (Runner{}).Kind() != "local" {
+	if runner.Kind() != "kubernetes" || runner.Local() || (Runner{}).Kind() != "local" || !(Runner{}).Local() {
 		t.Fatalf("kind = %q", runner.Kind())
 	}
 	if got := strings.Join(runner.Harnesses(), ",") + " " + strings.Join(runner.Env, ","); got != "steps ANTHROPIC_API_KEY,OPENAI_API_KEY" {
@@ -222,6 +222,9 @@ func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
 	if !runner.Sandbox.Enabled || !slices.Equal(runner.Sandbox.Read, wantRead) || !slices.Equal(runner.Sandbox.Write, wantWrite) {
 		t.Fatalf("sandbox = %+v, want read %q write %q", runner.Sandbox, wantRead, wantWrite)
 	}
+	if runner.Kind() != "local (seatbelt)" || !runner.Local() {
+		t.Fatalf("kind = %q, local = %v; want local (seatbelt), true", runner.Kind(), runner.Local())
+	}
 }
 
 func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
@@ -232,6 +235,9 @@ func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
 	}
 	if runner.Sandbox.Enabled || !slices.Equal(runner.Sandbox.Read, []string{"relative"}) {
 		t.Fatalf("sandbox = %+v", runner.Sandbox)
+	}
+	if runner.Kind() != "docker" || runner.Local() {
+		t.Fatalf("kind = %q, local = %v; want docker, false", runner.Kind(), runner.Local())
 	}
 }
 

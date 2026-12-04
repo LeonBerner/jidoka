@@ -88,7 +88,7 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 	// runner uses configured docker.harnesses or probes its image. A Kubernetes
 	// runner's steps run in its cluster image, which it cannot see.
 	switch {
-	case runnerConfig.Kind() == "local":
+	case runnerConfig.Local():
 		daemon.installed = harness.Installed(exec.LookPath)
 	case runnerConfig.Docker != nil && len(runnerConfig.Docker.Harnesses) > 0:
 		daemon.installed = append([]string(nil), runnerConfig.Docker.Harnesses...)

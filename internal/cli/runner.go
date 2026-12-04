@@ -195,7 +195,7 @@ func logRunnerStartup(stderr io.Writer, runnerConfig config.Runner, daemon *agen
 	}
 	fmt.Fprintf(stderr, "jidoka: runner harnesses: %s; labels: %s\n", harnessSummary, labelSummary)
 	if probed && len(harnesses) == 0 {
-		if runnerConfig.Kind() == "local" {
+		if runnerConfig.Local() {
 			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found on PATH (checked: %s); install a supported agent CLI and ensure it is on PATH\n", strings.Join(harness.Names(), ", "))
 		} else {
 			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found in runner image (checked: %s); agent steps will not be scheduled to this runner\n", strings.Join(harness.Names(), ", "))
