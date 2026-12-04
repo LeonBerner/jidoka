@@ -11,13 +11,13 @@ const listView = { "jidoka-jobs-view": "list" };
 // marks the screens that show a Hairline figure: empty states and sign-in.
 // Every other screen has data, and must show none.
 export const screens = [
-  // The shell is in every shot; the inbox is on the tokens, so it and the
-  // palette show the shell in both themes.
+  // The shell is in every shot; the inbox and the dashboard are on the
+  // tokens, so they and the palette show the shell in both themes.
   { name: "inbox", hash: "#/inbox", themes },
   { name: "inbox-palette", hash: "#/inbox", themes, palette: true },
-  { name: "dashboard", hash: "#/dashboard" },
-  { name: "dashboard-models", hash: "#/dashboard", tab: "Models" },
-  { name: "dashboard-spending", hash: "#/dashboard", tab: "Spending" },
+  { name: "dashboard", hash: "#/dashboard", themes },
+  { name: "dashboard-models", hash: "#/dashboard", tab: "Models", themes },
+  { name: "dashboard-spending", hash: "#/dashboard", tab: "Spending", themes },
   { name: "jobs-board", hash: "#/jobs", themes },
   { name: "jobs-list", hash: "#/jobs", storage: listView, themes },
   { name: "job-running", hash: "#/jobs/t_running" },
@@ -34,8 +34,8 @@ export const screens = [
   { name: "automations", hash: "#/automations", overflowsOnPhone: true },
   { name: "new-job", hash: "#/new" },
   { name: "runners", hash: "#/runners" },
-  { name: "settings-overview", hash: "#/settings/overview" },
-  { name: "settings-projects", hash: "#/settings/projects" },
+  { name: "settings-overview", hash: "#/settings/overview", themes },
+  { name: "settings-projects", hash: "#/settings/projects", themes },
   { name: "settings-github", hash: "#/settings/github" },
   { name: "settings-linear", hash: "#/settings/linear" },
   { name: "settings-tokens", hash: "#/settings/tokens" },
@@ -47,20 +47,25 @@ export const screens = [
   { name: "viewer-job-gate", hash: "#/jobs/t_gate", scenario: "viewer" },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer" },
   { name: "empty-inbox", hash: "#/inbox", scenario: "empty", themes },
-  { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty" },
+  { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty", themes },
+  // A set-up install before its first job: the dashboard's own empty state.
+  { name: "no-jobs-dashboard", hash: "#/dashboard", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
   { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true, themes },
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
   { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
+  { name: "empty-settings-overview", hash: "#/settings/overview", scenario: "empty", themes },
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "error-inbox", hash: "#/inbox", scenario: "error" },
-  { name: "error-dashboard", hash: "#/dashboard", scenario: "error" },
+  { name: "error-dashboard", hash: "#/dashboard", scenario: "error", themes },
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true },
   { name: "error-automations", hash: "#/automations", scenario: "error" },
   { name: "error-runners", hash: "#/runners", scenario: "error" },
+  { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
+  { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   // The primitives gallery, then its dialog open, then a control under
   // keyboard focus with its tooltip.

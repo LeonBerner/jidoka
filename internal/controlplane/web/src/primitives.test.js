@@ -45,6 +45,7 @@ test("every control a keyboard reaches shows the focus ring", async context => {
   const { Tabs, TabsList, TabsTrigger, TabsContent } = await load(context, "/src/components/ui/tabs.jsx");
   const { CopyButton } = await load(context, "/src/components/ui/copy-button.jsx");
   const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const { Disclosure } = await load(context, "/src/components/ui/disclosure.jsx");
   const h = React.createElement;
   const controls = {
     button: h(Button, null, "Start job"),
@@ -57,13 +58,14 @@ test("every control a keyboard reaches shows the focus ring", async context => {
     switch: h(Switch),
     "badge link": h(Badge, { href: "https://example.com" }, "main"),
     "status badge link": h(StatusBadge, { state: "done", href: "https://example.com" }),
-    "segmented control": h(SegmentedControl, { label: "Show jobs as", value: "board", onChange() {}, options: [{ value: "board", label: "Board" }] }),
     tab: h(Tabs, { defaultValue: "a" }, h(TabsList, null, h(TabsTrigger, { value: "a" }, "A")), h(TabsContent, { value: "a" }, "a")),
+    "segmented control": h(SegmentedControl, { label: "Time range", options: [{ value: 7, label: "7 days" }], value: 7, onChange() {} }),
+    disclosure: h(Disclosure, { title: "Detailed metrics" }, "more"),
   };
   const ring = focusRing.split(" ");
   for (const [name, element] of Object.entries(controls)) {
     const dom = new JSDOM(renderToStaticMarkup(element));
-    const focusable = dom.window.document.querySelector("a, button, input, select, textarea, [role=tab]");
+    const focusable = dom.window.document.querySelector("a, button, input, select, textarea, summary, [role=tab]");
     assert.ok(focusable, `${name} renders a focusable element`);
     for (const utility of ring) assert.ok(focusable.classList.contains(utility), `${name} has ${utility}`);
     assert.ok(focusable.closest("[data-slot]"), `${name} carries data-slot, so legacy element styles skip it`);
@@ -235,4 +237,67 @@ test("an empty state without a figure draws none", async context => {
   const html = renderToStaticMarkup(React.createElement(EmptyState, { title: "No jobs yet" }, "Start one."));
   assert.doesNotMatch(html, /data-slot="figure"/);
   assert.match(html, /No jobs yet/);
+});
+
+test("a segmented control is a named group of buttons, one pressed, whose labels never wrap", async context => {
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const options = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
+  const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Time range", options, value: 14, onChange() {} }))).window.document;
+  const group = document.querySelector("[data-slot=segmented-control]");
+  assert.equal(group.getAttribute("role"), "group");
+  assert.equal(group.getAttribute("aria-label"), "Time range");
+  const buttons = [...group.querySelectorAll("button")];
+  assert.deepEqual(buttons.map(button => [button.textContent, button.getAttribute("aria-pressed"), button.type]), [["7 days", "false", "button"], ["14 days", "true", "button"], ["30 days", "false", "button"]]);
+  for (const button of buttons) assert.ok(button.classList.contains("whitespace-nowrap"), "a label never wraps to two lines");
+});
+
+test("a segmented control sets an option marked mono in the code face", async context => {
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const options = [{ value: "", label: "All steps" }, { value: "ship", label: "ship", mono: true }];
+  const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Filter by step", options, value: "", onChange() {} }))).window.document;
+  const [all, ship] = document.querySelectorAll("button");
+  assert.ok(ship.classList.contains("font-mono"), "a step name is in mono");
+  assert.ok(!all.classList.contains("font-mono"), "a plain label is not");
+});
+
+test("a figure is its label, its number in tabular figures and its detail, in one framed row", async context => {
+  const { Stat, StatGrid } = await load(context, "/src/components/ui/stat.jsx");
+  const h = React.createElement;
+  const document = new JSDOM(renderToStaticMarkup(h(StatGrid, { label: "Overview" },
+    h(Stat, { label: "Jobs", value: "78", detail: "2 active", trend: h("svg") }),
+    h(Stat, { label: "Cycle time", value: "41m 0s" })))).window.document;
+  const grid = document.querySelector("dl[data-slot=stat-grid]");
+  assert.equal(grid.getAttribute("aria-label"), "Overview");
+  const [jobs, cycle] = grid.querySelectorAll("[data-slot=stat]");
+  assert.deepEqual([...jobs.children].map(child => child.tagName.toLowerCase()), ["dt", "dd", "dd", "dd"]);
+  assert.match(jobs.querySelector("dt + dd").className, /tabular-nums/);
+  assert.equal(jobs.lastElementChild.getAttribute("aria-hidden"), "true", "a trend line is not read aloud");
+  assert.equal(cycle.querySelectorAll("dd").length, 1, "no empty detail");
+});
+
+test("a meter clamps its share and keeps its words", async context => {
+  const { Meter } = await load(context, "/src/components/ui/meter.jsx");
+  const render = value => new JSDOM(renderToStaticMarkup(React.createElement(Meter, { value, label: "84%" }))).window.document.querySelector("[data-slot=meter]");
+  const meter = render(0.84);
+  assert.equal(meter.textContent, "84%");
+  assert.equal(meter.querySelector("[aria-hidden] span").style.width, "84%");
+  assert.equal(render(1.7).querySelector("[aria-hidden] span").style.width, "100%");
+  assert.equal(render(-1).querySelector("[aria-hidden] span").style.width, "0%");
+  assert.doesNotMatch(meter.innerHTML, /--status-/, "a share is ink, not a state");
+});
+
+test("a disclosure starts closed unless asked, and a flush table drops its own frame", async context => {
+  const { Disclosure } = await load(context, "/src/components/ui/disclosure.jsx");
+  const { Table, TableBody, TableRow, TableRowHead } = await load(context, "/src/components/ui/table.jsx");
+  const h = React.createElement;
+  const closed = new JSDOM(renderToStaticMarkup(h(Disclosure, { title: "Detailed metrics", summary: "Daily numbers" }, "x"))).window.document;
+  assert.equal(closed.querySelector("details").hasAttribute("open"), false);
+  assert.match(closed.querySelector("summary").textContent, /Detailed metrics.*Daily numbers/);
+  const open = new JSDOM(renderToStaticMarkup(h(Disclosure, { title: "Detailed metrics", defaultOpen: true }, "x"))).window.document;
+  assert.equal(open.querySelector("details").hasAttribute("open"), true);
+
+  const table = flush => new JSDOM(renderToStaticMarkup(h(Table, { flush, label: "Jobs" }, h(TableBody, null, h(TableRow, null, h(TableRowHead, null, "acme/api")))))).window.document;
+  assert.match(table(false).querySelector("[data-slot=table]").className, /border/);
+  assert.doesNotMatch(table(true).querySelector("[data-slot=table]").className, /border|rounded-container/);
+  assert.equal(table(true).querySelector("th").getAttribute("scope"), "row");
 });

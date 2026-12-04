@@ -5,7 +5,8 @@ import { cn, focusRing, pressable } from "@/lib/utils";
 // surface in ink and medium weight, so it never rests on colour alone. An
 // option may carry a count, in tabular figures. On a narrow screen the track
 // wraps rather than cut an option off, and each button's hit area reaches
-// the 44px a finger needs.
+// the 44px a finger needs. An option marked mono, such as a step name, is
+// set in the code face.
 export function SegmentedControl({ label, options, value, onChange, className }) {
   return <div data-slot="segmented-control" role="group" aria-label={label} className={cn("inline-flex max-w-full min-w-0 flex-wrap gap-1 rounded-element bg-background-hover p-1", className)}>
     {options.map(option => {
@@ -24,6 +25,7 @@ export function SegmentedControl({ label, options, value, onChange, className })
           "[&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0",
           pressable,
           focusRing,
+          option.mono && "font-mono",
         )}
       >
         {Icon && <Icon aria-hidden="true" />}

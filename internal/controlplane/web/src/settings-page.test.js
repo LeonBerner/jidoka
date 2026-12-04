@@ -7,9 +7,9 @@ import { createServer } from "vite";
 const check = (name, ok, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
 test("Settings: a new install opens on the overview, each page has a route, and projects and tokens change", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -211,7 +211,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   const heading = () => document.querySelector("h1")?.textContent;
-  const marked = () => document.querySelector('.settings-nav a[aria-current="page"]')?.textContent;
+  const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
   const go = async hash => act(async () => {
     window.location.hash = hash;
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
@@ -222,9 +222,11 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   await eventually(() => assert.equal(heading(), "Overview"));
   assert.equal(marked(), "Overview");
+  assert.ok(document.querySelector('main[data-tokens] [data-settings-page="overview"][data-tokens]'), "the overview draws on the tokens");
+  assert.equal(document.querySelector("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "Setup needs attention", "the overview topic says setup waits, with an icon and words");
   assert.equal(document.querySelector('nav[aria-label="Primary"] a[aria-current="page"]').textContent, "Settings");
-  assert.deepEqual([...document.querySelectorAll(".settings-nav a")].map(link => link.getAttribute("href")), ["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
-  await eventually(() => assert.match(document.querySelector(".page-sub").textContent, /1 of 3 required steps/));
+  assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(link => link.getAttribute("href")), ["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
+  await eventually(() => assert.match(document.querySelector("[data-settings-sub]").textContent, /1 of 3 required steps/));
   assert.ok(document.querySelector('[aria-label="Settings need attention"]'));
   assert.ok(document.querySelector('a[aria-label="Open Projects settings"][href="#/settings/projects"]'));
   assert.ok(document.querySelector('a[aria-label="Open Runners"][href="#/runners"]'), "the runner check links to the runners page");
@@ -232,8 +234,8 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   // A runner started elsewhere shows up when the window comes back into focus.
   runner = true;
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  await eventually(() => assert.match(document.querySelector(".page-sub").textContent, /2 of 3 required steps/));
-  assert.match(document.querySelector(".setup-checks").textContent, /Fix Projects/);
+  await eventually(() => assert.match(document.querySelector("[data-settings-sub]").textContent, /2 of 3 required steps/));
+  assert.match(document.querySelector("[data-setup-checks]").textContent, /Fix Projects/);
 
   // The old setup page redirects to the overview.
   await go("#/jobs");
@@ -248,21 +250,24 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.equal(marked(), "Projects");
   await eventually(() => assert.ok(document.querySelector("#project-repo")));
   await type("#project-repo", "not a repo");
-  assert.equal(document.querySelector(".project-add button").disabled, true);
+  assert.equal(document.querySelector("form[data-project-add] button").disabled, true);
   await type("#project-repo", "owner/missing");
-  await act(async () => document.querySelector(".project-add button").click());
+  await act(async () => document.querySelector("form[data-project-add] button").click());
   await eventually(() => assert.match(document.querySelector('[role="alert"]').textContent, /not installed on owner\/missing/));
   await type("#project-repo", "https://github.com/owner/web");
-  await act(async () => document.querySelector(".project-add button").click());
-  await eventually(() => assert.match(document.querySelector(".project-row")?.textContent || "", /owner\/webAdded by alice/));
+  await act(async () => document.querySelector("form[data-project-add] button").click());
+  await eventually(() => assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/webAdded by alice/));
   assert.deepEqual(added, ["owner/missing", "owner/web"]);
   assert.equal(document.querySelector('[aria-label="Settings need attention"]'), null);
   await act(async () => document.querySelector('[aria-label="Remove owner/web"]').click());
+  await confirmIn("Remove owner/web?", "Remove repository");
   await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /No projects yet/));
 
   // GitHub: the app, auto-merge and a warning for each unprotected branch.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
+  assert.ok(document.querySelector('.settings-body[data-settings-page="github"]'), "a page not on the tokens keeps its legacy region");
+  assert.equal(document.querySelector("main[data-tokens]"), null, "and the frame does not mark it as drawn on the tokens");
   assert.equal(marked(), "GitHub");
   await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidokaagent\[bot\]/));
   assert.match(document.querySelector(".page-sub").textContent, /1 repository needs a look/);
@@ -363,8 +368,8 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   ];
   await go("#/settings/overview");
   await eventually(() => assert.equal(heading(), "Overview"));
-  await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /Out of dateFactory/));
-  assert.match(document.querySelector(".setup-checks").textContent, /jidoka factory upgrade/);
+  await eventually(() => assert.match(document.querySelector("[data-setup-checks]")?.textContent || "", /Out of dateFactory/));
+  assert.match(document.querySelector("[data-setup-checks]").textContent, /jidoka factory upgrade/);
   assert.ok(document.querySelector('a[aria-label="Open Pipelines and agents"][href="#/settings/pipelines"]'));
   assert.ok(document.querySelector('[aria-label="Factory files are out of date"]'));
   await go("#/settings/pipelines");
@@ -490,9 +495,9 @@ test("Settings: a new install opens on the overview, each page has a route, and 
 });
 
 test("Settings: cold loads show layout-matched skeletons, cached tab switches render immediately while revalidating, errors show cleanly, and sign-out clears the cache", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -606,19 +611,18 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   // Cold load on Overview: shows layout-matched skeleton with subtitle skeleton and role="status", no bare page-note.
   await eventually(() => assert.equal(heading(), "Overview"));
-  assert.ok(document.querySelector(".settings-head .page-sub .skeleton-sub"), "subtitle geometry reserved while loading");
-  assert.equal(document.querySelector(".settings-skeleton")?.getAttribute("role"), "status");
-  assert.match(document.querySelector(".settings-skeleton").textContent, /Checking setup/);
-  assert.equal(document.querySelectorAll(".settings-skeleton .setup-check").length, 4);
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.equal(document.querySelector(".settings-refresh"), null, "no refresh indicator during cold load");
+  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'), "subtitle geometry reserved while loading");
+  assert.equal(document.querySelector("[data-settings-skeleton]")?.getAttribute("role"), "status");
+  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Checking setup/);
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 4);
+  assert.equal(document.querySelector("[data-settings-refresh]"), null, "no refresh indicator during cold load");
 
   // Cold load on Projects (while setup is still held): shows layout-matched projects skeleton.
   await go("#/settings/projects");
   await eventually(() => assert.equal(heading(), "Projects"));
-  assert.ok(document.querySelector(".settings-head .page-sub .skeleton-sub"));
-  assert.match(document.querySelector(".settings-skeleton").textContent, /Loading projects/);
-  assert.equal(document.querySelectorAll(".settings-skeleton .project-row").length, 2);
+  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
+  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading projects/);
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 2);
 
   // Cold load on GitHub, Linear, Tokens, Presets: each shows layout-matched skeletons and header action placeholders.
   await go("#/settings/github");
@@ -662,7 +666,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     await act(async () => { for (const done of resolvers.splice(0)) done(); });
   }
   await go("#/settings/overview");
-  await eventually(() => assert.match(document.querySelector(".page-sub")?.textContent || "", /Jidoka is ready to take jobs\./));
+  await eventually(() => assert.match(document.querySelector("[data-settings-sub]")?.textContent || "", /^Jidoka is ready to take jobs$/));
   await go("#/settings/github");
   await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidoka-bot/));
   assert.match(document.querySelector(".settings-facts").textContent, /Auto-merge.*Observe mode/);
@@ -678,13 +682,13 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   setupVersion = 2;
   await go("#/settings/projects");
   assert.equal(heading(), "Projects");
-  assert.equal(document.querySelector(".settings-skeleton"), null, "Projects renders from setup prop immediately");
-  assert.match(document.querySelector(".project-row")?.textContent || "", /owner\/web-v1/);
+  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "Projects renders from setup prop immediately");
+  assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/web-v1/);
   assert.equal(document.querySelector('[aria-label="Remove owner/web-v1"]').disabled, false, "background refresh does not disable actions");
-  assert.ok(document.querySelector('.settings-refresh[aria-label="Refreshing Projects"]'), "shows subtle refresh indicator");
+  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Projects"]'), "shows subtle refresh indicator");
   await release("/api/v1/setup");
-  await eventually(() => assert.match(document.querySelector(".project-row")?.textContent || "", /owner\/web-v2/));
-  await eventually(() => assert.equal(document.querySelector(".settings-refresh"), null));
+  await eventually(() => assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/web-v2/));
+  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   githubHandle = "jidoka-bot-v2";
   await go("#/settings/github");
@@ -733,13 +737,13 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   await go("#/settings/overview");
   await eventually(() => assert.equal(heading(), "Overview"));
-  assert.ok(document.querySelector(".settings-skeleton"), "setup state was cleared on sign-out");
+  assert.ok(document.querySelector("[data-settings-skeleton]"), "setup state was cleared on sign-out");
 });
 
 test("Settings: mutations on cached Projects and Tokens tabs are not overwritten by stale in-flight background GETs", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/tokens" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/tokens", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -882,27 +886,27 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   // Projects: mount with cached setup while mount-time GET is held, add a project before the GET resolves.
   await go("#/settings/projects");
   assert.equal(heading(), "Projects");
-  assert.equal(document.querySelectorAll(".project-row").length, 1);
+  assert.equal(document.querySelectorAll("[data-project]").length, 1);
   await eventually(() => assert.equal((pending.get("/api/v1/setup") || []).length, 1));
 
   await type("#project-repo", "owner/api");
-  await act(async () => document.querySelector(".project-add button").click());
-  await eventually(() => assert.equal(document.querySelectorAll(".project-row").length, 2));
-  assert.match(document.querySelector(".setup-projects").textContent, /owner\/api/);
+  await act(async () => document.querySelector("form[data-project-add] button").click());
+  await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 2));
+  assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
   // Resolving the stale mount-time GET must not clobber local or App setup state.
   await releaseAll("/api/v1/setup");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
-  assert.equal(document.querySelectorAll(".project-row").length, 2);
-  assert.match(document.querySelector(".setup-projects").textContent, /owner\/api/);
+  assert.equal(document.querySelectorAll("[data-project]").length, 2);
+  assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
   // Switching away and back proves App's setup state also retained the mutation.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
   await go("#/settings/projects");
   assert.equal(heading(), "Projects");
-  assert.equal(document.querySelectorAll(".project-row").length, 2, "App setup state kept the added project");
-  assert.match(document.querySelector(".setup-projects").textContent, /owner\/api/);
+  assert.equal(document.querySelectorAll("[data-project]").length, 2, "App setup state kept the added project");
+  assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
   await releaseAll("/api/v1/setup");
 
   // Projects: trigger a focus refresh() GET, remove a project before it resolves, then resolve the stale refresh().
@@ -910,25 +914,26 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => assert.equal((pending.get("/api/v1/setup") || []).length, 1));
 
   await act(async () => document.querySelector('[aria-label="Remove owner/api"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll(".project-row").length, 1));
-  assert.doesNotMatch(document.querySelector(".setup-projects").textContent, /owner\/api/);
+  await confirmIn("Remove owner/api?", "Remove repository");
+  await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 1));
+  assert.doesNotMatch(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
   await releaseAll("/api/v1/setup");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
-  assert.equal(document.querySelectorAll(".project-row").length, 1, "stale focus refresh did not re-add removed project");
-  assert.doesNotMatch(document.querySelector(".setup-projects").textContent, /owner\/api/);
+  assert.equal(document.querySelectorAll("[data-project]").length, 1, "stale focus refresh did not re-add removed project");
+  assert.doesNotMatch(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
   // A subsequent focus refresh started after the mutation still applies newer server state.
   holdRoutes = new Set();
   projects = [...projects, { repo: "owner/mobile", source: "app", added_by: "alice" }];
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  await eventually(() => assert.match(document.querySelector(".setup-projects").textContent, /owner\/mobile/));
+  await eventually(() => assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/mobile/));
 });
 
 test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.projects, github_issues, and reload copy", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -1060,7 +1065,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
 
   // Overview shows the optional GitHub Issues check linking to GitHub settings.
   await eventually(() => assert.equal(heading(), "Overview"));
-  await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /GitHub Issues.*Open issues labeled "jidoka" in 2 watched repositories/));
+  await eventually(() => assert.match(document.querySelector("[data-setup-checks]")?.textContent || "", /GitHub Issues.*Open issues labeled "jidoka" in 2 watched repositories/));
   assert.ok(document.querySelectorAll('a[aria-label="Open GitHub settings"][href="#/settings/github"]').length >= 2);
 
   // Settings → GitHub shows github_issues configuration when enabled and setup instructions when disabled.
@@ -1079,7 +1084,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
 
   githubIssuesEnabled = false;
   await go("#/settings/overview");
-  await eventually(() => assert.match(document.querySelector(".setup-checks")?.textContent || "", /OptionalGitHub Issues.*Off\. This is optional\./));
+  await eventually(() => assert.match(document.querySelector("[data-setup-checks]")?.textContent || "", /Not set upGitHub Issues.*Off\. This is optional\./));
   await go("#/settings/github");
   await eventually(() => assert.match(issuesSection(), /GitHub Issues.*Off/));
   assert.match(issuesSection(), /github_issues.*allowed_users.*jidoka reload/);
@@ -1154,6 +1159,12 @@ async function type(selector, value) {
     setter.call(element, value);
     element.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
+}
+
+// confirmIn presses a button inside the confirm-in-place group named label.
+async function confirmIn(label, button) {
+  await eventually(() => assert.ok(document.querySelector(`[role="group"][aria-label="${label}"]`), `expected to be asked "${label}"`));
+  await act(async () => [...document.querySelector(`[role="group"][aria-label="${label}"]`).querySelectorAll("button")].find(found => found.textContent === button).click());
 }
 
 async function eventually(check, attempts = 60) {

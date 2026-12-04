@@ -99,9 +99,9 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
 });
 
 test("the dashboard breaks jobs down by source", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard" });
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "HTMLElement", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -126,7 +126,7 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
       else delete globalThis[name];
     }
   });
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut() {} })));
   for (let i = 0; i < 50 && !document.querySelector('[aria-labelledby="sources-table"] tbody'); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));

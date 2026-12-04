@@ -93,9 +93,9 @@ export function handsFreeDetail(cycle = {}, steward = {}) {
   const { merged, auto } = handsFreeMerges(cycle);
   const rescued = steward?.rescued || 0;
   if (merged > 0) {
-    return `${formatCount(auto)} of ${plural(merged, "merged PR")} · ${plural(rescued, "PR Steward save")}`;
+    return `${formatCount(auto)} of ${plural(merged, "merged PR")}, ${plural(rescued, "PR Steward save")}`;
   }
-  if (rescued > 0) return `No merged PRs · ${plural(rescued, "PR Steward save")}`;
+  if (rescued > 0) return `No merged PRs, ${plural(rescued, "PR Steward save")}`;
   return "No merged PRs";
 }
 
@@ -127,13 +127,13 @@ export function jobsDetail(jobs = {}, successRate = null) {
   const parts = [`${formatCount(jobs?.active)} active`];
   if ((jobs?.waiting || 0) > 0) parts.push(`${formatCount(jobs.waiting)} waiting`);
   parts.push(Number.isFinite(successRate) ? `${formatPercent(successRate)} run success` : "No finished runs");
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 // runsActiveDetail summarises active and waiting jobs for the Overview Runs stat tile.
 export function runsActiveDetail(jobs = {}) {
   const base = `${formatCount(jobs?.active)} jobs active`;
-  return (jobs?.waiting || 0) > 0 ? `${base} · ${formatCount(jobs.waiting)} waiting` : base;
+  return (jobs?.waiting || 0) > 0 ? `${base}, ${formatCount(jobs.waiting)} waiting` : base;
 }
 
 export function unreportedNote(count, unit = "run") {
@@ -272,14 +272,15 @@ export function mergeGateRiskParts(mergeGate) {
     `${formatCount(mergeGate.low_risk || 0)} low`,
     `${formatCount(mergeGate.medium_risk || 0)} medium`,
     `${formatCount(mergeGate.high_risk || 0)} high risk`,
-  ].join(" · ");
+  ].join(", ");
 }
 
-// The steps a factory's pipelines name. Each keeps its color whatever the range,
-// so a step never changes color when another is run more.
+// The steps a factory's pipelines name. Each keeps its shade whatever the
+// range, so a step never changes shade when another is run more. A step is not
+// a state, so the shades are neutral steps of ink, never andon hues.
 const knownSteps = ["implement", "review", "revise", "publish"];
-const stepColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
-const otherStep = { key: "step:other", label: "Other", color: "var(--faint)" };
+const stepColors = ["var(--color-text-primary)", "var(--color-text-secondary)", "var(--color-border-control)", "var(--color-border-strong)"];
+const otherStep = { key: "step:other", label: "Other", color: "var(--color-text-tertiary)" };
 
 // stepSeries gives each step that ran a series for the steps chart. The known
 // steps keep their own color; other steps take the free colors, most run
@@ -320,4 +321,15 @@ export function linePoints(values, top) {
     Math.round(((index + 0.5) / values.length) * 10000) / 100,
     Math.round((100 - ((value || 0) / most) * 100) * 100) / 100,
   ]);
+}
+
+// emptyNote is the one sentence every chart and table on the dashboard shows
+// when its range holds nothing: what is missing, and for which range.
+export function emptyNote(subject, { days, repo = "" } = {}) {
+  return `No ${subject}${repo ? ` for ${repo}` : ""} in the last ${days} days`;
+}
+
+// detailParts joins the facts under a figure into one line, without empty ones.
+export function detailParts(...parts) {
+  return parts.filter(Boolean).join(", ");
 }

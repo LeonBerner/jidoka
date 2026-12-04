@@ -21,9 +21,9 @@ async function eventually(check, attempts = 60) {
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 async function setupDOM(context, { url = "http://localhost/#/", fetchImpl }) {
-  const dom = new JSDOM('<div id="root"></div>', { url });
+  const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -140,46 +140,59 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
     },
   });
 
-  const { ProjectsPage } = await env.server.ssrLoadModule("/src/setup-page.jsx");
+  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.jsx");
   await env.render(React.createElement(ProjectsPage, { onSignedOut: () => {} }));
 
-  // Failed cold load shows retryable .page-error banner.
+  // Failed cold load shows a retryable error banner.
+  const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
   await eventually(() => {
-    const banner = document.querySelector('.page-error[role="alert"]');
-    assert.ok(banner, "expected .page-error banner on Projects load failure");
-    assert.match(banner.textContent, /Setup unavailable\./);
+    assert.ok(banner(), "expected an error banner on Projects load failure");
+    assert.match(banner().textContent, /Setup unavailable\./);
   });
-  await act(async () => document.querySelector(".page-error button").click());
+  await act(async () => banner().querySelector("button").click());
   await eventually(() => assert.ok(document.querySelector("#project-repo")));
 
   // Adding a project disables input + row buttons and shows spinner + Adding.
   await act(async () => setValue(document.querySelector("#project-repo"), "owner/new"));
-  const addBtn = document.querySelector('form.project-add button[type="submit"]');
+  const addBtn = document.querySelector('form[data-project-add] button[type="submit"]');
   await act(async () => { addBtn.click(); });
   assert.equal(document.querySelector("#project-repo").disabled, true, "repo input disabled while adding");
   assert.equal(document.querySelector('[aria-label="Remove owner/app"]').disabled, true);
   assert.match(addBtn.textContent, /Adding/);
-  assert.ok(addBtn.querySelector(".state-working"), "expected spinner on Add button");
+  assert.equal(addBtn.getAttribute("aria-busy"), "true");
+  assert.ok(addBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on Add button");
 
   await act(async () => addDeferred.resolve(reply(200, {
     ...setupData,
     projects: [...setupData.projects, { repo: "owner/new", source: "app", added_by: "alice" }],
   })));
   await eventually(() => assert.equal(document.querySelector("#project-repo").disabled, false));
+  assert.equal(document.querySelector("#project-repo").value, "", "the field empties once the repository is added");
 
-  // Removing a project disables input + sibling buttons and shows spinner + Removing on the active row.
-  const removeBtn = document.querySelector('[aria-label="Remove owner/app"]');
+  // Remove asks in place first; Escape backs out and gives focus back to Remove.
+  await act(async () => document.querySelector('[aria-label="Remove owner/app"]').click());
+  const confirm = () => document.querySelector('[role="group"][aria-label="Remove owner/app?"]');
+  assert.ok(confirm(), "remove asks before it removes");
+  assert.equal(document.activeElement.textContent, "Keep", "focus moves into the question");
+  await act(async () => document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  assert.equal(confirm(), null);
+  assert.equal(document.activeElement, document.querySelector('[aria-label="Remove owner/app"]'), "focus returns to Remove");
+
+  // Confirming disables input + sibling buttons and shows spinner + Removing on the active row.
+  await act(async () => document.querySelector('[aria-label="Remove owner/app"]').click());
+  const removeBtn = [...confirm().querySelectorAll("button")].find(button => button.textContent === "Remove repository");
   await act(async () => { removeBtn.click(); });
   assert.equal(document.querySelector("#project-repo").disabled, true, "repo input disabled while removing");
   assert.equal(document.querySelector('[aria-label="Remove owner/new"]').disabled, true);
   assert.match(removeBtn.textContent, /Removing/);
-  assert.ok(removeBtn.querySelector(".state-working"), "expected spinner on Remove button");
+  assert.equal(removeBtn.getAttribute("aria-busy"), "true");
+  assert.ok(removeBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on the remove button");
 
   await act(async () => removeDeferred.resolve(reply(200, {
     ...setupData,
     projects: [{ repo: "owner/new", source: "app", added_by: "alice" }],
   })));
-  await eventually(() => assert.equal(document.querySelector('[aria-label="Remove owner/app"]'), null));
+  await eventually(() => assert.equal(document.querySelector('[data-project="owner/app"]'), null));
 });
 
 test("RunnersPage keeps remove confirmation visible on error, shows spinner while removing, and retries page errors", { timeout: 30000 }, async context => {
@@ -247,7 +260,8 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
     },
   });
 
-  const { TokensPage, clearSettingsCache } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { TokensPage } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
   clearSettingsCache();
   await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
   await eventually(() => assert.equal(document.querySelectorAll(".token-row").length, 1));
@@ -505,11 +519,11 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await act(async () => root.unmount());
 
   // DashboardPage
-  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard-page.jsx");
+  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
   root = await env.render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('.page .page-error[role="alert"]')?.textContent || "", /stats fetch failed/));
-  await act(async () => document.querySelector(".page-error button").click());
-  await eventually(() => assert.equal(document.querySelector(".page-error"), null));
+  await eventually(() => assert.match(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "", /stats fetch failed/));
+  await act(async () => document.querySelector("[data-slot=error-banner] button").click());
+  await eventually(() => assert.equal(document.querySelector("[data-slot=error-banner]"), null));
   await act(async () => root.unmount());
 
   // AutomationsPage
@@ -539,7 +553,8 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
     }
     return origFetch(url);
   };
-  const { GitHubPage, clearSettingsCache } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { GitHubPage } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
   clearSettingsCache();
   root = await env.render(React.createElement(GitHubPage, { onSignedOut: () => {} }));
   await eventually(() => assert.match(document.querySelector('.page-error[role="alert"]')?.textContent || "", /Github unavailable\./));
@@ -612,7 +627,8 @@ test("useResource clears retrying state when setData or clearSettingsCache runs 
     },
   });
 
-  const { TokensPage, clearSettingsCache } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { TokensPage } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
   clearSettingsCache();
 
   // First mount populates resourceCache.
@@ -684,22 +700,23 @@ test("useSetup clears retrying state when a mutation completes during an in-flig
     },
   });
 
-  const { ProjectsPage } = await env.server.ssrLoadModule("/src/setup-page.jsx");
+  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.jsx");
   const root = await env.render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
 
   // Initial background fetch fails while initialSetup is rendered, showing Retry alongside the form.
-  await eventually(() => assert.match(document.querySelector('.page-error[role="alert"]')?.textContent || "", /Setup refresh failed\./));
+  const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
+  await eventually(() => assert.match(banner()?.textContent || "", /Setup refresh failed\./));
 
   // Click Retry so retry() is in flight.
-  const retryBtn = document.querySelector(".page-error button");
+  const retryBtn = banner().querySelector("button");
   await act(async () => { retryBtn.click(); });
   assert.equal(retryBtn.disabled, true);
   assert.match(retryBtn.textContent, /Retrying/);
 
   // Complete a mutation via handle() while retry() is still in flight.
   await act(async () => setValue(document.querySelector("#project-repo"), "owner/new"));
-  await act(async () => document.querySelector('form.project-add button[type="submit"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll(".project-row").length, 2));
+  await act(async () => document.querySelector('form[data-project-add] button[type="submit"]').click());
+  await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 2));
 
   // Settle the superseded retry().
   await act(async () => retryDeferred.resolve(reply(200, initialSetup)));
@@ -708,9 +725,9 @@ test("useSetup clears retrying state when a mutation completes during an in-flig
   await act(async () => {
     root.render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
   });
-  await eventually(() => assert.match(document.querySelector('.page-error[role="alert"]')?.textContent || "", /Setup still unavailable\./));
-  const nextRetryBtn = document.querySelector(".page-error button");
+  await eventually(() => assert.match(banner()?.textContent || "", /Setup still unavailable\./));
+  const nextRetryBtn = banner().querySelector("button");
   assert.equal(nextRetryBtn.disabled, false, "Retry button must not remain stuck disabled after concurrent mutation");
   assert.match(nextRetryBtn.textContent, /^Retry$/);
-  assert.equal(nextRetryBtn.querySelector(".state-working"), null);
+  assert.equal(nextRetryBtn.getAttribute("aria-busy"), null);
 });

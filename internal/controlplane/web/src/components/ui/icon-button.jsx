@@ -21,11 +21,13 @@ const iconButtonVariants = cva(
 
 // IconButton is a button with only an icon. Its label is both its accessible
 // name and its tooltip, so the words a pointer sees are the words a screen
-// reader hears.
-export function IconButton({ label, size, className, children, type = "button", ...props }) {
+// reader hears. With an href it is a link that looks the same, for an icon
+// that goes somewhere instead of doing something.
+export function IconButton({ label, size, className, children, href, type = "button", ...props }) {
+  const classes = cn(iconButtonVariants({ size }), className);
   return <Tooltip content={label}>
-    <button data-slot="icon-button" type={type} aria-label={label} className={cn(iconButtonVariants({ size }), className)} {...props}>
-      {children}
-    </button>
+    {href
+      ? <a data-slot="icon-button" href={href} aria-label={label} className={classes} {...props}>{children}</a>
+      : <button data-slot="icon-button" type={type} aria-label={label} className={classes} {...props}>{children}</button>}
   </Tooltip>;
 }

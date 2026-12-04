@@ -28,9 +28,9 @@ test.describe("phone", () => {
 
   test("the dashboard chart leaves room for its last date", async ({ page }) => {
     await open(page, "#/dashboard");
-    const chart = page.locator(".chart-dates").first();
+    const chart = page.locator("[data-chart-dates]").first();
     const [frame] = await box(chart);
-    const labels = await chart.locator("span").evaluateAll(spans => spans.filter(span => span.textContent).map(span => {
+    const labels = await chart.locator("span span").evaluateAll(spans => spans.filter(span => span.textContent).map(span => {
       const range = document.createRange();
       range.selectNodeContents(span);
       return range.getBoundingClientRect().right;
@@ -41,7 +41,7 @@ test.describe("phone", () => {
   test("the spend table keeps its spend columns", async ({ page }) => {
     await open(page, "#/dashboard");
     await page.getByRole("tab", { name: "Spending" }).click();
-    const heads = page.locator(".spend-group-table thead th");
+    const heads = page.locator("[data-spend-table] thead th");
     await expect(heads.first()).toBeVisible();
     for (const head of await heads.all()) await expect(head).toBeVisible();
   });
@@ -97,28 +97,49 @@ test.describe("desktop", () => {
     }
   });
 
-  test("a stat tile's sparkline is a full-width layer behind its text", async ({ page }) => {
+  test("a figure's sparkline sits under its words, across the figure, and never over them", async ({ page }) => {
     await open(page, "#/dashboard");
-    const tile = page.locator(".stat-tile").filter({ has: page.locator(".sparkline") }).first();
-    const fills = await tile.evaluate(element => {
-      const line = element.querySelector(".sparkline").getBoundingClientRect();
-      const frame = element.getBoundingClientRect();
-      return Math.abs(line.width - element.clientWidth) < 1 && Math.abs(frame.bottom - element.clientTop - line.bottom) < 1;
+    const stat = page.locator("[data-slot=stat]").filter({ has: page.locator("[data-sparkline]") }).first();
+    const { overlaps, spans } = await stat.evaluate(element => {
+      const line = element.querySelector("[data-sparkline]").getBoundingClientRect();
+      const words = [...element.querySelectorAll("dt, dd")].filter(child => !child.contains(element.querySelector("[data-sparkline]")));
+      const style = getComputedStyle(element);
+      const inner = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return { overlaps: words.some(word => word.getBoundingClientRect().bottom > line.top), spans: Math.abs(line.width - inner) < 1 };
     });
-    expect(fills, "the line spans the tile and sits on its bottom edge").toBe(true);
-    const behind = await tile.evaluate(element => {
-      const line = element.querySelector(".sparkline");
-      const text = [...element.children].find(child => child !== line);
-      return Number(getComputedStyle(line).zIndex) < Number(getComputedStyle(text).zIndex) && getComputedStyle(line).pointerEvents === "none";
-    });
-    expect(behind).toBe(true);
+    expect(overlaps, "no word sits over the line").toBe(false);
+    expect(spans, "the line spans the figure").toBe(true);
+  });
+
+  test("the dashboard's figures line up in one row of four", async ({ page }) => {
+    await open(page, "#/dashboard");
+    const stats = await box(page.locator("[data-tab=overview] > [data-slot=stat-grid] [data-slot=stat]"));
+    expect(stats).toHaveLength(4);
+    expect(new Set(stats.map(stat => stat.top)).size, "one row").toBe(1);
+    expect(new Set(stats.map(stat => stat.height)).size, "one height").toBe(1);
   });
 
   test("the model column's head lines up with its names", async ({ page }) => {
     await open(page, "#/dashboard");
     await page.getByRole("tab", { name: "Models" }).click();
-    const head = page.locator(".model-table th.model-name-col");
+    const head = page.locator("th[data-model-name]");
     await expect(head).toHaveCSS("text-align", "left");
+  });
+
+  test("a chart reads by keyboard: one tab stop, arrow keys move the reading, Escape closes it", async ({ page }) => {
+    await open(page, "#/dashboard");
+    const plot = page.locator('[data-chart="runs-chart"] [role="group"]');
+    await plot.focus();
+    await expect(plot).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("ArrowRight");
+    await expect(plot.locator("[data-chart-reading]")).toBeVisible();
+    await expect(plot.getByRole("status")).toHaveText(/^Jun 1: /);
+    await page.keyboard.press("ArrowLeft");
+    await expect(plot.getByRole("status")).toHaveText(/^May 31: /);
+    await page.keyboard.press("Escape");
+    await expect(plot.locator("[data-chart-reading]")).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(page.locator('[data-chart="runs-chart"] [role="group"]'), "Tab leaves the chart").not.toBeFocused();
   });
 
   test("the New job form draws one chevron per select, one title hint, and keeps Start job in view", async ({ page }) => {

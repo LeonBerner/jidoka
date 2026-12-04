@@ -21,9 +21,9 @@ async function eventually(check, attempts = 60) {
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsView = "board" }) {
-  const dom = new JSDOM('<div id="root"></div>', { url });
+  const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -126,46 +126,50 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
     }),
   });
 
-  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard-page.jsx");
+  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
   await env.render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
 
   // Cold load shows layout-matched skeleton and reserves repo-filter space; no bare Loading text or refresh spinner.
-  assert.ok(document.querySelector(".dashboard-skeleton[role='status'][aria-busy='true']"));
+  const busy = () => document.querySelector('[role="tabpanel"][data-state="active"][aria-busy="true"]');
+  assert.ok(busy(), "the tab is busy while it loads");
+  assert.equal(busy().querySelector('[role="status"]').textContent, "Loading the dashboard");
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.ok(document.querySelector(".dashboard-controls .skeleton-repo-filter"), "reserves repo filter width during cold load");
-  assert.equal(document.querySelector(".page-refresh"), null, "no refresh indicator during cold load");
-  assert.equal(document.querySelectorAll(".dashboard-skeleton .skeleton-stat-tile").length, 4);
-  assert.equal(document.querySelectorAll(".dashboard-skeleton .skeleton-chart-body").length, 4);
+  assert.ok(document.querySelector("header [data-repo-skeleton]"), "reserves repo filter width during cold load");
+  assert.equal(document.querySelector("[data-refresh]"), null, "no refresh indicator during cold load");
+  // The skeleton is the final layout: the four figures keep their labels, and every chart and table keeps its title.
+  assert.deepEqual([...busy().querySelectorAll("[data-slot=stat] dt")].map(label => label.textContent), ["PRs merged", "Cycle time", "Hands-free merges", "Jobs"]);
+  assert.deepEqual([...busy().querySelectorAll("[data-chart][aria-busy=true] h2")].map(title => title.textContent),
+    ["Pull requests per day", "Runs per day", "Jobs started per day", "Step runs per day", "By pipeline", "By repository", "By source"]);
 
   // Switching tabs during cold load switches skeleton layout cleanly.
-  await act(async () => document.querySelector("#tab-spending").click());
-  assert.equal(document.querySelectorAll(".dashboard-skeleton .skeleton-stat-tile").length, 4);
-  await act(async () => document.querySelector("#tab-overview").click());
+  await selectTab("Spending");
+  assert.deepEqual([...busy().querySelectorAll("[data-slot=stat] dt")].map(label => label.textContent), ["Total spend this month", "Spend (14 days)", "Cost per merged PR", "Tokens (14 days)"]);
+  await selectTab("Overview");
 
   // Resolve initial 14-day stats.
   assert.equal(pending.length, 1);
   await act(async () => pending.shift().resolve());
-  await eventually(() => assert.ok(document.querySelector("#panel-overview")));
-  assert.equal(document.querySelector(".dashboard-skeleton"), null);
-  assert.equal(document.querySelector(".dashboard-controls .skeleton-repo-filter"), null);
+  await eventually(() => assert.ok(document.querySelector('[data-tab="overview"]:not([aria-busy])')));
+  assert.equal(busy(), null);
+  assert.equal(document.querySelector("[data-repo-skeleton]"), null);
   assert.ok(document.querySelector('select[aria-label="Repository"]'));
-  assert.match(document.querySelector("#panel-overview > .stat-tiles").textContent, /Jobs.*9/);
+  assert.match(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, /Jobs.*9/);
 
   // Switch time range to 7 days while request is held: previous data stays visible with refreshing indicator.
-  const sevenDayBtn = [...document.querySelectorAll(".range button")].find(btn => btn.textContent === "7 days");
+  const sevenDayBtn = [...document.querySelectorAll('[aria-label="Time range"] button')].find(btn => btn.textContent === "7 days");
   await act(async () => sevenDayBtn.click());
   await eventually(() => assert.equal(pending.length, 1));
-  assert.equal(document.querySelector(".dashboard-skeleton"), null, "filter change must not collapse to skeleton");
-  assert.ok(document.querySelector("#panel-overview"), "previous dashboard panel stays mounted");
-  assert.match(document.querySelector("#panel-overview > .stat-tiles").textContent, /Jobs.*9/, "previous numbers remain visible");
-  assert.equal(document.querySelector("#panel-overview").getAttribute("data-refreshing"), "true");
-  assert.ok(document.querySelector('.page-refresh[aria-label="Refreshing Dashboard"]'));
+  assert.equal(busy(), null, "filter change must not collapse to skeleton");
+  assert.ok(document.querySelector('[data-tab="overview"]'), "previous dashboard panel stays mounted");
+  assert.match(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, /Jobs.*9/, "previous numbers remain visible");
+  assert.equal(document.querySelector('[data-tab="overview"]').getAttribute("data-refreshing"), "true");
+  assert.ok(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]'));
 
   // Resolve 7-day stats: numbers update and refreshing indicator clears.
   await act(async () => pending.shift().resolve());
-  await eventually(() => assert.match(document.querySelector("#panel-overview > .stat-tiles").textContent, /Jobs.*3/));
-  assert.equal(document.querySelector(".page-refresh"), null);
-  assert.equal(document.querySelector("#panel-overview").getAttribute("data-refreshing"), null);
+  await eventually(() => assert.match(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, /Jobs.*3/));
+  assert.equal(document.querySelector("[data-refresh]"), null);
+  assert.equal(document.querySelector('[data-tab="overview"]').getAttribute("data-refreshing"), null);
 
   // Change repository filter while request is held: previous data stays visible with refreshing indicator.
   const repoSelect = document.querySelector('select[aria-label="Repository"]');
@@ -175,10 +179,10 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
   });
   await eventually(() => assert.equal(pending.length, 1));
   assert.ok(pending[0].url.includes("repo=owner%2Fapp"));
-  assert.ok(document.querySelector("#panel-overview"), "repo filter change preserves previous panel");
-  assert.ok(document.querySelector('.page-refresh[aria-label="Refreshing Dashboard"]'));
+  assert.ok(document.querySelector('[data-tab="overview"]'), "repo filter change preserves previous panel");
+  assert.ok(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]'));
   await act(async () => pending.shift().resolve());
-  await eventually(() => assert.equal(document.querySelector(".page-refresh"), null));
+  await eventually(() => assert.equal(document.querySelector("[data-refresh]"), null));
 });
 
 test("Jobs renders view-matched skeletons on cold load, never collapses on Board/List toggles, and preserves rows during filter/page fetches", { timeout: 30000 }, async context => {
@@ -560,3 +564,10 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Team"));
   assert.equal(document.querySelectorAll(".team-skeleton").length, 2, "Team cache cleared on sign-out");
 });
+
+// selectTab picks a dashboard tab the way a pointer does: Radix tabs switch on
+// mousedown, not click.
+async function selectTab(name) {
+  const tab = [...document.querySelectorAll('[role="tab"]')].find(element => element.textContent === name);
+  await act(async () => tab.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
+}
