@@ -10,10 +10,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -27,7 +31,7 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 
 	// Over a plain-HTTP backend connection (like Cloud Run behind TLS termination),
 	// https:// public_url still produces __Host-jidoka_session with Secure=true and HSTS.
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/session", bytes.NewBufferString(`{"token":"`+opToken+`"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", bytes.NewBufferString(`{"token":"`+opToken+`"}`))
 	req.Host = "jidoka.example.com"
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -130,83 +134,76 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 	f := newFixture(t)
 	cookie := f.signInCookie(t, f.token)
+	const createToken = "/api/jidoka.v1.TokenService/CreateToken"
+	const newToken = `{"name":"x","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`
+	do := func(request *http.Request) int {
+		t.Helper()
+		response, err := f.http.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		return response.StatusCode
+	}
+	post := func(path, body string) *http.Request {
+		t.Helper()
+		request, err := http.NewRequest(http.MethodPost, f.http.URL+path, bytes.NewBufferString(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		return request
+	}
 
-	// 1. Sec-Fetch-Site: cross-site on cookie mutation -> 403.
-	req, _ := http.NewRequest(http.MethodDelete, f.http.URL+"/api/v1/session", nil)
-	req.AddCookie(cookie)
-	req.Header.Set("Sec-Fetch-Site", "cross-site")
-	resp, err := f.http.Client().Do(req)
+	// 1. Sec-Fetch-Site: cross-site on a cookie mutation is refused.
+	request := post("/api/jidoka.v1.IdentityService/SignOut", `{}`)
+	request.AddCookie(cookie)
+	request.Header.Set("Sec-Fetch-Site", "cross-site")
+	if got := do(request); got != http.StatusForbidden {
+		t.Fatalf("cross-site cookie mutation = %d, want 403", got)
+	}
+
+	// 2. Origin: null on SignIn (login CSRF) is refused.
+	request = post("/api/jidoka.v1.IdentityService/SignIn", `{"token":"`+f.token+`"}`)
+	request.Header.Set("Origin", "null")
+	if got := do(request); got != http.StatusForbidden {
+		t.Fatalf("Origin: null login = %d, want 403", got)
+	}
+
+	// 3. A cross-origin Origin header on a cookie call, with no Sec-Fetch-Site, is refused.
+	request = post(createToken, newToken)
+	request.AddCookie(cookie)
+	request.Header.Set("Origin", "https://evil.example")
+	if got := do(request); got != http.StatusForbidden {
+		t.Fatalf("cross-origin cookie POST = %d, want 403", got)
+	}
+	if tokens, err := f.listTokens(f.token); err != nil || tokenByName(tokens, "x") != nil {
+		t.Fatalf("the refused call made a token: %v, err = %v", tokens, err)
+	}
+
+	// 4. A form content type on a cookie call is refused.
+	request = post(createToken, newToken)
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "text/plain")
+	if got := do(request); got != http.StatusUnsupportedMediaType {
+		t.Fatalf("text/plain cookie POST = %d, want 415", got)
+	}
+
+	// 5. Authorization: Bearer bypasses CSRF, and an invalid Bearer does NOT fall back to the cookie.
+	request = post(createToken, `{"name":"ci-bot","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`)
+	request.Header.Set("Authorization", "Bearer "+f.token)
+	request.Header.Set("Origin", "https://evil.example")
+	if got := do(request); got != http.StatusOK {
+		t.Fatalf("valid Bearer with cross-origin = %d, want 200", got)
+	}
+	request, err := http.NewRequest(http.MethodGet, f.http.URL+listJobsPath, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("cross-site cookie mutation = %d, want 403", resp.StatusCode)
-	}
-
-	// 2. Origin: null on POST /api/v1/session (Login CSRF) -> 403.
-	req, _ = http.NewRequest(http.MethodPost, f.http.URL+"/api/v1/session", bytes.NewBufferString(`{"token":"`+f.token+`"}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", "null")
-	resp, err = f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("Origin: null login = %d, want 403", resp.StatusCode)
-	}
-
-	// 3. Cross-origin Origin header without Sec-Fetch-Site -> 403.
-	req, _ = http.NewRequest(http.MethodPost, f.http.URL+"/api/v1/tokens", bytes.NewBufferString(`{"name":"x","role":"operator"}`))
-	req.AddCookie(cookie)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", "https://evil.example")
-	resp, err = f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("cross-origin cookie POST = %d, want 403", resp.StatusCode)
-	}
-
-	// 4. Form Content-Type on cookie JSON mutation -> 415.
-	req, _ = http.NewRequest(http.MethodPost, f.http.URL+"/api/v1/tokens", bytes.NewBufferString(`{"name":"x","role":"operator"}`))
-	req.AddCookie(cookie)
-	req.Header.Set("Content-Type", "text/plain")
-	resp, err = f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusUnsupportedMediaType {
-		t.Fatalf("text/plain cookie POST = %d, want 415", resp.StatusCode)
-	}
-
-	// 5. Authorization: Bearer bypasses CSRF, and an invalid Bearer does NOT fall back to cookie.
-	req, _ = http.NewRequest(http.MethodPost, f.http.URL+"/api/v1/tokens", bytes.NewBufferString(`{"name":"ci-bot","role":"operator"}`))
-	req.Header.Set("Authorization", "Bearer "+f.token)
-	req.Header.Set("Origin", "https://evil.example")
-	resp, err = f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("valid Bearer with cross-origin = %d, want 201", resp.StatusCode)
-	}
-
-	req, _ = http.NewRequest(http.MethodGet, f.http.URL+listJobsPath, nil)
-	req.Header.Set("Authorization", "Bearer invalid-token")
-	req.AddCookie(cookie)
-	resp, err = f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("invalid Bearer with valid cookie = %d, want 401 (no cookie fallback)", resp.StatusCode)
+	request.Header.Set("Authorization", "Bearer invalid-token")
+	request.AddCookie(cookie)
+	if got := do(request); got != http.StatusUnauthorized {
+		t.Fatalf("invalid Bearer with valid cookie = %d, want 401 (no cookie fallback)", got)
 	}
 }
 
@@ -286,7 +283,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	if code := call(http.MethodPost, "/mcp", legacyToken, `{"jsonrpc":"2.0","id":1,"method":"ping"}`); code != http.StatusForbidden {
 		t.Fatalf("legacy MCP route = %d, want 403", code)
 	}
-	if code := call(http.MethodPost, "/api/v1/session", "", `{"token":"`+legacyToken+`"}`); code != http.StatusForbidden {
+	if code := call(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", `{"token":"`+legacyToken+`"}`); code != http.StatusForbidden {
 		t.Fatalf("legacy signIn = %d, want 403", code)
 	}
 	// Typed tokens continue to work cleanly.
@@ -298,27 +295,32 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	}
 }
 
-func TestDisableTokenSigninBlocksSessionPost(t *testing.T) {
+func TestDisableTokenSigninBlocksSignIn(t *testing.T) {
 	f := newFixture(t)
 	disabled := true
 	f.server.config.Auth.DisableTokenSignin = &disabled
-	resp, _ := f.call(t, http.MethodPost, "/api/v1/session", "", map[string]string{"token": f.token})
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("disabled token sign-in = %d, want 403", resp.StatusCode)
+	_, cookie, err := f.signIn(t, f.token)
+	if codeOf(err) != connect.CodePermissionDenied || cookie != nil {
+		t.Fatalf("disabled token sign-in = %v, want permission_denied", err)
+	}
+	// The sign-in page is told so, and leaves out the token method.
+	status, err := f.identityClient().GetAuthStatus(t.Context(), connect.NewRequest(&jidokav1.GetAuthStatusRequest{}))
+	if err != nil || slices.Contains(status.Msg.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN) {
+		t.Fatalf("status = %v, err = %v", status, err)
 	}
 }
 
 func TestSignOutAllowedForReadScopedToken(t *testing.T) {
 	f := newFixture(t)
 	readToken := f.newScopedToken(t, "viewer-tok", tickets.ScopeRead)
-	resp, _ := f.call(t, http.MethodDelete, "/api/v1/session", readToken, nil)
-	if resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("read-scoped sign-out = %d, want 204", resp.StatusCode)
+	_, err := f.identityClient().SignOut(t.Context(), withToken(connect.NewRequest(&jidokav1.SignOutRequest{}), readToken))
+	if err != nil {
+		t.Fatalf("read-scoped sign-out: %v", err)
 	}
 }
 
 func TestRateLimiterAndClientIPExtraction(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/session", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
 	req.RemoteAddr = "198.51.100.1:4321"
 	req.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1, 10.0.0.2")
 
@@ -354,23 +356,47 @@ func TestRateLimiterAndClientIPExtraction(t *testing.T) {
 		t.Fatalf("entries = %d, want capped at 2", len(limiter.entries))
 	}
 
-	// End-to-end 429 on POST /api/v1/session after burst (10).
+	// End-to-end resource_exhausted on SignIn after the burst, with a Retry-After.
 	f := newFixture(t)
 	for i := 0; i < int(authRateLimitBurst); i++ {
-		resp, _ := f.call(t, http.MethodPost, "/api/v1/session", "", map[string]string{"token": "wrong"})
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("attempt %d = %d, want 401", i+1, resp.StatusCode)
+		if _, _, err := f.signIn(t, "wrong"); codeOf(err) != connect.CodeUnauthenticated {
+			t.Fatalf("attempt %d = %v, want unauthenticated", i+1, err)
 		}
 	}
-	resp, _ := f.call(t, http.MethodPost, "/api/v1/session", "", map[string]string{"token": "wrong"})
-	if resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("Retry-After") == "" {
-		t.Fatalf("rate limited response = %d, Retry-After=%q", resp.StatusCode, resp.Header.Get("Retry-After"))
+	_, _, err := f.signIn(t, "wrong")
+	var coded *connect.Error
+	if !errors.As(err, &coded) || coded.Code() != connect.CodeResourceExhausted || coded.Meta().Get("Retry-After") == "" {
+		t.Fatalf("rate limited response = %v", err)
+	}
+	// The limit is on the address, so a right token from it waits as well.
+	if _, _, err := f.signIn(t, f.token); codeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("a right token from a limited address = %v", err)
+	}
+}
+
+// Asking what an invite link is counts against the same limit as signing in, so
+// a guess at a link's secret is as slow as a guess at a token.
+func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
+	f := newFixture(t)
+	prepare := func() error {
+		_, err := f.identityClient().PrepareInvite(t.Context(), connect.NewRequest(&jidokav1.PrepareInviteRequest{Token: "mjv_wrong"}))
+		return err
+	}
+	for i := 0; i < int(authRateLimitBurst); i++ {
+		if err := prepare(); codeOf(err) != connect.CodeNotFound {
+			t.Fatalf("attempt %d = %v, want not_found", i+1, err)
+		}
+	}
+	err := prepare()
+	var coded *connect.Error
+	if !errors.As(err, &coded) || coded.Code() != connect.CodeResourceExhausted || coded.Meta().Get("Retry-After") == "" {
+		t.Fatalf("rate limited response = %v", err)
 	}
 }
 
 func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 	t.Run("multiple header lines select rightmost trusted hop", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/session", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
 		req.RemoteAddr = "192.0.2.1:4321"
 		req.Header.Add("X-Forwarded-For", "198.51.100.99")
 		req.Header.Add("X-Forwarded-For", "203.0.113.5")
@@ -387,7 +413,7 @@ func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 	})
 
 	t.Run("comma-separated values across multiple header lines preserve order", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/session", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
 		req.RemoteAddr = "192.0.2.1:4321"
 		req.Header.Add("X-Forwarded-For", "198.51.100.1, 198.51.100.2")
 		req.Header.Add("X-Forwarded-For", "203.0.113.5, 10.0.0.1")
@@ -407,7 +433,7 @@ func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 	})
 
 	t.Run("empty first header does not mask subsequent real client IP", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/session", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
 		req.RemoteAddr = "192.0.2.1:4321"
 		req.Header.Add("X-Forwarded-For", "")
 		req.Header.Add("X-Forwarded-For", "203.0.113.5")
@@ -429,7 +455,7 @@ func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 		h := srv.Handler()
 
 		send := func(spoofed string) *httptest.ResponseRecorder {
-			req := httptest.NewRequest(http.MethodPost, "/api/v1/session", bytes.NewBufferString(`{"token":"wrong"}`))
+			req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", bytes.NewBufferString(`{"token":"wrong"}`))
 			req.Host = "127.0.0.1"
 			req.RemoteAddr = "192.0.2.1:4321"
 			req.Header.Set("Content-Type", "application/json")

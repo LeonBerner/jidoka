@@ -36,9 +36,11 @@ func oauthCookieName(cfg config.Config, r *http.Request) string {
 	return oauthCookie
 }
 
-func (s *Server) setOAuthCookie(w http.ResponseWriter, r *http.Request, value string, maxAge time.Duration) {
+// oauthTransactionCookie is the cookie that holds an in-flight GitHub sign-in.
+// A negative maxAge clears it.
+func (s *Server) oauthTransactionCookie(r *http.Request, value string, maxAge time.Duration) *http.Cookie {
 	cfg := s.state().config
-	http.SetCookie(w, &http.Cookie{
+	return &http.Cookie{
 		Name:     oauthCookieName(cfg, r),
 		Value:    value,
 		Path:     "/",
@@ -46,7 +48,11 @@ func (s *Server) setOAuthCookie(w http.ResponseWriter, r *http.Request, value st
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   isHTTPS(cfg, r),
-	})
+	}
+}
+
+func (s *Server) setOAuthCookie(w http.ResponseWriter, r *http.Request, value string, maxAge time.Duration) {
+	http.SetCookie(w, s.oauthTransactionCookie(r, value, maxAge))
 }
 
 func readOAuthCookie(cfg config.Config, r *http.Request) (string, bool) {
@@ -86,163 +92,6 @@ func sanitizeReturnTo(raw string) string {
 	return raw
 }
 
-func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
-	cfg := s.state().config
-	_, _, err := s.authenticateRequest(r)
-	methods := []string{}
-	if cfg.Auth.GitHub.Enabled {
-		methods = append(methods, "github")
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated":        err == nil,
-		"methods":              methods,
-		"token_signin_enabled": cfg.Auth.TokenSigninEnabled(),
-	})
-}
-
-func (s *Server) getMe(w http.ResponseWriter, r *http.Request, _ string) {
-	p, ok := principalFromRequest(r)
-	if !ok {
-		writeError(w, http.StatusUnauthorized, errors.New("a token is required"))
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	if p.AuthMethod == tickets.AuthMethodGitHub {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"auth_method": p.AuthMethod,
-			"role":        p.Role,
-			"version":     s.version,
-			"user": map[string]any{
-				"id":           p.UserID,
-				"github_login": p.GitHubLogin,
-				"name":         p.DisplayName,
-				"email":        p.Email,
-				"avatar_url":   p.AvatarURL,
-			},
-		})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"auth_method": tickets.AuthMethodToken,
-		"role":        p.Role,
-		"version":     s.version,
-		"token_name":  p.Name,
-	})
-}
-
-type sessionView struct {
-	ID         string    `json:"id"`
-	AuthMethod string    `json:"auth_method"`
-	UserAgent  string    `json:"user_agent"`
-	IPAddress  string    `json:"ip_address"`
-	CreatedAt  time.Time `json:"created_at"`
-	LastSeenAt time.Time `json:"last_seen_at"`
-	Current    bool      `json:"current"`
-}
-
-func (s *Server) listMySessions(w http.ResponseWriter, r *http.Request, _ string) {
-	p, ok := principalFromRequest(r)
-	if !ok || !p.ViaCookie {
-		writeError(w, http.StatusForbidden, errors.New("sessions are only available to browser sessions"))
-		return
-	}
-	var (
-		sessions []tickets.Session
-		err      error
-	)
-	if p.UserID != "" {
-		sessions, err = s.store.ListActiveSessionsForUser(r.Context(), p.UserID)
-	} else {
-		sessions, err = s.store.ListActiveSessionsForToken(r.Context(), p.TokenID)
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	views := make([]sessionView, 0, len(sessions))
-	for _, sess := range sessions {
-		views = append(views, sessionView{
-			ID:         sess.ID,
-			AuthMethod: sess.AuthMethod,
-			UserAgent:  sess.UserAgent,
-			IPAddress:  sess.IPAddress,
-			CreatedAt:  sess.CreatedAt,
-			LastSeenAt: sess.LastSeenAt,
-			Current:    sess.ID == p.SessionID,
-		})
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"sessions": views})
-}
-
-func (s *Server) revokeMySession(w http.ResponseWriter, r *http.Request, _ string) {
-	p, ok := principalFromRequest(r)
-	if !ok || !p.ViaCookie {
-		writeError(w, http.StatusForbidden, errors.New("sessions are only available to browser sessions"))
-		return
-	}
-	id := r.PathValue("id")
-	if err := s.store.RevokeSessionForOwner(r.Context(), id, p.UserID, p.TokenID); errors.Is(err, tickets.ErrNotFound) {
-		writeError(w, http.StatusNotFound, errors.New("session not found"))
-		return
-	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if id == p.SessionID {
-		s.setSessionCookie(w, r, "", -time.Second)
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) prepareInvite(w http.ResponseWriter, r *http.Request) {
-	cfg := s.state().config
-	if !s.authLimiter.Allow(clientIP(r, cfg.Server.TrustedProxyHops)) {
-		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, errors.New("too many attempts; try again shortly"))
-		return
-	}
-	if !cfg.Auth.GitHub.Enabled {
-		writeError(w, http.StatusNotFound, errors.New("GitHub OAuth is not enabled on this instance"))
-		return
-	}
-	var req struct {
-		Token string `json:"token"`
-	}
-	if !decodeJSON(w, r, maxRequestBytes, &req) {
-		return
-	}
-	inv, err := s.store.ValidateInviteSecret(r.Context(), req.Token)
-	if errors.Is(err, tickets.ErrNotFound) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "This invite link is invalid or has expired."})
-		return
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	// Persist invite_id in an OAuth transaction cookie so /auth/github/start
-	// picks it up without ever placing invite secrets in URLs or logs.
-	cookieSecret, err := s.store.CreateOAuthTransaction(r.Context(), "github", "", "", "/", inv.ID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	s.setOAuthCookie(w, r, cookieSecret, tickets.OAuthTransactionTTL)
-	hint := "github:" + inv.GitHubLogin
-	if inv.GitHubLogin == "" {
-		hint = inv.Email
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{
-		"valid":       true,
-		"role":        inv.Role,
-		"target_hint": hint,
-		"start_url":   "/auth/github/start",
-	})
-}
-
 func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
 	if !s.authLimiter.Allow(clientIP(r, cfg.Server.TrustedProxyHops)) {
@@ -256,7 +105,7 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	}
 	returnTo := sanitizeReturnTo(r.URL.Query().Get("return_to"))
 
-	// Preserve any invite_id staged by POST /api/v1/invites/prepare.
+	// Preserve any invite_id staged by IdentityService.PrepareInvite.
 	var inviteID string
 	if existing, ok := readOAuthCookie(cfg, r); ok {
 		if prepared, err := s.store.ConsumeOAuthTransaction(r.Context(), existing); err == nil && prepared.InviteID != "" {

@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -259,44 +261,34 @@ func TestPatchNameKeepsOnlySafeCharacters(t *testing.T) {
 	}
 }
 
-func TestLedgerRoute(t *testing.T) {
+func TestGetLedger(t *testing.T) {
 	f := newFixture(t)
 	f.assign(t, "r1")
-	read := func(query string) tickets.Ledger {
-		t.Helper()
-		response, body := f.call(t, http.MethodGet, "/api/v1/ledger"+query, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("status = %d: %s", response.StatusCode, body)
-		}
-		var ledger tickets.Ledger
-		if err := json.Unmarshal(body, &ledger); err != nil {
-			t.Fatal(err)
-		}
-		return ledger
+	since := timestamppb.New(time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
+	ledger := f.getLedger(t, f.token, &jidokav1.GetLedgerRequest{Repository: "owner/repo", Since: since})
+	if ledger.MergedPullRequests != 0 {
+		t.Fatalf("ledger = %v", ledger)
 	}
-	if ledger := read("?repo=owner/repo&since=2026-06-01T00:00:00Z"); ledger.MergedPRs != 0 {
-		t.Fatalf("ledger = %+v", ledger)
+	if ledger := f.getLedger(t, f.token, &jidokav1.GetLedgerRequest{}); ledger.MergedPullRequests != 0 {
+		t.Fatalf("a ledger for all time and every repository = %v", ledger)
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/ledger?since=yesterday", f.token, nil); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.insightsClient().GetLedger(t.Context(), connect.NewRequest(&jidokav1.GetLedgerRequest{})); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("signed out: err = %v", err)
 	}
 }
 
-func TestUsageRoute(t *testing.T) {
+func TestGetUsageCoversTheLastTwoWeeks(t *testing.T) {
 	f := newFixture(t)
-	response, body := f.call(t, http.MethodGet, "/api/v1/usage", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
-	var usage tickets.Usage
-	if err := json.Unmarshal(body, &usage); err != nil {
+	response, err := f.insightsClient().GetUsage(t.Context(), withToken(connect.NewRequest(&jidokav1.GetUsageRequest{}), f.token))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(usage.Days) != 14 || usage.Days[13].Day != time.Now().UTC().Format(time.DateOnly) {
-		t.Fatalf("usage = %+v", usage)
+	days := response.Msg.Days
+	if len(days) != 14 || days[13].Day != time.Now().UTC().Format(time.DateOnly) {
+		t.Fatalf("usage = %v", days)
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/usage", "", nil); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.insightsClient().GetUsage(t.Context(), connect.NewRequest(&jidokav1.GetUsageRequest{})); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("signed out: err = %v", err)
 	}
 }
 
@@ -509,37 +501,36 @@ func TestRerunJobAndPipelineSteps(t *testing.T) {
 	}
 }
 
-func TestStatsRoute(t *testing.T) {
+func TestGetStats(t *testing.T) {
 	f := newFixture(t)
 	f.assign(t, "r1")
-	response, body := f.call(t, http.MethodGet, "/api/v1/stats?days=7", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
-	var stats tickets.Stats
-	if err := json.Unmarshal(body, &stats); err != nil {
-		t.Fatal(err)
-	}
-	if stats.Days != 7 || len(stats.Daily) != 7 || stats.Jobs.Total != 1 || stats.Jobs.Active != 1 || len(stats.Repos) != 1 {
-		t.Fatalf("stats = %+v", stats)
+	stats := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7})
+	if stats.Days != 7 || len(stats.Daily) != 7 || stats.Jobs.Total != 1 || stats.Jobs.Active != 1 || len(stats.ByRepository) != 1 {
+		t.Fatalf("stats = %v", stats)
 	}
 	// The dashboard reads these even when nothing has merged yet.
-	for _, field := range []string{`"cycle":{"merged":0,`, `"touches":{"replies":0,`, `"steward":{"retries":0,"rescued":0}`, `"prs":{"opened":0,`, `"merge_gate":{"evaluated":0,`, `"steps":[]`, `"steps":{}`, `"models":[]`, `"model_steps":[]`, `"month_spend":{`, `"repositories":["owner/repo"]`} {
-		if !strings.Contains(string(body), field) {
-			t.Fatalf("stats lack %s: %s", field, body)
+	if stats.Cycle == nil || stats.Touches == nil || stats.Steward == nil || stats.PullRequests == nil || stats.MergeGate == nil || stats.MonthSpend == nil || stats.RunTime == nil || stats.WaitTime == nil {
+		t.Fatalf("stats lack a section: %v", stats)
+	}
+	if stats.PullRequests.Opened != 0 || stats.MergeGate.Evaluated != 0 || len(stats.Steps) != 0 || len(stats.Models) != 0 || len(stats.ModelSteps) != 0 || !slices.Equal(stats.Repositories, []string{"owner/repo"}) {
+		t.Fatalf("stats = %v", stats)
+	}
+	// A request with no range asks for the default two weeks.
+	if stats := f.getStats(t, &jidokav1.GetStatsRequest{}); stats.Days != 14 || len(stats.Daily) != 14 {
+		t.Fatalf("default range: days = %d, daily = %d", stats.Days, len(stats.Daily))
+	}
+	for _, days := range []int32{-1, 91} {
+		_, err := f.insightsClient().GetStats(t.Context(), withToken(connect.NewRequest(&jidokav1.GetStatsRequest{Days: days}), f.token))
+		if codeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("days = %d: err = %v, want invalid_argument", days, err)
 		}
 	}
-	for _, query := range []string{"?days=0", "?days=91", "?days=week"} {
-		if response, _ := f.call(t, http.MethodGet, "/api/v1/stats"+query, f.token, nil); response.StatusCode != http.StatusBadRequest {
-			t.Fatalf("%s: status = %d", query, response.StatusCode)
-		}
-	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/stats", "", nil); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.insightsClient().GetStats(t.Context(), connect.NewRequest(&jidokav1.GetStatsRequest{})); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("signed out: err = %v", err)
 	}
 }
 
-func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
+func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	f := newFixture(t)
 	f.server.intake.Repositories = []string{"owner/app", "owner/api"}
 	ctx := t.Context()
@@ -593,41 +584,36 @@ func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
 	complete(apiTicket, false, &tickets.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
 		runnerv1.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
-	getStats := func(query string) tickets.Stats {
-		t.Helper()
-		response, body := f.call(t, http.MethodGet, "/api/v1/stats"+query, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("%s: status = %d: %s", query, response.StatusCode, body)
+	spend := func(stats *jidokav1.GetStatsResponse) float64 { return stats.MonthSpend.CostUsd }
+	perMergedPR := func(stats *jidokav1.GetStatsResponse) float64 {
+		if stats.CostPerMergedPr == nil {
+			return -1
 		}
-		var stats tickets.Stats
-		if err := json.Unmarshal(body, &stats); err != nil {
-			t.Fatal(err)
-		}
-		return stats
+		return *stats.CostPerMergedPr
 	}
 
-	all := getStats("?days=7")
-	if all.Jobs.Total != 2 || len(all.Repositories) != 2 || len(all.Models) != 2 || len(all.ModelSteps) != 2 || all.Cost != 1.75 || all.CostUnknown != 1 || all.MonthSpend.Cost != 1.75 || all.CostPerMergedPR == nil || *all.CostPerMergedPR != 1.75 {
-		t.Fatalf("all = %+v", all)
+	all := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7})
+	if all.Jobs.Total != 2 || len(all.Repositories) != 2 || len(all.Models) != 2 || len(all.ModelSteps) != 2 || all.CostUsd != 1.75 || all.CostUnknown != 1 || spend(all) != 1.75 || perMergedPR(all) != 1.75 {
+		t.Fatalf("all = %v", all)
 	}
-	if all.MergeGate != (tickets.StatsMergeGate{Evaluated: 2, Approved: 1, AutoMerged: 1, HeldTripwire: 1, LowRisk: 1, HighRisk: 1}) {
-		t.Fatalf("all merge_gate = %+v", all.MergeGate)
-	}
-
-	app := getStats("?days=7&repo=owner/app")
-	if app.Repo != "owner/app" || len(app.Repositories) != 2 || app.Jobs.Total != 1 || app.Cost != 1.25 || app.CostUnknown != 1 || app.MonthSpend.Cost != 1.25 || app.CostPerMergedPR == nil || *app.CostPerMergedPR != 1.25 || len(app.Models) != 2 {
-		t.Fatalf("app = %+v", app)
-	}
-	if app.MergeGate != (tickets.StatsMergeGate{Evaluated: 1, Approved: 1, AutoMerged: 1, LowRisk: 1}) {
-		t.Fatalf("app merge_gate = %+v", app.MergeGate)
+	if want := (&jidokav1.MergeGateTotals{Evaluated: 2, Approved: 1, AutoMerged: 1, HeldTripwire: 1, LowRisk: 1, HighRisk: 1}); !proto.Equal(all.MergeGate, want) {
+		t.Fatalf("all merge_gate = %v", all.MergeGate)
 	}
 
-	api := getStats("?days=7&repo=owner/api")
-	if api.Repo != "owner/api" || api.Jobs.Total != 1 || api.Cost != 0.50 || api.CostUnknown != 0 || api.CostPerMergedPR != nil || len(api.Models) != 1 || api.Models[0].Harness != "claude" {
-		t.Fatalf("api = %+v", api)
+	app := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7, Repository: "owner/app"})
+	if app.Repository != "owner/app" || len(app.Repositories) != 2 || app.Jobs.Total != 1 || app.CostUsd != 1.25 || app.CostUnknown != 1 || spend(app) != 1.25 || perMergedPR(app) != 1.25 || len(app.Models) != 2 {
+		t.Fatalf("app = %v", app)
 	}
-	if api.MergeGate != (tickets.StatsMergeGate{Evaluated: 1, HeldTripwire: 1, HighRisk: 1}) {
-		t.Fatalf("api merge_gate = %+v", api.MergeGate)
+	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, Approved: 1, AutoMerged: 1, LowRisk: 1}); !proto.Equal(app.MergeGate, want) {
+		t.Fatalf("app merge_gate = %v", app.MergeGate)
+	}
+
+	api := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7, Repository: "owner/api"})
+	if api.Repository != "owner/api" || api.Jobs.Total != 1 || api.CostUsd != 0.50 || api.CostUnknown != 0 || api.CostPerMergedPr != nil || len(api.Models) != 1 || api.Models[0].Harness != "claude" {
+		t.Fatalf("api = %v", api)
+	}
+	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, HeldTripwire: 1, HighRisk: 1}); !proto.Equal(api.MergeGate, want) {
+		t.Fatalf("api merge_gate = %v", api.MergeGate)
 	}
 }
 

@@ -1,7 +1,6 @@
 package controlplane
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -43,56 +45,51 @@ func newForgejoFixture(t *testing.T) (*fixture, *fakeforgejo.Server) {
 
 func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 	f, forgejo := newForgejoFixture(t)
-	_, setup := f.setup(t, http.MethodGet, "/api/v1/setup", nil)
+	setup := f.getSetup(t, false)
 	host := check(setup, "forgejo.test")
-	if !host.OK || !host.Required || host.Detail != "Connected to Forgejo as jidoka." {
-		t.Fatalf("forgejo check = %+v", host)
+	if !host.Ok || !host.Required || host.Detail != "Connected to Forgejo as jidoka." {
+		t.Fatalf("forgejo check = %v", host)
 	}
-	if len(setup.Projects) != 1 || setup.Projects[0] != (ProjectView{Repo: "forgejo.test/owner/app", Source: "config"}) {
-		t.Fatalf("projects = %+v", setup.Projects)
+	if len(setup.Projects) != 1 || setup.Projects[0].Repository != "forgejo.test/owner/app" || setup.Projects[0].Source != jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG {
+		t.Fatalf("projects = %v", setup.Projects)
 	}
 
 	// A Forgejo project is checked on Forgejo, not against the GitHub App.
-	if status, setup := f.setup(t, http.MethodPost, "/api/v1/projects", map[string]string{"repo": "https://forgejo.test/owner/other"}); status != http.StatusOK || len(setup.Projects) != 2 || setup.Projects[1].Repo != "forgejo.test/owner/other" || setup.Projects[1].Problem != "" {
-		t.Fatalf("status = %d, setup = %+v", status, setup)
+	added, err := f.addProject(t, "https://forgejo.test/owner/other")
+	if err != nil || len(added.Projects) != 2 || added.Projects[1].Repository != "forgejo.test/owner/other" || added.Projects[1].Problem != "" {
+		t.Fatalf("setup = %v, err = %v", added, err)
 	}
-	if status, _ := f.setup(t, http.MethodPost, "/api/v1/projects", map[string]string{"repo": "forgejo.test/owner/missing"}); status != http.StatusBadRequest {
-		t.Fatalf("adding a repository Forgejo does not have: status = %d", status)
+	if _, err := f.addProject(t, "forgejo.test/owner/missing"); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("adding a repository Forgejo does not have: err = %v", err)
 	}
-	if status, setup := f.setup(t, http.MethodDelete, "/api/v1/projects/forgejo.test/owner/other", nil); status != http.StatusOK || len(setup.Projects) != 1 {
-		t.Fatalf("status = %d, setup = %+v", status, setup)
+	removed, err := f.removeProject(t, "forgejo.test/owner/other")
+	if err != nil || len(removed.Projects) != 1 {
+		t.Fatalf("setup = %v, err = %v", removed, err)
 	}
-	if status, _ := f.setup(t, http.MethodDelete, "/api/v1/projects/forgejo.test/owner/app", nil); status != http.StatusConflict {
-		t.Fatalf("removing a config repository: status = %d", status)
+	if _, err := f.removeProject(t, "forgejo.test/owner/app"); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("removing a config repository: err = %v", err)
 	}
 
 	// A token Forgejo refuses fails the check and flags its repositories.
 	forgejo.Update(func() { forgejo.Token = "rotated" })
-	_, setup = f.setup(t, http.MethodGet, "/api/v1/setup?refresh=1", nil)
-	if host := check(setup, "forgejo.test"); host.OK || !strings.Contains(host.Detail, "token is required") || !strings.Contains(host.Fix, "token_env") {
-		t.Fatalf("forgejo check = %+v", host)
+	setup = f.getSetup(t, true)
+	if host := check(setup, "forgejo.test"); host.Ok || !strings.Contains(host.Detail, "token is required") || !strings.Contains(host.Fix, "token_env") {
+		t.Fatalf("forgejo check = %v", host)
 	}
 	if setup.Ready || !strings.Contains(setup.Projects[0].Problem, "forgejo.test") {
-		t.Fatalf("setup = %+v", setup)
+		t.Fatalf("setup = %v", setup)
 	}
 }
 
 func TestSettingsShowForgejoRepositoryAccess(t *testing.T) {
 	f, _ := newForgejoFixture(t)
-	response, body := f.call(t, http.MethodGet, "/api/v1/settings/github", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
-	var settings GitHubSettings
-	if err := json.Unmarshal(body, &settings); err != nil {
-		t.Fatal(err)
-	}
+	settings := f.githubSettings(t, false)
 	if len(settings.Repositories) != 1 {
-		t.Fatalf("repositories = %+v", settings.Repositories)
+		t.Fatalf("repositories = %v", settings.Repositories)
 	}
 	access := settings.Repositories[0]
-	if access.Repo != "forgejo.test/owner/app" || access.DefaultBranch != "main" || access.Problem != "" || len(access.Warnings) != 2 || !strings.Contains(access.Warnings[0], "no branch protection") {
-		t.Fatalf("access = %+v", access)
+	if access.Repository != "forgejo.test/owner/app" || access.DefaultBranch != "main" || access.Problem != "" || len(access.Warnings) != 2 || !strings.Contains(access.Warnings[0], "no branch protection") {
+		t.Fatalf("access = %v", access)
 	}
 }
 

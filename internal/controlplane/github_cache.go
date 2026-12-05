@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -150,18 +149,6 @@ func (c *githubLookupCache) clear() {
 	c.identity = nil
 	clear(c.installed)
 	clear(c.access)
-}
-
-func refreshRequested(r *http.Request) bool {
-	if r == nil {
-		return false
-	}
-	switch strings.ToLower(strings.TrimSpace(r.URL.Query().Get("refresh"))) {
-	case "1", "true":
-		return true
-	default:
-		return false
-	}
 }
 
 func (s *Server) currentTime() time.Time {

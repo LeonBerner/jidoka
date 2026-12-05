@@ -8,10 +8,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -135,12 +138,15 @@ func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	}
 }
 
-func TestRepositoriesRouteTellsTheUIItIsSignedIn(t *testing.T) {
+func TestListRepositoriesNamesTheConnectedRepositories(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	response, body := f.call(t, http.MethodGet, "/api/v1/repositories", f.token, nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "owner/repo") {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	if repositories, err := f.repositories(f.token); err != nil || !slices.Equal(repositories, []string{"owner/repo"}) {
+		t.Fatalf("repositories = %v, err = %v", repositories, err)
+	}
+	// It tells the web app whether it is signed in.
+	if _, err := f.repositories(""); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("without a token: %v", err)
 	}
 }
 

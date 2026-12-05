@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -43,10 +42,6 @@ type principalContextKey struct{}
 
 func withPrincipal(ctx context.Context, p Principal) context.Context {
 	return context.WithValue(ctx, principalContextKey{}, p)
-}
-
-func principalFromRequest(r *http.Request) (Principal, bool) {
-	return principalFromContext(r.Context())
 }
 
 func principalFromContext(ctx context.Context) (Principal, bool) {
@@ -172,28 +167,6 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	}, 0, nil
 }
 
-// requireToken lets an admin (full operator) caller through.
-func (s *Server) requireToken(next authenticatedHandler) http.HandlerFunc {
-	return s.requireScope(tickets.ScopeAll, next)
-}
-
-// requireScope lets an authenticated operator or human user with at least
-// wantScope through.
-func (s *Server) requireScope(wantScope string, next authenticatedHandler) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		p, status, err := s.authenticateRequest(r)
-		if err != nil {
-			writeError(w, status, err)
-			return
-		}
-		if status, err := authorize(p, wantScope); err != nil {
-			writeError(w, status, err)
-			return
-		}
-		next(w, r.WithContext(withPrincipal(r.Context(), p)), p.Name)
-	}
-}
-
 // authorize checks that an authenticated caller holds at least wantScope. It
 // returns the HTTP status to refuse with and why when the caller does not.
 func authorize(p Principal, wantScope string) (int, error) {
@@ -272,77 +245,21 @@ func (s *Server) csrfMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge time.Duration) {
+// sessionCookie is the cookie that holds a browser session. A negative maxAge
+// clears it.
+func (s *Server) sessionCookie(r *http.Request, value string, maxAge time.Duration) *http.Cookie {
 	cfg := s.state().config
-	https := isHTTPS(cfg, r)
-	http.SetCookie(w, &http.Cookie{
+	return &http.Cookie{
 		Name:     sessionCookieName(cfg, r),
 		Value:    value,
 		Path:     "/",
 		MaxAge:   int(maxAge.Seconds()),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   https,
-	})
+		Secure:   isHTTPS(cfg, r),
+	}
 }
 
-func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
-	cfg := s.state().config
-	ip := clientIP(r, cfg.Server.TrustedProxyHops)
-	if !s.authLimiter.Allow(ip) {
-		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, errors.New("too many sign-in attempts; try again shortly"))
-		return
-	}
-	if !cfg.Auth.TokenSigninEnabled() {
-		writeError(w, http.StatusForbidden, errors.New("token sign-in is disabled on this instance"))
-		return
-	}
-	var request struct {
-		Token string `json:"token"`
-	}
-	if !decodeJSON(w, r, maxRequestBytes, &request) {
-		return
-	}
-	auth, err := s.store.Authenticate(r.Context(), request.Token)
-	if errors.Is(err, tickets.ErrNotFound) {
-		s.audit(r, "auth.login.denied", "", "", "token", "denied", slog.String("reason", "invalid_token"))
-		writeError(w, http.StatusUnauthorized, errors.New("invalid token"))
-		return
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if auth.Role == tickets.RoleAll && publicAuthActive(cfg) {
-		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", "legacy_role_all"))
-		writeError(w, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator token"))
-		return
-	}
-	if !tickets.Allows(auth.Role, tickets.RoleOperator) {
-		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", "runner_token"))
-		writeError(w, http.StatusForbidden, errors.New("this is a runner's token; sign in with your own, from jidoka token create <your-name>"))
-		return
-	}
-	if !tickets.AllowsScope(auth.Role, auth.Scope, tickets.ScopeAll) {
-		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", "insufficient_scope"))
-		writeError(w, http.StatusForbidden, fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from jidoka token create <your-name>", auth.Scope))
-		return
-	}
-	secret, _, err := s.store.CreateTokenSession(r.Context(), auth.ID, r.UserAgent(), ip)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	s.setSessionCookie(w, r, secret, sessionMaxAge)
-	s.audit(r, "auth.login.succeeded", auth.ID, auth.Name, auth.ID, "succeeded", slog.String("method", "token"))
-	writeJSON(w, http.StatusOK, map[string]string{"name": auth.Name})
-}
-
-func (s *Server) signOut(w http.ResponseWriter, r *http.Request, _ string) {
-	if p, ok := principalFromRequest(r); ok && p.SessionID != "" {
-		_ = s.store.RevokeSession(r.Context(), p.SessionID)
-	}
-	s.setSessionCookie(w, r, "", -time.Second)
-	w.WriteHeader(http.StatusNoContent)
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge time.Duration) {
+	http.SetCookie(w, s.sessionCookie(r, value, maxAge))
 }

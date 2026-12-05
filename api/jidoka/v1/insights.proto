@@ -1,0 +1,402 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// InsightsService is what Jidoka did and what it cost: the figures the
+// dashboard charts.
+service InsightsService {
+  // GetStats summarises the jobs created and the runs that ended in the last
+  // days days, today included, over every repository or one.
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetUsage counts the runs that ended on each of the last 14 UTC days and what
+  // they used. A day with no runs is listed with zeros.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetLedger averages what the pull requests merged since a time cost and how
+  // much help they needed. Jobs an automation started are left out.
+  rpc GetLedger(GetLedgerRequest) returns (GetLedgerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+}
+
+// GetStatsRequest says how far back to look and where.
+message GetStatsRequest {
+  // days is how many UTC days back to look, today included, from 1 to 90. 0
+  // means 14.
+  int32 days = 1;
+  // repository limits every figure, except the list of repositories, to one
+  // repository. It is empty for all of them.
+  string repository = 2;
+}
+
+// GetStatsResponse is the figures for the range.
+message GetStatsResponse {
+  // days is how many days the figures cover.
+  int32 days = 1;
+  // repository is the repository the figures are limited to. It is empty for
+  // all of them.
+  string repository = 2;
+  // repositories lists every repository that has jobs, whatever repository the
+  // request limited the figures to, so the dashboard can switch between them.
+  repeated string repositories = 3;
+  // jobs counts the jobs created in the range, by where they are now.
+  JobTotals jobs = 4;
+  // runs counts the runs that ended in the range.
+  RunTotals runs = 5;
+  // success_rate is succeeded runs over succeeded plus failed ones, from 0 to 1.
+  // Cancelled runs do not count. It is unset when no run finished.
+  optional double success_rate = 6;
+  // run_time is the median and 90th percentile of how long the runs that ended
+  // ran.
+  DurationSpread run_time = 7;
+  // wait_time is the median and 90th percentile of how long runs waited in the
+  // queue before they started.
+  DurationSpread wait_time = 8;
+  // tokens is the tokens the runs that ended used.
+  int64 tokens = 9;
+  // cost_usd is what the runs that ended cost, in US dollars, as their harnesses
+  // reported it.
+  double cost_usd = 10;
+  // has_cost is true when at least one run reported a cost, so a zero cost_usd
+  // is a real zero.
+  bool has_cost = 11;
+  // cost_unknown is how many runs had a step whose harness reports no cost.
+  int32 cost_unknown = 12;
+  // cost_per_merged_pr is cost_usd over the pull requests that merged. It is
+  // unset when none merged or no run reported a cost.
+  optional double cost_per_merged_pr = 13;
+  // month_spend is spend for the current UTC calendar month, whatever the range.
+  MonthSpend month_spend = 14;
+  // daily is one entry per UTC day, the oldest first, ending today.
+  repeated StatsDay daily = 15;
+  // by_pipeline groups the jobs and spend by pipeline.
+  repeated StatsGroup by_pipeline = 16;
+  // by_repository groups the jobs and spend by repository.
+  repeated StatsGroup by_repository = 17;
+  // by_source groups the jobs and spend by where the jobs came from, such as web
+  // or linear.
+  repeated StatsGroup by_source = 18;
+  // models summarises each harness and model.
+  repeated ModelStats models = 19;
+  // model_steps summarises each harness and model for each step it ran.
+  repeated ModelStats model_steps = 20;
+  // pull_requests counts the pull requests opened and merged in the range.
+  PullRequestTotals pull_requests = 21;
+  // merge_gate summarises the merge gate's verdicts.
+  MergeGateTotals merge_gate = 22;
+  // cycle is how long the jobs whose pull request merged took.
+  CycleTimes cycle = 23;
+  // touches counts the times a person stepped in on those jobs.
+  HumanTouches touches = 24;
+  // steward summarises the fixes the pull request steward made.
+  StewardTotals steward = 25;
+  // steps names every step that ran in the range, the most run first.
+  repeated string steps = 26;
+}
+
+// JobTotals counts jobs by where they are now.
+message JobTotals {
+  // total is every job.
+  int32 total = 1;
+  // active is the jobs queued or running.
+  int32 active = 2;
+  // waiting is the jobs waiting for a person.
+  int32 waiting = 3;
+  // done is the jobs that finished, with their pull request open or merged.
+  int32 done = 4;
+  // failed is the jobs that failed.
+  int32 failed = 5;
+  // cancelled is the jobs a person cancelled.
+  int32 cancelled = 6;
+}
+
+// RunTotals counts the runs that ended. A run that timed out or lost its runner
+// counts as failed.
+message RunTotals {
+  // total is every run that ended.
+  int32 total = 1;
+  // succeeded is the runs that succeeded.
+  int32 succeeded = 2;
+  // failed is the runs that failed.
+  int32 failed = 3;
+  // cancelled is the runs that were cancelled.
+  int32 cancelled = 4;
+}
+
+// DurationSpread is the median and 90th percentile of a duration. Both are unset
+// when nothing was measured.
+message DurationSpread {
+  // median is the middle value.
+  google.protobuf.Duration median = 1;
+  // p90 is the value 90 percent of the measurements are under.
+  google.protobuf.Duration p90 = 2;
+}
+
+// StatsDay is one UTC day: the jobs created, the runs that ended, the pull
+// requests opened and merged, spend, human touches, and how many times each step
+// ran.
+message StatsDay {
+  // day is the UTC day, as YYYY-MM-DD.
+  string day = 1;
+  // jobs is the jobs created.
+  int32 jobs = 2;
+  // succeeded is the runs that ended and succeeded.
+  int32 succeeded = 3;
+  // failed is the runs that ended and failed.
+  int32 failed = 4;
+  // cancelled is the runs that ended cancelled.
+  int32 cancelled = 5;
+  // opened is the pull requests opened.
+  int32 opened = 6;
+  // merged is the pull requests merged.
+  int32 merged = 7;
+  // cost_usd is the reported spend for runs that ended this day, in US dollars.
+  double cost_usd = 8;
+  // has_cost is true when at least one run that ended this day reported a cost.
+  bool has_cost = 9;
+  // tokens is the tokens the runs that ended this day used.
+  int64 tokens = 10;
+  // cost_unknown is how many runs that ended this day had a step whose harness
+  // reports no cost.
+  int32 cost_unknown = 11;
+  // touches is the human touches (replies, reruns and reviews) on the pull
+  // requests that merged this day.
+  int32 touches = 12;
+  // steps counts the steps of the runs that ended this day, by step name. A step
+  // that was skipped did not run.
+  map<string, int32> steps = 13;
+}
+
+// PullRequestTotals counts the pull requests opened and merged in the range.
+message PullRequestTotals {
+  // opened is the pull requests opened.
+  int32 opened = 1;
+  // merged is the pull requests merged.
+  int32 merged = 2;
+  // merge_rate is the share of the pull requests opened in the range that have
+  // merged, from 0 to 1. It is unset when none was opened.
+  optional double merge_rate = 3;
+}
+
+// MergeGateTotals summarises the merge gate's verdicts on the jobs created in
+// the range.
+message MergeGateTotals {
+  // evaluated is the jobs the gate looked at.
+  int32 evaluated = 1;
+  // approved is the jobs it approved.
+  int32 approved = 2;
+  // auto_merged is the jobs whose pull request it merged.
+  int32 auto_merged = 3;
+  // held_policy is the jobs it held because its policy asked for a person.
+  int32 held_policy = 4;
+  // held_tripwire is the jobs it held because a tripwire fired.
+  int32 held_tripwire = 5;
+  // low_risk is the jobs it rated low risk.
+  int32 low_risk = 6;
+  // medium_risk is the jobs it rated medium risk.
+  int32 medium_risk = 7;
+  // high_risk is the jobs it rated high risk.
+  int32 high_risk = 8;
+}
+
+// CycleTimes is how long the jobs whose pull request merged in the range took,
+// from the job starting to its pull request merging, and where the time went. A
+// job that merged without a review from a person has no review times.
+message CycleTimes {
+  // merged is the jobs whose pull request merged in the range.
+  int32 merged = 1;
+  // reviewed is the merged jobs a person reviewed.
+  int32 reviewed = 2;
+  // to_merge is from the job starting to its pull request merging.
+  DurationSpread to_merge = 3;
+  // to_pull_request is from the job starting to its pull request opening.
+  DurationSpread to_pull_request = 4;
+  // to_review is from the pull request opening to the first review from a
+  // person.
+  DurationSpread to_review = 5;
+  // review_to_merge is from that review to the merge.
+  DurationSpread review_to_merge = 6;
+}
+
+// HumanTouches counts the times a person stepped in on the jobs whose pull
+// request merged in the range, up to the merge. Fewer is better.
+message HumanTouches {
+  // replies is the replies that ran the job again.
+  int32 replies = 1;
+  // reruns is the times a person ran the job again.
+  int32 reruns = 2;
+  // reviews is the reviews from people.
+  int32 reviews = 3;
+  // per_pull_request is all touches over the merged pull requests. It is unset
+  // when none merged.
+  optional double per_pull_request = 4;
+}
+
+// StewardTotals summarises the pull request steward's work in the range.
+message StewardTotals {
+  // retries is the automatic fixes the steward ran for jobs created or updated in
+  // the range.
+  int32 retries = 1;
+  // rescued is the pull requests merged in the range after the steward fixed
+  // them.
+  int32 rescued = 2;
+}
+
+// StatsGroup is the jobs and spend for one pipeline, repository or source.
+message StatsGroup {
+  // name is the pipeline, repository or source.
+  string name = 1;
+  // jobs counts the group's jobs by where they are now.
+  JobTotals jobs = 2;
+  // run_time is the median length of the group's runs that ended. It is unset
+  // when none ended.
+  google.protobuf.Duration run_time = 3;
+  // runs is the runs that ended.
+  int32 runs = 4;
+  // tokens is the tokens they used.
+  int64 tokens = 5;
+  // cost_usd is what they cost, in US dollars.
+  double cost_usd = 6;
+  // has_cost is true when at least one run reported a cost.
+  bool has_cost = 7;
+  // cost_unknown is how many runs had a step whose harness reports no cost.
+  int32 cost_unknown = 8;
+  // merged_pull_requests is the group's pull requests that merged.
+  int32 merged_pull_requests = 9;
+}
+
+// MonthSpend summarises spend for the current UTC calendar month.
+message MonthSpend {
+  // month is the UTC calendar month, as YYYY-MM.
+  string month = 1;
+  // cost_usd is the reported spend so far, in US dollars.
+  double cost_usd = 2;
+  // has_cost is true when at least one run reported a cost.
+  bool has_cost = 3;
+  // tokens is the tokens used so far.
+  int64 tokens = 4;
+  // runs is the runs that ended so far.
+  int32 runs = 5;
+  // cost_unknown is how many runs had a step whose harness reports no cost.
+  int32 cost_unknown = 6;
+  // merged_pull_requests is the pull requests that merged so far.
+  int32 merged_pull_requests = 7;
+  // cost_per_merged_pull_request is cost_usd over the merged pull requests. It
+  // is unset when none merged.
+  optional double cost_per_merged_pull_request = 8;
+}
+
+// ModelStats summarises one harness and model across the range. When step is
+// set, the figures cover that step only.
+message ModelStats {
+  // step is the step the figures cover. It is empty when they cover every step.
+  string step = 1;
+  // harness is the agent harness, such as "claude".
+  string harness = 2;
+  // model is the model. It is empty for the harness's default.
+  string model = 3;
+  // runs is the runs that used it.
+  int32 runs = 4;
+  // steps is the steps it ran.
+  int32 steps = 5;
+  // passed is the steps that passed.
+  int32 passed = 6;
+  // failed is the steps that failed.
+  int32 failed = 7;
+  // cancelled is the steps that were cancelled.
+  int32 cancelled = 8;
+  // pass_rate is passed over passed plus failed, from 0 to 1. It is unset when
+  // no step ended.
+  optional double pass_rate = 9;
+  // opened_pull_requests is the pull requests its runs opened.
+  int32 opened_pull_requests = 10;
+  // merged_pull_requests is the pull requests its runs got merged.
+  int32 merged_pull_requests = 11;
+  // merge_rate is merged over opened, from 0 to 1. It is unset when none was
+  // opened.
+  optional double merge_rate = 12;
+  // step_time is the median and 90th percentile of how long its steps ran.
+  DurationSpread step_time = 13;
+  // tokens is the tokens it used.
+  int64 tokens = 14;
+  // cost_usd is what it cost, in US dollars.
+  double cost_usd = 15;
+  // has_cost is true when at least one run reported a cost.
+  bool has_cost = 16;
+  // median_cost_usd is the median cost of a run. It is unset when no run
+  // reported a cost.
+  optional double median_cost_usd = 17;
+  // cost_unknown is how many runs had a step whose harness reports no cost.
+  int32 cost_unknown = 18;
+  // touches_per_pull_request is human touches over the merged pull requests. It
+  // is unset when none merged.
+  optional double touches_per_pull_request = 19;
+  // rework_rate is the share of the jobs it ran that a person's reply ran again,
+  // from 0 to 1. It is unset when it ran no job.
+  optional double rework_rate = 20;
+}
+
+// GetUsageRequest has no fields.
+message GetUsageRequest {}
+
+// GetUsageResponse is the last 14 days of runs.
+message GetUsageResponse {
+  // days has one entry per UTC day, the oldest first, ending today.
+  repeated UsageDay days = 1;
+}
+
+// UsageDay is the runs that ended on one UTC day and what they used.
+message UsageDay {
+  // day is the UTC day, as YYYY-MM-DD.
+  string day = 1;
+  // succeeded is the runs that succeeded.
+  int32 succeeded = 2;
+  // failed is the runs that failed, timed out or lost their runner.
+  int32 failed = 3;
+  // cancelled is the runs that were cancelled.
+  int32 cancelled = 4;
+  // tokens is the tokens they used.
+  int64 tokens = 5;
+  // cost_usd is what they cost, in US dollars.
+  double cost_usd = 6;
+}
+
+// GetLedgerRequest says which merged pull requests to average.
+message GetLedgerRequest {
+  // repository limits the figures to one repository. It is empty for all of
+  // them.
+  string repository = 1;
+  // since limits the figures to pull requests merged at or after it. It is unset
+  // for all history.
+  google.protobuf.Timestamp since = 2;
+}
+
+// GetLedgerResponse is the average per merged pull request.
+message GetLedgerResponse {
+  // merged_pull_requests is how many pull requests the averages cover.
+  int32 merged_pull_requests = 1;
+  // feedback_rounds is the average times comments or reviews sent a job round
+  // again.
+  double feedback_rounds = 2;
+  // human_commits is the average commits people added before the merge.
+  double human_commits = 3;
+  // tokens is the average tokens a pull request took.
+  double tokens = 4;
+  // cost_usd is the average cost in US dollars. It is unset when no run reported
+  // a cost.
+  optional double cost_usd = 5;
+}

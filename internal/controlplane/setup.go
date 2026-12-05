@@ -2,9 +2,7 @@ package controlplane
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"slices"
 	"sort"
@@ -12,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -32,59 +31,24 @@ const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/"
 // online. Runners poll every few seconds and send a heartbeat every 30.
 const runnerWindow = 90 * time.Second
 
-// SetupCheck is one line of the setup checklist.
-type SetupCheck struct {
-	Name     string `json:"name"`
-	OK       bool   `json:"ok"`
-	Required bool   `json:"required"`
-	// Warning marks an optional check that warns about a problem, such as
-	// out-of-date factory files, rather than an optional feature that is off.
-	Warning bool   `json:"warning,omitempty"`
-	Detail  string `json:"detail"`
-	// Fix says what to do when the check fails.
-	Fix string `json:"fix,omitempty"`
-	// Link is a page that helps, such as the app's install page.
-	Link string `json:"link,omitempty"`
-}
-
-// ProjectView is one repository Jidoka works on.
-type ProjectView struct {
-	Repo string `json:"repo"`
-	// Source is config when the repository is listed in config.yaml, and app
-	// when someone added it in the web app. Only app ones can be removed here.
-	Source  string `json:"source"`
-	AddedBy string `json:"added_by,omitempty"`
-	// Problem says why the GitHub App cannot reach the repository, if it can't.
-	Problem string `json:"problem,omitempty"`
-}
-
-// Setup is the setup page: the checklist and the projects.
-type Setup struct {
-	Ready          bool                 `json:"ready"`
-	Checks         []SetupCheck         `json:"checks"`
-	Projects       []ProjectView        `json:"projects"`
-	InstallURL     string               `json:"install_url,omitempty"`
-	FactoryUpdates []factory.FileUpdate `json:"factory_updates,omitempty"`
-}
-
 // hasGitHubToken reports whether the control plane process has a fallback
 // GitHub token (GH_TOKEN or GITHUB_TOKEN) in its environment.
 func hasGitHubToken() bool {
 	return strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
 }
 
-func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
+func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, error) {
 	st := s.state()
-	setup := Setup{Checks: []SetupCheck{}}
-	github := SetupCheck{Name: "GitHub", Required: true}
+	setup := &jidokav1.Setup{}
+	github := &jidokav1.SetupCheck{Name: "GitHub", Required: true}
 	switch {
 	case st.app == nil && !hasGitHubToken():
-		github.OK = false
+		github.Ok = false
 		github.Detail = "Neither a GitHub App nor GH_TOKEN is configured."
 		github.Fix = "Configure github.app in config.yaml, or set GH_TOKEN in the control plane and runner environments."
 		github.Link = docs + "github-app.md"
 	case st.app == nil:
-		github.OK = true
+		github.Ok = true
 		github.Detail = "No GitHub App is set, so runs use GH_TOKEN."
 		github.Fix = "Set up a GitHub App so each run gets a short-lived token and commits as the app."
 		github.Link = docs + "github-app.md"
@@ -93,9 +57,9 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 			github.Detail = "Jidoka cannot reach the GitHub App: " + err.Error()
 			github.Fix = "Check github.app.id and the private key file in config.yaml."
 		} else {
-			github.OK = true
+			github.Ok = true
 			github.Detail = "Connected as " + identity.Name + "."
-			setup.InstallURL = identity.InstallURL()
+			setup.InstallUrl = identity.InstallURL()
 		}
 	}
 	setup.Checks = append(setup.Checks, github)
@@ -111,7 +75,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 			online = append(online, runner.Name)
 		}
 	}
-	runnerCheck := SetupCheck{Name: "Runner", Required: true, OK: len(online) > 0}
+	runnerCheck := &jidokav1.SetupCheck{Name: "Runner", Required: true, Ok: len(online) > 0}
 	switch {
 	case len(online) > 0:
 		runnerCheck.Detail = fmt.Sprintf("%s online.", strings.Join(online, ", "))
@@ -131,7 +95,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 	if err != nil {
 		return setup, err
 	}
-	projects := SetupCheck{Name: "Projects", Required: true, OK: len(setup.Projects) > 0}
+	projects := &jidokav1.SetupCheck{Name: "Projects", Required: true, Ok: len(setup.Projects) > 0}
 	broken := 0
 	for _, project := range setup.Projects {
 		if project.Problem != "" {
@@ -143,16 +107,16 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 		projects.Detail = "No repository is connected yet."
 		projects.Fix = "Add one on the Projects page."
 	case broken > 0:
-		projects.OK = false
+		projects.Ok = false
 		projects.Detail = fmt.Sprintf("The GitHub App cannot reach %d of %d repositories.", broken, len(setup.Projects))
 		projects.Fix = "Install the app on them."
-		projects.Link = setup.InstallURL
+		projects.Link = setup.InstallUrl
 	default:
 		projects.Detail = fmt.Sprintf("%d connected.", len(setup.Projects))
 	}
 	setup.Checks = append(setup.Checks, projects)
 
-	linear := SetupCheck{Name: "Linear", OK: st.linear != nil}
+	linear := &jidokav1.SetupCheck{Name: "Linear", Ok: st.linear != nil}
 	if st.linear != nil {
 		linear.Detail = "On. Issues assigned to the Jidoka app start jobs."
 	} else {
@@ -162,7 +126,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 	}
 	setup.Checks = append(setup.Checks, linear)
 
-	ghIssues := SetupCheck{Name: "GitHub Issues", OK: st.githubIssues != nil}
+	ghIssues := &jidokav1.SetupCheck{Name: "GitHub Issues", Ok: st.githubIssues != nil}
 	if st.githubIssues != nil {
 		label := st.config.GitHubIssues.EffectiveLabel()
 		watched := watchedGitHubIssueRepos(st.config)
@@ -180,22 +144,22 @@ func (s *Server) setup(ctx context.Context, refresh bool) (Setup, error) {
 
 	if check, ok := factoryCheck(st.factory); ok {
 		setup.Checks = append(setup.Checks, check)
-		setup.FactoryUpdates = append([]factory.FileUpdate(nil), st.factory.Updates...)
+		setup.FactoryUpdates = factoryUpdateMessages(st.factory.Updates)
 	}
 
-	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check SetupCheck) bool { return check.Required && !check.OK })
+	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check *jidokav1.SetupCheck) bool { return check.Required && !check.Ok })
 	return setup, nil
 }
 
 // forgeChecks are one check for each configured Forgejo: whether its token
 // signs in as its handle.
-func (s *Server) forgeChecks(ctx context.Context) []SetupCheck {
+func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	st := s.state()
-	checks := make([]SetupCheck, len(st.config.Forges))
+	checks := make([]*jidokav1.SetupCheck, len(st.config.Forges))
 	var wait sync.WaitGroup
 	for index, entry := range st.config.Forges {
 		wait.Go(func() {
-			check := SetupCheck{Name: entry.Host, Required: true}
+			check := &jidokav1.SetupCheck{Name: entry.Host, Required: true}
 			host, err := st.forges.For(forge.RepoRef{Host: entry.Host})
 			var identity forge.Identity
 			if err == nil {
@@ -206,7 +170,7 @@ func (s *Server) forgeChecks(ctx context.Context) []SetupCheck {
 				check.Fix = "Check that " + entry.TokenEnv + " holds an access token of " + entry.Handle + ", and the forge's api_url and handle in config.yaml (forges, token_env)."
 				check.Link = docs + "forgejo.md"
 			} else {
-				check.OK = true
+				check.Ok = true
 				check.Detail = "Connected to Forgejo as " + identity.Name + "."
 			}
 			checks[index] = check
@@ -218,26 +182,26 @@ func (s *Server) forgeChecks(ctx context.Context) []SetupCheck {
 
 // projects lists every connected repository, and asks the GitHub App, or the
 // repository's own forge off GitHub, about each.
-func (s *Server) projects(ctx context.Context, refresh bool) ([]ProjectView, error) {
+func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
 	app := s.state().app
 	added, err := s.store.Projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	views := []ProjectView{}
+	views := []*jidokav1.Project{}
 	for _, repository := range s.intake.ConfigRepositories() {
-		views = append(views, ProjectView{Repo: repository, Source: "config"})
+		views = append(views, &jidokav1.Project{Repository: repository, Source: jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG})
 	}
 	for _, project := range added {
-		if slices.ContainsFunc(views, func(view ProjectView) bool { return strings.EqualFold(view.Repo, project.Repo) }) {
+		if slices.ContainsFunc(views, func(view *jidokav1.Project) bool { return strings.EqualFold(view.Repository, project.Repo) }) {
 			continue
 		}
-		views = append(views, ProjectView{Repo: project.Repo, Source: "app", AddedBy: project.AddedBy})
+		views = append(views, &jidokav1.Project{Repository: project.Repo, Source: jidokav1.ProjectSource_PROJECT_SOURCE_APP, AddedBy: project.AddedBy})
 	}
 	var wait sync.WaitGroup
 	for index := range views {
 		wait.Go(func() {
-			if err := s.projectReachable(ctx, app, views[index].Repo, refresh); err != nil {
+			if err := s.projectReachable(ctx, app, views[index].Repository, refresh); err != nil {
 				views[index].Problem = err.Error()
 			}
 		})
@@ -266,82 +230,15 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 	return nil
 }
 
-func (s *Server) getSetup(w http.ResponseWriter, r *http.Request, _ string) {
-	setup, err := s.setup(r.Context(), refreshRequested(r))
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, setup)
-}
-
-func (s *Server) addProject(w http.ResponseWriter, r *http.Request, tokenName string) {
-	var request struct {
-		Repo string `json:"repo"`
-	}
-	if !decodeJSON(w, r, 4<<10, &request) {
-		return
-	}
-	ref, err := forge.ParseRepo(request.Repo)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not a repository name like owner/name", request.Repo))
-		return
-	}
-	if _, err := s.state().forges.For(ref); err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
-	repository := ref.String()
-	app := s.state().app
-	if err := s.projectReachable(r.Context(), app, repository, true); err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
-	if err := s.store.AddProject(r.Context(), repository, tokenName); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if app != nil {
-		s.githubCache.invalidateAccess(repository)
-	} else {
-		s.githubCache.invalidateRepo(repository)
-	}
-	s.getSetup(w, r, tokenName)
-}
-
-var errConfigProject = errors.New("this repository is listed in config.yaml; remove it there")
-
-func (s *Server) removeProject(w http.ResponseWriter, r *http.Request, tokenName string) {
-	repository := r.PathValue("owner") + "/" + r.PathValue("name")
-	if host := r.PathValue("host"); host != "" {
-		repository = host + "/" + repository
-	}
-	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
-		writeError(w, http.StatusConflict, errConfigProject)
-		return
-	}
-	removed, err := s.store.RemoveProject(r.Context(), repository)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if !removed {
-		writeError(w, http.StatusNotFound, fmt.Errorf("%s is not a project", repository))
-		return
-	}
-	s.githubCache.invalidateRepo(repository)
-	s.getSetup(w, r, tokenName)
-}
-
 // harnessCheck says whether an online runner has the harnesses each preset's
 // agents need. A runner that did not report harnesses, such as a Kubernetes
 // runner, may have any of them. There is no check while no runner is online.
-func (s *Server) harnessCheck(loaded *factory.Factory, runners []tickets.Runner) (SetupCheck, bool) {
+func (s *Server) harnessCheck(loaded *factory.Factory, runners []tickets.Runner) (*jidokav1.SetupCheck, bool) {
 	online := s.onlineRunners(runners)
 	if len(online) == 0 || loaded == nil {
-		return SetupCheck{}, false
+		return nil, false
 	}
-	check := SetupCheck{Name: "Agents", OK: true, Detail: "Every pipeline can run on an online runner."}
+	check := &jidokav1.SetupCheck{Name: "Agents", Ok: true, Detail: "Every pipeline can run on an online runner."}
 	names := make([]string, 0, len(loaded.Presets))
 	for name := range loaded.Presets {
 		names = append(names, name)
@@ -371,7 +268,7 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []tickets.Runner)
 		}
 	}
 	if len(stuck) > 0 {
-		check.OK = false
+		check.Ok = false
 		check.Detail = "No online runner can run these pipelines, so their jobs wait: " + strings.Join(stuck, "; ") + "."
 		switch {
 		case missingHarness && missingLabel:
@@ -388,9 +285,9 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []tickets.Runner)
 
 // factoryCheck reports shipped factory files that are out of date, edited
 // against an older shipped version, or missing.
-func factoryCheck(loaded *factory.Factory) (SetupCheck, bool) {
+func factoryCheck(loaded *factory.Factory) (*jidokav1.SetupCheck, bool) {
 	if loaded == nil || len(loaded.Updates) == 0 {
-		return SetupCheck{}, false
+		return nil, false
 	}
 	names := make([]string, len(loaded.Updates))
 	for i, update := range loaded.Updates {
@@ -407,9 +304,9 @@ func factoryCheck(loaded *factory.Factory) (SetupCheck, bool) {
 	if len(names) == 1 {
 		noun = "1 factory file is"
 	}
-	return SetupCheck{
+	return &jidokav1.SetupCheck{
 		Name:    "Factory",
-		OK:      false,
+		Ok:      false,
 		Warning: true,
 		Detail:  fmt.Sprintf("%s out of date: %s.", noun, strings.Join(names, ", ")),
 		Fix:     "Run jidoka factory upgrade, then jidoka reload.",

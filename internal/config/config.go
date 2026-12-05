@@ -384,7 +384,7 @@ type AuthGitHub struct {
 
 // Auth configures human sign-in, public deployment guardrails, and initial admin bootstrap.
 type Auth struct {
-	// DisableTokenSignin disables quickstart token sign-in (POST /api/v1/session).
+	// DisableTokenSignin disables quickstart token sign-in (IdentityService.SignIn).
 	// Defaults to true when auth.github.enabled is true, and false otherwise.
 	DisableTokenSignin *bool `yaml:"disable_token_signin"`
 	// AllowTokenOnlyPublic explicitly permits token-only auth on a non-loopback public_url.
@@ -395,7 +395,7 @@ type Auth struct {
 	GitHub         AuthGitHub `yaml:"github"`
 }
 
-// TokenSigninEnabled reports whether POST /api/v1/session accepts operator tokens.
+// TokenSigninEnabled reports whether IdentityService.SignIn accepts operator tokens.
 func (a Auth) TokenSigninEnabled() bool {
 	if a.DisableTokenSignin != nil {
 		return !*a.DisableTokenSignin

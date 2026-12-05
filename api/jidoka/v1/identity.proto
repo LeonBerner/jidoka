@@ -1,0 +1,217 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// IdentityService is who is calling: how a person or a token signs in to the web
+// app, who the control plane takes the caller for, and the browser sessions the
+// caller has open. A runner or a script sends its token with each call instead
+// and never signs in.
+service IdentityService {
+  // GetAuthStatus says whether the caller is signed in and how a person can sign
+  // in on this instance. It needs no credentials, so the sign-in screen can ask.
+  // The answer is never cached.
+  rpc GetAuthStatus(GetAuthStatusRequest) returns (GetAuthStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // SignIn trades a token for a browser session. The control plane answers with
+  // a session cookie, so later calls from the browser need no token. It fails
+  // with PERMISSION_DENIED when token sign-in is off on this instance, when the
+  // token is a runner's, and when its scope is below full; with UNAUTHENTICATED
+  // for a token it does not know; and with RESOURCE_EXHAUSTED, and a Retry-After
+  // header, after too many attempts from one address.
+  rpc SignIn(SignInRequest) returns (SignInResponse) {
+    option (jidoka.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // SignOut ends the caller's browser session and clears its cookie. A call that
+  // sends a token in the Authorization header has no session, so only the cookie
+  // clears.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse) {
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetMe says who the control plane takes the caller for. The answer is never
+  // cached.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // ListMySessions returns the browser sessions open for the person or token the
+  // caller signed in as. It fails with PERMISSION_DENIED for a call that sends a
+  // token in the Authorization header, which has no session. The answer is never
+  // cached.
+  rpc ListMySessions(ListMySessionsRequest) returns (ListMySessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // RevokeMySession ends one of the caller's own browser sessions, which signs
+  // that browser out. Ending the caller's current session also clears its
+  // cookie. It fails with NOT_FOUND for a session that is not the caller's.
+  rpc RevokeMySession(RevokeMySessionRequest) returns (RevokeMySessionResponse) {
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // PrepareInvite checks an invite link's secret and, when it is good, stages
+  // the invite for the GitHub sign-in that follows, in a cookie, so the secret
+  // never goes in a URL. The caller then sends the browser to start_url. It fails
+  // with NOT_FOUND when the invite is invalid or expired, and when GitHub sign-in
+  // is off on this instance, and with RESOURCE_EXHAUSTED after too many attempts
+  // from one address.
+  rpc PrepareInvite(PrepareInviteRequest) returns (PrepareInviteResponse) {
+    option (jidoka.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// AuthMethod is a way to sign in to the web app.
+enum AuthMethod {
+  // AUTH_METHOD_UNSPECIFIED is a method this version does not know.
+  AUTH_METHOD_UNSPECIFIED = 0;
+  // AUTH_METHOD_TOKEN is an API token a person pastes into the sign-in screen.
+  AUTH_METHOD_TOKEN = 1;
+  // AUTH_METHOD_GITHUB is a GitHub account the person signs in with.
+  AUTH_METHOD_GITHUB = 2;
+}
+
+// UserRole is what a signed-in person may do. A token signs in as the role its
+// scope gives.
+enum UserRole {
+  // USER_ROLE_UNSPECIFIED is a role this version does not know. A request that
+  // names it is invalid.
+  USER_ROLE_UNSPECIFIED = 0;
+  // USER_ROLE_ADMIN may do everything, including managing the team and tokens.
+  USER_ROLE_ADMIN = 1;
+  // USER_ROLE_MEMBER may read, and start, stop and decide on jobs.
+  USER_ROLE_MEMBER = 2;
+  // USER_ROLE_VIEWER may only read.
+  USER_ROLE_VIEWER = 3;
+}
+
+// GetAuthStatusRequest has no fields.
+message GetAuthStatusRequest {}
+
+// GetAuthStatusResponse is how the caller stands with the control plane.
+message GetAuthStatusResponse {
+  // authenticated is true when the call carried credentials the control plane
+  // accepts.
+  bool authenticated = 1;
+  // methods are the ways a person can sign in on this instance. It is empty
+  // when none is on.
+  repeated AuthMethod methods = 2;
+}
+
+// SignInRequest is the token to sign in with.
+message SignInRequest {
+  // token is the plaintext API token, as the person copied it when it was
+  // created.
+  string token = 1;
+}
+
+// SignInResponse is who signed in. The session itself is in the Set-Cookie
+// header, which a script cannot read.
+message SignInResponse {
+  // token_name is the name of the token the session belongs to.
+  string token_name = 1;
+}
+
+// SignOutRequest has no fields.
+message SignOutRequest {}
+
+// SignOutResponse has no fields.
+message SignOutResponse {}
+
+// GetMeRequest has no fields.
+message GetMeRequest {}
+
+// GetMeResponse is the caller.
+message GetMeResponse {
+  // auth_method is how the caller signed in.
+  AuthMethod auth_method = 1;
+  // role is what the caller may do.
+  UserRole role = 2;
+  // version is the control plane's version.
+  string version = 3;
+  // identity is the person, or the token, that the caller is.
+  oneof identity {
+    // user is the person who signed in with GitHub.
+    Profile user = 4;
+    // token_name is the name of the token that signed in or made the call.
+    string token_name = 5;
+  }
+}
+
+// Profile is a person, as GitHub says they are.
+message Profile {
+  // id identifies the person in Jidoka.
+  string id = 1;
+  // github_login is the GitHub account the person signed in with.
+  string github_login = 2;
+  // name is the person's display name.
+  string name = 3;
+  // email is the person's primary email.
+  string email = 4;
+  // avatar_url is the URL of the person's GitHub avatar.
+  string avatar_url = 5;
+}
+
+// ListMySessionsRequest has no fields.
+message ListMySessionsRequest {}
+
+// ListMySessionsResponse is the caller's open sessions.
+message ListMySessionsResponse {
+  // sessions lists the open sessions.
+  repeated BrowserSession sessions = 1;
+}
+
+// BrowserSession is one browser a person or a token is signed in on.
+message BrowserSession {
+  // id identifies the session. It is not the cookie's value.
+  string id = 1;
+  // auth_method is how the session signed in.
+  AuthMethod auth_method = 2;
+  // user_agent is the browser's own description of itself.
+  string user_agent = 3;
+  // ip_address is the address the session signed in from.
+  string ip_address = 4;
+  // created_at is when the session signed in.
+  google.protobuf.Timestamp created_at = 5;
+  // last_seen_at is when the session last made a call.
+  google.protobuf.Timestamp last_seen_at = 6;
+  // current is true for the session that made this call.
+  bool current = 7;
+}
+
+// RevokeMySessionRequest names the session to end.
+message RevokeMySessionRequest {
+  // id is the session's id, as ListMySessions reports it.
+  string id = 1;
+}
+
+// RevokeMySessionResponse has no fields. Call ListMySessions for the sessions
+// that are left.
+message RevokeMySessionResponse {}
+
+// PrepareInviteRequest is the secret of an invite link.
+message PrepareInviteRequest {
+  // token is the secret after the "#" of the invite link.
+  string token = 1;
+}
+
+// PrepareInviteResponse says what the invite is for and where to go next.
+message PrepareInviteResponse {
+  // role is the role the person gets by accepting the invite.
+  UserRole role = 1;
+  // target_hint says who the invite is for: "github:<login>" or an email.
+  string target_hint = 2;
+  // start_url is the path that starts the GitHub sign-in. The browser goes there
+  // with a full page load, not a call.
+  string start_url = 3;
+}

@@ -22,14 +22,21 @@ func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[jidokav1.Li
 	response := &jidokav1.ListPipelinesResponse{DefaultPipeline: st.config.Server.EffectiveDefaultPipeline()}
 	if st.factory != nil {
 		response.Pipelines = pipelineMessages(st.factory)
-		for _, update := range st.factory.Updates {
-			response.FactoryUpdates = append(response.FactoryUpdates, &jidokav1.FactoryUpdate{
-				Path:   update.Path,
-				Status: factoryFileStatuses.value(string(update.Status), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED),
-			})
-		}
+		response.FactoryUpdates = factoryUpdateMessages(st.factory.Updates)
 	}
 	return connect.NewResponse(response), nil
+}
+
+// factoryUpdateMessages are the shipped factory files that need attention.
+func factoryUpdateMessages(updates []factory.FileUpdate) []*jidokav1.FactoryUpdate {
+	var messages []*jidokav1.FactoryUpdate
+	for _, update := range updates {
+		messages = append(messages, &jidokav1.FactoryUpdate{
+			Path:   update.Path,
+			Status: factoryFileStatuses.value(string(update.Status), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED),
+		})
+	}
+	return messages
 }
 
 func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.ReloadRequest]) (*connect.Response[jidokav1.ReloadResponse], error) {

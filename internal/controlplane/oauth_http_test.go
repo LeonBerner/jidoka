@@ -7,10 +7,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -200,13 +204,12 @@ func TestFailClosedPublicStartupValidation(t *testing.T) {
 func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	of := newOAuthFixture(t, "github:octocat")
 
-	// Unauthenticated /api/v1/auth/status leaks nothing and shows GitHub only.
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
-	req.Host = "jidoka.example.com"
-	rec := httptest.NewRecorder()
-	of.h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"authenticated":false`) || !strings.Contains(rec.Body.String(), `"methods":["github"]`) || !strings.Contains(rec.Body.String(), `"token_signin_enabled":false`) {
-		t.Fatalf("auth/status = %d: %s", rec.Code, rec.Body.String())
+	// Unauthenticated GetAuthStatus leaks nothing and shows GitHub only.
+	var status jidokav1.GetAuthStatusResponse
+	statusRec := of.doReq(http.MethodPost, identityProcedure("GetAuthStatus"), nil, "", map[string]any{})
+	decodeCall(t, statusRec, &status)
+	if status.Authenticated || !slices.Equal(status.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_GITHUB}) || statusRec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("GetAuthStatus = %v, Cache-Control = %q", &status, statusRec.Header().Get("Cache-Control"))
 	}
 
 	// 1. Bootstrap admin signs in once, gets admin role + session cookie + audit JSON.
@@ -225,14 +228,12 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("missing bootstrap audit logs: %s", of.logs.String())
 	}
 
-	// GET /api/v1/me returns user profile and role.
-	meReq := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
-	meReq.Host = "jidoka.example.com"
-	meReq.AddCookie(adminCookie)
-	meRec := httptest.NewRecorder()
-	of.h.ServeHTTP(meRec, meReq)
-	if meRec.Code != http.StatusOK || !strings.Contains(meRec.Body.String(), `"github_login":"OctoCat"`) || !strings.Contains(meRec.Body.String(), `"role":"admin"`) {
-		t.Fatalf("GET /api/v1/me = %d: %s", meRec.Code, meRec.Body.String())
+	// GetMe returns the user's profile and role.
+	var me jidokav1.GetMeResponse
+	decodeCall(t, of.doReq(http.MethodPost, identityProcedure("GetMe"), adminCookie, "", map[string]any{}), &me)
+	if me.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || me.Role != jidokav1.UserRole_USER_ROLE_ADMIN || me.Version != "v1.2.3" ||
+		me.GetUser().GetGithubLogin() != "OctoCat" || me.GetUser().GetEmail() != "octo@example.com" || me.GetTokenName() != "" {
+		t.Fatalf("GetMe = %v", &me)
 	}
 
 	// 2. Regenerating/revoking a workspace token with the SAME name as the OAuth admin
@@ -240,21 +241,13 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	if _, err := of.store.CreateToken(t.Context(), "OctoCat", tickets.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
-	regenReq := httptest.NewRequest(http.MethodPost, "/api/v1/tokens/OctoCat/regenerate", nil)
-	regenReq.Host = "jidoka.example.com"
-	regenReq.AddCookie(adminCookie)
-	regenRec := httptest.NewRecorder()
-	of.h.ServeHTTP(regenRec, regenReq)
+	regenRec := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/RegenerateToken", adminCookie, "", map[string]string{"name": "OctoCat"})
 	if regenRec.Code != http.StatusOK || findCookie(regenRec.Result()) != nil {
-		t.Fatalf("OAuth admin regenerateToken touched cookie: status=%d cookies=%v", regenRec.Code, regenRec.Result().Cookies())
+		t.Fatalf("OAuth admin RegenerateToken touched cookie: status=%d cookies=%v", regenRec.Code, regenRec.Result().Cookies())
 	}
-	revReq := httptest.NewRequest(http.MethodDelete, "/api/v1/tokens/OctoCat", nil)
-	revReq.Host = "jidoka.example.com"
-	revReq.AddCookie(adminCookie)
-	revRec := httptest.NewRecorder()
-	of.h.ServeHTTP(revRec, revReq)
+	revRec := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/RevokeToken", adminCookie, "", map[string]string{"name": "OctoCat"})
 	if revRec.Code != http.StatusOK || findCookie(revRec.Result()) != nil {
-		t.Fatalf("OAuth admin revokeToken touched cookie: status=%d cookies=%v", revRec.Code, revRec.Result().Cookies())
+		t.Fatalf("OAuth admin RevokeToken touched cookie: status=%d cookies=%v", revRec.Code, revRec.Result().Cookies())
 	}
 
 	// 3. Handle rename safety: admin renames handle to "octo-new", and an attacker
@@ -285,13 +278,11 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepReq := httptest.NewRequest(http.MethodPost, "/api/v1/invites/prepare", bytes.NewBufferString(`{"token":"`+secret+`"}`))
-	prepReq.Host = "jidoka.example.com"
-	prepReq.Header.Set("Content-Type", "application/json")
-	prepRec := httptest.NewRecorder()
-	of.h.ServeHTTP(prepRec, prepReq)
-	if prepRec.Code != http.StatusOK || !strings.Contains(prepRec.Body.String(), `"role":"member"`) {
-		t.Fatalf("prepare invite = %d: %s", prepRec.Code, prepRec.Body.String())
+	prepRec := of.doReq(http.MethodPost, identityProcedure("PrepareInvite"), nil, "", map[string]string{"token": secret})
+	var prepared jidokav1.PrepareInviteResponse
+	decodeCall(t, prepRec, &prepared)
+	if prepared.Role != jidokav1.UserRole_USER_ROLE_MEMBER || prepared.TargetHint != "alice@team.example" || prepared.StartUrl != "/auth/github/start" {
+		t.Fatalf("prepare invite = %v", &prepared)
 	}
 	var prepCookie *http.Cookie
 	for _, c := range prepRec.Result().Cookies() {
@@ -299,8 +290,8 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 			prepCookie = c
 		}
 	}
-	if prepCookie == nil {
-		t.Fatal("prepare invite did not set oauth cookie")
+	if prepCookie == nil || !prepCookie.HttpOnly || !prepCookie.Secure {
+		t.Fatalf("prepare invite did not set the oauth cookie: %+v", prepCookie)
 	}
 
 	// Wrong user (unverified email only) trying to redeem alice's invite is rejected!
@@ -321,52 +312,84 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("alice invite login = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), aliceCookie)
 	}
 
-	// 5. /api/v1/me/sessions: admin lists 2 active sessions, revokes 1, cannot revoke alice's session.
-	sessReq := httptest.NewRequest(http.MethodGet, "/api/v1/me/sessions", nil)
-	sessReq.Host = "jidoka.example.com"
-	sessReq.AddCookie(adminCookie2)
-	sessRec := httptest.NewRecorder()
-	of.h.ServeHTTP(sessRec, sessReq)
-	var sessList struct {
-		Sessions []sessionView `json:"sessions"`
+	// 5. ListMySessions: admin lists 2 active sessions, revokes 1, cannot revoke alice's session.
+	var sessList jidokav1.ListMySessionsResponse
+	decodeCall(t, of.doReq(http.MethodPost, identityProcedure("ListMySessions"), adminCookie2, "", map[string]any{}), &sessList)
+	if len(sessList.Sessions) != 2 {
+		t.Fatalf("ListMySessions = %v", &sessList)
 	}
-	if err := json.Unmarshal(sessRec.Body.Bytes(), &sessList); err != nil || sessRec.Code != http.StatusOK || len(sessList.Sessions) != 2 {
-		t.Fatalf("GET /api/v1/me/sessions = %d: %s", sessRec.Code, sessRec.Body.String())
-	}
-	// Alice cannot revoke admin's session (404).
-	delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/me/sessions/"+sessList.Sessions[0].ID, nil)
-	delReq.Host = "jidoka.example.com"
-	delReq.AddCookie(aliceCookie)
-	delRec := httptest.NewRecorder()
-	of.h.ServeHTTP(delRec, delReq)
-	if delRec.Code != http.StatusNotFound {
-		t.Fatalf("cross-user session revoke = %d, want 404", delRec.Code)
-	}
-	// Admin revokes their other session -> 204.
-	var otherID string
+	var currentID, otherID string
 	for _, s := range sessList.Sessions {
-		if !s.Current {
-			otherID = s.ID
+		if s.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || s.CreatedAt == nil {
+			t.Fatalf("session = %v", s)
+		}
+		if s.Current {
+			currentID = s.Id
+		} else {
+			otherID = s.Id
 		}
 	}
-	delReq = httptest.NewRequest(http.MethodDelete, "/api/v1/me/sessions/"+otherID, nil)
-	delReq.Host = "jidoka.example.com"
-	delReq.AddCookie(adminCookie2)
-	delRec = httptest.NewRecorder()
-	of.h.ServeHTTP(delRec, delReq)
-	if delRec.Code != http.StatusNoContent {
-		t.Fatalf("own session revoke = %d, want 204", delRec.Code)
+	if currentID == "" || otherID == "" {
+		t.Fatalf("want one current and one other session: %v", &sessList)
+	}
+	// Alice cannot revoke admin's session (not found).
+	if rec := of.doReq(http.MethodPost, identityProcedure("RevokeMySession"), aliceCookie, "", map[string]string{"id": otherID}); rec.Code != http.StatusNotFound {
+		t.Fatalf("cross-user session revoke = %d, want 404", rec.Code)
+	}
+	// Admin revokes their other session. It is not the one in use, so the cookie stays.
+	revoked := of.doReq(http.MethodPost, identityProcedure("RevokeMySession"), adminCookie2, "", map[string]string{"id": otherID})
+	if revoked.Code != http.StatusOK || findCookie(revoked.Result()) != nil {
+		t.Fatalf("own session revoke = %d, cookies = %v, want 200 and no cookie", revoked.Code, revoked.Result().Cookies())
 	}
 	// Revoked adminCookie no longer authenticates.
-	checkReq := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
-	checkReq.Host = "jidoka.example.com"
-	checkReq.AddCookie(adminCookie)
-	checkRec := httptest.NewRecorder()
-	of.h.ServeHTTP(checkRec, checkReq)
-	if checkRec.Code != http.StatusUnauthorized {
-		t.Fatalf("revoked session still worked = %d, want 401", checkRec.Code)
+	if rec := of.doReq(http.MethodPost, identityProcedure("GetMe"), adminCookie, "", map[string]any{}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked session still worked = %d, want 401", rec.Code)
+	}
+	// Revoking the session in use signs this browser out and clears its cookie.
+	revoked = of.doReq(http.MethodPost, identityProcedure("RevokeMySession"), adminCookie2, "", map[string]string{"id": currentID})
+	if cleared := findCookie(revoked.Result()); revoked.Code != http.StatusOK || cleared == nil || cleared.Name != secureSessionCookie || cleared.Value != "" || cleared.MaxAge >= 0 {
+		t.Fatalf("revoking the current session = %d, cookie = %+v, want 200 and a cleared cookie", revoked.Code, cleared)
+	}
+	if rec := of.doReq(http.MethodPost, identityProcedure("GetMe"), adminCookie2, "", map[string]any{}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("the revoked current session still worked = %d, want 401", rec.Code)
 	}
 }
+
+// Sessions are a browser's: a token in the Authorization header has none to list.
+func TestMySessionsAreOnlyForBrowserSessions(t *testing.T) {
+	f := newFixture(t)
+	_, err := f.identityClient().ListMySessions(t.Context(), withToken(connect.NewRequest(&jidokav1.ListMySessionsRequest{}), f.token))
+	if codeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("ListMySessions with a bearer token = %v", err)
+	}
+	_, err = f.identityClient().RevokeMySession(t.Context(), withToken(connect.NewRequest(&jidokav1.RevokeMySessionRequest{Id: "x"}), f.token))
+	if codeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("RevokeMySession with a bearer token = %v", err)
+	}
+
+	// A signed-in token sees its own sessions and which one is this browser's.
+	first := f.signInCookie(t, f.token)
+	f.signInCookie(t, f.token)
+	list, err := f.identityClient().ListMySessions(t.Context(), asSession(connect.NewRequest(&jidokav1.ListMySessionsRequest{}), first))
+	if err != nil || len(list.Msg.Sessions) != 2 || list.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("sessions = %v, err = %v", list, err)
+	}
+	current := 0
+	for _, session := range list.Msg.Sessions {
+		if session.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_TOKEN {
+			t.Fatalf("session = %v", session)
+		}
+		if session.Current {
+			current++
+		}
+	}
+	if current != 1 {
+		t.Fatalf("%d sessions are current, want 1", current)
+	}
+}
+
+// identityProcedure is the path of an IdentityService method, for a plain JSON call.
+func identityProcedure(method string) string { return "/api/jidoka.v1.IdentityService/" + method }
 
 func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
 	of := newOAuthFixture(t, "github:octocat")
