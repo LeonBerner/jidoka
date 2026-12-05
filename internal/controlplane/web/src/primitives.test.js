@@ -4,13 +4,12 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 const ui = new URL("./components/ui/", import.meta.url);
 
 async function load(context, file) {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   return server.ssrLoadModule(file);
 }
 
@@ -274,11 +273,10 @@ test("#/gallery shows the primitives without signing in", { timeout: 30000 }, as
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   const requests = [];
   globalThis.fetch = async url => { requests.push(url); return { ok: false, status: 401, json: async () => ({}) }; };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   let root;
   context.after(async () => {
     await act(async () => root?.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

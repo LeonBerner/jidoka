@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 function setupDOM(url = "http://localhost/#/automations") {
   const dom = new JSDOM('<div id="root"></div>', { url });
@@ -43,12 +43,11 @@ async function setControlValue(element, value) {
 test("Jobs page shows only Board and List (Automations tab is removed)", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("http://localhost/#/jobs");
   dom.window.localStorage.setItem("jidoka-jobs-view", "automations");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -69,12 +68,11 @@ test("Jobs page shows only Board and List (Automations tab is removed)", { timeo
 
 test("Automations page lists file and UI automations, creates/edits/deletes, and runs with overrides opening the job", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("http://localhost/#/automations");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -284,12 +282,11 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
 
 test("Automations empty state offers New automation and documents factory/automations/", { timeout: 30000 }, async context => {
   const { cleanup } = setupDOM("http://localhost/#/automations");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -310,12 +307,11 @@ test("Automations empty state offers New automation and documents factory/automa
 
 test("Automations dialogs edit and override pipeline vars when the selected pipeline declares inputs", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("http://localhost/#/automations");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -392,12 +388,11 @@ test("Automations dialogs edit and override pipeline vars when the selected pipe
 
 test("Editing an automation preserves saved vars when saved before pipeline metadata loads", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("http://localhost/#/automations");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 

@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 const githubLink = () => [...document.querySelectorAll("a")].find(link => link.textContent === "Continue with GitHub") || null;
 const retryButton = within => [...within.querySelectorAll("button")].find(button => button.textContent === "Retry") || null;
@@ -17,12 +17,11 @@ async function mountSignIn(context, { url, authStatus, fetchImpl, props = {} }) 
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.fetch = fetchImpl;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
+  const server = await testVite();
   let root;
   context.after(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -145,12 +144,11 @@ test("App passes boot /api/v1/auth/status fetch errors to SignIn and recovers on
     }
     throw new Error(`unexpected ${url}`);
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   let appRoot;
   context.after(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => appRoot?.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

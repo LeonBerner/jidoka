@@ -3,14 +3,13 @@ import test from "node:test";
 import React, { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 const now = new Date().toISOString();
 const ticket = { id: "t_1", title: "Fix the toasts", repo: "owner/repo", agent: "default", created_at: now, updated_at: now };
 
 test("a failed job says why at the top, and a result's links can be clicked", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = detail => renderToStaticMarkup(React.createElement(JobView, { detail }));
 
@@ -59,12 +58,11 @@ test("a run that failed before any step started says no steps ran", { timeout: 3
     return { ok: true, status: 200, json: async () => ({ events: [], cursor: 0 }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -83,8 +81,7 @@ test("a run that failed before any step started says no steps ran", { timeout: 3
 });
 
 test("pr_ready stands out as Needs you, shows Run again and Cancel, and active jobs offer Cancel only", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = (detail, role = "admin") => renderToStaticMarkup(React.createElement(JobView, { detail, role }));
 
@@ -221,12 +218,11 @@ test("Cancel job asks in place, Escape backs out, and confirming posts to cancel
     return { ok: true, status: 200, json: async () => ({ events: [], cursor: 0 }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -304,12 +300,11 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
     return { ok: true, status: 200, json: async () => ({ events: [], cursor: 0 }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -341,8 +336,7 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
 });
 
 test("pollJob stops only on terminal states with no active run and no open or shipping PR", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { pollJob } = await server.ssrLoadModule("/src/job/page.jsx");
 
   assert.equal(pollJob(null), true);
@@ -361,8 +355,7 @@ test("pollJob stops only on terminal states with no active run and no open or sh
 });
 
 test("JobView shows the Merge gate panel for low, medium, and high verdicts and omits it when absent", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = overrides => renderToStaticMarkup(React.createElement(JobView, {
     detail: {
@@ -417,8 +410,7 @@ test("JobView shows the Merge gate panel for low, medium, and high verdicts and 
 });
 
 test("failed jobs past checkout with a checkpoint show Retry from <step> alongside Run again", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView, resumableStep } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = detail => renderToStaticMarkup(React.createElement(JobView, { detail }));
   const presetSteps = [{ name: "checkout", agents: [] }, { name: "implement", agents: [] }, { name: "review", agents: [] }, { name: "publish", agents: [] }];
@@ -482,12 +474,11 @@ test("clicking Retry from <step> posts from_step to /rerun and refreshes", { tim
     return { ok: true, status: 200, json: async () => ({ events: [], cursor: 0 }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -519,8 +510,7 @@ test("clicking Retry from <step> posts from_step to /rerun and refreshes", { tim
 });
 
 test("JobView displays non-empty job inputs under job facts and omits empty ones", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = vars => renderToStaticMarkup(React.createElement(JobView, {
     detail: {
@@ -561,12 +551,11 @@ test("admin Delete job asks in place, then calls DELETE /api/v1/tickets/{id} and
     return { ok: true, status: 200, json: async () => ({ events: [], cursor: 0 }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -617,8 +606,7 @@ test("admin Delete job asks in place, then calls DELETE /api/v1/tickets/{id} and
 });
 
 test("waiting job renders Gate panel with escaped <pre> details, timing, waiting pipeline step, totals, and viewer hiding", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView, formatCountdown } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = (detail, role = "admin") => renderToStaticMarkup(React.createElement(JobView, { detail, role }));
 
@@ -730,12 +718,11 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
     return { ok: true, status: 200, json: async () => ({ events: [], cursor: 0 }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -796,8 +783,7 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
 });
 
 test("JobView renders parent job link and inline chained pipeline cards below the parent pipeline with child-aware polling", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView, pollJob } = await server.ssrLoadModule("/src/job/page.jsx");
   const stamp = new Date().toISOString();
 
@@ -955,12 +941,11 @@ test("gate-resumed runs render as one unified pipeline with pre-gate logs, resol
     return { ok: true, status: 200, json: async () => ({ events, cursor: events.length }) };
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -1061,8 +1046,7 @@ test("gate-resumed runs render as one unified pipeline with pre-gate logs, resol
 });
 
 test("failed workspace restore auto-expands, denied/timed-out gates resolve cleanly, and genuine retries stay separate", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = detail => renderToStaticMarkup(React.createElement(JobView, { detail }));
   const presetSteps = [
@@ -1200,12 +1184,11 @@ test("JobPage handles SignedOutError in useRunsEvents, RunAgain, and CancelJob a
     throw new Error(`unexpected ${url}`);
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -1278,12 +1261,11 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
     value: { writeText: async text => { copied.push(text); } },
   });
 
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -1359,8 +1341,7 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
 });
 
 test("JobView displays Base branch only when base_branch is set", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const page = detail => renderToStaticMarkup(React.createElement(JobView, { detail }));
 
@@ -1386,12 +1367,11 @@ test("a failed attempt opens its failing step on its last lines, and a 200 kB lo
   ];
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ events, cursor: events.length }) });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -1427,8 +1407,7 @@ test("a failed attempt opens its failing step on its last lines, and a 200 kB lo
 });
 
 test("every job and step state reads as its andon state, word and icon", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { jobAndon, stepAndon } = await server.ssrLoadModule("/src/job/states.js");
   const jobs = Object.fromEntries(["failed", "needs_you", "waiting", "running", "waiting_for_ci", "queued", "done", "cancelled"].map(state => [state, (({ state: andon, label }) => [andon, label])(jobAndon(state))]));
   assert.deepEqual(jobs, {
@@ -1449,8 +1428,7 @@ test("every job and step state reads as its andon state, word and icon", { timeo
 });
 
 test("a job with no attempt yet says so, and shows the pipeline it will run", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const html = renderToStaticMarkup(React.createElement(JobView, { detail: { ticket: { ...ticket, state: "working" }, runs: [], steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [] }] } }));
   assert.match(html, /data-slot="empty-state"/);

@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 async function load(context) {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
-  context.after(() => server.close());
+  const server = await testVite();
   const [fleet, page, row] = await Promise.all(["/src/runners/fleet.js", "/src/runners/runners-page.jsx", "/src/runners/runner-row.jsx"].map(file => server.ssrLoadModule(file)));
   return { ...fleet, ...page, ...row };
 }

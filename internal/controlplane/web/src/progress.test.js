@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 // The board and the job page are rendered as HTML, as the browser first gets them.
 test("a running job shows its step, how long it has run and what it is doing", { timeout: 30000 }, async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
 
@@ -26,8 +25,7 @@ test("a running job shows its step, how long it has run and what it is doing", {
 });
 
 test("a run that saved its change as a patch links to it from the job page", async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const now = new Date().toISOString();
   const ticket = { id: "t_1", title: "Use Postgres", repo: "owner/repo", agent: "default", state: "failed", created_at: now, updated_at: now };
@@ -39,8 +37,7 @@ test("a run that saved its change as a patch links to it from the job page", asy
 });
 
 test("a queued job names the harness no online runner has", async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
   const now = new Date().toISOString();
   const ticket = { id: "t_1", title: "Review it", repo: "owner/repo", agent: "review", state: "working", created_at: now, updated_at: now };

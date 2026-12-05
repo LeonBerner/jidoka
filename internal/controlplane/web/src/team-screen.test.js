@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
@@ -35,12 +35,11 @@ async function mount(context, file, name, props, routes) {
     return route ? route() : reply(404, { error: `unexpected ${method} ${url}` });
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [global, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, global, descriptor);
@@ -77,8 +76,7 @@ const teamRoutes = (overrides = {}) => ({
 });
 
 test("deviceName reads a browser's User-Agent as the browser and the system, and leaves anything else as it is", async context => {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const { deviceName, teamLine, accountLine, inviteTarget, displayRole } = await server.ssrLoadModule("/src/settings/people.js");
   const agents = {
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36": "Chrome on macOS",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 function makeTicket(index, { state = "done", source = "api", minutesAgo = index } = {}) {
   const time = new Date(Date.UTC(2026, 10, 24, 12, 0, 0) - minutesAgo * 60_000).toISOString();
@@ -48,12 +48,11 @@ async function eventually(check, attempts = 60) {
 
 test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps to paginated List past 200 jobs", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("board");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -192,12 +191,11 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
 
 test("Board cards and List rows show Low, Medium, and High merge-gate risk badges and omit them when absent", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("board");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -290,12 +288,11 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
 
 test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI status, not Review", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("board");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -338,12 +335,11 @@ test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI
 
 test("Board places waiting gate jobs in Review with a Needs approval badge and includes them in Needs a person", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("board");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -395,12 +391,11 @@ test("Board places waiting gate jobs in Review with a Needs approval badge and i
 
 test("Board cards show preset badges and Trigger source icon so parent and child jobs are distinct", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("board");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
@@ -440,12 +435,11 @@ test("Board cards show preset badges and Trigger source icon so parent and child
 
 test("Jobs empty state renders structured panel with role-aware New job CTA, Automations link, and API pointer", { timeout: 30000 }, async context => {
   const { cleanup } = setupDOM("board");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
 
