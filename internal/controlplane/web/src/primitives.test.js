@@ -167,6 +167,35 @@ test("a notice says what is so in a state's colours and icon, politely", async c
   assert.equal(render({ state: "exploded" }).querySelector("[data-slot=notice]").dataset.andon, "queued");
 });
 
+test("a problem says what is wrong in a state's colours and icon, then links its fix", async context => {
+  const { Problem } = await load(context, "/src/components/ui/problem.jsx");
+  const render = (props, text = "main has no branch protection.") => new JSDOM(renderToStaticMarkup(React.createElement(Problem, props, text))).window.document.querySelector("[data-slot=problem]");
+  const warning = render({ href: "https://example.com/protect", fix: "Protect the branch" });
+  assert.equal(warning.dataset.andon, "attention", "a problem needs someone unless told otherwise");
+  assert.equal(warning.querySelector("svg").getAttribute("aria-hidden"), "true");
+  const link = warning.querySelector("a[data-slot=text-link]");
+  assert.equal(link.getAttribute("href"), "https://example.com/protect");
+  assert.equal(link.getAttribute("target"), "_blank", "a guide outside Jidoka opens in a new tab");
+  assert.match(warning.textContent, /^main has no branch protection\. Protect the branch \(opens in a new tab\)$/);
+  assert.equal(render({ state: "stopped", href: "#/settings/projects" }).querySelector("a").getAttribute("target"), null, "a page inside Jidoka opens in place");
+  assert.equal(render({ state: "stopped" }).dataset.andon, "stopped");
+  assert.equal(render({ state: "exploded" }).dataset.andon, "attention");
+  assert.equal(render({}).querySelector("a"), null, "with no fix to link, it only says what is wrong");
+});
+
+test("a rows description list rules each fact off from the next, a term beside its value", async context => {
+  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.jsx");
+  const html = renderToStaticMarkup(React.createElement(DescriptionList, { label: "GitHub settings", layout: "rows" },
+    React.createElement(Description, { term: "Handle", hint: "The login" }, "acme-jidoka"),
+    React.createElement(Description, { term: "Auto-merge" }, "On")));
+  const list = new JSDOM(html).window.document.querySelector("[data-slot=description-list]");
+  assert.equal(list.dataset.layout, "rows");
+  assert.equal(list.getAttribute("aria-label"), "GitHub settings");
+  assert.deepEqual([...list.querySelectorAll("dt")].map(term => term.textContent), ["Handle", "Auto-merge"]);
+  for (const item of list.children) assert.match(item.className, /border-t/, "each fact carries its rule; the first drops it");
+  assert.match(list.querySelector("dd").textContent, /acme-jidokaThe login/);
+});
+
 test("confirm in place offers a way back and the action, and holds both while busy", async context => {
   const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.jsx");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(ConfirmInline, { label: "Revoke ci-bot?", message: "Its runner stops.", confirmLabel: "Revoke", busyLabel: "Revoking", ...props }))).window.document;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, githubLine, githubWarnings, groupAgents, pollLabel, resolveSettingsPage, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pollLabel, resolveSettingsPage, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
 
 test("the side nav lists one page per topic, overview first", () => {
   assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
@@ -51,16 +51,6 @@ test("roles, scopes and token counts read as words", () => {
   assert.deepEqual(validateTokenName("a/b"), { name: "a/b", error: "Token names cannot contain /." });
   assert.equal(dayLabel("2026-11-20T12:00:00Z"), "Nov 20, 2026");
   assert.equal(dayLabel("nope"), "");
-});
-
-test("a repository with a warning or a problem counts once", () => {
-  assert.equal(githubWarnings({ repositories: [{ warnings: [] }, { warnings: ["a", "b"] }, { warnings: [], problem: "x" }] }), 2);
-  assert.equal(githubWarnings(null), 0);
-});
-
-test("the GitHub page says how runs reach GitHub", () => {
-  assert.equal(githubLine({ repositories: [] }), "Runs use each runner's own GH_TOKEN.");
-  assert.equal(githubLine({ app: { id: 1 }, repositories: [{ warnings: ["x"] }] }), "Runs use short-lived tokens from the GitHub App. 1 repository needs a look.");
 });
 
 test("factory updates read as a sentence", () => {
@@ -169,7 +159,9 @@ test("a Settings address resolves to a page the role may see, and which pages ar
   assert.equal(settingsPageOnTokens("projects", "viewer"), true, "a viewer lands on My Account, which is on the tokens");
   assert.equal(settingsPageOnTokens("team"), true);
   assert.equal(settingsPageOnTokens("team", "member"), true, "a member lands on My Account");
-  assert.equal(settingsPageOnTokens("github"), false);
+  assert.equal(settingsPageOnTokens("github"), true);
+  assert.equal(settingsPageOnTokens("linear"), true);
+  assert.equal(settingsPageOnTokens("tokens"), false);
   assert.equal(settingsPageOnTokens(undefined, "admin"), true, "the default admin page is the overview");
 });
 

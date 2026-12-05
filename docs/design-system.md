@@ -250,7 +250,7 @@ it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
 The shared components live in `internal/controlplane/web/src/components/ui/`, each built from these tokens and
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
 Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton,
-EmptyState, Figure, ErrorBanner, Notice, Banner, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton,
+EmptyState, Figure, ErrorBanner, Notice, Banner, Problem, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton,
 TextLink, Progress, StatusIcon and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
 to do: the line has stopped and a person must act, as when runs are queued and no runner is online. ConfirmInline takes
 the focus to its way back when it opens, and Escape cancels it. TextLink is a link inside text: ink and underlined,
@@ -261,7 +261,7 @@ Notice is news that does not stop the page (“No runners are online”, a job n
 the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
 that opens: with a `title` it is a section of the page, such as the Dashboard's detailed metrics; without one its
 summary is the whole line, such as a job's prompt. DescriptionList's `inline` layout sets each term over its value in a
-wrapping row: the facts under a job's title. CopyButton says "Copied" in a polite live region as well as its label.
+wrapping row: the facts under a job's title. Its `rows` layout rules each fact off from the next, a term beside its value (over it on a phone): a Settings page of facts, each with its hint. Problem is one thing set up wrong, said where it shows: what is wrong in the text colour and icon of its state (`attention` for a branch no check guards, `stopped` for a repository Jidoka cannot read), then a TextLink to the guide that fixes it. CopyButton says "Copied" in a polite live region as well as its label.
 Avatar is a person's picture beside their name, square on `--radius-element` like every panel, or their initials on the
 neutral ground when they have none; it is hidden from a screen reader, since the name beside it says who.
 Field adds its hint or error to the control’s own `aria-describedby`, so a select can also point at what it chooses.

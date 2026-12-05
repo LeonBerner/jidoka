@@ -1,5 +1,5 @@
 import React, { Fragment, useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, CircleAlert, CirclePause, Copy, FileCode2, GitFork, LoaderCircle, Plus, RefreshCw, ShieldCheck, ShieldOff, Terminal, Trash2, X, Zap } from "lucide-react";
+import { Check, ChevronRight, CirclePause, Copy, FileCode2, GitFork, LoaderCircle, Plus, RefreshCw, Terminal, Trash2, X, Zap } from "lucide-react";
 import { Button } from "@/components/legacy/button";
 import { ErrorBanner } from "@/components/legacy/error-banner";
 import { Select } from "@/components/legacy/select";
@@ -11,57 +11,9 @@ import { agentSummary, harnessLabel } from "./agents.js";
 import { relativeTime } from "./display.jsx";
 import { HarnessMark } from "./harness-mark.jsx";
 import { pipelineInputs } from "./new-job.js";
-import { agentFrontMatter, agentOverridden, dayLabel, durationShort, factoryUpdateLine, githubLine, groupAgents, pollLabel, roleLabel, scopeLabel, sentence, sortedEntries, stepKind, stepKindLabel, stepNodePreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
-import { DocsLink, Fact, Facts, OnOff, LegacySettingsHead as SettingsHead } from "./settings/legacy.jsx";
+import { agentFrontMatter, agentOverridden, dayLabel, durationShort, factoryUpdateLine, groupAgents, roleLabel, scopeLabel, sentence, sortedEntries, stepKind, stepKindLabel, stepNodePreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { LegacySettingsHead as SettingsHead } from "./settings/legacy.jsx";
 import { useResource } from "./settings/use-resource.js";
-
-function FactsSkeleton({ rows }) {
-  return <dl className="list settings-facts" aria-hidden="true">
-    {rows.map(([labelWidth, valueWidth, hintWidth], index) => <div key={index} className="settings-fact">
-      <dt><span className="skeleton skeleton-label" style={{ width: labelWidth }} /></dt>
-      <dd className="skeleton-stack">
-        <span className="skeleton skeleton-title" style={{ width: valueWidth }} />
-        {hintWidth && <span className="skeleton skeleton-text" style={{ width: hintWidth }} />}
-      </dd>
-    </div>)}
-  </dl>;
-}
-
-function GitHubSkeleton() {
-  return <div className="settings-skeleton" role="status" aria-busy="true">
-    <span className="sr-only">Asking GitHub</span>
-    <FactsSkeleton rows={[
-      ["64px", "124px", "72%"],
-      ["88px", "184px", "60%"],
-      ["82px", "54px", "68%"],
-    ]} />
-    <section className="settings-section" aria-hidden="true">
-      <span className="skeleton skeleton-heading" />
-      <span className="skeleton skeleton-text" style={{ width: "68%" }} />
-      <ul className="list">
-        {[["152px", "48px"], ["132px", "56px"]].map(([repoWidth, branchWidth], index) => <li key={index} className="settings-row">
-          <div className="settings-row-main">
-            <span className="skeleton skeleton-title" style={{ width: repoWidth }} />
-            <span className="skeleton skeleton-label" style={{ width: branchWidth }} />
-          </div>
-          <span className="skeleton skeleton-pill" />
-        </li>)}
-      </ul>
-    </section>
-  </div>;
-}
-
-function LinearSkeleton() {
-  return <div className="settings-skeleton" role="status" aria-busy="true">
-    <span className="sr-only">Loading Linear</span>
-    <FactsSkeleton rows={[
-      ["76px", "136px", "64%"],
-      ["96px", "172px", "54%"],
-      ["64px", "96px", ""],
-      ["88px", "112px", ""],
-    ]} />
-  </div>;
-}
 
 function TokensSkeleton() {
   return <div className="settings-skeleton" role="status" aria-busy="true">
@@ -126,147 +78,6 @@ function PipelinesSkeleton() {
       </ul>
     </section>
   </div>;
-}
-
-const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/";
-
-export function GitHubPage({ onSignedOut }) {
-  const { data, error, refreshing, retrying, retry } = useResource(["/api/v1/settings/github"], onSignedOut);
-  const settings = data?.[0];
-  const issues = settings?.github_issues;
-  const loading = !settings && !error;
-  return <>
-    <SettingsHead title="GitHub" sub={settings && githubLine(settings)} loading={loading} refreshing={Boolean(settings && refreshing)} />
-    {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
-    {loading && <GitHubSkeleton />}
-    {settings && <>
-      <Facts label="GitHub settings">
-        <Fact name="Handle" hint="github.handle: the login that owns the token. Jobs commit and comment under it."><code>{settings.handle}</code></Fact>
-        {settings.app
-          ? <Fact name="GitHub App" hint={settings.app.error ? "" : `github.app.id ${settings.app.id}. The private key stays in its file.`}>
-            {settings.app.error
-              ? <span className="form-error">{sentence(`Jidoka cannot reach the GitHub App: ${settings.app.error}`)}</span>
-              : <span className="settings-inline">{settings.app.name}{settings.app.install_url && <DocsLink href={settings.app.install_url}>Install on more repositories</DocsLink>}</span>}
-          </Fact>
-          : <Fact name="GitHub App" hint="Set github.app in config.yaml so each run gets a token for its repository alone, and commits as the app.">
-            <span className="settings-inline"><OnOff on={false} labels={["Set", "Not set"]} /><DocsLink href={`${docs}github-app.md`}>Read how</DocsLink></span>
-          </Fact>}
-        <Fact name="Auto-merge" hint={settings.auto_merge ? "github.auto_merge: merges low-risk pull requests once checks, review, and the merge gate pass." : "github.auto_merge is false (observe mode): the merge gate still evaluates and comments on every pull request, and nothing merges automatically."}>
-          <OnOff on={settings.auto_merge} labels={["On", "Observe mode"]} />
-        </Fact>
-      </Facts>
-      <section className="settings-section" aria-labelledby="github-issues-title">
-        <div className="section-head">
-          <h2 id="github-issues-title" className="chart-title">GitHub Issues</h2>
-          <OnOff on={Boolean(issues?.enabled)} />
-        </div>
-        {issues?.enabled
-          ? <>
-            <p className="page-note">Open GitHub issues with the trigger label start jobs when labeled by an allowed user.</p>
-            <Facts label="GitHub Issues settings">
-              <Fact name="Trigger label" hint="github_issues.label: applying this label to an open issue queues a job."><code>{issues.label}</code></Fact>
-              {issues.in_progress_label && <Fact name="In-progress label" hint="github_issues.in_progress_label: applied while a job is running."><code>{issues.in_progress_label}</code></Fact>}
-              <Fact name="Watched repositories" hint="Open issues in these repositories are polled.">
-                <ul className="settings-values">{(issues.repositories || []).map(repo => <li key={repo}><code>{repo}</code></li>)}</ul>
-              </Fact>
-              <Fact name="Allowed users" hint="Only their label applications and follow-up comments start jobs.">
-                <ul className="settings-values">{(issues.allowed_users || []).map(user => <li key={user}><code>{user}</code></li>)}</ul>
-              </Fact>
-              {(issues.pipeline || issues.preset) && <Fact name="Pipeline"><code>{issues.pipeline || issues.preset}</code></Fact>}
-              {issues.poll_seconds > 0 && <Fact name="Poll interval">{pollLabel(issues.poll_seconds)}</Fact>}
-              {issues.max_jobs_per_hour > 0 && <Fact name="Limit">{issues.max_jobs_per_hour} jobs an hour</Fact>}
-            </Facts>
-          </>
-          : <p className="page-note">
-            Off. Add a <code>github_issues</code> section to config.yaml with <code>allowed_users</code> and run <code>jidoka reload</code> to start jobs from labeled GitHub issues.{" "}
-            <DocsLink href={issues?.docs || `${docs}github-issues.md#set-it-up`}>Read the setup guide</DocsLink>
-          </p>}
-      </section>
-      <section className="settings-section" aria-labelledby="branches-title">
-        <h2 id="branches-title" className="chart-title">Default branches</h2>
-        <p className="page-note">Branch protection is what stops a pull request merging before its checks pass. Jidoka does not change it.</p>
-        {settings.repositories.length
-          ? <ul className="list">{settings.repositories.map(repo => <BranchRow key={repo.repo} repo={repo} />)}</ul>
-          : <p className="empty">No projects yet. Add one on the <a href="#/settings/projects">Projects</a> page.</p>}
-      </section>
-    </>}
-  </>;
-}
-
-function BranchRow({ repo }) {
-  const Icon = repo.protected ? ShieldCheck : ShieldOff;
-  return <li className="settings-row">
-    <div className="settings-row-main">
-      <strong>{repo.repo}</strong>
-      {repo.default_branch && <span className="ticket-meta"><code>{repo.default_branch}</code></span>}
-    </div>
-    {!repo.problem && <span className={`pill ${repo.protected ? "pill-success" : "pill-warning"}`}><Icon className="size-3.5" aria-hidden="true" />{repo.protected ? "Protected" : "Not protected"}</span>}
-    {(repo.problem || repo.warnings.length > 0) && <ul className="settings-warnings">
-      {repo.problem && <li className="form-error">{sentence(repo.problem)}</li>}
-      {repo.warnings.map(warning => <li key={warning}><CircleAlert className="size-3.5" aria-hidden="true" />{warning}</li>)}
-    </ul>}
-  </li>;
-}
-
-export function LinearPage({ onSignedOut }) {
-  const { data, error, refreshing, retrying, retry } = useResource(["/api/v1/settings/linear"], onSignedOut);
-  const linear = data?.[0];
-  const loading = !linear && !error;
-  const projects = linear?.projects || [];
-  const teams = linear?.teams || [];
-  return <>
-    <SettingsHead
-      title="Linear"
-      sub={linear && (linear.enabled ? "Issues assigned to the Jidoka app start jobs." : "Off. Jobs start from the web app, the API and schedules.")}
-      loading={loading}
-      refreshing={Boolean(linear && refreshing)}
-      actionPlaceholder={<span className="skeleton skeleton-pill" aria-hidden="true" />}
-    >
-      {linear && <OnOff on={linear.enabled} />}
-    </SettingsHead>
-    {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
-    {loading && <LinearSkeleton />}
-    {linear && !linear.enabled && <section className="panel settings-howto" aria-labelledby="linear-howto">
-      <h2 id="linear-howto" className="chart-title">Turn on Linear</h2>
-      <ol>
-        <li>Make a Linear app for Jidoka with client credentials on, and note its user ID.</li>
-        <li>Set <EnvNames names={linear.credential_env} /> where the control plane runs. Jidoka gets and renews its own access token. They never go in config.yaml.</li>
-        <li>In config.yaml, add a <code>linear</code> section with <code>app_user_id</code>, <code>allowed_users</code> and <code>projects</code> or <code>teams</code>, which maps each project or team key to a repository.</li>
-        <li>Restart the control plane if you changed environment variables, or run <code>jidoka reload</code>, and assign a test issue to the app.</li>
-      </ol>
-      <DocsLink href={linear.docs}>Read the setup guide</DocsLink>
-    </section>}
-    {linear?.enabled && <>
-      <Facts label="Linear settings">
-        <Fact name="App user" hint="Assigning an issue to this Linear user starts a job."><code>{linear.app_user_id}</code></Fact>
-        <Fact name="Allowed users" hint="Only their assignments start jobs.">
-          <ul className="settings-values">{linear.allowed_users.map(user => <li key={user}><code>{user}</code></li>)}</ul>
-        </Fact>
-        <Fact name="Pipeline"><code>{linear.pipeline || linear.preset}</code></Fact>
-        <Fact name="Poll interval">{pollLabel(linear.poll_seconds)}</Fact>
-        <Fact name="Limit">{linear.max_jobs_per_hour} jobs an hour</Fact>
-        <Fact name="Sign-in" hint={linear.renews ? "Jidoka gets and renews its own access token. The secret is never shown." : "A fixed access token, read from the environment. It is never shown."}><EnvNames names={linear.credential_env} /></Fact>
-      </Facts>
-      {projects.length > 0 && <section className="settings-section" aria-labelledby="linear-projects-title">
-        <h2 id="linear-projects-title" className="chart-title">Projects</h2>
-        <p className="page-note">{teams.length > 0 ? "An issue works in its project's repository. Project mappings take precedence over team mappings." : "An issue works in its project's repository. Issues from other projects are ignored."}</p>
-        <ul className="list">{projects.map(project => <li key={project.project} className="settings-row settings-map"><strong>{project.project}</strong><span aria-hidden="true">→</span><span>{project.repo}</span></li>)}</ul>
-      </section>}
-      {teams.length > 0 && <section className="settings-section" aria-labelledby="teams-title">
-        <h2 id="teams-title" className="chart-title">Teams</h2>
-        <p className="page-note">{projects.length > 0 ? "An issue whose project is not mapped above works in its team's repository. Issues matching neither are ignored." : "An issue works in its team's repository. Issues from other teams are ignored."}</p>
-        <ul className="list">{teams.map(team => <li key={team.team} className="settings-row settings-map"><strong>{team.team}</strong><span aria-hidden="true">→</span><span>{team.repo}</span></li>)}</ul>
-      </section>}
-      {projects.length === 0 && teams.length === 0 && <section className="settings-section" aria-labelledby="teams-title">
-        <h2 id="teams-title" className="chart-title">Projects and teams</h2>
-        <p className="empty">No projects or teams are mapped. Add <code>projects</code> or <code>teams</code> to the <code>linear</code> section of config.yaml, mapping each project or team key to its repository.</p>
-      </section>}
-    </>}
-  </>;
-}
-
-function EnvNames({ names }) {
-  return names.map((name, index) => <Fragment key={name}>{index > 0 && " and "}<code>{name}</code></Fragment>);
 }
 
 export function TokensPage({ onSignedOut }) {

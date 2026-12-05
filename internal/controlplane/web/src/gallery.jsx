@@ -19,6 +19,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
 import { Notice } from "@/components/ui/notice";
+import { Problem } from "@/components/ui/problem";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -190,6 +191,21 @@ function Containers() {
       </PanelSection>
       <PanelSection>
         <p className="text-sm text-text-secondary">A panel inside a panel becomes a section of it, with a rule between.</p>
+      </PanelSection>
+    </Panel>
+    <Panel title="Connection">
+      <DescriptionList label="Connection" layout="rows" className="px-4">
+        <Description term="Handle" hint="The login that owns the token"><Code>acme-jidoka</Code></Description>
+        <Description term="Auto-merge"><StatusBadge state="done">On</StatusBadge></Description>
+        <Description term="GitHub App">
+          <Problem state="stopped" href="https://github.com/LeonBerner/jidoka" fix="Check the app">Jidoka cannot reach the GitHub App: the private key was rejected.</Problem>
+        </Description>
+      </DescriptionList>
+    </Panel>
+    <Panel title="Problems">
+      <PanelSection>
+        <Problem href="https://github.com/LeonBerner/jidoka" fix="Protect the branch">main has no branch protection, so nothing requires checks before a pull request merges.</Problem>
+        <Problem state="stopped" href="https://github.com/LeonBerner/jidoka" fix="Install the GitHub App on it">Jidoka could not read this repository from GitHub.</Problem>
       </PanelSection>
     </Panel>
     <Table label="Jobs">
