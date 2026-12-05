@@ -182,3 +182,13 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 		t.Errorf("a same-origin POST with the cookie = %d, want 404 (no such runner)", got)
 	}
 }
+
+// A body over the limit is refused, as the REST routes refuse one.
+func TestAPIRefusesABodyOverTheLimit(t *testing.T) {
+	f := newFixture(t)
+	body := `{"name":"` + strings.Repeat("x", maxRequestBytes) + `"}`
+	response, data := f.callRaw(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, "application/json", []byte(body))
+	if response.StatusCode != http.StatusTooManyRequests || !strings.Contains(string(data), "resource_exhausted") {
+		t.Fatalf("an oversized body = %d: %s", response.StatusCode, data)
+	}
+}

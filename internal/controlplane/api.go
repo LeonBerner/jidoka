@@ -20,12 +20,14 @@ import (
 
 // mountAPI serves the public API, defined in api/jidoka/v1, under /api/. A
 // procedure is at /api/jidoka.v1.<Service>/<Method>. Every service goes through
-// requireAccess, so a method the contract gives no access is never served.
+// requireAccess, so a method the contract gives no access is never served, and
+// every request body is capped at maxRequestBytes.
 func (s *Server) mountAPI(mux *http.ServeMux) {
 	mount := func(path string, handler http.Handler) {
 		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(handler)))
 	}
-	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}))
+	limit := connect.WithReadMaxBytes(maxRequestBytes)
+	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
 }
 
 // requireAccess authenticates a call to a Connect procedure as the method's
