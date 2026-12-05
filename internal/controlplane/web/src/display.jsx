@@ -14,7 +14,7 @@ export function useNow(active) {
 }
 
 export function relativeTime(value, now = Date.now()) {
-  const time = Date.parse(value);
+  const time = value instanceof Date ? value.getTime() : Date.parse(value);
   if (!Number.isFinite(time)) return "Never";
   const seconds = Math.max(0, Math.floor((now - time) / 1000));
   if (seconds < 10) return "just now";

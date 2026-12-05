@@ -4,12 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "test": "node --test src/*.test.js",
     "e2e": "vite build && node e2e/gate.js",
     "e2e:update": "vite build && node e2e/gate.js --update"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-web": "2.3.0",
     "@fontsource-variable/ibm-plex-sans": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@lucasmarkes/hairline": "0.5.1",
@@ -25,13 +28,18 @@
     "tailwind-merge": "3.7.1"
   },
   "devDependencies": {
+    "@bufbuild/buf": "1.76.0",
+    "@bufbuild/protoc-gen-es": "2.17.0",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "hallmark": "github:Nutlope/hallmark#04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
     "jsdom": "^31.0.1",
     "puppeteer-core": "26.0.0",
     "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
     "vite": "8.3.8"
   }
 }

@@ -1,5 +1,5 @@
 import { harnessLabel } from "./agents.js";
-import { automationHarnesses } from "./automations.js";
+import { automationHarnesses, runnerOnline } from "./automations.js";
 
 export const supportedHarnesses = automationHarnesses;
 
@@ -135,15 +135,10 @@ export function initialPipeline(pipelines, preferred) {
   return pipelines[0]?.name || "";
 }
 
-const runnerOnlineWindowMillis = 90_000;
-
 // hasOnlineRunner reports whether at least one runner has contacted the
 // control plane within the 90-second online window.
 export function hasOnlineRunner(runners = [], now = Date.now()) {
-  return (runners || []).some(runner => {
-    const seen = Date.parse(runner?.last_contact);
-    return Number.isFinite(seen) && now - seen < runnerOnlineWindowMillis;
-  });
+  return runners.some(runner => runnerOnline(runner, now));
 }
 
 // The first line of the prompt becomes the job's title, as the server does it.

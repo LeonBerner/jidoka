@@ -26,10 +26,11 @@
         "error": "Couldn’t load automations: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/runners": {
+    "GET /api/jidoka.v1.RunnerService/ListRunners": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load runners: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load runners: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
     "GET /api/v1/stats?days=7": {

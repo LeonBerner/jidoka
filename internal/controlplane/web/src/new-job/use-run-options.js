@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, SignedOutError } from "../api.js";
+import { api } from "../api.js";
+import { runners as runnersClient, SignedOutError } from "../client";
 
 // useRunOptions loads what the New job form chooses from: the pipelines, the
 // connected repositories, and the runners, which say which harnesses are
@@ -15,8 +16,8 @@ export function useRunOptions(onSignedOut) {
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
-    const loadRunners = api("/api/v1/runners")
-      .then(reply => ({ loaded: true, runners: Array.isArray(reply?.runners) ? reply.runners : [] }))
+    const loadRunners = runnersClient.listRunners({})
+      .then(reply => ({ loaded: true, runners: reply.runners }))
       .catch(failure => {
         if (failure instanceof SignedOutError) throw failure;
         return { loaded: false, runners: [] };

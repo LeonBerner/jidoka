@@ -23,6 +23,26 @@ assets allow a direct Go build:
 go build ./...
 ```
 
+## Change the API
+
+The public API is defined in `api/jidoka/v1/*.proto` ([ADR 0003](adr/0003-api-contract.md)). The Go
+messages, the Connect handler interfaces and the TypeScript client in
+`internal/controlplane/web/src/gen` are generated from it and committed. After you change a
+`.proto` file, regenerate them and commit the result:
+
+```sh
+just generate
+```
+
+This runs `npm ci` in the web package, which supplies `buf` and `protoc-gen-es`, then
+`scripts/generate.sh`, which lints the protos and runs `buf generate`. The Go plugins are `tool`
+directives in `go.mod`, so there is nothing else to install. CI runs the same script and fails when
+`api/` or `src/gen/` differ from what is committed.
+
+Every method needs an `option (jidoka.v1.access) = ...;` naming the access it requires, and a Go
+test fails without one. Renaming a field in a `.proto` file makes `npm run build` fail where the web
+app reads it, because `tsc --noEmit` runs before `vite build`.
+
 ## Run locally
 
 ```sh
@@ -45,8 +65,8 @@ Run the complete project check before opening a pull request:
 just check
 ```
 
-This installs the locked frontend dependencies, runs frontend tests, rebuilds the embedded
-assets, checks, vets and runs staticcheck on the Go code, runs Go tests with the race detector, and builds all
+This installs the locked frontend dependencies, regenerates the code from the API contract, runs
+frontend tests, type-checks and rebuilds the embedded assets, checks, vets and runs staticcheck on the Go code, runs Go tests with the race detector, and builds all
 Go packages.
 
 Focused commands are also available:
@@ -115,7 +135,9 @@ Fixtures live in `internal/controlplane/web/e2e/fixtures/`, one scenario per fil
 A scenario maps `"<METHOD> <path>[?<query>]"` to `{ "status": 200, "body": ... }`. A key with a
 query matches only requests with those parameter values, and the most specific key wins.
 `"extends": "factory"` starts from another scenario and replaces the responses you list. Write
-bodies in the shape the Go handler returns, and timestamps before `2026-06-01T12:00:00Z`: the
+bodies in the shape the Go handler returns (for an API procedure such as
+`GET /api/jidoka.v1.RunnerService/ListRunners`, its response as protobuf JSON: camelCase names and
+RFC 3339 timestamps, and `{"code": "...", "message": "..."}` for a failure), and timestamps before `2026-06-01T12:00:00Z`: the
 browser clock is held there (`now` in `e2e/fixtures.js`), so relative times never change. A
 request with no fixture gets a 404 naming the missing key.
 

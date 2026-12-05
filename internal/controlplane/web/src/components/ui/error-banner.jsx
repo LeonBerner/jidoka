@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 // ErrorBanner says what broke and what to do, in the stopped colours, with a
 // Retry button when the thing that broke was a load.
+/** @param {{ message: string, onRetry?: () => void, retrying?: boolean, className?: string, children?: import("react").ReactNode }} props */
 export function ErrorBanner({ message, onRetry, retrying = false, className, children }) {
   const body = message ?? children;
   if (!body) return null;

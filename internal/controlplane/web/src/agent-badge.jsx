@@ -18,6 +18,7 @@ export function AgentBadge({ agent, step = "", compact = false }) {
 }
 
 // AgentBadges lists the agents a step runs. A step that runs none shows nothing.
+/** @param {{ agents?: { name: string, harness: string, model?: string }[], step?: string, compact?: boolean, className?: string }} props */
 export function AgentBadges({ agents = [], step = "", compact = false, className }) {
   if (!agents?.length) return null;
   return <span className={cn("flex min-w-0 flex-wrap gap-1", className)}>{agents.map((agent, index) => <AgentBadge key={`${agent.name}-${index}`} agent={agent} step={step} compact={compact} />)}</span>;

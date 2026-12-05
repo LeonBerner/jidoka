@@ -1,32 +1,27 @@
-import React from "react";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Trash2 } from "lucide-react";
+import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { Meter } from "@/components/ui/meter";
-import { relativeTime } from "../display.jsx";
-import { HarnessBadge } from "../harness-mark.jsx";
-import { runnerHarnesses, runnerKindLabel, runnerLabels, runnerState, removable, slotLine } from "./fleet.js";
-import { columns } from "./runner-layout.js";
-import { RunnerJobs } from "./runner-jobs.jsx";
-import { RunnerStatus } from "./runner-status.jsx";
-import { useRemoval } from "./remove-runner.jsx";
+import { relativeTime } from "../display";
+import { HarnessBadge } from "../harness-mark";
+import { runnerHarnesses, runnerKindLabel, runnerLabels, runnerState, removable, slotLine } from "./fleet";
+import { columns } from "./runner-layout";
+import { RunnerJobs } from "./runner-jobs";
+import { RunnerStatus } from "./runner-status";
+import { useRemoval } from "./remove-runner";
 
 // SlotMeter is how much of a runner is in use: a short ink bar and the count
 // in words. The bar is not a state, so it is never a status hue.
-export function SlotMeter({ busy, slots }) {
+export function SlotMeter({ busy, slots }: { busy: number; slots: number }) {
   return <Meter value={slots ? busy / slots : 0} label={slotLine(busy, slots)} className="justify-start text-sm text-text-secondary" />;
-}
-
-// contactTitle is the full moment of the last contact, for its tooltip.
-function contactTitle(value) {
-  const time = Date.parse(value);
-  return Number.isFinite(time) ? new Date(time).toLocaleString() : undefined;
 }
 
 // RunnerName is who the runner is and what it can take: its name, where it
 // runs, the agent harnesses it has and the host labels it advertises.
-function RunnerName({ runner }) {
+function RunnerName({ runner }: { runner: Runner }) {
   const kind = runnerKindLabel(runner.kind);
   const harnesses = runnerHarnesses(runner);
   const labels = runnerLabels(runner);
@@ -40,21 +35,29 @@ function RunnerName({ runner }) {
   </div>;
 }
 
+type RunnerRowProps = {
+  runner: Runner;
+  canRemove: boolean;
+  now?: number;
+  onChange?: () => Promise<void> | void;
+  onSignedOut?: () => void;
+};
+
 // RunnerRow is one runner: its state, who it is, its slots, when it last made
 // contact, and Remove once it has stopped answering with nothing to hand back.
-export function RunnerRow({ runner, canRemove, now, onChange, onSignedOut }) {
+export function RunnerRow({ runner, canRemove, now, onChange, onSignedOut }: RunnerRowProps) {
   const removal = useRemoval(runner, { onRemoved: onChange, onSignedOut });
-  const jobs = runner.jobs || [];
   const slots = runner.slots || 1;
   const offerRemove = canRemove && removable(runner, now);
+  const contact = runner.lastContact ? timestampDate(runner.lastContact) : undefined;
   return <li data-runner={runner.name} className={columns.row}>
     <div className={columns.state}><RunnerStatus state={runnerState(runner, now)} /></div>
     <div className={columns.runner}><RunnerName runner={runner} /></div>
     <span aria-hidden="true" className={columns.wrap} />
-    <div className={columns.slots}><SlotMeter busy={jobs.length} slots={slots} /></div>
+    <div className={columns.slots}><SlotMeter busy={runner.jobs.length} slots={slots} /></div>
     <div className={columns.contact}>
-      <time dateTime={runner.last_contact} title={contactTitle(runner.last_contact)} className="text-sm text-text-tertiary tabular-nums">
-        <span className="sr-only">Last contact </span>{relativeTime(runner.last_contact)}
+      <time dateTime={contact?.toISOString()} title={contact?.toLocaleString()} className="text-sm text-text-tertiary tabular-nums">
+        <span className="sr-only">Last contact </span>{relativeTime(contact)}
       </time>
     </div>
     <div className={columns.actions}>
@@ -74,6 +77,6 @@ export function RunnerRow({ runner, canRemove, now, onChange, onSignedOut }) {
         onCancel={removal.keep}
       />}
     </div>}
-    {jobs.length > 0 && <div className={columns.jobs}><RunnerJobs runner={{ ...runner, jobs }} now={now} /></div>}
+    {runner.jobs.length > 0 && <div className={columns.jobs}><RunnerJobs runner={runner} now={now} /></div>}
   </li>;
 }

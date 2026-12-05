@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
 import { canStart, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "./new-job.js";
+import { connectFailure, connectReply, isListRunners, runner } from "./test-fixtures.js";
 
 test("a new job is a run API request with a key of its own", () => {
   assert.equal(newJobKey(() => "abc"), "ui-abc");
@@ -128,8 +129,8 @@ test("harness labels show online status and model placeholders match the selecte
 
   const now = Date.parse("2026-11-29T12:00:00Z");
   assert.equal(hasOnlineRunner([], now), false);
-  assert.equal(hasOnlineRunner([{ name: "stale", last_contact: "2026-11-29T11:58:00Z" }], now), false);
-  assert.equal(hasOnlineRunner([{ name: "fresh", last_contact: "2026-11-29T11:59:30Z" }], now), true);
+  assert.equal(hasOnlineRunner([runner({ name: "stale", lastContact: "2026-11-29T11:58:00Z" })], now), false);
+  assert.equal(hasOnlineRunner([runner({ name: "fresh", lastContact: "2026-11-29T11:59:30Z" })], now), true);
 });
 
 function setupDOM() {
@@ -180,9 +181,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     if (url === "/api/v1/repositories") {
       return { ok: true, status: 200, json: async () => ({ repositories: ["owner/repo"] }) };
     }
-    if (url === "/api/v1/runners") {
-      return { ok: true, status: 200, json: async () => ({ runners: [] }) };
-    }
+    if (isListRunners(url)) return connectReply({ runners: [] });
     if (url === "/jidoka/run" && options.method === "POST") {
       posted.push(JSON.parse(options.body));
       return { ok: true, status: 201, json: async () => ({ id: "t_deploy1" }) };
@@ -245,10 +244,10 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
   globalThis.fetch = async (url, options = {}) => {
     if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
-    if (url === "/api/v1/runners") return reply(200, {
+    if (isListRunners(url)) return connectReply({
       runners: [
-        { name: "r1", last_contact: new Date().toISOString(), harnesses: ["steps", "claude"] },
-        { name: "stale-codex", last_contact: "2026-01-01T00:00:00Z", harnesses: ["steps", "codex"] },
+        { name: "r1", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] },
+        { name: "stale-codex", lastContact: "2026-01-01T00:00:00Z", harnesses: ["steps", "codex"] },
       ],
       queue: { waiting: 0 },
     });
@@ -301,13 +300,13 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
   );
 });
 
-test("NewJobPage still loads when /api/v1/runners fails", { timeout: 30000 }, async context => {
+test("NewJobPage still loads when listing the runners fails", { timeout: 30000 }, async context => {
   const { cleanup } = setupDOM();
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async url => {
     if (url === "/api/v1/pipelines") return reply(200, { default: "coding", presets: [{ name: "coding", description: "Implement.", steps: [] }] });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
-    if (url === "/api/v1/runners") return reply(500, { error: "runners unavailable" });
+    if (isListRunners(url)) return connectFailure("internal", "runners unavailable");
     throw new Error(`unexpected ${url}`);
   };
   const server = await testVite();
@@ -334,7 +333,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   globalThis.fetch = async url => {
     if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
     if (url === "/api/v1/repositories") return reply(200, { repositories });
-    if (url === "/api/v1/runners") return reply(200, { runners, queue: { waiting: 0 } });
+    if (isListRunners(url)) return connectReply({ runners, queue: { waiting: 0 } });
     throw new Error(`unexpected ${url}`);
   };
   const server = await testVite();
@@ -362,7 +361,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
 
   // 3. >=1 repository + 0 online runners (offline runner only): shows non-blocking warning linking to #/runners while keeping form usable.
   repositories = ["owner/app"];
-  runners = [{ name: "stale-box", last_contact: "2026-01-01T00:00:00Z", harnesses: ["steps", "claude"] }];
+  runners = [{ name: "stale-box", lastContact: "2026-01-01T00:00:00Z", harnesses: ["steps", "claude"] }];
   await act(async () => root.render(React.createElement(NewJobPage, { key: "zero-runners", role: "member", onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector("form[data-new-job]")));
   const warning = document.querySelector('[data-slot="notice"][role="status"]');
@@ -375,7 +374,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   assert.equal(document.querySelector('form[data-new-job] button[type="submit"]').disabled, false, "0-runner warning is non-blocking");
 
   // 4. >=1 repository + online runner: hides 0-runner warning.
-  runners = [{ name: "live-box", last_contact: new Date().toISOString(), harnesses: ["steps", "claude"] }];
+  runners = [{ name: "live-box", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] }];
   await act(async () => root.render(React.createElement(NewJobPage, { key: "online-runner", role: "member", onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector("form[data-new-job]")));
   assert.equal(document.querySelector('[data-slot="notice"]'), null, "online runner hides 0-runner warning");

@@ -4,6 +4,7 @@ import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
 import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.js";
+import { connectReply, isListRunners } from "./test-fixtures.js";
 
 test("isNewJobShortcut matches bare n outside form fields, contentEditable, and dialogs", () => {
   const dom = new JSDOM(`
@@ -127,7 +128,7 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
       if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
       if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
       if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
-      if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+      if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (url === "/api/v1/tickets" || url.startsWith("/api/v1/tickets?")) return reply(200, { tickets: [], total: 0, limit: 50, offset: 0, has_more: false, done_total: 0, done_limit: 20 });
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
       if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [{ name: "checkout", agents: [] }] }] });
@@ -197,7 +198,7 @@ test("global n shortcut does nothing for viewer role", { timeout: 30000 }, async
     fetchImpl: async url => {
       if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
       if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "viewer", version: "v1.0.0", token_name: "obs" });
-      if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+      if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       return reply(404, { error: `unexpected ${url}` });
     },
   });

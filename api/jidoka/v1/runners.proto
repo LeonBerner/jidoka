@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// RunnerService is the fleet of runners: the machines and clusters that take
+// work from the control plane.
+service RunnerService {
+  // ListRunners returns every runner the control plane has heard from with the
+  // runs it holds, and the runs still waiting for a runner.
+  rpc ListRunners(ListRunnersRequest) returns (ListRunnersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // RemoveRunner forgets a runner that is offline and holds no running job, so a
+  // machine taken out of service stops counting in the fleet. A runner that
+  // asks for work again comes back. It fails with FAILED_PRECONDITION while the
+  // runner is online or holds a running job, and with NOT_FOUND when no runner
+  // has that name.
+  rpc RemoveRunner(RemoveRunnerRequest) returns (RemoveRunnerResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// ListRunnersRequest has no fields.
+message ListRunnersRequest {}
+
+// ListRunnersResponse is the fleet as of now.
+message ListRunnersResponse {
+  // runners lists every runner by name.
+  repeated Runner runners = 1;
+  // queue is the runs no runner has taken yet.
+  RunQueue queue = 2;
+}
+
+// Runner is one machine or cluster that asks for work, as it last described
+// itself, with the runs it holds now.
+message Runner {
+  // name is the name of the runner's token, which identifies it.
+  string name = 1;
+  // kind is where the runner runs steps: "local", "docker" or "kubernetes",
+  // with what confines them in parentheses when something does, such as
+  // "docker (runsc)". The runner reports it, so a new runner can report a kind
+  // this version does not know.
+  string kind = 2;
+  // harnesses names the agent harnesses the runner reported, and "steps" for
+  // the steps every runner runs.
+  repeated string harnesses = 3;
+  // labels are the host labels the runner advertises in runner.yaml, such as
+  // "macos" or "gpu".
+  repeated string labels = 4;
+  // probed is true when the runner looked up its harnesses, so a list with no
+  // agent harness means it has none, not that it did not say.
+  bool probed = 5;
+  // slots is how many runs the runner takes at once.
+  int32 slots = 6;
+  // last_contact is when the runner last asked for work or sent a heartbeat. A
+  // runner that has not made contact for 90 seconds is offline.
+  google.protobuf.Timestamp last_contact = 7;
+  // jobs are the runs the runner holds now.
+  repeated RunnerJob jobs = 8;
+}
+
+// RunnerJob is one run a runner is doing, with the step it is on and the last
+// action that step's agent named.
+message RunnerJob {
+  // run_id identifies the run.
+  string run_id = 1;
+  // job_id identifies the job the run belongs to.
+  string job_id = 2;
+  // title is the job's title.
+  string title = 3;
+  // started_at is when the run started.
+  google.protobuf.Timestamp started_at = 4;
+  // step is the step the run is on. It is empty before the first step starts.
+  string step = 5;
+  // step_started_at is when that step started. It is unset when step is empty.
+  google.protobuf.Timestamp step_started_at = 6;
+  // action is the last thing the step's agent named, such as a command it ran.
+  string action = 7;
+  // pipeline is the pipeline the job runs.
+  string pipeline = 8;
+  // harness is the harness the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string harness = 9;
+  // model is the model the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string model = 10;
+  // agents are the agents the current step runs, from the factory as it is
+  // now. It is empty when step is empty or the pipeline no longer exists.
+  repeated AgentRef agents = 11;
+}
+
+// AgentRef names one of the factory's agents and what runs it.
+message AgentRef {
+  // name is the agent's name in the factory.
+  string name = 1;
+  // harness is the agent harness that runs it, such as "claude".
+  string harness = 2;
+  // model is the model it runs. It is empty when the agent uses its harness's
+  // default.
+  string model = 3;
+}
+
+// RunQueue is the runs no runner has taken yet.
+message RunQueue {
+  // waiting is how many runs are queued.
+  int32 waiting = 1;
+  // oldest_queued_at is when the oldest queued run was queued. It is unset when
+  // nothing waits.
+  google.protobuf.Timestamp oldest_queued_at = 2;
+  // blocked groups the waiting runs that no online runner can take, by what
+  // they wait for. It is empty when every waiting run has a runner that could
+  // take it, and when no runner is online at all.
+  repeated BlockedRuns blocked = 3;
+}
+
+// BlockedRuns is how many queued runs wait for a runner with these harnesses
+// and host labels, none of which an online runner has.
+message BlockedRuns {
+  // harnesses names the harnesses the runs need and no online runner has.
+  repeated string harnesses = 1;
+  // labels names the host labels the runs need and no online runner has.
+  repeated string labels = 2;
+  // waiting is how many queued runs wait for this combination.
+  int32 waiting = 3;
+}
+
+// RemoveRunnerRequest names the runner to forget.
+message RemoveRunnerRequest {
+  // name is the runner's name, as ListRunners reports it.
+  string name = 1;
+}
+
+// RemoveRunnerResponse has no fields. Call ListRunners for the fleet that is
+// left.
+message RemoveRunnerResponse {}

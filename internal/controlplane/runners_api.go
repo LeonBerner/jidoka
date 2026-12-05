@@ -1,0 +1,110 @@
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+)
+
+// runnerAPI serves jidoka.v1.RunnerService.
+type runnerAPI struct{ server *Server }
+
+func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.ListRunnersRequest]) (*connect.Response[jidokav1.ListRunnersResponse], error) {
+	runners, queue, err := a.server.fleet(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(queue)}
+	for _, runner := range runners {
+		response.Runners = append(response.Runners, runnerMessage(runner))
+	}
+	return connect.NewResponse(response), nil
+}
+
+// RemoveRunner forgets a runner that is offline and holds no running job, so a
+// machine taken out of service stops counting in the fleet.
+func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[jidokav1.RemoveRunnerRequest]) (*connect.Response[jidokav1.RemoveRunnerResponse], error) {
+	s := a.server
+	name := request.Msg.GetName()
+	err := s.store.RemoveRunner(ctx, name, s.now().Add(-runnerWindow))
+	switch {
+	case errors.Is(err, tickets.ErrNotFound):
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no runner is named %q", name))
+	case errors.Is(err, tickets.ErrRunnerBusy):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("runner %q has running jobs, so it cannot be removed until they end", name))
+	case errors.Is(err, tickets.ErrRunnerOnline):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("runner %q is online, so it cannot be removed; stop it first", name))
+	case err != nil:
+		return nil, apiError(err)
+	}
+	caller, _ := principalFromContext(ctx)
+	fmt.Fprintf(s.log, "jidoka: %s removed runner %q\n", caller.Name, name)
+	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
+}
+
+func runnerMessage(runner tickets.Runner) *jidokav1.Runner {
+	message := &jidokav1.Runner{
+		Name:        runner.Name,
+		Kind:        runner.Kind,
+		Harnesses:   runner.Harnesses,
+		Labels:      runner.Labels,
+		Probed:      runner.Probed,
+		Slots:       int32(runner.Slots),
+		LastContact: timestamp(runner.LastContact),
+	}
+	for _, job := range runner.Jobs {
+		message.Jobs = append(message.Jobs, &jidokav1.RunnerJob{
+			RunId:         job.RunID,
+			JobId:         job.TicketID,
+			Title:         job.Title,
+			StartedAt:     timestamp(job.StartedAt),
+			Step:          job.Step,
+			StepStartedAt: timestampPointer(job.StepStartedAt),
+			Action:        job.Action,
+			Pipeline:      job.Preset,
+			Harness:       job.Harness,
+			Model:         job.Model,
+			Agents:        agentRefs(job.Agents),
+		})
+	}
+	return message
+}
+
+func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
+	refs := make([]*jidokav1.AgentRef, 0, len(agents))
+	for _, agent := range agents {
+		refs = append(refs, &jidokav1.AgentRef{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
+	}
+	return refs
+}
+
+func queueMessage(queue tickets.Queue) *jidokav1.RunQueue {
+	message := &jidokav1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
+	for _, wait := range queue.Blocked {
+		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{Harnesses: wait.Harnesses, Labels: wait.Labels, Waiting: int32(wait.Waiting)})
+	}
+	return message
+}
+
+// timestamp is a time as the contract sends it. A zero time is unset.
+func timestamp(at time.Time) *timestamppb.Timestamp {
+	if at.IsZero() {
+		return nil
+	}
+	return timestamppb.New(at)
+}
+
+func timestampPointer(at *time.Time) *timestamppb.Timestamp {
+	if at == nil {
+		return nil
+	}
+	return timestamp(*at)
+}

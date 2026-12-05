@@ -1,6 +1,9 @@
 # Architecture
 
-Jidoka has one Go control plane with an embedded React UI, and any number of runners.
+Jidoka has one Go control plane with an embedded React UI, and any number of runners. The UI talks
+to the control plane through a TypeScript client generated from the public API contract in
+`api/jidoka/v1` ([ADR 0003](docs/adr/0003-api-contract.md)); runners dial out with the runner
+protocol in `api/runner/v1`.
 
 ## Words we use
 
@@ -258,6 +261,7 @@ The packages are being regrouped into domain modules ([ADR 0001](docs/adr/0001-m
 Their imports must follow its dependency rule, which `internal/archtest` checks.
 
 ```text
+api/jidoka/v1          the public API as protobuf, with its generated Go messages and Connect handlers (ADR 0003)
 api/runner/v1          the runner protocol: every payload between control plane and runners, and the rules both apply, such as what a merge step is
 internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners

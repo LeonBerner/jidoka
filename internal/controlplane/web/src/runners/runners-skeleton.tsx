@@ -1,8 +1,7 @@
-import React from "react";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { columns } from "./runner-layout.js";
-import { RunnerHead } from "./runner-list.jsx";
+import { columns } from "./runner-layout";
+import { RunnerHead } from "./runner-list";
 
 // Widths vary per row, so the skeleton reads as runners and not as a grid of
 // identical bars.

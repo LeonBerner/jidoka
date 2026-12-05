@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 // is an ErrorBanner. Its role is status, so a screen reader hears it once
 // when it appears without losing its place. Its words take the width the
 // action leaves, so a field in them can fill the banner.
+/** @param {{ state?: string, title: string, action?: import("react").ReactNode, className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function Banner({ state = "attention", title, action, className, children, ...props }) {
   const known = andon[state] ? state : "attention";
   const Icon = andon[known].icon;

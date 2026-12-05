@@ -5,7 +5,8 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import { galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
 import { createStatusLoader } from "@/status-loader";
-import { api, SignedOutError } from "./api.js";
+import { api } from "./api.js";
+import { describeError, runners as runnersClient, SignedOutError } from "./client";
 import { AppShell, BootSkeleton } from "./app-shell.jsx";
 import { CommandPalette } from "./command-palette.jsx";
 import { inboxItems, inboxPath } from "./inbox.js";
@@ -15,7 +16,7 @@ import { DashboardPage } from "./dashboard/dashboard-page.jsx";
 import { JobPage } from "./job/page.jsx";
 import { JobsPage } from "./jobs/jobs-page.jsx";
 import { NewJobPage } from "./new-job/new-job-page.jsx";
-import { RunnersPage } from "./runners/runners-page.jsx";
+import { RunnersPage } from "./runners/runners-page";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
 import { SettingsPage } from "./settings/shell.jsx";
 import { clearSettingsCache } from "./settings/use-resource.js";
@@ -38,8 +39,12 @@ function followRedirect(role = "admin") {
 }
 
 async function loadStatus() {
-  const runners = await api("/api/v1/runners");
-  return { runners: runners.runners, queue: runners.queue };
+  try {
+    const { runners, queue } = await runnersClient.listRunners({});
+    return { runners, queue };
+  } catch (failure) {
+    throw failure instanceof SignedOutError ? failure : new Error(describeError(failure));
+  }
 }
 
 function App() {

@@ -95,7 +95,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 	matrix := []expectation{
 		{"GET /api/v1/me", http.MethodGet, "/api/v1/me", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/tickets", http.MethodGet, "/api/v1/tickets", nil, 401, 200, 200, 200, 403},
-		{"GET /api/v1/runners", http.MethodGet, "/api/v1/runners", nil, 401, 200, 200, 200, 403},
+		{"ListRunners", http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/repositories", http.MethodGet, "/api/v1/repositories", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/pipelines", http.MethodGet, "/api/v1/pipelines", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/presets", http.MethodGet, "/api/v1/presets", nil, 401, 200, 200, 200, 403},
@@ -112,7 +112,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"GET /api/v1/tokens", http.MethodGet, "/api/v1/tokens", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/team/members", http.MethodGet, "/api/v1/team/members", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/team/invites", http.MethodGet, "/api/v1/team/invites", nil, 401, 403, 403, 200, 403},
-		{"DELETE /api/v1/runners/missing", http.MethodDelete, "/api/v1/runners/missing", nil, 401, 403, 403, 404, 403},
+		{"RemoveRunner", http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", map[string]string{"name": "missing"}, 401, 403, 403, 404, 403},
 		{"DELETE /api/v1/tickets/t_missing", http.MethodDelete, "/api/v1/tickets/t_missing", nil, 401, 403, 403, 404, 403},
 		{"DELETE /jidoka/jobs/t_missing", http.MethodDelete, "/jidoka/jobs/t_missing", nil, 401, 403, 403, 404, 403},
 		{"POST /api/v1/runners/poll", http.MethodPost, "/api/v1/runners/poll", map[string]any{}, 401, 401, 401, 401, 204},

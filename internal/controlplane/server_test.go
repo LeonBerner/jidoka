@@ -206,16 +206,13 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
 		t.Fatalf("events = %d: %s", response.StatusCode, body)
 	}
-	response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
-	var fleet struct {
-		Runners []tickets.Runner `json:"runners"`
-	}
-	if err := json.Unmarshal(body, &fleet); err != nil || response.StatusCode != http.StatusOK || len(fleet.Runners) != 1 || len(fleet.Runners[0].Jobs) != 1 {
-		t.Fatalf("status = %d, body = %s, err = %v", response.StatusCode, body, err)
+	fleet := f.listRunners(t, f.token)
+	if len(fleet.Runners) != 1 || len(fleet.Runners[0].Jobs) != 1 {
+		t.Fatalf("runners = %v", fleet.Runners)
 	}
 	job := fleet.Runners[0].Jobs[0]
-	if job.Step != "work" || job.Preset != "default" || len(job.Agents) != 1 || job.Agents[0] != (runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}) {
-		t.Fatalf("job = %+v", job)
+	if job.Step != "work" || job.Pipeline != "default" || len(job.Agents) != 1 || job.Agents[0].Name != "review" || job.Agents[0].Harness != "agy" || job.Agents[0].Model != "gemini-4-neon-high" {
+		t.Fatalf("job = %v", job)
 	}
 }
 

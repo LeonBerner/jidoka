@@ -1,0 +1,138 @@
+package controlplane
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+)
+
+// mountAPI serves the public API, defined in api/jidoka/v1, under /api/. A
+// procedure is at /api/jidoka.v1.<Service>/<Method>. Every service goes through
+// requireAccess, so a method the contract gives no access is never served, and
+// every request body is capped at maxRequestBytes.
+func (s *Server) mountAPI(mux *http.ServeMux) {
+	mount := func(path string, handler http.Handler) {
+		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(handler)))
+	}
+	limit := connect.WithReadMaxBytes(maxRequestBytes)
+	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
+}
+
+// requireAccess authenticates a call to a Connect procedure as the method's
+// (jidoka.v1.access) option says, and puts the caller in the request context. An
+// unknown procedure is a 404. A method with no access is refused, so a
+// forgotten option can only close a method, never open one.
+func (s *Server) requireAccess(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		access, ok := procedureAccess(r.URL.Path)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		if access == jidokav1.Access_ACCESS_PUBLIC {
+			next.ServeHTTP(w, r)
+			return
+		}
+		scope, ok := accessScope(access)
+		if !ok {
+			writeConnectError(w, http.StatusInternalServerError, fmt.Errorf("%s has no access in the API contract", r.URL.Path))
+			return
+		}
+		p, status, err := s.authenticateRequest(r)
+		if err == nil {
+			status, err = authorize(p, scope)
+		}
+		if err != nil {
+			writeConnectError(w, status, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(withPrincipal(r.Context(), p)))
+	})
+}
+
+// procedureAccess is the access the contract gives the method a path such as
+// /jidoka.v1.RunnerService/ListRunners names. It is false for a path that names
+// no method.
+func procedureAccess(path string) (jidokav1.Access, bool) {
+	service, method, ok := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+	if !ok || strings.Contains(method, "/") {
+		return 0, false
+	}
+	descriptor, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))
+	if err != nil {
+		return 0, false
+	}
+	m, ok := descriptor.(protoreflect.MethodDescriptor)
+	if !ok {
+		return 0, false
+	}
+	return methodAccess(m), true
+}
+
+// methodAccess reads the (jidoka.v1.access) option of a method. A method that
+// has none is ACCESS_UNSPECIFIED.
+func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
+	options, _ := m.Options().(*descriptorpb.MethodOptions)
+	if options == nil {
+		return jidokav1.Access_ACCESS_UNSPECIFIED
+	}
+	return proto.GetExtension(options, jidokav1.E_Access).(jidokav1.Access)
+}
+
+// accessScope is the token scope an access level needs. It is false for
+// ACCESS_PUBLIC, which needs none, and for ACCESS_UNSPECIFIED.
+func accessScope(access jidokav1.Access) (string, bool) {
+	switch access {
+	case jidokav1.Access_ACCESS_READ:
+		return tickets.ScopeRead, true
+	case jidokav1.Access_ACCESS_RUN:
+		return tickets.ScopeRun, true
+	case jidokav1.Access_ACCESS_ADMIN:
+		return tickets.ScopeAll, true
+	}
+	return "", false
+}
+
+// writeConnectError refuses a Connect unary call the way Connect does, for a
+// refusal that comes before any handler runs. The Connect code follows from the
+// HTTP status.
+func writeConnectError(w http.ResponseWriter, status int, err error) {
+	code := connect.CodeInternal
+	switch status {
+	case http.StatusUnauthorized:
+		code = connect.CodeUnauthenticated
+	case http.StatusForbidden:
+		code = connect.CodePermissionDenied
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": err.Error()})
+}
+
+// apiError turns an error from the store or the engine into the Connect error
+// that tells the caller what to do about it. Anything it does not know is
+// internal.
+func apiError(err error) error {
+	var coded *connect.Error
+	switch {
+	case errors.As(err, &coded):
+		return err
+	case errors.Is(err, tickets.ErrNotFound):
+		return connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, tickets.ErrRunNotActive), errors.Is(err, tickets.ErrRunnerBusy), errors.Is(err, tickets.ErrRunnerOnline):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewError(connect.CodeInternal, err)
+}

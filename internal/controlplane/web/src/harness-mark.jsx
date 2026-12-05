@@ -18,6 +18,7 @@ export function HarnessMark({ harness, className = "size-(--size-icon-sm)" }) {
 }
 
 // HarnessBadge is a harness a runner can run: its mark and its name.
+/** @param {{ harness: string }} props */
 export function HarnessBadge({ harness }) {
   return <Badge className="runner-harness"><HarnessMark harness={harness} /><span>{harnessLabel(harness)}</span></Badge>;
 }

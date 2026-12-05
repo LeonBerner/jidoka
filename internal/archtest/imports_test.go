@@ -56,8 +56,13 @@ var adapters = []string{
 // A package two rules cover is reported under the first.
 var rules = []rule{
 	{
-		from: []string{"api/...", "internal/forge"},
-		why:  "the contract and the Forge port depend on nothing else in Jidoka",
+		from:    []string{"api/..."},
+		mayOnly: []string{"api/..."},
+		why:     "the contract depends on nothing else in Jidoka",
+	},
+	{
+		from: []string{"internal/forge"},
+		why:  "the Forge port depends on nothing else in Jidoka",
 	},
 	{
 		from:    shared,

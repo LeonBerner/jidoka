@@ -368,7 +368,7 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 	if found.Tokens[1].RevokedAt == nil {
 		t.Fatalf("tokens = %+v", found.Tokens)
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/runners", runnerToken, nil); response.StatusCode != http.StatusUnauthorized {
+	if response, _ := f.call(t, http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", runnerToken, nil); response.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("a revoked token still works: %d", response.StatusCode)
 	}
 	if response, _ := f.call(t, http.MethodDelete, "/api/v1/tokens/vm-runner", f.token, nil); response.StatusCode != http.StatusNotFound {

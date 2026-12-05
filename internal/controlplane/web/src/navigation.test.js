@@ -3,6 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectFailure, connectReply, isListRunners } from "./test-fixtures.js";
 
 test("sign in, find a job, then read what its steps printed", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs", pretendToBeVisual: true });
@@ -34,7 +35,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
       signedIn = true;
       return reply(200, { name: "alice" });
     }
-    if (!signedIn) return reply(401, { error: "a token is required" });
+    if (!signedIn) return isListRunners(url) ? connectFailure("unauthenticated", "a token is required") : reply(401, { error: "a token is required" });
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
     if (url === "/api/v1/tickets" || url.startsWith("/api/v1/tickets?")) {
@@ -58,7 +59,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
       if (holdRun) return new Promise(resolve => { releaseRun = () => resolve(reply(201, { id: "t_new", state: "queued" })); });
       return reply(201, { id: "t_new", state: "queued" });
     }
-    if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
     if (url === "/api/v1/tickets/t_old") return new Promise(resolve => { releaseOld = () => resolve(reply(200, { ticket: older, entries: [], runs: [] })); });
     if (url === "/api/v1/tickets/t_new") return reply(200, { ticket, entries: [{ id: 1, kind: "request", author: "alice", body: "Center the toasts\n\nThey sit off to the right.", created_at: now }], runs: [run], steps: [{ name: "checkout", agents: [] }, { name: "test", agents: [] }, { name: "publish", agents: [{ name: "publish", harness: "codex", model: "gpt-5-codex" }] }] });
     if (url === "/api/v1/runs/run_1/events?after=0") return reply(200, { cursor: events.length, events });

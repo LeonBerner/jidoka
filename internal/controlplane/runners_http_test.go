@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -29,9 +32,9 @@ func TestPollRecordsRunnerAndNamesRunAfterToken(t *testing.T) {
 	if err != nil || stored.Runner != "runner-1" {
 		t.Fatalf("run = %+v, err = %v", stored, err)
 	}
-	response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"runner-1"`) || !strings.Contains(string(body), `"harnesses":["steps"]`) {
-		t.Fatalf("%d: %s", response.StatusCode, body)
+	fleet := f.listRunners(t, f.token)
+	if len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" || !slices.Equal(fleet.Runners[0].Harnesses, []string{"steps"}) {
+		t.Fatalf("runners = %v", fleet.Runners)
 	}
 }
 
@@ -49,23 +52,19 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
-	var fleet struct {
-		Runners []tickets.Runner `json:"runners"`
-		Queue   tickets.Queue    `json:"queue"`
-	}
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &fleet) != nil || len(fleet.Runners) != 1 {
-		t.Fatalf("%d: %s", response.StatusCode, body)
+	fleet := f.listRunners(t, f.token)
+	if len(fleet.Runners) != 1 {
+		t.Fatalf("runners = %v", fleet.Runners)
 	}
 	got := fleet.Runners[0]
-	if got.Kind != "kubernetes" || got.Slots != 4 {
-		t.Fatalf("runner = %+v", got)
+	if got.Kind != "kubernetes" || got.Slots != 4 || got.LastContact == nil {
+		t.Fatalf("runner = %v", got)
 	}
-	if len(got.Jobs) != 1 || got.Jobs[0].RunID != run.RunID || got.Jobs[0].TicketID != run.TicketID || got.Jobs[0].StartedAt.IsZero() {
-		t.Fatalf("jobs = %+v", got.Jobs)
+	if len(got.Jobs) != 1 || got.Jobs[0].RunId != run.RunID || got.Jobs[0].JobId != run.TicketID || got.Jobs[0].StartedAt == nil {
+		t.Fatalf("jobs = %v", got.Jobs)
 	}
-	if fleet.Queue.Waiting != 1 || fleet.Queue.Oldest == nil {
-		t.Fatalf("queue = %+v", fleet.Queue)
+	if fleet.Queue.Waiting != 1 || fleet.Queue.OldestQueuedAt == nil {
+		t.Fatalf("queue = %v", fleet.Queue)
 	}
 }
 
@@ -164,11 +163,8 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	operator := f.newToken(t, "alice", tickets.RoleOperator)
-	remove := func(name string) (*http.Response, []byte) {
-		return f.call(t, http.MethodDelete, "/api/v1/runners/"+name, operator, nil)
-	}
-	if response, body := remove("runner-1"); response.StatusCode != http.StatusConflict || !strings.Contains(string(body), "online") {
-		t.Fatalf("removing an online runner = %d: %s", response.StatusCode, body)
+	if _, err := f.removeRunner(t, "runner-1", operator); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "online") {
+		t.Fatalf("removing an online runner = %v", err)
 	}
 	lastWeek := time.Now().Add(-7 * 24 * time.Hour)
 	f.store.SetClock(func() time.Time { return lastWeek })
@@ -178,21 +174,20 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 		}
 	}
 	f.store.SetClock(time.Now)
-	if response, body := remove("runner-1"); response.StatusCode != http.StatusConflict || !strings.Contains(string(body), "running jobs") {
-		t.Fatalf("removing a runner with run %s = %d: %s", run.RunID, response.StatusCode, body)
+	if _, err := f.removeRunner(t, "runner-1", operator); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "running jobs") {
+		t.Fatalf("removing a runner with run %s = %v", run.RunID, err)
 	}
-	if response, body := remove("nobody"); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("removing an unknown runner = %d: %s", response.StatusCode, body)
+	if _, err := f.removeRunner(t, "nobody", operator); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("removing an unknown runner = %v", err)
 	}
-	if response, body := f.call(t, http.MethodDelete, "/api/v1/runners/old-laptop", "", nil); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("removing without a token = %d: %s", response.StatusCode, body)
+	if _, err := f.removeRunner(t, "old-laptop", ""); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("removing without a token = %v", err)
 	}
-	response, body := remove("old-laptop")
-	var fleet struct {
-		Runners []tickets.Runner `json:"runners"`
+	if _, err := f.removeRunner(t, "old-laptop", operator); err != nil {
+		t.Fatalf("removing an idle offline runner: %v", err)
 	}
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &fleet) != nil || len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" {
-		t.Fatalf("removing an idle offline runner = %d: %s", response.StatusCode, body)
+	if fleet := f.listRunners(t, operator); len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" {
+		t.Fatalf("runners after removal = %v", fleet.Runners)
 	}
 }
 
@@ -226,17 +221,9 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	type fleetView struct {
-		Queue tickets.Queue `json:"queue"`
-	}
-	blocked := func() []tickets.HarnessWait {
+	blocked := func() []*jidokav1.BlockedRuns {
 		t.Helper()
-		response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
-		var fleet fleetView
-		if response.StatusCode != http.StatusOK || json.Unmarshal(body, &fleet) != nil {
-			t.Fatalf("%d: %s", response.StatusCode, body)
-		}
-		return fleet.Queue.Blocked
+		return f.listRunners(t, f.token).Queue.Blocked
 	}
 	waitingFor := func(id string) []string {
 		t.Helper()
@@ -256,7 +243,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 1 || !slices.Equal(got[0].Harnesses, []string{"codex"}) || got[0].Waiting != 2 {
-		t.Fatalf("blocked = %+v", got)
+		t.Fatalf("blocked = %v", got)
 	}
 	if got := waitingFor(review.ID); !slices.Equal(got, []string{"codex"}) {
 		t.Fatalf("waiting_for = %v", got)
@@ -309,15 +296,9 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
-	var fleet struct {
-		Queue tickets.Queue `json:"queue"`
-	}
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &fleet) != nil {
-		t.Fatalf("%d: %s", response.StatusCode, body)
-	}
+	fleet := f.listRunners(t, f.token)
 	if len(fleet.Queue.Blocked) != 1 || !slices.Equal(fleet.Queue.Blocked[0].Harnesses, []string{"codex"}) || fleet.Queue.Blocked[0].Waiting != 1 {
-		t.Fatalf("blocked = %+v, want 1 waiting for [codex]", fleet.Queue.Blocked)
+		t.Fatalf("blocked = %v, want 1 waiting for [codex]", fleet.Queue.Blocked)
 	}
 }
 
@@ -384,22 +365,15 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 	}
 
 	// Runner only has [macos], so ios job (needs [arm64, macos]) is waiting for [arm64].
-	resp, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
-	var fleet struct {
-		Runners []tickets.Runner `json:"runners"`
-		Queue   tickets.Queue    `json:"queue"`
-	}
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &fleet) != nil {
-		t.Fatalf("%d: %s", resp.StatusCode, body)
-	}
+	fleet := f.listRunners(t, f.token)
 	if len(fleet.Runners) != 1 || !slices.Equal(fleet.Runners[0].Labels, []string{"macos"}) {
-		t.Fatalf("runners = %+v", fleet.Runners)
+		t.Fatalf("runners = %v", fleet.Runners)
 	}
 	if len(fleet.Queue.Blocked) != 1 || !slices.Equal(fleet.Queue.Blocked[0].Labels, []string{"arm64"}) || len(fleet.Queue.Blocked[0].Harnesses) != 0 || fleet.Queue.Blocked[0].Waiting != 1 {
-		t.Fatalf("blocked = %+v", fleet.Queue.Blocked)
+		t.Fatalf("blocked = %v", fleet.Queue.Blocked)
 	}
 
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+iosTicket.ID, f.token, nil)
+	resp, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+iosTicket.ID, f.token, nil)
 	var detail struct {
 		RunsOn           []string `json:"runs_on"`
 		WaitingFor       []string `json:"waiting_for"`

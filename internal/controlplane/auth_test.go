@@ -15,7 +15,8 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 	f := newFixture(t)
 	for _, route := range []struct{ method, path string }{
 		{http.MethodPost, "/api/v1/runners/poll"},
-		{http.MethodGet, "/api/v1/runners"},
+		{http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D"},
+		{http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner"},
 		{http.MethodPost, "/api/v1/runs/run_x/heartbeat"},
 		{http.MethodPost, "/api/v1/runs/run_x/events"},
 		{http.MethodPost, "/api/v1/runs/run_x/complete"},

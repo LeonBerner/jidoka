@@ -66,7 +66,7 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   }));
   const all = [...finished, ...running, ...queued];
   const runningSet = new Set(running.map(ticket => ticket.id));
-  const runners = [{ name: "runner-1", jobs: running.map(ticket => ({ ticket_id: ticket.id, step: "work" })) }];
+  const runners = [{ name: "runner-1", jobs: running.map(ticket => ({ jobId: ticket.id, step: "work" })) }];
   const requests = [];
 
   globalThis.fetch = async url => {

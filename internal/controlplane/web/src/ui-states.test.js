@@ -3,6 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectFailure, connectReply, isListRunners, runner } from "./test-fixtures.js";
 
 function deferred() {
   let resolve;
@@ -77,7 +78,7 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
         return reply(200, { default: "ship", pipelines: [{ name: "ship", description: "Ship it", steps: [{ name: "code", agents: [] }] }] });
       }
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
-      if (url === "/api/v1/runners") return reply(200, { runners: [] });
+      if (isListRunners(url)) return connectReply({ runners: [] });
       if (url === "/jidoka/run" && options.method === "POST") return runDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },
@@ -200,14 +201,14 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
   const env = await setupDOM(context, {
     url: "http://localhost/#/runners",
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/runners/old-box" && options.method === "DELETE") return deleteDeferred.promise;
+      if (url.startsWith("/api/jidoka.v1.RunnerService/RemoveRunner") && options.method === "POST") return deleteDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },
   });
 
-  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.jsx");
+  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.tsx");
   await env.render(React.createElement(RunnersPage, {
-    runners: [{ name: "old-box", kind: "local", last_contact: "2026-01-01T00:00:00Z", jobs: [] }],
+    runners: [runner({ name: "old-box", kind: "local", lastContact: "2026-01-01T00:00:00Z" })],
     queue: { waiting: 0 },
     loaded: true,
     error: "runner poll failed",
@@ -236,7 +237,7 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
   assert.ok(removeBtn.querySelector("svg[class*=animate-spin-running]"), "expected spinner on Remove runner confirm button");
 
   // On failure, confirmation state stays visible alongside the error.
-  await act(async () => deleteDeferred.resolve(reply(409, { error: "runner has active lease" })));
+  await act(async () => deleteDeferred.resolve(connectFailure("failed_precondition", "runner has active lease")));
   await eventually(() => assert.equal(removeBtn.disabled, false));
   assert.ok(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error");
   assert.match(document.querySelector('[data-runner-actions] [role="alert"]').textContent, /runner has active lease/);
@@ -445,7 +446,7 @@ test("Sign Out button disables and shows spinner while signing out", { timeout: 
       if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
       if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
       if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
-      if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+      if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (url === "/api/v1/session" && options.method === "DELETE") return signOutDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },

@@ -40,6 +40,12 @@ jobs:
       - name: Install frontend dependencies
         working-directory: internal/controlplane/web
         run: npm ci
+      - name: Generate code from the API contract
+        run: scripts/generate.sh
+      - name: Check generated code is current
+        run: |
+          git diff --exit-code -- api internal/controlplane/web/src/gen
+          test -z "$(git status --porcelain --untracked-files=all -- api internal/controlplane/web/src/gen)"
       - name: Test frontend
         working-directory: internal/controlplane/web
         run: npm test

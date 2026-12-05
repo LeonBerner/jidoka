@@ -3,6 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { runner } from "./test-fixtures.js";
 
 function setupDOM(url = "http://localhost/#/automations") {
   const dom = new JSDOM('<div id="root"></div>', { url });
@@ -164,7 +165,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   };
 
   const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
-  const runners = [{ name: "vm-runner", last_contact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] }];
+  const runners = [runner({ name: "vm-runner", lastContact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] })];
   await act(async () => root.render(React.createElement(AutomationsPage, { runners, onSignedOut() {} })));
 
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 2));

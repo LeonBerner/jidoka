@@ -8,19 +8,20 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { testVite } from "./test-vite.js";
+import { runner, runQueue } from "./test-fixtures.js";
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = seconds => new Date(now - seconds * 1000).toISOString();
 
 const fleet = [
-  { name: "busy-box", kind: "docker", slots: 2, last_contact: ago(5), jobs: [{ run_id: "r1", ticket_id: "t_1", title: "Add dark mode", step: "implement", started_at: ago(120) }] },
-  { name: "idle-box", kind: "local", slots: 1, last_contact: ago(5), jobs: [] },
-  { name: "lost-box", kind: "local", slots: 1, last_contact: ago(3600), jobs: [] },
+  runner({ name: "busy-box", kind: "docker", slots: 2, lastContact: ago(5), jobs: [{ runId: "r1", jobId: "t_1", title: "Add dark mode", step: "implement", startedAt: ago(120) }] }),
+  runner({ name: "idle-box", kind: "local", slots: 1, lastContact: ago(5), jobs: [] }),
+  runner({ name: "lost-box", kind: "local", slots: 1, lastContact: ago(3600), jobs: [] }),
 ];
 
 async function load(context) {
   const server = await testVite();
-  return server.ssrLoadModule("/src/runners/runners-page.jsx");
+  return server.ssrLoadModule("/src/runners/runners-page.tsx");
 }
 
 function page(RunnersPage, props) {
@@ -47,7 +48,7 @@ test("each runner leads with its state as an andon badge: busy is running, onlin
 
 test("queued runs with no runner online put a warning above everything else on the screen", async context => {
   const { RunnersPage } = await load(context);
-  const queue = { waiting: 2, oldest_queued_at: ago(300) };
+  const queue = runQueue({ waiting: 2, oldestQueuedAt: ago(300) });
   const offline = fleet.filter(runner => runner.name === "lost-box");
 
   const stalled = page(RunnersPage, { runners: offline, queue });
@@ -67,12 +68,12 @@ test("queued runs with no runner online put a warning above everything else on t
 
   assert.equal(page(RunnersPage, { runners: fleet, queue }).querySelector("[data-runners-stalled]"), null, "an online runner will take them");
   assert.match(page(RunnersPage, { runners: fleet, queue }).querySelector("[data-runners-sub]").textContent, /2 runs are waiting for a runner/);
-  assert.equal(page(RunnersPage, { runners: offline, queue: { waiting: 0 } }).querySelector("[data-runners-stalled]"), null, "nothing waits, so nothing is stopped");
+  assert.equal(page(RunnersPage, { runners: offline, queue: runQueue({ waiting: 0 }) }).querySelector("[data-runners-stalled]"), null, "nothing waits, so nothing is stopped");
 });
 
 test("runs no online runner can take are an attention banner with the way to fix them", async context => {
   const { RunnersPage } = await load(context);
-  const document = page(RunnersPage, { runners: fleet, queue: { waiting: 1, blocked: [{ harnesses: ["codex"], waiting: 1 }] } });
+  const document = page(RunnersPage, { runners: fleet, queue: runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], waiting: 1 }] }) });
   const banner = document.querySelector("[data-runners-blocked]");
   assert.equal(banner.dataset.andon, "attention");
   assert.equal(banner.querySelector("p").textContent, "1 run is waiting for a runner with Codex. No online runner has it.");
@@ -108,8 +109,8 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
       else delete globalThis[name];
     }
   });
-  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.jsx");
-  await act(async () => root.render(React.createElement(RunnersPage, { runners: fleet, queue: { waiting: 0 }, loaded: true, role: "admin", now })));
+  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.tsx");
+  await act(async () => root.render(React.createElement(RunnersPage, { runners: fleet, queue: runQueue({ waiting: 0 }), loaded: true, role: "admin", now })));
 
   assert.deepEqual([...document.querySelectorAll('[aria-label^="Remove "]')].map(button => button.getAttribute("aria-label")), ["Remove lost-box"], "only a runner that stopped answering with nothing to hand back");
   await act(async () => document.querySelector('[aria-label="Remove lost-box"]').click());

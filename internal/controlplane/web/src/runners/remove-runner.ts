@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { api, SignedOutError } from "../api.js";
+import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import { describeError, runners, SignedOutError } from "../client";
 
 // useRemoval asks before it forgets a runner, since the fleet shows it again
 // only once it asks for work. Keep, or Escape, puts focus back on Remove.
-export function useRemoval(runner, { onRemoved, onSignedOut }) {
+export function useRemoval(runner: Runner, { onRemoved, onSignedOut }: { onRemoved?: () => Promise<void> | void; onSignedOut?: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const trigger = useRef(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const reopened = useRef(false);
 
   useEffect(() => {
@@ -29,12 +30,12 @@ export function useRemoval(runner, { onRemoved, onSignedOut }) {
     setBusy(true);
     setError("");
     try {
-      await api(`/api/v1/runners/${encodeURIComponent(runner.name)}`, { method: "DELETE" });
+      await runners.removeRunner({ name: runner.name });
       setConfirming(false);
       await onRemoved?.();
     } catch (failure) {
       if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(failure.message);
+      else setError(describeError(failure));
     } finally {
       setBusy(false);
     }

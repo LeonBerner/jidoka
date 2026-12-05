@@ -111,7 +111,7 @@
         "install_url": "https://github.com/apps/acme-jidoka/installations/new"
       }
     },
-    "GET /api/v1/runners": {
+    "GET /api/jidoka.v1.RunnerService/ListRunners": {
       "body": {
         "runners": [
           {
@@ -127,7 +127,7 @@
             ],
             "probed": true,
             "slots": 4,
-            "last_contact": "2026-06-01T11:59:53Z",
+            "lastContact": "2026-06-01T11:59:53Z",
             "jobs": []
           },
           {
@@ -143,7 +143,7 @@
             ],
             "probed": true,
             "slots": 1,
-            "last_contact": "2026-05-30T17:48:12Z",
+            "lastContact": "2026-05-30T17:48:12Z",
             "jobs": []
           },
           {
@@ -159,18 +159,17 @@
             ],
             "probed": true,
             "slots": 2,
-            "last_contact": "2026-06-01T11:59:57Z",
+            "lastContact": "2026-06-01T11:59:57Z",
             "jobs": [
               {
-                "run_id": "run_running_1",
-                "ticket_id": "t_running",
+                "runId": "run_running_1",
+                "jobId": "t_running",
                 "title": "Add cursor pagination to the invoices endpoint",
-                "kind": "agent",
-                "started_at": "2026-06-01T11:47:05Z",
+                "startedAt": "2026-06-01T11:47:05Z",
                 "step": "implement",
-                "step_started_at": "2026-06-01T11:47:14.5Z",
+                "stepStartedAt": "2026-06-01T11:47:14.5Z",
                 "action": "Run go test ./internal/invoices/...",
-                "preset": "default",
+                "pipeline": "default",
                 "agents": [
                   {
                     "name": "implement",
@@ -184,7 +183,7 @@
         ],
         "queue": {
           "waiting": 1,
-          "oldest_queued_at": "2026-06-01T11:48:10Z",
+          "oldestQueuedAt": "2026-06-01T11:48:10Z",
           "blocked": [
             {
               "harnesses": [

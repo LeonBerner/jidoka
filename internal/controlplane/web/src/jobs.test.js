@@ -40,7 +40,7 @@ test("jobs list newest first", () => {
 });
 
 test("a job a runner holds is running", () => {
-  assert.deepEqual([...runningTickets([{ jobs: [{ ticket_id: "t_1" }] }, {}])], ["t_1"]);
+  assert.deepEqual([...runningTickets([{ jobs: [{ jobId: "t_1" }] }, { jobs: [] }])], ["t_1"]);
 });
 
 test("helpers", () => {
@@ -75,8 +75,8 @@ test("the board puts each job in Queued, Running, Review or Done", () => {
 });
 
 test("each running job carries the step it is on and its last action", () => {
-  const job = { ticket_id: "t_1", step: "work", action: "Run go test ./..." };
-  const found = runningJobs([{ jobs: [job] }, { jobs: [{ ticket_id: "t_2" }] }, {}]);
+  const job = { jobId: "t_1", step: "work", action: "Run go test ./..." };
+  const found = runningJobs([{ jobs: [job] }, { jobs: [{ jobId: "t_2" }] }, { jobs: [] }]);
   assert.equal(found.get("t_1"), job);
   assert.deepEqual([...found.keys()], ["t_1", "t_2"]);
 });

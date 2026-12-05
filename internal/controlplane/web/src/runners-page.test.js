@@ -3,6 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectReply, isListRunners } from "./test-fixtures.js";
 
 test("Runners: removing an offline runner asks first, then drops it from the fleet", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/runners" });
@@ -13,8 +14,8 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
   }
   const now = new Date().toISOString();
   let runners = [
-    { name: "laptop", kind: "local", last_contact: now, jobs: [] },
-    { name: "old-laptop", kind: "local", last_contact: "2026-01-01T00:00:00Z", jobs: [] },
+    { name: "laptop", kind: "local", lastContact: now, jobs: [] },
+    { name: "old-laptop", kind: "local", lastContact: "2026-01-01T00:00:00Z", jobs: [] },
   ];
   const removed = [];
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
@@ -24,12 +25,12 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
     if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
     if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
     if (url === "/api/v1/tickets") return reply(200, { tickets: [] });
-    if (url === "/api/v1/runners") return reply(200, { runners, queue: { waiting: 0 } });
-    if (url.startsWith("/api/v1/runners/") && options.method === "DELETE") {
-      const name = decodeURIComponent(url.slice("/api/v1/runners/".length));
+    if (isListRunners(url)) return connectReply({ runners, queue: { waiting: 0 } });
+    if (url.startsWith("/api/jidoka.v1.RunnerService/RemoveRunner") && options.method === "POST") {
+      const { name } = JSON.parse(new TextDecoder().decode(options.body));
       removed.push(name);
       runners = runners.filter(runner => runner.name !== name);
-      return reply(200, { runners, queue: { waiting: 0 } });
+      return connectReply({});
     }
     return reply(404, { error: `no route ${url}` });
   };
@@ -84,7 +85,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
     }
   });
 
-  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.jsx");
+  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.tsx");
   await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role: "admin" })));
 
   const panel = document.querySelector('[data-slot="empty-state"]');

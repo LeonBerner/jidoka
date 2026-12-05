@@ -3,6 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectReply, isListRunners } from "./test-fixtures.js";
 
 const check = (name, ok, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
@@ -191,7 +192,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
       ],
     });
     if (url === "/api/v1/tickets") return reply(200, { tickets: [] });
-    if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
     return reply(404, { error: `no route ${url}` });
   };
   const server = await testVite();
@@ -569,7 +570,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     if (!signedIn) return reply(401, { error: "a token is required" });
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
-    if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
     if (holdRoutes.has(url)) {
       return new Promise(resolve => {
         if (!pending.has(url)) pending.set(url, []);
@@ -772,7 +773,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
     if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
-    if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
     if (url === "/api/v1/settings/github") return reply(200, {
       handle: "jidoka-bot",
       auto_merge: false,
@@ -944,7 +945,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", { timeo
     if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/app"], name: "alice" });
-    if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
     if (url === "/api/v1/setup") return reply(200, {
       ready: true,
       checks: [
