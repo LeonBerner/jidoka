@@ -29,7 +29,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("LatestCheckpoint = %v, want ErrNoCheckpoint", err)
 	}
 
-	run1, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+	run1, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("expected ErrStillWorking, got %v", err)
 	}
 
-	run2, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+	run2, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+	run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, Run,
 	if err != nil {
 		t.Fatal(err)
 	}
-	run1, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+	run1, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, Run,
 	if _, err := store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); err != nil {
 		t.Fatal(err)
 	}
-	run2, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+	run2, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestResumedRunWithMidRunInputClearsCheckpointFields(t *testing.T) {
 	}
 
 	// The follow-up run must not inherit the stale checkpoint fields from run1.
-	run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+	run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 				t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 			}
 
-			run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+			run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -289,7 +289,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 			t.Fatalf("ExpireLeases = (%d, %v), want (1, nil)", expired, err)
 		}
 
-		run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "")
+		run3, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

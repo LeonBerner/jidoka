@@ -7,15 +7,33 @@ import (
 	"time"
 )
 
-// SnapshotGrace is how long an unreferenced factory snapshot is kept. A
-// snapshot is saved a moment before the first run that uses it is queued, and
-// a replica that still holds it as its current config may queue more later.
+// SnapshotGrace is how long a factory snapshot that no queued or running run
+// uses survives after it was last used to queue a run.
 const SnapshotGrace = time.Hour
 
-// SaveFactorySnapshot stores the body a hash names. Saving a hash that is
-// already stored changes nothing, so every replica may save the same one.
-func (s *Store) SaveFactorySnapshot(ctx context.Context, hash string, body []byte) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO factory_snapshots(hash,body,created_at) VALUES(?,?,?) ON CONFLICT(hash) DO NOTHING`, hash, body, stamp(s.now()))
+// useFactorySnapshot makes sure the snapshot a run is queued with is stored,
+// and marks it as used now. It runs in the transaction that inserts the run.
+//
+// The UPDATE comes first so that it takes the row lock: a prune that meets the
+// row while this transaction is open waits for it, then sees the new used_at
+// and skips the row. That is what keeps PruneFactorySnapshots from deleting a
+// snapshot between a queue's write and its commit, which READ COMMITTED would
+// otherwise allow.
+func useFactorySnapshot(ctx context.Context, q querier, hash string, body []byte, now time.Time) error {
+	if hash == "" {
+		return nil
+	}
+	used := stamp(now)
+	res, err := q.ExecContext(ctx, `UPDATE factory_snapshots SET used_at=? WHERE hash=?`, used, hash)
+	if err != nil {
+		return err
+	}
+	if touched, err := res.RowsAffected(); err != nil || touched > 0 {
+		return err
+	}
+	// A snapshot another queue inserted a moment ago is just as good, so a
+	// conflict is not an error.
+	_, err = q.ExecContext(ctx, `INSERT INTO factory_snapshots(hash,body,used_at) VALUES(?,?,?) ON CONFLICT(hash) DO NOTHING`, hash, body, used)
 	return err
 }
 
@@ -30,11 +48,17 @@ func (s *Store) FactorySnapshot(ctx context.Context, hash string) ([]byte, error
 }
 
 // PruneFactorySnapshots deletes the snapshots that no queued or running run
-// refers to, except keep and those saved within SnapshotGrace. It returns how
+// refers to, except keep and those used within SnapshotGrace. It returns how
 // many it deleted.
+//
+// A run's snapshot is stored or touched by QueueRun, in the run's own
+// transaction, and the touch locks the row. The used_at test in this DELETE is
+// re-evaluated after waiting for such a lock, so a snapshot a queue is about to
+// commit a run for is never deleted, even though this statement cannot see
+// that uncommitted run.
 func (s *Store) PruneFactorySnapshots(ctx context.Context, keep string) (int64, error) {
 	res, err := s.q().ExecContext(ctx, `DELETE FROM factory_snapshots
-  WHERE hash<>? AND created_at<?
+  WHERE hash<>? AND used_at<?
     AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.factory_snapshot=factory_snapshots.hash AND runs.status IN (?,?))`,
 		keep, stamp(s.now().Add(-SnapshotGrace)), RunQueued, RunRunning)
 	if err != nil {

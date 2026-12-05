@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS run_stages (
 CREATE TABLE IF NOT EXISTS projects (repo TEXT PRIMARY KEY COLLATE NOCASE, added_by TEXT NOT NULL, added_at TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_repo_lower ON projects(LOWER(repo));
 CREATE TABLE IF NOT EXISTS run_patches (run TEXT PRIMARY KEY, body BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS factory_snapshots (hash TEXT PRIMARY KEY, body BLOB NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS factory_snapshots (hash TEXT PRIMARY KEY, body BLOB NOT NULL, used_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS run_checkpoints (
   run TEXT PRIMARY KEY,
   failed_step TEXT NOT NULL DEFAULT '',
@@ -2140,8 +2140,11 @@ func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error)
 // QueueRun adds an agent run for a working ticket. The state is read in the same
 // transaction, so a ticket that was cancelled or merged a moment ago gets no run.
 // factorySnapshot is the hash of the factory and settings the run is promised,
-// which the run keeps for its whole life.
-func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot string) (Run, error) {
+// which the run keeps for its whole life, and factorySnapshotBody is what that
+// hash names. The snapshot is stored, or marked as used, in the same
+// transaction, so a prune can never delete it from under the run. An empty
+// hash queues a run with no snapshot.
+func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot string, factorySnapshotBody []byte) (Run, error) {
 	var run Run
 	err := s.inTx(ctx, func(tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
@@ -2153,6 +2156,9 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot
 		}
 		var resumeFromStep, checkpointRunID string
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(resume_from_step,''),COALESCE(resume_checkpoint_run,'') FROM tickets WHERE id=?`, ticketID).Scan(&resumeFromStep, &checkpointRunID); err != nil {
+			return err
+		}
+		if err := useFactorySnapshot(ctx, tx, factorySnapshot, factorySnapshotBody, s.now()); err != nil {
 			return err
 		}
 		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, resumeFromStep, checkpointRunID, factorySnapshot, s.now())

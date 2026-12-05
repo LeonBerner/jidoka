@@ -19,7 +19,7 @@ const snapshotVersion = 1
 
 // maxCachedConfigs bounds how many older configs an engine keeps parsed. The
 // database holds the rest.
-const maxCachedConfigs = 8
+const maxCachedConfigs = 32
 
 // runConfig is an immutable snapshot of what shapes a run: the factory and the
 // run settings. A run keeps the one that was current when it was queued, so a
@@ -134,27 +134,6 @@ func (e *Engine) currentConfig() *runConfig {
 		e.current = newRunConfig(e.Factory, e.RunTimeout, e.Handle, e.AutoMerge)
 	}
 	return e.current
-}
-
-// persist saves cfg's snapshot, once per engine, before the first run that
-// uses it is queued. Saving is idempotent, so replicas may save the same one.
-func (e *Engine) persist(ctx context.Context, cfg *runConfig) error {
-	if cfg.hash == "" {
-		return nil
-	}
-	e.mu.RLock()
-	saved := e.persisted == cfg.hash
-	e.mu.RUnlock()
-	if saved {
-		return nil
-	}
-	if err := e.Store.SaveFactorySnapshot(ctx, cfg.hash, cfg.body); err != nil {
-		return fmt.Errorf("save factory snapshot: %w", err)
-	}
-	e.mu.Lock()
-	e.persisted = cfg.hash
-	e.mu.Unlock()
-	return nil
 }
 
 // resolveConfig is the config run was queued with. When that cannot be had, it

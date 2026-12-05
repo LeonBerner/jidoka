@@ -55,7 +55,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim1, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
@@ -92,7 +92,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim2, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
@@ -250,16 +250,19 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return base })
 	for _, hash := range []string{"unused", "queued"} {
-		if err := store.SaveFactorySnapshot(ctx, hash, []byte(hash)); err != nil {
+		ticket, _, err := store.CreateTicket(ctx, tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	ticket, _, err := store.CreateTicket(ctx, tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Queued", Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "queued"); err != nil {
-		t.Fatal(err)
+		if _, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, hash, []byte(hash)); err != nil {
+			t.Fatal(err)
+		}
+		if hash == "unused" {
+			// Cancelling the job ends its queued run.
+			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	store.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
 

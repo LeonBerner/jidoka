@@ -637,7 +637,7 @@ func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
 	}
 	complete := func(ticket tickets.Ticket, merged bool, gate *tickets.MergeGate, stages ...protocol.StageResult) {
 		t.Helper()
-		if _, err := f.store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, ""); err != nil {
+		if _, err := f.store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil); err != nil {
 			t.Fatal(err)
 		}
 		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, time.Now().Add(time.Hour), func(_ tickets.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })

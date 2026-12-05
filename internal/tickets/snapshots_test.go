@@ -7,19 +7,38 @@ import (
 	"time"
 )
 
+// queueSnapshotRun queues a run on a new ticket with the snapshot hash. It
+// claims the run when claim is set, and finishes it when finish is set.
+func queueSnapshotRun(t *testing.T, store *Store, key, hash string, claim, finish bool) Run {
+	t.Helper()
+	run, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "claude", hash, []byte(hash+" body"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claim || finish {
+		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate Run, _ Ticket) bool { return candidate.ID == run.ID })
+		if err != nil || claimed == nil {
+			t.Fatalf("claim = %+v, %v", claimed, err)
+		}
+	}
+	if finish {
+		completeRun(t, store, run.ID, StatePRReady)
+	}
+	return run
+}
+
 func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 	store := openStore(t)
 	if _, err := store.FactorySnapshot(t.Context(), "abc"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing snapshot err = %v", err)
 	}
 	body := []byte{0, 1, 2, 'x'}
-	for range 2 {
-		if err := store.SaveFactorySnapshot(t.Context(), "abc", body); err != nil {
-			t.Fatal(err)
-		}
+	first, err := store.QueueRun(t.Context(), createTicket(t, store, "first").ID, "claude", "abc", body)
+	if err != nil || first.FactorySnapshot != "abc" {
+		t.Fatalf("first = %+v, %v", first, err)
 	}
-	// A second save under the same hash keeps what is there.
-	if err := store.SaveFactorySnapshot(t.Context(), "abc", []byte("other")); err != nil {
+	// Queueing under the same hash keeps what is stored.
+	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "second").ID, "claude", "abc", []byte("other")); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.FactorySnapshot(t.Context(), "abc")
@@ -28,11 +47,23 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 	}
 }
 
+func TestARunWithNoSnapshotStoresNone(t *testing.T) {
+	store := openStore(t)
+	run, err := store.QueueRun(t.Context(), createTicket(t, store, "none").ID, "claude", "", nil)
+	if err != nil || run.FactorySnapshot != "" {
+		t.Fatalf("run = %+v, %v", run, err)
+	}
+	var stored int
+	if err := store.q().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM factory_snapshots`).Scan(&stored); err != nil || stored != 0 {
+		t.Fatalf("stored = %d, %v", stored, err)
+	}
+}
+
 func TestARunKeepsTheSnapshotItWasQueuedWith(t *testing.T) {
 	store := openStore(t)
-	queued, err := store.QueueRun(t.Context(), createTicket(t, store, "snapshot").ID, "claude", "hash-1")
-	if err != nil || queued.FactorySnapshot != "hash-1" {
-		t.Fatalf("queued = %+v, %v", queued, err)
+	queued := queueSnapshotRun(t, store, "snapshot", "hash-1", false, false)
+	if queued.FactorySnapshot != "hash-1" {
+		t.Fatalf("queued = %+v", queued)
 	}
 	var seen Run
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run Run, _ Ticket) bool {
@@ -51,43 +82,25 @@ func TestPruneFactorySnapshotsKeepsWhatIsStillNeeded(t *testing.T) {
 	store := openStore(t)
 	now := time.Now().UTC()
 	store.SetClock(func() time.Time { return now })
-	for _, hash := range []string{"queued", "running", "current", "finished"} {
-		if err := store.SaveFactorySnapshot(t.Context(), hash, []byte(hash)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := store.SaveFactorySnapshot(t.Context(), "unused", []byte("unused")); err != nil {
-		t.Fatal(err)
-	}
+	queueSnapshotRun(t, store, "queued", "queued", false, false)
+	queueSnapshotRun(t, store, "running", "running", true, false)
+	queueSnapshotRun(t, store, "current", "current", true, true)
+	queueSnapshotRun(t, store, "finished", "finished", true, true)
+	queueSnapshotRun(t, store, "reused-1", "reused", true, true)
+
 	store.SetClock(func() time.Time { return now.Add(2 * SnapshotGrace) })
-	// Saved after the others, so still inside the grace period.
-	if err := store.SaveFactorySnapshot(t.Context(), "recent", []byte("recent")); err != nil {
-		t.Fatal(err)
-	}
-	for hash, status := range map[string]string{"queued": RunQueued, "running": RunRunning, "finished": RunSucceeded} {
-		ticket := createTicket(t, store, "prune-"+hash)
-		run, err := store.QueueRun(t.Context(), ticket.ID, "claude", hash)
-		if err != nil {
-			t.Fatal(err)
-		}
-		switch status {
-		case RunRunning, RunSucceeded:
-			if _, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, now.Add(time.Hour), func(candidate Run, _ Ticket) bool { return candidate.ID == run.ID }); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if status == RunSucceeded {
-			completeRun(t, store, run.ID, StatePRReady)
-		}
-	}
+	// A later queue marks a snapshot as used again, and a new one is fresh.
+	queueSnapshotRun(t, store, "reused-2", "reused", true, true)
+	queueSnapshotRun(t, store, "recent", "recent", true, true)
+
 	deleted, err := store.PruneFactorySnapshots(t.Context(), "current")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if deleted != 2 {
-		t.Fatalf("deleted %d snapshots, want finished and unused", deleted)
+	if deleted != 1 {
+		t.Fatalf("deleted %d snapshots, want the finished one", deleted)
 	}
-	for hash, want := range map[string]bool{"queued": true, "running": true, "current": true, "recent": true, "finished": false, "unused": false} {
+	for hash, want := range map[string]bool{"queued": true, "running": true, "current": true, "reused": true, "recent": true, "finished": false} {
 		_, err := store.FactorySnapshot(t.Context(), hash)
 		if kept := err == nil; kept != want {
 			t.Errorf("snapshot %s kept = %v (%v), want %v", hash, kept, err, want)

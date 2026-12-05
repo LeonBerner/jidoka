@@ -192,7 +192,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	}
 
 	// Queue, assign, and complete parent run with trigger handoff.
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -436,7 +436,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.github.SetBranchPR(parentTicket.Branch(), 7, "OPEN", false)
 	f.github.SetMergeSHA(7, "e2eautomerge1234567890")
 
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -538,7 +538,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if err := json.Unmarshal(body, &parentJob); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -581,7 +581,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// 2. Running: runner is assigned and live started step events drive step states.
-	if _, err := f.store.QueueRun(t.Context(), child.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	childReq1, err := f.server.engine.Assign(t.Context(), "vm-deploy-1", []string{protocol.StepsHarness}, nil, false)
@@ -639,7 +639,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/tickets/"+child.ID+"/approve", f.token, map[string]string{"reason": "Ship it"}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("approve child gate status = %d: %s", resp.StatusCode, body)
 	}
-	if _, err := f.store.QueueRun(t.Context(), child.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	childReq2, err := f.server.engine.Assign(t.Context(), "vm-deploy-2", []string{protocol.StepsHarness}, nil, false)
@@ -722,7 +722,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	if err := json.Unmarshal(body, &parentJob); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -747,7 +747,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	gatedID, simpleID := children[0].ID, children[1].ID
 
 	// Pause gated child at gate, then deny it.
-	if _, err := f.store.QueueRun(t.Context(), gatedID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), gatedID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	gatedReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -771,7 +771,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	}
 
 	// Fail simple child without a report so Summary falls back to LatestMessage.
-	if _, err := f.store.QueueRun(t.Context(), simpleID, protocol.StepsHarness, ""); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), simpleID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	simpleReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)

@@ -91,9 +91,7 @@ type Engine struct {
 	// current is the config new runs are queued with. It is derived from the
 	// factory and run settings in Options, so currentConfig rebuilds it when
 	// they change, and Reload only has to change them.
-	current *runConfig
-	// persisted is the hash of the last snapshot this engine saved.
-	persisted   string
+	current     *runConfig
 	configs     configCache
 	now         func() time.Time
 	sleep       func(context.Context, time.Duration) bool
@@ -204,11 +202,8 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 	if _, ok := cfg.factory.Preset(ticket.Agent); !ok {
 		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: missingPresetMessage(ticket.Agent)})
 	}
-	if err := e.persist(ctx, cfg); err != nil {
-		return err
-	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, cfg.hash); errors.Is(err, tickets.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, cfg.hash, cfg.body); errors.Is(err, tickets.ErrNotWorking) {
 		return nil
 	}
 	return err
@@ -234,8 +229,22 @@ func EffectiveRunsOn(preset factory.Preset, ticketRunsOn []string) []string {
 // (an empty runs_on matches any runner). A probed runner, one that said which
 // harnesses it has, also gets only jobs whose preset's agents it can run.
 func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, labels []string, probed bool) (*runner.RunRequest, error) {
+	// Many queued runs share a snapshot, so each is resolved once per call.
+	type resolved struct {
+		cfg      *runConfig
+		fallback error
+	}
+	memo := map[string]resolved{}
+	resolve := func(run tickets.Run) resolved {
+		found, ok := memo[run.FactorySnapshot]
+		if !ok {
+			found.cfg, found.fallback = e.resolveConfig(ctx, run)
+			memo[run.FactorySnapshot] = found
+		}
+		return found
+	}
 	accept := func(run tickets.Run, ticket tickets.Ticket) bool {
-		cfg, _ := e.resolveConfig(ctx, run)
+		cfg := resolve(run).cfg
 		if cfg.factory == nil {
 			return HasAll(labels, ticket.RunsOn)
 		}
@@ -256,7 +265,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	if err != nil || claim == nil {
 		return nil, err
 	}
-	cfg := e.configForRun(ctx, claim.Run)
+	claimed := resolve(claim.Run)
+	cfg := claimed.cfg
+	if claimed.fallback != nil {
+		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", claim.Run.ID, claimed.fallback)
+	}
 	preset, ok := cfg.factory.Preset(claim.Ticket.Agent)
 	if !ok {
 		message := missingPresetMessage(claim.Ticket.Agent)
@@ -461,31 +474,25 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 	var gateStepName string
 	var gate *runner.Gate
 	var automationNoTimeout bool
-	var loadedRun tickets.Run
-	var loadedTicket tickets.Ticket
-	var runLoaded bool
-	loadRunAndTicket := func() error {
-		if runLoaded {
-			return nil
-		}
-		var loadErr error
-		loadedRun, loadErr = e.Store.Run(ctx, runID)
-		if loadErr != nil {
-			return loadErr
-		}
-		loadedTicket, loadErr = e.Store.Ticket(ctx, loadedRun.TicketID)
-		if loadErr != nil {
-			return loadErr
-		}
-		runLoaded = true
-		return nil
-	}
-	configRun, err := e.Store.Run(ctx, runID)
+	loadedRun, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return err
 	}
-	cfg := e.configForRun(ctx, configRun)
+	cfg := e.configForRun(ctx, loadedRun)
 	runFac := cfg.factory
+	var loadedTicket tickets.Ticket
+	var ticketLoaded bool
+	loadTicket := func() error {
+		if ticketLoaded {
+			return nil
+		}
+		var loadErr error
+		if loadedTicket, loadErr = e.Store.Ticket(ctx, loadedRun.TicketID); loadErr != nil {
+			return loadErr
+		}
+		ticketLoaded = true
+		return nil
+	}
 	if completion.State == tickets.RunWaiting {
 		gateStepName = completion.GateStep
 		if gateStepName == "" && completion.Checkpoint != nil {
@@ -499,7 +506,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 				}
 			}
 		}
-		if err := loadRunAndTicket(); err != nil {
+		if err := loadTicket(); err != nil {
 			return err
 		}
 		gate = lookupGateIn(runFac, loadedTicket.Agent, gateStepName)
@@ -546,7 +553,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 	wantStepTriggers := len(completion.Triggers) > 0 && (runStatus == tickets.RunSucceeded || runStatus == tickets.RunWaiting)
 	wantOnMerge := pr != nil && pr.Merged && runStatus == tickets.RunSucceeded
 	if wantStepTriggers || wantOnMerge {
-		if err := loadRunAndTicket(); err != nil {
+		if err := loadTicket(); err != nil {
 			return err
 		}
 		if loadedRun.Kind == tickets.RunKindAgent && loadedRun.Status == tickets.RunRunning && !loadedRun.CancelRequested && loadedTicket.State == tickets.StateWorking {

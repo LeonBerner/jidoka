@@ -367,7 +367,7 @@ var postgresMigrations = []postgresMigration{
 			`CREATE TABLE IF NOT EXISTS factory_snapshots (
   hash TEXT PRIMARY KEY,
   body BYTEA NOT NULL,
-  created_at TEXT NOT NULL)`,
+  used_at TEXT NOT NULL)`,
 		},
 	},
 }

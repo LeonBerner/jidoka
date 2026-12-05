@@ -127,7 +127,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
 	// A run queued before snapshots existed has no hash.
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, ""); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -141,10 +141,10 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	}
 }
 
-func TestARunWhoseSnapshotIsGoneUsesTheCurrentFactory(t *testing.T) {
+func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "no-such-hash"); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "no-such-hash", []byte("not a snapshot")); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -153,7 +153,7 @@ func TestARunWhoseSnapshotIsGoneUsesTheCurrentFactory(t *testing.T) {
 	if err != nil || request == nil || len(request.Steps) != 3 {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
-	if !strings.Contains(log.String(), "snapshot is unavailable") {
+	if !strings.Contains(log.String(), "snapshot is unreadable") {
 		t.Fatalf("the fallback was not logged: %q", log.String())
 	}
 }
@@ -260,6 +260,45 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	}
 	if _, err := e.Store.FactorySnapshot(t.Context(), current.hash); err != nil {
 		t.Fatalf("current snapshot lost: %v", err)
+	}
+}
+
+// Two replicas on different factories share a store. One prunes snapshots
+// between the other's queues, and the later runs still resolve their own.
+func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
+	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false)
+
+	early := newTicket(t, first, "early")
+	if err := first.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// The run ends, so nothing refers to the first replica's snapshot, and
+	// the grace period passes.
+	if _, err := first.Store.Cancel(t.Context(), early.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	first.Store.SetClock(func() time.Time { return time.Now().Add(2 * tickets.SnapshotGrace) })
+	if deleted, err := second.PruneSnapshots(t.Context()); err != nil || deleted != 1 {
+		t.Fatalf("pruned %d, err = %v, want the first replica's snapshot", deleted, err)
+	}
+
+	// The first replica queues again, though it saved nothing since.
+	late := newTicket(t, first, "late")
+	if err := first.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := second.PruneSnapshots(t.Context()); err != nil || deleted != 0 {
+		t.Fatalf("pruned %d, err = %v, a queued run needs its snapshot", deleted, err)
+	}
+	var log strings.Builder
+	second.Log = &log
+	request, err := second.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	if err != nil || request == nil || request.TicketID != late.ID {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if len(request.Steps) != 3 || request.Files["prompts/rules.md"] != "rules one" || log.Len() != 0 {
+		t.Fatalf("the run lost its factory: steps = %d, files = %v, log = %q", len(request.Steps), request.Files, log.String())
 	}
 }
 

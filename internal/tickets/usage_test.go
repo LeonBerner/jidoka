@@ -8,7 +8,7 @@ import (
 func endRun(t *testing.T, store *Store, sourceKey, status string, tokens int64, cost *float64) {
 	t.Helper()
 	ticket := createTicket(t, store, sourceKey)
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
@@ -35,7 +35,7 @@ func TestUsageCountsRunsByTheDayTheyEnded(t *testing.T) {
 	endRun(t, store, "api:failed", RunFailed, 50, &cost)
 	endRun(t, store, "api:timed-out", RunTimedOut, 0, nil)
 	cancelled := createTicket(t, store, "api:cancelled")
-	if _, err := store.QueueRun(t.Context(), cancelled.ID, "claude", ""); err != nil {
+	if _, err := store.QueueRun(t.Context(), cancelled.ID, "claude", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.Cancel(t.Context(), cancelled.ID, "alice"); err != nil {
