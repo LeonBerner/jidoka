@@ -7,7 +7,7 @@ import { createServer } from "vite";
 function setupDOM(url = "http://localhost/#/automations") {
   const dom = new JSDOM('<div id="root"></div>', { url });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "HTMLElement", "MouseEvent", "KeyboardEvent", "Event", "localStorage", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "HTMLElement", "MouseEvent", "KeyboardEvent", "Event", "CustomEvent", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "localStorage", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -64,7 +64,7 @@ test("Jobs page shows only Board and List (Automations tab is removed)", { timeo
 
   await eventually(() => assert.ok(document.querySelector('[aria-label="Show jobs as"]')));
   assert.deepEqual([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent), ["Board", "List"]);
-  assert.equal(document.querySelector("table.automations"), null);
+  assert.equal(document.querySelector("tr[data-automation]"), null);
 });
 
 test("Automations page lists file and UI automations, creates/edits/deletes, and runs with overrides opening the job", { timeout: 30000 }, async context => {
@@ -165,25 +165,25 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations-view.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
   const runners = [{ name: "vm-runner", last_contact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] }];
   await act(async () => root.render(React.createElement(AutomationsPage, { runners, onSignedOut() {} })));
 
-  await eventually(() => assert.equal(document.querySelectorAll("table.automations tbody tr").length, 2));
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 2));
   assert.equal(document.querySelector("h1").textContent, "Automations");
 
-  const rows = [...document.querySelectorAll("table.automations tbody tr")];
+  const rows = [...document.querySelectorAll("tr[data-automation]")];
   // Row 0: file-based scheduled automation (no Edit/Delete buttons).
   assert.match(rows[0].textContent, /nightly-review/);
   assert.match(rows[0].textContent, /File/);
   assert.match(rows[0].textContent, /0 9 \* \* 1-5/);
   assert.match(rows[0].textContent, /Done/);
-  assert.equal(rows[0].querySelector("a.automation-last-run").getAttribute("href"), "#/jobs/t_last1");
+  assert.equal(rows[0].querySelector("a[data-last-run]").getAttribute("href"), "#/jobs/t_last1");
   assert.equal(rows[0].querySelector('button[aria-label="Edit nightly-review"]'), null);
 
   // Row 1: UI-managed manual automation with Codex override.
   assert.match(rows[1].textContent, /manual-codex-audit/);
-  assert.match(rows[1].textContent, /Codex · gpt-5-codex/);
+  assert.match(rows[1].textContent, /Codex.*gpt-5-codex/);
   assert.match(rows[1].textContent, /Manual/);
   assert.ok(rows[1].querySelector('button[aria-label="Edit manual-codex-audit"]'));
   assert.ok(rows[1].querySelector('button[aria-label="Delete manual-codex-audit"]'));
@@ -209,7 +209,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     timezone: "",
     prompt: "Fix lint issues.",
   });
-  await eventually(() => assert.equal(document.querySelectorAll("table.automations tbody tr").length, 3));
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 3));
 
   // Click Run on nightly-review -> opens modal pre-filled; submit as-is -> navigates to normal job route.
   const firstRunButton = document.querySelector('button[aria-label="Run nightly-review"]');
@@ -232,7 +232,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await setControlValue(document.querySelector("#automation-run-harness"), "codex");
   await setControlValue(document.querySelector("#automation-run-model"), "gpt-5-codex");
   await setControlValue(document.querySelector("#automation-run-prompt"), "Focus only on security PRs.");
-  assert.ok(document.querySelector(".automation-prompt-edited"));
+  assert.match(document.querySelector(`[role="dialog"]`).textContent, /Edited for this run/);
 
   // Error keeps dialog open; retry succeeds and opens the job.
   failNextRun = true;
@@ -298,14 +298,14 @@ test("Automations empty state offers New automation and documents factory/automa
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations-view.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
 
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
   const text = document.querySelector('[data-slot="empty-state"]').textContent;
   assert.match(text, /No automations yet/);
   assert.match(text, /factory\/automations\//);
-  assert.equal(document.querySelector("table.automations"), null);
+  assert.equal(document.querySelector("tr[data-automation]"), null);
 });
 
 test("Automations dialogs edit and override pipeline vars when the selected pipeline declares inputs", { timeout: 30000 }, async context => {
@@ -356,7 +356,7 @@ test("Automations dialogs edit and override pipeline vars when the selected pipe
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations-view.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
 
@@ -384,7 +384,7 @@ test("Automations dialogs edit and override pipeline vars when the selected pipe
   await eventually(() => assert.ok(document.querySelector("#automation-run-var-environment")));
   assert.equal(document.querySelector("#automation-run-var-environment").value, "staging");
   await setControlValue(document.querySelector("#automation-run-var-environment"), "prod");
-  assert.ok(document.querySelector(".automation-prompt-edited"));
+  assert.match(document.querySelector(`[role="dialog"]`).textContent, /Edited for this run/);
   await act(async () => document.querySelector('[role="dialog"] button[type="submit"]').dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   await eventually(() => assert.equal(runBodies.length, 1));
   assert.deepEqual(runBodies[0], { vars: { environment: "prod", region: "us-east-1" } });
@@ -434,7 +434,7 @@ test("Editing an automation preserves saved vars when saved before pipeline meta
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations-view.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector('button[aria-label="Edit deploy-staging"]')));
 

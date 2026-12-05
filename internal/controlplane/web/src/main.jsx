@@ -11,7 +11,7 @@ import { AppShell, BootSkeleton } from "./app-shell.jsx";
 import { CommandPalette } from "./command-palette.jsx";
 import { inboxItems, inboxPath } from "./inbox.js";
 import { InboxPage } from "./inbox-page.jsx";
-import { AutomationsPage } from "./automations-view.jsx";
+import { AutomationsPage } from "./automations/automations-page.jsx";
 import { DashboardPage } from "./dashboard/dashboard-page.jsx";
 import { JobPage } from "./job/page.jsx";
 import { JobsPage } from "./jobs/jobs-page.jsx";
@@ -216,7 +216,7 @@ function App() {
     avatar={user?.avatar_url}
     onOpenPalette={() => setPaletteOpen(true)}
     signOut={{ busy: signingOut, run: signOut }}
-    tokens={["inbox", "jobs", "dashboard", "job", "new", "runners"].includes(route.view) || (route.view === "settings" && settingsPageOnTokens(route.page, role))}
+    tokens={["inbox", "jobs", "dashboard", "job", "new", "runners", "automations"].includes(route.view) || (route.view === "settings" && settingsPageOnTokens(route.page, role))}
   >
     {route.view === "inbox" && <InboxPage inbox={{ ...inbox, items }} role={role} onRefresh={refreshInbox} onSignedOut={signedOut} />}
     {route.view === "jobs" && <JobsPage runners={status.runners} role={role} onSignedOut={signedOut} />}

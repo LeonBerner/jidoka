@@ -23,7 +23,7 @@ const reply = (status, body) => ({ ok: status < 400, status, json: async () => b
 async function setupDOM(context, { url = "http://localhost/#/", fetchImpl }) {
   const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "MouseEvent", "HTMLElement", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -519,11 +519,11 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await act(async () => root.unmount());
 
   // AutomationsPage
-  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations-view.jsx");
+  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.jsx");
   root = await env.render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('.page .page-error[role="alert"]')?.textContent || "", /automations fetch failed/));
-  await act(async () => document.querySelector(".page-error button").click());
-  await eventually(() => assert.equal(document.querySelector(".page-error"), null));
+  await eventually(() => assert.match(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /automations fetch failed/));
+  await act(async () => document.querySelector("[data-slot=\"error-banner\"] button").click());
+  await eventually(() => assert.equal(document.querySelector("[data-slot=\"error-banner\"]"), null));
   await act(async () => root.unmount());
 
   // JobPage

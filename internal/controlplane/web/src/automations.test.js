@@ -8,8 +8,8 @@ import {
 
 test("formatNextDue describes future run times cleanly", () => {
   const now = Date.parse("2026-11-25T12:00:00Z");
-  assert.equal(formatNextDue("", now), "—");
-  assert.equal(formatNextDue("not-a-date", now), "—");
+  assert.equal(formatNextDue("", now), "Unknown");
+  assert.equal(formatNextDue("not-a-date", now), "Unknown");
   assert.equal(formatNextDue("2026-11-25T11:59:00Z", now), "Due now");
   assert.equal(formatNextDue("2026-11-25T12:00:00Z", now), "Due now");
   assert.equal(formatNextDue("2026-11-25T12:00:30Z", now), "in <1m");
