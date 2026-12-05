@@ -231,9 +231,18 @@ made no contact for 90 seconds shows as not responding. Revoking a runner's toke
 it from the list.
 
 A runner taken out of service, such as an old laptop, stays listed as not responding. Remove
-it from the Runners page, or with `DELETE /api/v1/runners/{name}`, once it holds no running
-job. Removing a runner that is online or still holds a run answers `409 Conflict`. A removed
-runner that asks for work again comes back.
+it from the Runners page, or with the `RemoveRunner` procedure of the
+[API contract](adr/0003-api-contract.md), once it holds no running job:
+
+```sh
+curl -X POST -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "old-laptop"}' \
+  http://127.0.0.1:7331/api/jidoka.v1.RunnerService/RemoveRunner
+```
+
+Removing a runner that is online or still holds a run fails with `failed_precondition`. A removed
+runner that asks for work again comes back. `ListRunners` in the same service lists every runner
+and the queue.
 
 ## When a runner is lost
 
