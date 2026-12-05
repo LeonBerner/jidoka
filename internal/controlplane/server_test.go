@@ -13,12 +13,11 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -57,7 +56,7 @@ func testConfig() config.Config {
 }
 
 func testFactory() *factory.Factory {
-	return &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "true"}}}}}
+	return &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
 }
 
 func (f *fixture) call(t *testing.T, method, path, token string, body any) (*http.Response, []byte) {
@@ -85,7 +84,7 @@ func (f *fixture) call(t *testing.T, method, path, token string, body any) (*htt
 	return response, data
 }
 
-func (f *fixture) queueRun(t *testing.T) runner.RunRequest {
+func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 	t.Helper()
 	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
@@ -93,11 +92,11 @@ func (f *fixture) queueRun(t *testing.T) runner.RunRequest {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("poll = %d: %s", response.StatusCode, body)
 	}
-	var run runner.RunRequest
+	var run runnerv1.RunRequest
 	if err := json.Unmarshal(body, &run); err != nil {
 		t.Fatal(err)
 	}
@@ -199,12 +198,12 @@ func TestServeStopsOnCancellation(t *testing.T) {
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "jidoka agent review"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent review"}}}},
 		Agents:  map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}},
 	}
 	run := f.queueRun(t)
 	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"step.started","message":"name=work"}`)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, protocol.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
 		t.Fatalf("events = %d: %s", response.StatusCode, body)
 	}
 	response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)
@@ -215,7 +214,7 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 		t.Fatalf("status = %d, body = %s, err = %v", response.StatusCode, body, err)
 	}
 	job := fleet.Runners[0].Jobs[0]
-	if job.Step != "work" || job.Preset != "default" || len(job.Agents) != 1 || job.Agents[0] != (protocol.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}) {
+	if job.Step != "work" || job.Preset != "default" || len(job.Agents) != 1 || job.Agents[0] != (runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}) {
 		t.Fatalf("job = %+v", job)
 	}
 }
@@ -307,7 +306,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	f := &fixture{server: server, store: store, http: web, token: token}
 
 	run := f.queueRun(t)
-	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, protocol.Completion{
+	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{
 		State: tickets.RunFailed,
 		Error: "private failure details",
 	})
@@ -381,7 +380,7 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 	if err := server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	pollBody, _ := json.Marshal(protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	pollBody, _ := json.Marshal(runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	pollReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runners/poll", bytes.NewReader(pollBody))
 	pollReq.Header.Set("Authorization", "Bearer "+token)
 	pollReq.Header.Set("Content-Type", "application/json")
@@ -389,13 +388,13 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var run runner.RunRequest
+	var run runnerv1.RunRequest
 	if err := json.NewDecoder(pollResp.Body).Decode(&run); err != nil {
 		t.Fatal(err)
 	}
 	pollResp.Body.Close()
 
-	compBody, _ := json.Marshal(protocol.Completion{State: tickets.RunFailed, Error: "boom"})
+	compBody, _ := json.Marshal(runnerv1.Completion{State: tickets.RunFailed, Error: "boom"})
 	compReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runs/"+run.RunID+"/complete", bytes.NewReader(compBody))
 	compReq.Header.Set("Authorization", "Bearer "+token)
 	compReq.Header.Set("Content-Type", "application/json")
@@ -487,7 +486,7 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 	if err := server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	pollBody, _ := json.Marshal(protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	pollBody, _ := json.Marshal(runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	pollReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runners/poll", bytes.NewReader(pollBody))
 	pollReq.Header.Set("Authorization", "Bearer "+token)
 	pollReq.Header.Set("Content-Type", "application/json")
@@ -495,13 +494,13 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var run runner.RunRequest
+	var run runnerv1.RunRequest
 	if err := json.NewDecoder(pollResp.Body).Decode(&run); err != nil {
 		t.Fatal(err)
 	}
 	pollResp.Body.Close()
 
-	compBody, _ := json.Marshal(protocol.Completion{State: tickets.RunFailed, Error: "boom"})
+	compBody, _ := json.Marshal(runnerv1.Completion{State: tickets.RunFailed, Error: "boom"})
 	compReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runs/"+run.RunID+"/complete", bytes.NewReader(compBody))
 	compReq.Header.Set("Authorization", "Bearer "+token)
 	compReq.Header.Set("Content-Type", "application/json")

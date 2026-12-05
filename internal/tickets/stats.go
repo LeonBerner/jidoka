@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // JobCounts counts jobs by where they are now.
@@ -674,7 +674,7 @@ func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Tim
 // step that ran no agent, such as a shell checkout or a revise that had
 // nothing to do, records no agents and is left out.
 func (s *Store) stepStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int) error {
-	where, args := repoClause("t.repo", repo, []any{stamp(first), protocol.StageSkipped})
+	where, args := repoClause("t.repo", repo, []any{stamp(first), runnerv1.StageSkipped})
 	rows, err := s.q().QueryContext(ctx, `SELECT substr(r.ended_at,1,10),s.name,COUNT(*) FROM run_stages s
   JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.ticket_id
   WHERE r.ended_at>=? AND s.state<>? AND s.agents<>''`+where+` GROUP BY 1,2`, args...)
@@ -744,7 +744,7 @@ type modelAccum struct {
 // (harness, model) pairs, its tokens and cost are split evenly across them so
 // totals across models are never double-counted.
 func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, repo string) error {
-	where, args := repoClause("t.repo", repo, []any{stamp(first), protocol.StageSkipped})
+	where, args := repoClause("t.repo", repo, []any{stamp(first), runnerv1.StageSkipped})
 	rows, err := s.q().QueryContext(ctx, `SELECT r.id,t.id,s.name,s.state,s.tokens,s.cost,s.cost_unknown,s.duration_millis,s.agents,
   t.pr_opened_at IS NOT NULL OR t.merged_at IS NOT NULL,
   t.merged_at IS NOT NULL,
@@ -787,7 +787,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 			return err
 		}
 		costUnknown := costUnknownInt != 0
-		var agents []protocol.Agent
+		var agents []runnerv1.Agent
 		if err := json.Unmarshal([]byte(agentsRaw), &agents); err != nil || len(agents) == 0 {
 			continue
 		}

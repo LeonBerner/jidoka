@@ -258,6 +258,7 @@ The packages are being regrouped into domain modules ([ADR 0001](docs/adr/0001-m
 Their imports must follow its dependency rule, which `internal/archtest` checks.
 
 ```text
+api/runner/v1          the runner protocol: every payload between control plane and runners, and the rules both apply, such as what a merge step is
 internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
 internal/tickets       jobs (tickets), runs, automations, users, sessions, invites, tokens, leases, in SQLite or PostgreSQL
@@ -277,7 +278,6 @@ internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Jo
 internal/runner        workspaces, steps, process supervision and the event log
 internal/sandbox       the macOS Seatbelt profile a local runner can confine its steps with
 internal/harness       agent files and Claude Code, Codex, Pi and agy commands and stream formatters
-internal/protocol      wire types and rules shared between control plane and runners, such as what a merge step is
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
 internal/archtest      the dependency rule, checked against the import graph

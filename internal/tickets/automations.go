@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // Automation is an automation created in the web app or API. Automations in
@@ -84,7 +84,7 @@ func (s *Store) Automation(ctx context.Context, name string) (Automation, error)
 // CreateAutomation saves a new UI-managed automation. It returns
 // ErrAutomationExists when an automation with the same name already exists.
 func (s *Store) CreateAutomation(ctx context.Context, a Automation) (Automation, error) {
-	if err := protocol.ValidateBaseBranch(a.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return Automation{}, err
 	}
 	pipeline := a.Pipeline
@@ -114,7 +114,7 @@ func (s *Store) CreateAutomation(ctx context.Context, a Automation) (Automation,
 
 // UpdateAutomation updates an existing UI-managed automation by name.
 func (s *Store) UpdateAutomation(ctx context.Context, a Automation) (Automation, error) {
-	if err := protocol.ValidateBaseBranch(a.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return Automation{}, err
 	}
 	pipeline := a.Pipeline

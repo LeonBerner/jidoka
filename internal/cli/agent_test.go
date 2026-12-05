@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -188,7 +188,7 @@ printf '{"type":"system","subtype":"init","model":"claude-opus-5-5"}\n'
 printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tokens":50,"output_tokens":10}}\n'
 `, logFile))
 
-	request := runner.RunRequest{
+	request := runnerv1.RunRequest{
 		RunID:      "run_0123456789abcdef01234567",
 		TicketID:   "t_1",
 		Preset:     "neon",
@@ -206,7 +206,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 			"scripts/revise.sh":  "#!/bin/sh\nset -e\n[ \"$(jidoka verdict)\" = revision_needed ] || exit 0\njidoka agent revise\nmv \"$JIDOKA_DIR/review.json\" \"$JIDOKA_DIR/first-review.json\"\njidoka agent review\njidoka verdict\n",
 			"scripts/publish.sh": "#!/bin/sh\nset -e\njidoka push\njidoka agent publish\n",
 		},
-		Steps: []runner.Step{
+		Steps: []runnerv1.Step{
 			{Name: "review", Run: "review.sh", Harness: "agy", Model: "gemini-4-neon-high"},
 			{Name: "revise", Run: "revise.sh", Harness: "agy", Model: "gemini-4-neon-high"},
 			{Name: "publish", Run: "publish.sh", Harness: "claude", Model: "opus"},
@@ -233,12 +233,12 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		t.Fatalf("result = %+v", result)
 	}
 
-	wantReview := []protocol.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
-	wantRevise := []protocol.Agent{
+	wantReview := []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
+	wantRevise := []runnerv1.Agent{
 		{Name: "revise", Harness: "agy", Model: "gemini-4-neon-high"},
 		{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"},
 	}
-	wantPublish := []protocol.Agent{{Name: "publish", Harness: "claude", Model: "opus"}}
+	wantPublish := []runnerv1.Agent{{Name: "publish", Harness: "claude", Model: "opus"}}
 	if !slices.Equal(result.Stages[0].Agents, wantReview) {
 		t.Fatalf("review stage agents = %+v, want %+v", result.Stages[0].Agents, wantReview)
 	}

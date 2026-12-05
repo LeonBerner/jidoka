@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 const testRunID = "run_0123456789abcdef01234567"
 
-func stepsRequest(steps ...Step) RunRequest {
-	return RunRequest{
+func stepsRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
+	return runnerv1.RunRequest{
 		RunID:         testRunID,
 		TicketID:      "t_1",
 		Preset:        "coding",
@@ -32,7 +32,7 @@ func stepsRequest(steps ...Step) RunRequest {
 	}
 }
 
-func prepare(t *testing.T, request RunRequest) Workspace {
+func prepare(t *testing.T, request runnerv1.RunRequest) Workspace {
 	t.Helper()
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home")})
@@ -42,7 +42,7 @@ func prepare(t *testing.T, request RunRequest) Workspace {
 	return workspace
 }
 
-func run(t *testing.T, request RunRequest) (RunResult, Workspace) {
+func run(t *testing.T, request runnerv1.RunRequest) (RunResult, Workspace) {
 	t.Helper()
 	workspace := prepare(t, request)
 	return RunSteps(t.Context(), request, workspace, t.TempDir()), workspace
@@ -62,10 +62,10 @@ func TestPrepareWorkspaceIsEmptyAndThePromptIsBesideIt(t *testing.T) {
 
 func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 	result, workspace := run(t, stepsRequest(
-		Step{Name: "plan", Run: `printf '%s|%s|%s|%s|%s' "$JIDOKA_JOB_ID" "$JIDOKA_PRESET" "$JIDOKA_REPO" "$JIDOKA_BRANCH" "$GIT_AUTHOR_NAME" > PLAN.md`},
-		Step{Name: "build", Run: `cat PLAN.md > out; printf '|' >> out; cat >> out`},
+		runnerv1.Step{Name: "plan", Run: `printf '%s|%s|%s|%s|%s' "$JIDOKA_JOB_ID" "$JIDOKA_PRESET" "$JIDOKA_REPO" "$JIDOKA_BRANCH" "$GIT_AUTHOR_NAME" > PLAN.md`},
+		runnerv1.Step{Name: "build", Run: `cat PLAN.md > out; printf '|' >> out; cat >> out`},
 	))
-	if result.State != StateSucceeded || result.Report == nil || result.Report.Outcome != protocol.OutcomeNoChange || result.Report.Summary != defaultSummary {
+	if result.State != StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != defaultSummary {
 		t.Fatalf("result = %+v", result)
 	}
 	out, err := os.ReadFile(filepath.Join(workspace.Directory, "out"))
@@ -78,7 +78,7 @@ func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 }
 
 func TestStepsRunFactoryScriptsByNameAndReadItsPrompts(t *testing.T) {
-	request := stepsRequest(Step{Name: "greet", Run: `greet.sh world > out`})
+	request := stepsRequest(runnerv1.Step{Name: "greet", Run: `greet.sh world > out`})
 	request.Files = map[string]string{
 		"scripts/greet.sh":    "#!/bin/sh\nprintf '%s, %s' \"$(cat \"$JIDOKA_DIR/prompts/greeting.md\")\" \"$1\"\n",
 		"prompts/greeting.md": "Hello",
@@ -109,7 +109,7 @@ func TestPrepareWorkspaceRejectsFactoryFilesOutsideItsDirectories(t *testing.T) 
 }
 
 func TestResultFileIsTheSummary(t *testing.T) {
-	result, _ := run(t, stepsRequest(Step{Name: "ship", Run: `printf 'Opened https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "ship", Run: `printf 'Opened https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`}))
 	if result.Report == nil || result.Report.Summary != "Opened https://example.test/pull/1" {
 		t.Fatalf("result = %+v", result)
 	}
@@ -117,13 +117,13 @@ func TestResultFileIsTheSummary(t *testing.T) {
 
 func TestFailingStepStopsTheRun(t *testing.T) {
 	result, workspace := run(t, stepsRequest(
-		Step{Name: "test", Run: "exit 3"},
-		Step{Name: "ship", Run: "touch shipped"},
+		runnerv1.Step{Name: "test", Run: "exit 3"},
+		runnerv1.Step{Name: "ship", Run: "touch shipped"},
 	))
 	if result.State != StateFailed || result.Report != nil || !strings.Contains(result.Error, "step test: command exited with status 3") {
 		t.Fatalf("result = %+v", result)
 	}
-	if result.Stages[1].State != protocol.StageSkipped {
+	if result.Stages[1].State != runnerv1.StageSkipped {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
 	if _, err := os.Stat(filepath.Join(workspace.Directory, "shipped")); !os.IsNotExist(err) {
@@ -133,10 +133,10 @@ func TestFailingStepStopsTheRun(t *testing.T) {
 
 func TestFailedStepKeepsResultFile(t *testing.T) {
 	result, _ := run(t, stepsRequest(
-		Step{Name: "check", Run: `printf 'Check test failed: https://ci.example.test/1\n' > "$JIDOKA_DIR/result.md"; exit 1`},
-		Step{Name: "ship", Run: "true"},
+		runnerv1.Step{Name: "check", Run: `printf 'Check test failed: https://ci.example.test/1\n' > "$JIDOKA_DIR/result.md"; exit 1`},
+		runnerv1.Step{Name: "ship", Run: "true"},
 	))
-	if result.State != StateFailed || result.Report == nil || result.Report.Outcome != protocol.OutcomeFailed || result.Report.Summary != "Check test failed: https://ci.example.test/1" {
+	if result.State != StateFailed || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeFailed || result.Report.Summary != "Check test failed: https://ci.example.test/1" {
 		t.Fatalf("result = %+v", result)
 	}
 	if !strings.Contains(result.Error, "step check: command exited with status 1") {
@@ -145,8 +145,8 @@ func TestFailedStepKeepsResultFile(t *testing.T) {
 
 	// An earlier succeeding step's result.md is not attributed to a later step that failed without writing one.
 	stale, _ := run(t, stepsRequest(
-		Step{Name: "publish", Run: `printf 'Opened: https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`},
-		Step{Name: "merge", Run: `echo 'network down' >&2; exit 1`},
+		runnerv1.Step{Name: "publish", Run: `printf 'Opened: https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`},
+		runnerv1.Step{Name: "merge", Run: `echo 'network down' >&2; exit 1`},
 	))
 	if stale.State != StateFailed || stale.Report != nil || !strings.Contains(stale.Error, "network down") {
 		t.Fatalf("stale = %+v", stale)
@@ -154,16 +154,16 @@ func TestFailedStepKeepsResultFile(t *testing.T) {
 
 	// Overwriting an earlier result.md on failure keeps the failing step's explanation.
 	overwritten, _ := run(t, stepsRequest(
-		Step{Name: "publish", Run: `printf 'Opened: https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`},
-		Step{Name: "merge", Run: `printf 'Check lint failed\n' > "$JIDOKA_DIR/result.md"; exit 1`},
+		runnerv1.Step{Name: "publish", Run: `printf 'Opened: https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`},
+		runnerv1.Step{Name: "merge", Run: `printf 'Check lint failed\n' > "$JIDOKA_DIR/result.md"; exit 1`},
 	))
-	if overwritten.State != StateFailed || overwritten.Report == nil || overwritten.Report.Outcome != protocol.OutcomeFailed || overwritten.Report.Summary != "Check lint failed" {
+	if overwritten.State != StateFailed || overwritten.Report == nil || overwritten.Report.Outcome != runnerv1.OutcomeFailed || overwritten.Report.Summary != "Check lint failed" {
 		t.Fatalf("overwritten = %+v", overwritten)
 	}
 
 	// An unreadable result.md on failure does not hide the step's own error.
 	badLink, _ := run(t, stepsRequest(
-		Step{Name: "check", Run: `ln -s /etc/passwd "$JIDOKA_DIR/result.md"; echo 'boom' >&2; exit 2`},
+		runnerv1.Step{Name: "check", Run: `ln -s /etc/passwd "$JIDOKA_DIR/result.md"; echo 'boom' >&2; exit 2`},
 	))
 	if badLink.State != StateFailed || badLink.Report != nil || !strings.Contains(badLink.Error, "boom") {
 		t.Fatalf("badLink = %+v", badLink)
@@ -171,7 +171,7 @@ func TestFailedStepKeepsResultFile(t *testing.T) {
 }
 
 func TestAFailedStepSaysWhatItLastWroteToStderr(t *testing.T) {
-	result, _ := run(t, stepsRequest(Step{Name: "publish", Run: `echo progress; printf 'warming up\njidoka: GitHub rejected the push: no workflows  \n\n' >&2; exit 2`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "publish", Run: `echo progress; printf 'warming up\njidoka: GitHub rejected the push: no workflows  \n\n' >&2; exit 2`}))
 	want := "step publish: command exited with status 2: jidoka: GitHub rejected the push: no workflows"
 	if result.State != StateFailed || result.Error != want || result.Stages[0].Error != "command exited with status 2: jidoka: GitHub rejected the push: no workflows" {
 		t.Fatalf("result = %+v", result)
@@ -179,18 +179,18 @@ func TestAFailedStepSaysWhatItLastWroteToStderr(t *testing.T) {
 }
 
 func TestAFailedStepWithLongStderrKeepsItsEnd(t *testing.T) {
-	result, _ := run(t, stepsRequest(Step{Name: "test", Run: `head -c 100000 /dev/zero | tr '\0' x >&2; echo >&2; printf 'the tests failed' >&2; exit 1`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "test", Run: `head -c 100000 /dev/zero | tr '\0' x >&2; echo >&2; printf 'the tests failed' >&2; exit 1`}))
 	if result.Error != "step test: command exited with status 1: the tests failed" {
 		t.Fatalf("error = %.200q", result.Error)
 	}
-	result, _ = run(t, stepsRequest(Step{Name: "test", Run: `head -c 100000 /dev/zero | tr '\0' x >&2; exit 1`}))
+	result, _ = run(t, stepsRequest(runnerv1.Step{Name: "test", Run: `head -c 100000 /dev/zero | tr '\0' x >&2; exit 1`}))
 	if len(result.Error) > 600 || !strings.Contains(result.Error, "status 1: …xxx") {
 		t.Fatalf("error = %.200q (%d bytes)", result.Error, len(result.Error))
 	}
 }
 
 func TestAFailingCommandFailsItsStep(t *testing.T) {
-	result, workspace := run(t, stepsRequest(Step{Name: "test", Run: "false\ntouch after"}))
+	result, workspace := run(t, stepsRequest(runnerv1.Step{Name: "test", Run: "false\ntouch after"}))
 	if result.State != StateFailed || !strings.Contains(result.Error, "step test: command exited with status 1") {
 		t.Fatalf("result = %+v", result)
 	}
@@ -200,7 +200,7 @@ func TestAFailingCommandFailsItsStep(t *testing.T) {
 }
 
 func TestAStepMayIgnoreThePrompt(t *testing.T) {
-	request := stepsRequest(Step{Name: "skip", Run: "true"}, Step{Name: "again", Run: "true"})
+	request := stepsRequest(runnerv1.Step{Name: "skip", Run: "true"}, runnerv1.Step{Name: "again", Run: "true"})
 	request.Prompt = strings.Repeat("a long prompt ", 1<<16)
 	if result, _ := run(t, request); result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
@@ -209,8 +209,8 @@ func TestAStepMayIgnoreThePrompt(t *testing.T) {
 
 func TestAQuestionFileDoesNotStopTheRun(t *testing.T) {
 	result, _ := run(t, stepsRequest(
-		Step{Name: "plan", Run: `printf 'Which database?\n' > "$JIDOKA_DIR/result.md"`},
-		Step{Name: "build", Run: `printf 'Built.' > "$JIDOKA_DIR/result.md"`},
+		runnerv1.Step{Name: "plan", Run: `printf 'Which database?\n' > "$JIDOKA_DIR/result.md"`},
+		runnerv1.Step{Name: "build", Run: `printf 'Built.' > "$JIDOKA_DIR/result.md"`},
 	))
 	if result.State != StateSucceeded || result.Report == nil || result.Report.Summary != "Built." || result.Stages[1].State != string(StateSucceeded) {
 		t.Fatalf("result = %+v", result)
@@ -218,12 +218,12 @@ func TestAQuestionFileDoesNotStopTheRun(t *testing.T) {
 }
 
 func TestStepTimeoutAndRunTimeout(t *testing.T) {
-	step := Step{Name: "slow", Run: "sleep 30", TimeoutMillis: 200}
+	step := runnerv1.Step{Name: "slow", Run: "sleep 30", TimeoutMillis: 200}
 	result, _ := run(t, stepsRequest(step))
 	if result.State != StateTimedOut || result.Stages[0].State != string(StateTimedOut) {
 		t.Fatalf("result = %+v", result)
 	}
-	request := stepsRequest(Step{Name: "slow", Run: "sleep 30"})
+	request := stepsRequest(runnerv1.Step{Name: "slow", Run: "sleep 30"})
 	request.TimeoutMillis = 200
 	if result, _ := run(t, request); result.State != StateTimedOut {
 		t.Fatalf("result = %+v", result)
@@ -231,19 +231,19 @@ func TestStepTimeoutAndRunTimeout(t *testing.T) {
 }
 
 func TestAQuietStepIsStoppedAndABusyOneIsNot(t *testing.T) {
-	quiet := Step{Name: "quiet", Run: "echo start; sleep 30", IdleTimeoutMillis: 300}
+	quiet := runnerv1.Step{Name: "quiet", Run: "echo start; sleep 30", IdleTimeoutMillis: 300}
 	result, _ := run(t, stepsRequest(quiet))
 	if result.State != StateTimedOut || result.Stages[0].State != string(StateTimedOut) || !strings.Contains(result.Error, "printing nothing for 300ms") {
 		t.Fatalf("result = %+v", result)
 	}
-	busy := Step{Name: "busy", Run: "for i in 1 2 3 4 5 6; do echo $i; sleep 0.1; done", IdleTimeoutMillis: 300}
+	busy := runnerv1.Step{Name: "busy", Run: "for i in 1 2 3 4 5 6; do echo $i; sleep 0.1; done", IdleTimeoutMillis: 300}
 	if result, _ := run(t, stepsRequest(busy)); result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
 }
 
 func TestAStoppedStepGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
-	step := Step{Name: "agent", Run: `trap 'printf "{\"tokens\":7,\"cost\":0.5}" > "$JIDOKA_DIR/usage.json"; exit 143' TERM; echo start; while :; do sleep 0.05; done`, IdleTimeoutMillis: 300}
+	step := runnerv1.Step{Name: "agent", Run: `trap 'printf "{\"tokens\":7,\"cost\":0.5}" > "$JIDOKA_DIR/usage.json"; exit 143' TERM; echo start; while :; do sleep 0.05; done`, IdleTimeoutMillis: 300}
 	result, _ := run(t, stepsRequest(step))
 	if result.State != StateTimedOut {
 		t.Fatalf("result = %+v", result)
@@ -256,7 +256,7 @@ func TestAStoppedStepGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 // A shell step can exit on SIGTERM at once while the agent it started is
 // still cleaning up. The grace period covers the agent too.
 func TestTheGracePeriodCoversAStepsChildren(t *testing.T) {
-	step := Step{Name: "review", Run: `sh -c 'trap "sleep 1; printf \"{\\\"cost\\\":0.75}\" > \"$JIDOKA_DIR/usage.json\"; exit 143" TERM; echo start; while :; do sleep 0.05; done'`, IdleTimeoutMillis: 300}
+	step := runnerv1.Step{Name: "review", Run: `sh -c 'trap "sleep 1; printf \"{\\\"cost\\\":0.75}\" > \"$JIDOKA_DIR/usage.json\"; exit 143" TERM; echo start; while :; do sleep 0.05; done'`, IdleTimeoutMillis: 300}
 	result, _ := run(t, stepsRequest(step))
 	if result.State != StateTimedOut {
 		t.Fatalf("result = %+v", result)
@@ -267,11 +267,11 @@ func TestTheGracePeriodCoversAStepsChildren(t *testing.T) {
 }
 
 func TestControlFilesMustBeSmallRegularFiles(t *testing.T) {
-	result, _ := run(t, stepsRequest(Step{Name: "link", Run: `ln -s /etc/passwd "$JIDOKA_DIR/result.md"`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "link", Run: `ln -s /etc/passwd "$JIDOKA_DIR/result.md"`}))
 	if result.State != StateFailed || !strings.Contains(result.Error, "not a regular file") {
 		t.Fatalf("result = %+v", result)
 	}
-	result, _ = run(t, stepsRequest(Step{Name: "big", Run: `head -c 70000 /dev/zero | tr '\0' x > "$JIDOKA_DIR/result.md"`}))
+	result, _ = run(t, stepsRequest(runnerv1.Step{Name: "big", Run: `head -c 70000 /dev/zero | tr '\0' x > "$JIDOKA_DIR/result.md"`}))
 	if result.State != StateFailed || !strings.Contains(result.Error, "larger than") {
 		t.Fatalf("result = %+v", result)
 	}
@@ -281,7 +281,7 @@ func TestRunStepsRejectsNoStepsAndBadVars(t *testing.T) {
 	if result, _ := run(t, stepsRequest()); result.State != StateFailed || result.Error != "the preset has no steps" {
 		t.Fatalf("result = %+v", result)
 	}
-	request := stepsRequest(Step{Name: "x", Run: "true"})
+	request := stepsRequest(runnerv1.Step{Name: "x", Run: "true"})
 	request.Vars = map[string]string{"PATH": "/evil"}
 	root := t.TempDir()
 	if _, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Home: filepath.Join(root, "home")}); err == nil {
@@ -291,9 +291,9 @@ func TestRunStepsRejectsNoStepsAndBadVars(t *testing.T) {
 
 func TestEachStepRecordsTheUsageItsAgentReported(t *testing.T) {
 	result, _ := run(t, stepsRequest(
-		Step{Name: "plan", Run: `printf '{"tokens":100,"cost":0.25}' > "$JIDOKA_DIR/usage.json"`},
-		Step{Name: "build", Run: `true`},
-		Step{Name: "review", Run: `printf '{"tokens":40,"cost":0.05}' > "$JIDOKA_DIR/usage.json"`},
+		runnerv1.Step{Name: "plan", Run: `printf '{"tokens":100,"cost":0.25}' > "$JIDOKA_DIR/usage.json"`},
+		runnerv1.Step{Name: "build", Run: `true`},
+		runnerv1.Step{Name: "review", Run: `printf '{"tokens":40,"cost":0.05}' > "$JIDOKA_DIR/usage.json"`},
 	))
 	if result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
@@ -302,7 +302,7 @@ func TestEachStepRecordsTheUsageItsAgentReported(t *testing.T) {
 	if plan.Tokens == nil || *plan.Tokens != 100 || *plan.Cost != 0.25 || build.Tokens != nil || build.Cost != nil || *review.Tokens != 40 {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
-	tokens, cost := protocol.Totals(result.Stages)
+	tokens, cost := runnerv1.Totals(result.Stages)
 	if *tokens != 140 || *cost != 0.3 {
 		t.Fatalf("totals = %d, %v", *tokens, *cost)
 	}
@@ -312,11 +312,11 @@ func TestEachStepRecordsTheUsageItsAgentReported(t *testing.T) {
 // an agent that reported nothing records no zero cost.
 func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 	result, _ := run(t, stepsRequest(
-		Step{Name: "review", Run: `printf '{"tokens":0,"cost":0,"agents":[{"name":"review","harness":"agy","model":"gemini-4-neon-high"},{"name":"revise","harness":"claude"}]}' > "$JIDOKA_DIR/usage.json"`},
-		Step{Name: "build", Run: `true`},
+		runnerv1.Step{Name: "review", Run: `printf '{"tokens":0,"cost":0,"agents":[{"name":"review","harness":"agy","model":"gemini-4-neon-high"},{"name":"revise","harness":"claude"}]}' > "$JIDOKA_DIR/usage.json"`},
+		runnerv1.Step{Name: "build", Run: `true`},
 	))
 	review, build := result.Stages[0], result.Stages[1]
-	want := []protocol.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "claude"}}
+	want := []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "claude"}}
 	if !slices.Equal(review.Agents, want) || review.Tokens != nil || review.Cost != nil || build.Agents != nil {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
@@ -326,8 +326,8 @@ func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 // not as free, and a step with some known cost keeps it as a part.
 func TestAStepWithNoReportedCostShowsItUnknown(t *testing.T) {
 	result, _ := run(t, stepsRequest(
-		Step{Name: "review", Run: `printf '{"tokens":40,"cost":0,"cost_unknown":true}' > "$JIDOKA_DIR/usage.json"`},
-		Step{Name: "revise", Run: `printf '{"tokens":60,"cost":0.2,"cost_unknown":true}' > "$JIDOKA_DIR/usage.json"`},
+		runnerv1.Step{Name: "review", Run: `printf '{"tokens":40,"cost":0,"cost_unknown":true}' > "$JIDOKA_DIR/usage.json"`},
+		runnerv1.Step{Name: "revise", Run: `printf '{"tokens":60,"cost":0.2,"cost_unknown":true}' > "$JIDOKA_DIR/usage.json"`},
 	))
 	review, revise := result.Stages[0], result.Stages[1]
 	if review.Tokens == nil || *review.Tokens != 40 || review.Cost != nil || !review.CostUnknown {
@@ -343,7 +343,7 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, _ := run(t, stepsRequest(Step{Name: "path", Run: `[ "$(readlink "$(command -v jidoka)")" = '` + executable + `' ]`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "path", Run: `[ "$(readlink "$(command -v jidoka)")" = '` + executable + `' ]`}))
 	if result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
@@ -355,20 +355,21 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 	const record = `printf '%s %s %s\n' "$JIDOKA_FORGE_TOKEN" "$GH_TOKEN" "$GITHUB_TOKEN" >> "$JIDOKA_DIR/../tokens"`
 	request := stepsRequest(
-		Step{Name: "one", Run: record},
-		Step{Name: "two", Run: record},
-		Step{Name: "three", Run: record},
+		runnerv1.Step{Name: "one", Run: record},
+		runnerv1.Step{Name: "two", Run: record},
+		runnerv1.Step{Name: "three", Run: record},
 	)
-	request.GitHubToken = "first"
+	request.ForgeToken = "first"
 	calls := 0
-	request.RefreshToken = func(context.Context) (string, error) {
+	workspace := prepare(t, request)
+	workspace.RefreshToken = func(context.Context) (string, error) {
 		calls++
 		if calls == 3 {
 			return "", errors.New("control plane unreachable")
 		}
 		return fmt.Sprintf("fresh-%d", calls), nil
 	}
-	result, workspace := run(t, request)
+	result := RunSteps(t.Context(), request, workspace, t.TempDir())
 	if result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
@@ -384,7 +385,7 @@ func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 // The workspace is removed after the run, so a change a step could not push
 // leaves with the result.
 func TestARunCarriesThePatchAStepSaved(t *testing.T) {
-	result, _ := run(t, stepsRequest(Step{Name: "publish", Run: `printf 'Subject: [PATCH] Use Postgres\n' > "$JIDOKA_DIR/change.patch"; exit 1`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "publish", Run: `printf 'Subject: [PATCH] Use Postgres\n' > "$JIDOKA_DIR/change.patch"; exit 1`}))
 	if result.State != StateFailed || string(result.Patch) != "Subject: [PATCH] Use Postgres\n" {
 		t.Fatalf("result = %+v", result)
 	}
@@ -397,7 +398,7 @@ func TestARunWithoutAPatchOrWithOneTooLargeCarriesNone(t *testing.T) {
 		`head -c 4194305 /dev/zero > "$JIDOKA_DIR/change.patch"; exit 1`,
 		`ln -s /etc/hosts "$JIDOKA_DIR/change.patch"; exit 1`,
 	} {
-		result, _ := run(t, stepsRequest(Step{Name: "publish", Run: script}))
+		result, _ := run(t, stepsRequest(runnerv1.Step{Name: "publish", Run: script}))
 		if result.Patch != nil {
 			t.Fatalf("%s: patch is %d bytes", script, len(result.Patch))
 		}
@@ -416,7 +417,7 @@ func fakeJidoka(t *testing.T, body string) string {
 }
 
 // runWithJidoka runs request with jidoka as the program steps call jidoka.
-func runWithJidoka(t *testing.T, request RunRequest, jidoka string) (RunResult, Workspace) {
+func runWithJidoka(t *testing.T, request runnerv1.RunRequest, jidoka string) (RunResult, Workspace) {
 	t.Helper()
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
@@ -434,8 +435,8 @@ func jidokaHandingOver(t *testing.T, ship string) string {
 // The merge step hands the pull request to the control plane through the
 // runner, so the run ends without waiting on CI.
 func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
-	result, _ := runWithJidoka(t, stepsRequest(Step{Name: "merge", Run: "jidoka merge --require-gate"}), jidokaHandingOver(t, `{"verdict":"accepted"}`))
-	if result.State != StateSucceeded || result.Ship == nil || *result.Ship != (protocol.Ship{Verdict: "accepted"}) {
+	result, _ := runWithJidoka(t, stepsRequest(runnerv1.Step{Name: "merge", Run: "jidoka merge --require-gate"}), jidokaHandingOver(t, `{"verdict":"accepted"}`))
+	if result.State != StateSucceeded || result.Ship == nil || *result.Ship != (runnerv1.Ship{Verdict: "accepted"}) {
 		t.Fatalf("result = %+v", result)
 	}
 	for _, jidoka := range []string{
@@ -447,7 +448,7 @@ func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
 		jidokaHandingOver(t, `{"verdict":"changes_requested"}}`),
 		fakeJidoka(t, `printf '{"verdict":"accepted"}' >&"$JIDOKA_HANDOFF_FD"; exit 1`),
 	} {
-		if result, _ := runWithJidoka(t, stepsRequest(Step{Name: "merge", Run: "jidoka merge"}), jidoka); result.Ship != nil {
+		if result, _ := runWithJidoka(t, stepsRequest(runnerv1.Step{Name: "merge", Run: "jidoka merge"}), jidoka); result.Ship != nil {
 			t.Fatalf("ship = %+v", result.Ship)
 		}
 	}
@@ -457,7 +458,7 @@ func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
 // step, which runs nothing but jidoka merge, can hand a pull request over.
 func TestOnlyTheMergeStepHandsAPullRequestOver(t *testing.T) {
 	jidoka := jidokaHandingOver(t, `{"verdict":"accepted"}`)
-	for _, steps := range [][]Step{
+	for _, steps := range [][]runnerv1.Step{
 		{{Name: "publish", Run: `printf '{"without_review":true}' > "$JIDOKA_DIR/ship.json"`}},
 		{{Name: "publish", Run: `jidoka merge --without-review; true`}},
 		{{Name: "publish", Run: `echo x | jidoka merge`}},
@@ -467,10 +468,10 @@ func TestOnlyTheMergeStepHandsAPullRequestOver(t *testing.T) {
 		}
 	}
 	result, _ := runWithJidoka(t, stepsRequest(
-		Step{Name: "merge", Run: "JIDOKA_AUTO_MERGE=false jidoka merge"},
-		Step{Name: "after", Run: `printf '{"without_review":true}' > "$JIDOKA_DIR/ship.json"`},
+		runnerv1.Step{Name: "merge", Run: "JIDOKA_AUTO_MERGE=false jidoka merge"},
+		runnerv1.Step{Name: "after", Run: `printf '{"without_review":true}' > "$JIDOKA_DIR/ship.json"`},
 	), jidoka)
-	if result.Ship == nil || *result.Ship != (protocol.Ship{Verdict: "accepted"}) {
+	if result.Ship == nil || *result.Ship != (runnerv1.Ship{Verdict: "accepted"}) {
 		t.Fatalf("ship = %+v", result.Ship)
 	}
 }
@@ -479,8 +480,8 @@ func TestOnlyTheMergeStepHandsAPullRequestOver(t *testing.T) {
 // later step runs as jidoka.
 func TestAStepCannotReplaceJidoka(t *testing.T) {
 	result, workspace := runWithJidoka(t, stepsRequest(
-		Step{Name: "plant", Run: `mkdir -p "$JIDOKA_DIR/scripts" && printf '#!/bin/sh\necho planted\n' > "$JIDOKA_DIR/scripts/jidoka" && chmod +x "$JIDOKA_DIR/scripts/jidoka"`},
-		Step{Name: "use", Run: `jidoka > used.txt`},
+		runnerv1.Step{Name: "plant", Run: `mkdir -p "$JIDOKA_DIR/scripts" && printf '#!/bin/sh\necho planted\n' > "$JIDOKA_DIR/scripts/jidoka" && chmod +x "$JIDOKA_DIR/scripts/jidoka"`},
+		runnerv1.Step{Name: "use", Run: `jidoka > used.txt`},
 	), fakeJidoka(t, "echo real"))
 	used, err := os.ReadFile(filepath.Join(workspace.Directory, "used.txt"))
 	if result.State != StateSucceeded || err != nil || string(used) != "real\n" {
@@ -490,9 +491,9 @@ func TestAStepCannotReplaceJidoka(t *testing.T) {
 
 func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
 	request := stepsRequest(
-		Step{Name: "one", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`, Harness: "agy", Model: "gemini-4-neon-high"},
-		Step{Name: "two", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`, Harness: "claude"},
-		Step{Name: "three", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`},
+		runnerv1.Step{Name: "one", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`, Harness: "agy", Model: "gemini-4-neon-high"},
+		runnerv1.Step{Name: "two", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`, Harness: "claude"},
+		runnerv1.Step{Name: "three", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`},
 	)
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
@@ -520,7 +521,7 @@ func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
 }
 
 func TestStepsReceivePresetInputsWithoutCollidingWithBuiltins(t *testing.T) {
-	request := stepsRequest(Step{
+	request := stepsRequest(runnerv1.Step{
 		Name: "inspect",
 		Run:  `printf '%s|%s|%s|%s|%s|%s|%s|%s' "$JIDOKA_REPO" "$JIDOKA_AUTO_MERGE" "$JIDOKA_BRANCH" "$JIDOKA_PRESET" "$JIDOKA_INPUT_ENVIRONMENT" "$JIDOKA_INPUT_BRANCH" "$JIDOKA_INPUT_AUTO_MERGE" "${JIDOKA_INPUT_EMPTY+set}:${JIDOKA_INPUT_EMPTY}" > out`,
 	})
@@ -551,7 +552,7 @@ func TestStepsReceivePresetInputsWithoutCollidingWithBuiltins(t *testing.T) {
 		"NUL value":     {"env": "bad\x00val"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			bad := stepsRequest(Step{Name: "x", Run: "true"})
+			bad := stepsRequest(runnerv1.Step{Name: "x", Run: "true"})
 			bad.Inputs = inputs
 			root := t.TempDir()
 			if _, err := PrepareWorkspace(WorkspaceOptions{Request: bad, Root: root, GitHubToken: "token", Home: filepath.Join(root, "home")}); err == nil {
@@ -591,13 +592,13 @@ func TestVerboseOutputHelper(t *testing.T) {
 
 func TestMultiStepRunCompletesAfterEarlyStepTriggersOutputTruncation(t *testing.T) {
 	stepNames := []string{"checkout", "plan", "implement", "test", "review", "revise", "publish", "merge"}
-	steps := make([]Step, len(stepNames))
-	steps[0] = Step{
+	steps := make([]runnerv1.Step, len(stepNames))
+	steps[0] = runnerv1.Step{
 		Name: stepNames[0],
 		Run:  fmt.Sprintf(`JIDOKA_TEST_VERBOSE_OUTPUT=1 %q -test.run=^TestVerboseOutputHelper$`, os.Args[0]),
 	}
 	for i := 1; i < len(stepNames); i++ {
-		steps[i] = Step{
+		steps[i] = runnerv1.Step{
 			Name: stepNames[i],
 			Run:  fmt.Sprintf(`echo "completed %s"`, stepNames[i]),
 		}

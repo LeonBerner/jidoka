@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -41,15 +41,15 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 		body                      any
 		want                      int
 	}{
-		{"operator polls", http.MethodPost, "/api/v1/runners/poll", operator, protocol.PollRequest{}, http.StatusForbidden},
-		{"runner polls", http.MethodPost, "/api/v1/runners/poll", runner, protocol.PollRequest{}, http.StatusNoContent},
+		{"operator polls", http.MethodPost, "/api/v1/runners/poll", operator, runnerv1.PollRequest{}, http.StatusForbidden},
+		{"runner polls", http.MethodPost, "/api/v1/runners/poll", runner, runnerv1.PollRequest{}, http.StatusNoContent},
 		{"operator lists jobs", http.MethodGet, "/api/v1/tickets", operator, nil, http.StatusOK},
 		{"runner lists jobs", http.MethodGet, "/api/v1/tickets", runner, nil, http.StatusForbidden},
 		{"runner adds a project", http.MethodPost, "/api/v1/projects", runner, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
 		{"runner signs in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": runner}, http.StatusForbidden},
 		{"operator signs in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": operator}, http.StatusOK},
 		// A token from before roles keeps working for both.
-		{"old token polls", http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{}, http.StatusNoContent},
+		{"old token polls", http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{}, http.StatusNoContent},
 		{"old token lists jobs", http.MethodGet, "/api/v1/tickets", f.token, nil, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -71,9 +71,9 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 		var body any = struct{}{}
 		switch path {
 		case "/events":
-			body = protocol.RunEventBatch{}
+			body = runnerv1.RunEventBatch{}
 		case "/complete":
-			body = protocol.Completion{State: tickets.RunFailed, Error: "forged"}
+			body = runnerv1.Completion{State: tickets.RunFailed, Error: "forged"}
 		}
 		response, data := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+path, other, body)
 		if response.StatusCode != http.StatusForbidden {
@@ -105,7 +105,7 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	}
 	f.server.engine.Forges = app.Forges()
 	response, body := f.call(t, http.MethodPost, path, f.token, struct{}{})
-	var reply protocol.GitHubToken
+	var reply runnerv1.RefreshedToken
 	if err := json.Unmarshal(body, &reply); err != nil || response.StatusCode != http.StatusOK || reply.Token != "fresh-for-owner/repo" {
 		t.Fatalf("status = %d, body = %s, err = %v", response.StatusCode, body, err)
 	}
@@ -113,7 +113,7 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, path, other, struct{}{}); response.StatusCode != http.StatusForbidden {
 		t.Fatalf("another runner = %d: %s", response.StatusCode, body)
 	}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, protocol.Completion{State: tickets.RunFailed, Error: "done"}); response.StatusCode != http.StatusNoContent {
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: tickets.RunFailed, Error: "done"}); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
 	if response, body := f.call(t, http.MethodPost, path, f.token, struct{}{}); response.StatusCode != http.StatusConflict {

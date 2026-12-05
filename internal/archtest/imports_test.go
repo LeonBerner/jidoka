@@ -13,11 +13,11 @@ import (
 
 const module = "github.com/LeonBerner/jidoka/"
 
-// shared is the kernel both sides build on: the wire contract, the Forge port,
-// agent files, configuration, GitHub App tokens and merge-gate logic. It may
-// import only itself. A3 (#71) moves the contract into api/ and shrinks it.
+// shared is the kernel both sides build on: the runner protocol, the Forge
+// port, agent files, configuration, GitHub App tokens and merge-gate logic. It
+// may import only itself.
 var shared = []string{
-	"internal/protocol",
+	"api/runner/v1",
 	"internal/forge",
 	"internal/harness",
 	"internal/config",
@@ -56,8 +56,8 @@ var adapters = []string{
 // A package two rules cover is reported under the first.
 var rules = []rule{
 	{
-		from: []string{"internal/protocol", "internal/forge"},
-		why:  "the wire contract and the Forge port depend on nothing else in Jidoka",
+		from: []string{"api/...", "internal/forge"},
+		why:  "the contract and the Forge port depend on nothing else in Jidoka",
 	},
 	{
 		from:    shared,
@@ -100,9 +100,6 @@ var rules = []rule{
 // allowed lists the imports that break a rule today, each with the #67 issue
 // that removes it. Delete an entry when its import is gone; the test says when.
 var allowed = map[string]string{
-	"internal/controlplane -> internal/runner":   "A3 (#71)",
-	"internal/engine -> internal/runner":         "A3 (#71)",
-	"internal/factory -> internal/runner":        "A3 (#71)",
 	"internal/forge/forgejo -> internal/sources": "A9 (#77)",
 }
 

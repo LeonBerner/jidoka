@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -52,7 +52,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 	posts := recordPosts(e)
 	ticket := newTicket(t, e, "run")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, protocol.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
+	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Deliver(t.Context()); err != nil {

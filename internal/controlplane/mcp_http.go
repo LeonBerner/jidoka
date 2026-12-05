@@ -17,8 +17,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -824,7 +824,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth tickets.TokenAuth, raw []byte) 
 	if err := decodeMCPArgs(raw, &args); err != nil {
 		return nil, err
 	}
-	if err := protocol.ValidateBaseBranch(args.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(args.BaseBranch); err != nil {
 		return nil, err
 	}
 	automation := strings.TrimSpace(args.Automation)
@@ -1295,7 +1295,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 		}
 		budgetReached := false
 		for index, rawEvent := range page.Events {
-			var event protocol.RunEvent
+			var event runnerv1.RunEvent
 			if json.Unmarshal(rawEvent, &event) != nil {
 				continue
 			}
@@ -1332,7 +1332,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 				truncated = true
 				appendText(currentStep, chunk)
 				cursor = event.Sequence
-				if index < len(page.Events)-1 || len(page.Events) == protocol.MaxRunEventBatch {
+				if index < len(page.Events)-1 || len(page.Events) == runnerv1.MaxRunEventBatch {
 					hasMore = true
 				}
 				budgetReached = true
@@ -1344,7 +1344,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 		if budgetReached {
 			break
 		}
-		if len(page.Events) < protocol.MaxRunEventBatch {
+		if len(page.Events) < runnerv1.MaxRunEventBatch {
 			break
 		}
 		if pageNum == mcpMaxOutputPages-1 {

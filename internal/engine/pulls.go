@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -205,7 +205,7 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 // startWatch is what a job keeps while the control plane waits for the
 // checks of the pull request its run handed over. The run is over, so no
 // runner waits on CI.
-func (e *Engine) startWatch(request protocol.Ship) string {
+func (e *Engine) startWatch(request runnerv1.Ship) string {
 	// A Watch is strings, a time and numbers, so it always encodes.
 	body, _ := json.Marshal(ship.NewWatch(e.autoMerge(), request, e.now()))
 	return string(body)
@@ -433,7 +433,7 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 	if prURL == "" {
 		prURL = fallbackURL
 	}
-	baseRef := protocol.BaseRef(baseBranch)
+	baseRef := runnerv1.BaseRef(baseBranch)
 	mergeStep := fmt.Sprintf("1. Fetch the latest default branch (`git fetch origin`) and merge `%s` into this branch (prefer merging over rebasing published commits so the pipeline's non-force push stays fast-forward).\n", baseRef)
 	if baseBranch != "" {
 		mergeStep = fmt.Sprintf("1. Fetch the latest target base branch (`git fetch origin`) and merge `%s` into this branch (prefer merging over rebasing published commits so the pipeline's non-force push stays fast-forward).\n", baseRef)

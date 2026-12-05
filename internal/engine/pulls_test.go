@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -318,7 +318,7 @@ func TestCheckPRsStopsEarlyOnRateLimit(t *testing.T) {
 }
 
 func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
-	e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
+	e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
 
@@ -372,7 +372,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 }
 
 func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
-	e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
+	e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
 
@@ -422,7 +422,7 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
+			e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 			github := &githubPRs{pr: forge.PR{Number: 42}}
 			fakeForge(e).FindPRFunc = github.find
 			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
@@ -490,7 +490,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
+			e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 			github := &githubPRs{pr: forge.PR{Number: 42}}
 			fakeForge(e).FindPRFunc = github.find
 
@@ -558,7 +558,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 	}
 	req := assignRun(t, e)
-	if err := e.Complete(t.Context(), req.RunID, protocol.Completion{State: tickets.RunFailed, Error: "tests failed"}); err != nil {
+	if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "tests failed"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -623,7 +623,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 			}
 			req := assignRun(t, e)
-			if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Nothing to change")); err != nil {
+			if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to change")); err != nil {
 				t.Fatal(err)
 			}
 
@@ -643,7 +643,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 
 			// The rerun's stored report must remain no_change (not relabelled to merged).
 			runs, err := e.Store.Runs(t.Context(), ticket.ID)
-			if err != nil || len(runs) != 2 || runs[1].Report == nil || runs[1].Report.Outcome != protocol.OutcomeNoChange {
+			if err != nil || len(runs) != 2 || runs[1].Report == nil || runs[1].Report.Outcome != runnerv1.OutcomeNoChange {
 				t.Fatalf("runs = %+v, err = %v", runs, err)
 			}
 
@@ -702,7 +702,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			return reviewsAt(secondMerged.Add(-time.Minute)), nil
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Merged #43")); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Merged #43")); err != nil {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
@@ -724,7 +724,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		}
 		github.pr = forge.PR{Number: 43}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, protocol.Completion{State: tickets.RunFailed, Error: "ci failed"}); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "ci failed"}); err != nil {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
@@ -750,7 +750,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, protocol.Completion{State: tickets.RunFailed, Error: "boom"}); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "boom"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed || got.PRNumber != 0 {
@@ -762,7 +762,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		req = assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Still nothing")); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Still nothing")); err != nil {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
@@ -793,7 +793,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		merged := time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, succeed(protocol.OutcomeNoChange, "Merged reopened PR")); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Merged reopened PR")); err != nil {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)

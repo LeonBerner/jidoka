@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -69,12 +69,12 @@ func TestLinearRejectsPresetWithRequiredInputs(t *testing.T) {
 			"default": {
 				Name:   "default",
 				Inputs: map[string]factory.Input{"notes": {Default: &emptyDefault}},
-				Steps:  []runner.Step{{Name: "work", Run: "true"}},
+				Steps:  []runnerv1.Step{{Name: "work", Run: "true"}},
 			},
 			"deploy": {
 				Name:   "deploy",
 				Inputs: map[string]factory.Input{"environment": {Description: "Target env"}},
-				Steps:  []runner.Step{{Name: "deploy", Run: "true"}},
+				Steps:  []runnerv1.Step{{Name: "deploy", Run: "true"}},
 			},
 		},
 	}

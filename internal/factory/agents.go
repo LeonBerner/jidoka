@@ -5,9 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Needs lists the harnesses a preset's agents run, sorted, so the control
@@ -40,7 +39,7 @@ type StepScript struct {
 
 // StepScripts returns the files from factory/scripts/ named by step.Run, in
 // order of first appearance, ignoring shell comments.
-func (f *Factory) StepScripts(step runner.Step) []StepScript {
+func (f *Factory) StepScripts(step runnerv1.Step) []StepScript {
 	text := withoutComments(step.Run)
 	var scripts []StepScript
 	seen := map[string]bool{}
@@ -62,16 +61,16 @@ func (f *Factory) StepScripts(step runner.Step) []StepScript {
 // step's command and any script from scripts/ that the command names for
 // "jidoka agent <name>", leaving out shell comments. A step that runs no
 // agent, or one Jidoka cannot see into, has none.
-func (f *Factory) StepAgents(step runner.Step) []protocol.Agent {
+func (f *Factory) StepAgents(step runnerv1.Step) []runnerv1.Agent {
 	resolved := f.stepResolvedAgents(step)
-	agents := make([]protocol.Agent, 0, len(resolved))
+	agents := make([]runnerv1.Agent, 0, len(resolved))
 	for _, agent := range resolved {
-		agents = append(agents, protocol.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
+		agents = append(agents, runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
 	}
 	return agents
 }
 
-func (f *Factory) stepResolvedAgents(step runner.Step) []harness.Agent {
+func (f *Factory) stepResolvedAgents(step runnerv1.Step) []harness.Agent {
 	text := withoutComments(step.Run)
 	for _, word := range strings.Fields(text) {
 		if script, ok := f.Files["scripts/"+strings.TrimPrefix(word, "./")]; ok {

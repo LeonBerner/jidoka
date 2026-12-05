@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -26,6 +27,6 @@ func NewKubernetes(runnerConfig config.Runner) (*Kubernetes, error) {
 	return &Kubernetes{connector: kuberunner.Connector{Config: *runnerConfig.Kubernetes}, dataDirectory: runnerConfig.DataDirectory}, nil
 }
 
-func (k *Kubernetes) Execute(ctx context.Context, request runner.RunRequest) runner.RunResult {
+func (k *Kubernetes) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return k.connector.Execute(ctx, request, k.dataDirectory)
 }

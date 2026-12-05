@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func writeGate(t *testing.T, directory, body string) {
@@ -51,7 +51,7 @@ func TestMergeWithLowRiskApprovedGateCommentsAndAllowsAutoMerge(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	wantShip := protocol.Ship{
+	wantShip := runnerv1.Ship{
 		Verdict:           Accepted,
 		Head:              "sha1",
 		MergeGateDecision: GateApprove,
@@ -81,7 +81,7 @@ func TestMergeWithHighRiskGateCommentsAndBlocksAutoMerge(t *testing.T) {
 	}
 	request := handedOver(t, directory)
 	wantHold := "merge gate requires human review (high risk): " + reason
-	want := protocol.Ship{
+	want := runnerv1.Ship{
 		Verdict:           Accepted,
 		Hold:              wantHold,
 		Head:              "sha1",
@@ -131,27 +131,27 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 func TestBlockerEnforcesMergeGateFields(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		request protocol.Ship
+		request runnerv1.Ship
 		want    string
 	}{
 		{
 			name:    "low risk approve allows auto-merge",
-			request: protocol.Ship{Verdict: Accepted, MergeGateDecision: GateApprove, MergeGateRisk: RiskLow, MergeGateReason: "Safe."},
+			request: runnerv1.Ship{Verdict: Accepted, MergeGateDecision: GateApprove, MergeGateRisk: RiskLow, MergeGateReason: "Safe."},
 			want:    "",
 		},
 		{
 			name:    "low risk approve still needs accepted review",
-			request: protocol.Ship{Verdict: RevisionNeeded, MergeGateDecision: GateApprove, MergeGateRisk: RiskLow, MergeGateReason: "Safe."},
+			request: runnerv1.Ship{Verdict: RevisionNeeded, MergeGateDecision: GateApprove, MergeGateRisk: RiskLow, MergeGateReason: "Safe."},
 			want:    "the review still asks for changes",
 		},
 		{
 			name:    "medium risk blocks even without Hold",
-			request: protocol.Ship{Verdict: Accepted, MergeGateDecision: GateApprove, MergeGateRisk: RiskMedium, MergeGateReason: "Schema change."},
+			request: runnerv1.Ship{Verdict: Accepted, MergeGateDecision: GateApprove, MergeGateRisk: RiskMedium, MergeGateReason: "Schema change."},
 			want:    "merge gate requires human review (medium risk): Schema change.",
 		},
 		{
 			name:    "high risk human_review blocks even without Hold",
-			request: protocol.Ship{Verdict: Accepted, MergeGateDecision: GateHumanReview, MergeGateRisk: RiskHigh, MergeGateReason: "Auth change."},
+			request: runnerv1.Ship{Verdict: Accepted, MergeGateDecision: GateHumanReview, MergeGateRisk: RiskHigh, MergeGateReason: "Auth change."},
 			want:    "merge gate requires human review (high risk): Auth change.",
 		},
 	} {

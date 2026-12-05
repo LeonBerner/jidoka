@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -25,18 +25,16 @@ type fakeControlPlane struct {
 	mu          sync.Mutex
 	queue       []string
 	polls       atomic.Int64
-	poll        protocol.PollRequest
+	poll        runnerv1.PollRequest
 	token       string
-	heartbeat   func() (int, protocol.HeartbeatResponse)
+	heartbeat   func() (int, runnerv1.HeartbeatResponse)
 	completeErr atomic.Int64
-	completions map[string]protocol.Completion
+	completions map[string]runnerv1.Completion
 	done        chan string
-	// githubToken, when set, goes with each run, as from a GitHub App.
-	githubToken string
 }
 
 func newFakeControlPlane(queue ...string) *fakeControlPlane {
-	return &fakeControlPlane{queue: queue, completions: map[string]protocol.Completion{}, done: make(chan string, 16), heartbeat: func() (int, protocol.HeartbeatResponse) { return http.StatusOK, protocol.HeartbeatResponse{} }}
+	return &fakeControlPlane{queue: queue, completions: map[string]runnerv1.Completion{}, done: make(chan string, 16), heartbeat: func() (int, runnerv1.HeartbeatResponse) { return http.StatusOK, runnerv1.HeartbeatResponse{} }}
 }
 
 func (f *fakeControlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +44,7 @@ func (f *fakeControlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/runners/poll"):
 		f.polls.Add(1)
-		var request protocol.PollRequest
+		var request runnerv1.PollRequest
 		_ = json.NewDecoder(r.Body).Decode(&request)
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -57,21 +55,21 @@ func (f *fakeControlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		id := f.queue[0]
 		f.queue = f.queue[1:]
-		_ = json.NewEncoder(w).Encode(runner.RunRequest{RunID: id, Preset: "default", GitHubToken: f.githubToken})
+		_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Preset: "default"})
 	case strings.HasSuffix(r.URL.Path, "/github-token"):
-		_ = json.NewEncoder(w).Encode(protocol.GitHubToken{Token: "fresh-for-" + strings.Split(r.URL.Path, "/")[4]})
+		_ = json.NewEncoder(w).Encode(runnerv1.RefreshedToken{Token: "fresh-for-" + strings.Split(r.URL.Path, "/")[4]})
 	case strings.HasSuffix(r.URL.Path, "/heartbeat"):
 		status, body := f.heartbeat()
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(body)
 	case strings.HasSuffix(r.URL.Path, "/events"):
-		_ = json.NewEncoder(w).Encode(protocol.RunEventPage{})
+		_ = json.NewEncoder(w).Encode(runnerv1.RunEventPage{})
 	case strings.HasSuffix(r.URL.Path, "/complete"):
 		if f.completeErr.Add(-1) >= 0 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		var completion protocol.Completion
+		var completion runnerv1.Completion
 		_ = json.NewDecoder(r.Body).Decode(&completion)
 		id := strings.Split(r.URL.Path, "/")[4]
 		f.mu.Lock()
@@ -82,15 +80,15 @@ func (f *fakeControlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (f *fakeControlPlane) completion(id string) protocol.Completion {
+func (f *fakeControlPlane) completion(id string) runnerv1.Completion {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.completions[id]
 }
 
-type executorFunc func(context.Context, runner.RunRequest) runner.RunResult
+type executorFunc func(context.Context, runnerv1.RunRequest) runner.RunResult
 
-func (e executorFunc) Execute(ctx context.Context, request runner.RunRequest) runner.RunResult {
+func (e executorFunc) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return e(ctx, request)
 }
 
@@ -135,8 +133,8 @@ func waitDone(t *testing.T, plane *fakeControlPlane) string {
 
 func TestDaemonRunsAndReportsResult(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
-	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
-		return runner.RunResult{State: runner.StateSucceeded, Report: &protocol.Report{Outcome: "no_change", Summary: "Done"}}
+	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+		return runner.RunResult{State: runner.StateSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 	}))
 	waitDone(t, plane)
 	completion := plane.completion(fixtureRun)
@@ -146,7 +144,7 @@ func TestDaemonRunsAndReportsResult(t *testing.T) {
 	plane.mu.Lock()
 	token, poll := plane.token, plane.poll
 	plane.mu.Unlock()
-	if token != "Bearer runner-token" || strings.Join(poll.Harnesses, ",") != protocol.StepsHarness || poll.Kind != "local" || poll.Slots != 1 {
+	if token != "Bearer runner-token" || strings.Join(poll.Harnesses, ",") != runnerv1.StepsHarness || poll.Kind != "local" || poll.Slots != 1 {
 		t.Fatalf("token = %q, poll = %+v", token, poll)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -167,7 +165,7 @@ func TestDaemonTakesNoRunWithAnInvalidID(t *testing.T) {
 	plane := newFakeControlPlane("../../escape", fixtureRun)
 	var ran []string
 	var mu sync.Mutex
-	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(_ context.Context, request runner.RunRequest) runner.RunResult {
+	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
 		mu.Lock()
 		ran = append(ran, request.RunID)
 		mu.Unlock()
@@ -191,17 +189,17 @@ func TestDaemonTakesNoRunWithAnInvalidID(t *testing.T) {
 }
 
 func TestDaemonStopsAgentWhenControlPlaneSays(t *testing.T) {
-	for name, heartbeat := range map[string]func() (int, protocol.HeartbeatResponse){
-		"cancel": func() (int, protocol.HeartbeatResponse) {
-			return http.StatusOK, protocol.HeartbeatResponse{Cancel: true}
+	for name, heartbeat := range map[string]func() (int, runnerv1.HeartbeatResponse){
+		"cancel": func() (int, runnerv1.HeartbeatResponse) {
+			return http.StatusOK, runnerv1.HeartbeatResponse{Cancel: true}
 		},
-		"conflict": func() (int, protocol.HeartbeatResponse) { return http.StatusConflict, protocol.HeartbeatResponse{} },
-		"unknown":  func() (int, protocol.HeartbeatResponse) { return http.StatusNotFound, protocol.HeartbeatResponse{} },
+		"conflict": func() (int, runnerv1.HeartbeatResponse) { return http.StatusConflict, runnerv1.HeartbeatResponse{} },
+		"unknown":  func() (int, runnerv1.HeartbeatResponse) { return http.StatusNotFound, runnerv1.HeartbeatResponse{} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			plane := newFakeControlPlane(fixtureRun)
 			plane.heartbeat = heartbeat
-			startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runner.RunRequest) runner.RunResult {
+			startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
 				select {
 				case <-ctx.Done():
 					return runner.RunResult{State: runner.StateCancelled}
@@ -220,12 +218,12 @@ func TestDaemonStopsAgentWhenControlPlaneSays(t *testing.T) {
 func TestDaemonKeepsWorkingWhenControlPlaneIsUnreachable(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	beats := atomic.Int64{}
-	plane.heartbeat = func() (int, protocol.HeartbeatResponse) {
+	plane.heartbeat = func() (int, runnerv1.HeartbeatResponse) {
 		beats.Add(1)
-		return http.StatusServiceUnavailable, protocol.HeartbeatResponse{}
+		return http.StatusServiceUnavailable, runnerv1.HeartbeatResponse{}
 	}
 	stopped := atomic.Bool{}
-	startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runner.RunRequest) runner.RunResult {
+	startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
 		for beats.Load() < 3 {
 			if ctx.Err() != nil {
 				stopped.Store(true)
@@ -244,7 +242,7 @@ func TestDaemonKeepsWorkingWhenControlPlaneIsUnreachable(t *testing.T) {
 func TestDaemonRetriesCompletion(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	plane.completeErr.Store(3)
-	startDaemon(t, plane, 1, executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+	startDaemon(t, plane, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 		return runner.RunResult{State: runner.StateFailed, Error: "exit 1"}
 	}))
 	waitDone(t, plane)
@@ -258,7 +256,7 @@ func TestDaemonRunsUpToItsSlots(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun, second)
 	release := make(chan struct{})
 	running := atomic.Int64{}
-	startDaemon(t, plane, 2, executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+	startDaemon(t, plane, 2, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 		running.Add(1)
 		<-release
 		return runner.RunResult{State: runner.StateSucceeded}
@@ -279,7 +277,7 @@ func TestFullDaemonDoesNotPoll(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	release := make(chan struct{})
 	started := make(chan struct{})
-	startDaemon(t, plane, 1, executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+	startDaemon(t, plane, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 		close(started)
 		<-release
 		return runner.RunResult{State: runner.StateSucceeded}
@@ -297,7 +295,7 @@ func TestFullDaemonDoesNotPoll(t *testing.T) {
 func TestStoppingDaemonStillReportsTheRun(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	started := make(chan struct{})
-	_, cancel := startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runner.RunRequest) runner.RunResult {
+	_, cancel := startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
 		close(started)
 		<-ctx.Done()
 		return runner.RunResult{State: runner.StateCancelled}
@@ -307,26 +305,6 @@ func TestStoppingDaemonStillReportsTheRun(t *testing.T) {
 	waitDone(t, plane)
 	if got := plane.completion(fixtureRun).State; got != "cancelled" {
 		t.Fatalf("state = %s", got)
-	}
-}
-
-// A run that came with a GitHub token can ask the control plane for a new one.
-func TestDaemonLetsARunRefreshItsGitHubToken(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	plane.githubToken = "first"
-	startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, request runner.RunRequest) runner.RunResult {
-		if request.RefreshToken == nil {
-			return runner.RunResult{State: runner.StateFailed, Error: "no refresh"}
-		}
-		token, err := request.RefreshToken(ctx)
-		if err != nil {
-			return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
-		}
-		return runner.RunResult{State: runner.StateSucceeded, Report: &protocol.Report{Outcome: "no_change", Summary: token}}
-	}))
-	waitDone(t, plane)
-	if got := plane.completion(fixtureRun); got.Report == nil || got.Report.Summary != "fresh-for-"+fixtureRun {
-		t.Fatalf("completion = %+v", got)
 	}
 }
 
@@ -501,7 +479,7 @@ func TestDaemonSendsConfiguredLabelsInPoll(t *testing.T) {
 			Labels:        []string{"gpu", "macos"},
 		},
 		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 			return runner.RunResult{State: runner.StateSucceeded}
 		}),
 		log:               io.Discard,
@@ -528,7 +506,7 @@ func TestDaemonReportsWaitingGateCompletion(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	server := httptest.NewServer(plane)
 	t.Cleanup(server.Close)
-	wantCP := &protocol.Checkpoint{
+	wantCP := &runnerv1.Checkpoint{
 		FailedStep:   "approve-spec",
 		HeadSHA:      "1111111111111111111111111111111111111111",
 		BaseRef:      "origin/HEAD",
@@ -541,16 +519,16 @@ func TestDaemonReportsWaitingGateCompletion(t *testing.T) {
 			Slots:         1,
 		},
 		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 			return runner.RunResult{
 				State:       runner.StateWaiting,
 				GateStep:    "approve-spec",
 				GateDetails: "# Spec",
 				Checkpoint:  wantCP,
-				Stages: []protocol.StageResult{
+				Stages: []runnerv1.StageResult{
 					{Name: "spec", Kind: "step", State: string(runner.StateSucceeded)},
-					{Name: "approve-spec", Kind: "gate", State: protocol.StageWaiting},
-					{Name: "implement", Kind: "step", State: protocol.StageSkipped},
+					{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
+					{Name: "implement", Kind: "step", State: runnerv1.StageSkipped},
 				},
 			}
 		}),
@@ -579,7 +557,7 @@ func TestDaemonReportsTriggerRequestsOnCompletion(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	server := httptest.NewServer(plane)
 	t.Cleanup(server.Close)
-	wantTriggers := []protocol.TriggerRequest{
+	wantTriggers := []runnerv1.TriggerRequest{
 		{Step: "start-tests", Preset: "gpu-tests"},
 		{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 	}
@@ -589,7 +567,7 @@ func TestDaemonReportsTriggerRequestsOnCompletion(t *testing.T) {
 			Slots:         1,
 		},
 		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 			return runner.RunResult{
 				State:    runner.StateSucceeded,
 				Triggers: wantTriggers,
@@ -638,7 +616,7 @@ func TestDaemonDefaultsSeparateCompletionTimeoutFromDefaultTimeout(t *testing.T)
 
 func TestDaemonSlowCompletionSucceedsPastDefaultClientTimeout(t *testing.T) {
 	const slowResponse = 100 * time.Millisecond
-	completed := make(chan protocol.Completion, 1)
+	completed := make(chan runnerv1.Completion, 1)
 	shutdown := make(chan struct{})
 	var polls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -653,16 +631,16 @@ func TestDaemonSlowCompletionSucceedsPastDefaultClientTimeout(t *testing.T) {
 			}
 		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
 			if polls.Add(1) == 1 {
-				_ = json.NewEncoder(w).Encode(runner.RunRequest{RunID: fixtureRun, Preset: "default"})
+				_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: fixtureRun, Preset: "default"})
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
 		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			_ = json.NewEncoder(w).Encode(protocol.HeartbeatResponse{})
+			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
 		case strings.HasSuffix(r.URL.Path, "/complete"):
 			select {
 			case <-time.After(slowResponse):
-				var completion protocol.Completion
+				var completion runnerv1.Completion
 				_ = json.NewDecoder(r.Body).Decode(&completion)
 				w.WriteHeader(http.StatusNoContent)
 				completed <- completion
@@ -688,7 +666,7 @@ func TestDaemonSlowCompletionSucceedsPastDefaultClientTimeout(t *testing.T) {
 	daemon := &Daemon{
 		config: config.Runner{DataDirectory: t.TempDir(), Slots: 1},
 		client: client,
-		executor: executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 			return runner.RunResult{State: runner.StateSucceeded}
 		}),
 		log:               io.Discard,
@@ -720,7 +698,7 @@ func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing
 	queue := []string{fixtureRun, secondRun}
 	var firstAttempts []time.Time
 	heartbeats := map[string]int{}
-	doneSecond := make(chan protocol.Completion, 1)
+	doneSecond := make(chan runnerv1.Completion, 1)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -734,13 +712,13 @@ func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing
 			id := queue[0]
 			queue = queue[1:]
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runner.RunRequest{RunID: id, Preset: "default"})
+			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Preset: "default"})
 		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
 			id := strings.Split(r.URL.Path, "/")[4]
 			mu.Lock()
 			heartbeats[id]++
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(protocol.HeartbeatResponse{})
+			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
 		case strings.HasSuffix(r.URL.Path, "/complete"):
 			id := strings.Split(r.URL.Path, "/")[4]
 			if id == fixtureRun {
@@ -750,7 +728,7 @@ func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			var completion protocol.Completion
+			var completion runnerv1.Completion
 			_ = json.NewDecoder(r.Body).Decode(&completion)
 			w.WriteHeader(http.StatusNoContent)
 			doneSecond <- completion
@@ -762,7 +740,7 @@ func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing
 	daemon := &Daemon{
 		config: config.Runner{DataDirectory: t.TempDir(), Slots: 1},
 		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 			return runner.RunResult{State: runner.StateSucceeded}
 		}),
 		log:               log,
@@ -821,7 +799,7 @@ func TestDaemonGivesUpOnPersistentCompletionTimeoutStopsLeaseAndFreesSlot(t *tes
 	queue := []string{fixtureRun, secondRun}
 	var firstAttempts atomic.Int64
 	heartbeats := map[string]int{}
-	doneSecond := make(chan protocol.Completion, 1)
+	doneSecond := make(chan runnerv1.Completion, 1)
 	shutdown := make(chan struct{})
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -836,13 +814,13 @@ func TestDaemonGivesUpOnPersistentCompletionTimeoutStopsLeaseAndFreesSlot(t *tes
 			id := queue[0]
 			queue = queue[1:]
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runner.RunRequest{RunID: id, Preset: "default"})
+			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Preset: "default"})
 		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
 			id := strings.Split(r.URL.Path, "/")[4]
 			mu.Lock()
 			heartbeats[id]++
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(protocol.HeartbeatResponse{})
+			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
 		case strings.HasSuffix(r.URL.Path, "/complete"):
 			id := strings.Split(r.URL.Path, "/")[4]
 			if id == fixtureRun {
@@ -854,7 +832,7 @@ func TestDaemonGivesUpOnPersistentCompletionTimeoutStopsLeaseAndFreesSlot(t *tes
 				}
 				return
 			}
-			var completion protocol.Completion
+			var completion runnerv1.Completion
 			_ = json.NewDecoder(r.Body).Decode(&completion)
 			w.WriteHeader(http.StatusNoContent)
 			doneSecond <- completion
@@ -868,7 +846,7 @@ func TestDaemonGivesUpOnPersistentCompletionTimeoutStopsLeaseAndFreesSlot(t *tes
 	daemon := &Daemon{
 		config: config.Runner{DataDirectory: t.TempDir(), Slots: 1},
 		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 			return runner.RunResult{State: runner.StateSucceeded}
 		}),
 		log:               io.Discard,

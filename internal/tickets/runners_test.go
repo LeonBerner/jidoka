@@ -4,10 +4,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"strings"
 	"testing"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func fleet(t *testing.T, store *Store) ([]Runner, Queue) {
@@ -132,11 +133,11 @@ func TestFleetShowsWhatARunningJobIsDoing(t *testing.T) {
 	}
 	claim := claimRun(t, store, createTicket(t, store, "api:1"))
 	output := func(sequence int, stream, text string) json.RawMessage {
-		body, _ := json.Marshal(protocol.RunEvent{Sequence: int64(sequence), Type: "process.output", Stream: stream, Encoding: "base64", Data: base64.StdEncoding.EncodeToString([]byte(text))})
+		body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "process.output", Stream: stream, Encoding: "base64", Data: base64.StdEncoding.EncodeToString([]byte(text))})
 		return body
 	}
 	started := func(sequence int, name, at string) json.RawMessage {
-		body, _ := json.Marshal(protocol.RunEvent{Sequence: int64(sequence), Type: "step.started", Message: "name=" + name, Time: at})
+		body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "step.started", Message: "name=" + name, Time: at})
 		return body
 	}
 	ingest := func(events ...json.RawMessage) RunnerJob {

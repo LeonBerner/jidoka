@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // A step can leave anything in the control directory, and the runner reads it
@@ -17,7 +17,7 @@ func TestControlFilesNeverFollowALinkOutOfTheControlDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	control := t.TempDir()
-	for _, name := range []string{"result.md", protocol.PatchFile, "assumptions.md"} {
+	for _, name := range []string{"result.md", runnerv1.PatchFile, "assumptions.md"} {
 		if err := os.Symlink(secret, filepath.Join(control, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestControlFilesReadRegularFilesUpToTheirLimit(t *testing.T) {
 	if _, err := readControlFile(control, "big.md"); err == nil {
 		t.Fatal("readControlFile read a file over its limit")
 	}
-	if err := os.WriteFile(filepath.Join(control, protocol.PatchFile), []byte("patch"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(control, runnerv1.PatchFile), []byte("patch"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if patch := savedPatch(control); string(patch) != "patch" {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -25,7 +25,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	req1, err := e.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req1, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req1 == nil {
 		t.Fatalf("req1 = %+v, err = %v", req1, err)
 	}
@@ -34,11 +34,11 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// Oversized checkpoint is rejected with ErrInvalidCompletion.
-	oversized := &protocol.Checkpoint{
+	oversized := &runnerv1.Checkpoint{
 		FailedStep: "review",
-		Patch:      make([]byte, protocol.MaxPatchBytes+1),
+		Patch:      make([]byte, runnerv1.MaxPatchBytes+1),
 	}
-	if err := e.Complete(t.Context(), req1.RunID, protocol.Completion{
+	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
 		State:      tickets.RunFailed,
 		Error:      "step review: exit 1",
 		FailedStep: "review",
@@ -48,18 +48,18 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// Valid checkpoint is persisted on failure.
-	cp := &protocol.Checkpoint{
+	cp := &runnerv1.Checkpoint{
 		FailedStep:   "review",
 		HeadSHA:      "deadbeef",
 		Patch:        []byte("From abc\nSubject: [PATCH] Fix\n"),
 		ControlFiles: map[string]string{"assumptions.md": "Small change.\n"},
 	}
-	if err := e.Complete(t.Context(), req1.RunID, protocol.Completion{
+	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
 		State:      tickets.RunFailed,
 		Error:      "step review: exit 1",
 		FailedStep: "review",
 		Checkpoint: cp,
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded"},
 			{Name: "implement", Kind: "step", State: "succeeded"},
 			{Name: "review", Kind: "step", State: "failed", Error: "exit 1"},
@@ -75,7 +75,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	req2, err := e.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req2, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req2 == nil {
 		t.Fatalf("req2 = %+v, err = %v", req2, err)
 	}
@@ -87,13 +87,13 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// If runner is lost (RunInterrupted), the automatic retry still carries ResumeFromStep and Checkpoint.
-	if err := e.Complete(t.Context(), req2.RunID, protocol.Completion{State: tickets.RunCancelled}); err != nil {
+	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	req3, err := e.Assign(t.Context(), "runner-2", []string{protocol.StepsHarness}, nil, false)
+	req3, err := e.Assign(t.Context(), "runner-2", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req3 == nil {
 		t.Fatalf("req3 = %+v, err = %v", req3, err)
 	}
@@ -102,7 +102,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// Fail req3 without checkpoint -> full Rerun starts from scratch without checkpoint.
-	if err := e.Complete(t.Context(), req3.RunID, protocol.Completion{State: tickets.RunFailed, Error: "boom"}); err != nil {
+	if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "boom"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
@@ -111,7 +111,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	req4, err := e.Assign(t.Context(), "runner-2", []string{protocol.StepsHarness}, nil, false)
+	req4, err := e.Assign(t.Context(), "runner-2", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req4 == nil {
 		t.Fatalf("req4 = %+v, err = %v", req4, err)
 	}

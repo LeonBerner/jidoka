@@ -13,11 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -26,10 +25,10 @@ func gatedFactory() *factory.Factory {
 		Presets: map[string]factory.Preset{
 			"default": {
 				Name: "default",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "spec", Run: "true"},
-					{Name: "approve-spec", Gate: &runner.Gate{Message: "Build this spec?", Details: "spec.md", TimeoutMillis: int64((24 * time.Hour).Milliseconds())}},
+					{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Build this spec?", Details: "spec.md", TimeoutMillis: int64((24 * time.Hour).Milliseconds())}},
 					{Name: "implement", Run: "true"},
 					{Name: "publish", Run: "true"},
 				},
@@ -44,18 +43,18 @@ func gatedFactory() *factory.Factory {
 func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticket {
 	t.Helper()
 	created := f.run(t, key)
-	if _, err := f.store.QueueRun(t.Context(), created.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), created.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || runReq == nil || runReq.TicketID != created.ID {
 		t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.ID, err)
 	}
-	completion := protocol.Completion{
+	completion := runnerv1.Completion{
 		State:       tickets.RunWaiting,
 		GateStep:    "approve-spec",
 		GateDetails: details,
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep:   "approve-spec",
 			HeadSHA:      "1111111",
 			BaseRef:      "origin/main",
@@ -63,12 +62,12 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticke
 			Patch:        []byte("spec-patch"),
 			ControlFiles: map[string]string{"spec.md": details},
 		},
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded"},
 			{Name: "spec", Kind: "step", State: "succeeded"},
-			{Name: "approve-spec", Kind: "gate", State: protocol.StageWaiting},
-			{Name: "implement", Kind: "step", State: protocol.StageSkipped},
-			{Name: "publish", Kind: "step", State: protocol.StageSkipped},
+			{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
+			{Name: "implement", Kind: "step", State: runnerv1.StageSkipped},
+			{Name: "publish", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
@@ -279,10 +278,10 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 	}
 
 	// Resumed run picks up from "implement" with the saved checkpoint.
-	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	resumed, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || resumed == nil {
 		t.Fatalf("resumed assign = %+v, err = %v", resumed, err)
 	}
@@ -402,18 +401,18 @@ func TestGateRBACAndTokens(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := of.store.QueueRun(t.Context(), created.ID, protocol.StepsHarness, "", nil); err != nil {
+		if _, err := of.store.QueueRun(t.Context(), created.ID, runnerv1.StepsHarness, "", nil); err != nil {
 			t.Fatal(err)
 		}
-		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", []string{protocol.StepsHarness}, nil, false)
+		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || runReq == nil || runReq.TicketID != created.ID {
 			t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.ID, err)
 		}
-		if err := of.server.engine.Complete(t.Context(), runReq.RunID, protocol.Completion{
+		if err := of.server.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
 			State:       tickets.RunWaiting,
 			GateStep:    "approve-spec",
 			GateDetails: "spec",
-			Checkpoint:  &protocol.Checkpoint{FailedStep: "approve-spec", HeadSHA: "111", Patch: []byte("p")},
+			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "111", Patch: []byte("p")},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -542,15 +541,15 @@ steps:
 		if err := srv.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		runReq, err := srv.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+		runReq, err := srv.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || runReq == nil {
 			t.Fatalf("assign = %+v, err = %v", runReq, err)
 		}
-		if err := srv.engine.Complete(t.Context(), runReq.RunID, protocol.Completion{
+		if err := srv.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
 			State:       tickets.RunWaiting,
 			GateStep:    "approve-spec",
 			GateDetails: "spec text",
-			Checkpoint:  &protocol.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc", Patch: []byte("p")},
+			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc", Patch: []byte("p")},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -590,7 +589,7 @@ steps:
 	if err := srv.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := srv.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	resumed, err := srv.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || resumed == nil {
 		t.Fatalf("assign resumed = %+v, err = %v", resumed, err)
 	}

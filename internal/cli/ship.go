@@ -13,7 +13,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/spf13/cobra"
 )
@@ -64,7 +64,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 // the pull request over on, or nil when it opened none. It is closed on exec,
 // so git and anything else the step starts in the workspace never get it.
 func handoff() io.Writer {
-	fd, err := strconv.Atoi(os.Getenv(protocol.HandoffFDEnv))
+	fd, err := strconv.Atoi(os.Getenv(runnerv1.HandoffFDEnv))
 	if err != nil || fd < 3 {
 		return nil
 	}
@@ -79,7 +79,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 		Use:   "push",
 		Short: "Push the job's branch to origin, inside a step",
 		Long: "Push HEAD to origin and track it. When the push fails, the step fails and says what GitHub answered, " +
-			"and the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) are saved as " + protocol.PatchFile + " in the control directory, " +
+			"and the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) are saved as " + runnerv1.PatchFile + " in the control directory, " +
 			"which the job page links to, for git am. A branch with merge commits is saved as one commit of " +
 			"everything it changed, so a merge's conflict resolution is kept.",
 		Args: cobra.NoArgs,
@@ -90,12 +90,12 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			}
 			base := os.Getenv("JIDOKA_BASE_REF")
 			if base == "" {
-				base = protocol.DefaultBaseRef
+				base = runnerv1.DefaultBaseRef
 			}
 			return ship.Push(command.Context(), ship.PushOptions{
 				Git:   runGit,
 				Log:   options.stdout,
-				Patch: filepath.Join(control, protocol.PatchFile),
+				Patch: filepath.Join(control, runnerv1.PatchFile),
 				Base:  base,
 			})
 		},

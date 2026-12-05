@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -136,8 +136,8 @@ func (d *Daemon) Run(ctx context.Context) error {
 func (d *Daemon) serveSlot(ctx context.Context) {
 	wait := d.pollInterval
 	for ctx.Err() == nil {
-		var request runner.RunRequest
-		poll := protocol.PollRequest{
+		var request runnerv1.RunRequest
+		poll := runnerv1.PollRequest{
 			Harnesses: append(d.config.Harnesses(), d.installed...),
 			Labels:    d.config.Labels,
 			Probed:    d.installed != nil,
@@ -169,7 +169,7 @@ func (d *Daemon) serveSlot(ctx context.Context) {
 		}
 		// The ID names this run's directories and its routes on the
 		// control plane, so a run without a valid one is never taken.
-		if !runner.ValidRunID(request.RunID) {
+		if !runnerv1.ValidRunID(request.RunID) {
 			fmt.Fprintf(d.log, "jidoka: the control plane sent a run with an invalid ID %q; ignoring it\n", request.RunID)
 			sleep(ctx, d.pollInterval)
 			continue
@@ -193,7 +193,7 @@ func sleep(ctx context.Context, duration time.Duration) {
 
 // handle runs one request. Reporting outlives ctx, so a stopping runner still
 // tells the control plane what happened.
-func (d *Daemon) handle(ctx context.Context, request runner.RunRequest) {
+func (d *Daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 	runContext, stopRun := context.WithCancel(ctx)
 	defer stopRun()
 	leaseContext, stopLease := context.WithCancel(context.WithoutCancel(ctx))
@@ -203,14 +203,6 @@ func (d *Daemon) handle(ctx context.Context, request runner.RunRequest) {
 		d.keepLease(leaseContext, request.RunID, stopRun)
 	}()
 	stopEvents := d.streamRunEvents(leaseContext, request.RunID)
-
-	if request.GitHubToken != "" {
-		request.RefreshToken = func(ctx context.Context) (string, error) {
-			var reply protocol.GitHubToken
-			err := d.client.Post(ctx, "/api/v1/runs/"+request.RunID+"/github-token", struct{}{}, &reply)
-			return reply.Token, err
-		}
-	}
 	result := d.executor.Execute(runContext, request)
 
 	stopEvents()
@@ -232,7 +224,7 @@ func (d *Daemon) keepLease(ctx context.Context, runID string, stopRun context.Ca
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			var beat protocol.HeartbeatResponse
+			var beat runnerv1.HeartbeatResponse
 			call, cancel := context.WithTimeout(ctx, callTimeout)
 			err := d.client.Post(call, "/api/v1/runs/"+runID+"/heartbeat", struct{}{}, &beat)
 			cancel()
@@ -255,7 +247,7 @@ func (d *Daemon) report(ctx context.Context, runID string, result runner.RunResu
 	}); err != nil {
 		fmt.Fprintf(d.log, "jidoka: send events for run %s: %v\n", runID, err)
 	}
-	completion := protocol.Completion{
+	completion := runnerv1.Completion{
 		State:       string(result.State),
 		Report:      result.Report,
 		Error:       result.Error,
@@ -268,7 +260,7 @@ func (d *Daemon) report(ctx context.Context, runID string, result runner.RunResu
 		Checkpoint:  result.Checkpoint,
 		Triggers:    result.Triggers,
 	}
-	completion.Tokens, completion.Cost = protocol.Totals(result.Stages)
+	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
 	attemptTimeout := d.completionTimeout()
 	if err := d.retry(ctx, attemptTimeout, d.retryBudget(), func(call context.Context) error {
 		return d.client.PostWithTimeout(call, attemptTimeout, "/api/v1/runs/"+runID+"/complete", completion, nil)

@@ -14,11 +14,10 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -90,28 +89,28 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 	tests := []struct {
 		name       string
 		pr         *forge.PR
-		completion protocol.Completion
+		completion runnerv1.Completion
 		wantState  string
 		wantAction string
 	}{
 		{
 			name:       "pr_ready waiting for a person",
 			pr:         &forge.PR{Number: 42},
-			completion: succeed(protocol.OutcomePRReady, "PRIVATE_AGENT_OUTPUT_SECRET"),
+			completion: succeed(runnerv1.OutcomePRReady, "PRIVATE_AGENT_OUTPUT_SECRET"),
 			wantState:  tickets.StatePRReady,
 			wantAction: "PR ready",
 		},
 		{
 			name:       "no_change with open PR waiting for a person",
 			pr:         &forge.PR{Number: 42},
-			completion: succeed(protocol.OutcomeNoChange, "PRIVATE_AGENT_OUTPUT_SECRET"),
+			completion: succeed(runnerv1.OutcomeNoChange, "PRIVATE_AGENT_OUTPUT_SECRET"),
 			wantState:  tickets.StatePRReady,
 			wantAction: "PR ready",
 		},
 		{
 			name:       "failed run",
 			pr:         nil,
-			completion: protocol.Completion{State: tickets.RunFailed, Error: "PRIVATE_STDERR_SECRET", Report: &protocol.Report{Outcome: protocol.OutcomeFailed, Summary: "PRIVATE_AGENT_OUTPUT_SECRET"}},
+			completion: runnerv1.Completion{State: tickets.RunFailed, Error: "PRIVATE_STDERR_SECRET", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "PRIVATE_AGENT_OUTPUT_SECRET"}},
 			wantState:  tickets.StateFailed,
 			wantAction: "failed",
 		},
@@ -168,7 +167,7 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 
 	ticket := newPrivateTicket(t, e, "Add webhook")
 	run := assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomePRReady, "Opened")); err != nil {
+	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 		t.Fatal(err)
 	}
 	notifier.Wait()
@@ -196,7 +195,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		e.Notify = notifier
 		newPrivateTicket(t, e, "Nothing to change")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomeNoChange, "Nothing to do")); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to do")); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
@@ -215,7 +214,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		newPrivateTicket(t, e, "Merged directly")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomeNoChange, "Merged")); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Merged")); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
@@ -231,7 +230,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		e.Notify = notifier
 		newPrivateTicket(t, e, "Interrupted")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, protocol.Completion{State: tickets.RunCancelled}); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
@@ -250,7 +249,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.Complete(t.Context(), run.RunID, protocol.Completion{State: tickets.RunFailed, Error: "stopped"}); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "stopped"}); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
@@ -270,7 +269,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{Kind: tickets.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomePRReady, "Opened")); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
@@ -284,7 +283,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 	t.Run("auto-merged PR never notifies", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
-		e, pull, _ := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
+		e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 		e.Notify = notifier
 
 		// Pending check: no notification.
@@ -317,8 +316,8 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		fakeForge(e).SetPull("owner/repo", pull)
 		ticket := newPrivateTicket(t, e, "Review me")
 		run := assignRun(t, e)
-		completion := succeed(protocol.OutcomeNoChange, "Waiting on checks")
-		completion.Ship = &protocol.Ship{Verdict: ship.Accepted, Head: "sha1"}
+		completion := succeed(runnerv1.OutcomeNoChange, "Waiting on checks")
+		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 		if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
 			t.Fatal(err)
 		}
@@ -346,7 +345,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 	t.Run("failed check notifies once as failed", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
-		e, pull, ticket := handedOver(t, true, &protocol.Ship{Verdict: ship.Accepted})
+		e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 		e.Notify = notifier
 
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/secret"}}
@@ -388,7 +387,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		ticket := newPrivateTicket(t, e, "Lost runner")
 		for range maxAttempts {
 			run := assignRun(t, e)
-			if err := e.Complete(t.Context(), run.RunID, protocol.Completion{State: tickets.RunCancelled}); err != nil {
+			if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -438,7 +437,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 		e.Notify = notifier
 		ticket := newPrivateTicket(t, e, "Failing webhook")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, protocol.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
 			t.Fatalf("Complete failed because of webhook: %v", err)
 		}
 		notifier.Wait()
@@ -469,7 +468,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 9}, nil }
 		ticket := newPrivateTicket(t, e, "Unreachable webhook")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomePRReady, "Opened")); err != nil {
+		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 			t.Fatalf("Complete failed because of unreachable webhook: %v", err)
 		}
 		notifier.Wait()
@@ -508,7 +507,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 
 		done := make(chan error, 1)
 		go func() {
-			done <- e.Complete(t.Context(), run.RunID, protocol.Completion{State: tickets.RunFailed, Error: "exit 1"})
+			done <- e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "exit 1"})
 		}()
 		select {
 		case err := <-done:
@@ -535,7 +534,7 @@ func TestNoWebhookConfigured(t *testing.T) {
 
 	prTicket := newPrivateTicket(t, e, "PR without webhook")
 	run := assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, succeed(protocol.OutcomePRReady, "Opened")); err != nil {
+	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(t, e, prTicket.ID); got != tickets.StatePRReady {
@@ -544,7 +543,7 @@ func TestNoWebhookConfigured(t *testing.T) {
 
 	failTicket := newPrivateTicket(t, e, "Fail without webhook")
 	run = assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, protocol.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
+	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(t, e, failTicket.ID); got != tickets.StateFailed {
@@ -558,10 +557,10 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			Presets: map[string]factory.Preset{
 				"default": {
 					Name: "default",
-					Steps: []runner.Step{
+					Steps: []runnerv1.Step{
 						{Name: "checkout", Run: "true"},
 						{Name: "smoke", Run: "true"},
-						{Name: "approve-prod", Gate: &runner.Gate{Message: "Promote to production?", Details: "smoke.md"}},
+						{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote to production?", Details: "smoke.md"}},
 						{Name: "deploy", Run: "true"},
 					},
 				},
@@ -579,11 +578,11 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 
 		ticket := newPrivateTicket(t, e, "Deploy release v2")
 		run := assignRun(t, e)
-		err := e.Complete(t.Context(), run.RunID, protocol.Completion{
+		err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{
 			State:       tickets.RunWaiting,
 			GateStep:    "approve-prod",
 			GateDetails: "PRIVATE_SMOKE_TEST_OUTPUT_DO_NOT_LEAK\ntoken=ghs_secret123",
-			Checkpoint:  &protocol.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc", Patch: []byte("p")},
+			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc", Patch: []byte("p")},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -616,7 +615,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			t.Fatal(err)
 		}
 		run2 := assignRun(t, e)
-		if err := e.Complete(t.Context(), run2.RunID, succeed(protocol.OutcomeNoChange, "Deployed")); err != nil {
+		if err := e.Complete(t.Context(), run2.RunID, succeed(runnerv1.OutcomeNoChange, "Deployed")); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
@@ -634,11 +633,11 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 
 		ticket := newPrivateTicket(t, e, "Deploy staging")
 		run := assignRun(t, e)
-		err := e.Complete(t.Context(), run.RunID, protocol.Completion{
+		err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{
 			State:       tickets.RunWaiting,
 			GateStep:    "approve-prod",
 			GateDetails: "SECRET_STAGING_DETAILS",
-			Checkpoint:  &protocol.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc", Patch: []byte("p")},
+			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc", Patch: []byte("p")},
 		})
 		if err != nil {
 			t.Fatal(err)

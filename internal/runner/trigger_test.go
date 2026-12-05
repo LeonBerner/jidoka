@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
@@ -17,7 +17,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		data := t.TempDir()
 		runID := "run_0123456789abcdef01234567"
 
-		req := RunRequest{
+		req := runnerv1.RunRequest{
 			RunID:         runID,
 			TicketID:      "t_parent",
 			Preset:        "build",
@@ -26,11 +26,11 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
 			GitEmail:      "bot@example.com",
-			Steps: []Step{
+			Steps: []runnerv1.Step{
 				{Name: "build", Run: "echo built > built.txt"},
 				{
 					Name: "start-tests",
-					Trigger: &Trigger{
+					Trigger: &runnerv1.Trigger{
 						Preset: "gpu-tests",
 						Vars:   map[string]string{"environment": "staging", "suite": "smoke"},
 					},
@@ -98,7 +98,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		data := t.TempDir()
 		runID := "run_abcdef0123456789abcdef01"
 
-		req := RunRequest{
+		req := runnerv1.RunRequest{
 			RunID:         runID,
 			TicketID:      "t_parent",
 			Preset:        "pipeline",
@@ -107,10 +107,10 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
 			GitEmail:      "bot@example.com",
-			Steps: []Step{
+			Steps: []runnerv1.Step{
 				{Name: "prep", Run: "echo ok"},
-				{Name: "notify", Trigger: &Trigger{Preset: "audit"}},
-				{Name: "approve", Gate: &Gate{Message: "Continue?"}},
+				{Name: "notify", Trigger: &runnerv1.Trigger{Preset: "audit"}},
+				{Name: "approve", Gate: &runnerv1.Gate{Message: "Continue?"}},
 				{Name: "finish", Run: "echo finished"},
 			},
 		}
@@ -152,7 +152,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		if len(res2.Triggers) != 0 {
 			t.Fatalf("resumed run should not re-fire pre-gate triggers, got %+v", res2.Triggers)
 		}
-		if res2.Stages[1].State != protocol.StageSkipped || res2.Stages[1].Outcome != protocol.StageOutcomeResumed {
+		if res2.Stages[1].State != runnerv1.StageSkipped || res2.Stages[1].Outcome != runnerv1.StageOutcomeResumed {
 			t.Fatalf("resumed trigger stage = %+v", res2.Stages[1])
 		}
 	})
@@ -160,7 +160,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 	t.Run("child run receives JIDOKA_PARENT_JOB_ID and JIDOKA_MERGE_SHA", func(t *testing.T) {
 		root := t.TempDir()
 		data := t.TempDir()
-		req := RunRequest{
+		req := runnerv1.RunRequest{
 			RunID:          "run_111122223333444455556666",
 			TicketID:       "t_child",
 			ParentTicketID: "t_parent_123",
@@ -171,7 +171,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			TimeoutMillis:  30_000,
 			GitName:        "bot",
 			GitEmail:       "bot@example.com",
-			Steps: []Step{
+			Steps: []runnerv1.Step{
 				{Name: "check-env", Run: `printf "%s|%s" "$JIDOKA_PARENT_JOB_ID" "$JIDOKA_MERGE_SHA" > "$JIDOKA_DIR/result.md"`},
 			},
 		}

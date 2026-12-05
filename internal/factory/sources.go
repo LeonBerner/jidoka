@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Every run carries the factory's files, so they share one size limit.
@@ -138,7 +138,7 @@ func checkName(kind sourceKind, relative string) error {
 	if kind.named() && !validName.MatchString(strings.TrimSuffix(base, filepath.Ext(base))) {
 		return kind.problem(relative, fmt.Errorf("invalid file name %q", base))
 	}
-	if kind.carried() && !runner.FilePath.MatchString(relative) {
+	if kind.carried() && !runnerv1.FilePath.MatchString(relative) {
 		return kind.problem(relative, errors.New("invalid file name"))
 	}
 	return nil

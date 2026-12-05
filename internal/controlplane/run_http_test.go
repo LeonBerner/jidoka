@@ -8,9 +8,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -157,13 +156,13 @@ func TestJobShowsKeyProgressTokensAndCost(t *testing.T) {
 	}
 	claimed := start.Add(time.Minute)
 	f.store.SetClock(func() time.Time { return claimed })
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
-	var run runner.RunRequest
+	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+	var run runnerv1.RunRequest
 	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &run) != nil {
 		t.Fatalf("poll = %d: %s", response.StatusCode, body)
 	}
 	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:01:00Z","type":"step.started","message":"name=work"}`)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, protocol.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
 		t.Fatalf("events = %d: %s", response.StatusCode, body)
 	}
 
@@ -173,7 +172,7 @@ func TestJobShowsKeyProgressTokensAndCost(t *testing.T) {
 	}
 
 	tokens, cost := int64(1200), 0.42
-	completion := protocol.Completion{State: tickets.RunSucceeded, Tokens: &tokens, Cost: &cost, Report: &protocol.Report{Outcome: "no_change", Summary: "Done"}}
+	completion := runnerv1.Completion{State: tickets.RunSucceeded, Tokens: &tokens, Cost: &cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
@@ -197,13 +196,13 @@ func TestJobCostMatchesTicketFigures(t *testing.T) {
 		if err := f.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
-		var run runner.RunRequest
+		response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+		var run runnerv1.RunRequest
 		if response.StatusCode != http.StatusOK || json.Unmarshal(body, &run) != nil {
 			t.Fatalf("poll = %d: %s", response.StatusCode, body)
 		}
 		tokens := int64(100)
-		completion := protocol.Completion{State: tickets.RunSucceeded, Tokens: &tokens, Cost: cost, Report: &protocol.Report{Outcome: "no_change", Summary: "Done"}}
+		completion := runnerv1.Completion{State: tickets.RunSucceeded, Tokens: &tokens, Cost: cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 		if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 			t.Fatalf("complete = %d: %s", response.StatusCode, body)
 		}
@@ -382,7 +381,7 @@ func TestRunAPIValidatesPresetInputsAndAppliesDefaults(t *testing.T) {
 			"region":      {Description: "AWS region", Default: &regionDefault},
 			"notes":       {Description: "Optional notes", Default: &emptyDefault},
 		},
-		Steps: []runner.Step{{Name: "deploy", Run: "true"}},
+		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
 	f.server.presets = presetViews(f.server.factory)
 
@@ -449,8 +448,8 @@ func TestRunAPIValidatesPresetInputsAndAppliesDefaults(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
-	var runReq runner.RunRequest
+	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+	var runReq runnerv1.RunRequest
 	if pollResp.StatusCode != http.StatusOK || json.Unmarshal(pollBody, &runReq) != nil {
 		t.Fatalf("poll = %d %s", pollResp.StatusCode, pollBody)
 	}
@@ -487,7 +486,7 @@ func TestAutomationsAPIAndRunOverridesSupportVars(t *testing.T) {
 			"environment": {Description: "Target environment"},
 			"region":      {Description: "AWS region", Default: &regionDefault},
 		},
-		Steps: []runner.Step{{Name: "deploy", Run: "true"}},
+		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
 	f.server.presets = presetViews(f.server.factory)
 

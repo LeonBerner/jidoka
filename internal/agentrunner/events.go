@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func (d *Daemon) runDirectory(runID string) string {
@@ -73,7 +73,7 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 		cursor, offset = nextCursor, nextOffset
 		return nil
 	}
-	batch := protocol.RunEventBatch{}
+	batch := runnerv1.RunEventBatch{}
 	bytes := 0
 	send := func() error {
 		if len(batch.Events) == 0 {
@@ -82,11 +82,11 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 			}
 			return nil
 		}
-		var page protocol.RunEventPage
+		var page runnerv1.RunEventPage
 		if err := d.client.Post(ctx, "/api/v1/runs/"+runID+"/events", batch, &page); err != nil {
 			return err
 		}
-		var last protocol.RunEvent
+		var last runnerv1.RunEvent
 		_ = json.Unmarshal(batch.Events[len(batch.Events)-1], &last)
 		if page.Cursor < last.Sequence {
 			return errors.New("event acknowledgment behind sent batch")
@@ -108,7 +108,7 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 			break
 		}
 		readOffset += int64(len(line))
-		var event protocol.RunEvent
+		var event runnerv1.RunEvent
 		if json.Unmarshal(line, &event) != nil {
 			return errors.New("corrupt event spool")
 		}
@@ -116,7 +116,7 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 			safeOffset = readOffset
 			continue
 		}
-		if len(batch.Events) >= protocol.MaxRunEventBatch || bytes+len(line) > protocol.MaxRunEventBatchBytes/2 {
+		if len(batch.Events) >= runnerv1.MaxRunEventBatch || bytes+len(line) > runnerv1.MaxRunEventBatchBytes/2 {
 			if err = send(); err != nil {
 				return err
 			}

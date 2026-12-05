@@ -3,6 +3,7 @@ package agentrunner
 import (
 	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -28,8 +30,8 @@ func newLocal(t *testing.T, runnerConfig config.Runner) (*Local, string) {
 	return local, runnerConfig.DataDirectory
 }
 
-func localRequest(steps ...runner.Step) runner.RunRequest {
-	return runner.RunRequest{
+func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
+	return runnerv1.RunRequest{
 		RunID:         localRun,
 		TicketID:      "t_0123456789abcdef",
 		Preset:        "default",
@@ -67,7 +69,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	local, data := newLocal(t, config.Runner{Env: []string{"ANTHROPIC_API_KEY"}})
-	result := local.Execute(t.Context(), localRequest(runner.Step{Name: "look", Run: "env > " + output + "/env; cat > " + output + "/prompt; pwd > " + output + "/pwd"}))
+	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "env > " + output + "/env; cat > " + output + "/prompt; pwd > " + output + "/pwd"}))
 	if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Summary != "Every step passed." {
 		t.Fatalf("result = %+v", result)
 	}
@@ -100,8 +102,8 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 func TestLocalStepsUseTheRunsOwnGitHubToken(t *testing.T) {
 	output := t.TempDir()
 	local, _ := newLocal(t, config.Runner{})
-	request := localRequest(runner.Step{Name: "look", Run: "printf %s \"$GH_TOKEN\" > " + output + "/token"})
-	request.GitHubToken = "ghs_for_this_run"
+	request := localRequest(runnerv1.Step{Name: "look", Run: "printf %s \"$GH_TOKEN\" > " + output + "/token"})
+	request.ForgeToken = "ghs_for_this_run"
 	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
@@ -110,10 +112,31 @@ func TestLocalStepsUseTheRunsOwnGitHubToken(t *testing.T) {
 	}
 }
 
+// A run that came with a forge token starts each step with a new one from
+// the control plane.
+func TestLocalStepsGetAFreshForgeTokenFromTheControlPlane(t *testing.T) {
+	server := httptest.NewServer(newFakeControlPlane())
+	t.Cleanup(server.Close)
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(tokenFile, []byte("runner-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	output := t.TempDir()
+	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile})
+	request := localRequest(runnerv1.Step{Name: "look", Run: "printf %s \"$GH_TOKEN\" > " + output + "/token"})
+	request.ForgeToken = "first"
+	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	if token, _ := os.ReadFile(filepath.Join(output, "token")); string(token) != "fresh-for-"+localRun {
+		t.Fatalf("token = %q", token)
+	}
+}
+
 func TestLocalWithoutAnyGitHubTokenFailsTheRun(t *testing.T) {
 	local, _ := newLocal(t, config.Runner{})
 	t.Setenv("GH_TOKEN", "")
-	result := local.Execute(t.Context(), localRequest(runner.Step{Name: "look", Run: "true"}))
+	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "true"}))
 	if result.State != runner.StateFailed || !strings.Contains(result.Error, "github.app") {
 		t.Fatalf("result = %+v", result)
 	}
@@ -125,7 +148,7 @@ func TestLocalLoginUsesTheUsersHome(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("ANTHROPIC_API_KEY", "must-not-pass")
 	local, _ := newLocal(t, config.Runner{Login: true})
-	if result := local.Execute(t.Context(), localRequest(runner.Step{Name: "look", Run: "env > " + output + "/env"})); result.State != runner.StateSucceeded {
+	if result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "env > " + output + "/env"})); result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
 	environment, _ := os.ReadFile(filepath.Join(output, "env"))
@@ -136,13 +159,13 @@ func TestLocalLoginUsesTheUsersHome(t *testing.T) {
 
 func TestLocalReportsSetupFailures(t *testing.T) {
 	local, _ := newLocal(t, config.Runner{})
-	for name, change := range map[string]func(*runner.RunRequest){
-		"bad run id": func(r *runner.RunRequest) { r.RunID = "../escape" },
-		"no steps":   func(r *runner.RunRequest) { r.Steps = nil },
-		"bad var":    func(r *runner.RunRequest) { r.Vars = map[string]string{"Bad-Name": "x"} },
+	for name, change := range map[string]func(*runnerv1.RunRequest){
+		"bad run id": func(r *runnerv1.RunRequest) { r.RunID = "../escape" },
+		"no steps":   func(r *runnerv1.RunRequest) { r.Steps = nil },
+		"bad var":    func(r *runnerv1.RunRequest) { r.Vars = map[string]string{"Bad-Name": "x"} },
 	} {
 		t.Run(name, func(t *testing.T) {
-			request := localRequest(runner.Step{Name: "ok", Run: "true"})
+			request := localRequest(runnerv1.Step{Name: "ok", Run: "true"})
 			change(&request)
 			if result := local.Execute(t.Context(), request); result.State != runner.StateFailed || result.Error == "" {
 				t.Fatalf("result = %+v", result)
@@ -155,7 +178,7 @@ func TestLocalCancelledRunIsCancelled(t *testing.T) {
 	local, _ := newLocal(t, config.Runner{})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if result := local.Execute(ctx, localRequest(runner.Step{Name: "wait", Run: "sleep 30"})); result.State != runner.StateCancelled {
+	if result := local.Execute(ctx, localRequest(runnerv1.Step{Name: "wait", Run: "sleep 30"})); result.State != runner.StateCancelled {
 		t.Fatalf("result = %+v", result)
 	}
 }
@@ -163,8 +186,8 @@ func TestLocalCancelledRunIsCancelled(t *testing.T) {
 func TestLocalWritesOneEventLogForAllSteps(t *testing.T) {
 	local, data := newLocal(t, config.Runner{})
 	result := local.Execute(t.Context(), localRequest(
-		runner.Step{Name: "first", Run: "echo one"},
-		runner.Step{Name: "second", Run: "echo two"},
+		runnerv1.Step{Name: "first", Run: "echo one"},
+		runnerv1.Step{Name: "second", Run: "echo two"},
 	))
 	if result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)

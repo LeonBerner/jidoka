@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // handoffFD is the descriptor a merge step's processes find the hand-off on:
@@ -42,12 +42,12 @@ func openHandoff() (*handoff, error) {
 
 // environment tells jidoka merge where to write.
 func (h *handoff) environment() string {
-	return protocol.HandoffFDEnv + "=" + strconv.Itoa(handoffFD)
+	return runnerv1.HandoffFDEnv + "=" + strconv.Itoa(handoffFD)
 }
 
 // ship closes the pipe and returns what the step handed over, or nil when it
 // handed over nothing valid. Call it once the step has ended.
-func (h *handoff) ship() *protocol.Ship {
+func (h *handoff) ship() *runnerv1.Ship {
 	_ = h.writer.Close()
 	_ = h.reader.SetReadDeadline(time.Now().Add(handoffGrace))
 	body := <-h.body
@@ -59,7 +59,7 @@ func (h *handoff) ship() *protocol.Ship {
 	// jidoka merge's own object can add fields that win over it.
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
-	var handed protocol.Ship
+	var handed runnerv1.Ship
 	var rest json.RawMessage
 	if decoder.Decode(&handed) != nil || decoder.Decode(&rest) != io.EOF {
 		return nil

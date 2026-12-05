@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -123,18 +123,18 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 	gateFile := filepath.Join(gateDir, "release")
 
 	var mu sync.Mutex
-	var pollSeen protocol.PollRequest
+	var pollSeen runnerv1.PollRequest
 	var eventCount int
 	var liveEventsBeforeComplete int
 	var completed bool
 	liveReady := make(chan struct{}, 1)
-	done := make(chan protocol.Completion, 1)
+	done := make(chan runnerv1.Completion, 1)
 	queued := true
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
-			var req protocol.PollRequest
+			var req runnerv1.PollRequest
 			_ = json.NewDecoder(r.Body).Decode(&req)
 			mu.Lock()
 			pollSeen = req
@@ -145,24 +145,24 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(runner.RunRequest{
+			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{
 				RunID:         fixtureRun,
 				TicketID:      "t_1",
 				Preset:        "default",
 				Repository:    "owner/repo",
 				Branch:        "jidoka/t_1",
 				Prompt:        "stream test",
-				Steps:         []runner.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
+				Steps:         []runnerv1.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
 				TimeoutMillis: time.Minute.Milliseconds(),
 				GitName:       "bot",
 				GitEmail:      "bot@example.test",
 			})
 		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			_ = json.NewEncoder(w).Encode(protocol.HeartbeatResponse{})
+			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
 		case strings.HasSuffix(r.URL.Path, "/events"):
-			var batch protocol.RunEventBatch
+			var batch runnerv1.RunEventBatch
 			_ = json.NewDecoder(r.Body).Decode(&batch)
-			var last protocol.RunEvent
+			var last runnerv1.RunEvent
 			if len(batch.Events) > 0 {
 				_ = json.Unmarshal(batch.Events[len(batch.Events)-1], &last)
 			}
@@ -176,9 +176,9 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 				}
 			}
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(protocol.RunEventPage{Cursor: last.Sequence})
+			_ = json.NewEncoder(w).Encode(runnerv1.RunEventPage{Cursor: last.Sequence})
 		case strings.HasSuffix(r.URL.Path, "/complete"):
-			var comp protocol.Completion
+			var comp runnerv1.Completion
 			_ = json.NewDecoder(r.Body).Decode(&comp)
 			mu.Lock()
 			completed = true
@@ -398,7 +398,7 @@ type failingSweeperExecutor struct {
 	sweepErr error
 }
 
-func (f failingSweeperExecutor) Execute(context.Context, runner.RunRequest) runner.RunResult {
+func (f failingSweeperExecutor) Execute(context.Context, runnerv1.RunRequest) runner.RunResult {
 	return runner.RunResult{State: runner.StateSucceeded}
 }
 

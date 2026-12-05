@@ -9,12 +9,11 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -61,7 +60,7 @@ func newTicket(t *testing.T, e *Engine, source string) tickets.Ticket {
 	return ticket
 }
 
-func assignRun(t *testing.T, e *Engine) *runner.RunRequest {
+func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
@@ -74,11 +73,11 @@ func assignRun(t *testing.T, e *Engine) *runner.RunRequest {
 }
 
 func testPreset() factory.Preset {
-	return factory.Preset{Name: "default", Steps: []runner.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}, {Name: "merge", Run: "jidoka merge"}}}
+	return factory.Preset{Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}, {Name: "merge", Run: "jidoka merge"}}}
 }
 
 // prompt is the prompt a run's steps receive: the ticket log.
-func prompt(t *testing.T, request *runner.RunRequest) string {
+func prompt(t *testing.T, request *runnerv1.RunRequest) string {
 	t.Helper()
 	return request.Prompt
 }
@@ -106,8 +105,8 @@ func lastMessage(t *testing.T, e *Engine, id string) string {
 	return ""
 }
 
-func succeed(outcome, summary string) protocol.Completion {
-	return protocol.Completion{State: tickets.RunSucceeded, Report: &protocol.Report{Outcome: outcome, Summary: summary}}
+func succeed(outcome, summary string) runnerv1.Completion {
+	return runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}}
 }
 
 func TestAssignBuildsTheRunRequest(t *testing.T) {
@@ -123,10 +122,10 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 	if len(request.Steps) != 3 || request.Steps[0] != testPreset().Steps[0] {
 		t.Fatalf("steps = %+v", request.Steps)
 	}
-	if request.GitHubToken != "" {
-		t.Fatalf("a run without a GitHub App got token %q", request.GitHubToken)
+	if request.ForgeToken != "" {
+		t.Fatalf("a run without a GitHub App got token %q", request.ForgeToken)
 	}
-	if !runner.ValidRunID(request.RunID) {
+	if !runnerv1.ValidRunID(request.RunID) {
 		t.Fatalf("run ID = %q", request.RunID)
 	}
 	if !strings.Contains(prompt(t, request), "THE REQUEST") {
@@ -167,8 +166,8 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 		return "ghs_scoped", nil
 	}
 	newTicket(t, e, "api")
-	if request := assignRun(t, e); request.GitHubToken != "ghs_scoped" || asked != "owner/repo" {
-		t.Fatalf("token = %q for %q", request.GitHubToken, asked)
+	if request := assignRun(t, e); request.ForgeToken != "ghs_scoped" || asked != "owner/repo" {
+		t.Fatalf("token = %q for %q", request.ForgeToken, asked)
 	}
 }
 
@@ -367,7 +366,7 @@ func TestReportRows(t *testing.T) {
 	found := &forge.PR{Number: 42}
 	for _, test := range []struct {
 		name       string
-		completion protocol.Completion
+		completion runnerv1.Completion
 		pr         *forge.PR
 		want       string
 		message    string
@@ -380,11 +379,11 @@ func TestReportRows(t *testing.T) {
 		{"no change with a merged PR", succeed("no_change", "Merged"), &forge.PR{Number: 42, Merged: true}, tickets.StateDone, "Merged"},
 		{"no change with a closed PR", succeed("no_change", "Closed"), &forge.PR{Number: 42, Closed: true}, tickets.StateDone, "Closed"},
 		{"failed report", succeed("failed", "Tests cannot run"), nil, tickets.StateFailed, "Tests cannot run"},
-		{"no report", protocol.Completion{State: tickets.RunSucceeded}, nil, tickets.StateFailed, "The run ended without a report: succeeded"},
+		{"no report", runnerv1.Completion{State: tickets.RunSucceeded}, nil, tickets.StateFailed, "The run ended without a report: succeeded"},
 		{"malformed report", succeed("complete", "old"), nil, tickets.StateFailed, "The run ended without a report: report outcome"},
-		{"run failed", protocol.Completion{State: tickets.RunFailed, Error: "exit 7"}, nil, tickets.StateFailed, "The run ended without a report: exit 7"},
-		{"run failed with report", protocol.Completion{State: tickets.RunFailed, Error: "step check: exit 1", Report: &protocol.Report{Outcome: protocol.OutcomeFailed, Summary: "Check test failed: https://ci.example.test/1"}}, found, tickets.StateFailed, "Check test failed: https://ci.example.test/1"},
-		{"deadline", protocol.Completion{State: tickets.RunTimedOut, Error: "command exceeded timeout"}, nil, tickets.StateFailed, "The run ended without a report: command exceeded"},
+		{"run failed", runnerv1.Completion{State: tickets.RunFailed, Error: "exit 7"}, nil, tickets.StateFailed, "The run ended without a report: exit 7"},
+		{"run failed with report", runnerv1.Completion{State: tickets.RunFailed, Error: "step check: exit 1", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Check test failed: https://ci.example.test/1"}}, found, tickets.StateFailed, "Check test failed: https://ci.example.test/1"},
+		{"deadline", runnerv1.Completion{State: tickets.RunTimedOut, Error: "command exceeded timeout"}, nil, tickets.StateFailed, "The run ended without a report: command exceeded"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
@@ -415,7 +414,7 @@ func TestReportRows(t *testing.T) {
 }
 
 func TestAutomationNeverWaitsForAPerson(t *testing.T) {
-	for _, completion := range []protocol.Completion{succeed("failed", "Broken"), succeed("pr_ready", "Opened"), {State: tickets.RunFailed, Error: "exit 1"}} {
+	for _, completion := range []runnerv1.Completion{succeed("failed", "Broken"), succeed("pr_ready", "Opened"), {State: tickets.RunFailed, Error: "exit 1"}} {
 		e := newEngine(t)
 		ticket := newTicket(t, e, "schedule:nightly")
 		request := assignRun(t, e)
@@ -434,7 +433,7 @@ func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	e := newEngine(t)
 	ticket := newTicket(t, e, "api")
 	request := assignRun(t, e)
-	completion := protocol.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: []byte("Subject: [PATCH] Use Postgres\n")}
+	completion := runnerv1.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: []byte("Subject: [PATCH] Use Postgres\n")}
 	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +450,7 @@ func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 	e := newEngine(t)
 	newTicket(t, e, "api")
 	request := assignRun(t, e)
-	completion := protocol.Completion{State: tickets.RunFailed, Patch: make([]byte, protocol.MaxPatchBytes+1)}
+	completion := runnerv1.Completion{State: tickets.RunFailed, Patch: make([]byte, runnerv1.MaxPatchBytes+1)}
 	if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
@@ -461,7 +460,7 @@ func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 	e := newEngine(t)
 	newTicket(t, e, "api")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, protocol.Completion{State: "exploded"}); !errors.Is(err, ErrInvalidCompletion) {
+	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: "exploded"}); !errors.Is(err, ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
@@ -502,7 +501,7 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	e := newEngine(t)
 	ticket := newTicket(t, e, "api")
 	first := assignRun(t, e)
-	if err := e.Complete(t.Context(), first.RunID, protocol.Completion{State: tickets.RunCancelled}); err != nil {
+	if err := e.Complete(t.Context(), first.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(t, e, ticket.ID); got != tickets.StateWorking {
@@ -523,7 +522,7 @@ func TestALostRunnerIsRetriedAtMostThreeTimes(t *testing.T) {
 	ticket := newTicket(t, e, "api")
 	for range maxAttempts {
 		request := assignRun(t, e)
-		if err := e.Complete(t.Context(), request.RunID, protocol.Completion{State: tickets.RunCancelled}); err != nil {
+		if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -605,7 +604,7 @@ func TestRunnerIsToldToStopAfterCancel(t *testing.T) {
 	if cancel, err := e.Heartbeat(t.Context(), request.RunID); err != nil || !cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
-	if err := e.Complete(t.Context(), request.RunID, protocol.Completion{State: tickets.RunCancelled}); err != nil {
+	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(t, e, ticket.ID); got != tickets.StateCancelled {
@@ -631,7 +630,7 @@ func TestRunStopsAtContextEnd(t *testing.T) {
 func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
@@ -660,7 +659,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 func TestTicketHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
 		Agents:  map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
 	}
 	if _, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
@@ -696,8 +695,8 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runner.Step{{Name: "build", Run: "xcodebuild"}}},
-			"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "echo hi"}}},
+			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}},
+			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
 	}
 	iosTicket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -93,7 +93,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatalf("lease lost in restart: %v", err)
 	}
-	if err = second.Complete(t.Context(), request.RunID, protocol.Completion{State: tickets.RunSucceeded, Report: &protocol.Report{Outcome: "no_change", Summary: "Done"}}); err != nil {
+	if err = second.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}); err != nil {
 		t.Fatal(err)
 	}
 }

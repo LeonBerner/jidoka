@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func initBareRemote(t *testing.T) string {
@@ -52,8 +52,8 @@ func checkoutScript(bare string) string {
 func TestCheckpointCapturesCommitsUncommittedAndControlFilesAndResumes(t *testing.T) {
 	bare := initBareRemote(t)
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `
 echo "feature code" > feature.txt
 git add feature.txt
 git commit -m "Add feature"
@@ -61,12 +61,12 @@ echo "updated readme" >> README.md
 echo "untracked note" > notes.txt
 printf 'Chose compact patch.\n' > "$JIDOKA_DIR/assumptions.md"
 `},
-		Step{Name: "review", Run: `
+		runnerv1.Step{Name: "review", Run: `
 printf '{"verdict":"revision_needed"}\n' > "$JIDOKA_DIR/review.json"
 echo "review failed" >&2
 exit 1
 `},
-		Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
+		runnerv1.Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
 	)
 
 	res1, _ := run(t, req1)
@@ -94,9 +94,9 @@ exit 1
 
 	// Resume from review in a brand new workspace; implement must be skipped.
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `echo "should not run" >&2; exit 99`},
-		Step{Name: "review", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `echo "should not run" >&2; exit 99`},
+		runnerv1.Step{Name: "review", Run: `
 test "$(git rev-list --count origin/HEAD..HEAD)" = "1"
 grep -q "feature code" feature.txt
 grep -q "updated readme" README.md
@@ -104,7 +104,7 @@ grep -q "untracked note" notes.txt
 grep -q "Chose compact patch." "$JIDOKA_DIR/assumptions.md"
 printf '{"verdict":"accepted"}\n' > "$JIDOKA_DIR/review.json"
 `},
-		Step{Name: "publish", Run: `
+		runnerv1.Step{Name: "publish", Run: `
 grep -q '"accepted"' "$JIDOKA_DIR/review.json"
 printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 `},
@@ -123,7 +123,7 @@ printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("stages = %+v", res2.Stages)
 	}
 	if res2.Stages[0].State != string(StateSucceeded) ||
-		res2.Stages[1].State != protocol.StageSkipped || res2.Stages[1].Outcome != protocol.StageOutcomeResumed ||
+		res2.Stages[1].State != runnerv1.StageSkipped || res2.Stages[1].Outcome != runnerv1.StageOutcomeResumed ||
 		res2.Stages[2].State != string(StateSucceeded) ||
 		res2.Stages[3].State != string(StateSucceeded) {
 		t.Fatalf("unexpected stages = %+v", res2.Stages)
@@ -132,8 +132,8 @@ printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 
 func TestCheckpointNotCapturedWhenCheckoutFails(t *testing.T) {
 	req := stepsRequest(
-		Step{Name: "checkout", Run: `echo "clone failed" >&2; exit 1`},
-		Step{Name: "implement", Run: `true`},
+		runnerv1.Step{Name: "checkout", Run: `echo "clone failed" >&2; exit 1`},
+		runnerv1.Step{Name: "implement", Run: `true`},
 	)
 	res, _ := run(t, req)
 	if res.State != StateFailed || res.FailedStep != "checkout" {
@@ -147,18 +147,18 @@ func TestCheckpointNotCapturedWhenCheckoutFails(t *testing.T) {
 func TestCheckpointWhenBranchAlreadyPushedPreservesHeadAndControlFiles(t *testing.T) {
 	bare := initBareRemote(t)
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `
 echo "pushed change" > pushed.txt
 git add pushed.txt
 git commit -m "Pushed change"
 `},
-		Step{Name: "publish", Run: `
+		runnerv1.Step{Name: "publish", Run: `
 git push -u origin HEAD
 printf '{"verdict":"accepted"}\n' > "$JIDOKA_DIR/review.json"
 printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$JIDOKA_DIR/merge-gate.json"
 `},
-		Step{Name: "merge", Run: `echo "transient github error" >&2; exit 1`},
+		runnerv1.Step{Name: "merge", Run: `echo "transient github error" >&2; exit 1`},
 	)
 	res1, _ := run(t, req1)
 	if res1.State != StateFailed || res1.FailedStep != "merge" || res1.Checkpoint == nil {
@@ -173,10 +173,10 @@ printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$JIDOKA_DIR/merg
 
 	// Resume from merge: checkout fetches origin/$JIDOKA_BRANCH with the exact SHA.
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `exit 99`},
-		Step{Name: "publish", Run: `exit 99`},
-		Step{Name: "merge", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `exit 99`},
+		runnerv1.Step{Name: "publish", Run: `exit 99`},
+		runnerv1.Step{Name: "merge", Run: `
 test "$(git rev-parse HEAD)" = "` + res1.Checkpoint.HeadSHA + `"
 grep -q "pushed change" pushed.txt
 grep -q '"approve"' "$JIDOKA_DIR/merge-gate.json"
@@ -191,7 +191,7 @@ printf 'Merged cleanly.\n' > "$JIDOKA_DIR/result.md"
 	if res2.State != StateSucceeded || res2.Report == nil || res2.Report.Summary != "Merged cleanly." {
 		t.Fatalf("res2 = %+v", res2)
 	}
-	if res2.Stages[1].State != protocol.StageSkipped || res2.Stages[2].State != protocol.StageSkipped {
+	if res2.Stages[1].State != runnerv1.StageSkipped || res2.Stages[2].State != runnerv1.StageSkipped {
 		t.Fatalf("stages = %+v", res2.Stages)
 	}
 }
@@ -199,9 +199,9 @@ printf 'Merged cleanly.\n' > "$JIDOKA_DIR/result.md"
 func TestCheckpointRespectsMaxPatchBytesCap(t *testing.T) {
 	bare := initBareRemote(t)
 	req := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `head -c 4194400 /dev/zero | tr '\0' a > huge.txt`},
-		Step{Name: "review", Run: `printf 'Failed with huge diff.\n' > "$JIDOKA_DIR/result.md"; exit 1`},
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `head -c 4194400 /dev/zero | tr '\0' a > huge.txt`},
+		runnerv1.Step{Name: "review", Run: `printf 'Failed with huge diff.\n' > "$JIDOKA_DIR/result.md"; exit 1`},
 	)
 	res, _ := run(t, req)
 	if res.State != StateFailed || res.FailedStep != "review" {
@@ -226,8 +226,8 @@ func TestCheckpointRespectsMaxPatchBytesCap(t *testing.T) {
 func TestCheckpointHandlesMergeCommitsAndReusesChangePatch(t *testing.T) {
 	bare := initBareRemote(t)
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `
 echo "branch work" > work.txt
 git add work.txt
 git commit -m "Branch work"
@@ -238,7 +238,7 @@ git commit -m "Side work"
 git checkout "$JIDOKA_BRANCH"
 git merge --no-ff side -m "Merge side"
 `},
-		Step{Name: "publish", Run: `echo "push rejected" >&2; exit 1`},
+		runnerv1.Step{Name: "publish", Run: `echo "push rejected" >&2; exit 1`},
 	)
 	res1, _ := run(t, req1)
 	if res1.State != StateFailed || res1.FailedStep != "publish" || res1.Checkpoint == nil || len(res1.Checkpoint.Patch) == 0 {
@@ -246,9 +246,9 @@ git merge --no-ff side -m "Merge side"
 	}
 
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "implement", Run: `exit 99`},
-		Step{Name: "publish", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "implement", Run: `exit 99`},
+		runnerv1.Step{Name: "publish", Run: `
 grep -q "branch work" work.txt
 grep -q "side work" side.txt
 printf 'Merged commits restored.\n' > "$JIDOKA_DIR/result.md"
@@ -364,8 +364,8 @@ func TestCheckpointResumesAmendedAndRebasedPushedBranch(t *testing.T) {
 		bare := initBareRemote(t)
 		// First run pushes a commit to origin/$JIDOKA_BRANCH, then amends it and fails at review.
 		req1 := stepsRequest(
-			Step{Name: "checkout", Run: checkoutScript(bare)},
-			Step{Name: "implement", Run: `
+			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+			runnerv1.Step{Name: "implement", Run: `
 echo "v1" > feature.txt
 git add feature.txt
 git commit -m "Add feature v1"
@@ -376,8 +376,8 @@ git add feature.txt extra.txt
 git commit --amend -m "Add feature v2 amended"
 echo "uncommitted wip" > wip.txt
 `},
-			Step{Name: "review", Run: `echo "review failed" >&2; exit 1`},
-			Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "review", Run: `echo "review failed" >&2; exit 1`},
+			runnerv1.Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
 		)
 		res1, _ := run(t, req1)
 		if res1.State != StateFailed || res1.FailedStep != "review" || res1.Checkpoint == nil {
@@ -393,16 +393,16 @@ echo "uncommitted wip" > wip.txt
 		// Resume in a fresh workspace: checkout switches to the old pushed origin/$JIDOKA_BRANCH,
 		// and restoreCheckpoint must reset to origin/HEAD before applying the amended patch.
 		req2 := stepsRequest(
-			Step{Name: "checkout", Run: checkoutScript(bare)},
-			Step{Name: "implement", Run: `exit 99`},
-			Step{Name: "review", Run: `
+			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+			runnerv1.Step{Name: "implement", Run: `exit 99`},
+			runnerv1.Step{Name: "review", Run: `
 test "$(git rev-list --count origin/HEAD..HEAD)" = "1"
 test "$(git log -1 --format=%s)" = "Add feature v2 amended"
 test "$(cat feature.txt)" = "v2 amended"
 test "$(cat extra.txt)" = "extra"
 test "$(cat wip.txt)" = "uncommitted wip"
 `},
-			Step{Name: "publish", Run: `printf 'Resumed amended branch.\n' > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "publish", Run: `printf 'Resumed amended branch.\n' > "$JIDOKA_DIR/result.md"`},
 		)
 		req2.ResumeFromStep = "review"
 		req2.Checkpoint = res1.Checkpoint
@@ -417,8 +417,8 @@ test "$(cat wip.txt)" = "uncommitted wip"
 		bare := initBareRemote(t)
 		// Push initial branch commit to origin/$JIDOKA_BRANCH.
 		reqPush := stepsRequest(
-			Step{Name: "checkout", Run: checkoutScript(bare)},
-			Step{Name: "implement", Run: `
+			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+			runnerv1.Step{Name: "implement", Run: `
 echo "branch feature" > feature.txt
 git add feature.txt
 git commit -m "Add feature"
@@ -442,15 +442,15 @@ git push -u origin HEAD
 
 		// Failed run checks out old origin/$JIDOKA_BRANCH, rebases onto origin/main, then fails at review.
 		req1 := stepsRequest(
-			Step{Name: "checkout", Run: checkoutScript(bare)},
-			Step{Name: "implement", Run: `
+			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+			runnerv1.Step{Name: "implement", Run: `
 git rebase origin/main
 echo "post-rebase" >> feature.txt
 git add feature.txt
 git commit -m "Follow up after rebase"
 `},
-			Step{Name: "review", Run: `echo "review failed" >&2; exit 1`},
-			Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "review", Run: `echo "review failed" >&2; exit 1`},
+			runnerv1.Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
 		)
 		res1, _ := run(t, req1)
 		if res1.State != StateFailed || res1.FailedStep != "review" || res1.Checkpoint == nil {
@@ -463,15 +463,15 @@ git commit -m "Follow up after rebase"
 		// Resume in a fresh workspace: checkout lands on old un-rebased origin/$JIDOKA_BRANCH,
 		// and restoreCheckpoint resets to origin/HEAD before applying the rebased commits.
 		req2 := stepsRequest(
-			Step{Name: "checkout", Run: checkoutScript(bare)},
-			Step{Name: "implement", Run: `exit 99`},
-			Step{Name: "review", Run: `
+			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+			runnerv1.Step{Name: "implement", Run: `exit 99`},
+			runnerv1.Step{Name: "review", Run: `
 test "$(git rev-list --count origin/HEAD..HEAD)" = "2"
 test "$(cat upstream.txt)" = "upstream"
 grep -q "branch feature" feature.txt
 grep -q "post-rebase" feature.txt
 `},
-			Step{Name: "publish", Run: `printf 'Resumed rebased branch.\n' > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "publish", Run: `printf 'Resumed rebased branch.\n' > "$JIDOKA_DIR/result.md"`},
 		)
 		req2.ResumeFromStep = "review"
 		req2.Checkpoint = res1.Checkpoint

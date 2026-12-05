@@ -8,15 +8,15 @@ import (
 	"sort"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) {
-	var request protocol.PollRequest
+	var request runnerv1.PollRequest
 	if !decodeJSON(w, r, maxRequestBytes, &request) {
 		return
 	}
@@ -212,7 +212,7 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request, tokenName str
 		writeRunError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, protocol.HeartbeatResponse{Cancel: cancel})
+	writeJSON(w, http.StatusOK, runnerv1.HeartbeatResponse{Cancel: cancel})
 }
 
 // runToken gives a runner a new GitHub token for one of its own active runs.
@@ -229,15 +229,15 @@ func (s *Server) runToken(w http.ResponseWriter, r *http.Request, tokenName stri
 		writeRunError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, protocol.GitHubToken{Token: token})
+	writeJSON(w, http.StatusOK, runnerv1.RefreshedToken{Token: token})
 }
 
 func (s *Server) ingestEvents(w http.ResponseWriter, r *http.Request, tokenName string) {
 	if !s.ownsRun(w, r, tokenName) {
 		return
 	}
-	var batch protocol.RunEventBatch
-	if !decodeJSON(w, r, protocol.MaxRunEventBatchBytes, &batch) {
+	var batch runnerv1.RunEventBatch
+	if !decodeJSON(w, r, runnerv1.MaxRunEventBatchBytes, &batch) {
 		return
 	}
 	cursor, err := s.store.IngestRunEvents(r.Context(), r.PathValue("id"), batch.Events)
@@ -249,16 +249,16 @@ func (s *Server) ingestEvents(w http.ResponseWriter, r *http.Request, tokenName 
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, protocol.RunEventPage{Cursor: cursor})
+	writeJSON(w, http.StatusOK, runnerv1.RunEventPage{Cursor: cursor})
 }
 
 func (s *Server) complete(w http.ResponseWriter, r *http.Request, tokenName string) {
 	if !s.ownsRun(w, r, tokenName) {
 		return
 	}
-	var completion protocol.Completion
+	var completion runnerv1.Completion
 	// A completion can carry a saved patch and failure checkpoint, base64 in JSON.
-	if !decodeJSON(w, r, maxRequestBytes+3*protocol.MaxPatchBytes, &completion) {
+	if !decodeJSON(w, r, maxRequestBytes+3*runnerv1.MaxPatchBytes, &completion) {
 		return
 	}
 	if err := s.engine.Complete(r.Context(), r.PathValue("id"), completion); err != nil {
@@ -274,7 +274,7 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request, tokenName stri
 }
 
 // currentAgents names the agents a running job's current step runs.
-func (s *Server) currentAgents(presetName, step, harnessName, model string) []protocol.Agent {
+func (s *Server) currentAgents(presetName, step, harnessName, model string) []runnerv1.Agent {
 	loaded := s.state().factory
 	if loaded == nil {
 		return nil

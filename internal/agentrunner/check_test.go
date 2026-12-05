@@ -7,13 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
-	var requests []runner.RunRequest
-	executor := executorFunc(func(_ context.Context, request runner.RunRequest) runner.RunResult {
+	var requests []runnerv1.RunRequest
+	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
 		requests = append(requests, request)
 		return runner.RunResult{State: runner.StateSucceeded}
 	})
@@ -29,7 +30,7 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 		t.Fatalf("requests = %+v", requests)
 	}
 	request := requests[0]
-	if !runner.ValidRunID(request.RunID) || request.Repository != "owner/repo" || request.Vars["repo"] != "owner/repo" || !strings.HasPrefix(request.Branch, "jidoka/check-") {
+	if !runnerv1.ValidRunID(request.RunID) || request.Repository != "owner/repo" || request.Vars["repo"] != "owner/repo" || !strings.HasPrefix(request.Branch, "jidoka/check-") {
 		t.Fatalf("request = %+v", request)
 	}
 	if len(request.Steps) != 1 || request.Steps[0].Run != "git ls-remote 'https://github.com/owner/repo.git' HEAD > /dev/null" {
@@ -39,8 +40,8 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 
 // The check reaches the repository on its own forge's host.
 func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
-	var requests []runner.RunRequest
-	executor := executorFunc(func(_ context.Context, request runner.RunRequest) runner.RunResult {
+	var requests []runnerv1.RunRequest
+	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
 		requests = append(requests, request)
 		return runner.RunResult{State: runner.StateSucceeded}
 	})
@@ -55,7 +56,7 @@ func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
 }
 
 func TestCheckRefusesARepositoryItCannotParse(t *testing.T) {
-	executor := executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+	executor := executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 		t.Fatal("a step ran")
 		return runner.RunResult{}
 	})
@@ -65,7 +66,7 @@ func TestCheckRefusesARepositoryItCannotParse(t *testing.T) {
 }
 
 func TestCheckPrintsErrorAndFails(t *testing.T) {
-	executor := executorFunc(func(context.Context, runner.RunRequest) runner.RunResult {
+	executor := executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
 		return runner.RunResult{State: runner.StateFailed, Error: "step reach-repository: command exited with status 128"}
 	})
 	var output bytes.Buffer

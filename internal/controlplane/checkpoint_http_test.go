@@ -6,9 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -18,7 +17,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		Presets: map[string]factory.Preset{
 			"default": {
 				Name: "default",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "implement", Run: "true"},
 					{Name: "review", Run: "true"},
@@ -35,27 +34,27 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	run1, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	run1, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run1 == nil {
 		t.Fatalf("run1 = %+v, err = %v", run1, err)
 	}
 
 	// Complete run1 as failed at review with a checkpoint.
-	completion := protocol.Completion{
+	completion := runnerv1.Completion{
 		State:      tickets.RunFailed,
 		Error:      "step review: exit 1",
 		FailedStep: "review",
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep:   "review",
 			HeadSHA:      "1111111",
 			Patch:        []byte("patch-data"),
 			ControlFiles: map[string]string{"assumptions.md": "kept\n"},
 		},
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded"},
 			{Name: "implement", Kind: "step", State: "succeeded"},
 			{Name: "review", Kind: "step", State: "failed", Error: "exit 1"},
-			{Name: "publish", Kind: "step", State: protocol.StageSkipped},
+			{Name: "publish", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run1.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
@@ -102,7 +101,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	run2, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	run2, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run2 == nil {
 		t.Fatalf("run2 = %+v, err = %v", run2, err)
 	}
@@ -111,7 +110,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	}
 
 	// Complete run2 as failed WITHOUT a checkpoint (e.g. checkout failed).
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run2.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run2.RunID+"/complete", f.token, runnerv1.Completion{
 		State:      tickets.RunFailed,
 		Error:      "step checkout: exit 1",
 		FailedStep: "checkout",
@@ -133,7 +132,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	run3, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	run3, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run3 == nil {
 		t.Fatalf("run3 = %+v, err = %v", run3, err)
 	}

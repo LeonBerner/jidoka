@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func writeAppKey(t *testing.T) string {
@@ -84,7 +84,7 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 	preset := func(timeout time.Duration, steps ...time.Duration) *factory.Factory {
 		loaded := factory.Preset{Name: "default", Timeout: timeout}
 		for index, step := range steps {
-			loaded.Steps = append(loaded.Steps, runner.Step{Name: fmt.Sprintf("step%d", index+1), Run: "true", TimeoutMillis: step.Milliseconds()})
+			loaded.Steps = append(loaded.Steps, runnerv1.Step{Name: fmt.Sprintf("step%d", index+1), Run: "true", TimeoutMillis: step.Milliseconds()})
 		}
 		return &factory.Factory{Presets: map[string]factory.Preset{"default": loaded}}
 	}
@@ -110,7 +110,7 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 // A local runner takes a new token before each step, so a run may last longer
 // than one token when no single step can.
 func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
-	long := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 3 * time.Hour, Steps: []runner.Step{
+	long := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 3 * time.Hour, Steps: []runnerv1.Step{
 		{Name: "work", Run: "true", TimeoutMillis: time.Hour.Milliseconds()},
 		{Name: "review", Run: "true", TimeoutMillis: 45 * time.Minute.Milliseconds()},
 	}}}}
@@ -118,7 +118,7 @@ func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A step timeout past the end of the run is cut to the run.
-	short := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runner.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
+	short := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runnerv1.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
 	if _, err := New(appConfig(t, ""), nil, short, "v", io.Discard); err != nil {
 		t.Fatal(err)
 	}

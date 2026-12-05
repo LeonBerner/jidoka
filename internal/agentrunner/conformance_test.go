@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -520,8 +520,8 @@ func buildDocker(t *testing.T, data string) Executor {
 
 var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubernetes}, {"docker", buildDocker}}
 
-func conformanceRequest(steps ...runner.Step) runner.RunRequest {
-	return runner.RunRequest{
+func conformanceRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
+	return runnerv1.RunRequest{
 		RunID: localRun, TicketID: "t_1", Preset: "default", Repository: "owner/repo", Branch: "jidoka/t_0123456789abcdef",
 		Vars: map[string]string{"repo": "owner/repo"}, Prompt: "Do the work", Steps: steps,
 		TimeoutMillis: time.Minute.Milliseconds(), GitName: "bot", GitEmail: "bot@example.test",
@@ -529,8 +529,8 @@ func conformanceRequest(steps ...runner.Step) runner.RunRequest {
 }
 
 // cloneStep clones the fixture remote. Real presets clone from GitHub.
-func cloneStep(remote string) runner.Step {
-	return runner.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
+func cloneStep(remote string) runnerv1.Step {
+	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
 }
 
 func eachRunner(t *testing.T, name string, test func(t *testing.T, executor Executor, remote, data, output string)) {
@@ -567,11 +567,11 @@ func TestConformance(t *testing.T) {
 	eachRunner(t, "steps clone, push and report", func(t *testing.T, executor Executor, remote, data, output string) {
 		request := conformanceRequest(
 			cloneStep(remote),
-			runner.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
-			runner.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
+			runnerv1.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`},
 		)
 		result := executor.Execute(t.Context(), request)
-		if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != protocol.OutcomeNoChange || result.Report.Summary != "Finished" {
+		if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != "Finished" {
 			t.Fatalf("result = %+v", result)
 		}
 		if len(result.Stages) != 3 || result.Stages[2].State != string(runner.StateSucceeded) {
@@ -601,8 +601,8 @@ func TestConformance(t *testing.T) {
 
 	eachRunner(t, "failing step", func(t *testing.T, executor Executor, _, _, _ string) {
 		result := executor.Execute(t.Context(), conformanceRequest(
-			runner.Step{Name: "work", Run: "echo broken >&2; exit 3"},
-			runner.Step{Name: "after", Run: "true"},
+			runnerv1.Step{Name: "work", Run: "echo broken >&2; exit 3"},
+			runnerv1.Step{Name: "after", Run: "true"},
 		))
 		if result.State != runner.StateFailed || !strings.HasPrefix(result.Error, "step work: ") || result.Report != nil {
 			t.Fatalf("result = %+v", result)
@@ -624,7 +624,7 @@ func TestConformance(t *testing.T) {
 		defer cancel()
 		finished := make(chan runner.RunResult, 1)
 		go func() {
-			finished <- executor.Execute(ctx, conformanceRequest(runner.Step{Name: "wait", Run: "echo $$ > " + output + "/pid; exec sleep 120"}))
+			finished <- executor.Execute(ctx, conformanceRequest(runnerv1.Step{Name: "wait", Run: "echo $$ > " + output + "/pid; exec sleep 120"}))
 		}()
 		pidPath := filepath.Join(output, "pid")
 		for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
@@ -654,7 +654,7 @@ func TestConformance(t *testing.T) {
 	})
 
 	eachRunner(t, "timeout", func(t *testing.T, executor Executor, _, _, _ string) {
-		request := conformanceRequest(runner.Step{Name: "wait", Run: "sleep 120"})
+		request := conformanceRequest(runnerv1.Step{Name: "wait", Run: "sleep 120"})
 		request.TimeoutMillis = (3 * time.Second).Milliseconds()
 		result := executor.Execute(t.Context(), request)
 		if result.State != runner.StateTimedOut || result.Report != nil {
@@ -664,17 +664,17 @@ func TestConformance(t *testing.T) {
 
 	eachRunner(t, "live progress", func(t *testing.T, executor Executor, _, data, output string) {
 		var mu sync.Mutex
-		var received []protocol.RunEvent
+		var received []runnerv1.RunEvent
 		var lastSeq int64
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var batch protocol.RunEventBatch
+			var batch runnerv1.RunEventBatch
 			if err := json.NewDecoder(r.Body).Decode(&batch); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 			mu.Lock()
 			for _, raw := range batch.Events {
-				var event protocol.RunEvent
+				var event runnerv1.RunEvent
 				if err := json.Unmarshal(raw, &event); err != nil {
 					mu.Unlock()
 					http.Error(w, err.Error(), http.StatusBadRequest)
@@ -685,7 +685,7 @@ func TestConformance(t *testing.T) {
 			}
 			cursor := lastSeq
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(protocol.RunEventPage{Cursor: cursor})
+			_ = json.NewEncoder(w).Encode(runnerv1.RunEventPage{Cursor: cursor})
 		}))
 		t.Cleanup(server.Close)
 
@@ -696,8 +696,8 @@ func TestConformance(t *testing.T) {
 			eventInterval: 20 * time.Millisecond,
 		}
 		request := conformanceRequest(
-			runner.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
-			runner.Step{Name: "verify", Run: "printf '→ running checks\\n'"},
+			runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
+			runnerv1.Step{Name: "verify", Run: "printf '→ running checks\\n'"},
 		)
 		stopEvents := daemon.streamRunEvents(t.Context(), request.RunID)
 		defer stopEvents()
@@ -749,7 +749,7 @@ func TestConformance(t *testing.T) {
 			}
 			if time.Now().After(deadline) {
 				mu.Lock()
-				snapshot := append([]protocol.RunEvent(nil), received...)
+				snapshot := append([]runnerv1.RunEvent(nil), received...)
 				mu.Unlock()
 				_ = os.WriteFile(filepath.Join(output, "release"), nil, 0o600)
 				<-finished
@@ -783,7 +783,7 @@ func TestConformance(t *testing.T) {
 		}
 
 		mu.Lock()
-		all := append([]protocol.RunEvent(nil), received...)
+		all := append([]runnerv1.RunEvent(nil), received...)
 		mu.Unlock()
 		var sawVerify, sawDone, sawChecks bool
 		for i, event := range all {

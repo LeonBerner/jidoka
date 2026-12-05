@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -240,7 +240,7 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	if overrides.OverrideBaseBranch {
 		baseBranch = overrides.BaseBranch
 	}
-	if err := protocol.ValidateBaseBranch(baseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(baseBranch); err != nil {
 		return tickets.Ticket{}, false, invalid("%v", err)
 	}
 	baseHarness, baseModel := automation.Harness, automation.Model

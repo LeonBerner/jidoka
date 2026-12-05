@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sandbox"
@@ -83,8 +84,8 @@ func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandbox
 var sandboxedRuns atomic.Int64
 
 // sandboxedRequest is a run of one step, with a run ID of its own.
-func sandboxedRequest(script string) runner.RunRequest {
-	request := localRequest(runner.Step{Name: "probe", Run: script})
+func sandboxedRequest(script string) runnerv1.RunRequest {
+	request := localRequest(runnerv1.Step{Name: "probe", Run: script})
 	request.RunID = fmt.Sprintf("run_%024x", sandboxedRuns.Add(1))
 	return request
 }
@@ -218,7 +219,7 @@ func TestSandboxedMktempUsesTheRunsTemporaryDirectory(t *testing.T) {
 		t.Fatalf("output:\n%s", output)
 	}
 	temporary := lines[3]
-	if run, _ := filepath.Rel(filepath.Join(s.data, "work"), temporary); !runner.ValidRunID(filepath.Dir(run)) || filepath.Base(run) != "tmp" || lines[4] != temporary {
+	if run, _ := filepath.Rel(filepath.Join(s.data, "work"), temporary); !runnerv1.ValidRunID(filepath.Dir(run)) || filepath.Base(run) != "tmp" || lines[4] != temporary {
 		t.Fatalf("TMPDIR %s and CLAUDE_CODE_TMPDIR %s are not the run's own", temporary, lines[4])
 	}
 	for _, path := range lines[:3] {

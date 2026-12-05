@@ -19,7 +19,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // ActionPrefix starts every line that names an action the agent took. The web
@@ -41,7 +41,7 @@ type Usage struct {
 	// model of an agent that left the choice to its harness.
 	Model string `json:"-"`
 	// Agents are the agents the step ran, in order.
-	Agents []protocol.Agent `json:"agents,omitempty"`
+	Agents []runnerv1.Agent `json:"agents,omitempty"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.
@@ -205,7 +205,7 @@ func addUsage(path string, usage Usage) {
 // RecordAgent adds the agent about to run to the step's usage file, before it
 // starts, so a step shows what ran it even when the agent fails or reports no
 // usage. A step that runs two agents lists both.
-func RecordAgent(path string, agent protocol.Agent) {
+func RecordAgent(path string, agent runnerv1.Agent) {
 	usage := readUsage(path)
 	usage.Agents = append(usage.Agents, agent)
 	writeUsage(path, usage)

@@ -1,0 +1,64 @@
+{
+  "state": "waiting",
+  "report": {
+    "outcome": "failed",
+    "summary": "Review failed.",
+    "failed_step": "review"
+  },
+  "tokens": 1200,
+  "cost": 0.42,
+  "error": "step review exited 1",
+  "stages": [
+    {
+      "name": "review",
+      "kind": "agent",
+      "state": "failed",
+      "outcome": "failed",
+      "tokens": 1200,
+      "cost": 0.42,
+      "cost_unknown": true,
+      "duration_millis": 9000,
+      "error": "exit 1",
+      "agents": [
+        {
+          "name": "reviewer",
+          "harness": "claude",
+          "model": "opus"
+        }
+      ]
+    }
+  ],
+  "patch": "ZGlmZiAtLWdpdCBhL3ogYi96Cg==",
+  "ship": {
+    "verdict": "approve",
+    "without_review": true,
+    "hold": "review.json is invalid",
+    "head": "4444444444444444444444444444444444444444",
+    "merge_gate_decision": "merge",
+    "merge_gate_risk": "low",
+    "merge_gate_reason": "Docs only."
+  },
+  "failed_step": "review",
+  "gate_step": "approve",
+  "gate_details": "Looks fine.",
+  "checkpoint": {
+    "failed_step": "review",
+    "head_sha": "1111111111111111111111111111111111111111",
+    "base_ref": "origin/main",
+    "base_sha": "2222222222222222222222222222222222222222",
+    "patch": "ZGlmZiAtLWdpdCBhL3ggYi94Cg==",
+    "worktree": "ZGlmZiAtLWdpdCBhL3kgYi95Cg==",
+    "control_files": {
+      "review.json": "{\"verdict\":\"approve\"}"
+    }
+  },
+  "triggers": [
+    {
+      "step": "docs",
+      "preset": "docs",
+      "vars": {
+        "topic": "api"
+      }
+    }
+  ]
+}

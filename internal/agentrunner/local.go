@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sandbox"
@@ -67,7 +68,7 @@ func (l *Local) environment(names []string) []string {
 	return environment
 }
 
-func (l *Local) workspaceOptions(request runner.RunRequest, root string) (runner.WorkspaceOptions, error) {
+func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string) (runner.WorkspaceOptions, error) {
 	token, err := runner.RunToken(request, l.getenv("GH_TOKEN"))
 	if err != nil {
 		return runner.WorkspaceOptions{}, err
@@ -87,7 +88,7 @@ func (l *Local) workspaceOptions(request runner.RunRequest, root string) (runner
 
 // Execute prepares an empty workspace, runs the steps and removes the
 // workspace and private home, including anything a step wrote there.
-func (l *Local) Execute(ctx context.Context, request runner.RunRequest) runner.RunResult {
+func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		state := runner.StateFailed
 		if ctx.Err() != nil {
@@ -95,7 +96,7 @@ func (l *Local) Execute(ctx context.Context, request runner.RunRequest) runner.R
 		}
 		return runner.RunResult{State: state, Error: err.Error()}
 	}
-	if !runner.ValidRunID(request.RunID) {
+	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
 	}
 	root := filepath.Join(l.config.DataDirectory, "work", request.RunID)
@@ -118,5 +119,21 @@ func (l *Local) Execute(ctx context.Context, request runner.RunRequest) runner.R
 		}
 		workspace.Sandbox, workspace.Environment = policy, environment
 	}
+	if request.ForgeToken != "" {
+		workspace.RefreshToken = l.refreshToken(request.RunID)
+	}
 	return runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
+}
+
+// refreshToken asks the control plane for a new forge token for the run.
+func (l *Local) refreshToken(runID string) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		token, err := l.config.Token()
+		if err != nil {
+			return "", err
+		}
+		var reply runnerv1.RefreshedToken
+		err = NewClient(l.config.ControlPlane, token).Post(ctx, "/api/v1/runs/"+runID+"/github-token", struct{}{}, &reply)
+		return reply.Token, err
+	}
 }

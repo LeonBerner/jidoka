@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-func finishRun(t *testing.T, store *Store, ticketID string, report *protocol.Report, tokens int64, cost *float64) string {
+func finishRun(t *testing.T, store *Store, ticketID string, report *runnerv1.Report, tokens int64, cost *float64) string {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), ticketID, "claude", "", nil); err != nil {
 		t.Fatal(err)
@@ -33,17 +33,17 @@ func TestLedgerAveragesMergedHumanTickets(t *testing.T) {
 	merged := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
 
 	first := createTicket(t, store, "api:first")
-	finishRun(t, store, first.ID, &protocol.Report{Outcome: "pr_ready", Summary: "s"}, 100, &cost)
+	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 100, &cost)
 	if _, _, err := store.AddInput(ctx, first.ID, Input{Kind: EntryComment, Author: "alice", Body: "answer"}); err != nil {
 		t.Fatal(err)
 	}
-	finishRun(t, store, first.ID, &protocol.Report{Outcome: "pr_ready", Summary: "s"}, 300, &cost)
+	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 300, &cost)
 	if err := markMerged(store, first.ID, 3, merged); err != nil {
 		t.Fatal(err)
 	}
 
 	second := createTicket(t, store, "api:second")
-	finishRun(t, store, second.ID, &protocol.Report{Outcome: "pr_ready", Summary: "s"}, 200, nil)
+	finishRun(t, store, second.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 200, nil)
 	if err := markMerged(store, second.ID, 1, merged.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestTicketElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
 		at(ended)
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded, Report: &protocol.Report{Outcome: "pr_ready", Summary: "s"}}, func(Ticket, string) Transition {
+		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, func(Ticket, string) Transition {
 			return Transition{State: StatePRReady}
 		}); err != nil {
 			t.Fatal(err)

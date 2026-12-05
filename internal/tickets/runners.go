@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // Runner is one machine or cluster that asks for work, as it last described
@@ -43,7 +43,7 @@ type RunnerJob struct {
 	Preset  string           `json:"preset"`
 	Harness string           `json:"harness,omitempty"`
 	Model   string           `json:"model,omitempty"`
-	Agents  []protocol.Agent `json:"agents,omitempty"`
+	Agents  []runnerv1.Agent `json:"agents,omitempty"`
 }
 
 // Queue is the runs no runner has taken yet.

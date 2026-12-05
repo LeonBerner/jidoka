@@ -7,20 +7,20 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestStepsFitInATokenSkipsGates(t *testing.T) {
 	preset := factory.Preset{
 		Name:    "deploy",
 		Timeout: 2 * time.Hour,
-		Steps: []runner.Step{
+		Steps: []runnerv1.Step{
 			{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (10 * time.Minute).Milliseconds()},
 			{Name: "deploy-staging", Run: "deploy.sh staging", TimeoutMillis: (30 * time.Minute).Milliseconds()},
 			{
 				Name: "approve-prod",
-				Gate: &runner.Gate{
+				Gate: &runnerv1.Gate{
 					Message:       "Promote to production?",
 					TimeoutMillis: (72 * time.Hour).Milliseconds(),
 					Details:       "smoke.md",
@@ -41,11 +41,11 @@ func TestStepsFitInATokenSkipsGates(t *testing.T) {
 }
 
 func TestPresetsEqualComparesGateValues(t *testing.T) {
-	makePreset := func(gate *runner.Gate) factory.Preset {
+	makePreset := func(gate *runnerv1.Gate) factory.Preset {
 		return factory.Preset{
 			Name:        "deploy",
 			Description: "Deploy.",
-			Steps: []runner.Step{
+			Steps: []runnerv1.Step{
 				{Name: "checkout", Run: "checkout.sh"},
 				{Name: "approve", Gate: gate},
 				{Name: "finish", Run: "finish.sh"},
@@ -53,23 +53,23 @@ func TestPresetsEqualComparesGateValues(t *testing.T) {
 		}
 	}
 
-	a := makePreset(&runner.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	b := makePreset(&runner.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	a := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	b := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
 	if !presetsEqual(a, b) {
-		t.Fatal("distinct *runner.Gate pointers with equal values should compare equal")
+		t.Fatal("distinct *runnerv1.Gate pointers with equal values should compare equal")
 	}
 
-	c := makePreset(&runner.Gate{Message: "Promote now?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	c := makePreset(&runnerv1.Gate{Message: "Promote now?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
 	if presetsEqual(a, c) {
 		t.Fatal("presetsEqual failed to detect gate message change")
 	}
 
-	d := makePreset(&runner.Gate{Message: "Promote?", TimeoutMillis: (12 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	d := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (12 * time.Hour).Milliseconds(), Details: "smoke.md"})
 	if presetsEqual(a, d) {
 		t.Fatal("presetsEqual failed to detect gate timeout change")
 	}
 
-	e := makePreset(&runner.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "other.md"})
+	e := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "other.md"})
 	if presetsEqual(a, e) {
 		t.Fatal("presetsEqual failed to detect gate details change")
 	}
@@ -86,11 +86,11 @@ func TestListPresetsIncludesGateOnStepView(t *testing.T) {
 			"deploy": {
 				Name:        "deploy",
 				Description: "Deploy with gate.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh"},
 					{
 						Name: "approve-prod",
-						Gate: &runner.Gate{
+						Gate: &runnerv1.Gate{
 							Message:       "Promote to production?",
 							TimeoutMillis: (24 * time.Hour).Milliseconds(),
 							Details:       "smoke.md",

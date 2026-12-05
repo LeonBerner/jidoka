@@ -9,10 +9,9 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
@@ -264,7 +263,7 @@ func TestARunsSavedPatchDownloads(t *testing.T) {
 		t.Fatalf("status before completion = %d", response.StatusCode)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n" + strings.Repeat("+x\n", 1<<20))
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, protocol.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: patch}); response.StatusCode != http.StatusNoContent {
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: patch}); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
 	response, body := f.call(t, http.MethodGet, path, f.token, nil)
@@ -635,16 +634,16 @@ func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
 		}
 		return decodeTicket(t, body)
 	}
-	complete := func(ticket tickets.Ticket, merged bool, gate *tickets.MergeGate, stages ...protocol.StageResult) {
+	complete := func(ticket tickets.Ticket, merged bool, gate *tickets.MergeGate, stages ...runnerv1.StageResult) {
 		t.Helper()
-		if _, err := f.store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil); err != nil {
+		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil); err != nil {
 			t.Fatal(err)
 		}
-		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, time.Now().Add(time.Hour), func(_ tickets.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })
+		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ tickets.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })
 		if err != nil || claim == nil {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
-		tokens, cost := protocol.Totals(stages)
+		tokens, cost := runnerv1.Totals(stages)
 		now := time.Now().UTC()
 		transition := tickets.Transition{State: tickets.StatePRReady, PRNumber: 1, PROpenedAt: &now, MergeGate: gate}
 		if merged {
@@ -663,11 +662,11 @@ func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
 	tok1, cost1 := int64(10_000), 1.25
 	tok2 := int64(25_000)
 	complete(appTicket, true, &tickets.MergeGate{Decision: "approve", Risk: "low", Reason: "Small test-backed fix."},
-		protocol.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 40_000, Tokens: &tok1, Cost: &cost1, Agents: []protocol.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
-		protocol.StageResult{Name: "review", State: tickets.RunSucceeded, DurationMillis: 20_000, Tokens: &tok2, CostUnknown: true, Agents: []protocol.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
+		runnerv1.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 40_000, Tokens: &tok1, Cost: &cost1, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
+		runnerv1.StageResult{Name: "review", State: tickets.RunSucceeded, DurationMillis: 20_000, Tokens: &tok2, CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
 	tok3, cost3 := int64(5_000), 0.50
 	complete(apiTicket, false, &tickets.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
-		protocol.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []protocol.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
+		runnerv1.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
 	getStats := func(query string) tickets.Stats {
 		t.Helper()
@@ -711,8 +710,8 @@ func TestPresetsRouteListsEachPresetsSteps(t *testing.T) {
 	f := newFixture(t)
 	f.server.presets = presetViews(&factory.Factory{
 		Presets: map[string]factory.Preset{
-			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runner.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "jidoka agent writer"}}},
-			"default": {Name: "default", Description: "Do the work.", Steps: []runner.Step{{Name: "work", Run: "review.sh"}}},
+			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runnerv1.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "jidoka agent writer"}}},
+			"default": {Name: "default", Description: "Do the work.", Steps: []runnerv1.Step{{Name: "work", Run: "review.sh"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"writer": {Name: "writer", Harness: "claude"},
@@ -746,7 +745,7 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 				Name:        "default",
 				Description: "Default pipeline.",
 				Timeout:     60 * time.Minute,
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds()},
 					{Name: "implement", Run: "jidoka agent implement"},
 					{Name: "review", Run: "review.sh"},
@@ -759,7 +758,7 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 				Timeout:     60 * time.Minute,
 				Harness:     "agy",
 				Model:       "gemini-4-neon-high",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
 					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
 					{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
@@ -809,11 +808,11 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 		t.Fatalf("rerun while the run is still going = %d: %s", response.StatusCode, body)
 	}
 	response, body := f.call(t, http.MethodPost, runPath+"/heartbeat", f.token, struct{}{})
-	var beat protocol.HeartbeatResponse
+	var beat runnerv1.HeartbeatResponse
 	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || !beat.Cancel {
 		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
 	}
-	completion := protocol.Completion{State: tickets.RunSucceeded, Report: &protocol.Report{Outcome: "no_change", Summary: "Old result"}}
+	completion := runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Old result"}}
 	if response, body := f.call(t, http.MethodPost, runPath+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
@@ -948,7 +947,7 @@ func TestPresetsRouteIncludesDeclaredInputs(t *testing.T) {
 			"default": {
 				Name:        "default",
 				Description: "Default.",
-				Steps:       []runner.Step{{Name: "work", Run: "true"}},
+				Steps:       []runnerv1.Step{{Name: "work", Run: "true"}},
 			},
 			"deploy": {
 				Name:        "deploy",
@@ -958,7 +957,7 @@ func TestPresetsRouteIncludesDeclaredInputs(t *testing.T) {
 					"notes":       {Description: "Optional notes", Default: &empty},
 					"ref":         {Description: "Git ref to deploy"},
 				},
-				Steps: []runner.Step{{Name: "deploy", Run: "true"}},
+				Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 			},
 		},
 	}
@@ -1077,7 +1076,7 @@ func TestTicketsCarryTheirPullRequestLink(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	f.github.SetBranchPR("jidoka/"+run.TicketID, 42, "OPEN", false)
-	completion := protocol.Completion{State: tickets.RunSucceeded, Report: &protocol.Report{Outcome: protocol.OutcomePRReady, Summary: "Opened PR #42"}}
+	completion := runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #42"}}
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}

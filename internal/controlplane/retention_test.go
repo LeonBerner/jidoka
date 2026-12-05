@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -55,10 +55,10 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := store.QueueRun(ctx, oldTicket.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	claim1, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
+	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
 	if err != nil || claim1 == nil {
 		t.Fatalf("ClaimRun old = (%+v, %v)", claim1, err)
 	}
@@ -72,7 +72,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 		Status:     tickets.RunFailed,
 		FailedStep: "work",
 		Patch:      []byte("patch-old"),
-		Checkpoint: &protocol.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("cp-old")},
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("cp-old")},
 	}, func(tickets.Ticket, string) tickets.Transition {
 		return tickets.Transition{State: tickets.StateFailed}
 	}); err != nil {
@@ -92,10 +92,10 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := store.QueueRun(ctx, waitTicket.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	claim2, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
+	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
 	if err != nil || claim2 == nil {
 		t.Fatalf("ClaimRun wait = (%+v, %v)", claim2, err)
 	}
@@ -109,7 +109,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 		RunID:      claim2.Run.ID,
 		Status:     tickets.RunWaiting,
 		Patch:      []byte("patch-wait"),
-		Checkpoint: &protocol.Checkpoint{FailedStep: "approve-spec", HeadSHA: "bbb", BaseRef: "main", Patch: []byte("cp-wait")},
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "bbb", BaseRef: "main", Patch: []byte("cp-wait")},
 	}, func(tickets.Ticket, string) tickets.Transition {
 		return tickets.Transition{
 			State: tickets.StateWaiting,
@@ -254,7 +254,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, hash, []byte(hash)); err != nil {
+		if _, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, hash, []byte(hash)); err != nil {
 			t.Fatal(err)
 		}
 		if hash == "unused" {
