@@ -15,7 +15,7 @@ import { StepStrip } from "./step-strip.jsx";
 // it extends, the harness or model it overrides, and how long it may run.
 function PipelineBadges({ pipeline, isDefault }) {
   const timeout = durationShort(pipeline.timeout_millis);
-  return <>
+  return <span className="flex min-w-0 flex-wrap items-center gap-2">
     {isDefault && <Badge>Default</Badge>}
     {pipeline.extends && <Badge><GitFork aria-hidden="true" />Extends <Code className="bg-transparent px-0">{pipeline.extends}</Code></Badge>}
     {(pipeline.harness || pipeline.model) && <Badge data-override>
@@ -24,7 +24,7 @@ function PipelineBadges({ pipeline, isDefault }) {
       {pipeline.model && <span className="min-w-0 truncate font-mono font-normal">{pipeline.model}</span>}
     </Badge>}
     {timeout && <Badge>{timeout} timeout</Badge>}
-  </>;
+  </span>;
 }
 
 // PipelineCard is one pipeline: its steps as the strip Job detail draws, the

@@ -1,7 +1,1 @@
-{
-  "39a src/styles.css disabled via opacity alone on .select-field select:disabled + .select-field-chevron": 1,
-  "39a src/styles.css focus state via border on .field-control:focus": 1,
-  "48 src/styles.css colour literal rgb(# # # / .#) outside tokens (background on .pipeline)": 1,
-  "67 src/styles.css .label: uppercase tracked #em at #px in a label role": 1,
-  "73 #/settings/pipelines [#px] text painted under another element: span.agent-badge-model over \"Apply this backf\"; span.agent-badge-model ove…": 1
-}
+{}

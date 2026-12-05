@@ -18,8 +18,10 @@ const focusInside = dialog => dialog.evaluate(element => element.contains(docume
 
 test("a step opens from the keyboard, the dialog holds focus, and Escape gives focus back to the step", async ({ page }) => {
   await open(page, "#/settings/pipelines");
-  const step = page.locator('[data-pipeline-card="default"]').getByRole("button", { name: "Inspect step 2, implement (Agent)" });
-  await focusTo(page, step);
+  const card = page.locator('[data-pipeline-card="default"]');
+  await focusTo(page, card.getByRole("button", { name: "Inspect step 2, implement (Agent)" }));
+  // Radix hides the page behind a dialog from the accessibility tree, so the step is found by its markup from here.
+  const step = card.locator('[data-step="implement"] button');
   expect(await step.evaluate(element => getComputedStyle(element).outlineStyle), "the focused step shows its ring").toBe("solid");
   await page.keyboard.press("Enter");
 
@@ -46,8 +48,9 @@ test("a step opens from the keyboard, the dialog holds focus, and Escape gives f
 
 test("Close in the dialog also returns focus to the step", async ({ page }) => {
   await open(page, "#/settings/pipelines");
-  const step = page.locator('[data-pipeline-card="web"]').getByRole("button", { name: "Inspect step 2, install (Shell)" });
-  await focusTo(page, step);
+  const card = page.locator('[data-pipeline-card="web"]');
+  await focusTo(page, card.getByRole("button", { name: "Inspect step 2, install (Shell)" }));
+  const step = card.locator('[data-step="install"] button');
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Step 2, install" });
   await dialog.getByRole("button", { name: "Close" }).click();
