@@ -29,7 +29,7 @@ export function Branches({ repositories, app }) {
         <TableRow>
           <TableHead>Repository</TableHead>
           <TableHead className="w-px max-sm:hidden">Default branch</TableHead>
-          <TableHead className="w-px">Protection</TableHead>
+          <TableHead className="w-px max-sm:hidden">Protection</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>{repositories.map(repo => <Branch key={repo.repo} repo={repo} app={app} />)}</TableBody>
@@ -37,9 +37,13 @@ export function Branches({ repositories, app }) {
   </Panel>;
 }
 
+function ProtectionBadge({ repo }) {
+  const badge = protection(repo);
+  return <StatusBadge state={badge.state} icon={shields[badge.state]}>{badge.label}</StatusBadge>;
+}
+
 function Branch({ repo, app }) {
   const problems = branchProblems(repo, { app });
-  const badge = protection(repo);
   return <TableRow data-branch={repo.repo}>
     {/* Every cell keeps its first line in a 24px band, 8px from the top, so a
         row with no problem stands its 40px and the badge stays level with the
@@ -47,15 +51,20 @@ function Branch({ repo, app }) {
     <TableRowHead className="py-2 align-top font-normal">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex min-h-6 items-center font-medium break-words">{repo.repo}</span>
-        {repo.default_branch && <span className="sm:hidden"><Code>{repo.default_branch}</Code></span>}
+        {/* On a phone the branch and its badge sit under the name, so a
+            problem below them has the row's whole width. */}
+        <span className="flex flex-wrap items-center gap-2 sm:hidden">
+          {repo.default_branch && <Code>{repo.default_branch}</Code>}
+          <ProtectionBadge repo={repo} />
+        </span>
         {problems.length > 0 && <div data-branch-problems className="flex flex-col gap-1">
           {problems.map(problem => <Problem key={problem.message} state={problem.state} href={problem.href} fix={problem.fix}>{problem.message}</Problem>)}
         </div>}
       </div>
     </TableRowHead>
     <TableCell className="py-2 align-top whitespace-nowrap max-sm:hidden"><span className="flex h-6 items-center">{repo.default_branch && <Code>{repo.default_branch}</Code>}</span></TableCell>
-    <TableCell className="py-2 align-top whitespace-nowrap">
-      <span className="flex h-6 items-center"><StatusBadge state={badge.state} icon={shields[badge.state]}>{badge.label}</StatusBadge></span>
+    <TableCell className="py-2 align-top whitespace-nowrap max-sm:hidden">
+      <span className="flex h-6 items-center"><ProtectionBadge repo={repo} /></span>
     </TableCell>
   </TableRow>;
 }

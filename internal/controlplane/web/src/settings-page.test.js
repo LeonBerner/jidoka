@@ -277,7 +277,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.equal(document.querySelector("[data-github-connection] [data-slot=status-badge]").dataset.andon, "done", "on is a StatusBadge in the done colours");
   const install = [...document.querySelectorAll("header a")].find(link => /Install the GitHub App/.test(link.textContent));
   assert.equal(install.getAttribute("href"), "https://github.com/apps/jidokaagent/installations/new");
-  assert.deepEqual([...document.querySelectorAll("[data-branch] [data-slot=status-badge]")].map(badge => [badge.textContent, badge.dataset.andon]), [["Protected", "done"], ["Not protected", "attention"]]);
+  assert.deepEqual([...document.querySelectorAll("[data-branch]")].map(row => row.querySelector("[data-slot=status-badge]")).map(badge => [badge.textContent, badge.dataset.andon]), [["Protected", "done"], ["Not protected", "attention"]]);
   const problems = [...document.querySelectorAll('[data-branch="owner/api"] [data-slot=problem]')];
   assert.deepEqual(problems.map(problem => problem.querySelector("a").textContent.replace(" (opens in a new tab)", "")), ["Protect the branch", "Use a login with write access"]);
   assert.match(problems[0].querySelector("a").getAttribute("href"), /docs\.github\.com.*branch-protection-rule/);

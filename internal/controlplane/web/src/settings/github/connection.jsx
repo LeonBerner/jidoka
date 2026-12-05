@@ -21,8 +21,8 @@ export function Connection({ settings }) {
       </Description>
       <App app={settings.app} />
       <Description term="Auto-merge" hint={settings.auto_merge
-        ? <><Code>github.auto_merge</Code>: merges low-risk pull requests once checks, review and the merge gate pass.</>
-        : <><Code>github.auto_merge</Code> is false (observe mode): the merge gate still evaluates and comments on every pull request, and nothing merges on its own.</>}>
+        ? <><Code>github.auto_merge</Code>: merges low-risk pull requests once checks, review and the merge gate pass</>
+        : <><Code>github.auto_merge</Code> is false (observe mode): the merge gate still evaluates and comments on every pull request, and nothing merges on its own</>}>
         <OnOff on={settings.auto_merge} labels={["On", "Observe mode"]} />
       </Description>
     </DescriptionList>
@@ -31,7 +31,7 @@ export function Connection({ settings }) {
 
 function App({ app }) {
   if (!app) {
-    return <Description term="GitHub App" hint={<>Set <Code>github.app</Code> in config.yaml so each run gets a token for its repository alone, and commits as the app.</>}>
+    return <Description term="GitHub App" hint={<>Set <Code>github.app</Code> in config.yaml so each run gets a token for its repository alone, and commits as the app</>}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <OnOff on={false} labels={["Set", "Not set"]} />
         <TextLink href={fixes.app} external>Read how</TextLink>

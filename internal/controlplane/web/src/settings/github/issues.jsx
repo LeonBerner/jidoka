@@ -15,11 +15,11 @@ export function Issues({ issues = {} }) {
     {on
       ? <>
         <PanelSection className="pb-0">
-          <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">Open GitHub issues with the trigger label start jobs when an allowed user labels them.</p>
+          <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">Open GitHub issues with the trigger label start jobs when an allowed user labels them</p>
         </PanelSection>
         <DescriptionList label="GitHub Issues settings" layout="rows" className="px-4">
-          <Description term="Trigger label" hint={<><Code>github_issues.label</Code>: labelling an open issue with it queues a job.</>}><Code>{issues.label}</Code></Description>
-          {issues.in_progress_label && <Description term="In-progress label" hint={<><Code>github_issues.in_progress_label</Code>: on the issue while its job runs.</>}><Code>{issues.in_progress_label}</Code></Description>}
+          <Description term="Trigger label" hint={<><Code>github_issues.label</Code>: labelling an open issue with it queues a job</>}><Code>{issues.label}</Code></Description>
+          {issues.in_progress_label && <Description term="In-progress label" hint={<><Code>github_issues.in_progress_label</Code>: on the issue while its job runs</>}><Code>{issues.in_progress_label}</Code></Description>}
           <Description term="Watched repositories" hint="Open issues in these repositories are polled"><CodeList label="Watched repositories" values={issues.repositories || []} /></Description>
           <Description term="Allowed users" hint="Only their labels and follow-up comments start jobs"><CodeList label="Allowed users" values={issues.allowed_users || []} /></Description>
           {(issues.pipeline || issues.preset) && <Description term="Pipeline"><Code>{issues.pipeline || issues.preset}</Code></Description>}
@@ -29,7 +29,7 @@ export function Issues({ issues = {} }) {
       </>
       : <PanelSection>
         <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
-          Add a <Code>github_issues</Code> section to config.yaml with <Code>allowed_users</Code>, then run <Code>jidoka reload</Code>, to start jobs from labelled GitHub issues.
+          Add a <Code>github_issues</Code> section to config.yaml with <Code>allowed_users</Code>, then run <Code>jidoka reload</Code>, to start jobs from labelled GitHub issues
         </p>
         <TextLink href={issues.docs || fixes.githubIssues} external className="self-start text-sm">Read the setup guide</TextLink>
       </PanelSection>}
