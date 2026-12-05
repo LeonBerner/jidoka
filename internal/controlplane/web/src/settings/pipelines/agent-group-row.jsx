@@ -34,7 +34,6 @@ function RowSummary({ group }) {
 }
 
 function Variant({ variant }) {
-  const uses = variant.uses;
   return <li data-variant={variant.name} className="flex min-w-0 flex-col gap-3 border-t border-border-subtle pt-3 first:border-t-0 first:pt-0">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <HarnessMark harness={variant.harness} className="size-(--size-icon-md)" />
@@ -42,7 +41,7 @@ function Variant({ variant }) {
       <span className="text-text-secondary">{agentSummary(variant)}</span>
     </div>
     {agentFrontMatter(variant) && <Lines>{`---\n${agentFrontMatter(variant)}\n---`}</Lines>}
-    {uses.length > 0 && <AgentUses uses={uses} fileAgentFor={() => variant} label={`Where ${variant.name} runs`} />}
+    {variant.uses.length > 0 && <AgentUses uses={variant.uses} fileAgentFor={() => variant} label={`Where ${variant.name} runs`} />}
   </li>;
 }
 
