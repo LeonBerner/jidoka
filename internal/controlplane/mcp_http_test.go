@@ -913,10 +913,10 @@ func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
 	}
 
 	// Calling approve_job / deny_job on non-waiting or missing job returns a tool error.
-	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": plain.ID}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
+	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": plain.Id}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
 		t.Fatalf("approve_job on non-waiting = %+v", res)
 	}
-	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": plain.ID}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
+	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": plain.Id}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
 		t.Fatalf("deny_job on non-waiting = %+v", res)
 	}
 	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": "t_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {

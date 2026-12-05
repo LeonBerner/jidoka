@@ -11,11 +11,30 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
+
+// childStepSummary is what a test compares of a child's step.
+type childStepSummary struct {
+	Name           string
+	State          jidokav1.StepState
+	DurationMillis int64
+	Error          string
+}
+
+func childSteps(child *jidokav1.ChildJob) []childStepSummary {
+	var steps []childStepSummary
+	for _, step := range child.Steps {
+		steps = append(steps, childStepSummary{Name: step.Name, State: step.State, DurationMillis: step.Duration.AsDuration().Milliseconds(), Error: step.Error})
+	}
+	return steps
+}
 
 func TestStepsFitInATokenSkipsTriggers(t *testing.T) {
 	preset := factory.Preset{
@@ -175,23 +194,12 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
-	// Start parent job via POST /jidoka/run.
-	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":    "trigger-http-parent",
-		"preset": "default",
-		"vars":   map[string]string{"repo": "owner/repo", "environment": "dev"},
-		"prompt": "Ship trigger test",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("start parent status = %d: %s", resp.StatusCode, body)
-	}
-	var parentJob job
-	if err := json.Unmarshal(body, &parentJob); err != nil {
-		t.Fatal(err)
-	}
+	// Start parent job through CreateJob.
+	f.connect(t)
+	parentJob := f.mustRunWith(t, "trigger-http-parent", "default", "owner/repo", "Ship trigger test", map[string]string{"environment": "dev"})
 
 	// Queue, assign, and complete parent run with trigger handoff.
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -208,83 +216,48 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}
 
-	// 1. Check GET /api/v1/tickets/{parent} includes children.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+parentJob.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET ticket parent status = %d: %s", resp.StatusCode, body)
+	// 1. GetJob of the parent includes its child, and the parent has no parent.
+	parentDetail := f.jobDetail(t, parentJob.Id)
+	if parentDetail.Job.ParentId != "" {
+		t.Fatalf("parent should have empty parent_id, got %q", parentDetail.Job.ParentId)
 	}
-	var parentTicketDetail struct {
-		Ticket   tickets.Ticket `json:"ticket"`
-		ParentID string         `json:"parent_id"`
-		Children []childJobView `json:"children"`
+	if len(parentDetail.Children) != 1 {
+		t.Fatalf("parent children = %v, want 1", parentDetail.Children)
 	}
-	if err := json.Unmarshal(body, &parentTicketDetail); err != nil {
-		t.Fatal(err)
-	}
-	if parentTicketDetail.ParentID != "" {
-		t.Fatalf("parent should have empty parent_id, got %q", parentTicketDetail.ParentID)
-	}
-	if len(parentTicketDetail.Children) != 1 {
-		t.Fatalf("parent ticket children = %+v, want 1", parentTicketDetail.Children)
-	}
-	child := parentTicketDetail.Children[0]
-	if child.Preset != "deploy" || child.State != JobQueued || child.Title != "Ship trigger test" {
-		t.Fatalf("child view = %+v", child)
+	child := parentDetail.Children[0]
+	if child.Pipeline != "deploy" || child.State != jidokav1.JobState_JOB_STATE_QUEUED || child.Title != "Ship trigger test" {
+		t.Fatalf("child view = %v", child)
 	}
 
-	// 2. Check GET /api/v1/tickets/{child} includes parent_id and ticket.parent_ticket_id.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+child.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET ticket child status = %d: %s", resp.StatusCode, body)
+	// 2. GetJob of the child links to its parent, came from a trigger and has the trigger's inputs.
+	childJob := f.getJob(t, child.Id)
+	if childJob.ParentId != parentJob.Id || childJob.Source != tickets.OriginTrigger || childJob.Inputs["environment"] != "staging" {
+		t.Fatalf("child job = %v", childJob)
 	}
-	var childTicketDetail struct {
-		Ticket   tickets.Ticket `json:"ticket"`
-		ParentID string         `json:"parent_id"`
-		Children []childJobView `json:"children"`
-	}
-	if err := json.Unmarshal(body, &childTicketDetail); err != nil {
-		t.Fatal(err)
-	}
-	if childTicketDetail.ParentID != parentJob.ID || childTicketDetail.Ticket.ParentTicketID != parentJob.ID {
-		t.Fatalf("child parent link = (%q, %q), want %q", childTicketDetail.ParentID, childTicketDetail.Ticket.ParentTicketID, parentJob.ID)
-	}
-	if childTicketDetail.Ticket.Origin != tickets.OriginTrigger || childTicketDetail.Ticket.Vars["environment"] != "staging" {
-		t.Fatalf("child ticket = %+v", childTicketDetail.Ticket)
+	childTicket, err := f.store.Ticket(t.Context(), child.Id)
+	if err != nil || childTicket.ParentTicketID != parentJob.Id {
+		t.Fatalf("child ticket = %+v, err = %v", childTicket, err)
 	}
 
-	// 3. Check GET /jidoka/jobs/{parent} and GET /jidoka/jobs/{child}.
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+parentJob.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET job parent status = %d: %s", resp.StatusCode, body)
+	// 3. The parent is listed, and so is the child with its parent.
+	listed := 0
+	for _, item := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {
+		if item.Id == child.Id && item.ParentId == parentJob.Id {
+			listed++
+		}
 	}
-	var gotParentJob job
-	if err := json.Unmarshal(body, &gotParentJob); err != nil {
-		t.Fatal(err)
-	}
-	if len(gotParentJob.Children) != 1 || gotParentJob.Children[0].ID != child.ID || gotParentJob.Children[0].Preset != "deploy" {
-		t.Fatalf("GET /jidoka/jobs/{parent} children = %+v", gotParentJob.Children)
-	}
-
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+child.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET job child status = %d: %s", resp.StatusCode, body)
-	}
-	var gotChildJob job
-	if err := json.Unmarshal(body, &gotChildJob); err != nil {
-		t.Fatal(err)
-	}
-	if gotChildJob.ParentID != parentJob.ID || gotChildJob.Source != tickets.OriginTrigger {
-		t.Fatalf("GET /jidoka/jobs/{child} = %+v", gotChildJob)
+	if listed != 1 {
+		t.Fatalf("the child is listed %d times with its parent", listed)
 	}
 
 	// 4. Check MCP get_job on parent and child.
-	mcpParentDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": parentJob.ID}))
-	if len(mcpParentDetail.Children) != 1 || mcpParentDetail.Children[0].ID != child.ID || mcpParentDetail.Children[0].Preset != "deploy" || mcpParentDetail.Children[0].State != JobQueued {
+	mcpParentDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": parentJob.Id}))
+	if len(mcpParentDetail.Children) != 1 || mcpParentDetail.Children[0].ID != child.Id || mcpParentDetail.Children[0].Preset != "deploy" || mcpParentDetail.Children[0].State != JobQueued {
 		t.Fatalf("MCP get_job parent children = %+v", mcpParentDetail.Children)
 	}
 
-	mcpChildDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": child.ID}))
-	if mcpChildDetail.ParentID != parentJob.ID || mcpChildDetail.Source != tickets.OriginTrigger {
+	mcpChildDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": child.Id}))
+	if mcpChildDetail.ParentID != parentJob.Id || mcpChildDetail.Source != tickets.OriginTrigger {
 		t.Fatalf("MCP get_job child = %+v", mcpChildDetail)
 	}
 }
@@ -332,23 +305,11 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	}
 
 	// Start parent job and assign run to runner.
-	resp, body := rf.call(t, http.MethodPost, "/jidoka/run", rf.token, map[string]any{
-		"key":    "mid-run-http-trigger",
-		"preset": "default",
-		"vars":   map[string]string{"repo": "owner/alpha"},
-		"prompt": "Ship with mid-run reload",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run = %d: %s", resp.StatusCode, body)
-	}
-	var parent job
-	if err := json.Unmarshal(body, &parent); err != nil {
-		t.Fatal(err)
-	}
+	parent := rf.mustRunWith(t, "mid-run-http-trigger", "default", "owner/alpha", "Ship with mid-run reload", nil)
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
 	}
@@ -374,7 +335,7 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 		t.Fatalf("complete = %d: %s", resp.StatusCode, body)
 	}
 
-	children, err := rf.store.ChildTickets(t.Context(), parent.ID)
+	children, err := rf.store.ChildTickets(t.Context(), parent.Id)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["env"] != "staging" {
 		t.Fatalf("children after mid-run reload = %+v (err=%v), want 1 deploy child", children, err)
 	}
@@ -415,27 +376,16 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
 	// Start parent job and hand over PR #7 to control-plane auto-merge via fakegh.
-	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":    "on-merge-e2e-auto",
-		"preset": "default",
-		"vars":   map[string]string{"repo": "owner/repo"},
-		"prompt": "Auto-merge deploy test",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("start parent status = %d: %s", resp.StatusCode, body)
-	}
-	var parentJob job
-	if err := json.Unmarshal(body, &parentJob); err != nil {
-		t.Fatal(err)
-	}
-	parentTicket, err := f.store.Ticket(t.Context(), parentJob.ID)
+	f.connect(t)
+	parentJob := f.mustRunWith(t, "on-merge-e2e-auto", "default", "owner/repo", "Auto-merge deploy test", nil)
+	parentTicket, err := f.store.Ticket(t.Context(), parentJob.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.github.SetBranchPR(parentTicket.Branch(), 7, "OPEN", false)
 	f.github.SetMergeSHA(7, "e2eautomerge1234567890")
 
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -454,7 +404,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	if err := f.server.engine.CheckPRs(t.Context()); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}
-	children, err := f.store.ChildTickets(t.Context(), parentJob.ID)
+	children, err := f.store.ChildTickets(t.Context(), parentJob.Id)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
 	}
@@ -462,25 +412,16 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		t.Fatalf("auto-merged child = %+v", children[0])
 	}
 
-	// GET /api/v1/tickets/{parent} reports trigger_origin="on_merge" and planned pending steps.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+parentJob.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET parent ticket status = %d: %s", resp.StatusCode, body)
-	}
-	var detail struct {
-		Children []childJobView `json:"children"`
-	}
-	if err := json.Unmarshal(body, &detail); err != nil {
-		t.Fatal(err)
-	}
+	// GetJob of the parent reports trigger_origin="on_merge" and planned pending steps.
+	detail := f.jobDetail(t, parentJob.Id)
 	if len(detail.Children) != 1 {
-		t.Fatalf("children = %+v, want 1", detail.Children)
+		t.Fatalf("children = %v, want 1", detail.Children)
 	}
 	if detail.Children[0].TriggerOrigin != "on_merge" {
 		t.Fatalf("child TriggerOrigin = %q, want on_merge", detail.Children[0].TriggerOrigin)
 	}
-	if len(detail.Children[0].Steps) != 1 || detail.Children[0].Steps[0].Name != "deploy" || detail.Children[0].Steps[0].State != "pending" {
-		t.Fatalf("child Steps = %+v, want [{deploy pending}]", detail.Children[0].Steps)
+	if got, want := childSteps(detail.Children[0]), []childStepSummary{{Name: "deploy", State: jidokav1.StepState_STEP_STATE_PENDING}}; !slices.Equal(got, want) {
+		t.Fatalf("child steps = %+v, want %+v", got, want)
 	}
 }
 
@@ -524,20 +465,9 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// Start and complete parent job, triggering deploy child.
-	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":    "enriched-child-parent",
-		"preset": "default",
-		"vars":   map[string]string{"repo": "owner/repo"},
-		"prompt": "Release v2",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("start parent status = %d: %s", resp.StatusCode, body)
-	}
-	var parentJob job
-	if err := json.Unmarshal(body, &parentJob); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	f.connect(t)
+	parentJob := f.mustRunWith(t, "enriched-child-parent", "default", "owner/repo", "Release v2", nil)
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -552,35 +482,26 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
 	}
 
-	fetchChild := func(t *testing.T) childJobView {
+	fetchChild := func(t *testing.T) *jidokav1.ChildJob {
 		t.Helper()
-		resp, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+parentJob.ID, f.token, nil)
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("GET parent ticket status = %d: %s", resp.StatusCode, body)
+		children := f.jobDetail(t, parentJob.Id).Children
+		if len(children) != 1 {
+			t.Fatalf("children = %v, want 1", children)
 		}
-		var detail struct {
-			Children []childJobView `json:"children"`
-		}
-		if err := json.Unmarshal(body, &detail); err != nil {
-			t.Fatal(err)
-		}
-		if len(detail.Children) != 1 {
-			t.Fatalf("children = %+v, want 1", detail.Children)
-		}
-		return detail.Children[0]
+		return children[0]
 	}
 
 	// 1. Queued: trigger_origin is the step name, steps are all pending, runner empty.
 	child := fetchChild(t)
-	if child.Preset != "deploy" || child.State != JobQueued || child.Title != "Release v2" || child.TriggerOrigin != "start-deploy" || child.Runner != "" {
-		t.Fatalf("queued child = %+v", child)
+	if child.Pipeline != "deploy" || child.State != jidokav1.JobState_JOB_STATE_QUEUED || child.Title != "Release v2" || child.TriggerOrigin != "start-deploy" || child.Runner != "" {
+		t.Fatalf("queued child = %v", child)
 	}
-	if len(child.Steps) != 4 || child.Steps[0].State != "pending" || child.Steps[3].State != "pending" {
-		t.Fatalf("queued child steps = %+v", child.Steps)
+	if len(child.Steps) != 4 || child.Steps[0].State != jidokav1.StepState_STEP_STATE_PENDING || child.Steps[3].State != jidokav1.StepState_STEP_STATE_PENDING {
+		t.Fatalf("queued child steps = %v", child.Steps)
 	}
 
 	// 2. Running: runner is assigned and live started step events drive step states.
-	if _, err := f.store.QueueRun(t.Context(), child.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	childReq1, err := f.server.engine.Assign(t.Context(), "vm-deploy-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -596,13 +517,13 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("events status = %d: %s", resp.StatusCode, body)
 	}
 	child = fetchChild(t)
-	if child.State != JobRunning || child.Runner != "vm-deploy-1" {
-		t.Fatalf("running child = %+v", child)
+	if child.State != jidokav1.JobState_JOB_STATE_RUNNING || child.Runner != "vm-deploy-1" {
+		t.Fatalf("running child = %v", child)
 	}
-	wantRunning := []string{"succeeded", "running", "pending", "pending"}
+	wantRunning := []jidokav1.StepState{jidokav1.StepState_STEP_STATE_SUCCEEDED, jidokav1.StepState_STEP_STATE_RUNNING, jidokav1.StepState_STEP_STATE_PENDING, jidokav1.StepState_STEP_STATE_PENDING}
 	for i, want := range wantRunning {
 		if child.Steps[i].State != want {
-			t.Fatalf("running step[%d] (%s) = %q, want %q (all=%+v)", i, child.Steps[i].Name, child.Steps[i].State, want, child.Steps)
+			t.Fatalf("running step[%d] (%s) = %s, want %s (all=%v)", i, child.Steps[i].Name, child.Steps[i].State, want, child.Steps)
 		}
 	}
 
@@ -621,24 +542,24 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("complete child waiting status = %d: %s", resp.StatusCode, body)
 	}
 	child = fetchChild(t)
-	if child.State != JobWaiting || child.GateStep != "approve-prod" || child.GateMessage != "Promote to production?" || child.Runner != "vm-deploy-1" {
-		t.Fatalf("waiting child = %+v", child)
+	if child.State != jidokav1.JobState_JOB_STATE_WAITING || child.GateStep != "approve-prod" || child.GateMessage != "Promote to production?" || child.Runner != "vm-deploy-1" {
+		t.Fatalf("waiting child = %v", child)
 	}
-	wantWaiting := []childStepView{
-		{Name: "checkout", State: "succeeded", DurationMillis: 2000},
-		{Name: "stage", State: "succeeded", DurationMillis: 5000},
-		{Name: "approve-prod", State: "waiting"},
-		{Name: "prod", State: "pending"},
+	wantWaiting := []childStepSummary{
+		{Name: "checkout", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 2000},
+		{Name: "stage", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 5000},
+		{Name: "approve-prod", State: jidokav1.StepState_STEP_STATE_WAITING},
+		{Name: "prod", State: jidokav1.StepState_STEP_STATE_PENDING},
 	}
-	if !slices.Equal(child.Steps, wantWaiting) {
-		t.Fatalf("waiting child steps = %+v, want %+v", child.Steps, wantWaiting)
+	if got := childSteps(child); !slices.Equal(got, wantWaiting) {
+		t.Fatalf("waiting child steps = %+v, want %+v", got, wantWaiting)
 	}
 
 	// 4. Approve gate, resume on a second runner, and finish: steps stitch cleanly with approved gate and summary.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/tickets/"+child.ID+"/approve", f.token, map[string]string{"reason": "Ship it"}); resp.StatusCode != http.StatusOK {
-		t.Fatalf("approve child gate status = %d: %s", resp.StatusCode, body)
+	if _, err := f.approveGate(t, child.Id, "Ship it", f.token); err != nil {
+		t.Fatalf("approve child gate: %v", err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), child.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	childReq2, err := f.server.engine.Assign(t.Context(), "vm-deploy-2", []string{runnerv1.StepsHarness}, nil, false)
@@ -658,17 +579,17 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("complete child run 2 status = %d: %s", resp.StatusCode, body)
 	}
 	child = fetchChild(t)
-	if child.State != JobDone || child.Runner != "vm-deploy-2" || child.Summary != "Promoted to production." || child.GateMessage != "" {
-		t.Fatalf("done child = %+v", child)
+	if child.State != jidokav1.JobState_JOB_STATE_DONE || child.Runner != "vm-deploy-2" || child.Summary != "Promoted to production." || child.GateMessage != "" {
+		t.Fatalf("done child = %v", child)
 	}
-	wantDone := []childStepView{
-		{Name: "checkout", State: "succeeded", DurationMillis: 2000},
-		{Name: "stage", State: "succeeded", DurationMillis: 5000},
-		{Name: "approve-prod", State: "approved"},
-		{Name: "prod", State: "succeeded", DurationMillis: 3000},
+	wantDone := []childStepSummary{
+		{Name: "checkout", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 2000},
+		{Name: "stage", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 5000},
+		{Name: "approve-prod", State: jidokav1.StepState_STEP_STATE_APPROVED},
+		{Name: "prod", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 3000},
 	}
-	if !slices.Equal(child.Steps, wantDone) {
-		t.Fatalf("done child steps = %+v, want %+v", child.Steps, wantDone)
+	if got := childSteps(child); !slices.Equal(got, wantDone) {
+		t.Fatalf("done child steps = %+v, want %+v", got, wantDone)
 	}
 }
 
@@ -708,20 +629,9 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
-	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":    "child-denied-failed-parent",
-		"preset": "default",
-		"vars":   map[string]string{"repo": "owner/repo"},
-		"prompt": "Check denied and failed children",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("start parent status = %d: %s", resp.StatusCode, body)
-	}
-	var parentJob job
-	if err := json.Unmarshal(body, &parentJob); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	f.connect(t)
+	parentJob := f.mustRunWith(t, "child-denied-failed-parent", "default", "owner/repo", "Check denied and failed children", nil)
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -739,7 +649,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
 	}
 
-	children, err := f.store.ChildTickets(t.Context(), parentJob.ID)
+	children, err := f.store.ChildTickets(t.Context(), parentJob.Id)
 	if err != nil || len(children) != 2 {
 		t.Fatalf("ChildTickets = %+v (err=%v), want 2", children, err)
 	}
@@ -765,8 +675,8 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete gated waiting status = %d: %s", resp.StatusCode, body)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/tickets/"+gatedID+"/deny", f.token, map[string]string{"reason": "Freeze active"}); resp.StatusCode != http.StatusOK {
-		t.Fatalf("deny gated status = %d: %s", resp.StatusCode, body)
+	if _, err := f.denyGate(t, gatedID, "Freeze active", f.token); err != nil {
+		t.Fatalf("deny gated: %v", err)
 	}
 
 	// Fail simple child without a report so Summary falls back to LatestMessage.
@@ -787,39 +697,30 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		t.Fatalf("complete simple failed status = %d: %s", resp.StatusCode, body)
 	}
 
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+parentJob.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET parent ticket status = %d: %s", resp.StatusCode, body)
-	}
-	var detail struct {
-		Children []childJobView `json:"children"`
-	}
-	if err := json.Unmarshal(body, &detail); err != nil {
-		t.Fatal(err)
-	}
+	detail := f.jobDetail(t, parentJob.Id)
 	if len(detail.Children) != 2 {
-		t.Fatalf("children = %+v, want 2", detail.Children)
+		t.Fatalf("children = %v, want 2", detail.Children)
 	}
 
 	denied := detail.Children[0]
-	if denied.State != JobCancelled || denied.TriggerOrigin != "trigger-a" || denied.GateMessage != "" || !strings.Contains(denied.Summary, "Freeze active") {
-		t.Fatalf("denied child = %+v", denied)
+	if denied.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.TriggerOrigin != "trigger-a" || denied.GateMessage != "" || !strings.Contains(denied.Summary, "Freeze active") {
+		t.Fatalf("denied child = %v", denied)
 	}
-	wantDeniedSteps := []childStepView{
-		{Name: "plan", State: "succeeded", DurationMillis: 1500},
-		{Name: "approve", State: "denied"},
-		{Name: "apply", State: "skipped"},
+	wantDeniedSteps := []childStepSummary{
+		{Name: "plan", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 1500},
+		{Name: "approve", State: jidokav1.StepState_STEP_STATE_DENIED},
+		{Name: "apply", State: jidokav1.StepState_STEP_STATE_SKIPPED},
 	}
-	if !slices.Equal(denied.Steps, wantDeniedSteps) {
-		t.Fatalf("denied child steps = %+v, want %+v", denied.Steps, wantDeniedSteps)
+	if got := childSteps(denied); !slices.Equal(got, wantDeniedSteps) {
+		t.Fatalf("denied child steps = %+v, want %+v", got, wantDeniedSteps)
 	}
 
 	failed := detail.Children[1]
-	if failed.State != JobFailed || failed.TriggerOrigin != "trigger-b" || !strings.Contains(failed.Summary, "exit status 1") {
-		t.Fatalf("failed child = %+v", failed)
+	if failed.State != jidokav1.JobState_JOB_STATE_FAILED || failed.TriggerOrigin != "trigger-b" || !strings.Contains(failed.Summary, "exit status 1") {
+		t.Fatalf("failed child = %v", failed)
 	}
-	if len(failed.Steps) != 1 || failed.Steps[0].Name != "check" || failed.Steps[0].State != "failed" || failed.Steps[0].Error != "exit status 1" {
-		t.Fatalf("failed child steps = %+v", failed.Steps)
+	if len(failed.Steps) != 1 || failed.Steps[0].Name != "check" || failed.Steps[0].State != jidokav1.StepState_STEP_STATE_FAILED || failed.Steps[0].Error != "exit status 1" {
+		t.Fatalf("failed child steps = %v", failed.Steps)
 	}
 }
 
@@ -954,17 +855,12 @@ steps:
 		t.Fatal(err)
 	}
 
-	// 5. POST /jidoka/run rejects empty caller override on default (both explicit and omitted),
+	// 5. CreateJob rejects empty caller override on default (both explicit and omitted),
 	//    extended, and chained presets.
-	for _, presetName := range []string{"", "default", "extended", "chained"} {
-		resp, body := rf.call(t, http.MethodPost, "/jidoka/run", rf.token, map[string]any{
-			"key":    "empty-override-" + presetName,
-			"preset": presetName,
-			"vars":   map[string]string{"repo": "owner/alpha", "environment": ""},
-			"prompt": "Empty override should be rejected",
-		})
-		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "must not be empty") {
-			t.Fatalf("POST /jidoka/run (%q, env=\"\") = (%d, %s), want 400 must not be empty", presetName, resp.StatusCode, body)
+	for _, pipeline := range []string{"", "default", "extended", "chained"} {
+		_, err := rf.runWith(t, "empty-override-"+pipeline, pipeline, "owner/alpha", "Empty override should be rejected", map[string]string{"environment": ""})
+		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {
+			t.Fatalf("CreateJob (%q, env=\"\"): err = %v, want INVALID_ARGUMENT must not be empty", pipeline, err)
 		}
 	}
 
@@ -1021,19 +917,7 @@ steps:
 
 	// 8. Submitting default (without empty override) creates the parent job and delivers the child trigger.
 	runnerToken := rf.newToken(t, "runner-inherited", tickets.RoleRunner)
-	resp, body = rf.call(t, http.MethodPost, "/jidoka/run", rf.token, map[string]any{
-		"key":    "valid-default-inherited",
-		"preset": "default",
-		"vars":   map[string]string{"repo": "owner/alpha", "notes": ""},
-		"prompt": "Ship with inherited default",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /jidoka/run (default) = (%d, %s), want 201", resp.StatusCode, body)
-	}
-	var parent job
-	if err := json.Unmarshal(body, &parent); err != nil {
-		t.Fatal(err)
-	}
+	parent := rf.mustRunWith(t, "valid-default-inherited", "default", "owner/alpha", "Ship with inherited default", map[string]string{"notes": ""})
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -1054,7 +938,7 @@ steps:
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = (%d, %s)", resp.StatusCode, body)
 	}
-	children, err := rf.store.ChildTickets(t.Context(), parent.ID)
+	children, err := rf.store.ChildTickets(t.Context(), parent.Id)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" {
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)
 	}

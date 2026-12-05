@@ -40,8 +40,8 @@ func TestAutomationRunsTheDefaultPreset(t *testing.T) {
 		t.Fatalf("ticket = %+v", ticket)
 	}
 	s.waitForState(t, ticket.ID, tickets.StateDone)
-	if view := s.job(t, ticket.ID); view.PRNumber == 0 {
-		t.Fatalf("job = %+v", view)
+	if view := s.job(t, ticket.ID); view.PullRequest == nil {
+		t.Fatalf("job = %v", view)
 	}
 	if prompt := s.read(t, "prompt"); !bytes.Contains([]byte(prompt), []byte("Tidy the README.")) {
 		t.Fatalf("prompt = %q", prompt)

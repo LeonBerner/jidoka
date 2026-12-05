@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -84,146 +87,69 @@ func TestPipelinesEndpointMatchesPresetsAndExposesTriggerPipelines(t *testing.T)
 	}
 }
 
-func TestRunAndJobsEndpointsPipelineAliasesAndConflicts(t *testing.T) {
+func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
 	f := newFixture(t)
 	f.useMultiPipelineFactory()
 
-	// POST /jidoka/run with primary `pipeline` parameter.
-	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":      "run-with-pipeline",
-		"pipeline": "fast",
-		"vars":     map[string]string{"repo": "owner/repo"},
-		"prompt":   "Run on fast pipeline",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run with pipeline status = %d: %s", resp.StatusCode, body)
+	request := promptJob("run-with-pipeline")
+	request.Pipeline = "fast"
+	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Run on fast pipeline"}
+	response, err := f.createJob(t, f.token, request)
+	if err != nil {
+		t.Fatal(err)
 	}
-	created := decodeJob(t, body)
-	if created.Pipeline != "fast" || created.Preset != "fast" {
-		t.Fatalf("created job = %+v, want pipeline=fast preset=fast", created)
+	created := response.Job
+	if created.Pipeline != "fast" {
+		t.Fatalf("created job = %v, want pipeline fast", created)
 	}
 
-	// POST /jidoka/run with matching pipeline and preset succeeds.
-	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":      "run-with-matching-both",
-		"pipeline": "fast",
-		"preset":   "fast",
-		"vars":     map[string]string{"repo": "owner/repo"},
-		"prompt":   "Run with matching both",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run with matching both status = %d: %s", resp.StatusCode, body)
+	// Another job on the same pipeline, so the list has two.
+	other := promptJob("run-with-pipeline-2")
+	other.Pipeline = "fast"
+	if _, err := f.createJob(t, f.token, other); err != nil {
+		t.Fatal(err)
 	}
 
-	// POST /jidoka/run with conflicting pipeline and preset returns 400.
-	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":      "run-conflict",
-		"pipeline": "fast",
-		"preset":   "default",
-		"vars":     map[string]string{"repo": "owner/repo"},
-		"prompt":   "Conflicting request",
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "conflicting pipeline") {
-		t.Fatalf("run conflict status = %d: %s", resp.StatusCode, body)
-	}
-
-	// GET /jidoka/jobs and GET /jidoka/jobs/{id} include both pipeline and preset.
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("list jobs status = %d: %s", resp.StatusCode, body)
-	}
-	var list struct {
-		Jobs []job `json:"jobs"`
-	}
-	if err := json.Unmarshal(body, &list); err != nil || len(list.Jobs) != 2 {
-		t.Fatalf("list jobs = %+v, err=%v", list, err)
+	// ListJobs and GetJob include the pipeline.
+	list := f.jobList(t, &jidokav1.ListJobsRequest{})
+	if len(list.Jobs) != 2 {
+		t.Fatalf("list jobs = %v", list)
 	}
 	for _, j := range list.Jobs {
-		if j.Pipeline != "fast" || j.Preset != "fast" {
-			t.Fatalf("listed job = %+v, want pipeline=fast preset=fast", j)
+		if j.Pipeline != "fast" {
+			t.Fatalf("listed job = %v, want pipeline fast", j)
 		}
 	}
-
-	got := f.getJob(t, created.ID)
-	if got.Pipeline != "fast" || got.Preset != "fast" {
-		t.Fatalf("getJob = %+v, want pipeline=fast preset=fast", got)
+	if got := f.getJob(t, created.Id); got.Pipeline != "fast" {
+		t.Fatalf("getJob = %v, want pipeline fast", got)
+	}
+	steps := f.jobDetail(t, created.Id).Steps
+	if len(steps) != 1 || steps[0].Name != "work" {
+		t.Fatalf("steps = %v", steps)
 	}
 }
 
-func TestTicketsEndpointPipelineAliasesConflictsAndChildPipeline(t *testing.T) {
+func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 	f := newFixture(t)
 	f.useMultiPipelineFactory()
 
-	// POST /api/v1/tickets with `pipeline`.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/tickets", f.token, map[string]any{
-		"request_id": "tk-pipeline",
-		"repo":       "owner/repo",
-		"pipeline":   "fast",
-		"title":      "Ticket with pipeline",
-		"body":       "Do it",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /api/v1/tickets pipeline status = %d: %s", resp.StatusCode, body)
-	}
-	if tk := decodeTicket(t, body); tk.Agent != "fast" {
-		t.Fatalf("ticket.Agent = %q, want fast", tk.Agent)
+	// An unknown pipeline is INVALID_ARGUMENT.
+	request := promptJob("unknown-pipeline")
+	request.Pipeline = "nonexistent"
+	if _, err := f.createJob(t, f.token, request); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
+		t.Fatalf("unknown pipeline: err = %v", err)
 	}
 
-	// POST /api/v1/tickets with legacy `preset`.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/tickets", f.token, map[string]any{
-		"request_id": "tk-preset",
-		"repo":       "owner/repo",
-		"preset":     "fast",
-		"title":      "Ticket with preset",
-		"body":       "Do it",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /api/v1/tickets preset status = %d: %s", resp.StatusCode, body)
+	// Trigger a child job and verify GetJob returns children[].pipeline.
+	parentRequest := promptJob("parent-child-pipeline")
+	parentRequest.Pipeline = "default"
+	parentRequest.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Parent job"}
+	created, err := f.createJob(t, f.token, parentRequest)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if tk := decodeTicket(t, body); tk.Agent != "fast" {
-		t.Fatalf("ticket.Agent = %q, want fast", tk.Agent)
-	}
-
-	// POST /api/v1/tickets with conflicting pipeline and preset returns 400.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/tickets", f.token, map[string]any{
-		"request_id": "tk-conflict",
-		"repo":       "owner/repo",
-		"pipeline":   "fast",
-		"preset":     "default",
-		"title":      "Conflicting",
-		"body":       "Do it",
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "conflicting pipeline") {
-		t.Fatalf("POST /api/v1/tickets conflict status = %d: %s", resp.StatusCode, body)
-	}
-
-	// POST /api/v1/tickets with unknown pipeline returns 400.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/tickets", f.token, map[string]any{
-		"request_id": "tk-unknown",
-		"repo":       "owner/repo",
-		"pipeline":   "nonexistent",
-		"title":      "Unknown",
-		"body":       "Do it",
-	})
-	var errBody struct {
-		Error string `json:"error"`
-	}
-	if resp.StatusCode != http.StatusBadRequest || json.Unmarshal(body, &errBody) != nil || !strings.Contains(errBody.Error, `pipeline "nonexistent" does not exist`) {
-		t.Fatalf("POST /api/v1/tickets unknown status = %d: %s", resp.StatusCode, body)
-	}
-
-	// Trigger a child job and verify GET /api/v1/tickets/{id} returns children[].pipeline alongside children[].preset.
-	parentResp, parentBody := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-		"key":      "parent-child-pipeline",
-		"pipeline": "default",
-		"vars":     map[string]string{"repo": "owner/repo"},
-		"prompt":   "Parent job",
-	})
-	if parentResp.StatusCode != http.StatusCreated {
-		t.Fatalf("parent run status = %d: %s", parentResp.StatusCode, parentBody)
-	}
-	parent := decodeJob(t, parentBody)
-	if _, err := f.store.QueueRun(t.Context(), parent.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	parent := created.Job
+	if _, err := f.store.QueueRun(t.Context(), parent.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -238,18 +164,9 @@ func TestTicketsEndpointPipelineAliasesConflictsAndChildPipeline(t *testing.T) {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}
 
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+parent.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/v1/tickets/{id} status = %d: %s", resp.StatusCode, body)
-	}
-	var detail struct {
-		Children []childJobView `json:"children"`
-	}
-	if err := json.Unmarshal(body, &detail); err != nil || len(detail.Children) != 1 {
-		t.Fatalf("detail = %+v, err = %v", detail, err)
-	}
-	if detail.Children[0].Pipeline != "deploy" || detail.Children[0].Preset != "deploy" {
-		t.Fatalf("child = %+v, want pipeline=deploy preset=deploy", detail.Children[0])
+	detail := f.jobDetail(t, parent.Id)
+	if len(detail.Children) != 1 || detail.Children[0].Pipeline != "deploy" {
+		t.Fatalf("children = %v, want one child on pipeline deploy", detail.Children)
 	}
 }
 

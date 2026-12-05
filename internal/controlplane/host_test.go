@@ -60,7 +60,7 @@ func TestLoopbackListenRejectsOtherHosts(t *testing.T) {
 		"127.0.0.2",
 	}
 	for _, host := range hosts {
-		for _, path := range []string{"/healthz", "/api/v1/tickets", "/"} {
+		for _, path := range []string{"/healthz", "/api/jidoka.v1.JobService/ListJobs", "/"} {
 			response := serveWithHost(handler, path, host)
 			if response.Code != http.StatusMisdirectedRequest {
 				t.Errorf("Host %q, %s = %d, want 421", host, path, response.Code)

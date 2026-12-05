@@ -20,17 +20,17 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodPost, "/api/v1/runs/run_x/heartbeat"},
 		{http.MethodPost, "/api/v1/runs/run_x/events"},
 		{http.MethodPost, "/api/v1/runs/run_x/complete"},
-		{http.MethodGet, "/api/v1/runs/run_x/events"},
-		{http.MethodGet, "/api/v1/runs/run_x/patch"},
-		{http.MethodPost, "/api/v1/tickets"},
-		{http.MethodGet, "/api/v1/tickets"},
-		{http.MethodGet, "/api/v1/tickets/t_x"},
-		{http.MethodPost, "/api/v1/tickets/t_x/cancel"},
+		{http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents"},
+		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/CreateJob"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/ListJobs"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/GetJob"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/CancelJob"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/RerunJob"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/DenyGate"},
+		{http.MethodPost, "/api/jidoka.v1.JobService/DeleteJob"},
 		{http.MethodGet, "/api/v1/ledger"},
-		{http.MethodPost, "/jidoka/run"},
-		{http.MethodGet, "/jidoka/jobs"},
-		{http.MethodGet, "/jidoka/jobs/t_x"},
-		{http.MethodPost, "/jidoka/jobs/t_x/cancel"},
 		{http.MethodDelete, "/api/v1/session"},
 		{http.MethodGet, "/api/v1/repositories"},
 		{http.MethodGet, "/api/v1/automations"},
@@ -93,11 +93,11 @@ func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 	if cookie == nil || cookie.Name != sessionCookie || !strings.HasPrefix(cookie.Value, tickets.SessionPrefix) || cookie.Value == f.token || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Secure || cookie.Path != "/" {
 		t.Fatalf("cookie = %+v", cookie)
 	}
-	if got := f.withCookie(t, http.MethodGet, "/api/v1/tickets", cookie.Value); got.StatusCode != http.StatusOK {
+	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", got.StatusCode)
 	}
 	// Stuffing the raw bearer token directly into the session cookie must not work.
-	if got := f.withCookie(t, http.MethodGet, "/api/v1/tickets", f.token); got.StatusCode != http.StatusUnauthorized {
+	if got := f.withCookie(t, http.MethodGet, listJobsPath, f.token); got.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("raw token in cookie = %d, want 401", got.StatusCode)
 	}
 }
@@ -170,7 +170,7 @@ func TestSignOutClearsAndRevokesTheSession(t *testing.T) {
 		t.Fatalf("status = %d, cookie = %+v", response.StatusCode, cookie)
 	}
 	// Reusing the revoked session cookie must fail.
-	if got := f.withCookie(t, http.MethodGet, "/api/v1/tickets", signedIn.Value); got.StatusCode != http.StatusUnauthorized {
+	if got := f.withCookie(t, http.MethodGet, listJobsPath, signedIn.Value); got.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("revoked session still worked: %d", got.StatusCode)
 	}
 }
@@ -181,10 +181,10 @@ func TestRevokingATokenEndsItsSignIn(t *testing.T) {
 	if err := f.store.RevokeToken(t.Context(), "runner-1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.withCookie(t, http.MethodGet, "/api/v1/tickets", signedIn.Value); got.StatusCode != http.StatusUnauthorized {
+	if got := f.withCookie(t, http.MethodGet, listJobsPath, signedIn.Value); got.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status = %d", got.StatusCode)
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/tickets", f.token, nil); response.StatusCode != http.StatusUnauthorized {
+	if response, _ := f.call(t, http.MethodGet, listJobsPath, f.token, nil); response.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status = %d", response.StatusCode)
 	}
 }

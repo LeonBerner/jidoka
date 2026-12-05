@@ -1,14 +1,13 @@
 package e2e
 
 import (
-	"encoding/json"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -38,24 +37,12 @@ forges:
 
 func (s *system) runOn(t *testing.T, key, repo string) string {
 	t.Helper()
-	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
-		"key": key, "preset": "default", "vars": map[string]string{"repo": repo}, "prompt": "Add a thing\n\nTHE REQUEST",
-	})
-	var created jobView
-	if err := json.Unmarshal(body, &created); err != nil || status != http.StatusCreated {
-		t.Fatalf("status = %d: %s", status, body)
-	}
-	return created.ID
+	return s.createJobOn(t, repo, key, "default", "Add a thing\n\nTHE REQUEST").Id
 }
 
-func (s *system) ticketView(t *testing.T, id string) tickets.Ticket {
+func (s *system) pullRequest(t *testing.T, id string) *jidokav1.PullRequest {
 	t.Helper()
-	status, body := s.call(t, http.MethodGet, "/api/v1/tickets/"+id, nil)
-	var detail struct{ Ticket tickets.Ticket }
-	if err := json.Unmarshal(body, &detail); err != nil || status != http.StatusOK {
-		t.Fatalf("status = %d: %s", status, body)
-	}
-	return detail.Ticket
+	return s.job(t, id).PullRequest
 }
 
 // A job on a Forgejo repository goes the whole way: the step clones from
@@ -75,8 +62,8 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
 	finished := s.waitForState(t, id, tickets.StateDone)
 
-	if view := s.ticketView(t, id); view.PRNumber != 1 || view.PRURL != "https://forgejo.test/owner/app/pulls/1" {
-		t.Fatalf("ticket = PR #%d at %q", view.PRNumber, view.PRURL)
+	if view := s.pullRequest(t, id); view.GetNumber() != 1 || view.GetUrl() != "https://forgejo.test/owner/app/pulls/1" {
+		t.Fatalf("ticket = PR #%d at %q", view.GetNumber(), view.GetUrl())
 	}
 	head := git(t, app.Remote, "rev-parse", finished.Branch())
 	server.Read(func() {
@@ -123,8 +110,8 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	githubJob := s.runOn(t, "github:1", "owner/repo")
 	s.waitForState(t, githubJob, tickets.StateDone)
 
-	if view := s.ticketView(t, githubJob); view.PRURL != "https://github.com/owner/repo/pull/7" {
-		t.Fatalf("GitHub job's PR = %q", view.PRURL)
+	if view := s.pullRequest(t, githubJob); view.GetUrl() != "https://github.com/owner/repo/pull/7" {
+		t.Fatalf("GitHub job's PR = %q", view.GetUrl())
 	}
 	if merged := s.github.Merged(); !slices.Equal(merged, []string{"7"}) {
 		t.Fatalf("GitHub merged = %q", merged)
@@ -132,8 +119,8 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	if calls := server.Calls(); len(calls) != forgejoCalls {
 		t.Fatalf("the GitHub job reached Forgejo: %q", calls[forgejoCalls:])
 	}
-	if view := s.ticketView(t, forgejoJob); view.PRURL != "https://forgejo.test/owner/app/pulls/1" {
-		t.Fatalf("Forgejo job's PR = %q", view.PRURL)
+	if view := s.pullRequest(t, forgejoJob); view.GetUrl() != "https://forgejo.test/owner/app/pulls/1" {
+		t.Fatalf("Forgejo job's PR = %q", view.GetUrl())
 	}
 	server.Read(func() {
 		if len(app.Pulls) != 1 || !app.Pulls[0].Merged {

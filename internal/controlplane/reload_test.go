@@ -467,9 +467,8 @@ github:
 	}
 
 	// Queued Job 2 (whose preset "legacy" was deleted) still shows its original steps and claims with its original definition.
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/tickets/"+t2.ID, rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"legacy-step"`) {
-		t.Fatalf("get ticket job-2 = %d %s", resp.StatusCode, body)
+	if names := rf.pipelineStepNames(t, t2.ID); !slices.Equal(names, []string{"legacy-step"}) {
+		t.Fatalf("job-2 steps = %v, want [legacy-step]", names)
 	}
 	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
@@ -726,28 +725,26 @@ github:
 		}
 
 		// A run queued before the reload keeps its pipeline until it is cancelled.
-		resp, body := rf.call(t, http.MethodGet, "/api/v1/tickets/"+tk.ID, rf.token, nil)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"work"`) {
-			t.Fatalf("pre-cancel getTicket = %d %s", resp.StatusCode, body)
+		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work"}) {
+			t.Fatalf("pre-cancel steps = %v, want [work]", names)
 		}
 
-		if resp, body := rf.call(t, http.MethodPost, "/api/v1/tickets/"+tk.ID+"/cancel", rf.token, nil); resp.StatusCode != http.StatusOK {
-			t.Fatalf("cancel = %d %s", resp.StatusCode, body)
+		if _, err := rf.cancelJob(t, tk.ID, rf.token); err != nil {
+			t.Fatalf("cancel: %v", err)
 		}
-		if resp, body := rf.call(t, http.MethodPost, "/api/v1/tickets/"+tk.ID+"/rerun", rf.token, nil); resp.StatusCode != http.StatusOK {
-			t.Fatalf("rerun = %d %s", resp.StatusCode, body)
+		if _, err := rf.rerunJob(t, tk.ID, "", rf.token); err != nil {
+			t.Fatalf("rerun: %v", err)
 		}
 
-		// After cancel + rerun, getTicket must reflect the reloaded preset steps.
-		resp, body = rf.call(t, http.MethodGet, "/api/v1/tickets/"+tk.ID, rf.token, nil)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"work-v2"`) {
-			t.Fatalf("post-rerun getTicket = %d %s", resp.StatusCode, body)
+		// After cancel + rerun, GetJob must reflect the reloaded preset steps.
+		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
+			t.Fatalf("post-rerun steps = %v, want [work-v2]", names)
 		}
 
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
 		}
@@ -785,15 +782,14 @@ github:
 			t.Fatal(err)
 		}
 
-		resp, body := rf.call(t, http.MethodGet, "/api/v1/tickets/"+tk.ID, rf.token, nil)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"work-v2"`) {
-			t.Fatalf("post-rerun getTicket = %d %s", resp.StatusCode, body)
+		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
+			t.Fatalf("post-rerun steps = %v, want [work-v2]", names)
 		}
 
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
 		}
@@ -843,9 +839,8 @@ github:
 		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", []tickets.Comment{{Body: "Try again."}}); err != nil {
 			t.Fatal(err)
 		}
-		resp, body = rf.call(t, http.MethodGet, "/api/v1/tickets/"+tk.ID, rf.token, nil)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"work-v2"`) {
-			t.Fatalf("post-reply getTicket = %d %s", resp.StatusCode, body)
+		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
+			t.Fatalf("post-reply steps = %v, want [work-v2]", names)
 		}
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
@@ -889,17 +884,7 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 
 	waitingFor := func(id string) []string {
 		t.Helper()
-		resp, body := rf.call(t, http.MethodGet, "/api/v1/tickets/"+id, rf.token, nil)
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("getTicket(%s) = %d %s", id, resp.StatusCode, body)
-		}
-		var detail struct {
-			WaitingFor []string `json:"waiting_for"`
-		}
-		if err := json.Unmarshal(body, &detail); err != nil {
-			t.Fatalf("decode ticket detail: %v (%s)", err, body)
-		}
-		return detail.WaitingFor
+		return rf.jobDetail(t, id).WaitingForHarnesses
 	}
 
 	// Queue three tickets before reload.
@@ -983,11 +968,11 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 	}
 
 	// Cancelling and rerunning tReview switches it to reloaded review (needs claude -> unblocked).
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/tickets/"+tReview.ID+"/cancel", rf.token, nil); resp.StatusCode != http.StatusOK {
-		t.Fatalf("cancel review = %d %s", resp.StatusCode, body)
+	if _, err := rf.cancelJob(t, tReview.ID, rf.token); err != nil {
+		t.Fatalf("cancel review: %v", err)
 	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/tickets/"+tReview.ID+"/rerun", rf.token, nil); resp.StatusCode != http.StatusOK {
-		t.Fatalf("rerun review = %d %s", resp.StatusCode, body)
+	if _, err := rf.rerunJob(t, tReview.ID, "", rf.token); err != nil {
+		t.Fatalf("rerun review: %v", err)
 	}
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)

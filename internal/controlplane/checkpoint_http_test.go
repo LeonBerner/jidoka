@@ -1,11 +1,13 @@
 package controlplane
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -61,24 +63,13 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}
 
-	// Ticket detail exposes failed_step and checkpoint=true on the run.
-	resp, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+ticket.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("get ticket status = %d: %s", resp.StatusCode, body)
-	}
-	var detail struct {
-		Runs []tickets.Run `json:"runs"`
-	}
-	if err := json.Unmarshal(body, &detail); err != nil {
-		t.Fatal(err)
-	}
-	if len(detail.Runs) != 1 || detail.Runs[0].FailedStep != "review" || !detail.Runs[0].Checkpoint {
-		t.Fatalf("runs = %+v", detail.Runs)
+	// The job's run shows failed_step and has_checkpoint.
+	detail := f.jobDetail(t, ticket.ID)
+	if len(detail.Runs) != 1 || detail.Runs[0].FailedStep != "review" || !detail.Runs[0].HasCheckpoint {
+		t.Fatalf("runs = %v", detail.Runs)
 	}
 
-	rerunPath := "/api/v1/tickets/" + ticket.ID + "/rerun"
-
-	// Invalid from_step values return 400 Bad Request.
+	// Invalid from_step values are INVALID_ARGUMENT.
 	for _, tc := range []struct {
 		step string
 		want string
@@ -87,16 +78,16 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		{"nonexistent", "is not in pipeline"},
 		{"publish", "after failed step"},
 	} {
-		resp, body := f.call(t, http.MethodPost, rerunPath, f.token, map[string]string{"from_step": tc.step})
-		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), tc.want) {
-			t.Fatalf("from_step=%q: status=%d body=%s", tc.step, resp.StatusCode, body)
+		_, err := f.rerunJob(t, ticket.ID, tc.step, f.token)
+		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("from_step=%q: err = %v", tc.step, err)
 		}
 	}
 
 	// Valid from_step="review" succeeds and queues a resumed run carrying the checkpoint.
-	resp, body = f.call(t, http.MethodPost, rerunPath, f.token, map[string]string{"from_step": "review"})
-	if resp.StatusCode != http.StatusOK || decodeTicket(t, body).State != tickets.StateWorking {
-		t.Fatalf("rerun from_step status = %d: %s", resp.StatusCode, body)
+	rerun, err := f.rerunJob(t, ticket.ID, "review", f.token)
+	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun from_step = %v, err = %v", rerun, err)
 	}
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
@@ -118,16 +109,15 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		t.Fatalf("complete run2 status = %d: %s", resp.StatusCode, body)
 	}
 
-	// Asking for from_step when no checkpoint exists returns 400.
-	resp, body = f.call(t, http.MethodPost, rerunPath, f.token, map[string]string{"from_step": "review"})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "checkpoint") {
-		t.Fatalf("expected 400 without checkpoint, got %d: %s", resp.StatusCode, body)
+	// Asking for from_step when no checkpoint exists is INVALID_ARGUMENT.
+	if _, err := f.rerunJob(t, ticket.ID, "review", f.token); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
+		t.Fatalf("expected INVALID_ARGUMENT without checkpoint, got %v", err)
 	}
 
-	// Calling POST /rerun with NO body preserves full-from-start rerun behavior.
-	resp, body = f.call(t, http.MethodPost, rerunPath, f.token, nil)
-	if resp.StatusCode != http.StatusOK || decodeTicket(t, body).State != tickets.StateWorking {
-		t.Fatalf("full rerun status = %d: %s", resp.StatusCode, body)
+	// A rerun with no from_step preserves full-from-start rerun behavior.
+	full, err := f.rerunJob(t, ticket.ID, "", f.token)
+	if err != nil || full.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("full rerun = %v, err = %v", full, err)
 	}
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
@@ -151,11 +141,10 @@ func TestRerunWhileWaitingReturnsConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rerunPath := "/api/v1/tickets/" + ticket.ID + "/rerun"
-	if resp, body := f.call(t, http.MethodPost, rerunPath, f.token, nil); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("full rerun while waiting: status=%d body=%s, want 409", resp.StatusCode, body)
+	if _, err := f.rerunJob(t, ticket.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("full rerun while waiting: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if resp, body := f.call(t, http.MethodPost, rerunPath, f.token, map[string]string{"from_step": "implement"}); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("rerun from_step while waiting: status=%d body=%s, want 409", resp.StatusCode, body)
+	if _, err := f.rerunJob(t, ticket.ID, "implement", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("rerun from_step while waiting: err = %v, want FAILED_PRECONDITION", err)
 	}
 }
