@@ -1,8 +1,8 @@
 import React from "react";
+import { Code } from "@/components/ui/code";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Panel, PanelSection } from "@/components/ui/panel";
-import { Code } from "@/components/ui/code";
 import { SettingsHead } from "../head.jsx";
 import { teamLine } from "../people.js";
 import { TableSkeleton } from "../table-skeleton.jsx";
