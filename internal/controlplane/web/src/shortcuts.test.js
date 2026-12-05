@@ -4,7 +4,7 @@ import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
 import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.js";
-import { connectReply, isListRunners } from "./test-fixtures.js";
+import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
 
 test("isNewJobShortcut matches bare n outside form fields, contentEditable, and dialogs", () => {
   const dom = new JSDOM(`
@@ -129,12 +129,12 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
       if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
       if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      if (url === "/api/v1/tickets" || url.startsWith("/api/v1/tickets?")) return reply(200, { tickets: [], total: 0, limit: 50, offset: 0, has_more: false, done_total: 0, done_limit: 20 });
+      if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
       if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [{ name: "checkout", agents: [] }] }] });
       if (url === "/api/v1/agents") return reply(200, { agents: [] });
       if (url === "/api/v1/automations") return reply(200, { automations: [] });
-      if (url === "/api/v1/tickets/t_1") return reply(200, { ticket: { id: "t_1", title: "Sample", state: "done", repo: "owner/repo", agent: "coding", created_by: "alice", created_at: now, updated_at: now }, entries: [], runs: [] });
+      if (isJobsCall(url, "GetJob")) return connectReply({ job: { id: "t_1", title: "Sample", state: "JOB_STATE_DONE", repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now } });
       return reply(404, { error: `unexpected ${url}` });
     },
   });

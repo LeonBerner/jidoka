@@ -1,10 +1,20 @@
 // Fixture scenarios answer the app's /api/* calls without a Go server.
 //
 // Each e2e/fixtures/<scenario>.json holds "responses", keyed by
-// "<METHOD> <path>[?<query>]". A key with a query matches only when every
-// parameter it names has that value; the key that names the most parameters
-// wins, and a key without a query matches any. A scenario can extend another
-// and replace some of its responses.
+// "<METHOD> <path>[?<query>][ <message>]". A key matches a request when the
+// method and path are the same and
+//
+//   - every query parameter the key names has that value, and
+//   - every field of the key's message, a JSON object written after the path,
+//     equals the same field of the request's Connect message: the "message"
+//     query parameter of a GET, the JSON body of a POST. Other fields of the
+//     request do not matter, so `{"view":"JOB_LIST_VIEW_BOARD"}` answers every
+//     board request, whatever else it asks for.
+//
+// The key that names the most parameters and fields wins, and a key that names
+// none matches any request to its path. A scenario can extend another. A path
+// it answers replaces everything its base answers for that path, so one key
+// can fail every call to a procedure.
 import { readFileSync, readdirSync } from "node:fs";
 
 const fixtureDir = new URL("./fixtures/", import.meta.url);
@@ -20,36 +30,59 @@ export function loadScenario(name, seen = []) {
   if (!scenarioNames.includes(name)) throw new Error(`no fixture scenario ${name}; have ${scenarioNames.join(", ")}`);
   const scenario = JSON.parse(readFileSync(new URL(`${name}.json`, fixtureDir), "utf8"));
   const base = scenario.extends ? loadScenario(scenario.extends, [...seen, name]).responses : {};
-  return { name, description: scenario.description || "", responses: { ...base, ...scenario.responses } };
+  const answered = new Set(Object.keys(scenario.responses).map(routeOf));
+  const inherited = Object.fromEntries(Object.entries(base).filter(([key]) => !answered.has(routeOf(key))));
+  return { name, description: scenario.description || "", responses: { ...inherited, ...scenario.responses } };
 }
 
-function parseKey(key) {
-  const [method, target] = key.split(" ");
+// parseKey splits a fixture key into what a request must match.
+export function parseKey(key) {
+  const [method, target, ...message] = key.split(" ");
   const url = new URL(target, "http://fixture");
-  return { method, pathname: url.pathname, params: [...url.searchParams] };
+  return { method, pathname: url.pathname, params: [...url.searchParams], message: message.length ? JSON.parse(message.join(" ")) : {} };
 }
+
+// routeOf is the method and path a key answers.
+function routeOf(key) {
+  const { method, pathname } = parseKey(key);
+  return `${method} ${pathname}`;
+}
+
+// requestMessage is the Connect message a request carries: the JSON body of a
+// POST, the "message" parameter of a GET. A request without one has no fields.
+function requestMessage(url, body) {
+  const text = body || url.searchParams.get("message");
+  return text ? JSON.parse(text) : {};
+}
+
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // respond answers one request from a loaded scenario. A request with no
 // fixture gets a 404 whose error names the missing key, so a new API call
 // shows up in the screenshot and in the failing test's output.
-export function respond(scenario, method, href) {
+export function respond(scenario, method, href, body) {
   const url = new URL(href, "http://fixture");
+  const message = requestMessage(url, body);
   let best;
   for (const [key, response] of Object.entries(scenario.responses)) {
     const want = parseKey(key);
     if (want.method !== method || want.pathname !== url.pathname) continue;
     if (!want.params.every(([name, value]) => url.searchParams.get(name) === value)) continue;
-    if (!best || want.params.length > best.params) best = { params: want.params.length, response };
+    if (!Object.entries(want.message).every(([field, value]) => sameJson(message[field], value))) continue;
+    const named = want.params.length + Object.keys(want.message).length;
+    if (!best || named > best.named) best = { named, response };
   }
-  if (!best) return { status: 404, body: { error: `no fixture for ${method} ${url.pathname}${url.search} in scenario ${scenario.name}` } };
-  const { status = 200, body = null } = best.response;
-  return { status, body: eventsAfter(body, url) };
+  if (!best) {
+    const missing = `no fixture for ${method} ${url.pathname}${url.search}${body ? ` ${body}` : ""} in scenario ${scenario.name}`;
+    return { status: 404, body: { error: missing, code: "not_found", message: missing } };
+  }
+  const { status = 200, body: reply = null } = best.response;
+  return { status, body: eventsAfter(reply, url, message) };
 }
 
 // A run's events are paged by cursor, and a live run polls for more. Asking
-// past the fixture's cursor returns no events, so polling never repeats them.
-function eventsAfter(body, url) {
-  if (!url.pathname.endsWith("/events") || !Array.isArray(body?.events)) return body;
-  const after = Number(url.searchParams.get("after") || 0);
-  return after >= body.cursor ? { events: [], cursor: body.cursor } : body;
+// from the fixture's cursor on returns no events, so polling never repeats them.
+function eventsAfter(body, url, message) {
+  if (!url.pathname.endsWith("/ListRunEvents") || !Array.isArray(body?.events)) return body;
+  return Number(message.afterCursor || 0) >= Number(body.nextCursor || 0) ? { events: [], nextCursor: body.nextCursor } : body;
 }

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import { relativeTime } from "../../display.jsx";
+import { relativeTime } from "../../display";
 import { dayLabel, regenerateConsequence, revokeConsequence, roleLabel, scopeLabel, tokenPrefixLabel } from "../../settings.js";
 import { ConfirmRow } from "../confirm-row.jsx";
 

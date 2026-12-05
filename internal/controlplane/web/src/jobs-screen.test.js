@@ -6,18 +6,21 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
+import { contract } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
+
+const { JobState, PullRequestState, job: buildJob } = await contract();
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const at = minutesAgo => new Date(now - minutesAgo * 60_000).toISOString();
-const job = (id, title, fields) => ({ id, title, repo: "acme/api", agent: "default", source: "web", created_at: at(5), updated_at: at(5), ...fields });
+const job = (id, title, fields) => buildJob({ id, title, repository: "acme/api", pipeline: "default", source: "web", createdAt: at(5), updatedAt: at(5), ...fields });
 
-const tickets = [
-  job("t_gate", "Approve the deploy", { state: "waiting", gate: { step: "deploy", message: "Promote build 41?" } }),
-  job("t_review", "Review the schema change", { state: "pr_ready", pr_number: 7, pr_state: "open", pr_url: "https://github.com/acme/api/pull/7" }),
-  job("t_fail", "Fix the flaky retry test", { state: "failed", source: "linear" }),
-  job("t_done", "Rename the settings route", { state: "done" }),
-  job("t_queued", "Upgrade the Go toolchain", { state: "working" }),
+const jobs = [
+  job("t_gate", "Approve the deploy", { state: JobState.WAITING, gate: { step: "deploy", message: "Promote build 41?" } }),
+  job("t_review", "Review the schema change", { state: JobState.PR_READY, pullRequest: { number: 7, state: PullRequestState.OPEN, url: "https://github.com/acme/api/pull/7" } }),
+  job("t_fail", "Fix the flaky retry test", { state: JobState.FAILED, source: "linear" }),
+  job("t_done", "Rename the settings route", { state: JobState.DONE }),
+  job("t_queued", "Upgrade the Go toolchain", { state: JobState.QUEUED }),
 ];
 
 async function mount(context, { view = "list" } = {}) {
@@ -33,11 +36,11 @@ async function mount(context, { view = "list" } = {}) {
   dom.window.localStorage.setItem("jidoka-jobs-view", view);
   const server = await testVite();
   const { createRoot } = await import("react-dom/client");
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
   let root = null;
   const render = async () => {
     root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(React.createElement(JobsPage, { tickets, runners: [], loaded: true })));
+    await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
   };
   const unmount = async () => { await act(async () => root.unmount()); };
   context.after(async () => {
@@ -86,7 +89,7 @@ test("the filters are one toolbar, and they last when a person leaves Jobs and c
   dom.window.sessionStorage.clear();
   await render();
   assert.equal(chip("").getAttribute("aria-pressed"), "true");
-  assert.equal(rowTitles().length, tickets.length);
+  assert.equal(rowTitles().length, jobs.length);
 });
 
 test("a filter that matches nothing says so and clears in one click", { timeout: 30000 }, async context => {
@@ -99,7 +102,7 @@ test("a filter that matches nothing says so and clears in one click", { timeout:
   const clear = [...empty.querySelectorAll("button")].find(button => button.textContent === "Clear filters");
   await click(clear);
   assert.equal(document.querySelector('[data-slot="empty-state"]'), null);
-  assert.equal(rowTitles().length, tickets.length);
+  assert.equal(rowTitles().length, jobs.length);
   assert.equal(chip("").getAttribute("aria-pressed"), "true");
   assert.deepEqual(JSON.parse(dom.window.sessionStorage.getItem("jidoka-jobs-filters")), { source: "", quick: "" });
 });
@@ -132,13 +135,13 @@ test("on a phone each job is one row of its title, state, repository and age", {
   assert.match(stack.className, /\bsm:hidden\b/, "the stack is the phone's list");
   assert.match(document.querySelector('[data-slot="table"]').className, /\bmax-sm:hidden\b/, "and the table is everyone else's");
   const items = [...stack.querySelectorAll("[data-job-item]")];
-  assert.equal(items.length, tickets.length);
+  assert.equal(items.length, jobs.length);
   const gate = items.find(item => item.dataset.jobItem === "t_gate");
   assert.equal(gate.querySelector('a[href="#/jobs/t_gate"]').textContent, "Approve the deploy");
   assert.doesNotMatch(gate.querySelector("a").className, /\btruncate\b|line-clamp/, "the title is never cut off");
   assert.equal(gate.querySelector('[data-slot="status-badge"]').textContent, "Needs approval");
   assert.match(gate.textContent, /acme\/api/);
-  assert.equal(gate.querySelector("time").dateTime, tickets[0].updated_at, "and its age");
+  assert.equal(gate.querySelector("time").dateTime, at(5), "and its age");
   assert.match(gate.className, /bg-\(--status-attention-tint\)/);
 });
 

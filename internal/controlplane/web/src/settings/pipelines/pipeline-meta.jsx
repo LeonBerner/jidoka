@@ -3,7 +3,7 @@ import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
-import { pipelineInputs } from "../../new-job.js";
+import { pipelineInputs } from "../../new-job";
 import { sortedEntries } from "../../settings.js";
 
 function InputLine({ input }) {

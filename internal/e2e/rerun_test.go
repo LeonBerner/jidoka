@@ -1,11 +1,11 @@
 package e2e
 
 import (
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"path/filepath"
 	"testing"
+
+	"connectrpc.com/connect"
 
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -17,19 +17,13 @@ func TestRerunStartsAFailedJobAgain(t *testing.T) {
 		step := fmt.Sprintf("test -e %q || { touch %q; exit 1; }", marker, marker)
 		writeFile(t, filepath.Join(directory, "presets", "flaky.yaml"), fmt.Sprintf("description: Test.\ntimeout: 1m\nsteps:\n  - name: flaky\n    run: '%s'\n", step), 0o600)
 	}})
-	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
-		"key": "flaky-1", "preset": "flaky", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "Try it",
-	})
-	var created jobView
-	if err := json.Unmarshal(body, &created); err != nil || status != http.StatusCreated {
-		t.Fatalf("status = %d: %s", status, body)
+	created := s.createPromptJob(t, "flaky-1", "flaky", "Try it")
+	s.waitForState(t, created.Id, tickets.StateFailed)
+	if err := s.rerunJob(t, created.Id); err != nil {
+		t.Fatalf("rerun: %v", err)
 	}
-	s.waitForState(t, created.ID, tickets.StateFailed)
-	if status, body := s.call(t, http.MethodPost, "/jidoka/jobs/"+created.ID+"/rerun", nil); status != http.StatusOK {
-		t.Fatalf("rerun: status = %d: %s", status, body)
-	}
-	s.waitForState(t, created.ID, tickets.StateDone)
-	if status, _ := s.call(t, http.MethodPost, "/jidoka/jobs/missing/rerun", nil); status != http.StatusNotFound {
-		t.Fatalf("missing: status = %d", status)
+	s.waitForState(t, created.Id, tickets.StateDone)
+	if err := s.rerunJob(t, "missing"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing: %v", err)
 	}
 }

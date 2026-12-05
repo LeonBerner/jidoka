@@ -2,6 +2,11 @@ import { SignedOutError } from "./signed-out.js";
 
 export { SignedOutError };
 
+/**
+ * @param {string} path
+ * @param {{ method?: string, body?: unknown, signal?: AbortSignal }} [options]
+ * @returns {Promise<any>}
+ */
 export async function api(path, { method = "GET", body, signal } = {}) {
   const response = await fetch(path, {
     method,

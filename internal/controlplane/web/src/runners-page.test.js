@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isListRunners } from "./test-fixtures.js";
+import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
 
 test("Runners: removing an offline runner asks first, then drops it from the fleet", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/runners" });
@@ -24,7 +24,7 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
     if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
-    if (url === "/api/v1/tickets") return reply(200, { tickets: [] });
+    if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
     if (isListRunners(url)) return connectReply({ runners, queue: { waiting: 0 } });
     if (url.startsWith("/api/jidoka.v1.RunnerService/RemoveRunner") && options.method === "POST") {
       const { name } = JSON.parse(new TextDecoder().decode(options.body));

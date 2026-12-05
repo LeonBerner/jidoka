@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { create } from "@bufbuild/protobuf";
+import { JobSchema, MergeRisk, PullRequestState } from "@/gen/jidoka/v1/jobs_pb";
 import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -36,9 +38,9 @@ import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AgentBadge, AgentBadges } from "./agent-badge.jsx";
 import { HarnessBadge } from "./harness-mark.jsx";
-import { PRChip } from "./pr-chip.jsx";
-import { RiskBadge } from "./risk-badge.jsx";
-import { Source } from "./source-mark.jsx";
+import { PRChip } from "./pr-chip";
+import { RiskBadge } from "./risk-badge";
+import { Source } from "./source-mark";
 
 // The primitives gallery, at #/gallery: every primitive in every variant, on
 // the tokens alone, in whichever theme the system asks for. Nothing links
@@ -46,7 +48,8 @@ import { Source } from "./source-mark.jsx";
 
 const variants = ["primary", "secondary", "ghost", "destructive"];
 const sizes = ["sm", "md", "lg"];
-const pr = { pr_number: 412, pr_url: "https://github.com/acme/api/pull/412" };
+const pullRequest = (state) => create(JobSchema, { pullRequest: { number: 412, url: "https://github.com/acme/api/pull/412", state } });
+const risk = (risk, reason = "") => create(JobSchema, { mergeGate: { risk, reason } });
 
 const jobs = [
   { id: "t_8f2c41", title: "Fix flaky retry test in the queue worker", state: "stopped", label: "Failed", updated: "4m ago" },
@@ -149,14 +152,14 @@ function Badges() {
       <Avatar name="Maya Lindqvist" size="md" />
     </Row>
     <Row label="Merge gate risk">
-      <RiskBadge ticket={{ merge_gate_risk: "low" }} />
-      <RiskBadge ticket={{ merge_gate_risk: "medium" }} />
-      <RiskBadge ticket={{ merge_gate_risk: "high", merge_gate_reason: "Alters session handling" }} />
+      <RiskBadge job={risk(MergeRisk.LOW)} />
+      <RiskBadge job={risk(MergeRisk.MEDIUM)} />
+      <RiskBadge job={risk(MergeRisk.HIGH, "Alters session handling")} />
     </Row>
     <Row label="Pull request">
-      <PRChip ticket={{ ...pr, pr_state: "open" }} />
-      <PRChip ticket={{ ...pr, pr_state: "merged" }} />
-      <PRChip ticket={{ ...pr, pr_state: "closed" }} />
+      <PRChip job={pullRequest(PullRequestState.OPEN)} />
+      <PRChip job={pullRequest(PullRequestState.MERGED)} />
+      <PRChip job={pullRequest(PullRequestState.CLOSED)} />
     </Row>
     <Row label="Agent, harness and source">
       <AgentBadge agent={{ name: "implement", harness: "claude", model: "claude-opus-5-5" }} />

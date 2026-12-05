@@ -1,6 +1,6 @@
 // Helpers for the dashboard. They take the /api/v1/stats reply.
 import { harnessLabel } from "./agents.js";
-import { formatDuration } from "./jobs.js";
+import { formatDuration } from "./jobs";
 
 export const ranges = [7, 14, 30];
 

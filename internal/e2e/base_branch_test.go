@@ -1,14 +1,13 @@
 package e2e
 
 import (
-	"encoding/json"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -76,27 +75,15 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	s := startWith(t, options{claude: customBaseClaudeScript, github: "  auto_merge: true\n"})
 	seedCustomBaseBranch(t, s.remote)
 
-	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
-		"key":         "e2e:custom-base",
-		"base_branch": "feature/batch",
-		"vars":        map[string]string{"repo": "owner/repo"},
-		"prompt":      "Add work on feature/batch",
+	started := s.createJob(t, &jidokav1.CreateJobRequest{
+		Key: "e2e:custom-base", Repository: "owner/repo", BaseBranch: "feature/batch",
+		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Add work on feature/batch"},
 	})
-	if status != http.StatusCreated {
-		t.Fatalf("POST /jidoka/run status = %d: %s", status, body)
-	}
-	var started struct {
-		ID         string `json:"id"`
-		BaseBranch string `json:"base_branch"`
-	}
-	if err := json.Unmarshal(body, &started); err != nil {
-		t.Fatalf("decode run response: %v", err)
-	}
 	if started.BaseBranch != "feature/batch" {
 		t.Fatalf("started.BaseBranch = %q, want feature/batch", started.BaseBranch)
 	}
 
-	done := s.waitForState(t, started.ID, tickets.StateDone)
+	done := s.waitForState(t, started.Id, tickets.StateDone)
 	if done.PRState != tickets.PRMerged || done.BaseBranch != "feature/batch" {
 		t.Fatalf("done ticket = %+v", done)
 	}
@@ -152,7 +139,7 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	}
 
 	// Verify the pushed branch forked from feature/batch (has batch.txt + work.txt, 1 commit ahead of feature/batch).
-	branch := "jidoka/" + started.ID
+	branch := "jidoka/" + started.Id
 	ahead := git(t, s.remote, "rev-list", "--count", "refs/heads/feature/batch..refs/heads/"+branch)
 	if ahead != "1" {
 		t.Fatalf("commits ahead of feature/batch = %q, want 1", ahead)
@@ -160,11 +147,10 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 
 	// Rerun on the same job: checkout switches to existing jidoka/<id> branch,
 	// preserving work.txt and adding a second commit on top of it.
-	status, body = s.call(t, http.MethodPost, "/jidoka/jobs/"+started.ID+"/rerun", nil)
-	if status != http.StatusOK {
-		t.Fatalf("rerun status = %d: %s", status, body)
+	if err := s.rerunJob(t, started.Id); err != nil {
+		t.Fatalf("rerun: %v", err)
 	}
-	s.waitForState(t, started.ID, tickets.StateDone)
+	s.waitForState(t, started.Id, tickets.StateDone)
 	aheadAfterRerun := git(t, s.remote, "rev-list", "--count", "refs/heads/feature/batch..refs/heads/"+branch)
 	if aheadAfterRerun != "2" {
 		t.Fatalf("commits ahead of feature/batch after rerun = %q, want 2", aheadAfterRerun)
@@ -174,23 +160,12 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 func TestEndToEndMissingRemoteBaseBranchFailsCheckoutClearly(t *testing.T) {
 	s := startWith(t, options{claude: customBaseClaudeScript})
 
-	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
-		"key":         "e2e:missing-base",
-		"base_branch": "does-not-exist",
-		"vars":        map[string]string{"repo": "owner/repo"},
-		"prompt":      "Try missing base branch",
+	started := s.createJob(t, &jidokav1.CreateJobRequest{
+		Key: "e2e:missing-base", Repository: "owner/repo", BaseBranch: "does-not-exist",
+		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Try missing base branch"},
 	})
-	if status != http.StatusCreated {
-		t.Fatalf("POST /jidoka/run status = %d: %s", status, body)
-	}
-	var started struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(body, &started); err != nil {
-		t.Fatal(err)
-	}
 
-	failed := s.waitForState(t, started.ID, tickets.StateFailed)
+	failed := s.waitForState(t, started.Id, tickets.StateFailed)
 	runs, err := s.store.Runs(t.Context(), failed.ID)
 	if err != nil || len(runs) == 0 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)

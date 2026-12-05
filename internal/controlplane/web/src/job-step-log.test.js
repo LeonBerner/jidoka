@@ -13,7 +13,7 @@ async function mountLog(context) {
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const server = await testVite();
-  const { StepLog } = await server.ssrLoadModule("/src/job/step.jsx");
+  const { StepLog } = await server.ssrLoadModule("/src/job/step.tsx");
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {

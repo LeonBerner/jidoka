@@ -13,6 +13,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -43,12 +46,12 @@ func gatedFactory() *factory.Factory {
 func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticket {
 	t.Helper()
 	created := f.run(t, key)
-	if _, err := f.store.QueueRun(t.Context(), created.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || runReq == nil || runReq.TicketID != created.ID {
-		t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.ID, err)
+	if err != nil || runReq == nil || runReq.TicketID != created.Id {
+		t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Id, err)
 	}
 	completion := runnerv1.Completion{
 		State:       tickets.RunWaiting,
@@ -73,7 +76,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticke
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete waiting status = %d: %s", resp.StatusCode, body)
 	}
-	tk, err := f.store.Ticket(t.Context(), created.ID)
+	tk, err := f.store.Ticket(t.Context(), created.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +145,7 @@ func hasAudit(records []auditRecord, action, target, actorName string) bool {
 	return false
 }
 
-func TestGateApproveAndDenyHTTP(t *testing.T) {
+func TestGateApproveAndDeny(t *testing.T) {
 	f := newFixture(t)
 	var auditBuf bytes.Buffer
 	f.server.auditLog = newAuditLogger(&auditBuf)
@@ -150,134 +153,85 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
 
-	// Non-waiting job omits gate in /jidoka/jobs/{id} and /jidoka/jobs, and returns 409 on approve/deny.
+	// A job that does not wait has no gate, and approve and deny are FAILED_PRECONDITION on it.
 	plain := f.run(t, "plain-job")
-	resp, body := f.call(t, http.MethodGet, "/jidoka/jobs/"+plain.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("get plain job = %d: %s", resp.StatusCode, body)
+	if got := f.getJob(t, plain.Id); got.Gate != nil {
+		t.Fatalf("expected non-gated job to have no gate, got %v", got.Gate)
 	}
-	var rawJob map[string]any
-	if err := json.Unmarshal(body, &rawJob); err != nil {
-		t.Fatal(err)
+	if _, err := f.approveGate(t, plain.Id, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("approve of a working job: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if _, hasGate := rawJob["gate"]; hasGate {
-		t.Fatalf("expected non-gated job to omit gate field, got %s", body)
+	if _, err := f.denyGate(t, plain.Id, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("deny of a working job: err = %v, want FAILED_PRECONDITION", err)
 	}
-	for _, path := range []string{
-		"/api/v1/tickets/" + plain.ID + "/approve",
-		"/api/v1/tickets/" + plain.ID + "/deny",
-		"/jidoka/jobs/" + plain.ID + "/approve",
-		"/jidoka/jobs/" + plain.ID + "/deny",
-	} {
-		resp, body := f.callRaw(t, http.MethodPost, path, f.token, "", nil)
-		if resp.StatusCode != http.StatusConflict {
-			t.Fatalf("%s on working job = %d: %s, want 409", path, resp.StatusCode, body)
-		}
+	if _, err := f.approveGate(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("approve of a missing job: err = %v, want NOT_FOUND", err)
 	}
-	for _, path := range []string{
-		"/api/v1/tickets/t_missing/approve",
-		"/api/v1/tickets/t_missing/deny",
-		"/jidoka/jobs/t_missing/approve",
-		"/jidoka/jobs/t_missing/deny",
-	} {
-		resp, body := f.callRaw(t, http.MethodPost, path, f.token, "", nil)
-		if resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("%s on missing job = %d: %s, want 404", path, resp.StatusCode, body)
-		}
+	if _, err := f.denyGate(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("deny of a missing job: err = %v, want NOT_FOUND", err)
 	}
 
-	// Pause job1 at gate and inspect GET responses.
+	// Pause job1 at the gate and read it back.
 	waiting1 := pauseJobAtGate(t, f, "gate-job-1", "# Spec\nBuild feature X")
 
-	// GET /jidoka/jobs/{id} exposes state=waiting and gate fields.
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+waiting1.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("get waiting job = %d: %s", resp.StatusCode, body)
-	}
-	gotJob := decodeJob(t, body)
-	if gotJob.State != JobWaiting || gotJob.Gate == nil {
-		t.Fatalf("waiting job = %+v", gotJob)
+	// GetJob exposes state WAITING and the gate.
+	gotJob := f.getJob(t, waiting1.ID)
+	if gotJob.State != jidokav1.JobState_JOB_STATE_WAITING || gotJob.Gate == nil {
+		t.Fatalf("waiting job = %v", gotJob)
 	}
 	if gotJob.Gate.Step != "approve-spec" || gotJob.Gate.Message != "Build this spec?" || gotJob.Gate.Details != "# Spec\nBuild feature X" || gotJob.Gate.WaitingSince == nil || gotJob.Gate.TimeoutAt == nil {
-		t.Fatalf("waiting job gate = %+v", gotJob.Gate)
+		t.Fatalf("waiting job gate = %v", gotJob.Gate)
 	}
 
-	// GET /jidoka/jobs includes state=waiting + gate for waiting job, and omits gate for non-gated job.
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs", f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("list jobs = %d: %s", resp.StatusCode, body)
-	}
-	var jobList struct {
-		Jobs []job `json:"jobs"`
-	}
-	if err := json.Unmarshal(body, &jobList); err != nil {
-		t.Fatal(err)
-	}
+	// ListJobs includes the state and the gate for the waiting job, and no gate for the other.
 	foundWaiting := false
-	for _, item := range jobList.Jobs {
-		if item.ID == waiting1.ID {
+	for _, item := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {
+		if item.Id == waiting1.ID {
 			foundWaiting = true
-			if item.State != JobWaiting || item.Gate == nil || item.Gate.Step != "approve-spec" || item.Gate.Message != "Build this spec?" {
-				t.Fatalf("list job waiting item = %+v", item)
+			if item.State != jidokav1.JobState_JOB_STATE_WAITING || item.Gate.GetStep() != "approve-spec" || item.Gate.GetMessage() != "Build this spec?" {
+				t.Fatalf("list job waiting item = %v", item)
 			}
 		}
-		if item.ID == plain.ID && item.Gate != nil {
-			t.Fatalf("list job plain item unexpectedly has gate: %+v", item.Gate)
+		if item.Id == plain.Id && item.Gate != nil {
+			t.Fatalf("list job plain item unexpectedly has gate: %v", item.Gate)
 		}
 	}
 	if !foundWaiting {
-		t.Fatalf("waiting job %s not found in GET /jidoka/jobs", waiting1.ID)
+		t.Fatalf("waiting job %s not found in ListJobs", waiting1.ID)
+	}
+	if list := f.jobList(t, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}}); len(list.Jobs) != 1 || list.Jobs[0].Id != waiting1.ID || list.Counts.Waiting != 1 || list.Counts.NeedsPerson != 1 {
+		t.Fatalf("waiting list = %v", list)
 	}
 
-	// GET /api/v1/tickets/{id} includes gate object on ticket.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+waiting1.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("get waiting ticket = %d: %s", resp.StatusCode, body)
-	}
-	var ticketDetail struct {
-		Ticket tickets.Ticket `json:"ticket"`
-	}
-	if err := json.Unmarshal(body, &ticketDetail); err != nil {
-		t.Fatal(err)
-	}
-	if ticketDetail.Ticket.State != tickets.StateWaiting || ticketDetail.Ticket.Gate == nil || ticketDetail.Ticket.Gate.Step != "approve-spec" || ticketDetail.Ticket.Gate.Message != "Build this spec?" || ticketDetail.Ticket.Gate.Details != "# Spec\nBuild feature X" {
-		t.Fatalf("ticket detail = %+v", ticketDetail.Ticket)
-	}
-
-	// Malformed JSON returns 400.
-	resp, body = f.callRaw(t, http.MethodPost, "/api/v1/tickets/"+waiting1.ID+"/approve", f.token, "application/json", []byte("{bad"))
+	// Malformed JSON is INVALID_ARGUMENT.
+	resp, body := f.callRaw(t, http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", f.token, "application/json", []byte("{bad"))
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("malformed json = %d: %s, want 400", resp.StatusCode, body)
 	}
 
-	// Approve waiting1 via /api/v1/tickets/{id}/approve WITH trimmed+capped >1KiB UTF-8 reason.
+	// Approve waiting1 with a reason that is trimmed and cut to 1 KiB on a character boundary.
 	longReason := "  " + strings.Repeat("a", 1023) + "é overflow  "
-	resp, body = f.call(t, http.MethodPost, "/api/v1/tickets/"+waiting1.ID+"/approve", f.token, map[string]string{"reason": longReason})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("approve ticket = %d: %s", resp.StatusCode, body)
+	approved, err := f.approveGate(t, waiting1.ID, longReason, f.token)
+	if err != nil {
+		t.Fatalf("approve: %v", err)
 	}
-	approvedTk := decodeTicket(t, body)
-	if approvedTk.State != tickets.StateWorking || approvedTk.Gate == nil || approvedTk.Gate.Decision != tickets.GateDecisionApproved || approvedTk.Gate.DecidedBy != "runner-1" || approvedTk.Gate.DecidedAt == nil {
-		t.Fatalf("approved ticket = %+v", approvedTk)
+	if approved.State != jidokav1.JobState_JOB_STATE_QUEUED || approved.Gate == nil || approved.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved.Gate.DecidedBy != "runner-1" || approved.Gate.DecidedAt == nil {
+		t.Fatalf("approved job = %v", approved)
 	}
-	if !utf8.ValidString(approvedTk.Gate.Reason) || len(approvedTk.Gate.Reason) > maxGateReasonBytes || approvedTk.Gate.Reason != strings.Repeat("a", 1023) {
-		t.Fatalf("capped reason = %q (len=%d, valid=%v)", approvedTk.Gate.Reason, len(approvedTk.Gate.Reason), utf8.ValidString(approvedTk.Gate.Reason))
+	if !utf8.ValidString(approved.Gate.Reason) || len(approved.Gate.Reason) > maxGateReasonBytes || approved.Gate.Reason != strings.Repeat("a", 1023) {
+		t.Fatalf("capped reason = %q (len=%d, valid=%v)", approved.Gate.Reason, len(approved.Gate.Reason), utf8.ValidString(approved.Gate.Reason))
 	}
-	if approvedTk.Gate.Step != "" || approvedTk.Gate.Message != "" || approvedTk.Gate.Details != "" || approvedTk.Gate.WaitingSince != nil {
-		t.Fatalf("expected active wait fields cleared after approve: %+v", approvedTk.Gate)
-	}
-
-	// Decision metadata is visible in GET /api/v1/tickets/{id} and GET /jidoka/jobs/{id}.
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+waiting1.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("get approved job = %d: %s", resp.StatusCode, body)
-	}
-	approvedJob := decodeJob(t, body)
-	if approvedJob.State != JobQueued || approvedJob.Gate == nil || approvedJob.Gate.Decision != tickets.GateDecisionApproved || approvedJob.Gate.DecidedBy != "runner-1" || approvedJob.Gate.DecidedAt == nil {
-		t.Fatalf("approved job view = %+v", approvedJob)
+	if approved.Gate.Step != "" || approved.Gate.Message != "" || approved.Gate.Details != "" || approved.Gate.WaitingSince != nil {
+		t.Fatalf("expected active wait fields cleared after approve: %v", approved.Gate)
 	}
 
-	// Resumed run picks up from "implement" with the saved checkpoint.
+	// The decision is visible on GetJob.
+	approvedJob := f.getJob(t, waiting1.ID)
+	if approvedJob.State != jidokav1.JobState_JOB_STATE_QUEUED || approvedJob.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approvedJob.Gate.GetDecidedBy() != "runner-1" || approvedJob.Gate.GetDecidedAt() == nil {
+		t.Fatalf("approved job view = %v", approvedJob)
+	}
+
+	// The resumed run picks up from "implement" with the saved checkpoint.
 	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -289,57 +243,44 @@ func TestGateApproveAndDenyHTTP(t *testing.T) {
 		t.Fatalf("resumed run = %+v", resumed)
 	}
 
-	// Second approve on already-approved ticket returns 409 Conflict.
-	if resp, body := f.callRaw(t, http.MethodPost, "/api/v1/tickets/"+waiting1.ID+"/approve", f.token, "", nil); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("double approve = %d: %s, want 409", resp.StatusCode, body)
+	// A second approve of the approved job is FAILED_PRECONDITION.
+	if _, err := f.approveGate(t, waiting1.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("double approve: err = %v, want FAILED_PRECONDITION", err)
 	}
 
-	// Approve waiting2 via /jidoka/jobs/{id}/approve with EMPTY body.
+	// Approve waiting2 with no reason.
 	waiting2 := pauseJobAtGate(t, f, "gate-job-2", "spec 2")
-	resp, body = f.callRaw(t, http.MethodPost, "/jidoka/jobs/"+waiting2.ID+"/approve", f.token, "", nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("approve job empty body = %d: %s", resp.StatusCode, body)
+	approved2, err := f.approveGate(t, waiting2.ID, "", f.token)
+	if err != nil {
+		t.Fatalf("approve with no reason: %v", err)
 	}
-	approvedJob2 := decodeJob(t, body)
-	if approvedJob2.State != JobQueued || approvedJob2.Gate == nil || approvedJob2.Gate.Decision != tickets.GateDecisionApproved || approvedJob2.Gate.Reason != "" {
-		t.Fatalf("approved job2 = %+v", approvedJob2)
+	if approved2.State != jidokav1.JobState_JOB_STATE_QUEUED || approved2.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved2.Gate.GetReason() != "" {
+		t.Fatalf("approved job2 = %v", approved2)
 	}
 
-	// Deny waiting3 via /api/v1/tickets/{id}/deny WITH reason.
+	// Deny waiting3 with a reason.
 	waiting3 := pauseJobAtGate(t, f, "gate-job-3", "spec 3")
-	resp, body = f.call(t, http.MethodPost, "/api/v1/tickets/"+waiting3.ID+"/deny", f.token, map[string]string{"reason": "  needs rework  "})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("deny ticket = %d: %s", resp.StatusCode, body)
+	denied, err := f.denyGate(t, waiting3.ID, "  needs rework  ", f.token)
+	if err != nil {
+		t.Fatalf("deny: %v", err)
 	}
-	deniedTk := decodeTicket(t, body)
-	if deniedTk.State != tickets.StateCancelled || deniedTk.Gate == nil || deniedTk.Gate.Decision != tickets.GateDecisionDenied || deniedTk.Gate.DecidedBy != "runner-1" || deniedTk.Gate.Reason != "needs rework" {
-		t.Fatalf("denied ticket = %+v", deniedTk)
+	if denied.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Gate.GetDecidedBy() != "runner-1" || denied.Gate.GetReason() != "needs rework" {
+		t.Fatalf("denied job = %v", denied)
 	}
 
-	// Deny waiting4 via /jidoka/jobs/{id}/deny with EMPTY body.
+	// Deny waiting4 with no reason.
 	waiting4 := pauseJobAtGate(t, f, "gate-job-4", "spec 4")
-	resp, body = f.callRaw(t, http.MethodPost, "/jidoka/jobs/"+waiting4.ID+"/deny", f.token, "", nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("deny job empty body = %d: %s", resp.StatusCode, body)
+	denied4, err := f.denyGate(t, waiting4.ID, "", f.token)
+	if err != nil {
+		t.Fatalf("deny with no reason: %v", err)
 	}
-	deniedJob4 := decodeJob(t, body)
-	if deniedJob4.State != JobCancelled || deniedJob4.Gate == nil || deniedJob4.Gate.Decision != tickets.GateDecisionDenied || deniedJob4.Gate.Reason != "" {
-		t.Fatalf("denied job4 = %+v", deniedJob4)
+	if denied4.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied4.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied4.Gate.GetReason() != "" {
+		t.Fatalf("denied job4 = %v", denied4)
 	}
 
-	// Check GET /api/v1/tickets/{id} preserves denied decision metadata.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+waiting3.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("get denied ticket = %d: %s", resp.StatusCode, body)
-	}
-	var deniedDetail struct {
-		Ticket tickets.Ticket `json:"ticket"`
-	}
-	if err := json.Unmarshal(body, &deniedDetail); err != nil {
-		t.Fatal(err)
-	}
-	if deniedDetail.Ticket.Gate == nil || deniedDetail.Ticket.Gate.Decision != tickets.GateDecisionDenied || deniedDetail.Ticket.Gate.Reason != "needs rework" {
-		t.Fatalf("denied detail = %+v", deniedDetail.Ticket)
+	// GetJob keeps the denied decision.
+	if got := f.getJob(t, waiting3.ID); got.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || got.Gate.GetReason() != "needs rework" {
+		t.Fatalf("denied detail = %v", got)
 	}
 
 	// Verify audit log entries for all four decisions.
@@ -388,25 +329,29 @@ func TestGateRBACAndTokens(t *testing.T) {
 
 	makeWaiting := func(key string) string {
 		t.Helper()
-		rec := of.doReq(http.MethodPost, "/jidoka/run", nil, runTok, map[string]any{
-			"key":    key,
-			"preset": "default",
-			"vars":   map[string]string{"repo": "owner/repo"},
-			"prompt": "Gate RBAC test",
+		rec := of.doReq(http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", nil, runTok, map[string]any{
+			"key":        key,
+			"pipeline":   "default",
+			"repository": "owner/repo",
+			"prompt":     "Gate RBAC test",
 		})
-		if rec.Code != http.StatusCreated {
+		if rec.Code != http.StatusOK {
 			t.Fatalf("run %s = %d: %s", key, rec.Code, rec.Body.String())
 		}
-		var created job
+		var created struct {
+			Job struct {
+				ID string `json:"id"`
+			} `json:"job"`
+		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := of.store.QueueRun(t.Context(), created.ID, runnerv1.StepsHarness, "", nil); err != nil {
+		if _, err := of.store.QueueRun(t.Context(), created.Job.ID, runnerv1.StepsHarness, "", nil); err != nil {
 			t.Fatal(err)
 		}
 		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", []string{runnerv1.StepsHarness}, nil, false)
-		if err != nil || runReq == nil || runReq.TicketID != created.ID {
-			t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.ID, err)
+		if err != nil || runReq == nil || runReq.TicketID != created.Job.ID {
+			t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Job.ID, err)
 		}
 		if err := of.server.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
 			State:       tickets.RunWaiting,
@@ -416,50 +361,45 @@ func TestGateRBACAndTokens(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		return created.ID
+		return created.Job.ID
 	}
 
-	// Forbidden callers get 403 (and unauthenticated gets 401) across all 4 endpoints.
+	// Forbidden callers get 403 (and unauthenticated gets 401) on both gate procedures.
 	id := makeWaiting("rbac-forbidden")
-	for _, path := range []string{
-		"/api/v1/tickets/" + id + "/approve",
-		"/api/v1/tickets/" + id + "/deny",
-		"/jidoka/jobs/" + id + "/approve",
-		"/jidoka/jobs/" + id + "/deny",
-	} {
-		if code := of.doReq(http.MethodPost, path, nil, "", nil).Code; code != http.StatusUnauthorized {
+	forbidden := map[string]string{"jobId": id}
+	for _, path := range []string{"/api/jidoka.v1.JobService/ApproveGate", "/api/jidoka.v1.JobService/DenyGate"} {
+		if code := of.doReq(http.MethodPost, path, nil, "", forbidden).Code; code != http.StatusUnauthorized {
 			t.Fatalf("unauth %s = %d, want 401", path, code)
 		}
-		if code := of.doReq(http.MethodPost, path, viewerCookie, "", nil).Code; code != http.StatusForbidden {
+		if code := of.doReq(http.MethodPost, path, viewerCookie, "", forbidden).Code; code != http.StatusForbidden {
 			t.Fatalf("viewer %s = %d, want 403", path, code)
 		}
-		if code := of.doReq(http.MethodPost, path, nil, readTok, nil).Code; code != http.StatusForbidden {
+		if code := of.doReq(http.MethodPost, path, nil, readTok, forbidden).Code; code != http.StatusForbidden {
 			t.Fatalf("read token %s = %d, want 403", path, code)
 		}
-		if code := of.doReq(http.MethodPost, path, nil, runnerTok, nil).Code; code != http.StatusForbidden {
+		if code := of.doReq(http.MethodPost, path, nil, runnerTok, forbidden).Code; code != http.StatusForbidden {
 			t.Fatalf("runner token %s = %d, want 403", path, code)
 		}
 	}
 
-	// Authorized callers (member, admin, run token) get 200 on both approve and deny paths.
+	// Authorized callers (member, admin, run token) get 200 on both approve and deny.
 	cases := []struct {
 		name       string
-		pathSuffix string
+		procedure  string
 		cookie     *http.Cookie
 		bearer     string
 		wantAction string
 		wantActor  string
 	}{
-		{"member approves via tickets", "/api/v1/tickets/%s/approve", memberCookie, "", "gate.approved", "dev"},
-		{"admin denies via tickets", "/api/v1/tickets/%s/deny", adminCookie, "", "gate.denied", "boss"},
-		{"run token approves via jobs", "/jidoka/jobs/%s/approve", nil, runTok, "gate.approved", "ci-run"},
-		{"member denies via jobs", "/jidoka/jobs/%s/deny", memberCookie, "", "gate.denied", "dev"},
+		{"member approves", "ApproveGate", memberCookie, "", "gate.approved", "dev"},
+		{"admin denies", "DenyGate", adminCookie, "", "gate.denied", "boss"},
+		{"run token approves", "ApproveGate", nil, runTok, "gate.approved", "ci-run"},
+		{"member denies", "DenyGate", memberCookie, "", "gate.denied", "dev"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			jobID := makeWaiting("rbac-" + tc.name)
-			path := strings.Replace(tc.pathSuffix, "%s", jobID, 1)
-			rec := of.doReq(http.MethodPost, path, tc.cookie, tc.bearer, map[string]string{"reason": "ok"})
+			rec := of.doReq(http.MethodPost, "/api/jidoka.v1.JobService/"+tc.procedure, tc.cookie, tc.bearer, map[string]string{"jobId": jobID, "reason": "ok"})
 			if rec.Code != http.StatusOK {
 				t.Fatalf("%s = %d: %s, want 200", tc.name, rec.Code, rec.Body.String())
 			}
@@ -528,16 +468,14 @@ steps:
 
 	pauseFeature := func(key string) tickets.Ticket {
 		t.Helper()
-		resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, map[string]any{
-			"key":    key,
-			"preset": "feature",
-			"vars":   map[string]string{"repo": "owner/repo"},
-			"prompt": "Build it",
-		})
-		if resp.StatusCode != http.StatusCreated {
-			t.Fatalf("run %s = %d: %s", key, resp.StatusCode, body)
+		request := promptJob(key)
+		request.Pipeline = "feature"
+		request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Build it"}
+		response, err := f.createJob(t, f.token, request)
+		if err != nil {
+			t.Fatalf("run %s: %v", key, err)
 		}
-		created := decodeJob(t, body)
+		created := response.Job
 		if err := srv.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -553,7 +491,7 @@ steps:
 		}); err != nil {
 			t.Fatal(err)
 		}
-		tk, err := store.Ticket(t.Context(), created.ID)
+		tk, err := store.Ticket(t.Context(), created.Id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -582,9 +520,8 @@ steps:
 	if _, err := srv.Reload(t.Context()); err != nil {
 		t.Fatalf("reload 1: %v", err)
 	}
-	resp, body := f.call(t, http.MethodPost, "/api/v1/tickets/"+tUpdated.ID+"/approve", f.token, map[string]string{"reason": "go"})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("approve after next-step update = %d: %s", resp.StatusCode, body)
+	if _, err := f.approveGate(t, tUpdated.ID, "go", f.token); err != nil {
+		t.Fatalf("approve after next-step update: %v", err)
 	}
 	if err := srv.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
@@ -608,9 +545,8 @@ steps:
 	if _, err := srv.Reload(t.Context()); err != nil {
 		t.Fatalf("reload 2: %v", err)
 	}
-	resp, body = f.call(t, http.MethodPost, "/api/v1/tickets/"+tDeletedStep.ID+"/approve", f.token, nil)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "approve-spec") {
-		t.Fatalf("approve after gate step removed = %d: %s", resp.StatusCode, body)
+	if _, err := f.approveGate(t, tDeletedStep.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "approve-spec") {
+		t.Fatalf("approve after gate step removed: err = %v", err)
 	}
 	stillWaiting, err := store.Ticket(t.Context(), tDeletedStep.ID)
 	if err != nil || stillWaiting.State != tickets.StateWaiting {
@@ -620,8 +556,8 @@ steps:
 		t.Fatalf("failed approve should not emit gate.approved audit record")
 	}
 	// Deny still works even after gate step was removed.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/tickets/"+tDeletedStep.ID+"/deny", f.token, nil); resp.StatusCode != http.StatusOK {
-		t.Fatalf("deny after gate step removed = %d: %s", resp.StatusCode, body)
+	if _, err := f.denyGate(t, tDeletedStep.ID, "", f.token); err != nil {
+		t.Fatalf("deny after gate step removed: %v", err)
 	}
 
 	// Reload 3: delete preset "feature" entirely.
@@ -631,9 +567,8 @@ steps:
 	if _, err := srv.Reload(t.Context()); err != nil {
 		t.Fatalf("reload 3: %v", err)
 	}
-	resp, body = f.call(t, http.MethodPost, "/jidoka/jobs/"+tDeletedPreset.ID+"/approve", f.token, nil)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "feature") {
-		t.Fatalf("approve after preset removed = %d: %s", resp.StatusCode, body)
+	if _, err := f.approveGate(t, tDeletedPreset.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "feature") {
+		t.Fatalf("approve after preset removed: err = %v", err)
 	}
 	stillWaiting, err = store.Ticket(t.Context(), tDeletedPreset.ID)
 	if err != nil || stillWaiting.State != tickets.StateWaiting {

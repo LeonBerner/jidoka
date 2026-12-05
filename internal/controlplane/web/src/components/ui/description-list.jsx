@@ -9,6 +9,7 @@ const Layout = createContext("columns");
 // job's title, which an operator scans across instead of down. The rows
 // layout rules each fact off from the next, a term beside its value and over
 // it on a phone, for a page of settings whose values carry a hint each.
+/** @param {{ label: string, layout?: string, className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function DescriptionList({ label, layout = "columns", className, ...props }) {
   return <Layout.Provider value={layout}>
     <dl
@@ -37,6 +38,7 @@ const items = {
   rows: "flex min-w-0 flex-col gap-1 border-t border-border-subtle py-3 first:border-t-0 sm:col-span-2 sm:grid sm:grid-cols-subgrid sm:items-baseline",
 };
 
+/** @param {{ term: import("react").ReactNode, hint?: import("react").ReactNode, className?: string, children?: import("react").ReactNode }} props */
 export function Description({ term, hint, className, children }) {
   const layout = useContext(Layout);
   const inline = layout === "inline";

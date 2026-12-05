@@ -79,9 +79,9 @@ each repository's default branch, branch protection, and whether the bot is an a
 Name the repository by its host:
 
 ```sh
-curl -sS -X POST http://127.0.0.1:7331/jidoka/run \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"key":"fix-1","vars":{"repo":"git.example.com/team/app"},"prompt":"Fix the toast position"}'
+curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"key":"fix-1","repository":"git.example.com/team/app","prompt":"Fix the toast position"}'
 ```
 
 ### 5. Take work from issues (optional)

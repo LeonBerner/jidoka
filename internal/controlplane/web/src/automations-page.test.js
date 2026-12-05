@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { runner } from "./test-fixtures.js";
+import { connectReply, isJobsCall, runner } from "./test-fixtures.js";
 
 function setupDOM(url = "http://localhost/#/automations") {
   const dom = new JSDOM('<div id="root"></div>', { url });
@@ -53,13 +53,11 @@ test("Jobs page shows only Board and List (Automations tab is removed)", { timeo
   });
 
   globalThis.fetch = async url => {
-    if (url.startsWith("/api/v1/tickets")) {
-      return { ok: true, status: 200, json: async () => ({ tickets: [], total: 0, limit: 20, offset: 0, has_more: false, done_total: 0, done_limit: 20 }) };
-    }
+    if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0, doneLimit: 20 });
     throw new Error(`unexpected ${url}`);
   };
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
   await act(async () => root.render(React.createElement(JobsPage, { runners: [], onSignedOut() {} })));
 
   await eventually(() => assert.ok(document.querySelector('[aria-label="Show jobs as"]')));
@@ -164,7 +162,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.tsx");
   const runners = [runner({ name: "vm-runner", lastContact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] })];
   await act(async () => root.render(React.createElement(AutomationsPage, { runners, onSignedOut() {} })));
 
@@ -296,7 +294,7 @@ test("Automations empty state offers New automation and documents factory/automa
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.tsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
 
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
@@ -353,7 +351,7 @@ test("Automations dialogs edit and override pipeline vars when the selected pipe
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.tsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
 
@@ -430,7 +428,7 @@ test("Editing an automation preserves saved vars when saved before pipeline meta
     throw new Error(`unexpected ${url}`);
   };
 
-  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.tsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector('button[aria-label="Edit deploy-staging"]')));
 

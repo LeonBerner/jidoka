@@ -5,10 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -31,38 +35,32 @@ func decodeTicket(t *testing.T, body []byte) tickets.Ticket {
 	return view
 }
 
-func (f *fixture) assign(t *testing.T, id string) tickets.Ticket {
-	t.Helper()
-	f.connect(t)
-	response, body := f.call(t, http.MethodPost, "/api/v1/tickets", f.token, sources.AssignRequest{RequestID: id, Repo: "owner/repo", Title: "T", Body: "Do it"})
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
-	return decodeTicket(t, body)
-}
-
-func TestCreateTicketReturns200WhenItExisted(t *testing.T) {
+func TestCreateJobReportsWhetherItCreatedTheJob(t *testing.T) {
 	f := newFixture(t)
 	first := f.assign(t, "r1")
-	if first.CreatedBy != "runner-1" || first.State != tickets.StateWorking {
+	if first.CreatedBy != "runner-1" || first.State != tickets.StateWorking || first.Title != "T" {
 		t.Fatalf("ticket = %+v", first)
 	}
-	response, body := f.call(t, http.MethodPost, "/api/v1/tickets", f.token, sources.AssignRequest{RequestID: "r1", Repo: "owner/repo", Title: "T", Body: "Do it"})
-	if response.StatusCode != http.StatusOK || decodeTicket(t, body).ID != first.ID {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	request := promptJob("r1")
+	request.Title = "T"
+	again, err := f.createJob(t, f.token, request)
+	if err != nil || again.Created || again.Job.Id != first.ID {
+		t.Fatalf("repeat = %v, err = %v", again, err)
 	}
 }
 
-func TestCreateTicketBadRequest(t *testing.T) {
+func TestCreateJobWithARepositoryThatIsNotConnected(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	response, body := f.call(t, http.MethodPost, "/api/v1/tickets", f.token, sources.AssignRequest{RequestID: "r1", Repo: "elsewhere/repo", Title: "T", Body: "B"})
-	if response.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "not connected") {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	request := promptJob("r1")
+	request.Repository = "elsewhere/repo"
+	_, err := f.createJob(t, f.token, request)
+	if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {
+		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestListTicketsFiltersNewestFirst(t *testing.T) {
+func TestListJobsFiltersNewestFirst(t *testing.T) {
 	f := newFixture(t)
 	first := f.assign(t, "r1")
 	time.Sleep(2 * time.Millisecond)
@@ -70,32 +68,22 @@ func TestListTicketsFiltersNewestFirst(t *testing.T) {
 	if _, _, err := f.store.Apply(t.Context(), second.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed}); err != nil {
 		t.Fatal(err)
 	}
-	list := func(query string) []tickets.Ticket {
+	list := func(request *jidokav1.ListJobsRequest) []*jidokav1.Job {
 		t.Helper()
-		response, body := f.call(t, http.MethodGet, "/api/v1/tickets"+query, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("status = %d: %s", response.StatusCode, body)
-		}
-		var page struct {
-			Tickets []tickets.Ticket `json:"tickets"`
-		}
-		if err := json.Unmarshal(body, &page); err != nil {
-			t.Fatal(err)
-		}
-		return page.Tickets
+		return f.jobList(t, request).Jobs
 	}
-	if all := list(""); len(all) != 2 || all[0].ID != second.ID || all[1].ID != first.ID {
-		t.Fatalf("all = %+v", all)
+	if all := list(&jidokav1.ListJobsRequest{}); len(all) != 2 || all[0].Id != second.ID || all[1].Id != first.ID {
+		t.Fatalf("all = %v", all)
 	}
-	if failed := list("?state=failed&repo=owner/repo"); len(failed) != 1 || failed[0].ID != second.ID {
-		t.Fatalf("failed = %+v", failed)
+	if failed := list(&jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_FAILED}, Repository: "owner/repo"}); len(failed) != 1 || failed[0].Id != second.ID {
+		t.Fatalf("failed = %v", failed)
 	}
-	if none := list("?repo=other/repo"); len(none) != 0 {
-		t.Fatalf("none = %+v", none)
+	if none := list(&jidokav1.ListJobsRequest{Repository: "other/repo"}); len(none) != 0 {
+		t.Fatalf("none = %v", none)
 	}
 }
 
-func TestListTicketsPaginationAndBoardView(t *testing.T) {
+func TestListJobsPaginationAndBoardView(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 
@@ -133,123 +121,117 @@ func TestListTicketsPaginationAndBoardView(t *testing.T) {
 		}
 	}
 
-	getPage := func(query string) tickets.TicketPage {
-		t.Helper()
-		response, body := f.call(t, http.MethodGet, "/api/v1/tickets"+query, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("%s: status = %d: %s", query, response.StatusCode, body)
-		}
-		var page tickets.TicketPage
-		if err := json.Unmarshal(body, &page); err != nil {
-			t.Fatal(err)
-		}
-		return page
+	// A request with no limit keeps the 200-job default while reporting total and has_more.
+	def := f.jobList(t, &jidokav1.ListJobsRequest{})
+	if len(def.Jobs) != 200 || def.Total != 210 || def.Limit != 200 || def.Offset != 0 || !def.HasMore {
+		t.Fatalf("default = len=%d total=%d limit=%d offset=%d has_more=%v", len(def.Jobs), def.Total, def.Limit, def.Offset, def.HasMore)
+	}
+	if counts := def.Counts; counts.Queued != 3 || counts.Done != 104 || counts.Failed != 103 || counts.Running != 0 {
+		t.Fatalf("counts = %v", counts)
+	}
+	if !slices.Contains(def.Sources, "api") {
+		t.Fatalf("sources = %v", def.Sources)
 	}
 
-	// Default call preserves the 200-ticket default while reporting total and has_more.
-	def := getPage("")
-	if len(def.Tickets) != 200 || def.Total != 210 || def.Limit != 200 || def.Offset != 0 || !def.HasMore {
-		t.Fatalf("default = len=%d total=%d limit=%d offset=%d has_more=%v", len(def.Tickets), def.Total, def.Limit, def.Offset, def.HasMore)
+	// Paginating with limit 50 reaches items 201..210 cleanly.
+	page5 := f.jobList(t, &jidokav1.ListJobsRequest{Limit: 50, Offset: 200})
+	if len(page5.Jobs) != 10 || page5.Total != 210 || page5.Limit != 50 || page5.Offset != 200 || page5.HasMore {
+		t.Fatalf("page5 = len=%d total=%d limit=%d offset=%d has_more=%v", len(page5.Jobs), page5.Total, page5.Limit, page5.Offset, page5.HasMore)
+	}
+	// Several states filter together.
+	doneOnly := f.jobList(t, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_DONE, jidokav1.JobState_JOB_STATE_PR_READY}, Limit: 50})
+	if doneOnly.Total != 104 || len(doneOnly.Jobs) != 50 || !doneOnly.HasMore {
+		t.Fatalf("doneOnly = len=%d total=%d has_more=%v", len(doneOnly.Jobs), doneOnly.Total, doneOnly.HasMore)
 	}
 
-	// Paginating with limit=50 reaches items 201..210 cleanly.
-	page5 := getPage("?limit=50&offset=200")
-	if len(page5.Tickets) != 10 || page5.Total != 210 || page5.Limit != 50 || page5.Offset != 200 || page5.HasMore {
-		t.Fatalf("page5 = len=%d total=%d limit=%d offset=%d has_more=%v", len(page5.Tickets), page5.Total, page5.Limit, page5.Offset, page5.HasMore)
-	}
-	// Multi-state filter works via comma-separated states.
-	doneOnly := getPage("?state=done,pr_ready&limit=50&offset=0")
-	if doneOnly.Total != 104 || len(doneOnly.Tickets) != 50 || !doneOnly.HasMore {
-		t.Fatalf("doneOnly = len=%d total=%d has_more=%v", len(doneOnly.Tickets), doneOnly.Total, doneOnly.HasMore)
-	}
-
-	// Board view returns all 3 active tickets (even though older than 200 finished jobs)
-	// plus exactly 20 finished tickets, with done_total=207 and has_more=true.
-	board := getPage("?view=board")
+	// The board view returns all 3 active jobs (even though older than 200 finished jobs)
+	// plus exactly 20 finished jobs, with done_total 207 and has_more.
+	board := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD})
 	if board.DoneTotal == nil || *board.DoneTotal != 207 || board.DoneLimit == nil || *board.DoneLimit != 20 || !board.HasMore {
 		t.Fatalf("board = done_total=%v done_limit=%v has_more=%v", board.DoneTotal, board.DoneLimit, board.HasMore)
 	}
-	if len(board.Tickets) != 23 || board.Total != 210 {
-		t.Fatalf("board len=%d total=%d, want 23 and 210", len(board.Tickets), board.Total)
+	if len(board.Jobs) != 23 || board.Total != 210 {
+		t.Fatalf("board len=%d total=%d, want 23 and 210", len(board.Jobs), board.Total)
 	}
 	seenActive := 0
-	for _, ticket := range board.Tickets {
-		if activeIDs[ticket.ID] {
+	for _, job := range board.Jobs {
+		if activeIDs[job.Id] {
 			seenActive++
 		}
 	}
 	if seenActive != 3 {
 		t.Fatalf("board active = %d, want 3", seenActive)
 	}
+	// The list view sets neither done_total nor done_limit.
+	if def.DoneTotal != nil || def.DoneLimit != nil {
+		t.Fatalf("list = done_total=%v done_limit=%v", def.DoneTotal, def.DoneLimit)
+	}
 
-	// Invalid pagination or view parameters return 400 Bad Request.
-	for _, bad := range []string{"?limit=0", "?limit=-5", "?limit=201", "?limit=abc", "?offset=-1", "?offset=abc", "?view=board&done_limit=0", "?view=board&done_limit=201", "?view=board&done_limit=x", "?sort=random", "?view=grid"} {
-		if response, body := f.call(t, http.MethodGet, "/api/v1/tickets"+bad, f.token, nil); response.StatusCode != http.StatusBadRequest {
-			t.Fatalf("%s: status = %d: %s", bad, response.StatusCode, body)
+	// An invalid page size, offset or state is INVALID_ARGUMENT.
+	for name, request := range map[string]*jidokav1.ListJobsRequest{
+		"negative limit":       {Limit: -5},
+		"limit over the cap":   {Limit: 201},
+		"negative offset":      {Offset: -1},
+		"negative done_limit":  {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD, DoneLimit: -1},
+		"done_limit over cap":  {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD, DoneLimit: 201},
+		"unspecified state":    {States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_UNSPECIFIED}},
+		"a state this doesn't": {States: []jidokav1.JobState{99}},
+	} {
+		if _, err := f.listJobs(t, f.token, request); codeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: err = %v, want INVALID_ARGUMENT", name, err)
 		}
 	}
 }
 
-func TestGetTicketReturnsEntriesRunsAndFigures(t *testing.T) {
+func TestGetJobReturnsHistoryRunsAndFigures(t *testing.T) {
 	f := newFixture(t)
 	f.queueRun(t)
 	listed, err := f.store.ListTickets(t.Context(), tickets.TicketFilter{})
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
-	response, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+listed[0].ID, f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	detail := f.jobDetail(t, listed[0].ID)
+	if detail.Job.Id != listed[0].ID || len(detail.History) != 1 || len(detail.Runs) != 1 || detail.Runs[0].Runner != "runner-1" || detail.Figures == nil {
+		t.Fatalf("detail = %v", detail)
 	}
-	var detail struct {
-		Ticket  tickets.Ticket  `json:"ticket"`
-		Entries []tickets.Entry `json:"entries"`
-		Runs    []tickets.Run   `json:"runs"`
-		Figures tickets.Figures `json:"figures"`
+	if detail.History[0].Kind != jidokav1.HistoryKind_HISTORY_KIND_REQUEST || detail.History[0].Body != "Do it" || detail.Runs[0].State != jidokav1.RunState_RUN_STATE_RUNNING {
+		t.Fatalf("detail = %v", detail)
 	}
-	if err := json.Unmarshal(body, &detail); err != nil {
-		t.Fatal(err)
-	}
-	if detail.Ticket.ID != listed[0].ID || len(detail.Entries) != 1 || len(detail.Runs) != 1 || detail.Runs[0].Runner != "runner-1" || detail.Figures.TicketID != listed[0].ID {
-		t.Fatalf("detail = %+v", detail)
-	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/tickets/t_missing", f.token, nil); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.getJobAs(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestCancelConflictsOnceEnded(t *testing.T) {
 	f := newFixture(t)
 	ticket := f.assign(t, "r1")
-	path := "/api/v1/tickets/" + ticket.ID + "/cancel"
-	response, body := f.call(t, http.MethodPost, path, f.token, nil)
-	if response.StatusCode != http.StatusOK || decodeTicket(t, body).State != tickets.StateCancelled {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	cancelled, err := f.cancelJob(t, ticket.ID, f.token)
+	if err != nil || cancelled.State != jidokav1.JobState_JOB_STATE_CANCELLED {
+		t.Fatalf("cancelled = %v, err = %v", cancelled, err)
 	}
-	if response, _ := f.call(t, http.MethodPost, path, f.token, nil); response.StatusCode != http.StatusConflict {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.cancelJob(t, ticket.ID, f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("second cancel: err = %v", err)
+	}
+	if _, err := f.cancelJob(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing: err = %v", err)
 	}
 }
 
-func TestRunEventsPage(t *testing.T) {
+func TestListRunEventsPage(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, map[string]any{"events": []map[string]any{{"sequence": 1, "type": "assistant"}, {"sequence": 2, "type": "assistant"}}}); response.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
-	response, body := f.call(t, http.MethodGet, "/api/v1/runs/"+run.RunID+"/events?after=1", f.token, nil)
-	var page struct {
-		Cursor int64             `json:"cursor"`
-		Events []json.RawMessage `json:"events"`
+	page, err := f.listRunEvents(t, run.RunID, 1, f.token)
+	if err != nil || page.NextCursor != 2 || len(page.Events) != 1 || page.Events[0].Sequence != 2 || page.Events[0].Type != "assistant" {
+		t.Fatalf("page = %v, err = %v", page, err)
 	}
-	if err := json.Unmarshal(body, &page); err != nil || response.StatusCode != http.StatusOK || page.Cursor != 2 || len(page.Events) != 1 {
-		t.Fatalf("status = %d, page = %+v, err = %v", response.StatusCode, page, err)
+	if _, err := f.listRunEvents(t, run.RunID, -1, f.token); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("negative cursor: err = %v", err)
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/runs/"+run.RunID+"/events?after=x", f.token, nil); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("status = %d", response.StatusCode)
-	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/runs/run_missing/events", f.token, nil); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.listRunEvents(t, "run_missing", 0, f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing run: err = %v", err)
 	}
 }
 
@@ -258,23 +240,22 @@ func TestRunEventsPage(t *testing.T) {
 func TestARunsSavedPatchDownloads(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	path := "/api/v1/runs/" + run.RunID + "/patch"
-	if response, _ := f.call(t, http.MethodGet, path, f.token, nil); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("status before completion = %d", response.StatusCode)
+	if _, err := f.getRunPatch(t, run.RunID, f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("before completion: err = %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n" + strings.Repeat("+x\n", 1<<20))
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: patch}); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
-	response, body := f.call(t, http.MethodGet, path, f.token, nil)
-	if response.StatusCode != http.StatusOK || !bytes.Equal(body, patch) {
-		t.Fatalf("status = %d, %d bytes", response.StatusCode, len(body))
+	got, err := f.getRunPatch(t, run.RunID, f.token)
+	if err != nil || !bytes.Equal(got.Patch, patch) || got.FileName != run.TicketID+".patch" {
+		t.Fatalf("patch = %d bytes, file name %q, err = %v", len(got.GetPatch()), got.GetFileName(), err)
 	}
-	if got := response.Header.Get("Content-Disposition"); got != `attachment; filename="`+run.TicketID+`.patch"` {
-		t.Fatalf("Content-Disposition = %q", got)
+	if detail := f.jobDetail(t, run.TicketID); !detail.Runs[0].HasPatch {
+		t.Fatalf("run = %v", detail.Runs[0])
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/runs/run_missing/patch", f.token, nil); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.getRunPatch(t, "run_missing", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing run: err = %v", err)
 	}
 }
 
@@ -565,29 +546,28 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 }
 
-func TestRerunRouteAndPresetSteps(t *testing.T) {
+func TestRerunJobAndPipelineSteps(t *testing.T) {
 	f := newFixture(t)
 	ticket := f.assign(t, "r1")
-	response, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+ticket.ID, f.token, nil)
-	var detail struct {
-		Steps []stepView `json:"steps"`
+	detail := f.jobDetail(t, ticket.ID)
+	if len(detail.Steps) != 1 || detail.Steps[0].Name != "work" {
+		t.Fatalf("steps = %v", detail.Steps)
 	}
-	if err := json.Unmarshal(body, &detail); err != nil || response.StatusCode != http.StatusOK || len(detail.Steps) != 1 || detail.Steps[0].Name != "work" {
-		t.Fatalf("status = %d, detail = %+v, err = %v", response.StatusCode, detail, err)
-	}
-	path := "/api/v1/tickets/" + ticket.ID + "/rerun"
-	if response, _ := f.call(t, http.MethodPost, path, f.token, nil); response.StatusCode != http.StatusConflict {
-		t.Fatalf("working: status = %d", response.StatusCode)
+	if _, err := f.rerunJob(t, ticket.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("working: err = %v", err)
 	}
 	if _, _, err := f.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed}); err != nil {
 		t.Fatal(err)
 	}
-	response, body = f.call(t, http.MethodPost, path, f.token, nil)
-	if response.StatusCode != http.StatusOK || decodeTicket(t, body).State != tickets.StateWorking {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	rerun, err := f.rerunJob(t, ticket.ID, "", f.token)
+	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
-	if response, _ := f.call(t, http.MethodPost, path, "", nil); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.rerunJob(t, ticket.ID, "", ""); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("no token: err = %v", err)
+	}
+	if _, err := f.rerunJob(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing: err = %v", err)
 	}
 }
 
@@ -628,11 +608,18 @@ func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
 
 	assignRepo := func(id, repo string) tickets.Ticket {
 		t.Helper()
-		response, body := f.call(t, http.MethodPost, "/api/v1/tickets", f.token, sources.AssignRequest{RequestID: id, Repo: repo, Title: "T " + id, Body: "Do it"})
-		if response.StatusCode != http.StatusCreated {
-			t.Fatalf("status = %d: %s", response.StatusCode, body)
+		request := promptJob(id)
+		request.Repository, request.Title = repo, "T "+id
+		request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Do it"}
+		created, err := f.createJob(t, f.token, request)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return decodeTicket(t, body)
+		ticket, err := f.store.Ticket(ctx, created.Job.Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ticket
 	}
 	complete := func(ticket tickets.Ticket, merged bool, gate *tickets.MergeGate, stages ...runnerv1.StageResult) {
 		t.Helper()
@@ -799,13 +786,12 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	ticketPath := "/api/v1/tickets/" + run.TicketID
 	runPath := "/api/v1/runs/" + run.RunID
-	if response, body := f.call(t, http.MethodPost, ticketPath+"/cancel", f.token, nil); response.StatusCode != http.StatusOK {
-		t.Fatalf("cancel = %d: %s", response.StatusCode, body)
+	if _, err := f.cancelJob(t, run.TicketID, f.token); err != nil {
+		t.Fatalf("cancel: %v", err)
 	}
-	if response, body := f.call(t, http.MethodPost, ticketPath+"/rerun", f.token, nil); response.StatusCode != http.StatusConflict {
-		t.Fatalf("rerun while the run is still going = %d: %s", response.StatusCode, body)
+	if _, err := f.rerunJob(t, run.TicketID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("rerun while the run is still going: err = %v", err)
 	}
 	response, body := f.call(t, http.MethodPost, runPath+"/heartbeat", f.token, struct{}{})
 	var beat runnerv1.HeartbeatResponse
@@ -816,34 +802,34 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, runPath+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
-	response, body = f.call(t, http.MethodPost, ticketPath+"/rerun", f.token, nil)
-	if response.StatusCode != http.StatusOK || decodeTicket(t, body).State != tickets.StateWorking {
-		t.Fatalf("rerun = %d: %s", response.StatusCode, body)
+	rerun, err := f.rerunJob(t, run.TicketID, "", f.token)
+	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
 	if report, err := f.store.LastReport(t.Context(), run.TicketID); err != nil || report != "" {
 		t.Fatalf("the cancelled run's report landed: %q, %v", report, err)
 	}
 }
 
-func TestTicketAPIMergeGateJSONSerialization(t *testing.T) {
+// A job's merge gate is on the single job, the list and the board.
+func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 	f := newFixture(t)
 	ticket := f.assign(t, "gate-json-1")
+	views := map[string]*jidokav1.ListJobsRequest{
+		"list":  {},
+		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
+	}
 
-	// Before any merge gate runs, merge_gate_* keys are omitted for backwards compatibility.
-	for _, path := range []string{"/api/v1/tickets/" + ticket.ID, "/api/v1/tickets", "/api/v1/tickets?view=board"} {
-		response, body := f.call(t, http.MethodGet, path, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("GET %s: status = %d: %s", path, response.StatusCode, body)
-		}
-		raw := string(body)
-		for _, field := range []string{"merge_gate_decision", "merge_gate_risk", "merge_gate_reason"} {
-			if strings.Contains(raw, field) {
-				t.Fatalf("GET %s should omit %s when no merge gate ran: %s", path, field, raw)
-			}
+	// Before any merge gate runs, jobs carry none.
+	if got := f.getJob(t, ticket.ID); got.MergeGate != nil {
+		t.Fatalf("job = %v", got)
+	}
+	for name, request := range views {
+		if list := f.jobList(t, request); len(list.Jobs) != 1 || list.Jobs[0].MergeGate != nil {
+			t.Fatalf("%s = %v", name, list)
 		}
 	}
 
-	// Persist a merge-gate verdict and verify /api/v1/tickets/{id}, list, and board responses expose it.
 	if _, _, err := f.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{
 		State:    tickets.StatePRReady,
 		PRNumber: 42,
@@ -855,85 +841,62 @@ func TestTicketAPIMergeGateJSONSerialization(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-
-	response, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+ticket.ID, f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("GET ticket: status = %d: %s", response.StatusCode, body)
+	want := &jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Alters authentication token handling."}
+	if got := f.getJob(t, ticket.ID).MergeGate; got.GetDecision() != want.Decision || got.GetRisk() != want.Risk || got.GetReason() != want.Reason {
+		t.Fatalf("job merge gate = %v", got)
 	}
-	var detail struct {
-		Ticket tickets.Ticket `json:"ticket"`
-	}
-	if err := json.Unmarshal(body, &detail); err != nil {
-		t.Fatal(err)
-	}
-	if detail.Ticket.MergeGateDecision != "human_review" || detail.Ticket.MergeGateRisk != "high" || detail.Ticket.MergeGateReason != "Alters authentication token handling." {
-		t.Fatalf("detail ticket = %+v", detail.Ticket)
-	}
-
-	for _, path := range []string{"/api/v1/tickets", "/api/v1/tickets?view=board"} {
-		response, body := f.call(t, http.MethodGet, path, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("GET %s: status = %d: %s", path, response.StatusCode, body)
+	for name, request := range views {
+		list := f.jobList(t, request)
+		if len(list.Jobs) != 1 {
+			t.Fatalf("%s = %v", name, list)
 		}
-		var page tickets.TicketPage
-		if err := json.Unmarshal(body, &page); err != nil {
-			t.Fatal(err)
-		}
-		if len(page.Tickets) != 1 || page.Tickets[0].MergeGateDecision != "human_review" || page.Tickets[0].MergeGateRisk != "high" || page.Tickets[0].MergeGateReason != "Alters authentication token handling." {
-			t.Fatalf("GET %s tickets = %+v", path, page.Tickets)
+		if got := list.Jobs[0].MergeGate; got.GetDecision() != want.Decision || got.GetRisk() != want.Risk || got.GetReason() != want.Reason {
+			t.Fatalf("%s merge gate = %v", name, got)
 		}
 	}
 }
 
-func TestTicketAPIShippingJSONSerialization(t *testing.T) {
+// A pull request waits for its checks while Jidoka holds it to merge. A held one
+// waits for a person.
+func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
 	f := newFixture(t)
-	ticket := f.assign(t, "shipping-json-1")
-
-	// Before a PR watch exists, shipping is omitted from API responses.
-	for _, path := range []string{"/api/v1/tickets/" + ticket.ID, "/api/v1/tickets", "/api/v1/tickets?view=board"} {
-		response, body := f.call(t, http.MethodGet, path, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("GET %s: status = %d: %s", path, response.StatusCode, body)
-		}
-		if strings.Contains(string(body), `"shipping"`) {
-			t.Fatalf("GET %s should omit shipping when empty: %s", path, body)
-		}
+	waiting, held := f.assign(t, "shipping-json-1"), f.assign(t, "shipping-json-2")
+	views := map[string]*jidokav1.ListJobsRequest{
+		"list":  {},
+		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
 	}
 
-	watch := `{"since":"2026-11-27T15:00:00Z","head":"abc"}`
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 42,
-		Shipping: watch,
-	}); err != nil {
-		t.Fatal(err)
+	// Before a job has a pull request, it has none.
+	if got := f.getJob(t, waiting.ID); got.PullRequest != nil {
+		t.Fatalf("job = %v", got)
 	}
 
-	response, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+ticket.ID, f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("GET ticket: status = %d: %s", response.StatusCode, body)
-	}
-	var detail struct {
-		Ticket tickets.Ticket `json:"ticket"`
-	}
-	if err := json.Unmarshal(body, &detail); err != nil {
-		t.Fatal(err)
-	}
-	if detail.Ticket.Shipping != watch {
-		t.Fatalf("detail ticket shipping = %q, want %q", detail.Ticket.Shipping, watch)
-	}
-
-	for _, path := range []string{"/api/v1/tickets", "/api/v1/tickets?view=board"} {
-		response, body := f.call(t, http.MethodGet, path, f.token, nil)
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("GET %s: status = %d: %s", path, response.StatusCode, body)
-		}
-		var page tickets.TicketPage
-		if err := json.Unmarshal(body, &page); err != nil {
+	for id, shipping := range map[string]string{
+		waiting.ID: `{"since":"2026-11-27T15:00:00Z","head":"abc"}`,
+		held.ID:    `{"since":"2026-11-27T15:00:00Z","head":"abc","hold":"human_review"}`,
+	} {
+		if _, _, err := f.store.Apply(t.Context(), id, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 42, Shipping: shipping}); err != nil {
 			t.Fatal(err)
 		}
-		if len(page.Tickets) != 1 || page.Tickets[0].Shipping != watch {
-			t.Fatalf("GET %s tickets = %+v, want shipping %q", path, page.Tickets, watch)
+	}
+	for id, waits := range map[string]bool{waiting.ID: true, held.ID: false} {
+		got := f.getJob(t, id)
+		if got.State != jidokav1.JobState_JOB_STATE_PR_READY || got.PullRequest.GetNumber() != 42 || got.PullRequest.GetWaitsForChecks() != waits {
+			t.Fatalf("job %s = %v, want waits_for_checks = %v", id, got, waits)
+		}
+		for name, request := range views {
+			found := false
+			for _, job := range f.jobList(t, request).Jobs {
+				if job.Id == id {
+					found = true
+					if job.PullRequest.GetWaitsForChecks() != waits {
+						t.Fatalf("%s job %s = %v, want waits_for_checks = %v", name, id, job, waits)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("%s has no job %s", name, id)
+			}
 		}
 	}
 }
@@ -992,7 +955,7 @@ func TestPresetsRouteIncludesDeclaredInputs(t *testing.T) {
 	}
 }
 
-func TestDeleteTicketAndJobEndpoints(t *testing.T) {
+func TestDeleteJob(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	var logs bytes.Buffer
@@ -1003,67 +966,59 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 	readTok := f.newScopedToken(t, "read-op", tickets.ScopeRead)
 	runnerTok := f.newToken(t, "runner-op", tickets.RoleRunner)
 
-	// Active (working) ticket cannot be deleted via either route (409 Conflict).
+	// A job that has not ended cannot be deleted.
 	active := f.assign(t, "del-active")
-	for _, path := range []string{"/api/v1/tickets/" + active.ID, "/jidoka/jobs/" + active.ID} {
-		if resp, body := f.call(t, http.MethodDelete, path, adminTok, nil); resp.StatusCode != http.StatusConflict {
-			t.Fatalf("DELETE active %s = %d, want 409: %s", path, resp.StatusCode, body)
-		}
+	if err := f.deleteJob(t, active.ID, adminTok); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("delete of an active job: err = %v", err)
 	}
 
-	// Missing ticket returns 404 Not Found for admin, 403 Forbidden for non-admin tokens, 401 unauthenticated.
-	for _, path := range []string{"/api/v1/tickets/t_missing", "/jidoka/jobs/t_missing"} {
-		if resp, _ := f.call(t, http.MethodDelete, path, "", nil); resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("unauth DELETE %s = %d, want 401", path, resp.StatusCode)
-		}
-		for name, tok := range map[string]string{"run": runTok, "read": readTok, "runner": runnerTok} {
-			if resp, body := f.call(t, http.MethodDelete, path, tok, nil); resp.StatusCode != http.StatusForbidden {
-				t.Fatalf("%s DELETE %s = %d, want 403: %s", name, path, resp.StatusCode, body)
-			}
-		}
-		if resp, body := f.call(t, http.MethodDelete, path, adminTok, nil); resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("admin DELETE %s = %d, want 404: %s", path, resp.StatusCode, body)
+	// A missing job is NOT_FOUND for an admin, PERMISSION_DENIED for any other token, UNAUTHENTICATED without one.
+	if err := f.deleteJob(t, "t_missing", ""); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("unauthenticated delete: err = %v", err)
+	}
+	for name, tok := range map[string]string{"run": runTok, "read": readTok, "runner": runnerTok} {
+		if err := f.deleteJob(t, "t_missing", tok); codeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("%s delete: err = %v, want PERMISSION_DENIED", name, err)
 		}
 	}
+	if err := f.deleteJob(t, "t_missing", adminTok); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("admin delete of a missing job: err = %v", err)
+	}
 
-	// Cancel the active ticket, so it can be deleted via /api/v1/tickets/{id}.
+	// Cancel the active job, so it can be deleted.
 	if _, err := f.store.Cancel(t.Context(), active.ID, "admin-op"); err != nil {
 		t.Fatal(err)
 	}
-	cancelled, err := f.store.Ticket(t.Context(), active.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	// Non-admin tokens still get 403 on a deletable ticket.
+	// Non-admin tokens are still refused on a job that can be deleted.
 	for name, tok := range map[string]string{"run": runTok, "read": readTok, "runner": runnerTok} {
-		if resp, body := f.call(t, http.MethodDelete, "/api/v1/tickets/"+cancelled.ID, tok, nil); resp.StatusCode != http.StatusForbidden {
-			t.Fatalf("%s DELETE deletable = %d, want 403: %s", name, resp.StatusCode, body)
+		if err := f.deleteJob(t, active.ID, tok); codeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("%s delete of a deletable job: err = %v, want PERMISSION_DENIED", name, err)
 		}
 	}
 
-	// Admin deletes via /api/v1/tickets/{id} -> 204, removed, and audited.
-	if resp, body := f.call(t, http.MethodDelete, "/api/v1/tickets/"+cancelled.ID, adminTok, nil); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("DELETE /api/v1/tickets/%s = %d, want 204: %s", cancelled.ID, resp.StatusCode, body)
+	// An admin deletes it, and it is gone.
+	if err := f.deleteJob(t, active.ID, adminTok); err != nil {
+		t.Fatalf("admin delete: %v", err)
 	}
-	if resp, _ := f.call(t, http.MethodGet, "/api/v1/tickets/"+cancelled.ID, adminTok, nil); resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("GET deleted ticket = %d, want 404", resp.StatusCode)
+	if _, err := f.getJobAs(t, active.ID, adminTok); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("get of a deleted job: err = %v, want NOT_FOUND", err)
 	}
 
-	// Admin deletes a pr_ready job via /jidoka/jobs/{id} -> 204, removed, and audited.
+	// An admin deletes a job with a pull request that is ready.
 	prReady := f.assign(t, "del-pr-ready")
 	if _, _, err := f.store.Apply(t.Context(), prReady.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 42}); err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := f.call(t, http.MethodDelete, "/jidoka/jobs/"+prReady.ID, adminTok, nil); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("DELETE /jidoka/jobs/%s = %d, want 204: %s", prReady.ID, resp.StatusCode, body)
+	if err := f.deleteJob(t, prReady.ID, adminTok); err != nil {
+		t.Fatalf("admin delete of a job with a pull request: %v", err)
 	}
-	if resp, _ := f.call(t, http.MethodGet, "/jidoka/jobs/"+prReady.ID, adminTok, nil); resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("GET deleted job = %d, want 404", resp.StatusCode)
+	if _, err := f.getJobAs(t, prReady.ID, adminTok); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("get of a deleted job: err = %v, want NOT_FOUND", err)
 	}
 
 	logOutput := logs.String()
-	for _, id := range []string{cancelled.ID, prReady.ID} {
+	for _, id := range []string{active.ID, prReady.ID} {
 		if !strings.Contains(logOutput, `"action":"job.deleted"`) || !strings.Contains(logOutput, `"target":"`+id+`"`) {
 			t.Fatalf("missing job.deleted audit entry for %s in:\n%s", id, logOutput)
 		}
@@ -1072,7 +1027,7 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 
 // The API links each job's pull request through its repository's forge, so
 // the web UI never builds a host's URL itself.
-func TestTicketsCarryTheirPullRequestLink(t *testing.T) {
+func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	f.github.SetBranchPR("jidoka/"+run.TicketID, 42, "OPEN", false)
@@ -1081,10 +1036,12 @@ func TestTicketsCarryTheirPullRequestLink(t *testing.T) {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
 	const want = "https://github.com/owner/repo/pull/42"
-	for _, path := range []string{"/api/v1/tickets/" + run.TicketID, "/api/v1/tickets", "/api/v1/tickets?view=board"} {
-		response, body := f.call(t, http.MethodGet, path, f.token, nil)
-		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"pr_url":"`+want+`"`) {
-			t.Fatalf("%s = %d: %s", path, response.StatusCode, body)
+	if got := f.getJob(t, run.TicketID).PullRequest; got.GetUrl() != want || got.GetNumber() != 42 {
+		t.Fatalf("job pull request = %v", got)
+	}
+	for name, request := range map[string]*jidokav1.ListJobsRequest{"list": {}, "board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD}} {
+		if list := f.jobList(t, request); len(list.Jobs) != 1 || list.Jobs[0].PullRequest.GetUrl() != want {
+			t.Fatalf("%s = %v", name, list)
 		}
 	}
 }

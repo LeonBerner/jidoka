@@ -18,6 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
@@ -401,42 +404,17 @@ func (s *system) read(t *testing.T, name string) string {
 	return string(body)
 }
 
-type jobView struct {
-	ID                string `json:"id"`
-	State             string `json:"state"`
-	PRNumber          int    `json:"pr_number"`
-	MergeGateDecision string `json:"merge_gate_decision"`
-	MergeGateRisk     string `json:"merge_gate_risk"`
-	MergeGateReason   string `json:"merge_gate_reason"`
-}
-
-func (s *system) job(t *testing.T, id string) jobView {
-	t.Helper()
-	status, body := s.call(t, http.MethodGet, "/jidoka/jobs/"+id, nil)
-	var view jobView
-	if err := json.Unmarshal(body, &view); err != nil || status != http.StatusOK {
-		t.Fatalf("status = %d: %s", status, body)
-	}
-	return view
-}
-
 // The whole path: a run request, the shipped default preset and a pull request,
 // in one run that never waits for a person.
 func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	s := start(t)
-	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
-		"key": "linear:ENG-1", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "Add a thing\n\nTHE REQUEST",
-	})
-	var created jobView
-	if err := json.Unmarshal(body, &created); err != nil || status != http.StatusCreated {
-		t.Fatalf("status = %d: %s", status, body)
-	}
+	created := s.createPromptJob(t, "linear:ENG-1", "default", "Add a thing\n\nTHE REQUEST")
 
-	finished := s.waitForState(t, created.ID, tickets.StateDone)
-	if view := s.job(t, created.ID); view.State != "done" || view.PRNumber != 7 || view.MergeGateDecision != "approve" || view.MergeGateRisk != "low" || view.MergeGateReason != "Low-risk change covered by tests." {
-		t.Fatalf("job = %+v", view)
+	finished := s.waitForState(t, created.Id, tickets.StateDone)
+	if view := s.job(t, created.Id); view.State != jidokav1.JobState_JOB_STATE_DONE || view.PullRequest.GetNumber() != 7 || view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_APPROVE || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_LOW || view.MergeGate.GetReason() != "Low-risk change covered by tests." {
+		t.Fatalf("job = %v", view)
 	}
-	runs, err := s.store.Runs(t.Context(), created.ID)
+	runs, err := s.store.Runs(t.Context(), created.Id)
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -496,7 +474,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 1 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
-	if figures, err := s.store.TicketFigures(t.Context(), created.ID); err != nil || !figures.Merged {
+	if figures, err := s.store.TicketFigures(t.Context(), created.Id); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
 	// jidoka pr open created the pull request once against the default
@@ -530,12 +508,12 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
 	}
-	entries, err := s.store.Entries(t.Context(), created.ID)
+	entries, err := s.store.Entries(t.Context(), created.Id)
 	if err != nil || entries[len(entries)-1].Body != "Merged: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
-	if status, _ := s.call(t, http.MethodPost, "/jidoka/jobs/"+created.ID+"/input", map[string]string{"text": "Use Postgres"}); status == http.StatusOK {
-		t.Fatal("a job took input")
+	if status, _ := s.call(t, http.MethodPost, "/jidoka/jobs/"+created.Id+"/input", map[string]string{"text": "Use Postgres"}); status != http.StatusNotFound {
+		t.Fatalf("a job took input: status = %d", status)
 	}
 }
 
@@ -738,16 +716,20 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 			t.Fatalf("the result does not say %q: %s", want, last)
 		}
 	}
-	if view := s.job(t, ticket.ID); view.PRNumber != 0 {
-		t.Fatalf("job = %+v", view)
+	if view := s.job(t, ticket.ID); view.PullRequest != nil {
+		t.Fatalf("job = %v", view)
 	}
 	if !strings.HasSuffix(last, engine.PatchSaved) || !runs[0].Patch {
 		t.Fatalf("the result does not say the change is saved: %s (run %+v)", last, runs[0])
 	}
 	s.waitForCleanup(t, runs[0].ID)
-	status, patch := s.call(t, http.MethodGet, "/api/v1/runs/"+runs[0].ID+"/patch", nil)
-	if status != http.StatusOK || !strings.Contains(string(patch), "Subject: [PATCH] Use Postgres") || !strings.Contains(string(patch), "+postgres") {
-		t.Fatalf("status = %d, patch:\n%s", status, patch)
+	patchResponse, err := s.runClient().GetRunPatch(t.Context(), withToken(connect.NewRequest(&jidokav1.GetRunPatchRequest{RunId: runs[0].ID}), s.token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch := patchResponse.Msg.Patch
+	if !strings.Contains(string(patch), "Subject: [PATCH] Use Postgres") || !strings.Contains(string(patch), "+postgres") || patchResponse.Msg.FileName != ticket.ID+".patch" {
+		t.Fatalf("patch %q:\n%s", patchResponse.Msg.FileName, patch)
 	}
 	// The patch applies to the base branch with git am, which is the advice.
 	clone := t.TempDir()
@@ -774,8 +756,8 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
 		t.Fatalf("steps = %s", got)
 	}
-	if view := s.job(t, ticket.ID); view.PRNumber != 0 {
-		t.Fatalf("job = %+v", view)
+	if view := s.job(t, ticket.ID); view.PullRequest != nil {
+		t.Fatalf("job = %v", view)
 	}
 	if branches := git(t, s.remote, "branch", "--list", "jidoka/*"); branches != "" {
 		t.Fatalf("pushed %q", branches)
@@ -794,8 +776,8 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	if held.MergeGateDecision != "human_review" || held.MergeGateRisk != "high" || held.MergeGateReason != "Adds a destructive SQL database migration." {
 		t.Fatalf("persisted merge gate = %+v", held)
 	}
-	if view := s.job(t, ticket.ID); view.MergeGateDecision != "human_review" || view.MergeGateRisk != "high" || view.MergeGateReason != "Adds a destructive SQL database migration." {
-		t.Fatalf("job view = %+v", view)
+	if view := s.job(t, ticket.ID); view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_HIGH || view.MergeGate.GetReason() != "Adds a destructive SQL database migration." {
+		t.Fatalf("job view = %v", view)
 	}
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("high-risk PR must not auto-merge, merged = %v", merged)

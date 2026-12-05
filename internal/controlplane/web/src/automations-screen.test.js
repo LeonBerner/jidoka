@@ -145,7 +145,7 @@ async function mount(context, automations, { onRequest } = {}) {
     if (url.endsWith("/run") || method === "PUT") return reply(201, { id: "t_started" });
     throw new Error(`unexpected ${method} ${url}`);
   };
-  const { AutomationsPage } = await vite.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await vite.ssrLoadModule("/src/automations/automations-page.tsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector("tr[data-automation]")));
   return { dom, requests, root };

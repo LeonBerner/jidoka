@@ -124,9 +124,9 @@ it to `.gitignore`.
     opens a pull request, and merges it once its checks pass. The same from `curl`:
 
     ```sh
-    curl -sS -X POST http://127.0.0.1:7331/jidoka/run \
-      -H "Authorization: Bearer $TOKEN" \
-      -d '{"key":"fix-1","vars":{"repo":"owner/name"},"prompt":"Fix the toast position"}'
+    curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
+      -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+      -d '{"key":"fix-1","repository":"owner/name","prompt":"Fix the toast position"}'
     ```
 
 The pull request comes from whoever owns `GH_TOKEN`. For a team, use a
@@ -158,8 +158,8 @@ under **Assumptions** in the pull request.
 | Runners | Each runner (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its labels, harnesses, busy slots, and queue wait times |
 | Settings | Setup checks (`Overview`), projects (repositories), GitHub App and auto-merge mode (`GitHub`), Linear, tokens (including `read` and `run` scopes), team and invites, pipelines and agents, and account |
 
-To stop a job, call `POST /jidoka/jobs/{id}/cancel`. To run an ended job again, call
-`POST /jidoka/jobs/{id}/rerun`. After editing `config.yaml` or `factory/`, run
+To stop a job, call `JobService/CancelJob`. To run an ended job again, call
+`JobService/RerunJob` (see the [run API](docs/run-api.md)). After editing `config.yaml` or `factory/`, run
 `jidoka reload` to apply changes without restarting the control plane. Set `notify.webhook`
 and `server.public_url` in `config.yaml` to send a Slack-compatible webhook when a job needs a
 person or fails.

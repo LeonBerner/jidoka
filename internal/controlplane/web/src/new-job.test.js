@@ -3,40 +3,51 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { canStart, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "./new-job.js";
-import { connectFailure, connectReply, isListRunners, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isJobsCall, isListRunners, runner } from "./test-fixtures.js";
 
-test("a new job is a run API request with a key of its own", () => {
+// new-job.ts is TypeScript, so it loads through Vite.
+const { canStart, createJobRequest, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, titleOf } = await (await testVite()).ssrLoadModule("/src/new-job.ts");
+
+test("a new job is a CreateJob request with a key of its own", () => {
   assert.equal(newJobKey(() => "abc"), "ui-abc");
   assert.notEqual(newJobKey(), newJobKey());
   assert.match(newJobKey(), /^ui-[0-9a-f]{32}$/);
+  const expected = (fields = {}) => ({
+    key: "ui-1", repository: "owner/repo", pipeline: "coding", baseBranch: "", inputs: {}, harness: "", model: "", work: { case: "prompt", value: "Fix it" }, ...fields,
+  });
   assert.deepEqual(
-    runRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "  Fix it \n" }),
-    { key: "ui-1", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "  Fix it \n" }),
+    expected(),
+    "the repository is its own field, not an input called repo",
   );
   assert.deepEqual(
-    runRequest({ key: "ui-2", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "  ", model: "  " }),
-    { key: "ui-2", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "  ", model: "  " }),
+    expected(),
   );
   assert.deepEqual(
-    runRequest({ key: "ui-3", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: " codex ", model: " gpt-5-codex " }),
-    { key: "ui-3", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it", harness: "codex", model: "gpt-5-codex" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: " codex ", model: " gpt-5-codex " }),
+    expected({ harness: "codex", model: "gpt-5-codex" }),
   );
   assert.deepEqual(
-    runRequest({ key: "ui-4", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "claude", model: "" }),
-    { key: "ui-4", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it", harness: "claude" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "claude", model: "" }),
+    expected({ harness: "claude" }),
   );
   assert.deepEqual(
-    runRequest({ key: "ui-5", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "", model: "opus" }),
-    { key: "ui-5", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it", model: "opus" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "", model: "opus" }),
+    expected({ model: "opus" }),
   );
   assert.deepEqual(
-    runRequest({ key: "ui-6", pipeline: "coding", repo: "owner/repo", baseBranch: "  release/1.2  ", prompt: "Fix it" }),
-    { key: "ui-6", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it", base_branch: "release/1.2" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "  release/1.2  ", prompt: "Fix it" }),
+    expected({ baseBranch: "release/1.2" }),
   );
   assert.deepEqual(
-    runRequest({ key: "ui-7", pipeline: "coding", repo: "owner/repo", baseBranch: "   ", prompt: "Fix it" }),
-    { key: "ui-7", pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Fix it" },
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "   ", prompt: "Fix it" }),
+    expected(),
+  );
+  assert.deepEqual(
+    createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", inputs: { repo: "other/repo", ticket: "ENG-4" } }).inputs,
+    { ticket: "ENG-4" },
+    "an input called repo never reaches the API, which refuses it",
   );
 });
 
@@ -74,12 +85,12 @@ test("a retry of the same fields keeps its key and an edit gets a new one", () =
   assert.equal(keyFor(withHarness, { repo: "owner/repo", prompt: "Fix it", harness: " codex ", model: "" }, make), withHarness);
   const withModel = keyFor(withHarness, { repo: "owner/repo", prompt: "Fix it", harness: "codex", model: "gpt-5-codex" }, make);
   assert.equal(withModel.key, "ui-4");
-  const withBase = keyFor(withModel, { repo: "owner/repo", prompt: "Fix it", harness: "codex", model: "gpt-5-codex", base_branch: "develop" }, make);
+  const withBase = keyFor(withModel, { repo: "owner/repo", prompt: "Fix it", harness: "codex", model: "gpt-5-codex", baseBranch: "develop" }, make);
   assert.equal(withBase.key, "ui-5");
-  assert.equal(keyFor(withBase, { repo: "owner/repo", prompt: "Fix it", harness: "codex", model: "gpt-5-codex", base_branch: " develop " }, make), withBase);
+  assert.equal(keyFor(withBase, { repo: "owner/repo", prompt: "Fix it", harness: "codex", model: "gpt-5-codex", baseBranch: " develop " }, make), withBase);
 });
 
-test("pipelineInputs, initialInputValues, canStart and runRequest handle declared pipeline inputs", () => {
+test("pipelineInputs, initialInputValues, canStart and createJobRequest handle declared pipeline inputs", () => {
   const deploy = {
     name: "deploy",
     inputs: {
@@ -98,8 +109,8 @@ test("pipelineInputs, initialInputValues, canStart and runRequest handle declare
   assert.equal(canStart({ pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "", region: "us-east-1" }, pipelineInputs: declared }), false);
   assert.equal(canStart({ pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", region: "us-east-1" }, pipelineInputs: declared }), true);
   assert.deepEqual(
-    runRequest({ key: "ui-1", pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, pipelineInputs: declared }),
-    { key: "ui-1", pipeline: "deploy", vars: { repo: "owner/repo", environment: "staging", notes: "", region: "eu-west-1" }, prompt: "Deploy" },
+    createJobRequest({ key: "ui-1", pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, pipelineInputs: declared }),
+    { key: "ui-1", repository: "owner/repo", pipeline: "deploy", baseBranch: "", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, harness: "", model: "", work: { case: "prompt", value: "Deploy" } },
   );
 });
 
@@ -153,7 +164,7 @@ function setupDOM() {
   };
 }
 
-test("NewJobPage renders declared pipeline inputs, enforces required fields, and posts them in vars", { timeout: 30000 }, async context => {
+test("NewJobPage renders declared pipeline inputs, enforces required fields, and sends them as inputs", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM();
   const posted = [];
   globalThis.fetch = async (url, options = {}) => {
@@ -182,9 +193,9 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
       return { ok: true, status: 200, json: async () => ({ repositories: ["owner/repo"] }) };
     }
     if (isListRunners(url)) return connectReply({ runners: [] });
-    if (url === "/jidoka/run" && options.method === "POST") {
-      posted.push(JSON.parse(options.body));
-      return { ok: true, status: 201, json: async () => ({ id: "t_deploy1" }) };
+    if (isJobsCall(url, "CreateJob") && options.method === "POST") {
+      posted.push(connectRequest(url, options));
+      return connectReply({ job: { id: "t_deploy1" }, created: true });
     }
     throw new Error(`unexpected ${url}`);
   };
@@ -195,7 +206,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     await act(async () => root.unmount());
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.tsx");
   await act(async () => root.render(React.createElement(NewJobPage, { onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector("#new-job-pipeline")));
 
@@ -234,7 +245,9 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
   await act(async () => submitBtn().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   await eventually(() => assert.equal(posted.length, 1));
   assert.equal(posted[0].pipeline, "deploy");
-  assert.deepEqual(posted[0].vars, { repo: "owner/repo", environment: "staging", region: "us-east-1" });
+  assert.equal(posted[0].repository, "owner/repo");
+  assert.deepEqual(posted[0].inputs, { environment: "staging", region: "us-east-1" });
+  assert.equal(window.location.hash, "#/jobs/t_deploy1", "the new job opens");
 });
 
 test("NewJobPage lets you pick an optional harness and model and clears model when switching harness", { timeout: 30000 }, async context => {
@@ -251,9 +264,9 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
       ],
       queue: { waiting: 0 },
     });
-    if (url === "/jidoka/run" && options.method === "POST") {
-      submitted.push(JSON.parse(options.body));
-      return reply(201, { id: "t_1", state: "queued" });
+    if (isJobsCall(url, "CreateJob") && options.method === "POST") {
+      submitted.push(connectRequest(url, options));
+      return connectReply({ job: { id: "t_1", state: "JOB_STATE_QUEUED" }, created: true });
     }
     throw new Error(`unexpected ${url}`);
   };
@@ -264,7 +277,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
     await act(async () => root.unmount());
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.tsx");
   await act(async () => root.render(React.createElement(NewJobPage, { onSignedOut: () => {} })));
 
   await eventually(() => assert.ok(document.querySelector("#new-job-harness")));
@@ -296,7 +309,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
   await eventually(() => assert.equal(submitted.length, 1));
   assert.deepEqual(
     { ...submitted[0], key: undefined },
-    { key: undefined, pipeline: "coding", vars: { repo: "owner/repo" }, prompt: "Add tests for harness selection", harness: "codex", model: "gpt-5-codex" },
+    { key: undefined, repository: "owner/repo", pipeline: "coding", prompt: "Add tests for harness selection", harness: "codex", model: "gpt-5-codex" },
   );
 });
 
@@ -316,7 +329,7 @@ test("NewJobPage still loads when listing the runners fails", { timeout: 30000 }
     await act(async () => root.unmount());
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.tsx");
   await act(async () => root.render(React.createElement(NewJobPage, { onSignedOut: () => {} })));
 
   await eventually(() => assert.ok(document.querySelector("#new-job-harness")));
@@ -343,7 +356,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
     await act(async () => root.unmount());
     cleanup();
   });
-  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
+  const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.tsx");
 
   // 1. 0 repositories + admin: replaces form with empty state linking to #/settings/projects.
   await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-admin", role: "admin", onSignedOut: () => {} })));

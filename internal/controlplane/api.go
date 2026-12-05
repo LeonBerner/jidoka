@@ -15,6 +15,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -28,6 +29,8 @@ func (s *Server) mountAPI(mux *http.ServeMux) {
 	}
 	limit := connect.WithReadMaxBytes(maxRequestBytes)
 	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
+	mount(jidokav1connect.NewJobServiceHandler(jobAPI{s}, limit))
+	mount(jidokav1connect.NewRunServiceHandler(runAPI{s}, limit))
 }
 
 // requireAccess authenticates a call to a Connect procedure as the method's
@@ -131,7 +134,10 @@ func apiError(err error) error {
 		return err
 	case errors.Is(err, tickets.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, tickets.ErrRunNotActive), errors.Is(err, tickets.ErrRunnerBusy), errors.Is(err, tickets.ErrRunnerOnline):
+	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, tickets.ErrNoCheckpoint), errors.Is(err, tickets.ErrInvalidResumeStep):
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, tickets.ErrRunNotActive), errors.Is(err, tickets.ErrRunnerBusy), errors.Is(err, tickets.ErrRunnerOnline),
+		errors.Is(err, tickets.ErrTicketEnded), errors.Is(err, tickets.ErrStillWorking), errors.Is(err, tickets.ErrNotWaiting), errors.Is(err, errGateUnresumable):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

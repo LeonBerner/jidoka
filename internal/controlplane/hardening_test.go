@@ -115,14 +115,14 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "https://jidoka.example.com/?foo=bar" {
 		t.Fatalf("GET / on run.app = %d, Location=%q", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := serveWithHost(h2, "/api/v1/tickets", "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
+	if rec := serveWithHost(h2, listJobsPath, "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
 		t.Fatalf("API on run.app = %d, want 421", rec.Code)
 	}
 	if rec := serveWithHost(h2, "/auth/github/callback", "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
 		t.Fatalf("OAuth callback on run.app = %d, want 421", rec.Code)
 	}
 	// Local loopback access (e.g. jidoka reload on 127.0.0.1:8080) still works on wildcard listeners.
-	if rec := serveWithHost(h2, "/api/v1/tickets", "127.0.0.1:8080"); rec.Code != http.StatusUnauthorized {
+	if rec := serveWithHost(h2, listJobsPath, "127.0.0.1:8080"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("loopback API on wildcard listener = %d, want 401 (reached auth, not 421)", rec.Code)
 	}
 }
@@ -197,7 +197,7 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 		t.Fatalf("valid Bearer with cross-origin = %d, want 201", resp.StatusCode)
 	}
 
-	req, _ = http.NewRequest(http.MethodGet, f.http.URL+"/api/v1/tickets", nil)
+	req, _ = http.NewRequest(http.MethodGet, f.http.URL+listJobsPath, nil)
 	req.Header.Set("Authorization", "Bearer invalid-token")
 	req.AddCookie(cookie)
 	resp, err = f.http.Client().Do(req)
@@ -277,7 +277,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 		return rec.Code
 	}
 
-	if code := call(http.MethodGet, "/api/v1/tickets", legacyToken, ""); code != http.StatusForbidden {
+	if code := call(http.MethodGet, listJobsPath, legacyToken, ""); code != http.StatusForbidden {
 		t.Fatalf("legacy operator route = %d, want 403", code)
 	}
 	if code := call(http.MethodPost, "/api/v1/runners/poll", legacyToken, `{}`); code != http.StatusForbidden {
@@ -290,7 +290,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 		t.Fatalf("legacy signIn = %d, want 403", code)
 	}
 	// Typed tokens continue to work cleanly.
-	if code := call(http.MethodGet, "/api/v1/tickets", opToken, ""); code != http.StatusOK {
+	if code := call(http.MethodGet, listJobsPath, opToken, ""); code != http.StatusOK {
 		t.Fatalf("typed operator = %d, want 200", code)
 	}
 	if code := call(http.MethodPost, "/api/v1/runners/poll", runToken, `{}`); code != http.StatusNoContent {

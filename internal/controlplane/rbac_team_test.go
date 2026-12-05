@@ -94,7 +94,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 
 	matrix := []expectation{
 		{"GET /api/v1/me", http.MethodGet, "/api/v1/me", nil, 401, 200, 200, 200, 403},
-		{"GET /api/v1/tickets", http.MethodGet, "/api/v1/tickets", nil, 401, 200, 200, 200, 403},
+		{"ListJobs", http.MethodPost, "/api/jidoka.v1.JobService/ListJobs", map[string]any{}, 401, 200, 200, 200, 403},
 		{"ListRunners", http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/repositories", http.MethodGet, "/api/v1/repositories", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/pipelines", http.MethodGet, "/api/v1/pipelines", nil, 401, 200, 200, 200, 403},
@@ -104,8 +104,14 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"GET /api/v1/ledger", http.MethodGet, "/api/v1/ledger", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/usage", http.MethodGet, "/api/v1/usage", nil, 401, 200, 200, 200, 403},
 		{"GET /api/v1/stats", http.MethodGet, "/api/v1/stats", nil, 401, 200, 200, 200, 403},
-		{"GET /jidoka/jobs", http.MethodGet, "/jidoka/jobs", nil, 401, 200, 200, 200, 403},
-		{"POST /jidoka/run", http.MethodPost, "/jidoka/run", map[string]any{"key": "k1", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "hi"}, 401, 403, 201, 200, 403},
+		{"GetJob", http.MethodPost, "/api/jidoka.v1.JobService/GetJob", map[string]string{"jobId": "t_missing"}, 401, 404, 404, 404, 403},
+		{"CreateJob", http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", map[string]any{"key": "k1", "pipeline": "default", "repository": "owner/repo", "prompt": "hi"}, 401, 403, 200, 200, 403},
+		{"CancelJob", http.MethodPost, "/api/jidoka.v1.JobService/CancelJob", map[string]string{"jobId": "t_missing"}, 401, 403, 404, 404, 403},
+		{"RerunJob", http.MethodPost, "/api/jidoka.v1.JobService/RerunJob", map[string]string{"jobId": "t_missing"}, 401, 403, 404, 404, 403},
+		{"ApproveGate", http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", map[string]string{"jobId": "t_missing"}, 401, 403, 404, 404, 403},
+		{"DenyGate", http.MethodPost, "/api/jidoka.v1.JobService/DenyGate", map[string]string{"jobId": "t_missing"}, 401, 403, 404, 404, 403},
+		{"ListRunEvents", http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
+		{"GetRunPatch", http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
 		{"GET /api/v1/setup", http.MethodGet, "/api/v1/setup", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/settings/github", http.MethodGet, "/api/v1/settings/github", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/settings/linear", http.MethodGet, "/api/v1/settings/linear", nil, 401, 403, 403, 200, 403},
@@ -113,8 +119,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"GET /api/v1/team/members", http.MethodGet, "/api/v1/team/members", nil, 401, 403, 403, 200, 403},
 		{"GET /api/v1/team/invites", http.MethodGet, "/api/v1/team/invites", nil, 401, 403, 403, 200, 403},
 		{"RemoveRunner", http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", map[string]string{"name": "missing"}, 401, 403, 403, 404, 403},
-		{"DELETE /api/v1/tickets/t_missing", http.MethodDelete, "/api/v1/tickets/t_missing", nil, 401, 403, 403, 404, 403},
-		{"DELETE /jidoka/jobs/t_missing", http.MethodDelete, "/jidoka/jobs/t_missing", nil, 401, 403, 403, 404, 403},
+		{"DeleteJob", http.MethodPost, "/api/jidoka.v1.JobService/DeleteJob", map[string]string{"jobId": "t_missing"}, 401, 403, 403, 404, 403},
 		{"POST /api/v1/runners/poll", http.MethodPost, "/api/v1/runners/poll", map[string]any{}, 401, 401, 401, 401, 204},
 	}
 
@@ -230,11 +235,11 @@ func TestTeamManagementLastAdminGuardOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("duplicate invite for existing user = %d, want 409", rec.Code)
 	}
 
-	// Demote dev to viewer -> dev's existing cookie immediately loses POST /jidoka/run.
+	// Demote dev to viewer -> dev's existing cookie immediately loses CreateJob.
 	if rec := of.doReq(http.MethodPatch, "/api/v1/team/members/"+dev.ID, bossCookie, "", map[string]any{"role": "viewer"}); rec.Code != http.StatusOK {
 		t.Fatalf("demote dev = %d: %s", rec.Code, rec.Body.String())
 	}
-	if rec := of.doReq(http.MethodPost, "/jidoka/run", devCookie, "", map[string]any{"key": "k2", "preset": "default", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "hi"}); rec.Code != http.StatusForbidden {
+	if rec := of.doReq(http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", devCookie, "", map[string]any{"key": "k2", "pipeline": "default", "repository": "owner/repo", "prompt": "hi"}); rec.Code != http.StatusForbidden {
 		t.Fatalf("demoted member still ran job = %d, want 403", rec.Code)
 	}
 

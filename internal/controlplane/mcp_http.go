@@ -514,6 +514,39 @@ func isWaitingForCI(ticket tickets.Ticket) bool {
 	return watch.Hold == ""
 }
 
+// Job states of the MCP server's tools. The public API names them in
+// jidokav1.JobState, through the table in api_states.go.
+const (
+	JobQueued    = "queued"
+	JobRunning   = "running"
+	JobWaiting   = "waiting"
+	JobDone      = "done"
+	JobFailed    = "failed"
+	JobCancelled = "cancelled"
+)
+
+// jobState maps a ticket to an MCP job state. A ticket with an open pull
+// request and nothing running is done. Its pull request's own state is pr_state.
+func jobState(ticket tickets.Ticket, runs []tickets.Run) string {
+	switch ticket.State {
+	case tickets.StateWorking:
+		for _, run := range runs {
+			if run.Status == tickets.RunRunning {
+				return JobRunning
+			}
+		}
+		return JobQueued
+	case tickets.StateWaiting:
+		return JobWaiting
+	case tickets.StatePRReady, tickets.StateDone:
+		return JobDone
+	case tickets.StateCancelled:
+		return JobCancelled
+	default:
+		return JobFailed
+	}
+}
+
 // mcpJobState maps a ticket to its MCP job state, distinguishing pr_ready jobs
 // waiting on CI auto-merge ("waiting_for_ci") and held/unshipped PRs
 // ("needs_you") from merged/finished jobs ("done").

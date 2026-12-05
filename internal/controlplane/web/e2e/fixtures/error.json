@@ -2,16 +2,32 @@
   "description": "The working install while its database is down: sign-in and setup answer, every page's data fails with a 500.",
   "extends": "factory",
   "responses": {
-    "GET /api/v1/tickets": {
+    "GET /api/jidoka.v1.JobService/ListJobs": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/tickets?view=board": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_gate\"}": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load job t_gate: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+      }
+    },
+    "GET /api/jidoka.v1.JobService/GetJob": {
+      "status": 500,
+      "body": {
+        "code": "internal",
+        "message": "Couldn’t load the job: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+      "status": 500,
+      "body": {
+        "code": "internal",
+        "message": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
       }
     },
     "GET /api/v1/stats": {
@@ -49,282 +65,6 @@
       "status": 500,
       "body": {
         "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&done_limit=20": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?limit=50&offset=0": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&state=running": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?state=running&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&state=done,pr_ready": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?state=done,pr_ready&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&state=failed": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?state=failed&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&state=pr_ready,waiting": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?state=pr_ready,waiting&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&state=cancelled": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?state=cancelled&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&source=api": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?source=api&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&source=linear": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?source=linear&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&source=schedule": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?source=schedule&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?view=board&source=web": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets?source=web&limit=50": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_running": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_running: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_queued": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_queued: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_gate": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_gate: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_review": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_review: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_rate_limit": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_rate_limit: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_done": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_done: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_failed": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_failed: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_retried": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_retried: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_cancelled": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_cancelled: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_long_output": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_long_output: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_dep_bump": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_dep_bump: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/tickets/t_csp_header": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load job t_csp_header: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
-      }
-    },
-    "GET /api/v1/runs/run_running_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_queued_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_gate_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_review_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_rate_limit_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_done_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_failed_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_retried_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_retried_2/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_cancelled_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_long_output_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_dep_bump_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/runs/run_csp_header_1/events": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
-      }
-    },
-    "GET /api/v1/tickets?state=waiting,failed&sort=updated&limit=100": {
-      "status": 500,
-      "body": {
-        "error": "Couldn’t load jobs: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
     "GET /api/v1/pipelines": {

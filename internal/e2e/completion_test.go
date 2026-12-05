@@ -1,13 +1,12 @@
 package e2e
 
 import (
-	"encoding/json"
-	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -19,13 +18,7 @@ func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 		writeFile(t, filepath.Join(directory, "presets", "quick.yaml"), "description: Test.\ntimeout: 1m\nsteps:\n  - name: quick\n    run: \"true\"\n", 0o600)
 	}})
 	s.github.FailOn("pr list", "HTTP 401: Bad credentials")
-	status, body := s.call(t, http.MethodPost, "/jidoka/run", map[string]any{
-		"key": "quick-1", "preset": "quick", "vars": map[string]string{"repo": "owner/repo"}, "prompt": "Say hello",
-	})
-	var created jobView
-	if err := json.Unmarshal(body, &created); err != nil || status != http.StatusCreated {
-		t.Fatalf("status = %d: %s", status, body)
-	}
+	created := s.createPromptJob(t, "quick-1", "quick", "Say hello")
 	deadline := time.Now().Add(20 * time.Second)
 	for !strings.Contains(s.log.String(), "recording it failed and the runner will retry") {
 		if time.Now().After(deadline) {
@@ -36,9 +29,9 @@ func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 	if !strings.Contains(s.log.String(), "Bad credentials") {
 		t.Fatalf("the log does not say why:\n%s", s.log.String())
 	}
-	if view := s.job(t, created.ID); view.State != "running" {
-		t.Fatalf("job = %+v", view)
+	if view := s.job(t, created.Id); view.State != jidokav1.JobState_JOB_STATE_RUNNING {
+		t.Fatalf("job = %v", view)
 	}
 	s.github.Recover()
-	s.waitForState(t, created.ID, tickets.StateDone)
+	s.waitForState(t, created.Id, tickets.StateDone)
 }

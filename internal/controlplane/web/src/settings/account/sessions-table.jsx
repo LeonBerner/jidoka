@@ -3,7 +3,7 @@ import { LoaderCircle, LogOut } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import { relativeTime } from "../../display.jsx";
+import { relativeTime } from "../../display";
 import { dayLabel } from "../../settings.js";
 import { ConfirmRow } from "../confirm-row.jsx";
 import { deviceName } from "../people.js";

@@ -1011,7 +1011,7 @@ func TestGitHubIssuesRerunFinishedJobReopensIssue(t *testing.T) {
 		t.Fatalf("expected closed unlabeled issue after Finish, got state=%q labels=%v", iss.state, iss.labels)
 	}
 
-	// Explicitly rerun the finished job (e.g. POST /jidoka/jobs/{id}/rerun).
+	// Explicitly rerun the finished job (JobService.RerunJob).
 	p.now = p.now.Add(time.Minute)
 	if _, err := p.store.Rerun(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)

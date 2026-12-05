@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -19,16 +20,19 @@ const maxRequestIDBytes = 200
 // ErrInvalidRequest means the caller must change the request to succeed.
 var ErrInvalidRequest = errors.New("invalid request")
 
-// AssignRequest names an issue, or carries the ticket's text.
+// AssignRequest starts a job on an issue of a connected repository.
 type AssignRequest struct {
-	RequestID   string `json:"request_id"`
-	Repo        string `json:"repo"`
-	BaseBranch  string `json:"base_branch,omitempty"`
-	Pipeline    string `json:"pipeline,omitempty"`
-	Preset      string `json:"preset,omitempty"`
-	IssueNumber int    `json:"issue_number,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Body        string `json:"body,omitempty"`
+	Key         string
+	Repo        string
+	BaseBranch  string
+	Pipeline    string
+	IssueNumber int
+	// Title names the job. It is the issue's title when empty.
+	Title   string
+	Inputs  map[string]string
+	Harness string
+	Model   string
+	RunsOn  []string
 }
 
 // Intake is the one way the Assign box, the run API and schedules create tickets.
@@ -117,12 +121,12 @@ func (i *Intake) Connected(ctx context.Context) ([]string, error) {
 	return repositories, nil
 }
 
-// Assign returns the ticket for a request. A repeated request ID, or an issue
-// that already has an active ticket, returns the existing one. The bool reports
-// whether this call created it.
+// Assign returns the job for an issue. A repeated key, or an issue that already
+// has an active job, returns the existing one. The bool reports whether this
+// call created it.
 func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (tickets.Ticket, bool, error) {
-	if request.RequestID == "" || len(request.RequestID) > maxRequestIDBytes {
-		return tickets.Ticket{}, false, invalid("request_id is required and at most %d bytes", maxRequestIDBytes)
+	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
+		return tickets.Ticket{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
 	}
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return tickets.Ticket{}, false, invalid("%v", err)
@@ -134,63 +138,73 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if !connected {
 		return tickets.Ticket{}, false, invalid("repository %q is not connected", request.Repo)
 	}
-	hasText := strings.TrimSpace(request.Title) != "" && strings.TrimSpace(request.Body) != ""
-	if request.IssueNumber < 0 || (request.IssueNumber > 0) == hasText {
-		return tickets.Ticket{}, false, invalid("send either issue_number, or both title and body")
+	if request.IssueNumber <= 0 {
+		return tickets.Ticket{}, false, invalid("issue_number must be positive")
 	}
-	key := "api:" + request.RequestID
-	pipeline, err := ResolvePipelineAlias(request.Pipeline, request.Preset)
-	if err != nil {
+	harnessName := strings.TrimSpace(request.Harness)
+	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
 		return tickets.Ticket{}, false, invalid("%v", err)
 	}
+	runsOn, err := config.NormalizeLabels(request.RunsOn)
+	if err != nil {
+		return tickets.Ticket{}, false, invalid("runs_on: %v", err)
+	}
+	key := "api:" + request.Key
+	selected := strings.TrimSpace(request.Pipeline)
 	defaultPreset, presets := i.presetConfig()
-	selected := pipeline
 	if selected == "" {
 		selected = defaultPreset
 	}
 	var resolvedVars map[string]string
-	if pipeline != "" {
-		if presets == nil {
-			return tickets.Ticket{}, false, invalid("pipeline %q does not exist", selected)
-		}
-		preset, ok := presets(selected)
-		if !ok {
-			return tickets.Ticket{}, false, invalid("pipeline %q does not exist", selected)
-		}
-		if resolvedVars, err = preset.ResolveVars(nil); err != nil {
-			return tickets.Ticket{}, false, invalid("%v", err)
-		}
-	} else if presets != nil {
+	if presets != nil {
 		if preset, ok := presets(selected); ok {
-			if resolvedVars, err = preset.ResolveVars(nil); err != nil {
+			if resolvedVars, err = preset.ResolveVars(request.Inputs); err != nil {
 				return tickets.Ticket{}, false, invalid("%v", err)
 			}
+		} else if request.Pipeline != "" {
+			return tickets.Ticket{}, false, invalid("pipeline %q does not exist", selected)
 		}
+	} else if request.Pipeline != "" {
+		return tickets.Ticket{}, false, invalid("pipeline %q does not exist", selected)
 	}
-	ticket := tickets.NewTicket{Source: "api", Origin: tickets.OriginAPI, Repo: repository, BaseBranch: request.BaseBranch, Title: request.Title, Body: request.Body, Agent: selected, Vars: resolvedVars, CreatedBy: by, SourceKey: key}
-	if request.IssueNumber > 0 {
-		if existing, found, err := i.existing(ctx, key, repository, request.IssueNumber); err != nil || found {
-			return existing, false, err
-		}
-		host, repo, err := i.forges().Resolve(repository)
-		if err != nil {
-			return tickets.Ticket{}, false, invalid("%v", err)
-		}
-		issue, err := host.Issue(ctx, repo, request.IssueNumber)
-		if forge.IsNotFound(err) {
-			return tickets.Ticket{}, false, invalid("%s has no issue %d", repository, request.IssueNumber)
-		}
-		if err != nil {
-			return tickets.Ticket{}, false, err
-		}
-		if issue.IsPR {
-			return tickets.Ticket{}, false, invalid("%d is a pull request, not an issue", request.IssueNumber)
-		}
-		ticket.IssueNumber, ticket.Title = request.IssueNumber, issue.Title
-		ticket.SourceURL = host.IssueURL(repo, request.IssueNumber)
-		ticket.Body = issueText(issue, by, "Work on this issue.")
+	if existing, found, err := i.existing(ctx, key, repository, request.IssueNumber); err != nil || found {
+		return existing, false, err
 	}
-	return i.Store.CreateTicket(ctx, ticket)
+	host, repo, err := i.forges().Resolve(repository)
+	if err != nil {
+		return tickets.Ticket{}, false, invalid("%v", err)
+	}
+	issue, err := host.Issue(ctx, repo, request.IssueNumber)
+	if forge.IsNotFound(err) {
+		return tickets.Ticket{}, false, invalid("%s has no issue %d", repository, request.IssueNumber)
+	}
+	if err != nil {
+		return tickets.Ticket{}, false, err
+	}
+	if issue.IsPR {
+		return tickets.Ticket{}, false, invalid("%d is a pull request, not an issue", request.IssueNumber)
+	}
+	jobTitle := title(request.Title)
+	if jobTitle == "" {
+		jobTitle = issue.Title
+	}
+	return i.Store.CreateTicket(ctx, tickets.NewTicket{
+		Source:      "api",
+		Origin:      tickets.OriginAPI,
+		SourceURL:   host.IssueURL(repo, request.IssueNumber),
+		Repo:        repository,
+		BaseBranch:  request.BaseBranch,
+		IssueNumber: request.IssueNumber,
+		Title:       jobTitle,
+		Body:        issueText(issue, by, "Work on this issue."),
+		Agent:       selected,
+		Harness:     harnessName,
+		Model:       strings.TrimSpace(request.Model),
+		RunsOn:      runsOn,
+		Vars:        resolvedVars,
+		CreatedBy:   by,
+		SourceKey:   key,
+	})
 }
 
 // existing finds a ticket before reading GitHub, so a retry costs no GitHub call.

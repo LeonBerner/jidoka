@@ -3,7 +3,9 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, isListRunners, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, contract, isJobsCall, isListRunners, runner } from "./test-fixtures.js";
+
+const c = await contract();
 
 function deferred() {
   let resolve;
@@ -79,12 +81,12 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
       }
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
       if (isListRunners(url)) return connectReply({ runners: [] });
-      if (url === "/jidoka/run" && options.method === "POST") return runDeferred.promise;
+      if (isJobsCall(url, "CreateJob") && options.method === "POST") return runDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },
   });
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.jsx");
+  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.tsx");
   await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
 
   // Initial fetch failure renders an ErrorBanner with a Retry button.
@@ -114,7 +116,7 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
   assert.ok(submitBtn.querySelector(".lucide-loader-circle"), "expected the running LoaderCircle on submit button");
 
   // Rejecting submission re-enables controls and keeps the form usable.
-  await act(async () => runDeferred.resolve(reply(500, { error: "runner queue full" })));
+  await act(async () => runDeferred.resolve(connectFailure("internal", "runner queue full")));
   await eventually(() => assert.equal(document.querySelector("#new-job-prompt").disabled, false));
   assert.equal(document.querySelector("#new-job-repo").disabled, false);
   assert.equal(document.querySelector("#new-job-pipeline").disabled, false);
@@ -478,10 +480,10 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   const env = await setupDOM(context, {
     url: "http://localhost/#/jobs",
     fetchImpl: async url => {
-      if (url.startsWith("/api/v1/tickets?")) {
+      if (isJobsCall(url, "ListJobs")) {
         jobsCalls += 1;
-        if (jobsCalls === 1) return reply(500, { error: "jobs fetch failed" });
-        return reply(200, { tickets: [], total: 0, offset: 0, has_more: false, done_total: 0 });
+        if (jobsCalls === 1) return connectFailure("internal", "jobs fetch failed");
+        return c.reply(c.ListJobsResponseSchema, c.listJobs({ doneTotal: 0 }));
       }
       if (url.startsWith("/api/v1/stats")) {
         statsCalls += 1;
@@ -493,17 +495,17 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
         if (autoCalls === 1) return reply(500, { error: "automations fetch failed" });
         return reply(200, { automations: [] });
       }
-      if (url === "/api/v1/tickets/t_42") {
+      if (isJobsCall(url, "GetJob")) {
         jobCalls += 1;
-        if (jobCalls === 1) return reply(500, { error: "job fetch failed" });
-        return reply(200, { ticket: { id: "t_42", title: "Demo", repo: "o/r", agent: "ship", state: "done", created_by: "alice", created_at: "2026-11-28T00:00:00Z" }, entries: [], runs: [] });
+        if (jobCalls === 1) return connectFailure("internal", "job fetch failed");
+        return c.reply(c.GetJobResponseSchema, c.getJob({ job: c.job({ id: "t_42", title: "Demo", repository: "o/r", pipeline: "ship", state: c.JobState.DONE, createdBy: "alice", createdAt: "2026-11-28T00:00:00Z" }) }));
       }
       return reply(404, { error: `unexpected ${url}` });
     },
   });
 
   // JobsPage
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.tsx");
   let root = await env.render(React.createElement(JobsPage, { runners: [], onSignedOut: () => {} }));
   await eventually(() => assert.match(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /jobs fetch failed/));
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
@@ -519,7 +521,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await act(async () => root.unmount());
 
   // AutomationsPage
-  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.tsx");
   root = await env.render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
   await eventually(() => assert.match(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /automations fetch failed/));
   await act(async () => document.querySelector("[data-slot=\"error-banner\"] button").click());
@@ -527,7 +529,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await act(async () => root.unmount());
 
   // JobPage
-  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.jsx");
+  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.tsx");
   root = await env.render(React.createElement(JobPage, { jobID: "t_42", onSignedOut: () => {} }));
   await eventually(() => assert.match(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "", /job fetch failed/));
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());

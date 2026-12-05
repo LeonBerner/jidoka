@@ -43,14 +43,14 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	}{
 		{"operator polls", http.MethodPost, "/api/v1/runners/poll", operator, runnerv1.PollRequest{}, http.StatusForbidden},
 		{"runner polls", http.MethodPost, "/api/v1/runners/poll", runner, runnerv1.PollRequest{}, http.StatusNoContent},
-		{"operator lists jobs", http.MethodGet, "/api/v1/tickets", operator, nil, http.StatusOK},
-		{"runner lists jobs", http.MethodGet, "/api/v1/tickets", runner, nil, http.StatusForbidden},
+		{"operator lists jobs", http.MethodPost, jobProcedure("ListJobs"), operator, map[string]any{}, http.StatusOK},
+		{"runner lists jobs", http.MethodPost, jobProcedure("ListJobs"), runner, map[string]any{}, http.StatusForbidden},
 		{"runner adds a project", http.MethodPost, "/api/v1/projects", runner, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
 		{"runner signs in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": runner}, http.StatusForbidden},
 		{"operator signs in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": operator}, http.StatusOK},
 		// A token from before roles keeps working for both.
 		{"old token polls", http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{}, http.StatusNoContent},
-		{"old token lists jobs", http.MethodGet, "/api/v1/tickets", f.token, nil, http.StatusOK},
+		{"old token lists jobs", http.MethodPost, jobProcedure("ListJobs"), f.token, map[string]any{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			response, body := f.call(t, test.method, test.path, test.token, test.body)
@@ -133,14 +133,24 @@ func TestScopedTokensLimitHTTPRoutes(t *testing.T) {
 		body                      any
 		want                      int
 	}{
-		{"read lists jobs", http.MethodGet, "/jidoka/jobs", readToken, nil, http.StatusOK},
+		{"read lists jobs", http.MethodPost, jobProcedure("ListJobs"), readToken, map[string]any{}, http.StatusOK},
+		{"read gets a job", http.MethodPost, jobProcedure("GetJob"), readToken, map[string]string{"jobId": "t_missing"}, http.StatusNotFound},
+		{"read lists a run's events", http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents", readToken, map[string]string{"runId": "run_missing"}, http.StatusNotFound},
+		{"read gets a run's patch", http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch", readToken, map[string]string{"runId": "run_missing"}, http.StatusNotFound},
 		{"read lists automations", http.MethodGet, "/api/v1/automations", readToken, nil, http.StatusOK},
-		{"read cannot run job", http.MethodPost, "/jidoka/run", readToken, runRequest("k-read"), http.StatusForbidden},
-		{"read cannot cancel job", http.MethodPost, "/jidoka/jobs/t_missing/cancel", readToken, nil, http.StatusForbidden},
+		{"read cannot run job", http.MethodPost, jobProcedure("CreateJob"), readToken, createJobBody("k-read"), http.StatusForbidden},
+		{"read cannot cancel job", http.MethodPost, jobProcedure("CancelJob"), readToken, map[string]string{"jobId": "t_missing"}, http.StatusForbidden},
+		{"read cannot rerun job", http.MethodPost, jobProcedure("RerunJob"), readToken, map[string]string{"jobId": "t_missing"}, http.StatusForbidden},
+		{"read cannot approve a gate", http.MethodPost, jobProcedure("ApproveGate"), readToken, map[string]string{"jobId": "t_missing"}, http.StatusForbidden},
+		{"read cannot deny a gate", http.MethodPost, jobProcedure("DenyGate"), readToken, map[string]string{"jobId": "t_missing"}, http.StatusForbidden},
+		{"read cannot delete job", http.MethodPost, jobProcedure("DeleteJob"), readToken, map[string]string{"jobId": "t_missing"}, http.StatusForbidden},
+		{"run cannot delete job", http.MethodPost, jobProcedure("DeleteJob"), runToken, map[string]string{"jobId": "t_missing"}, http.StatusForbidden},
+		{"run cancels a job", http.MethodPost, jobProcedure("CancelJob"), runToken, map[string]string{"jobId": "t_missing"}, http.StatusNotFound},
+		{"operator deletes a job", http.MethodPost, jobProcedure("DeleteJob"), operatorToken, map[string]string{"jobId": "t_missing"}, http.StatusNotFound},
 		{"read cannot list tokens", http.MethodGet, "/api/v1/tokens", readToken, nil, http.StatusForbidden},
 		{"read cannot sign in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": readToken}, http.StatusForbidden},
-		{"run lists jobs", http.MethodGet, "/jidoka/jobs", runToken, nil, http.StatusOK},
-		{"run starts job", http.MethodPost, "/jidoka/run", runToken, runRequest("k-run"), http.StatusCreated},
+		{"run lists jobs", http.MethodPost, jobProcedure("ListJobs"), runToken, map[string]any{}, http.StatusOK},
+		{"run starts job", http.MethodPost, jobProcedure("CreateJob"), runToken, createJobBody("k-run"), http.StatusOK},
 		{"run cannot list tokens", http.MethodGet, "/api/v1/tokens", runToken, nil, http.StatusForbidden},
 		{"run cannot add project", http.MethodPost, "/api/v1/projects", runToken, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
 		{"run cannot sign in", http.MethodPost, "/api/v1/session", "", map[string]string{"token": runToken}, http.StatusForbidden},

@@ -3,52 +3,46 @@ package controlplane
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
+func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 
-	// Omitted base_branch preserves default behavior and omits base_branch in JSON.
-	defaultReq := runRequest("default-base")
-	resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, defaultReq)
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("default run status = %d: %s", resp.StatusCode, body)
-	}
-	if strings.Contains(string(body), `"base_branch"`) {
-		t.Fatalf("expected base_branch to be omitted when unset, got: %s", body)
-	}
-	defaultJob := decodeJob(t, body)
+	// An omitted base_branch keeps the default behavior: the job has none.
+	defaultJob := f.run(t, "default-base")
 	if defaultJob.BaseBranch != "" {
 		t.Fatalf("defaultJob.BaseBranch = %q, want empty", defaultJob.BaseBranch)
 	}
 
-	// Custom base_branch is persisted, returned in job APIs, and delivered to runners.
-	customReq := runRequest("custom-base")
+	// A custom base_branch is persisted, returned in job APIs, and delivered to runners.
+	customReq := promptJob("custom-base")
 	customReq.BaseBranch = "release/1.2"
-	resp, body = f.call(t, http.MethodPost, "/jidoka/run", f.token, customReq)
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("custom run status = %d: %s", resp.StatusCode, body)
+	created, err := f.createJob(t, f.token, customReq)
+	if err != nil {
+		t.Fatal(err)
 	}
-	customJob := decodeJob(t, body)
+	customJob := created.Job
 	if customJob.BaseBranch != "release/1.2" {
 		t.Fatalf("customJob.BaseBranch = %q, want release/1.2", customJob.BaseBranch)
 	}
-
-	// GET /jidoka/jobs/{id} includes base_branch.
-	resp, body = f.call(t, http.MethodGet, "/jidoka/jobs/"+customJob.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK || decodeJob(t, body).BaseBranch != "release/1.2" {
-		t.Fatalf("GET job status = %d: %s", resp.StatusCode, body)
+	if got := f.getJob(t, customJob.Id); got.BaseBranch != "release/1.2" {
+		t.Fatalf("GetJob base_branch = %q", got.BaseBranch)
 	}
-
-	// GET /api/v1/tickets/{id} includes ticket.base_branch.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/tickets/"+customJob.ID, f.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"base_branch":"release/1.2"`) {
-		t.Fatalf("GET ticket status = %d: %s", resp.StatusCode, body)
+	if listed := f.jobList(t, &jidokav1.ListJobsRequest{}); !slices.ContainsFunc(listed.Jobs, func(job *jidokav1.Job) bool { return job.Id == customJob.Id && job.BaseBranch == "release/1.2" }) {
+		t.Fatalf("list = %v", listed)
+	}
+	stored, err := f.store.Ticket(t.Context(), customJob.Id)
+	if err != nil || stored.BaseBranch != "release/1.2" {
+		t.Fatalf("stored ticket = %+v, err = %v", stored, err)
 	}
 
 	// Runner poll receives BaseBranch on RunRequest.
@@ -56,11 +50,10 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Cancel defaultJob so customJob is claimed first.
-	resp, _ = f.call(t, http.MethodPost, "/jidoka/jobs/"+defaultJob.ID+"/cancel", f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("cancel default job status = %d", resp.StatusCode)
+	if _, err := f.cancelJob(t, defaultJob.Id, f.token); err != nil {
+		t.Fatalf("cancel default job: %v", err)
 	}
-	resp, body = f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+	resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll status = %d: %s", resp.StatusCode, body)
 	}
@@ -68,17 +61,16 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 	if err := json.Unmarshal(body, &assigned); err != nil {
 		t.Fatalf("decode RunRequest: %v", err)
 	}
-	if assigned.TicketID != customJob.ID || assigned.BaseBranch != "release/1.2" {
-		t.Fatalf("assigned = {TicketID:%q BaseBranch:%q}, want {%q %q}", assigned.TicketID, assigned.BaseBranch, customJob.ID, "release/1.2")
+	if assigned.TicketID != customJob.Id || assigned.BaseBranch != "release/1.2" {
+		t.Fatalf("assigned = {TicketID:%q BaseBranch:%q}, want {%q %q}", assigned.TicketID, assigned.BaseBranch, customJob.Id, "release/1.2")
 	}
 
-	// Invalid base_branch values return 400.
+	// Invalid base_branch values are INVALID_ARGUMENT.
 	for _, bad := range []string{"-bad", "a..b", "has space", " leading", "ctrl\nchar", "foo.lock", "HEAD", "@"} {
-		req := runRequest("bad-" + bad)
+		req := promptJob("bad-" + bad)
 		req.BaseBranch = bad
-		resp, body := f.call(t, http.MethodPost, "/jidoka/run", f.token, req)
-		if resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("base_branch %q: status = %d, want 400: %s", bad, resp.StatusCode, body)
+		if _, err := f.createJob(t, f.token, req); codeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("base_branch %q: err = %v, want INVALID_ARGUMENT", bad, err)
 		}
 	}
 }
@@ -141,9 +133,8 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 	if err := json.Unmarshal(body, &firstTicket); err != nil {
 		t.Fatal(err)
 	}
-	resp, _ = f.call(t, http.MethodPost, "/api/v1/tickets/"+firstTicket.ID+"/cancel", f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("cancel status = %d", resp.StatusCode)
+	if _, err := f.cancelJob(t, firstTicket.ID, f.token); err != nil {
+		t.Fatalf("cancel: %v", err)
 	}
 
 	// Invalid override rejected with 400.

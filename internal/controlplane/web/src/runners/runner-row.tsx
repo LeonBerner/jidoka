@@ -57,7 +57,7 @@ export function RunnerRow({ runner, canRemove, now, onChange, onSignedOut }: Run
     <div className={columns.slots}><SlotMeter busy={runner.jobs.length} slots={slots} /></div>
     <div className={columns.contact}>
       <time dateTime={contact?.toISOString()} title={contact?.toLocaleString()} className="text-sm text-text-tertiary tabular-nums">
-        <span className="sr-only">Last contact </span>{relativeTime(contact)}
+        <span className="sr-only">Last contact </span>{relativeTime(runner.lastContact)}
       </time>
     </div>
     <div className={columns.actions}>

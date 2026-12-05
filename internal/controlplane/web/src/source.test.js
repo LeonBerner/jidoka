@@ -3,11 +3,14 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
+import { contract } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
 
+const { JobState, PullRequestState, job, getJob } = await contract();
+
 const now = new Date().toISOString();
-const fromLinear = { id: "t_lin", title: "Fix the toasts", repo: "owner/repo", agent: "default", state: "pr_ready", source: "linear", source_url: "https://linear.app/team/issue/ENG-158/fix", pr_number: 12, pr_url: "https://github.com/owner/repo/pull/12", pr_state: "open", created_at: now, updated_at: now };
-const fromCurl = { id: "t_api", title: "Bump the deps", repo: "owner/repo", agent: "default", state: "done", source: "api", pr_number: 9, pr_url: "https://github.com/owner/repo/pull/9", pr_state: "merged", created_at: now, updated_at: now };
+const fromLinear = job({ id: "t_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
+const fromCurl = job({ id: "t_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
 
 async function load(context, file) {
   const server = await testVite();
@@ -15,11 +18,11 @@ async function load(context, file) {
 }
 
 test("the jobs list shows each job's source and its pull request as a chip", { timeout: 30000 }, async context => {
-  const { JobsPage } = await load(context, "/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await load(context, "/src/jobs/jobs-page.tsx");
   const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => "list", setItem() {} } });
   context.after(() => saved ? Object.defineProperty(globalThis, "localStorage", saved) : delete globalThis.localStorage);
-  const list = renderToStaticMarkup(React.createElement(JobsPage, { tickets: [fromLinear, fromCurl], runners: [], loaded: true }));
+  const list = renderToStaticMarkup(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl], runners: [], loaded: true }));
 
   const rows = [...list.matchAll(/<tr [^>]*data-job-row[^>]*>(.*?)<\/tr>/g)].map(match => match[1]);
   const linear = rows.find(row => row.includes("Fix the toasts"));
@@ -36,8 +39,8 @@ test("the jobs list shows each job's source and its pull request as a chip", { t
 });
 
 test("a job from Linear links to its issue, and one from curl links nowhere", { timeout: 30000 }, async context => {
-  const { JobView } = await load(context, "/src/job/page.jsx");
-  const page = ticket => renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [] } }));
+  const { JobView } = await load(context, "/src/job/page.tsx");
+  const page = found => renderToStaticMarkup(React.createElement(JobView, { detail: getJob({ job: found }) }));
 
   const linear = page(fromLinear);
   assert.match(linear, /<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a data-slot="text-link" href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer"[^>]*>Open in Linear/);
@@ -45,7 +48,7 @@ test("a job from Linear links to its issue, and one from curl links nowhere", { 
   const curl = page(fromCurl);
   assert.match(curl, /<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="api">.*?API<\/span><\/span><\/dd>/);
 
-  const unsafe = page({ ...fromLinear, source_url: "javascript:alert(1)" });
+  const unsafe = page(job({ ...fromLinear, sourceUrl: "javascript:alert(1)" }));
   assert.doesNotMatch(unsafe, /javascript:/);
 });
 
@@ -69,9 +72,9 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
       else delete globalThis[name];
     }
   });
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
-  const fromWeb = { ...fromCurl, id: "t_web", title: "Tidy the README", source: "web", state: "failed", pr_number: 0 };
-  await act(async () => root.render(React.createElement(JobsPage, { tickets: [fromLinear, fromCurl, fromWeb], runners: [], loaded: true })));
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  const fromWeb = job({ id: "t_web", title: "Tidy the README", repository: "owner/repo", pipeline: "default", source: "web", state: JobState.FAILED, createdAt: now, updatedAt: now });
+  await act(async () => root.render(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl, fromWeb], runners: [], loaded: true })));
   const titles = () => [...document.querySelectorAll("[data-job-row] [data-job-title]")].map(cell => cell.textContent).sort();
   assert.deepEqual(titles(), ["Bump the deps", "Fix the toasts", "Tidy the README"]);
 
@@ -134,8 +137,8 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
 });
 
 test("a job from Forgejo issues shows the Forgejo mark and label", { timeout: 30000 }, async context => {
-  const { Source } = await load(context, "/src/source-mark.jsx");
-  const { orderSources } = await load(context, "/src/jobs.js");
+  const { Source } = await load(context, "/src/source-mark.tsx");
+  const { orderSources } = await load(context, "/src/jobs.ts");
   const mark = renderToStaticMarkup(React.createElement(Source, { source: "forgejo" }));
   assert.match(mark, /^<span data-slot="badge" class="[^"]*\bsource" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
   assert.deepEqual(orderSources(["forgejo", "api", "github"]), ["api", "github", "forgejo"]);

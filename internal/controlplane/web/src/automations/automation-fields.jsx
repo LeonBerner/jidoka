@@ -69,6 +69,7 @@ function scheduleHint(schedule) {
 // differs. An editor names a new automation and sets its schedule; a run says
 // when its prompt is not the saved one, and offers to put it back. flow is
 // from useAutomationForm.
+/** @param {{ mode: string, creating?: boolean, flow: any, onlineHarnesses: Set<string>, pending: boolean, onShortcut: (event: any) => void, nameRef?: any, promptRef?: any, edited?: boolean }} props */
 export function AutomationFields({ mode, creating = false, flow, onlineHarnesses, pending, onShortcut, nameRef, promptRef, edited = false }) {
   const { form, options, loading, set, setVar, choosePipeline, chooseHarness, inputs, reset } = flow;
   const prefix = `automation-${mode}`;

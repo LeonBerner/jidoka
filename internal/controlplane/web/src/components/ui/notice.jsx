@@ -5,6 +5,7 @@ import { andon } from "@/components/ui/status";
 // and what follows from it. It takes the colours and icon of the state it is
 // about (a job that will wait is queued), and speaks politely. A failure is an
 // ErrorBanner instead.
+/** @param {{ state?: string, className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function Notice({ state = "queued", className, children, ...props }) {
   const known = andon[state] ? state : "queued";
   const { icon: Icon, spins } = andon[known];

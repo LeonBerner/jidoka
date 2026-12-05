@@ -32,7 +32,7 @@ export async function open(page, hash, { scenario: name = "factory", storage = {
   await page.route("**/api/**", async route => {
     const request = route.request();
     if (held && !shell.has(new URL(request.url()).pathname)) await held;
-    const { status, body } = respond(fixtures, request.method(), request.url());
+    const { status, body } = respond(fixtures, request.method(), request.url(), request.postData() ?? undefined);
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   });
   if (Object.keys(storage).length) {

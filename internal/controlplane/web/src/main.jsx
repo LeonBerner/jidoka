@@ -6,16 +6,16 @@ import "@fontsource/ibm-plex-mono/500.css";
 import { galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
 import { createStatusLoader } from "@/status-loader";
 import { api } from "./api.js";
-import { describeError, runners as runnersClient, SignedOutError } from "./client";
+import { described, describeError, jobs as jobsClient, runners as runnersClient, SignedOutError } from "./client";
 import { AppShell, BootSkeleton } from "./app-shell.jsx";
-import { CommandPalette } from "./command-palette.jsx";
-import { inboxItems, inboxPath } from "./inbox.js";
-import { InboxPage } from "./inbox-page.jsx";
-import { AutomationsPage } from "./automations/automations-page.jsx";
+import { CommandPalette } from "./command-palette";
+import { inboxItems, inboxRequest } from "./inbox";
+import { InboxPage } from "./inbox-page";
+import { AutomationsPage } from "./automations/automations-page";
 import { DashboardPage } from "./dashboard/dashboard-page.jsx";
-import { JobPage } from "./job/page.jsx";
-import { JobsPage } from "./jobs/jobs-page.jsx";
-import { NewJobPage } from "./new-job/new-job-page.jsx";
+import { JobPage } from "./job/page";
+import { JobsPage } from "./jobs/jobs-page";
+import { NewJobPage } from "./new-job/new-job-page";
 import { RunnersPage } from "./runners/runners-page";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
 import { SettingsPage } from "./settings/shell.jsx";
@@ -27,7 +27,7 @@ import "./styles.css";
 const pollMillis = 2000;
 const inboxPollMillis = 10000;
 const emptyStatus = { runners: [], queue: null };
-const emptyInbox = { tickets: [], loaded: false, error: "", retrying: false };
+const emptyInbox = { jobs: [], loaded: false, error: "", retrying: false };
 const defaultAuthStatus = { methods: [], token_signin_enabled: true };
 
 // followRedirect moves an old address, such as #/setup, to where it lives now,
@@ -88,9 +88,9 @@ function App() {
   // and the palette's gates always agree.
   const inboxLoader = useRef(null);
   if (!inboxLoader.current) inboxLoader.current = createStatusLoader({
-    request: () => api(inboxPath),
+    request: async () => (await described(jobsClient.listJobs(inboxRequest))).jobs,
     apply: result => {
-      if (result.kind === "success") setInbox({ tickets: result.status?.tickets || [], loaded: true, error: "", retrying: false });
+      if (result.kind === "success") setInbox({ jobs: result.status, loaded: true, error: "", retrying: false });
       else if (result.message === new SignedOutError().message) signedOut();
       else setInbox(current => ({ ...current, error: result.message, retrying: false }));
     },
@@ -203,7 +203,7 @@ function App() {
     }
   }
 
-  const items = useMemo(() => inboxItems(inbox.tickets, { me: session.me, role }), [inbox.tickets, session.me, role]);
+  const items = useMemo(() => inboxItems(inbox.jobs, { me: session.me, role }), [inbox.jobs, session.me, role]);
 
   if (!session.checked) return <BootSkeleton />;
   if (!session.signedIn) return <SignIn authStatus={authStatus} error={bootError} onRetry={checkSession} onSignedIn={checkSession} />;

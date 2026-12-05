@@ -3,7 +3,9 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, isListRunners } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isJobsCall, isListRunners, isRunsCall } from "./test-fixtures.js";
+
+const c = await contract();
 
 test("sign in, find a job, then read what its steps printed", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs", pretendToBeVisual: true });
@@ -14,13 +16,15 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   }
   let signedIn = false;
   const now = new Date().toISOString();
-  const ticket = { id: "t_new", state: "done", repo: "owner/repo", agent: "coding", pr_number: 44, pr_url: "https://github.com/owner/repo/pull/44", title: "Center the toasts", created_by: "alice", created_at: now, updated_at: now };
-  const older = { ...ticket, id: "t_old", title: "An older job", pr_number: undefined, created_at: "2026-11-01T00:00:00Z" };
-  const run = { id: "run_1", ticket_id: "t_new", kind: "agent", runner: "runner-1", status: "failed", started_at: now, ended_at: now, stages: [{ name: "checkout", state: "succeeded", duration_millis: 5088 }, { name: "test", state: "failed", duration_millis: 900, error: "command exited with status 1" }, { name: "publish", state: "skipped" }] };
-  const events = [
-    { type: "step.started", message: "name=checkout" }, { type: "process.output", encoding: "base64", data: btoa("Cloning into 'repo'\n") },
-    { type: "step.started", message: "name=test" }, { type: "process.output", encoding: "base64", data: btoa("FAIL tests/styles.test.ts\n") },
-  ].map((event, index) => ({ sequence: index + 1, time: now, ...event }));
+  const { JobState, RunState, StepState, HistoryKind, PullRequestState } = c;
+  const done = c.job({ id: "t_new", state: JobState.DONE, repository: "owner/repo", pipeline: "coding", pullRequest: { number: 44, url: "https://github.com/owner/repo/pull/44", state: PullRequestState.OPEN }, title: "Center the toasts", createdBy: "alice", createdAt: now, updatedAt: now });
+  const older = c.job({ ...done, id: "t_old", title: "An older job", pullRequest: undefined, createdAt: "2026-11-01T00:00:00Z" });
+  const run = c.run({
+    id: "run_1", runner: "runner-1", state: RunState.FAILED, startedAt: now, endedAt: now,
+    steps: [{ name: "checkout", state: StepState.SUCCEEDED, duration: 5088 }, { name: "test", state: StepState.FAILED, duration: 900, error: "command exited with status 1" }, { name: "publish", state: StepState.SKIPPED }],
+  });
+  const events = [c.stepStarted("checkout", now), c.processOutput("Cloning into 'repo'\n"), c.stepStarted("test", now), c.processOutput("FAIL tests/styles.test.ts\n")];
+  const listJobs = c.listJobsServer([older, done]);
   let releaseOld, releaseRun, holdRun = false;
   let reruns = 0;
   const started = [];
@@ -38,11 +42,12 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     if (!signedIn) return isListRunners(url) ? connectFailure("unauthenticated", "a token is required") : reply(401, { error: "a token is required" });
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
-    if (url === "/api/v1/tickets" || url.startsWith("/api/v1/tickets?")) {
-      const list = [older, ticket];
-      return reply(200, { tickets: list, total: list.length, limit: 50, offset: 0, has_more: false, done_total: list.length, done_limit: 20 });
+    if (isJobsCall(url, "ListJobs")) return listJobs(url, options);
+    if (isJobsCall(url, "RerunJob") && options.method === "POST") {
+      assert.equal(connectRequest(url, options).jobId, "t_new");
+      reruns++;
+      return c.reply(c.RerunJobResponseSchema, c.create(c.RerunJobResponseSchema, { job: c.job({ ...done, state: JobState.QUEUED }) }));
     }
-    if (url === "/api/v1/tickets/t_new/rerun" && options.method === "POST") { reruns++; return reply(200, { ...ticket, state: "working" }); }
     if (url.startsWith("/api/v1/stats?days=")) {
       const days = Number(url.split("=")[1]);
       const daily = Array.from({ length: days }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, jobs: 1, succeeded: index % 2, failed: 1, cancelled: 0, opened: 2, merged: index % 2, steps: { implement: 2, review: 1, lint: index % 2 } }));
@@ -54,15 +59,26 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     }
     if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [{ name: "implement", harness: "claude" }] }, { name: "publish", agents: [{ name: "publish", harness: "claude" }] }] }, { name: "spec", description: "Write a spec.", steps: [{ name: "checkout", agents: [] }, { name: "write", agents: [{ name: "writer", harness: "agy", model: "gemini-4-neon-high" }] }] }] });
     if (url === "/api/v1/agents") return reply(200, { agents: [] });
-    if (url === "/jidoka/run" && options.method === "POST") {
-      started.push(JSON.parse(options.body));
-      if (holdRun) return new Promise(resolve => { releaseRun = () => resolve(reply(201, { id: "t_new", state: "queued" })); });
-      return reply(201, { id: "t_new", state: "queued" });
+    if (isJobsCall(url, "CreateJob") && options.method === "POST") {
+      started.push(connectRequest(url, options));
+      const created = connectReply({ job: { id: "t_new", state: "JOB_STATE_QUEUED" }, created: true });
+      if (holdRun) return new Promise(resolve => { releaseRun = () => resolve(created); });
+      return created;
     }
     if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-    if (url === "/api/v1/tickets/t_old") return new Promise(resolve => { releaseOld = () => resolve(reply(200, { ticket: older, entries: [], runs: [] })); });
-    if (url === "/api/v1/tickets/t_new") return reply(200, { ticket, entries: [{ id: 1, kind: "request", author: "alice", body: "Center the toasts\n\nThey sit off to the right.", created_at: now }], runs: [run], steps: [{ name: "checkout", agents: [] }, { name: "test", agents: [] }, { name: "publish", agents: [{ name: "publish", harness: "codex", model: "gpt-5-codex" }] }] });
-    if (url === "/api/v1/runs/run_1/events?after=0") return reply(200, { cursor: events.length, events });
+    if (isJobsCall(url, "GetJob")) {
+      const { jobId } = connectRequest(url, options);
+      if (jobId === "t_old") return new Promise(resolve => { releaseOld = () => resolve(c.reply(c.GetJobResponseSchema, c.getJob({ job: older }))); });
+      if (jobId === "t_new") {
+        return c.reply(c.GetJobResponseSchema, c.getJob({
+          job: done,
+          history: [c.historyEntry({ id: 1n, kind: HistoryKind.REQUEST, author: "alice", body: "Center the toasts\n\nThey sit off to the right.", createdAt: now })],
+          runs: [run],
+          steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "test" }), c.pipelineStep({ name: "publish", agents: [{ name: "publish", harness: "codex", model: "gpt-5-codex" }] })],
+        }));
+      }
+    }
+    if (isRunsCall(url, "ListRunEvents")) return c.reply(c.ListRunEventsResponseSchema, c.runEvents({ events }));
     throw new Error(`unexpected ${url}`);
   };
   const server = await testVite();
@@ -164,7 +180,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   await eventually(() => assert.equal(document.querySelector("h1").textContent, "Center the toasts"));
   assert.equal(started.length, 1);
   assert.match(started[0].key, /^ui-/);
-  assert.deepEqual({ ...started[0], key: undefined }, { key: undefined, pipeline: "spec", vars: { repo: "owner/repo" }, prompt: "Write a spec for dark mode\n\nCover the settings page." });
+  assert.deepEqual({ ...started[0], key: undefined }, { key: undefined, repository: "owner/repo", pipeline: "spec", prompt: "Write a spec for dark mode\n\nCover the settings page." });
 
   // #/settings/presets redirects cleanly to #/settings/pipelines and renders Pipelines and agents.
   await act(async () => { window.location.hash = "#/settings/presets"; });

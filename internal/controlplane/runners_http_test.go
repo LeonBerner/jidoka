@@ -227,14 +227,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	}
 	waitingFor := func(id string) []string {
 		t.Helper()
-		response, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+id, f.token, nil)
-		var detail struct {
-			WaitingFor []string `json:"waiting_for"`
-		}
-		if response.StatusCode != http.StatusOK || json.Unmarshal(body, &detail) != nil {
-			t.Fatalf("%d: %s", response.StatusCode, body)
-		}
-		return detail.WaitingFor
+		return f.jobDetail(t, id).WaitingForHarnesses
 	}
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("with no runner online the queue waits for any runner, not a harness: %+v", got)
@@ -373,21 +366,13 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 		t.Fatalf("blocked = %v", fleet.Queue.Blocked)
 	}
 
-	resp, body := f.call(t, http.MethodGet, "/api/v1/tickets/"+iosTicket.ID, f.token, nil)
-	var detail struct {
-		RunsOn           []string `json:"runs_on"`
-		WaitingFor       []string `json:"waiting_for"`
-		WaitingForLabels []string `json:"waiting_for_labels"`
-	}
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &detail) != nil {
-		t.Fatalf("%d: %s", resp.StatusCode, body)
-	}
-	if !slices.Equal(detail.RunsOn, []string{"arm64", "macos"}) || len(detail.WaitingFor) != 0 || !slices.Equal(detail.WaitingForLabels, []string{"arm64"}) {
-		t.Fatalf("detail = %+v", detail)
+	detail := f.jobDetail(t, iosTicket.ID)
+	if !slices.Equal(detail.Job.RunsOn, []string{"arm64", "macos"}) || len(detail.WaitingForHarnesses) != 0 || !slices.Equal(detail.WaitingForLabels, []string{"arm64"}) {
+		t.Fatalf("detail = %v", detail)
 	}
 
 	// Once the runner advertises both labels, polling claims the job.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
+	resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
 		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{"macos", "arm64"},
 		Kind:      "local",

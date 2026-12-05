@@ -26,7 +26,9 @@ export function serve({ port, scenario = "factory" }) {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
     if (url.pathname.startsWith("/api/")) {
-      const { status, body } = respond(fixtures, request.method, request.url);
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const { status, body } = respond(fixtures, request.method, request.url, Buffer.concat(chunks).toString() || undefined);
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(JSON.stringify(body));
       return;

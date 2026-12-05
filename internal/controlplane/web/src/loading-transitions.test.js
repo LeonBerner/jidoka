@@ -3,7 +3,9 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, isListRunners } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isJobsCall, isListRunners, isRunsCall } from "./test-fixtures.js";
+
+const c = await contract();
 
 function deferred() {
   let resolve;
@@ -69,7 +71,7 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
       if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", token_name: "alice" });
       if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      if (url.startsWith("/api/v1/tickets")) return reply(200, { tickets: [], total: 0, offset: 0, has_more: false, done_total: 0 });
+      if (isJobsCall(url, "ListJobs")) return c.reply(c.ListJobsResponseSchema, c.listJobs({ doneTotal: 0 }));
       return reply(404, { error: `unexpected ${url}` });
     },
   });
@@ -187,19 +189,23 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
 
 test("Jobs renders view-matched skeletons on cold load, never collapses on Board/List toggles, and preserves rows during filter/page fetches", { timeout: 30000 }, async context => {
   const now = new Date().toISOString();
-  const makeTicket = (id, state = "done") => ({
+  const makeJob = (id, state = c.JobState.DONE) => c.job({
     id,
     title: `Job ${id}`,
-    repo: "owner/repo",
-    agent: "default",
+    repository: "owner/repo",
+    pipeline: "default",
     state,
     source: "linear",
-    created_at: now,
-    updated_at: now,
+    createdAt: now,
+    updatedAt: now,
   });
-  const boardTickets = [makeTicket("t_1", "working"), makeTicket("t_2", "done")];
-  const listPage1 = [makeTicket("t_1", "working"), makeTicket("t_2", "done"), makeTicket("t_3", "failed")];
-  const listPage2 = [makeTicket("t_4", "done")];
+  const { QUEUED, DONE, FAILED } = c.JobState;
+  const boardJobs = [makeJob("t_1", QUEUED), makeJob("t_2", DONE)];
+  const listPage1 = [makeJob("t_1", QUEUED), makeJob("t_2", DONE), makeJob("t_3", FAILED)];
+  const listPage2 = [makeJob("t_4", DONE)];
+  const counts = { queued: 1, running: 0, done: 2, failed: 1, needsPerson: 0, cancelled: 0 };
+  const jobsReply = fields => c.reply(c.ListJobsResponseSchema, c.listJobs({ counts, sources: ["linear"], ...fields }));
+  const asked = request => connectRequest(request.url);
   const pending = [];
 
   const env = await setupDOM(context, {
@@ -210,7 +216,7 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     }),
   });
 
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.tsx");
   await env.render(React.createElement(JobsPage, { runners: [], pageSize: 3, onSignedOut: () => {} }));
 
   // Cold load on Board renders 4-column board skeleton instead of bare Loading jobs.
@@ -228,56 +234,34 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
   assert.ok(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']"));
 
   // Resolve latest Board load.
-  await eventually(() => assert.ok(pending.some(req => req.url.includes("view=board"))));
+  await eventually(() => assert.ok(pending.some(req => asked(req).view === "JOB_LIST_VIEW_BOARD")));
   const boardReq = pending.pop();
   pending.length = 0;
-  await act(async () => boardReq.resolve(reply(200, {
-    tickets: boardTickets,
-    total: 4,
-    offset: 0,
-    has_more: true,
-    done_total: 3,
-    counts: { queued: 1, running: 0, done: 2, failed: 1, needs_person: 0, cancelled: 0 },
-    sources: ["linear"],
-  })));
+  await act(async () => boardReq.resolve(jobsReply({ jobs: boardJobs, total: 4, hasMore: true, doneTotal: 3 })));
   await eventually(() => assert.equal(document.querySelectorAll("[data-job-card]").length, 2));
   assert.equal(document.querySelector("[data-jobs-skeleton]"), null);
 
-  // Toggle Board -> List while List fetch is held: List renders immediately with preserved tickets (no blank collapse) + refreshing indicator.
+  // Toggle Board -> List while List fetch is held: List renders immediately with preserved jobs (no blank collapse) + refreshing indicator.
   await act(async () => listBtn.click());
-  await eventually(() => assert.ok(pending.some(req => req.url.includes("limit=3&offset=0"))));
+  await eventually(() => assert.ok(pending.some(req => asked(req).limit === 3 && !asked(req).offset)));
   assert.equal(document.querySelector("[data-jobs-skeleton]"), null);
   assert.equal(document.querySelectorAll("[data-job-row]").length, 2, "List immediately projects loaded jobs with no blank collapse");
   assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
   assert.equal(document.querySelector("[data-jobs-body]").getAttribute("data-refreshing"), "true");
 
   // Resolve List Page 1.
-  await act(async () => pending.pop().resolve(reply(200, {
-    tickets: listPage1,
-    total: 4,
-    offset: 0,
-    has_more: true,
-    counts: { queued: 1, running: 0, done: 2, failed: 1, needs_person: 0, cancelled: 0 },
-    sources: ["linear"],
-  })));
+  await act(async () => pending.pop().resolve(jobsReply({ jobs: listPage1, total: 4, hasMore: true })));
   await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 3));
   assert.equal(document.querySelector('[aria-label="Refreshing Jobs"]'), null);
 
   // Click Next page while Page 2 fetch is held: Page 1 rows stay visible with refreshing indicator.
   const nextBtn = [...document.querySelectorAll(`nav[aria-label="Jobs pages"] button`)].find(btn => btn.textContent.includes("Next"));
   await act(async () => nextBtn.click());
-  await eventually(() => assert.ok(pending.some(req => req.url.includes("offset=3"))));
+  await eventually(() => assert.ok(pending.some(req => asked(req).offset === 3)));
   assert.equal(document.querySelectorAll("[data-job-row]").length, 3, "previous page rows stay visible while next page loads");
   assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
 
-  await act(async () => pending.pop().resolve(reply(200, {
-    tickets: listPage2,
-    total: 4,
-    offset: 3,
-    has_more: false,
-    counts: { queued: 1, running: 0, done: 2, failed: 1, needs_person: 0, cancelled: 0 },
-    sources: ["linear"],
-  })));
+  await act(async () => pending.pop().resolve(jobsReply({ jobs: listPage2, total: 4, offset: 3, hasMore: false })));
   await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 1));
   assert.equal(document.querySelector('[aria-label="Refreshing Jobs"]'), null);
 
@@ -289,7 +273,7 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
   // Apply quick filter Failed while request is held: previous Board stays visible with refreshing indicator.
   const failedChip = document.querySelector('[aria-label="Show jobs that are"] [data-value="failed"]');
   await act(async () => failedChip.click());
-  await eventually(() => assert.ok(pending.some(req => req.url.includes("state=failed"))));
+  await eventually(() => assert.ok(pending.some(req => asked(req).states?.join() === "JOB_STATE_FAILED")));
   assert.equal(document.querySelectorAll("[data-job-card]").length, 2, "previous cards stay visible while filter fetches");
   assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
 });
@@ -301,13 +285,13 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   const env = await setupDOM(context, {
     url: "http://localhost/#/jobs/t_99",
     fetchImpl: async url => {
-      if (url === "/api/v1/tickets/t_99") return detailDeferred.promise;
-      if (url === "/api/v1/runs/run_99/events?after=0") return eventsDeferred.promise;
+      if (isJobsCall(url, "GetJob")) return detailDeferred.promise;
+      if (isRunsCall(url, "ListRunEvents")) return eventsDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },
   });
 
-  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.jsx");
+  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.tsx");
   await env.render(React.createElement(JobPage, { jobID: "t_99", onSignedOut: () => {} }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
@@ -318,12 +302,11 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   assert.equal(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length, 4);
 
   // Resolve job detail with a running run that has no stages yet -> step list renders skeleton while events load.
-  await act(async () => detailDeferred.resolve(reply(200, {
-    ticket: { id: "t_99", title: "Build skeletons", repo: "owner/repo", agent: "default", state: "working", created_by: "alice", created_at: now, updated_at: now },
-    entries: [],
-    steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [] }, { name: "publish", agents: [] }],
-    runs: [{ id: "run_99", status: "running", runner: "vm-1", started_at: now }],
-  })));
+  await act(async () => detailDeferred.resolve(c.reply(c.GetJobResponseSchema, c.getJob({
+    job: c.job({ id: "t_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
+    steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
+    runs: [c.run({ id: "run_99", state: c.RunState.RUNNING, runner: "vm-1", startedAt: now })],
+  }))));
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Build skeletons"));
   assert.equal(document.querySelector("[data-job-skeleton]"), null);
   assert.ok(document.querySelector("[data-steps-skeleton][role='status'][aria-busy='true']"));
@@ -331,13 +314,9 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   assert.equal(document.querySelector("[data-attempt-note]"), null, "no bare Loading steps note while skeleton shows");
 
   // Resolve events -> step list replaces skeleton cleanly.
-  await act(async () => eventsDeferred.resolve(reply(200, {
-    cursor: 2,
-    events: [
-      { sequence: 1, time: now, type: "step.started", message: "name=checkout" },
-      { sequence: 2, time: now, type: "process.output", encoding: "base64", data: btoa("cloned\n") },
-    ],
-  })));
+  await act(async () => eventsDeferred.resolve(c.reply(c.ListRunEventsResponseSchema, c.runEvents({
+    events: [c.stepStarted("checkout", now), c.processOutput("cloned\n")],
+  }))));
   await eventually(() => assert.equal(document.querySelector("[data-steps-skeleton]"), null));
   assert.match(document.querySelector("[data-log]")?.textContent || "", /cloned/);
 });
@@ -362,7 +341,7 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
   await act(async () => root.unmount());
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.jsx");
+  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.tsx");
   root = await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
   assert.ok(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']"));
   assert.ok(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place");
@@ -402,7 +381,7 @@ test("Automations renders list skeleton and shows option loading + retryable err
     },
   });
 
-  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.jsx");
+  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.tsx");
   await env.render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
 
   // Cold load renders layout-matched automations skeleton.

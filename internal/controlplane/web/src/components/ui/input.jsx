@@ -11,10 +11,12 @@ export const controlBase = cn(
   focusRing,
 );
 
+/** @param {{ className?: string, type?: string, [prop: string]: any }} props */
 export function Input({ className, type = "text", ...props }) {
   return <input data-slot="input" type={type} className={cn(controlBase, "h-(--size-element-md) px-3", className)} {...props} />;
 }
 
+/** @param {{ className?: string, rows?: number, [prop: string]: any }} props */
 export function Textarea({ className, rows = 4, ...props }) {
   return <textarea data-slot="textarea" rows={rows} className={cn(controlBase, "block resize-y px-3 py-2", className)} {...props} />;
 }

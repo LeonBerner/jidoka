@@ -1028,6 +1028,24 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 	return entries, rows.Err()
 }
 
+// RunningTicketIDs returns the IDs of the tickets that have a run running.
+func (s *Store) RunningTicketIDs(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.q().QueryContext(ctx, `SELECT DISTINCT ticket_id FROM runs WHERE status=?`, RunRunning)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	running := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		running[id] = true
+	}
+	return running, rows.Err()
+}
+
 // Entries lists a ticket's log, oldest first.
 func (s *Store) Entries(ctx context.Context, ticketID string) ([]Entry, error) {
 	return loadEntries(ctx, s.q(), ticketID)
