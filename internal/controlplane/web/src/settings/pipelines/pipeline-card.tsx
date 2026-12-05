@@ -7,7 +7,7 @@ import { Panel, PanelSection } from "@/components/ui/panel";
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import { durationMillis } from "@/lib/timestamp";
-import { harnessLabel } from "../../agents.js";
+import { harnessLabel } from "../../agents";
 import { HarnessMark } from "../../harness-mark";
 import { PipelineMeta } from "./pipeline-meta";
 import { durationShort } from "./pipelines";

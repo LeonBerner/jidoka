@@ -1,7 +1,7 @@
 import React from "react";
 import { PipelineNode, PipelineStrip } from "@/components/ui/pipeline-strip";
 import { StatusIcon } from "@/components/ui/status-icon";
-import { AgentBadges } from "../agent-badge.jsx";
+import { AgentBadges } from "../agent-badge";
 import type { PipelineNode as PipelineStepView } from "../step-log";
 import { stepAndon, stepStatusText, stepTone, stepWords } from "./states";
 

@@ -1,10 +1,11 @@
 import { StatusBadge } from "@/components/ui/badge";
+import type { AndonState } from "@/components/ui/status";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { stateLabels, type JobStateName } from "../jobs";
 
 // The andon state and word for each UI job state (docs/design-system.md, the
 // jobStates table). A job paused at a gate asks for an approval, so it says so.
-const andonOf: Record<JobStateName, "stopped" | "attention" | "running" | "queued" | "done" | "cancelled"> = {
+const andonOf: Record<JobStateName, AndonState> = {
   failed: "stopped",
   needs_you: "attention",
   waiting: "attention",

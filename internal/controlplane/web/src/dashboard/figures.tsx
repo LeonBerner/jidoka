@@ -3,8 +3,8 @@ import { Code } from "@/components/ui/code";
 import { Meter } from "@/components/ui/meter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat, StatGrid } from "@/components/ui/stat";
-import { harnessLabel } from "../agents.js";
-import { HarnessMark } from "../harness-mark.jsx";
+import { harnessLabel } from "../agents";
+import { HarnessMark } from "../harness-mark";
 import { formatPercent, formatSpend, modelLabel, sparkPoints, unreportedNote, type ModelStats } from "../dashboard";
 
 // Sparkline is a figure's last days as one quiet neutral line under its words.

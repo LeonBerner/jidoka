@@ -7,7 +7,7 @@ import type { Pipeline, PipelineTrigger, StepDefinition, StepGate } from "@/gen/
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import { durationMillis } from "@/lib/timestamp";
 import { AgentBadge } from "../../agent-badge";
-import { harnessLabel } from "../../agents.js";
+import { harnessLabel } from "../../agents";
 import { agentFrontMatter, agentOverridden, durationShort, sortedEntries } from "./pipelines";
 import { Block, FrontMatter, Lines } from "./block";
 import { kindOf, stepKinds } from "./step-kinds";

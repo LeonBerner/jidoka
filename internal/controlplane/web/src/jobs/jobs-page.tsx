@@ -11,7 +11,7 @@ import {
   boardDoneLimit, filterJobs, listJobsRequest, listPageSize, newestFirst, paginationOf, quickCounts, quickFilters, runningJobs,
   sourcesOf, type QuickFilter,
 } from "../jobs";
-import { createStatusLoader } from "../status-loader.js";
+import { createStatusLoader } from "../status-loader";
 import { JobBoard } from "./job-board";
 import { JobFilters } from "./job-filters";
 import { JobList } from "./job-list";

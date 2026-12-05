@@ -23,7 +23,7 @@ import { RunnersPage } from "./runners/runners-page";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup";
 import { SettingsPage } from "./settings/shell";
 import { clearSettingsCache } from "./settings/use-resource";
-import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts.js";
+import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
 import { SignIn } from "./sign-in";
 import "./styles.css";
 
@@ -245,7 +245,7 @@ function App() {
   </AppShell>;
 }
 
-const Gallery = lazy(() => import("./gallery.jsx"));
+const Gallery = lazy(() => import("./gallery"));
 
 // Root shows the primitives gallery at its hidden address, and the app
 // everywhere else. The gallery needs no sign-in and loads only when asked for.

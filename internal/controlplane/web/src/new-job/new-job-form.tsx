@@ -10,7 +10,7 @@ import { describeError, jobs, SignedOutError } from "../client";
 import { onlineHarnessSet } from "../automations";
 import { canStart, createJobRequest, fieldErrors, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, pipelineInputs, supportedHarnesses, titleOf } from "../new-job";
 import { jobHref } from "../routes";
-import { isApplePlatform } from "../shortcuts.js";
+import { isApplePlatform } from "../shortcuts";
 import { PipelineInputs } from "./pipeline-inputs";
 import { PipelineSummary } from "./pipeline-summary";
 import type { RunOptions } from "./use-run-options";

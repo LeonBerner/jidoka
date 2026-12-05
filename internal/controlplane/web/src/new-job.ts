@@ -2,7 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
-import { harnessLabel } from "./agents.js";
+import { harnessLabel } from "./agents";
 import { automationHarnesses, runnerOnline } from "./automations";
 
 // DeclaredInput is one input a pipeline asks for, with its default. One with a

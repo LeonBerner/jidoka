@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createStatusLoader } from "./status-loader.js";
+import { createStatusLoader } from "./status-loader.ts";
 
 test("an older success cannot replace a newer request failure", async () => {
   const first = deferred();

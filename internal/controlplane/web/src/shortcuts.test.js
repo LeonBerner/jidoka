@@ -3,7 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.js";
+import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.ts";
 import { connectFailure, connectReply, contract, isAgentsCall, isAutomationsCall, isIdentityCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall } from "./test-fixtures.js";
 
 const c = await contract();
@@ -228,7 +228,7 @@ test("global n shortcut does nothing when signed out", { timeout: 30000 }, async
 });
 
 test("⌘K or Ctrl+K opens the palette, even from a text field", async () => {
-  const { isPaletteShortcut } = await import("./shortcuts.js");
+  const { isPaletteShortcut } = await import("./shortcuts.ts");
   const key = (init) => ({ key: "k", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init });
   assert.equal(isPaletteShortcut(key({ metaKey: true })), true);
   assert.equal(isPaletteShortcut(key({ ctrlKey: true })), true);
@@ -242,7 +242,7 @@ test("⌘K or Ctrl+K opens the palette, even from a text field", async () => {
 });
 
 test("the palette shows each shortcut in the platform's own keys", async () => {
-  const { isApplePlatform, shortcutKeys } = await import("./shortcuts.js");
+  const { isApplePlatform, shortcutKeys } = await import("./shortcuts.ts");
   assert.deepEqual(shortcutKeys("palette", true), ["⌘", "K"]);
   assert.deepEqual(shortcutKeys("palette", false), ["Ctrl", "K"]);
   assert.deepEqual(shortcutKeys("new-job", false), ["N"]);

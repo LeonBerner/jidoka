@@ -3,7 +3,7 @@ import { Code } from "@/components/ui/code";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { HistoryEntry, Job, PipelineStep, Run } from "@/gen/jidoka/v1/jobs_pb";
-import { waitingForRunner } from "../agents.js";
+import { waitingForRunner } from "../agents";
 import { useNow } from "../display";
 import { executionDuration, latestAction, noStepsNote, pipeline, runSpend, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
 import { PatchDownload } from "./patch-download";

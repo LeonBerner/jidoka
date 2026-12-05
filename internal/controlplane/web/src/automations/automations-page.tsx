@@ -7,7 +7,7 @@ import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { onlineHarnessSet } from "../automations";
 import { automations as automationsClient, described, describeError, SignedOutError } from "../client";
-import { createStatusLoader } from "../status-loader.js";
+import { createStatusLoader } from "../status-loader";
 import { AutomationEditorDialog } from "./automation-editor-dialog";
 import { AutomationList } from "./automation-list";
 import { AutomationsEmpty } from "./automations-empty";

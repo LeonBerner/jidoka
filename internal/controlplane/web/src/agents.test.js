@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentSummary, agentTitle, harnessLabel, harnessList, labelList, pipelineAgents, waitingForRunner } from "./agents.js";
+import { agentSummary, agentTitle, harnessLabel, harnessList, labelList, pipelineAgents, waitingForRunner } from "./agents.ts";
 
 test("an agent is summed up by its model, or its harness's default", () => {
   assert.equal(agentSummary({ name: "review", harness: "agy", model: "gemini-4-neon-high" }), "gemini-4-neon-high");

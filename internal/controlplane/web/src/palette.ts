@@ -3,7 +3,7 @@ import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { InboxItem } from "./inbox";
 import { jobHref, navHref, navigation, settingsHref } from "./routes";
 import { visibleSettingsPages } from "./settings";
-import { shortcutKeys } from "./shortcuts.js";
+import { shortcutKeys } from "./shortcuts";
 
 // The command palette's commands, as data. A command either goes somewhere
 // (href) or approves a gate (approve, the job's ID). group names the heading

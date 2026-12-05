@@ -4,7 +4,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
 import { HistoryKind, JobState, PullRequestState, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { harnessList, labelList } from "../agents.js";
+import { harnessList, labelList } from "../agents";
 import { describeError, jobs, SignedOutError } from "../client";
 import { childState, failureReason, isFinished, jobState, type JobStateName } from "../jobs";
 import { groupExecutions, pipeline, pollEvents } from "../step-log";
