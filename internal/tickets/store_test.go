@@ -42,7 +42,7 @@ func createTicket(t *testing.T, store *Store, key string) Ticket {
 
 func claimRun(t *testing.T, store *Store, ticket Ticket) *Claim {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
@@ -123,10 +123,10 @@ func TestOneActiveTicketPerIssueAndAcknowledgement(t *testing.T) {
 func TestOneActiveAgentRunPerTicket(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude"); err == nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); err == nil {
 		t.Fatal("second active agent run accepted")
 	}
 }
@@ -135,10 +135,10 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 	store := openStore(t)
 	first := createTicket(t, store, "api:1")
 	second := createTicket(t, store, "api:2")
-	if _, err := store.QueueRun(t.Context(), first.ID, "codex"); err != nil {
+	if _, err := store.QueueRun(t.Context(), first.ID, "codex", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), second.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), second.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
@@ -491,7 +491,7 @@ func TestHeartbeatTellsRunnerToStopAfterCancel(t *testing.T) {
 func TestCancelStopsQueuedRun(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
-	run, err := store.QueueRun(t.Context(), ticket.ID, "claude")
+	run, err := store.QueueRun(t.Context(), ticket.ID, "claude", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestQueueRunRefusesATicketThatIsNotWorking(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude"); !errors.Is(err, ErrNotWorking) {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); !errors.Is(err, ErrNotWorking) {
 		t.Fatalf("err = %v", err)
 	}
 	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -525,7 +525,7 @@ func TestTicketsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	waiting := createTicket(t, store, "api:1")
 	busy := createTicket(t, store, "api:2")
 	paused := createTicket(t, store, "api:3")
-	if _, err := store.QueueRun(t.Context(), busy.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(t.Context(), paused.ID, StateWorking, Transition{State: StatePRReady}); err != nil {
@@ -817,10 +817,10 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 
 	runningTicket := newFrom("linear", "linear:1")
-	if _, err := store.QueueRun(t.Context(), runningTicket.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), runningTicket.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
-	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(cand Ticket) bool { return cand.ID == runningTicket.ID }); err != nil || claim == nil {
+	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ Run, cand Ticket) bool { return cand.ID == runningTicket.ID }); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	queuedTicket := newFrom("linear", "linear:2")
@@ -1022,7 +1022,7 @@ func TestOpenCancelsQueuedReviewerRunsFromBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := store.QueueRun(t.Context(), ticket.ID, "claude")
+	run, err := store.QueueRun(t.Context(), ticket.ID, "claude", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1079,12 +1079,12 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 	var wanted Ticket
 	for index := range 5 {
 		ticket := createTicket(t, store, fmt.Sprintf("k%d", index))
-		if _, err := store.QueueRun(t.Context(), ticket.ID, "steps"); err != nil {
+		if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", ""); err != nil {
 			t.Fatal(err)
 		}
 		wanted = ticket
 	}
-	accept := func(ticket Ticket) bool { return ticket.ID == wanted.ID }
+	accept := func(_ Run, ticket Ticket) bool { return ticket.ID == wanted.ID }
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept)
 	if err != nil || claim == nil || claim.Ticket.ID != wanted.ID {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
@@ -1538,7 +1538,7 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, ErrStillWorking) {
 			t.Fatalf("working ticket = %v, want ErrStillWorking", err)
 		}
-		if _, err := store.QueueRun(ctx, working.ID, "claude"); err != nil {
+		if _, err := store.QueueRun(ctx, working.ID, "claude", ""); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, ErrStillWorking) {

@@ -13,7 +13,7 @@ import (
 // runMinutes after that, moving the ticket to state.
 func timedRun(t *testing.T, store *Store, at *time.Time, ticket Ticket, status, state string, waitMinutes, runMinutes int) {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
 	*at = at.Add(time.Duration(waitMinutes) * time.Minute)
@@ -93,7 +93,7 @@ func runTo(t *testing.T, store *Store, ticket Ticket, transition Transition, sta
 
 func runWithStatus(t *testing.T, store *Store, ticket Ticket, status string, transition Transition, stages ...protocol.StageResult) {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude"); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", ""); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)

@@ -47,7 +47,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex"); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", ""); err != nil {
 		t.Fatal(err)
 	}
 	response, body := f.call(t, http.MethodGet, "/api/v1/runners", f.token, nil)

@@ -360,6 +360,16 @@ var postgresMigrations = []postgresMigration{
 			`ALTER TABLE automations ADD COLUMN IF NOT EXISTS base_branch TEXT NOT NULL DEFAULT ''`,
 		},
 	},
+	{
+		version: 12,
+		statements: []string{
+			`ALTER TABLE runs ADD COLUMN IF NOT EXISTS factory_snapshot TEXT NOT NULL DEFAULT ''`,
+			`CREATE TABLE IF NOT EXISTS factory_snapshots (
+  hash TEXT PRIMARY KEY,
+  body BYTEA NOT NULL,
+  created_at TEXT NOT NULL)`,
+		},
+	},
 }
 
 func postgresMaxOpenConns() (int, error) {

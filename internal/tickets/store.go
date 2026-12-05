@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, kind TEXT NOT NULL, reviewer TEXT NOT NULL DEFAULT '', harness TEXT NOT NULL, runner TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL, lease_expires_at TEXT, tokens INTEGER, cost REAL, report TEXT, failed_step TEXT NOT NULL DEFAULT '',
   resume_from_step TEXT NOT NULL DEFAULT '', checkpoint_run_id TEXT NOT NULL DEFAULT '', queued_at TEXT, started_at TEXT, ended_at TEXT,
-  cancel_requested_at TEXT, seq INTEGER NOT NULL DEFAULT 0);
+  cancel_requested_at TEXT, seq INTEGER NOT NULL DEFAULT 0, factory_snapshot TEXT NOT NULL DEFAULT '');
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_agent_run ON runs(ticket_id) WHERE kind='agent' AND status IN ('queued','running');
 CREATE INDEX IF NOT EXISTS runs_status ON runs(status);
 CREATE INDEX IF NOT EXISTS runs_ticket_status ON runs(ticket_id, status);
@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS run_stages (
 CREATE TABLE IF NOT EXISTS projects (repo TEXT PRIMARY KEY COLLATE NOCASE, added_by TEXT NOT NULL, added_at TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_repo_lower ON projects(LOWER(repo));
 CREATE TABLE IF NOT EXISTS run_patches (run TEXT PRIMARY KEY, body BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS factory_snapshots (hash TEXT PRIMARY KEY, body BLOB NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS run_checkpoints (
   run TEXT PRIMARY KEY,
   failed_step TEXT NOT NULL DEFAULT '',
@@ -371,7 +372,10 @@ type Run struct {
 	CheckpointRunID string `json:"-"`
 	// CancelRequested says someone cancelled the run while it was running.
 	// It stops at its next heartbeat and its result never moves the ticket.
-	CancelRequested bool       `json:"cancel_requested,omitempty"`
+	CancelRequested bool `json:"cancel_requested,omitempty"`
+	// FactorySnapshot is the hash of the factory and settings that were current
+	// when the run was queued. It is empty for a run queued before snapshots.
+	FactorySnapshot string     `json:"-"`
 	StartedAt       *time.Time `json:"started_at,omitempty"`
 	EndedAt         *time.Time `json:"ended_at,omitempty"`
 }
@@ -632,6 +636,10 @@ func openSQLite(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err = addColumns(db, "runs", "factory_snapshot TEXT NOT NULL DEFAULT ''"); err != nil {
+		db.Close()
+		return nil, err
+	}
 	// Backfill monotonic seq for upgraded SQLite databases, reconcile any
 	// pre-existing duplicate working scheduled tickets before creating the
 	// partial unique index, and install seq indexes (including leading seq
@@ -844,14 +852,14 @@ const runColumns = `id,ticket_id,kind,reviewer,harness,runner,status,tokens,cost
   EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run=runs.id),
   EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run=runs.id),
   COALESCE(failed_step,''),COALESCE(resume_from_step,''),COALESCE(checkpoint_run_id,''),
-  cancel_requested_at IS NOT NULL`
+  cancel_requested_at IS NOT NULL,COALESCE(factory_snapshot,'')`
 
 func scanRun(row scanner) (Run, error) {
 	var run Run
 	var tokens sql.NullInt64
 	var cost sql.NullFloat64
 	var report, started, ended sql.NullString
-	if err := row.Scan(&run.ID, &run.TicketID, &run.Kind, &run.Reviewer, &run.Harness, &run.Runner, &run.Status, &tokens, &cost, &report, &started, &ended, &run.Patch, &run.Checkpoint, &run.FailedStep, &run.ResumeFromStep, &run.CheckpointRunID, &run.CancelRequested); err != nil {
+	if err := row.Scan(&run.ID, &run.TicketID, &run.Kind, &run.Reviewer, &run.Harness, &run.Runner, &run.Status, &tokens, &cost, &report, &started, &ended, &run.Patch, &run.Checkpoint, &run.FailedStep, &run.ResumeFromStep, &run.CheckpointRunID, &run.CancelRequested, &run.FactorySnapshot); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Run{}, ErrNotFound
 		}
@@ -1919,17 +1927,17 @@ func cancelQueuedRuns(ctx context.Context, q querier, ticketID string, now time.
 	return err
 }
 
-func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewer, harness, resumeFromStep, checkpointRunID string, now time.Time) (string, error) {
+func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewer, harness, resumeFromStep, checkpointRunID, factorySnapshot string, now time.Time) (string, error) {
 	id, err := randomHex(12)
 	if err != nil {
 		return "", err
 	}
 	id = "run_" + id
-	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,queued_at,seq) VALUES(?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(seq),0)+1 FROM runs))`
+	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at,seq) VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(seq),0)+1 FROM runs))`
 	if s.dialect == dialectPostgres {
-		insertQuery = `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,queued_at) VALUES(?,?,?,?,?,?,?,?,?)`
+		insertQuery = `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
 	}
-	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, RunQueued, resumeFromStep, checkpointRunID, stamp(now))
+	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, RunQueued, resumeFromStep, checkpointRunID, factorySnapshot, stamp(now))
 	return id, err
 }
 
@@ -2144,7 +2152,9 @@ func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error)
 
 // QueueRun adds an agent run for a working ticket. The state is read in the same
 // transaction, so a ticket that was cancelled or merged a moment ago gets no run.
-func (s *Store) QueueRun(ctx context.Context, ticketID, harness string) (Run, error) {
+// factorySnapshot is the hash of the factory and settings the run is promised,
+// which the run keeps for its whole life.
+func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot string) (Run, error) {
 	var run Run
 	err := s.inTx(ctx, func(tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
@@ -2158,7 +2168,7 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness string) (Run, er
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(resume_from_step,''),COALESCE(resume_checkpoint_run,'') FROM tickets WHERE id=?`, ticketID).Scan(&resumeFromStep, &checkpointRunID); err != nil {
 			return err
 		}
-		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, resumeFromStep, checkpointRunID, s.now())
+		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, resumeFromStep, checkpointRunID, factorySnapshot, s.now())
 		if err != nil {
 			return err
 		}
@@ -2170,7 +2180,7 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness string) (Run, er
 
 // firstAccepted returns the first run the query lists whose ticket accept
 // allows, or ErrNotFound.
-func firstAccepted(ctx context.Context, q querier, query string, arguments []any, accept func(Ticket) bool) (Run, error) {
+func firstAccepted(ctx context.Context, q querier, query string, arguments []any, accept func(Run, Ticket) bool) (Run, error) {
 	// Page through the queue, so runs this runner cannot take never hide a
 	// run it can behind them.
 	for offset := 0; ; offset += claimPage {
@@ -2186,7 +2196,7 @@ func firstAccepted(ctx context.Context, q querier, query string, arguments []any
 			if err != nil {
 				return Run{}, err
 			}
-			if accept(ticket) {
+			if accept(run, ticket) {
 				return run, nil
 			}
 		}
@@ -2220,10 +2230,10 @@ const maxClaimRetries = 32
 
 var errClaimContended = errors.New("claim contended")
 
-// ClaimRun gives the oldest queued run for these harnesses whose ticket accept
-// allows to a runner, and marks waiting input as read by it. A nil accept
-// allows every ticket. It returns nil when no such run is queued.
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Ticket) bool) (*Claim, error) {
+// ClaimRun gives the oldest queued run for these harnesses that accept allows,
+// given the run and its ticket, to a runner, and marks waiting input as read by
+// it. A nil accept allows every run. It returns nil when no such run is queued.
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Run, Ticket) bool) (*Claim, error) {
 	if len(harnesses) == 0 {
 		return nil, nil
 	}

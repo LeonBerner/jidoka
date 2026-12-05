@@ -55,7 +55,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness); err != nil {
+	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness, ""); err != nil {
 		t.Fatal(err)
 	}
 	claim1, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
@@ -92,7 +92,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness); err != nil {
+	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness, ""); err != nil {
 		t.Fatal(err)
 	}
 	claim2, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)

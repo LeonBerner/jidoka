@@ -378,7 +378,7 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: missingPresetMessage(ticket.Agent)})
 	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness); errors.Is(err, tickets.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, ""); errors.Is(err, tickets.ErrNotWorking) {
 		return nil
 	}
 	return err
@@ -408,7 +408,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	current := e.snapshotLocked()
 	pinned := maps.Clone(e.pinned)
 	e.mu.RUnlock()
-	accept := func(ticket tickets.Ticket) bool {
+	accept := func(_ tickets.Run, ticket tickets.Ticket) bool {
 		cfg := current
 		if pin, ok := pinned[ticket.ID]; ok && pin.updatedAt.Equal(ticket.UpdatedAt) {
 			cfg = pin.config

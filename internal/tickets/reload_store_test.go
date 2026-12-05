@@ -25,17 +25,17 @@ func TestQueuedTicketIDsAndDeleteToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, queued.ID, "steps"); err != nil {
+	if _, err := store.QueueRun(ctx, queued.ID, "steps", ""); err != nil {
 		t.Fatal(err)
 	}
 	running, _, err := store.CreateTicket(ctx, NewTicket{Source: "run", Repo: "owner/repo", Title: "R", Body: "R", Agent: "default", CreatedBy: "alice", SourceKey: "k3"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, running.ID, "steps"); err != nil {
+	if _, err := store.QueueRun(ctx, running.ID, "steps", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ClaimRun(ctx, "runner-1", []string{"steps"}, time.Now().Add(time.Minute), func(tk Ticket) bool { return tk.ID == running.ID }); err != nil {
+	if _, err := store.ClaimRun(ctx, "runner-1", []string{"steps"}, time.Now().Add(time.Minute), func(_ Run, tk Ticket) bool { return tk.ID == running.ID }); err != nil {
 		t.Fatal(err)
 	}
 	cancelled, _, err := store.CreateTicket(ctx, NewTicket{Source: "run", Repo: "owner/repo", Title: "C", Body: "C", Agent: "default", CreatedBy: "alice", SourceKey: "k4"})
@@ -62,7 +62,7 @@ func TestQueuedTicketIDsAndDeleteToken(t *testing.T) {
 		t.Fatalf("QueuedTickets UpdatedAt mismatch: got [%v, %v], want [%v, %v]", got[0].UpdatedAt, got[1].UpdatedAt, awaiting.UpdatedAt, queued.UpdatedAt)
 	}
 
-	claim, err := store.ClaimRun(ctx, "runner-1", []string{"steps"}, time.Now().Add(time.Minute), func(tk Ticket) bool { return tk.ID == queued.ID })
+	claim, err := store.ClaimRun(ctx, "runner-1", []string{"steps"}, time.Now().Add(time.Minute), func(_ Run, tk Ticket) bool { return tk.ID == queued.ID })
 	if err != nil || claim == nil {
 		t.Fatalf("ClaimRun = %+v, %v", claim, err)
 	}
