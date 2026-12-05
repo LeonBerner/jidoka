@@ -16,8 +16,6 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/*.json from the payloads")
 
-func ptr[T any](value T) *T { return &value }
-
 var checkpoint = &Checkpoint{
 	FailedStep:   "review",
 	HeadSHA:      "1111111111111111111111111111111111111111",
@@ -88,16 +86,16 @@ var payloads = map[string]any{
 	"completion": Completion{
 		State:  "waiting",
 		Report: &Report{Outcome: OutcomeFailed, Summary: "Review failed.", FailedStep: "review"},
-		Tokens: ptr(int64(1200)),
-		Cost:   ptr(0.42),
+		Tokens: new(int64(1200)),
+		Cost:   new(0.42),
 		Error:  "step review exited 1",
 		Stages: []StageResult{{
 			Name:           "review",
 			Kind:           "agent",
 			State:          "failed",
 			Outcome:        OutcomeFailed,
-			Tokens:         ptr(int64(1200)),
-			Cost:           ptr(0.42),
+			Tokens:         new(int64(1200)),
+			Cost:           new(0.42),
 			CostUnknown:    true,
 			DurationMillis: 9000,
 			Error:          "exit 1",
