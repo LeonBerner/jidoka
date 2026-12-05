@@ -200,7 +200,7 @@ func (i *Intake) start(ctx context.Context, job start) (tickets.Ticket, bool, er
 	if prompt == "" {
 		return tickets.Ticket{}, false, invalid("prompt is required")
 	}
-	jobTitle := job.title
+	jobTitle := title(job.title)
 	if jobTitle == "" {
 		jobTitle = title(prompt)
 	}
@@ -224,9 +224,9 @@ func (i *Intake) start(ctx context.Context, job start) (tickets.Ticket, bool, er
 	})
 }
 
-// title is the prompt's first line, cut to a length a list can show.
-func title(prompt string) string {
-	line, _, _ := strings.Cut(prompt, "\n")
+// title is the text's first line, cut to a length a list can show.
+func title(text string) string {
+	line, _, _ := strings.Cut(text, "\n")
 	line = strings.TrimSpace(line)
 	if utf8.RuneCountInString(line) <= maxTitleRunes {
 		return line

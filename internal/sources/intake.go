@@ -184,9 +184,9 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if issue.IsPR {
 		return tickets.Ticket{}, false, invalid("%d is a pull request, not an issue", request.IssueNumber)
 	}
-	title := strings.TrimSpace(request.Title)
-	if title == "" {
-		title = issue.Title
+	jobTitle := title(request.Title)
+	if jobTitle == "" {
+		jobTitle = issue.Title
 	}
 	return i.Store.CreateTicket(ctx, tickets.NewTicket{
 		Source:      "api",
@@ -195,7 +195,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 		Repo:        repository,
 		BaseBranch:  request.BaseBranch,
 		IssueNumber: request.IssueNumber,
-		Title:       title,
+		Title:       jobTitle,
 		Body:        issueText(issue, by, "Work on this issue."),
 		Agent:       selected,
 		Harness:     harnessName,

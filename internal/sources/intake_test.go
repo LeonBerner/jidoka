@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -163,6 +164,27 @@ func TestRunTitleDefaultsToThePromptsFirstLine(t *testing.T) {
 	derived, _, err := intake.Run(t.Context(), RunRequest{Key: "derived", Vars: vars, Prompt: "First line\nmore"}, "alice")
 	if err != nil || derived.Title != "First line" {
 		t.Fatalf("derived = %+v, err = %v", derived, err)
+	}
+}
+
+func TestAGivenTitleIsCutToOneShortLine(t *testing.T) {
+	intake, forgeCalls := newIntake(t)
+	withPipelines(intake)
+	forgeCalls.SetIssue(5, "Broken login", "Login fails on Safari")
+	given := strings.Repeat("x", 3*maxTitleRunes) + "\nsecond line"
+
+	run, _, err := intake.Run(t.Context(), RunRequest{Key: "run", Vars: map[string]string{"repo": "owner/repo"}, Title: given, Prompt: "B"}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assigned, _, err := intake.Assign(t.Context(), AssignRequest{Key: "assign", Repo: "owner/repo", IssueNumber: 5, Title: given}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ticket := range []tickets.Ticket{run, assigned} {
+		if ticket.Title != title(given) || utf8.RuneCountInString(ticket.Title) != maxTitleRunes {
+			t.Errorf("title = %q, want the first line cut to %d runes", ticket.Title, maxTitleRunes)
+		}
 	}
 }
 
