@@ -9,7 +9,7 @@ import test from "node:test";
 import React from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 import { loadScenario } from "../e2e/fixtures.js";
 import { branchProblems, fixes, githubLine, githubWarnings, linearLine, onGitHub, protection, routingNote } from "./settings/integrations.js";
 
@@ -18,8 +18,7 @@ const github = scenario => fixture(scenario, "/api/v1/settings/github");
 const linear = scenario => fixture(scenario, "/api/v1/settings/linear");
 
 async function load(context) {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   const modules = await Promise.all([
     "/src/settings/github/connection.jsx",
     "/src/settings/github/issues.jsx",

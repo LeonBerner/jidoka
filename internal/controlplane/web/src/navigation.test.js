@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 test("sign in, find a job, then read what its steps printed", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs", pretendToBeVisual: true });
@@ -64,12 +64,11 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     if (url === "/api/v1/runs/run_1/events?after=0") return reply(200, { cursor: events.length, events });
     throw new Error(`unexpected ${url}`);
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
+  const server = await testVite();
   let root;
   context.after(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

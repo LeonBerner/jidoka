@@ -3,15 +3,14 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 const now = new Date().toISOString();
 const fromLinear = { id: "t_lin", title: "Fix the toasts", repo: "owner/repo", agent: "default", state: "pr_ready", source: "linear", source_url: "https://linear.app/team/issue/ENG-158/fix", pr_number: 12, pr_url: "https://github.com/owner/repo/pull/12", pr_state: "open", created_at: now, updated_at: now };
 const fromCurl = { id: "t_api", title: "Bump the deps", repo: "owner/repo", agent: "default", state: "done", source: "api", pr_number: 9, pr_url: "https://github.com/owner/repo/pull/9", pr_state: "merged", created_at: now, updated_at: now };
 
 async function load(context, file) {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
-  context.after(() => server.close());
+  const server = await testVite();
   return server.ssrLoadModule(file);
 }
 
@@ -59,12 +58,11 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.localStorage.setItem("jidoka-jobs-view", "list");
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -114,12 +112,11 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
   };
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => stats });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

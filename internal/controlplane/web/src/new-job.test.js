@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 import { canStart, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, runRequest, supportedHarnesses, titleOf } from "./new-job.js";
 
 test("a new job is a run API request with a key of its own", () => {
@@ -189,12 +189,11 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     }
     throw new Error(`unexpected ${url}`);
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
   const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
@@ -259,12 +258,11 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
     }
     throw new Error(`unexpected ${url}`);
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
   const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
@@ -312,12 +310,11 @@ test("NewJobPage still loads when /api/v1/runners fails", { timeout: 30000 }, as
     if (url === "/api/v1/runners") return reply(500, { error: "runners unavailable" });
     throw new Error(`unexpected ${url}`);
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
   const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");
@@ -340,12 +337,11 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
     if (url === "/api/v1/runners") return reply(200, { runners, queue: { waiting: 0 } });
     throw new Error(`unexpected ${url}`);
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
     await act(async () => root.unmount());
-    await server.close();
     cleanup();
   });
   const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.jsx");

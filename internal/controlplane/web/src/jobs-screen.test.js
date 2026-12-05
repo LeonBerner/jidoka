@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const at = minutesAgo => new Date(now - minutesAgo * 60_000).toISOString();
@@ -31,7 +31,7 @@ async function mount(context, { view = "list" } = {}) {
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: dom.window.localStorage });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.localStorage.setItem("jidoka-jobs-view", view);
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
   let root = null;
@@ -42,7 +42,6 @@ async function mount(context, { view = "list" } = {}) {
   const unmount = async () => { await act(async () => root.unmount()); };
   context.after(async () => {
     await unmount();
-    await server.close();
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

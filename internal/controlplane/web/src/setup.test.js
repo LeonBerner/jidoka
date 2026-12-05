@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } from "./setup.js";
 
 const checks = (...states) => ({ checks: states.map(([name, ok, required = true]) => ({ name, ok, required })) });
 
 async function loadSetupPage(context) {
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
-  context.after(() => server.close());
+  const server = await testVite();
   const [overview, projects] = await Promise.all([server.ssrLoadModule("/src/settings/overview.jsx"), server.ssrLoadModule("/src/settings/projects.jsx")]);
   return { ...overview, ...projects };
 }

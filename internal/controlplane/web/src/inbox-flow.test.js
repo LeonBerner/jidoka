@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { createServer } from "vite";
+import { testVite } from "./test-vite.js";
 import { loadScenario, now, respond } from "../e2e/fixtures.js";
 
 const globals = ["window", "document", "navigator", "localStorage", "Node", "Event", "CustomEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "HashChangeEvent", "HTMLElement", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"];
@@ -29,12 +29,11 @@ async function mount(context, hash, { scenario = "factory", answer } = {}) {
     const { status, body } = answer?.(method, url) || respond(fixtures, method, url);
     return { ok: status < 400, status, json: async () => body };
   };
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  const server = await testVite();
   let root;
   context.after(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
-    await server.close();
     dom.window.close();
     Date.now = realNow;
     for (const [name, descriptor] of previous) {
