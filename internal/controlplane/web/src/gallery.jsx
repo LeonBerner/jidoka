@@ -109,7 +109,7 @@ function Forms() {
       <Field label="Branch" error="A branch name can’t contain spaces">
         <Input defaultValue="fix retry" />
       </Field>
-      <Field label="Prompt" hint="The first line becomes the job’s title">
+      <Field label="Prompt" hint="The first line becomes the job’s title" action={<Badge>Edited for this run</Badge>}>
         <Textarea defaultValue="Fix the flaky retry test in the queue worker." rows={3} />
       </Field>
       <Field label="Disabled">

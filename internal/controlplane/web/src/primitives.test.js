@@ -151,6 +151,12 @@ test("a field labels its control and announces its hint or error", async context
 
   assert.equal(render({}).querySelector("input").hasAttribute("aria-describedby"), false);
 
+  const acted = render({ id: "branch", action: React.createElement("button", null, "Reset") });
+  assert.equal(acted.querySelector("label").nextElementSibling.textContent, "Reset", "an action sits at the far end of the label's line");
+  assert.match(acted.querySelector("label").parentElement.className, /min-h-/, "and holds the line's height");
+  assert.doesNotMatch(render({ id: "branch" }).querySelector("label").parentElement.className, /min-h-/);
+  assert.match(render({ id: "branch", action: null }).querySelector("label").parentElement.className, /min-h-/, "an empty action holds it too, so showing the action moves nothing");
+
   const described = new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Pipeline", hint: "Runs in order" }, React.createElement(Input, { id: "pipeline", "aria-describedby": "pipeline-about" })))).window.document;
   assert.equal(described.querySelector("input").getAttribute("aria-describedby"), "pipeline-about pipeline-note", "the control's own description stays, and the note joins it");
 });
