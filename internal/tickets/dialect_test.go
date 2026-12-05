@@ -182,12 +182,15 @@ func TestSQLiteSeqBackfillPreservesOrder(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("CreateTicket: %v (created=%v)", err, created)
 	}
-	queued, err := store.QueuedTickets(ctx)
-	if err != nil {
-		t.Fatalf("QueuedTickets: %v", err)
+	var secondSeq, thirdSeq int64
+	if err := store.q().QueryRowContext(ctx, `SELECT seq FROM tickets WHERE id=?`, "t_second").Scan(&secondSeq); err != nil {
+		t.Fatal(err)
 	}
-	if len(queued) != 2 || queued[0].ID != "t_second" || queued[1].ID != third.ID {
-		t.Fatalf("QueuedTickets order = %+v, want [t_second, %s]", queued, third.ID)
+	if err := store.q().QueryRowContext(ctx, `SELECT seq FROM tickets WHERE id=?`, third.ID).Scan(&thirdSeq); err != nil {
+		t.Fatal(err)
+	}
+	if thirdSeq <= secondSeq {
+		t.Fatalf("new ticket seq = %d, want more than the backfilled %d", thirdSeq, secondSeq)
 	}
 }
 

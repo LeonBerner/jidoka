@@ -18,6 +18,53 @@ import (
 
 func strPtr(s string) *string { return &s }
 
+// triggerFactorySources is a parent pipeline that triggers a deploy pipeline
+// and then waits at a gate.
+func triggerFactorySources() map[string]string {
+	return map[string]string{
+		"pipelines/parent.yaml": `description: Parent preset.
+inputs:
+  environment:
+    description: Env
+    default: dev
+  region:
+    description: Region
+    default: us-east-1
+  parent_only:
+    description: Parent only
+    default: ignore-me
+steps:
+  - name: checkout
+    run: "true"
+  - name: start-deploy
+    trigger:
+      preset: deploy
+      vars:
+        environment: staging
+  - name: approve
+    gate:
+      message: Continue?
+      timeout: 1h
+  - name: finish
+    run: "true"
+`,
+		"pipelines/deploy.yaml": `description: Child deploy preset.
+inputs:
+  environment:
+    description: Required env
+  region:
+    description: Optional region
+    default: eu-west-1
+  tag:
+    description: Optional tag
+    default: latest
+steps:
+  - name: deploy
+    run: "true"
+`,
+	}
+}
+
 func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
 	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
@@ -26,37 +73,9 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
-			"parent": {
-				Name:        "parent",
-				Description: "Parent preset.",
-				Inputs: map[string]factory.Input{
-					"environment": {Description: "Env", Default: strPtr("dev")},
-					"region":      {Description: "Region", Default: strPtr("us-east-1")},
-					"parent_only": {Description: "Parent only", Default: strPtr("ignore-me")},
-				},
-				Steps: []runner.Step{
-					{Name: "checkout", Run: "true"},
-					{Name: "start-deploy", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
-					{Name: "approve", Gate: &runner.Gate{Message: "Continue?", TimeoutMillis: (time.Hour).Milliseconds()}},
-					{Name: "finish", Run: "true"},
-				},
-			},
-			"deploy": {
-				Name:        "deploy",
-				Description: "Child deploy preset.",
-				Inputs: map[string]factory.Input{
-					"environment": {Description: "Required env"},
-					"region":      {Description: "Optional region", Default: strPtr("eu-west-1")},
-					"tag":         {Description: "Optional tag", Default: strPtr("latest")},
-				},
-				Steps: []runner.Step{
-					{Name: "deploy", Run: "true"},
-				},
-			},
-		},
-		Files: map[string]string{},
+	fac, err := factory.FromSources(triggerFactorySources())
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	intake := &sources.Intake{
@@ -844,7 +863,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	}
 }
 
-func TestTriggerUsesPinnedFactoryAcrossMidRunReload(t *testing.T) {
+func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T) {
 	store, intake, eng := newTriggerTestSetup(t)
 	ctx := t.Context()
 
@@ -881,7 +900,7 @@ func TestTriggerUsesPinnedFactoryAcrossMidRunReload(t *testing.T) {
 		},
 		Files: map[string]string{},
 	}
-	eng.Reload(nil, reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
+	eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
 	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Preset)
 
 	// In-flight run completes with the trigger step from its pre-reload preset.
@@ -910,7 +929,7 @@ func TestTriggerUsesPinnedFactoryAcrossMidRunReload(t *testing.T) {
 	}
 }
 
-func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testing.T) {
+func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParentRemoved(t *testing.T) {
 	t.Run("reloaded while queued before Assign preserves trigger", func(t *testing.T) {
 		store, intake, eng := newTriggerTestSetup(t)
 		ctx := t.Context()
@@ -927,11 +946,6 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 		if err := eng.Tick(ctx); err != nil {
 			t.Fatal(err)
 		}
-		queued, err := store.QueuedTickets(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-
 		// Reload removes "parent" completely while ticket is still queued.
 		reloadedFactory := &factory.Factory{
 			Presets: map[string]factory.Preset{
@@ -939,7 +953,7 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 			},
 			Files: map[string]string{},
 		}
-		eng.Reload(queued, reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
+		eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
 		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Preset)
 
 		req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
@@ -967,12 +981,12 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 		}
 	})
 
-	t.Run("unpinned run after restart falls back to live factory", func(t *testing.T) {
+	t.Run("a restart with a changed factory keeps the run's trigger", func(t *testing.T) {
 		store, intake, eng := newTriggerTestSetup(t)
 		ctx := t.Context()
 
 		parent, _, err := intake.Run(ctx, sources.RunRequest{
-			Key:    "parent-unpinned-restart",
+			Key:    "parent-restart-changed",
 			Preset: "parent",
 			Vars:   map[string]string{"repo": "owner/repo"},
 			Prompt: "Restart before complete",
@@ -988,10 +1002,16 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
 
-		// Brand-new engine instance has no in-memory pin for req.RunID.
+		// A new engine remembers nothing, and its factory has no trigger step.
+		changed := triggerFactorySources()
+		changed["pipelines/parent.yaml"] = "description: Parent without a trigger.\nsteps:\n  - name: finish\n    run: \"true\"\n"
+		changedFactory, err := factory.FromSources(changed)
+		if err != nil {
+			t.Fatal(err)
+		}
 		restarted := engine.New(engine.Options{
 			Store:      store,
-			Factory:    eng.Factory,
+			Factory:    changedFactory,
 			RunTimeout: 30 * time.Minute,
 			Handle:     "jidoka-bot",
 			PublicURL:  "https://jidoka.example.com",
@@ -1012,8 +1032,8 @@ func TestTriggerUsesPinnedFactoryWhenReloadedWhileQueuedOrParentRemoved(t *testi
 			t.Fatalf("restarted Complete: %v", err)
 		}
 		children, err := store.ChildTickets(ctx, parent.ID)
-		if err != nil || len(children) != 1 {
-			t.Fatalf("children = %+v (err=%v), want 1", children, err)
+		if err != nil || len(children) != 1 || children[0].Agent != "deploy" {
+			t.Fatalf("children = %+v (err=%v), want 1 deploy child", children, err)
 		}
 	})
 }

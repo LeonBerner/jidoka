@@ -952,9 +952,6 @@ func (s *Server) mcpCancelJob(r *http.Request, auth tickets.TokenAuth, raw []byt
 	if err != nil {
 		return nil, err
 	}
-	if s.engine != nil {
-		s.engine.UnpinThrough(ticket.ID, ticket.UpdatedAt)
-	}
 	s.audit(r, "job.cancelled", auth.ID, auth.Name, ticket.ID, "succeeded")
 	return s.mcpJobDetail(ctx, ticket)
 }
@@ -1035,9 +1032,6 @@ func (s *Server) mcpRerunJob(ctx context.Context, auth tickets.TokenAuth, raw []
 	}
 	if err != nil {
 		return nil, err
-	}
-	if s.engine != nil {
-		s.engine.UnpinBefore(ticket.ID, ticket.UpdatedAt)
 	}
 	return s.mcpJobDetail(ctx, ticket)
 }
@@ -1138,7 +1132,7 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 			}
 		}
 	}
-	detail.Steps = buildMCPSteps(s.presetStepsForTicket(ticket), latestRun, startedSteps)
+	detail.Steps = buildMCPSteps(s.presetStepsForJob(ctx, ticket, runs), latestRun, startedSteps)
 	return detail, nil
 }
 

@@ -118,7 +118,7 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 	wantIDs := map[string]bool{}
 	for i := range totalRuns {
 		ticket := createTicket(t, store, fmt.Sprintf("claim:%d", i))
-		run, err := store.QueueRun(ctx, ticket.ID, "codex")
+		run, err := store.QueueRun(ctx, ticket.ID, "codex", "", nil)
 		if err != nil {
 			t.Fatalf("QueueRun %d: %v", i, err)
 		}
@@ -533,11 +533,17 @@ func TestPostgresMigrationV10AddsPendingTriggersTable(t *testing.T) {
 }
 
 func TestPostgresMigrationV11AddsBaseBranchColumns(t *testing.T) {
-	last := postgresMigrations[len(postgresMigrations)-1]
-	if last.version != 11 {
-		t.Fatalf("latest postgres migration = v%d, want v11", last.version)
+	var v11 *postgresMigration
+	for i := range postgresMigrations {
+		if postgresMigrations[i].version == 11 {
+			v11 = &postgresMigrations[i]
+			break
+		}
 	}
-	joined := strings.Join(last.statements, "\n")
+	if v11 == nil {
+		t.Fatal("v11 migration not found")
+	}
+	joined := strings.Join(v11.statements, "\n")
 	for _, want := range []string{
 		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS base_branch TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE automations ADD COLUMN IF NOT EXISTS base_branch TEXT NOT NULL DEFAULT ''`,

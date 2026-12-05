@@ -55,7 +55,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness); err != nil {
+	if _, err := store.QueueRun(ctx, oldTicket.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim1, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
@@ -92,7 +92,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness); err != nil {
+	if _, err := store.QueueRun(ctx, waitTicket.ID, protocol.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim2, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, base.Add(time.Hour), nil)
@@ -240,6 +240,43 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	}
 	if page, err := store.RunEvents(ctx, activeWaitingRunID, 0); err != nil || len(page.Events) != 1 {
 		t.Fatalf("active waiting events = (%d, %v), want 1", len(page.Events), err)
+	}
+}
+
+func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
+	fakegh.Install(t, testConfig().GitHub.Handle)
+	store := openTestStore(t)
+	ctx := t.Context()
+	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return base })
+	for _, hash := range []string{"unused", "queued"} {
+		ticket, _, err := store.CreateTicket(ctx, tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, hash, []byte(hash)); err != nil {
+			t.Fatal(err)
+		}
+		if hash == "unused" {
+			// Cancelling the job ends its queued run.
+			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	store.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
+
+	server, err := New(testConfig(), store, testFactory(), "v1", &syncBuffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.pruneRunBlobsOnce(ctx)
+
+	if _, err := store.FactorySnapshot(ctx, "unused"); !errors.Is(err, tickets.ErrNotFound) {
+		t.Fatalf("unused snapshot = %v, want ErrNotFound", err)
+	}
+	if _, err := store.FactorySnapshot(ctx, "queued"); err != nil {
+		t.Fatalf("snapshot of a queued run lost: %v", err)
 	}
 }
 

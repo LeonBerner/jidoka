@@ -19,7 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // errReloadInvalid marks a reload failure caused by invalid configuration or
@@ -128,21 +127,12 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		poller.Intake = s.intake
 	}
 
-	var queuedTickets []tickets.Ticket
-	if s.store != nil {
-		queuedTickets, err = s.store.QueuedTickets(ctx)
-		if err != nil {
-			return ReloadResult{}, fmt.Errorf("list queued jobs: %w", err)
-		}
-	}
-
 	changed := diffReload(prev.config, prev.appKeyHash, prev.factory, effectiveConfig, nextAppKeyHash, nextFactory)
 	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, effectiveConfig, nextLinear != nil)
 	githubIssuesChanged := githubIssuesPollerChanged(prev.config, prev.appKeyHash, prev.githubIssues != nil, effectiveConfig, nextAppKeyHash, nextGitHubIssues != nil)
 	forgejoIssuesChanged := forgejoIssuesPollersChanged(prev.config, effectiveConfig)
 
 	s.engine.Reload(
-		queuedTickets,
 		nextFactory,
 		effectiveConfig.Server.RunDeadline(),
 		effectiveConfig.GitHub.Handle,

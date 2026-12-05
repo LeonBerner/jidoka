@@ -423,7 +423,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatal(err)
 	}
 
-	// Job 3: created before reload (awaiting Tick) using "default" preset (which will be edited in reload).
+	// Job 3: created before reload but not yet queued, using the "default" preset (which will be edited in reload).
 	t3, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		Key: "job-3", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
 	}, "alice")
@@ -484,7 +484,8 @@ github:
 		t.Fatalf("job-2 got mutated definition: %+v", req2)
 	}
 
-	// Job 3 (created before reload, ticked after reload) also keeps its original "default" v1 definition.
+	// Job 3 was created before the reload but its run is queued after it, so it
+	// runs the reloaded definition.
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -496,8 +497,8 @@ github:
 	if err := json.Unmarshal(body, &req3); err != nil {
 		t.Fatal(err)
 	}
-	if req3.TicketID != t3.ID || len(req3.Steps) != 1 || req3.Steps[0].Name != "work" || req3.Steps[0].Run != "echo old-step" || req3.Files["prompts/rules.md"] != "Old rules v1.\n" {
-		t.Fatalf("job-3 got mutated definition: %+v", req3)
+	if req3.TicketID != t3.ID || len(req3.Steps) != 1 || req3.Steps[0].Name != "work-v2" || req3.Steps[0].Run != "echo new-step" || req3.Files["prompts/rules.md"] != "New rules v2.\n" {
+		t.Fatalf("job-3 did not get the reloaded definition: %+v", req3)
 	}
 
 	// A new job created AFTER reload gets the new definition.
@@ -725,7 +726,7 @@ github:
 			t.Fatalf("reload failed: %d %q", status, errMsg)
 		}
 
-		// Still pinned while queued before cancel.
+		// A run queued before the reload keeps its pipeline until it is cancelled.
 		resp, body := rf.call(t, http.MethodGet, "/api/v1/tickets/"+tk.ID, rf.token, nil)
 		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"work"`) {
 			t.Fatalf("pre-cancel getTicket = %d %s", resp.StatusCode, body)
@@ -758,7 +759,7 @@ github:
 		assertReloadedRun(t, req, tk.ID)
 	})
 
-	t.Run("direct store cancel and rerun invalidates stale pin", func(t *testing.T) {
+	t.Run("direct store cancel and rerun runs the reloaded config", func(t *testing.T) {
 		rf := newReloadFixture(t)
 		runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
 
@@ -777,7 +778,7 @@ github:
 			t.Fatalf("reload failed: %d %q", status, errMsg)
 		}
 
-		// Cancel and rerun directly via store (as trackers do) without HTTP unpin.
+		// Cancel and rerun directly via store, as trackers do.
 		if _, err := rf.store.Cancel(t.Context(), tk.ID, "linear"); err != nil {
 			t.Fatal(err)
 		}
@@ -804,7 +805,7 @@ github:
 		assertReloadedRun(t, req, tk.ID)
 	})
 
-	t.Run("claimed between QueuedTickets and Engine.Reload then replied to", func(t *testing.T) {
+	t.Run("claimed before the reload then replied to", func(t *testing.T) {
 		rf := newReloadFixture(t)
 		runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
 
@@ -815,13 +816,6 @@ github:
 			t.Fatal(err)
 		}
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-
-		// Snapshot queued tickets and v1 state before the runner claims the run.
-		origState := rf.server.state()
-		staleQueued, err := rf.store.QueuedTickets(t.Context())
-		if err != nil {
 			t.Fatal(err)
 		}
 
@@ -841,17 +835,9 @@ github:
 			t.Fatalf("complete initial = %d %s", resp.StatusCode, body)
 		}
 
-		// Apply reloaded config and re-inject a stale v1 pin (simulating
-		// ClaimRun interleaving between QueuedTickets and Engine.Reload).
 		reloadConfigV2(t, rf)
 		if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 			t.Fatalf("reload failed: %d %q", status, errMsg)
-		}
-		st := rf.server.state()
-		rf.server.engine.Reload(nil, origState.factory, origState.config.Server.RunDeadline(), origState.config.GitHub.Handle, origState.config.GitHub.AutoMerges(), origState.config.GitHub.StewardRetryLimit(), origState.forges)
-		rf.server.engine.Reload(staleQueued, st.factory, st.config.Server.RunDeadline(), st.config.GitHub.Handle, st.config.GitHub.AutoMerges(), st.config.GitHub.StewardRetryLimit(), st.forges)
-		if rf.server.engine.PinnedFactory(tk.ID, staleQueued[0].UpdatedAt) != origState.factory {
-			t.Fatal("expected stale v1 pin to be present for pre-claim generation")
 		}
 
 		// Reply on the finished ticket to start a new post-reload run.
@@ -877,7 +863,7 @@ github:
 	})
 }
 
-func TestReloadGetTicketWaitingForHonorsPinnedFactory(t *testing.T) {
+func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T) {
 	rf := newReloadFixture(t)
 	runnerToken := rf.newToken(t, "claude-runner", tickets.RoleRunner)
 
@@ -950,24 +936,24 @@ func TestReloadGetTicketWaitingForHonorsPinnedFactory(t *testing.T) {
 		t.Fatalf("swap reload failed: %d %q", status, errMsg)
 	}
 
-	// Pinned tickets report waiting_for from their pinned factory, matching Assign.
+	// Queued jobs report waiting_for from the factory they were queued with, matching Assign.
 	if got := waitingFor(tReview.ID); !slices.Equal(got, []string{"codex"}) {
-		t.Fatalf("pinned review waiting_for = %v, want [codex]", got)
+		t.Fatalf("queued review waiting_for = %v, want [codex]", got)
 	}
 	if got := waitingFor(tLegacy.ID); !slices.Equal(got, []string{"codex"}) {
-		t.Fatalf("pinned removed legacy waiting_for = %v, want [codex]", got)
+		t.Fatalf("queued removed legacy waiting_for = %v, want [codex]", got)
 	}
 	if got := waitingFor(tDefault.ID); len(got) != 0 {
-		t.Fatalf("pinned default waiting_for = %v, want empty", got)
+		t.Fatalf("queued default waiting_for = %v, want empty", got)
 	}
 
-	// The claude-only runner claims the pinned default ticket (and cannot claim review or legacy).
+	// The claude-only runner claims the default ticket queued before the reload (and cannot claim review or legacy).
 	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{
 		Harnesses: []string{protocol.StepsHarness, "claude"},
 		Probed:    true,
 	})
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll pinned default = %d %s", resp.StatusCode, body)
+		t.Fatalf("poll queued default = %d %s", resp.StatusCode, body)
 	}
 	var claimed runner.RunRequest
 	if err := json.Unmarshal(body, &claimed); err != nil {
@@ -980,7 +966,7 @@ func TestReloadGetTicketWaitingForHonorsPinnedFactory(t *testing.T) {
 		Harnesses: []string{protocol.StepsHarness, "claude"},
 		Probed:    true,
 	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("expected 204 while only codex-pinned tickets remain, got %d %s", resp.StatusCode, body)
+		t.Fatalf("expected 204 while only tickets queued for codex remain, got %d %s", resp.StatusCode, body)
 	}
 
 	// A new post-reload default ticket uses the reloaded factory (needs codex).
