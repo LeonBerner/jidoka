@@ -4,6 +4,8 @@ Jidoka has one Go control plane with an embedded React UI, and any number of run
 
 ## Words we use
 
+[GLOSSARY.md](GLOSSARY.md) defines every term. The ones this page relies on:
+
 - **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go code
   and database still call a job a `ticket` (for example in `internal/tickets` and `tickets.db`).
 - **Run:** one attempt to execute a job on a runner, from the first step to the last. A job can
@@ -251,6 +253,9 @@ with `agent: <name>` runs `jidoka agent <name>`, which builds the command for `c
 
 ## Packages
 
+The packages are being regrouped into domain modules ([ADR 0001](docs/adr/0001-modular-monolith.md)).
+Their imports must follow its dependency rule, which `internal/archtest` checks.
+
 ```text
 internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
@@ -274,6 +279,7 @@ internal/harness       agent files and Claude Code, Codex, Pi and agy commands a
 internal/protocol      wire types and rules shared between control plane and runners, such as what a merge step is
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
+internal/archtest      the dependency rule, checked against the import graph
 internal/fakegh        a fake gh command for tests
 internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
 ```

@@ -1,0 +1,112 @@
+# Jidoka
+
+Jidoka runs coding agents on a team's own machines. Work comes in as jobs, each job runs
+a pipeline of steps on a runner, and the result is usually a pull request.
+
+Use these words in code, docs, the UI and issues. Until
+[#67](https://github.com/LeonBerner/jidoka/issues/67) finishes the renames, the code still
+says `ticket` for job and `preset` for pipeline.
+
+## Work
+
+**Job**:
+One piece of work: one pipeline, one repository and one branch, `jidoka/<job id>`.
+_Avoid_: ticket, task, build
+
+**Run**:
+One attempt to carry out a job on a runner, from its first step to its last or to a gate.
+A job has a new run each time it is retried, rerun, replied to or resumed.
+_Avoid_: attempt, execution
+
+**Step**:
+One agent or shell command in a pipeline, run in order inside a run.
+_Avoid_: stage, task
+
+**Gate**:
+A step that pauses a job until a person approves or denies it.
+_Avoid_: approval step, checkpoint
+
+**Job source**:
+Where a job came from: the web app, the run API, MCP, an automation, a trigger, or an
+issue tracker.
+_Avoid_: origin, channel
+
+**Linked job**:
+A job another job started, through a `trigger:` step or an `on_merge:` rule. The job that
+started it is its parent.
+_Avoid_: sub-job, downstream build
+
+## Factory
+
+**Factory**:
+The files in git that say how work is done: pipelines, agents, prompts, scripts and
+automations.
+_Avoid_: config, playbooks
+
+**Pipeline**:
+A named, straight list of steps that a job runs, with optional inputs.
+_Avoid_: preset, workflow, playbook
+
+**Agent**:
+A file that picks a harness, a model and a prompt for the steps that name it.
+_Avoid_: bot, assistant
+
+**Harness**:
+A coding agent program Jidoka runs headless, such as Claude Code, Codex, Pi or Antigravity.
+_Avoid_: agent CLI, tool, model
+
+**Automation**:
+A saved job with an optional schedule, defined in the factory or in the web app.
+_Avoid_: cron job, saved job, routine
+
+**Input**:
+A named value a pipeline declares and a job supplies, available to every step.
+_Avoid_: variable, parameter, argument
+
+**Factory snapshot**:
+The exact factory and run settings a run was queued with, kept so a reload never changes
+a run already queued.
+_Avoid_: pin, version
+
+## Running
+
+**Control plane**:
+The server that holds every job and hands runs to runners. It never runs a step.
+_Avoid_: server, backend, coordinator
+
+**Runner**:
+A daemon on a laptop, VM, Docker host or Kubernetes cluster that asks the control plane for
+runs and executes their steps.
+_Avoid_: worker, agent, executor
+
+**Label**:
+A tag a runner advertises, such as `gpu`, that a pipeline or job can require with `runs_on`.
+_Avoid_: tag, selector
+
+**Checkpoint**:
+The saved state of a run's workspace, so a failed or gated job can resume from a step.
+_Avoid_: snapshot, save point
+
+## Shipping
+
+**Forge**:
+A code host Jidoka opens and merges pull requests on, such as GitHub or Forgejo.
+_Avoid_: git host, SCM, provider
+
+**Tracker**:
+An issue tracker that starts jobs and hears back about them, such as Linear or GitHub Issues.
+_Avoid_: issue source, ticketing system
+
+**Project**:
+A repository Jidoka is allowed to work on.
+_Avoid_: repo (in UI copy), workspace
+
+**Merge gate**:
+The step that rates a pull request's risk against the merge policy and decides whether
+Jidoka may merge it without a person.
+_Avoid_: risk check, auto-merge check
+
+**PR Steward**:
+The part of Jidoka that queues a fix run when a job's pull request fails its checks or
+conflicts with its base branch.
+_Avoid_: retry bot, fixer
