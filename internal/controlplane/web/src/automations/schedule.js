@@ -57,6 +57,7 @@ const same = (days, wanted) => days.length === wanted.length && days.every((day,
 const list = items => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 function dayOfWeekPhrase(days, at) {
+  if (days.length === 7) return `Daily at ${at}`;
   if (same(days, [1, 2, 3, 4, 5])) return `Weekdays at ${at}`;
   if (same(days, [0, 6])) return `Weekends at ${at}`;
   return `On ${list(days.map(day => weekdayNames[day]))} at ${at}`;

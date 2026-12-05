@@ -56,13 +56,15 @@ export function AutomationActions({ automation, onRun, onEdit, onDelete }) {
       onCancel={removal.keep}
     />;
   }
+  // Run comes last, so it sits at the same edge on every row, with or without
+  // Edit and Delete beside it.
   return <span className="inline-flex items-center justify-end gap-1">
-    <Button size="sm" className={touchButton} onClick={() => onRun(automation)} aria-label={`Run ${automation.name}`}>
-      <Play aria-hidden="true" />Run
-    </Button>
     {automation.editable && <>
       <IconButton size="sm" className={touchIcon} label={`Edit ${automation.name}`} onClick={() => onEdit(automation)}><Pencil aria-hidden="true" /></IconButton>
       <IconButton size="sm" className={touchIcon} ref={removal.trigger} label={`Delete ${automation.name}`} onClick={removal.ask}><Trash2 aria-hidden="true" /></IconButton>
     </>}
+    <Button size="sm" className={touchButton} onClick={() => onRun(automation)} aria-label={`Run ${automation.name}`}>
+      <Play aria-hidden="true" />Run
+    </Button>
   </span>;
 }
