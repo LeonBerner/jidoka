@@ -261,8 +261,9 @@ enum JobListView {
 // CreateJobRequest says what work to do, where, and how. A job either works on
 // an issue of the repository or on a prompt.
 message CreateJobRequest {
-  // key identifies this request. The same key always gets the same job, so a
-  // retry cannot start a second one. It is required, and at most 200 bytes.
+  // key identifies this request. A retry with the same key and the same kind
+  // of work (a prompt, or an issue_number) gets the same job instead of
+  // starting a second one. It is required, and at most 200 bytes.
   string key = 1;
   // repository is the connected repository to work on, as "owner/name".
   string repository = 2;

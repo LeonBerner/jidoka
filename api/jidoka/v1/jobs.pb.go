@@ -743,8 +743,9 @@ func (JobListView) EnumDescriptor() ([]byte, []int) {
 // an issue of the repository or on a prompt.
 type CreateJobRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// key identifies this request. The same key always gets the same job, so a
-	// retry cannot start a second one. It is required, and at most 200 bytes.
+	// key identifies this request. A retry with the same key and the same kind
+	// of work (a prompt, or an issue_number) gets the same job instead of
+	// starting a second one. It is required, and at most 200 bytes.
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// repository is the connected repository to work on, as "owner/name".
 	Repository string `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`

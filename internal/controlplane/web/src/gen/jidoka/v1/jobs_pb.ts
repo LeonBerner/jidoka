@@ -25,8 +25,9 @@ export const file_jidoka_v1_jobs: GenFile = /*@__PURE__*/
  */
 export type CreateJobRequest = Message<"jidoka.v1.CreateJobRequest"> & {
   /**
-   * key identifies this request. The same key always gets the same job, so a
-   * retry cannot start a second one. It is required, and at most 200 bytes.
+   * key identifies this request. A retry with the same key and the same kind
+   * of work (a prompt, or an issue_number) gets the same job instead of
+   * starting a second one. It is required, and at most 200 bytes.
    *
    * @generated from field: string key = 1;
    */

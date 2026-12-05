@@ -56,7 +56,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
 
 | Field | Meaning |
 | --- | --- |
-| `key` | Your ID for the request, at most 200 bytes. The same key returns the same job, so retries are safe |
+| `key` | Your ID for the request, at most 200 bytes. Retrying with the same key and the same kind of work (a `prompt` or an `issue_number`) returns the same job, so retries are safe |
 | `repository` | A connected repository (in `github.repositories`, or added on Settings → Projects), as `owner/name` |
 | `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`, which clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when `github.auto_merge` is `true` |
 | `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
