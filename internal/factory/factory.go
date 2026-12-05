@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -348,108 +346,12 @@ type Factory struct {
 	// Files are agents/*.md, prompts/*.md and scripts/*, by path. Every run
 	// carries them into its control directory, where steps read them.
 	Files map[string]string
+	// Sources are every file the factory was parsed from, by path. They are
+	// all that is needed to rebuild it with FromSources.
+	Sources map[string]string
 	// Updates lists shipped factory files that are out of date, edited against
 	// an older shipped version, or missing from the factory directory.
 	Updates []FileUpdate
-}
-
-// Every run carries the factory's files, so they share one size limit.
-const maxFactoryFiles = 4 << 20
-
-// Load reads and validates a factory directory.
-func Load(directory string) (*Factory, error) {
-	factory := &Factory{Presets: map[string]Preset{}, Agents: map[string]harness.Agent{}}
-	if err := eachFile(filepath.Join(directory, "agents"), "*.md", func(name, body string) error {
-		agent, err := harness.ParseAgent(name, body)
-		if err != nil {
-			return err
-		}
-		factory.Agents[name] = agent
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("agent: %w", err)
-	}
-	for _, subdir := range []string{"pipelines", "presets"} {
-		if old, _ := filepath.Glob(filepath.Join(directory, subdir, "*.toml")); len(old) > 0 {
-			return nil, fmt.Errorf("pipeline: %s is TOML, and Jidoka now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
-		}
-	}
-	rawPresets := map[string]rawPreset{}
-	pipelineSources := map[string]string{}
-	for _, subdir := range []string{"pipelines", "presets"} {
-		if err := eachFile(filepath.Join(directory, subdir), "*.yaml", func(name, body string) error {
-			relPath := subdir + "/" + name + ".yaml"
-			if prev, exists := pipelineSources[name]; exists {
-				return fmt.Errorf("duplicate pipeline %q defined in both %s and %s", name, prev, relPath)
-			}
-			preset, err := parsePreset(name, body, factory.Agents)
-			if err != nil {
-				return err
-			}
-			rawPresets[name] = preset
-			pipelineSources[name] = relPath
-			return nil
-		}); err != nil {
-			return nil, fmt.Errorf("pipeline: %w", err)
-		}
-	}
-	if len(rawPresets) == 0 {
-		return nil, fmt.Errorf("factory %s has no pipelines", directory)
-	}
-	presets, err := resolvePresets(rawPresets)
-	if err != nil {
-		return nil, fmt.Errorf("pipeline: %w", err)
-	}
-	factory.Presets = presets
-	files, err := loadFiles(directory)
-	if err != nil {
-		return nil, err
-	}
-	factory.Files = files
-	if err := eachFile(filepath.Join(directory, "automations"), "*.md", func(name, body string) error {
-		automation, err := parseAutomation(name, body)
-		if err != nil {
-			return err
-		}
-		factory.Automations = append(factory.Automations, automation)
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("automation: %w", err)
-	}
-	updates, err := Check(directory)
-	if err != nil {
-		return nil, fmt.Errorf("manifest: %w", err)
-	}
-	factory.Updates = updates
-	return factory, nil
-}
-
-// loadFiles reads the agents, prompts and scripts that steps use.
-func loadFiles(directory string) (map[string]string, error) {
-	files := map[string]string{}
-	total := 0
-	for _, kind := range []struct{ directory, pattern string }{{"agents", "*.md"}, {"prompts", "*.md"}, {"scripts", "*"}} {
-		paths, err := filepath.Glob(filepath.Join(directory, kind.directory, kind.pattern))
-		if err != nil {
-			return nil, err
-		}
-		for _, path := range paths {
-			relative := kind.directory + "/" + filepath.Base(path)
-			if !runner.FilePath.MatchString(relative) {
-				return nil, fmt.Errorf("%s: invalid file name", relative)
-			}
-			body, err := readFile(path)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", relative, err)
-			}
-			total += len(body)
-			if total > maxFactoryFiles {
-				return nil, fmt.Errorf("agents, prompts and scripts must add up to less than %d MiB", maxFactoryFiles>>20)
-			}
-			files[relative] = body
-		}
-	}
-	return files, nil
 }
 
 // Preset finds a pipeline by name.
@@ -1575,41 +1477,6 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 		}
 		if _, err := preset.ResolveVars(automation.Vars); err != nil {
 			return fmt.Errorf("automation %s: %w", automation.Name, err)
-		}
-	}
-	return nil
-}
-
-func readFile(path string) (string, error) {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() || info.Size() > maxFileBytes {
-		return "", fmt.Errorf("%s must be a regular file under 1 MiB", path)
-	}
-	body, err := os.ReadFile(path)
-	return string(body), err
-}
-
-// eachFile visits matching files in name order. A missing directory has none.
-func eachFile(directory, pattern string, visit func(name, body string) error) error {
-	paths, err := filepath.Glob(filepath.Join(directory, pattern))
-	if err != nil {
-		return err
-	}
-	sort.Strings(paths)
-	for _, path := range paths {
-		name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-		if !validName.MatchString(name) {
-			return fmt.Errorf("invalid file name %q", filepath.Base(path))
-		}
-		body, err := readFile(path)
-		if err != nil {
-			return err
-		}
-		if err := visit(name, body); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
 	return nil
