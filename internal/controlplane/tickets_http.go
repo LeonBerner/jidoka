@@ -1,14 +1,12 @@
 package controlplane
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
-	"mime"
 	"net/http"
 	"slices"
 	"sort"
@@ -59,156 +57,6 @@ func writeTicketError(w http.ResponseWriter, err error) {
 	default:
 		writeError(w, http.StatusInternalServerError, err)
 	}
-}
-
-func (s *Server) createTicket(w http.ResponseWriter, r *http.Request, tokenName string) {
-	var request sources.AssignRequest
-	if !decodeJSON(w, r, maxRequestBytes, &request) {
-		return
-	}
-	ticket, created, err := s.intake.Assign(r.Context(), request, tokenName)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	status := http.StatusOK
-	if created {
-		status = http.StatusCreated
-		actorID, actorName := s.actorInfo(r, tokenName)
-		s.audit(r, "job.started", actorID, actorName, ticket.ID, "succeeded")
-	}
-	s.writeTicket(w, r, status, ticket)
-}
-
-func (s *Server) listTickets(w http.ResponseWriter, r *http.Request, _ string) {
-	query := r.URL.Query()
-	filter := tickets.TicketFilter{
-		Repo:   query.Get("repo"),
-		Source: query.Get("source"),
-	}
-	if rawState := strings.TrimSpace(query.Get("state")); rawState != "" {
-		for _, part := range strings.Split(rawState, ",") {
-			if state := strings.TrimSpace(part); state != "" {
-				filter.States = append(filter.States, state)
-			}
-		}
-	}
-	if sortBy := strings.TrimSpace(query.Get("sort")); sortBy != "" {
-		if sortBy != "created" && sortBy != "updated" {
-			writeError(w, http.StatusBadRequest, errors.New("sort must be created or updated"))
-			return
-		}
-		filter.Sort = sortBy
-	}
-
-	view := strings.TrimSpace(query.Get("view"))
-	if view != "" && view != "board" && view != "list" {
-		writeError(w, http.StatusBadRequest, errors.New("view must be board or list"))
-		return
-	}
-
-	if view == "board" {
-		doneLimit := tickets.DefaultBoardDoneLimit
-		if raw := strings.TrimSpace(query.Get("done_limit")); raw != "" {
-			parsed, err := strconv.Atoi(raw)
-			if err != nil || parsed < 1 || parsed > tickets.MaxTicketLimit {
-				writeError(w, http.StatusBadRequest, fmt.Errorf("done_limit must be a whole number from 1 to %d", tickets.MaxTicketLimit))
-				return
-			}
-			doneLimit = parsed
-		}
-		page, err := s.store.ListBoardTickets(r.Context(), filter, doneLimit)
-		if err != nil {
-			writeTicketError(w, err)
-			return
-		}
-		s.linkPRs(page.Tickets)
-		writeJSON(w, http.StatusOK, page)
-		return
-	}
-
-	if raw := strings.TrimSpace(query.Get("limit")); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 1 || parsed > tickets.MaxTicketLimit {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("limit must be a whole number from 1 to %d", tickets.MaxTicketLimit))
-			return
-		}
-		filter.Limit = parsed
-	}
-	if raw := strings.TrimSpace(query.Get("offset")); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 0 {
-			writeError(w, http.StatusBadRequest, errors.New("offset must be a non-negative whole number"))
-			return
-		}
-		filter.Offset = parsed
-	}
-
-	page, err := s.store.ListTicketsPage(r.Context(), filter)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	s.linkPRs(page.Tickets)
-	writeJSON(w, http.StatusOK, page)
-}
-
-func (s *Server) getTicket(w http.ResponseWriter, r *http.Request, _ string) {
-	id := r.PathValue("id")
-	ticket, err := s.store.Ticket(r.Context(), id)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	entries, err := s.store.Entries(r.Context(), id)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	runs, err := s.store.Runs(r.Context(), id)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	figures, err := s.store.TicketFigures(r.Context(), id)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	children, err := s.childJobViews(r.Context(), id, mcpJobState)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	loaded := s.factoryForJob(r.Context(), ticket, runs)
-	detail := map[string]any{"ticket": s.linkPR(ticket), "entries": entries, "runs": runs, "figures": figures, "steps": presetStepsFrom(loaded, ticket.Agent, ticket.Harness, ticket.Model)}
-	if ticket.ParentTicketID != "" {
-		detail["parent_id"] = ticket.ParentTicketID
-	}
-	if len(children) > 0 {
-		detail["children"] = children
-	}
-	if runsOn := effectiveRunsOnFrom(loaded, ticket); len(runsOn) > 0 {
-		detail["runs_on"] = runsOn
-	}
-	if len(runs) > 0 && runs[len(runs)-1].Status == tickets.RunQueued {
-		runners, _, err := s.store.Fleet(r.Context())
-		if err != nil {
-			writeTicketError(w, err)
-			return
-		}
-		// waiting_for names the harnesses and waiting_for_labels names the
-		// runs_on labels no online runner has, which keep the queued run from
-		// starting.
-		missingH, missingL := waitingForFrom(loaded, s.onlineRunners(runners), ticket.Agent, ticket.Harness, ticket.Model, ticket.RunsOn)
-		if len(missingH) > 0 {
-			detail["waiting_for"] = missingH
-		}
-		if len(missingL) > 0 {
-			detail["waiting_for_labels"] = missingL
-		}
-	}
-	writeJSON(w, http.StatusOK, detail)
 }
 
 // childStepView is one step in a triggered child job's current/latest pipeline.
@@ -526,90 +374,6 @@ func presetStepIndex(preset factory.Preset, name string) int {
 	return -1
 }
 
-func (s *Server) rerunTicketWithBody(w http.ResponseWriter, r *http.Request, id, tokenName string) (tickets.Ticket, bool) {
-	var request struct {
-		FromStep string `json:"from_step"`
-	}
-	if r.Body != nil {
-		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
-		err := json.NewDecoder(r.Body).Decode(&request)
-		if err != nil && !errors.Is(err, io.EOF) {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
-			return tickets.Ticket{}, false
-		}
-	}
-	fromStep := strings.TrimSpace(request.FromStep)
-	if fromStep == "" {
-		ticket, err := s.store.Rerun(r.Context(), id, tokenName)
-		if err != nil {
-			writeTicketError(w, err)
-			return tickets.Ticket{}, false
-		}
-		return ticket, true
-	}
-	existing, err := s.store.Ticket(r.Context(), id)
-	if err != nil {
-		writeTicketError(w, err)
-		return tickets.Ticket{}, false
-	}
-	if existing.State == tickets.StateWorking || existing.State == tickets.StateWaiting {
-		writeTicketError(w, tickets.ErrStillWorking)
-		return tickets.Ticket{}, false
-	}
-	if loaded := s.state().factory; loaded != nil {
-		if preset, ok := loaded.Preset(existing.Agent); ok {
-			resumeIdx := presetStepIndex(preset, fromStep)
-			if resumeIdx < 0 {
-				writeError(w, http.StatusBadRequest, fmt.Errorf("step %q is not in pipeline %q", fromStep, existing.Agent))
-				return tickets.Ticket{}, false
-			}
-			checkoutIdx := presetStepIndex(preset, "checkout")
-			if resumeIdx == 0 || (checkoutIdx >= 0 && resumeIdx <= checkoutIdx) {
-				writeError(w, http.StatusBadRequest, fmt.Errorf("cannot resume from step %q; use a full rerun instead", fromStep))
-				return tickets.Ticket{}, false
-			}
-			_, cp, err := s.store.LatestCheckpoint(r.Context(), id)
-			if err != nil {
-				writeTicketError(w, err)
-				return tickets.Ticket{}, false
-			}
-			if cp.FailedStep != "" {
-				if failedIdx := presetStepIndex(preset, cp.FailedStep); failedIdx >= 0 && resumeIdx > failedIdx {
-					writeError(w, http.StatusBadRequest, fmt.Errorf("cannot resume from step %q after failed step %q", fromStep, cp.FailedStep))
-					return tickets.Ticket{}, false
-				}
-			}
-		}
-	}
-	ticket, err := s.store.RerunFromStep(r.Context(), id, tokenName, fromStep)
-	if err != nil {
-		writeTicketError(w, err)
-		return tickets.Ticket{}, false
-	}
-	return ticket, true
-}
-
-func (s *Server) rerunTicket(w http.ResponseWriter, r *http.Request, tokenName string) {
-	ticket, ok := s.rerunTicketWithBody(w, r, r.PathValue("id"), tokenName)
-	if !ok {
-		return
-	}
-	actorID, actorName := s.actorInfo(r, tokenName)
-	s.audit(r, "job.rerun", actorID, actorName, ticket.ID, "succeeded")
-	writeJSON(w, http.StatusOK, s.linkPR(ticket))
-}
-
-func (s *Server) cancelTicket(w http.ResponseWriter, r *http.Request, tokenName string) {
-	ticket, err := s.store.Cancel(r.Context(), r.PathValue("id"), tokenName)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	actorID, actorName := s.actorInfo(r, tokenName)
-	s.audit(r, "job.cancelled", actorID, actorName, ticket.ID, "succeeded")
-	s.writeTicket(w, r, http.StatusOK, ticket)
-}
-
 func normalizeGateReason(reason string) string {
 	reason = strings.TrimSpace(reason)
 	if !utf8.ValidString(reason) {
@@ -617,36 +381,6 @@ func normalizeGateReason(reason string) string {
 	}
 	reason = strings.ReplaceAll(reason, "\x00", "")
 	return strings.TrimSpace(truncateUTF8(reason, maxGateReasonBytes))
-}
-
-func decodeGateReason(w http.ResponseWriter, r *http.Request) (string, bool) {
-	if r.Body == nil {
-		return "", true
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
-		return "", false
-	}
-	if len(bytes.TrimSpace(body)) == 0 {
-		return "", true
-	}
-	if !hasBearerHeader(r) {
-		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || mediaType != "application/json" {
-			writeError(w, http.StatusUnsupportedMediaType, errors.New("Content-Type must be application/json"))
-			return "", false
-		}
-	}
-	var request struct {
-		Reason string `json:"reason"`
-	}
-	if err := json.Unmarshal(body, &request); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
-		return "", false
-	}
-	return normalizeGateReason(request.Reason), true
 }
 
 func (s *Server) approveGate(ctx context.Context, id, by, reason string) (tickets.Ticket, error) {
@@ -696,104 +430,6 @@ func (s *Server) denyGate(ctx context.Context, id, by, reason string) (tickets.T
 		return tickets.Ticket{}, err
 	}
 	return ticket, nil
-}
-
-func (s *Server) approveTicket(w http.ResponseWriter, r *http.Request, tokenName string) {
-	reason, ok := decodeGateReason(w, r)
-	if !ok {
-		return
-	}
-	ticket, err := s.approveGate(r.Context(), r.PathValue("id"), tokenName, reason)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	actorID, actorName := s.actorInfo(r, tokenName)
-	s.audit(r, "gate.approved", actorID, actorName, ticket.ID, "succeeded")
-	s.writeTicket(w, r, http.StatusOK, ticket)
-}
-
-func (s *Server) denyTicket(w http.ResponseWriter, r *http.Request, tokenName string) {
-	reason, ok := decodeGateReason(w, r)
-	if !ok {
-		return
-	}
-	ticket, err := s.denyGate(r.Context(), r.PathValue("id"), tokenName, reason)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	actorID, actorName := s.actorInfo(r, tokenName)
-	s.audit(r, "gate.denied", actorID, actorName, ticket.ID, "succeeded")
-	s.writeTicket(w, r, http.StatusOK, ticket)
-}
-
-func (s *Server) deleteTicket(w http.ResponseWriter, r *http.Request, tokenName string) {
-	id := r.PathValue("id")
-	if err := s.store.DeleteTicket(r.Context(), id); err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	actorID, actorName := s.actorInfo(r, tokenName)
-	s.audit(r, "job.deleted", actorID, actorName, id, "succeeded")
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) runEvents(w http.ResponseWriter, r *http.Request, _ string) {
-	id := r.PathValue("id")
-	if _, err := s.store.Run(r.Context(), id); err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	var after int64
-	if value := r.URL.Query().Get("after"); value != "" {
-		parsed, err := strconv.ParseInt(value, 10, 64)
-		if err != nil || parsed < 0 {
-			writeError(w, http.StatusBadRequest, errors.New("after must be a non-negative number"))
-			return
-		}
-		after = parsed
-	}
-	page, err := s.store.RunEvents(r.Context(), id, after)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
-}
-
-// runPatch downloads the change a run saved as a patch because it could not
-// push it, for git am.
-func (s *Server) runPatch(w http.ResponseWriter, r *http.Request, _ string) {
-	run, err := s.store.Run(r.Context(), r.PathValue("id"))
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	body, err := s.store.RunPatch(r.Context(), run.ID)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	w.Header().Set("Content-Type", "text/x-diff; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+patchName(run.TicketID)+`"`)
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
-}
-
-// patchName names a job's patch file after the job, keeping only characters
-// that are safe in a header and a file name.
-func patchName(ticketID string) string {
-	safe := strings.Map(func(r rune) rune {
-		if r == '_' || r == '-' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, ticketID)
-	if safe == "" {
-		safe = "change"
-	}
-	return safe + ".patch"
 }
 
 func (s *Server) ledger(w http.ResponseWriter, r *http.Request, _ string) {

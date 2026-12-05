@@ -41,9 +41,11 @@ type RunRequest struct {
 	BaseBranch string            `json:"base_branch,omitempty"`
 	Vars       map[string]string `json:"vars"`
 	Prompt     string            `json:"prompt"`
-	Harness    string            `json:"harness,omitempty"`
-	Model      string            `json:"model,omitempty"`
-	RunsOn     []string          `json:"runs_on,omitempty"`
+	// Title names the job. It is the prompt's first line when empty.
+	Title   string   `json:"title,omitempty"`
+	Harness string   `json:"harness,omitempty"`
+	Model   string   `json:"model,omitempty"`
+	RunsOn  []string `json:"runs_on,omitempty"`
 	// Origin is where the request came from: tickets.OriginWeb for the web
 	// app, and tickets.OriginAPI otherwise. The caller sets it, not the body.
 	Origin string `json:"-"`
@@ -84,6 +86,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (ticket
 		baseBranch: request.BaseBranch,
 		vars:       request.Vars,
 		prompt:     request.Prompt,
+		title:      strings.TrimSpace(request.Title),
 		harness:    harnessName,
 		model:      model,
 		runsOn:     runsOn,
@@ -137,10 +140,10 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (tickets.T
 // origin is where it came from, such as web or linear, and link is the URL
 // of the original issue or message, if there is one.
 type start struct {
-	source, origin, link, key, preset, repo, baseBranch, prompt, harness, model, by string
-	parentTicketID, mergeSHA                                                        string
-	vars                                                                            map[string]string
-	runsOn                                                                          []string
+	source, origin, link, key, preset, repo, baseBranch, prompt, title, harness, model, by string
+	parentTicketID, mergeSHA                                                               string
+	vars                                                                                   map[string]string
+	runsOn                                                                                 []string
 	// preResolved skips re-looking up the preset and resolving its vars when
 	// the caller (such as Poller) has already validated against Intake.
 	preResolved  bool
@@ -174,7 +177,7 @@ func (i *Intake) start(ctx context.Context, job start) (tickets.Ticket, bool, er
 		return tickets.Ticket{}, false, err
 	}
 	if !connected {
-		return tickets.Ticket{}, false, invalid("vars.repo %q is not connected", job.repo)
+		return tickets.Ticket{}, false, invalid("repository %q is not connected", job.repo)
 	}
 	resolvedVars := job.resolvedVars
 	if !job.preResolved {
@@ -197,13 +200,17 @@ func (i *Intake) start(ctx context.Context, job start) (tickets.Ticket, bool, er
 	if prompt == "" {
 		return tickets.Ticket{}, false, invalid("prompt is required")
 	}
+	jobTitle := job.title
+	if jobTitle == "" {
+		jobTitle = title(prompt)
+	}
 	return i.Store.CreateTicket(ctx, tickets.NewTicket{
 		Source:         job.source,
 		Origin:         job.origin,
 		SourceURL:      job.link,
 		Repo:           repository,
 		BaseBranch:     job.baseBranch,
-		Title:          title(prompt),
+		Title:          jobTitle,
 		Body:           prompt,
 		Agent:          job.preset,
 		Harness:        job.harness,
