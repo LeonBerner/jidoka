@@ -256,11 +256,12 @@ func (s *Seatbelt) Prepare(root string, readOnly, environment []string) (Policy,
 	if _, err := rand.Read(tag); err != nil {
 		return Policy{}, nil, fmt.Errorf("sandbox: %w", err)
 	}
+	fixed := append([]string{shims}, readOnly...)
 	policy := Policy{
 		Read:     s.readable(root, filepath.SplitList(path)),
 		Write:    append([]string{root}, s.write...),
-		ReadOnly: append([]string{shims}, readOnly...),
-		Pinned:   pinned(root, append([]string{shims}, readOnly...)),
+		ReadOnly: fixed,
+		Pinned:   pinned(root, fixed),
 		Deny:     slices.Clone(s.deny),
 		Tag:      "jidoka-" + hex.EncodeToString(tag),
 	}

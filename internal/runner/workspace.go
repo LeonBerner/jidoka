@@ -368,7 +368,8 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 		workspace.Environment = freshToken(ctx, request, workspace.Environment)
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
 		stderr := &lastLine{}
-		result, shipped, err := runStep(ctx, request, step, workspace, dataDirectory, log, time.Until(deadline), stderr)
+		_, merges := protocol.ParseMergeStep(step.Run)
+		result, shipped, err := runStep(ctx, request, step, merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
 		if result.State == "" {
 			result.State = StateFailed
 		}
@@ -404,7 +405,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 			break
 		}
-		if _, merges := protocol.ParseMergeStep(step.Run); merges {
+		if merges {
 			handedOver = shipped
 		}
 		if resumeIdx >= 0 && index == checkoutIdx && index < resumeIdx && !restored {
@@ -538,7 +539,7 @@ func stepOverrideEnvironment(base []string, step Step) []string {
 
 // runStep runs one command step. A merge step, whose whole command is jidoka
 // merge, also returns the pull request it handed over, if any.
-func runStep(ctx context.Context, request RunRequest, step Step, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *protocol.Ship, error) {
+func runStep(ctx context.Context, request RunRequest, step Step, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *protocol.Ship, error) {
 	if remaining <= 0 {
 		return Result{State: StateTimedOut}, nil, errors.New("the run timed out before this step started")
 	}
@@ -559,7 +560,7 @@ func runStep(ctx context.Context, request RunRequest, step Step, workspace Works
 	environment := stepOverrideEnvironment(workspace.Environment, step)
 	var handover *handoff
 	var extraFiles []*os.File
-	if _, merges := protocol.ParseMergeStep(step.Run); merges {
+	if merges {
 		var err error
 		if handover, err = openHandoff(); err != nil {
 			return Result{}, nil, err

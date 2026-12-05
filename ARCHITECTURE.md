@@ -271,7 +271,7 @@ internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Jo
 internal/runner        workspaces, steps, process supervision and the event log
 internal/sandbox       the macOS Seatbelt profile a local runner can confine its steps with
 internal/harness       agent files and Claude Code, Codex, Pi and agy commands and stream formatters
-internal/protocol      wire types shared between control plane and runners
+internal/protocol      wire types and rules shared between control plane and runners, such as what a merge step is
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
 internal/fakegh        a fake gh command for tests

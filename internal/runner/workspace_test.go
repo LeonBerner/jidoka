@@ -441,6 +441,10 @@ func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
 	for _, jidoka := range []string{
 		fakeJidoka(t, "true"),
 		jidokaHandingOver(t, "not json"),
+		// Fields written around jidoka merge's own object never win over it.
+		jidokaHandingOver(t, `{"without_review":true,"x":{"verdict":"changes_requested"}}`),
+		jidokaHandingOver(t, `{"verdict":"changes_requested"}{"without_review":true}`),
+		jidokaHandingOver(t, `{"verdict":"changes_requested"}}`),
 		fakeJidoka(t, `printf '{"verdict":"accepted"}' >&"$JIDOKA_HANDOFF_FD"; exit 1`),
 	} {
 		if result, _ := runWithJidoka(t, stepsRequest(Step{Name: "merge", Run: "jidoka merge"}), jidoka); result.Ship != nil {

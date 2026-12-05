@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"os"
@@ -54,9 +55,14 @@ func (h *handoff) ship() *protocol.Ship {
 	if len(body) == 0 || len(body) > maxControlFile {
 		return nil
 	}
-	var request protocol.Ship
-	if json.Unmarshal(body, &request) != nil {
+	// Only one Ship, and only its own fields, so nothing that wrote around
+	// jidoka merge's own object can add fields that win over it.
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	var handed protocol.Ship
+	var rest json.RawMessage
+	if decoder.Decode(&handed) != nil || decoder.Decode(&rest) != io.EOF {
 		return nil
 	}
-	return &request
+	return &handed
 }
