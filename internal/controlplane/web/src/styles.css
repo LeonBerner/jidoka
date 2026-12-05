@@ -354,9 +354,10 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
   .page { gap: 16px; padding: 20px 16px 48px; }
 }
 
-/* Shared (#29 to #32). The Settings pages not yet on the tokens sit in .settings-body, a region on the legacy
+/* Shared (#30 to #32). The Settings pages not yet on the tokens sit in .settings-body, a region on the legacy
  * palette inside the token shell (settings/shell.jsx). In light it is a dark panel, as every older page is,
- * until each page moves. Their head, skeletons, facts and rows follow. */
+ * until each page moves. Their head, skeletons and rows follow. #29 GitHub and Linear moved to the tokens and
+ * took their facts, links, warnings, mappings and how-to rules with them. */
 .settings-body { display: flex; min-width: 0; max-width: 820px; flex: 1; flex-direction: column; gap: 20px; color: var(--foreground); font-family: var(--legacy-sans); font-size: 13.5px; line-height: 1.5; letter-spacing: -.006em; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
 @media (prefers-color-scheme: light) { .settings-body { border-radius: 10px; background: var(--background); padding: 20px; } }
 .settings-head { min-height: 52px; }
@@ -370,7 +371,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .skeleton-stack { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
 .skeleton-grow { flex: 1; }
 .skeleton-sub { display: inline-block; width: 220px; max-width: 100%; height: 13px; vertical-align: middle; }
-.skeleton-heading { width: 120px; height: 15px; }
 .skeleton-label { width: 92px; height: 13px; }
 .skeleton-title { width: 148px; max-width: 100%; height: 14px; }
 .skeleton-text { width: 280px; max-width: 100%; height: 12px; opacity: .75; }
@@ -386,30 +386,12 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .skeleton-pipeline-node { display: flex; min-width: 120px; flex: 1 1 0; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); padding: 9px 10px; }
 .skeleton-agent-row { display: grid; grid-template-columns: 14px 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; }
 .settings-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.settings-link { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); font-size: 13px; }
-.settings-link:hover { text-decoration: underline; }
-.settings-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.settings-facts { margin: 0; }
-.settings-fact { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 16px; padding: 13px 16px; }
-.settings-fact + .settings-fact { border-top: 1px solid var(--border); }
-.settings-fact dt { color: var(--muted-foreground); font-size: 14px; }
-.settings-fact dd { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
-.settings-fact dd .ticket-meta { margin-top: 4px; }
-.settings-facts code, .settings-row code, .page-note code, .settings-howto code, .empty code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.settings-values { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.settings-row code, .page-note code, .empty code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 13px 16px; }
 .settings-row-main { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .settings-row-main strong { font-weight: 600; overflow-wrap: anywhere; }
 .settings-row-main svg { color: var(--foreground); }
 .settings-row > .ticket-meta { flex-basis: 100%; margin-top: -4px; }
-.settings-warnings { display: flex; flex-basis: 100%; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.settings-warnings li:not(.form-error) { display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; background: var(--warning-soft); padding: 8px 10px; color: var(--warning); font-size: 13px; line-height: 1.5; }
-.settings-warnings svg { flex: none; margin-top: 2px; }
-.settings-map { justify-content: flex-start; font-size: 14px; }
-.settings-map strong { min-width: 64px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
-.settings-map > span[aria-hidden] { color: var(--faint); }
-.settings-howto { display: grid; gap: 12px; justify-items: start; }
-.settings-howto ol { display: grid; gap: 8px; margin: 0; padding-left: 20px; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; list-style: decimal; }
 .token-times { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin: 0; font-size: 13px; }
 .token-times div { display: flex; align-items: baseline; gap: 6px; }
 .token-times dt { color: var(--faint); }
@@ -498,7 +480,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .agent-inspector { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
 
 @media (max-width: 767px) {
-  .settings-fact { grid-template-columns: minmax(0, 1fr); }
   .preset-meta-row { grid-template-columns: minmax(0, 1fr); }
   .token-row { grid-template-columns: minmax(0, 1fr); }
   .token-actions { justify-content: flex-start; }

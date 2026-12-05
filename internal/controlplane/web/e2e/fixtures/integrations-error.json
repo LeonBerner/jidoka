@@ -1,0 +1,18 @@
+{
+  "description": "The working install while the control plane cannot answer for its integrations: every other page answers, GitHub and Linear settings fail with a 500.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/v1/settings/github": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t ask GitHub about the projects: the API rate limit is used up until 12:42. Wait for it to reset, then retry."
+      }
+    },
+    "GET /api/v1/settings/linear": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t read the Linear settings: the control plane is reloading config.yaml. Retry in a moment."
+      }
+    }
+  }
+}
