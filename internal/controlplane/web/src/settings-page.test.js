@@ -302,8 +302,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.match(unmapped.textContent, /No projects or teams are mapped/);
   assert.match(unmapped.querySelector("a").getAttribute("href"), /linear\.md#which-repository-a-job-runs-in/);
 
-  // Pipelines and agents: the old #/settings/presets address redirects here; the page itself is
-  // read in pipelines-screen.test.js.
   await go("#/settings/presets");
   await eventually(() => assert.equal(window.location.hash, "#/settings/pipelines"));
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));

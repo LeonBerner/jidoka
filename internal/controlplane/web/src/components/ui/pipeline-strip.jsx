@@ -1,7 +1,5 @@
 import { cn, focusRing, pressable } from "@/lib/utils";
 
-// edges are the node borders that say where the line stopped or waits. Every
-// other node keeps the neutral edge: its icon and word carry its state.
 const edges = {
   stopped: "border-(--status-stopped)",
   attention: "border-(--status-attention)",

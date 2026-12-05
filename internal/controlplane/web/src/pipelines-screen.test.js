@@ -1,8 +1,3 @@
-// Settings: Pipelines and agents as redesigned on the design system (#31):
-// pipelines drawn with the strip Job detail uses, each step's details in a
-// dialog that holds focus and gives it back, agents in disclosures, loading,
-// empty and error states, and nothing drawn outside the tokens. Each test
-// reads the same fixture scenarios the browser tests do.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
@@ -18,8 +13,6 @@ async function eventually(check, attempts = 80) {
   }
 }
 
-// mount renders the page in a fresh DOM against a fixture scenario. answer can
-// replace a response, or hold it by returning a promise.
 async function mount(context, scenario, { answer } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/pipelines", pretendToBeVisual: true });
   const previous = new Map();
@@ -79,9 +72,9 @@ test("every kind of step is named and drawn from one table, and none takes a hue
 test("agents lay out as reusable roles first, with pipeline-specific and unused agents folded behind them", async () => {
   const { agentSections } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/agent-sections.js");
   const agents = [
-    { name: "implement", harness: "claude", prompt: "Implement.", pipelines: ["default", "web"] },
-    { name: "writer", harness: "agy", prompt: "Write.", pipelines: ["spec"] },
-    { name: "scratch", harness: "pi", prompt: "Old.", pipelines: [] },
+    { name: "implement", harness: "claude", prompt: "Implement.", pipelines: ["default", "web"], uses: [] },
+    { name: "writer", harness: "agy", prompt: "Write.", pipelines: ["spec"], uses: [] },
+    { name: "scratch", harness: "pi", prompt: "Old.", pipelines: [], uses: [] },
   ];
   const shown = agentSections(agents).map(section => [section.key, section.fold || null, section.blocks.map(block => [block.heading, block.label, block.groups.map(group => group.key)])]);
   assert.deepEqual(shown, [
@@ -89,7 +82,7 @@ test("agents lay out as reusable roles first, with pipeline-specific and unused 
     ["pipelines", "Pipeline-specific agents (1)", [["Only in spec", "Agents only in spec", ["writer"]]]],
     ["unused", "Unused agents (1)", [["", "Unused agents", ["scratch"]]]],
   ]);
-  const alone = agentSections([{ name: "scratch", harness: "pi", prompt: "Old.", pipelines: [] }]);
+  const alone = agentSections([{ name: "scratch", harness: "pi", prompt: "Old.", pipelines: [], uses: [] }]);
   assert.deepEqual(alone.map(section => [section.key, section.fold || null, section.blocks[0].heading]), [["unused", null, "Unused agents"]], "with nothing else in use, unused agents are the page");
   assert.deepEqual(agentSections([]), []);
 });

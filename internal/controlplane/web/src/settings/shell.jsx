@@ -65,8 +65,6 @@ function SettingsNav({ topics, current, attention }) {
   </nav>;
 }
 
-// SettingsPage shows how Jidoka is configured, one topic a page, beside a
-// side nav. Non-admins only see Pipelines and My Account.
 export function SettingsPage({ page, setup, me, role = "admin", onSignedOut, onSetupChange }) {
   const current = resolveSettingsPage(page, role);
   const Page = pages[current] || AccountPage;

@@ -5,8 +5,6 @@ import { factoryUpdateLine } from "../../settings.js";
 
 const notes = { edited: "edited locally", missing: "missing" };
 
-// FactoryNotice says that files the factory shipped with are out of date, which
-// ones, and the two commands that bring them up to date.
 export function FactoryNotice({ updates }) {
   return <Banner title={factoryUpdateLine(updates)} data-factory-warning>
     <p>Run <Code>jidoka factory upgrade</Code>, then <Code>jidoka reload</Code>.</p>

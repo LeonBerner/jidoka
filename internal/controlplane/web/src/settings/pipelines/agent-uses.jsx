@@ -5,8 +5,6 @@ import { Code } from "@/components/ui/code";
 import { AgentBadge } from "../../agent-badge.jsx";
 import { agentOverridden } from "../../settings.js";
 
-// AgentUses lists the steps that run an agent: the pipeline and step, what
-// runs it there, and whether that differs from the agent's own file.
 export function AgentUses({ uses, fileAgentFor, label }) {
   return <ul aria-label={label} className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
     {uses.map((use, index) => {

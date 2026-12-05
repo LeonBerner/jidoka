@@ -11,8 +11,6 @@ import { PipelineMeta } from "./pipeline-meta.jsx";
 import { StepInspectorDialog } from "./step-inspector-dialog.jsx";
 import { StepStrip } from "./step-strip.jsx";
 
-// PipelineBadges say what sets a pipeline apart: that it is the default, what
-// it extends, the harness or model it overrides, and how long it may run.
 function PipelineBadges({ pipeline, isDefault }) {
   const timeout = durationShort(pipeline.timeout_millis);
   return <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -27,8 +25,6 @@ function PipelineBadges({ pipeline, isDefault }) {
   </span>;
 }
 
-// PipelineCard is one pipeline: its steps as the strip Job detail draws, the
-// details around them, and a dialog for the step that was chosen.
 export function PipelineCard({ pipeline, isDefault, agentsByName }) {
   const [openIndex, setOpenIndex] = useState(null);
   const step = openIndex === null ? null : pipeline.steps[openIndex];

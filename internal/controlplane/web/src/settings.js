@@ -234,14 +234,6 @@ export function agentFrontMatter(agent) {
   return lines.join("\n");
 }
 
-// agentUses lists where an agent file runs: each step that uses it, with the
-// harness and model that step runs it on.
-export function agentUses(agent) {
-  if (agent.uses?.length) return agent.uses;
-  return (agent.pipelines || []).map(pipeline => ({ pipeline, step: "", harness: agent.harness, model: agent.model || "" }));
-}
-
-// pipelinesLine says how many pipelines and agents the factory holds.
 export function pipelinesLine(pipelines = [], agents = []) {
   const count = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
   return `${count(pipelines, "pipeline", "pipelines")} and ${count(agents, "agent", "agents")}.`;
@@ -288,7 +280,7 @@ export function groupAgents(agents = []) {
     for (const variant of sorted) {
       const variantPipelines = agentPipelines(variant);
       for (const pipeline of variantPipelines) pipelineSet.add(pipeline);
-      for (const use of agentUses(variant)) uses.push({ ...use, agent: variant.name });
+      for (const use of variant.uses) uses.push({ ...use, agent: variant.name });
     }
     const harnesses = [...new Set(sorted.map(variant => variant.harness).filter(Boolean))];
     return {

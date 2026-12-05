@@ -1,11 +1,5 @@
 import { groupAgents } from "../../settings.js";
 
-// agentSections lays the agent files out as the page shows them: a section
-// per kind of agent, each in blocks that name their agents' groups. A section
-// with a fold starts closed, so the agents most people look for lead the
-// page. Reusable roles lead. Pipeline-specific agents fold away behind them
-// when there are reusable roles, and list under their pipeline's name when
-// there are not. Unused agents fold unless nothing else is in use.
 export function agentSections(agents) {
   const grouped = groupAgents(agents);
   const specific = grouped.pipelineGroups.reduce((sum, entry) => sum + entry.groups.length, 0);

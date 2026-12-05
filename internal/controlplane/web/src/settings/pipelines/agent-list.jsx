@@ -20,7 +20,6 @@ function Section({ section, fileAgentsByName }) {
   </PanelSection>;
 }
 
-// AgentList is every agent file, grouped as agentSections lays them out.
 export function AgentList({ agents, fileAgentsByName }) {
   return <Panel title="Agents" data-agents>
     {agentSections(agents).map(section => <Section key={section.key} section={section} fileAgentsByName={fileAgentsByName} />)}

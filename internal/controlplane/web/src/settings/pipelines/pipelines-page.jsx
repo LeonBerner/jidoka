@@ -22,9 +22,6 @@ function NoAgents() {
   </EmptyState>;
 }
 
-// PipelinesPage shows the pipelines and agents Jidoka runs jobs with, read
-// from the factory. It is read only: the factory changes in git and the
-// control plane picks the change up on reload.
 export function PipelinesPage({ onSignedOut }) {
   const { data, error, refreshing, retrying, retry } = useResource(["/api/v1/pipelines", "/api/v1/agents"], onSignedOut);
   const [{ pipelines = [], default: defaultPipeline, updates = [] } = {}, { agents = [] } = {}] = data || [];

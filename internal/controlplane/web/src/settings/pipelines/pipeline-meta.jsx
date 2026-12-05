@@ -26,9 +26,6 @@ function MergeLine({ spec }) {
 
 const list = "m-0 flex list-none flex-col gap-2 p-0";
 
-// PipelineMeta is what a pipeline asks for and does around its steps: the
-// runner labels it needs, the inputs a run takes and the pipelines it starts
-// when it merges. It draws nothing for a pipeline that has none.
 export function PipelineMeta({ pipeline }) {
   const runsOn = pipeline.runs_on || [];
   const inputs = pipelineInputs(pipeline);

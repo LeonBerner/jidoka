@@ -4,7 +4,7 @@ import { Code } from "@/components/ui/code";
 import { Disclosure } from "@/components/ui/disclosure";
 import { agentSummary, harnessLabel } from "../../agents.js";
 import { HarnessMark } from "../../harness-mark.jsx";
-import { agentFrontMatter, agentUses } from "../../settings.js";
+import { agentFrontMatter } from "../../settings.js";
 import { AgentUses } from "./agent-uses.jsx";
 import { Block, FrontMatter, Lines } from "./block.jsx";
 
@@ -34,7 +34,7 @@ function RowSummary({ group }) {
 }
 
 function Variant({ variant }) {
-  const uses = agentUses(variant);
+  const uses = variant.uses;
   return <li data-variant={variant.name} className="flex min-w-0 flex-col gap-3 border-t border-border-subtle pt-3 first:border-t-0 first:pt-0">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <HarnessMark harness={variant.harness} className="size-(--size-icon-md)" />
@@ -68,8 +68,6 @@ function Detail({ group, fileAgentsByName }) {
   </div>;
 }
 
-// AgentGroupRow is one agent file, or the agent files that share one prompt,
-// on a line that opens to its front matter, where it runs and its prompt.
 export function AgentGroupRow({ group, fileAgentsByName }) {
   return <li data-agent-group={group.primary.name} className="border-t border-border-subtle first:border-t-0">
     <Disclosure summary={<RowSummary group={group} />} summaryClassName="min-h-(--size-row-default) px-2 py-2 max-sm:min-h-(--size-row-touch)">

@@ -21,8 +21,6 @@ function StepFooter({ step }) {
   return preview ? <Code title={preview} className="mt-1 block max-w-full truncate">{preview}</Code> : null;
 }
 
-// StepStrip is a pipeline's steps in the order they run, as the strip Job
-// detail draws. Each step opens its details, and the open one is selected.
 export function StepStrip({ pipeline, agentsByName, openIndex, onOpen }) {
   return <PipelineStrip label={`Steps of ${pipeline.name}`}>
     {pipeline.steps.map((step, index) => {

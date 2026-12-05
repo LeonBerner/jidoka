@@ -9,9 +9,7 @@ import { agentFrontMatter, agentOverridden, durationShort, sortedEntries } from 
 import { Block, FrontMatter, Lines } from "./block.jsx";
 import { kindOf, stepKinds } from "./step-kinds.js";
 
-// uniqueAgents is each agent a step runs once: a step that runs the same
-// agent on two harnesses lists both.
-function uniqueAgents(step) {
+function distinctAgentRuns(step) {
   const seen = new Map();
   for (const agent of step.agents || []) seen.set(`${agent.name}\u0000${agent.harness}\u0000${agent.model || ""}`, agent);
   return [...seen.values()];
@@ -62,13 +60,10 @@ function TriggerBlocks({ trigger }) {
   </>;
 }
 
-// StepInspectorDialog is one step read in full: its command, scripts and gate
-// or trigger, and each agent it runs with that agent's front matter and
-// prompt. Nothing in it edits the factory.
 export function StepInspectorDialog({ pipeline, step, index, agentsByName }) {
   const kind = kindOf(step);
   const scripts = step.scripts || [];
-  const agents = uniqueAgents(step);
+  const agents = distinctAgentRuns(step);
   const empty = !step.run && !step.gate && !step.trigger && !scripts.length && !agents.length;
   return <DialogContent title={`Step ${index + 1}, ${step.name}`} description={`${kind.label} step in ${pipeline.name}`} className="max-w-(--size-form)" data-step-inspector={step.name}>
     <div className="flex flex-col gap-4">

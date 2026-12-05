@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentFrontMatter, agentOverridden, agentUses, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, sortedEntries, stepKind, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, sortedEntries, stepKind, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
 
 test("the side nav lists one page per topic, overview first", () => {
   assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
@@ -117,21 +117,20 @@ test("durations, front matter, and override detection format cleanly", () => {
 test("groupAgents separates reusable roles, collapses identical prompts, groups pipeline-specific agents, and isolates unused agents", () => {
   // Single pipeline keeps active agents flat and separates unused ones.
   const single = groupAgents([
-    { name: "implement", harness: "claude", prompt: "Implement.", pipelines: ["default"] },
-    { name: "unused", harness: "codex", prompt: "Unused.", pipelines: [] },
+    { name: "implement", harness: "claude", prompt: "Implement.", pipelines: ["default"], uses: [] },
+    { name: "unused", harness: "codex", prompt: "Unused.", pipelines: [], uses: [] },
   ]);
   assert.equal(single.hasShared, false);
   assert.deepEqual(single.primary.map(group => group.key), ["implement"]);
   assert.deepEqual(single.pipelineGroups, []);
   assert.deepEqual(single.unused.map(group => group.key), ["unused"]);
 
-  // Shared roles, duplicate-prompt variants, pipeline-specific agents, and unused agents .
   const mixed = groupAgents([
-    { name: "implement", harness: "claude", prompt: "Implement the task.", pipelines: ["default"] },
-    { name: "implement-neon", harness: "agy", model: "gemini-4-neon-high", prompt: "  Implement the task.\n", pipelines: ["neon"] },
-    { name: "review", harness: "claude", prompt: "Review the diff.", pipelines: ["default", "neon"] },
-    { name: "writer", harness: "claude", prompt: "Write a spec.", pipelines: ["spec"] },
-    { name: "scratch", harness: "pi", prompt: "Old prompt.", pipelines: [] },
+    { name: "implement", harness: "claude", prompt: "Implement the task.", pipelines: ["default"], uses: [] },
+    { name: "implement-neon", harness: "agy", model: "gemini-4-neon-high", prompt: "  Implement the task.\n", pipelines: ["neon"], uses: [] },
+    { name: "review", harness: "claude", prompt: "Review the diff.", pipelines: ["default", "neon"], uses: [] },
+    { name: "writer", harness: "claude", prompt: "Write a spec.", pipelines: ["spec"], uses: [] },
+    { name: "scratch", harness: "pi", prompt: "Old prompt.", pipelines: [], uses: [] },
   ]);
   assert.equal(mixed.hasShared, true);
   assert.deepEqual(mixed.primary.map(group => group.key), ["implement", "review"]);
@@ -145,19 +144,12 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
 
   // Multiple pipelines with completely disjoint agents group by pipeline.
   const disjoint = groupAgents([
-    { name: "coder", harness: "claude", prompt: "Code.", pipelines: ["coding"] },
-    { name: "writer", harness: "agy", prompt: "Write.", pipelines: ["spec"] },
+    { name: "coder", harness: "claude", prompt: "Code.", pipelines: ["coding"], uses: [] },
+    { name: "writer", harness: "agy", prompt: "Write.", pipelines: ["spec"], uses: [] },
   ]);
   assert.equal(disjoint.hasShared, false);
   assert.deepEqual(disjoint.primary, []);
   assert.deepEqual(disjoint.pipelineGroups.map(entry => entry.pipeline), ["coding", "spec"]);
-});
-
-test("an agent's uses are its own, or one per pipeline it is in when the server sent none", () => {
-  const sent = { name: "review", harness: "claude", uses: [{ pipeline: "reviewed", step: "review", harness: "codex", model: "gpt-5" }], pipelines: ["reviewed"] };
-  assert.deepEqual(agentUses(sent), sent.uses);
-  assert.deepEqual(agentUses({ name: "write", harness: "agy", pipelines: ["spec"] }), [{ pipeline: "spec", step: "", harness: "agy", model: "" }]);
-  assert.deepEqual(agentUses({ name: "idle", harness: "pi" }), []);
 });
 
 test("the pipelines line counts both, singular and plural", () => {

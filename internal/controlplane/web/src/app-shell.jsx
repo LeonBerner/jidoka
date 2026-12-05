@@ -6,10 +6,6 @@ import { cn, focusRing, pressable } from "@/lib/utils";
 import { navHref, navigation, phoneBarPages, settingsHref } from "./routes.js";
 import { shortcutKeys } from "./shortcuts.js";
 
-// The app shell: on a desktop a sidebar beside the page; on a phone a top bar
-// above it and a bar of five pages along the bottom. It and every page inside
-// it are drawn on the tokens, so they follow the theme.
-
 const icons = { inbox: Inbox, dashboard: ChartColumn, jobs: Rows3, automations: CalendarClock, runners: Server, settings: Settings2 };
 const groups = ["work", "factory"];
 const byPage = Object.fromEntries(navigation.map(item => [item.page, item]));
@@ -152,7 +148,6 @@ function PhoneBar({ active, role, inboxCount }) {
 // phoneBarSpace keeps the end of a page clear of the phone bar.
 const phoneBarSpace = "pb-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] md:pb-0";
 
-// AppShell lays the shell around a page.
 export function AppShell({ active, role, inboxCount = 0, settingsAttention = false, handle, avatar, onOpenPalette, signOut, children }) {
   return <div className="flex min-h-dvh flex-col md:flex-row">
     <Sidebar active={active} role={role} inboxCount={inboxCount} settingsAttention={settingsAttention} handle={handle} avatar={avatar} onOpenPalette={onOpenPalette} signOut={signOut} />

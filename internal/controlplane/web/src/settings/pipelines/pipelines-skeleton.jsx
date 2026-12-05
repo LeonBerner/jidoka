@@ -20,8 +20,6 @@ function PipelineSkeleton({ name }) {
   </div>;
 }
 
-// PipelinesSkeleton holds the page's layout while the factory is read: a panel
-// per pipeline with its steps in a row, then the agents' rows.
 export function PipelinesSkeleton() {
   return <div data-settings-skeleton role="status" aria-busy="true" className="flex flex-col gap-6">
     <span className="sr-only">Loading pipelines</span>
