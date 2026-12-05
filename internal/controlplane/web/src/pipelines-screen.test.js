@@ -277,7 +277,7 @@ test("while the factory loads the page shows its own layout: pipeline panels wit
 test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", async () => {
   const folder = "./settings/pipelines/";
   const files = (await readdir(new URL(folder, import.meta.url))).map(name => folder + name);
-  files.push("./job/pipeline.jsx", "./components/ui/pipeline-strip.jsx", "./agent-badge.jsx");
+  files.push("./job/pipeline.tsx", "./components/ui/pipeline-strip.jsx", "./agent-badge.jsx");
   const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|ticket-meta|label|panel|preset-[\w-]+|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
   for (const file of files) {
     const code = (await readFile(new URL(file, import.meta.url), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");

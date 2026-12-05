@@ -3,7 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isListRunners } from "./test-fixtures.js";
+import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
 
 async function eventually(check, attempts = 60) {
   for (let i = 0; i < attempts; i++) {
@@ -47,7 +47,7 @@ test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Ac
       if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "viewer", version: "v1.0.0", user: { id: "usr_1", github_login: "obs", name: "Observer", email: "obs@example.com", avatar_url: "" } });
       if (url === "/api/v1/setup") { fetchedSetup = true; return reply(403, { error: "forbidden" }); }
       if (isListRunners(url)) return connectReply({ runners: [{ name: "old-runner", kind: "local", lastContact: "2026-01-01T00:00:00Z", jobs: [] }], queue: { waiting: 0 } });
-      if (url.startsWith("/api/v1/tickets")) return reply(200, { tickets: [], total: 0, limit: 50, offset: 0, has_more: false, done_total: 0, done_limit: 20 });
+      if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
       if (url === "/api/v1/me/sessions") return reply(200, { sessions: [{ id: "ses_1", auth_method: "github", user_agent: "Chrome", ip_address: "127.0.0.1", created_at: "2026-11-26T12:00:00Z", last_seen_at: "2026-11-26T12:00:00Z", current: true }] });
       return reply(404, { error: `unexpected ${url}` });
     },
@@ -134,7 +134,7 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
       if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "member", version: "v1.0.0", user: { id: "usr_2", github_login: "dev", name: "Dev", email: "dev@example.com", avatar_url: "" } });
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (url.startsWith("/api/v1/stats")) return reply(200, { days: 14, repositories: [], jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 }, daily: [], presets: [], repos: [], sources: [], models: [], model_steps: [] });
-      if (url.startsWith("/api/v1/tickets")) return reply(200, { tickets: [], total: 0, limit: 50, offset: 0, has_more: false, done_total: 0, done_limit: 20 });
+      if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
       if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Code.", steps: [] }] });
       if (url === "/api/v1/repositories") return reply(200, { repositories: [] });
       return reply(404, { error: `unexpected ${url}` });

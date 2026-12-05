@@ -1,19 +1,67 @@
-// The inbox and the command palette, in the whole app, against the browser
-// tests' fixture scenarios (e2e/fixtures/), so both kinds of test read the
-// same install.
+// The inbox and the command palette, in the whole app. Everything but the jobs
+// comes from the browser tests' fixture scenarios (e2e/fixtures/), so both kinds
+// of test read the same install; the jobs are the factory's, served the way
+// JobService answers them.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
 import { loadScenario, now, respond } from "../e2e/fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract } from "./test-fixtures.js";
+
+const c = await contract();
+const { JobState, job } = c;
 
 const globals = ["window", "document", "navigator", "localStorage", "Node", "Event", "CustomEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "HashChangeEvent", "HTMLElement", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"];
 
+const gateJob = job({
+  id: "t_gate",
+  title: "Backfill the customer region column before the EU split",
+  state: JobState.WAITING,
+  repository: "acme/api",
+  source: "api",
+  createdBy: "deploy-bot",
+  updatedAt: "2026-06-01T11:21:26.8Z",
+  gate: {
+    step: "approve-migration",
+    message: "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
+    waitingSince: "2026-06-01T11:21:26.8Z",
+    timeoutAt: "2026-06-02T11:21:26.8Z",
+  },
+});
+const factoryJobs = [
+  job({ id: "t_queued", title: "Migrate the settings form to the shared validation schema", state: JobState.QUEUED, repository: "acme/web", source: "web", createdBy: "mlindqvist", updatedAt: "2026-06-01T11:48:10Z" }),
+  gateJob,
+  job({ id: "t_failed", title: "Backport the invoice rounding fix to the June release", state: JobState.FAILED, repository: "acme/api", source: "web", createdBy: "mlindqvist", updatedAt: "2026-06-01T10:12:50Z" }),
+  job({ id: "t_long_output", title: "nightly-e2e", state: JobState.FAILED, repository: "acme/web", source: "schedule", createdBy: "schedule", updatedAt: "2026-06-01T02:41:24Z" }),
+];
+
+// jobService answers JobService from a list of jobs. A decision removes the
+// job from the ones that wait, as the control plane does once a gate is decided.
+function jobService(jobs) {
+  let decided = new Set();
+  return {
+    answer(url, request) {
+      const procedure = new URL(url, "http://localhost").pathname.split("/").pop();
+      if (procedure === "ApproveGate" || procedure === "DenyGate") {
+        decided = new Set([...decided, request.jobId]);
+        return connectReply({});
+      }
+      const live = jobs.filter(item => !decided.has(item.id));
+      const states = (request.states ?? []).map(name => c.JobState[name.replace(/^JOB_STATE_/, "")]);
+      const matching = states.length ? live.filter(item => states.includes(item.state)) : live;
+      return c.reply(c.ListJobsResponseSchema, c.listJobs({ jobs: matching.slice(0, request.limit ?? matching.length) }));
+    },
+  };
+}
+
 // mount opens the app at hash against a fixture scenario. answer can replace
-// a response; every request is recorded in requests.
+// the response to a call: it gets the method, the URL and the Connect request,
+// and returns a Response or nothing. Every request is recorded in requests.
 async function mount(context, hash, { scenario = "factory", answer } = {}) {
   const fixtures = loadScenario(scenario);
+  const service = jobService(scenario === "empty" ? [] : factoryJobs);
   const dom = new JSDOM('<div id="root"></div>', { url: `http://localhost/${hash}`, pretendToBeVisual: true });
   const previous = new Map();
   for (const name of globals) {
@@ -25,8 +73,16 @@ async function mount(context, hash, { scenario = "factory", answer } = {}) {
   const requests = [];
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method || "GET";
-    requests.push({ method, url, body: options.body ? JSON.parse(options.body) : undefined });
-    const { status, body } = answer?.(method, url) || respond(fixtures, method, url);
+    const connect = String(url).startsWith("/api/jidoka.v1.");
+    const request = connect ? connectRequest(url, options) : undefined;
+    requests.push({ method, url: connect ? String(url).replace(/\?.*/, "") : url, body: connect ? request : options.body ? JSON.parse(options.body) : undefined });
+    const replaced = answer?.(method, String(url), request);
+    if (replaced) return replaced;
+    if (String(url).startsWith("/api/jidoka.v1.JobService/")) {
+      return scenario === "error" ? connectFailure("internal", "Couldn’t load jobs: the database did not answer within 5s.") : service.answer(url, request);
+    }
+    const { status, body } = respond(fixtures, method, url);
+    if (connect) return status < 400 ? connectReply(body) : connectFailure("internal", body.error);
     return { ok: status < 400, status, json: async () => body };
   };
   const server = await testVite();
@@ -69,26 +125,11 @@ async function press(target, key, init = {}) {
 const buttonNamed = (name, scope = document) => [...scope.querySelectorAll("button")].find(button => button.textContent.trim() === name);
 const inboxLink = () => document.querySelector('nav[aria-label="Primary"] a[href="#/inbox"]');
 const gateTicket = { id: "t_gate", title: "Backfill the customer region column before the EU split" };
-
-// Once the gate is decided, the job no longer waits, and the inbox reload
-// does not list it.
-function decidedGate() {
-  let decided = false;
-  const factory = loadScenario("factory");
-  return {
-    answer(method, url) {
-      if (method === "POST" && url.startsWith(`/api/v1/tickets/${gateTicket.id}/`)) decided = true;
-      if (decided && method === "GET" && url.startsWith("/api/v1/tickets?state=waiting,failed")) {
-        const { status, body } = respond(factory, method, url);
-        return { status, body: { ...body, tickets: body.tickets.filter(ticket => ticket.id !== gateTicket.id) } };
-      }
-      return undefined;
-    },
-  };
-}
+const decisions = requests => requests.filter(request => request.method === "POST");
+const inboxCalls = requests => requests.filter(request => request.url.endsWith("/ListJobs") && request.body.states?.length);
 
 test("the inbox lists the gate I can decide and the job I started that failed, and the nav counts them", { timeout: 30000 }, async context => {
-  await mount(context, "#/inbox");
+  const { requests } = await mount(context, "#/inbox");
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Inbox"));
   await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
   assert.deepEqual([...document.querySelectorAll("[data-inbox-failed]")].map(row => row.dataset.inboxFailed), ["t_failed"], "a failed job someone else started is not mine");
@@ -96,11 +137,11 @@ test("the inbox lists the gate I can decide and the job I started that failed, a
   assert.equal(inboxLink().getAttribute("aria-current"), "page");
   assert.equal(inboxLink().querySelector("[data-inbox-count]").textContent, "2");
   assert.match(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`).textContent, /Apply this backfill to production\?/);
+  assert.deepEqual(inboxCalls(requests)[0].body, { states: ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
 });
 
-test("a gate approved from the inbox posts the decision with its reason and leaves the inbox", { timeout: 30000 }, async context => {
-  const { answer } = decidedGate();
-  const { requests } = await mount(context, "#/inbox", { answer });
+test("a gate approved from the inbox sends the decision with its reason and leaves the inbox", { timeout: 30000 }, async context => {
+  const { requests } = await mount(context, "#/inbox");
   await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
   const gate = document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`);
   const reason = gate.querySelector("input");
@@ -109,23 +150,21 @@ test("a gate approved from the inbox posts the decision with its reason and leav
   await act(async () => buttonNamed("Approve", gate).click());
 
   await eventually(() => assert.equal(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`), null));
-  const decisions = requests.filter(request => request.method === "POST");
-  assert.deepEqual(decisions, [{ method: "POST", url: "/api/v1/tickets/t_gate/approve", body: { reason: "Checked the plan with the DBA" } }]);
+  assert.deepEqual(decisions(requests), [{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate", reason: "Checked the plan with the DBA" } }]);
   await eventually(() => assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 1 waiting on you"));
 });
 
-test("a gate denied from the inbox posts a denial", { timeout: 30000 }, async context => {
-  const { answer } = decidedGate();
-  const { requests } = await mount(context, "#/inbox", { answer });
+test("a gate denied from the inbox sends a denial", { timeout: 30000 }, async context => {
+  const { requests } = await mount(context, "#/inbox");
   await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
   await act(async () => buttonNamed("Deny", document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).click());
   await eventually(() => assert.equal(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`), null));
-  assert.deepEqual(requests.filter(request => request.method === "POST").map(request => request.url), ["/api/v1/tickets/t_gate/deny"]);
+  assert.deepEqual(decisions(requests), [{ method: "POST", url: "/api/jidoka.v1.JobService/DenyGate", body: { jobId: "t_gate" } }]);
 });
 
 test("a decision the API refuses stays in the inbox with the reason it failed", { timeout: 30000 }, async context => {
   await mount(context, "#/inbox", {
-    answer: (method, url) => (method === "POST" && url === "/api/v1/tickets/t_gate/approve" ? { status: 409, body: { error: "The gate was already decided." } } : undefined),
+    answer: (method, url) => (url.startsWith("/api/jidoka.v1.JobService/ApproveGate") ? connectFailure("failed_precondition", "The gate was already decided.") : undefined),
   });
   await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
   await act(async () => buttonNamed("Approve", document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).click());
@@ -149,9 +188,9 @@ test("with nothing waiting the inbox says what belongs there", { timeout: 30000 
 test("an inbox that fails to load says so and retries", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/inbox", { scenario: "error" });
   await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"]')?.textContent || "", /Couldn’t load jobs/));
-  const before = requests.filter(request => request.url.includes("state=waiting,failed")).length;
+  const before = inboxCalls(requests).length;
   await act(async () => buttonNamed("Retry").click());
-  await eventually(() => assert.ok(requests.filter(request => request.url.includes("state=waiting,failed")).length > before));
+  await eventually(() => assert.ok(inboxCalls(requests).length > before));
 });
 
 // palette opens the palette with Ctrl+K and returns its search field.
@@ -208,7 +247,7 @@ test("the palette finds a job by title, ID or repository and opens it", { timeou
   const { requests } = await mount(context, "#/dashboard");
   await eventually(() => assert.ok(inboxLink()));
   const field = await palette();
-  await eventually(() => assert.ok(requests.some(request => request.url === "/api/v1/tickets?sort=updated&limit=100")));
+  await eventually(() => assert.ok(requests.some(request => request.url.endsWith("/ListJobs") && !request.body.states && request.body.sort === "JOB_SORT_UPDATED" && request.body.limit === 100)));
   for (const query of ["invoice rounding", "t_failed", "release"]) {
     await type(field, query);
     await eventually(() => assert.ok([...document.querySelectorAll('[role="option"]')].some(option => option.textContent.startsWith("Backport the invoice rounding fix")), query));
@@ -219,9 +258,8 @@ test("the palette finds a job by title, ID or repository and opens it", { timeou
   await eventually(() => assert.equal(window.location.hash, "#/jobs/t_failed"));
 });
 
-test("a gate approved from the palette posts the same decision and says so", { timeout: 30000 }, async context => {
-  const { answer } = decidedGate();
-  const { requests } = await mount(context, "#/dashboard", { answer });
+test("a gate approved from the palette sends the same decision and says so", { timeout: 30000 }, async context => {
+  const { requests } = await mount(context, "#/dashboard");
   await eventually(() => assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 2 waiting on you"));
   const field = await palette();
   await type(field, "backfill");
@@ -229,7 +267,7 @@ test("a gate approved from the palette posts the same decision and says so", { t
   await press(field, "Enter");
 
   await eventually(() => assert.match(liveRegion().textContent, /^Approved\. “Backfill the customer region column before the EU split” runs on\.$/));
-  assert.deepEqual(requests.filter(request => request.method === "POST"), [{ method: "POST", url: "/api/v1/tickets/t_gate/approve", body: undefined }]);
+  assert.deepEqual(decisions(requests), [{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate" } }]);
   await eventually(() => assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 1 waiting on you"));
   assert.ok(document.querySelector('[role="dialog"]'), "the palette stays open, so the result is read out");
 });

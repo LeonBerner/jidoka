@@ -3,7 +3,9 @@
 // reads are the ones generated from api/jidoka/v1.
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
+import { JobService } from "./gen/jidoka/v1/jobs_pb";
 import { RunnerService } from "./gen/jidoka/v1/runners_pb";
+import { RunService } from "./gen/jidoka/v1/runs_pb";
 import { SignedOutError } from "./signed-out.js";
 
 export { SignedOutError };
@@ -24,7 +26,20 @@ const transport: Transport = {
   unary: (...call) => connectTransport.unary(...call).catch(signedOutOnUnauthenticated),
 };
 
+export const jobs = createClient(JobService, transport);
 export const runners = createClient(RunnerService, transport);
+export const runs = createClient(RunService, transport);
+
+// described waits for a call and, when it fails, throws an Error that holds the
+// server's own words, for a status loader that keeps only a message. A sign-out
+// passes through untouched, so the loader can still tell it apart.
+export async function described<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (failure) {
+    throw failure instanceof SignedOutError ? failure : new Error(describeError(failure));
+  }
+}
 
 // describeError is what to tell a person about a failed call: the server's own
 // words, without the "[code]" a Connect error puts in front of them.

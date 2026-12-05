@@ -18,6 +18,7 @@ export function Panel({ title, titleId, actions, className, children, ...props }
   </section>;
 }
 
+/** @param {{ className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function PanelSection({ className, ...props }) {
   return <div data-slot="panel-section" className={cn("flex flex-col gap-3 p-4 [&+&]:border-t [&+&]:border-border-subtle", className)} {...props} />;
 }

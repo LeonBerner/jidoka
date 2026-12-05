@@ -1448,44 +1448,29 @@
         "steps": []
       }
     },
-    "GET /api/v1/tickets": {
+    "GET /api/jidoka.v1.JobService/ListJobs {\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
       "body": {
-        "tickets": [],
-        "total": 0,
         "limit": 50,
-        "offset": 0,
-        "has_more": false,
-        "counts": {
-          "queued": 0,
-          "running": 0,
-          "waiting": 0,
-          "done": 0,
-          "failed": 0,
-          "needs_person": 0,
-          "cancelled": 0
-        },
-        "sources": []
+        "counts": {}
       }
     },
-    "GET /api/v1/tickets?view=board": {
+    "GET /api/jidoka.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_BOARD\"}": {
       "body": {
-        "tickets": [],
-        "total": 0,
         "limit": 20,
-        "offset": 0,
-        "has_more": false,
-        "done_total": 0,
-        "done_limit": 20,
-        "counts": {
-          "queued": 0,
-          "running": 0,
-          "waiting": 0,
-          "done": 0,
-          "failed": 0,
-          "needs_person": 0,
-          "cancelled": 0
-        },
-        "sources": []
+        "doneTotal": 0,
+        "doneLimit": 20,
+        "counts": {}
+      }
+    },
+    "GET /api/jidoka.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_LIST\"}": {
+      "body": {
+        "counts": {},
+        "limit": 50
+      }
+    },
+    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+      "body": {
+        "limit": 100
       }
     },
     "GET /api/v1/automations": {
@@ -1788,15 +1773,6 @@
     "GET /api/v1/team/invites": {
       "body": {
         "invites": []
-      }
-    },
-    "GET /api/v1/tickets?state=waiting,failed&sort=updated&limit=100": {
-      "body": {
-        "tickets": [],
-        "total": 0,
-        "limit": 100,
-        "offset": 0,
-        "has_more": false
       }
     }
   }

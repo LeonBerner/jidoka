@@ -1,5 +1,5 @@
 import { formatCount, formatMillis, formatPercent, handsFreeDetail, handsFreeMerges, jobsDetail, mergedWindow } from "../dashboard.js";
-import { Source } from "../source-mark.jsx";
+import { Source } from "../source-mark";
 import { GroupTable } from "./breakdown-tables.jsx";
 import { JobsChart, PullRequestsChart, RunsChart, StepsChart } from "./charts.jsx";
 import { DetailedMetrics } from "./detailed-metrics.jsx";

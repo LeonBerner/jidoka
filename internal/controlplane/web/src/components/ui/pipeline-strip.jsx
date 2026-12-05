@@ -9,6 +9,7 @@ const edges = {
 // PipelineStrip draws a pipeline's steps left to right, in the order they run,
 // in a labelled region that scrolls sideways before it ever widens the page.
 // Its children are PipelineNodes.
+/** @param {{ label: string, className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function PipelineStrip({ label, className, children, ...props }) {
   return <section data-pipeline aria-label={label} className={cn("relative min-w-0 overflow-x-auto", className)} {...props}>
     <ol className="flex w-max min-w-full items-stretch gap-2 p-px">{children}</ol>
@@ -21,6 +22,7 @@ export function PipelineStrip({ label, className, children, ...props }) {
 // the border for a step that stopped, waits or runs; selected is the step
 // whose dialog is open; dashed is a step that has not run. The rest of the
 // props go to the list item, such as the step's data-state.
+/** @param {{ glyph: any, name: any, nameClassName?: string, meta?: any, metaClassName?: string, footer?: any, label?: string, edge?: any, dashed?: boolean, selected?: boolean, popup?: any, disabled?: boolean, onClick?: any, [prop: string]: any }} props */
 export function PipelineNode({ glyph, name, nameClassName, meta, metaClassName, footer, label, edge, dashed = false, selected = false, popup, disabled = false, onClick, ...props }) {
   return <li {...props} className="flex min-w-36 flex-1">
     <button

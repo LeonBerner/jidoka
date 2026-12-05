@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
-const approval = page => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/tickets/t_gate/approve");
+const approval = page => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/ApproveGate");
 
 for (const [viewport, size] of Object.entries(viewports)) {
   test.describe(viewport, () => {
@@ -16,7 +16,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await gate.getByRole("textbox", { name: /^Reason for/ }).fill("Checked the plan with the DBA");
       const posted = approval(page);
       await gate.getByRole("button", { name: "Approve" }).click();
-      expect((await posted).postDataJSON()).toEqual({ reason: "Checked the plan with the DBA" });
+      expect((await posted).postDataJSON()).toEqual({ jobId: "t_gate", reason: "Checked the plan with the DBA" });
     });
 
     test("a gate is approved from the palette, by keyboard alone", async ({ page }) => {
@@ -30,7 +30,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(page.getByRole("status").filter({ hasText: "2 results" }), "the gate, and its job").toBeAttached();
       const posted = approval(page);
       await page.keyboard.press("Enter");
-      expect((await posted).postData()).toBeNull();
+      expect((await posted).postDataJSON()).toEqual({ jobId: "t_gate" });
       await expect(page.getByRole("status").filter({ hasText: /^Approved\./ })).toBeAttached();
     });
   });

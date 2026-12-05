@@ -11,6 +11,7 @@ const shapes = {
   block: "h-24 w-full",
 };
 
+/** @param {{ shape?: string, className?: string, [prop: string]: any }} props */
 export function Skeleton({ shape = "text", className, ...props }) {
   return <span data-slot="skeleton" aria-hidden="true" className={cn("block rounded-inner bg-background-hover", shapes[shape], className)} {...props} />;
 }

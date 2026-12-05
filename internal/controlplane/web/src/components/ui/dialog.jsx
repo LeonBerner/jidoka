@@ -12,6 +12,7 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
+/** @param {{ title: string, description?: string, footer?: import("react").ReactNode, className?: string, children?: import("react").ReactNode, onOpenAutoFocus?: (event: Event) => void, onCloseAutoFocus?: (event: Event) => void, [prop: string]: any }} props */
 export function DialogContent({ title, description, footer, className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }) {
   const opener = useRef(null);
   return <DialogPrimitive.Portal>

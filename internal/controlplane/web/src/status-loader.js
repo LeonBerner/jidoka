@@ -1,3 +1,7 @@
+/**
+ * @template T
+ * @param {{ request: () => Promise<T>, apply: (result: { kind: "success", status: T } | { kind: "error", message: string }) => void }} loader
+ */
 export function createStatusLoader({ request, apply }) {
   let latestRequest = 0;
 

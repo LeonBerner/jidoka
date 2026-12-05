@@ -16,6 +16,7 @@ const tones = {
 // beside it says the state: a step row, a pipeline node. label names the state
 // for a screen reader when nothing beside the icon does. icon replaces the
 // state's own, as a step that was skipped shows a dash.
+/** @param {{ state: string, icon?: any, label?: string, className?: string }} props */
 export function StatusIcon({ state, icon, label, className }) {
   const known = andon[state] ? state : "queued";
   const meaning = andon[known];

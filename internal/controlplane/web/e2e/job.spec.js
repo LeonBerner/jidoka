@@ -49,9 +49,9 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(cancel).toBeFocused();
 
       await cancel.click();
-      const cancelled = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/tickets/t_running/cancel");
+      const cancelled = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/CancelJob");
       await page.getByRole("group", { name: "Cancel this job?" }).getByRole("button", { name: "Cancel job" }).click();
-      await cancelled;
+      expect((await cancelled).postDataJSON()).toEqual({ jobId: "t_running" });
     });
 
     test("a failed attempt opens its failing step at the end of its log", async ({ page }) => {

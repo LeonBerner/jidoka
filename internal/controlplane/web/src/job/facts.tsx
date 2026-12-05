@@ -1,0 +1,56 @@
+import React from "react";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { Badge } from "@/components/ui/badge";
+import { Code } from "@/components/ui/code";
+import { Description, DescriptionList } from "@/components/ui/description-list";
+import { TextLink } from "@/components/ui/text-link";
+import type { Job, JobFigures, Run } from "@/gen/jidoka/v1/jobs_pb";
+import { durationMillis, timestampISO } from "@/lib/timestamp";
+import { relativeTime } from "../display";
+import { formatDuration, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "../jobs";
+import { PRChip } from "../pr-chip";
+import { jobHref } from "../routes.js";
+import { Source } from "../source-mark";
+import { spend, spendTitle } from "../step-log";
+
+function Time({ value }: { value: Timestamp | undefined }) {
+  return <time dateTime={timestampISO(value)} title={timestampISO(value)}>{relativeTime(value)}</time>;
+}
+
+// jobInputs are the variables a job was started with, but the repository,
+// which has its own line, and any left empty.
+function jobInputs(job: Job): [string, string][] {
+  return Object.entries(job.inputs)
+    .filter(([name, value]) => name !== "repo" && value !== "")
+    .sort(([a], [b]) => a.localeCompare(b));
+}
+
+// JobFacts is what the job is and where it stands, under its title: one
+// inline list an operator scans across.
+export function JobFacts({ job, state, parentId, runsOn, runs, figures }: { job: Job; state: JobStateName; parentId: string; runsOn: string[]; runs: Run[]; figures?: JobFigures }) {
+  const original = sourceLink(job);
+  const inputs = jobInputs(job);
+  const elapsedMillis = durationMillis(figures?.elapsed) ?? 0;
+  const elapsed = elapsedMillis > 0 ? formatDuration(elapsedMillis) : "";
+  const costUnknown = runs.some(run => run.steps.some(step => step.costUnknown));
+  const spent = figures ? spend({ tokens: figures.tokens, costUsd: figures.costUsd, costUnknown }) : "";
+  return <DescriptionList label="Job" layout="inline" data-job-facts>
+    <Description term="Source">
+      <Source source={job.source} />
+      {original && <TextLink href={original} external>{sourceLinkText(original)}</TextLink>}
+    </Description>
+    {parentId && <Description term="Parent job"><TextLink href={jobHref(parentId)} className="font-mono">{parentId}</TextLink></Description>}
+    <Description term="Repository">{job.repository}</Description>
+    {job.baseBranch && <Description term="Base branch"><Code>{job.baseBranch}</Code></Description>}
+    <Description term="Pipeline"><Code>{job.pipeline}</Code></Description>
+    {runsOn.length > 0 && <Description term="Runs on">{runsOn.map(label => <Badge key={label} data-runner-label>{label}</Badge>)}</Description>}
+    {inputs.length > 0 && <Description term="Inputs">{inputs.map(([name, value]) => <span key={name} data-job-input className="inline-flex items-baseline gap-1"><Code>{name}</Code><span>{value}</span></span>)}</Description>}
+    <Description term="Pull request">
+      {job.pullRequest ? <><PRChip job={job} />{job.pullRequest.stateChangedAt && <span className="text-text-secondary"><Time value={job.pullRequest.stateChangedAt} /></span>}</> : noPullRequest(state)}
+    </Description>
+    {elapsed && <Description term="Run time"><span title="Combined run time across attempts, excluding wait time">{elapsed}</span></Description>}
+    {spent && <Description term="Spend"><span title={spendTitle(costUnknown)}>{spent}</span></Description>}
+    <Description term="Started by">{job.createdBy}</Description>
+    <Description term="Created"><Time value={job.createdAt} /></Description>
+  </DescriptionList>;
+}

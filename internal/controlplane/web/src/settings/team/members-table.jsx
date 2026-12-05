@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import { relativeTime } from "../../display.jsx";
+import { relativeTime } from "../../display";
 import { ConfirmRow } from "../confirm-row.jsx";
 import { displayRole, memberName, roles } from "../people.js";
 

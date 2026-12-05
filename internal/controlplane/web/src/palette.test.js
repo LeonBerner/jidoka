@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterCommands, jobResultLimit, paletteCommands } from "./palette.js";
+import { contract } from "./test-fixtures.js";
+import { testVite } from "./test-vite.js";
 
-const gate = { kind: "gate", ticket: { id: "t_gate", title: "Backfill the region column", repo: "acme/api", gate: { step: "approve-migration" } } };
-const failed = { kind: "failed", ticket: { id: "t_failed", title: "Backport the fix", repo: "acme/api" } };
+const { JobState, job } = await contract();
+const { filterCommands, jobResultLimit, paletteCommands } = await (await testVite()).ssrLoadModule("/src/palette.ts");
+
+const gate = { kind: "gate", job: job({ id: "t_gate", title: "Backfill the region column", repository: "acme/api", state: JobState.WAITING, gate: { step: "approve-migration" } }) };
+const failed = { kind: "failed", job: job({ id: "t_failed", title: "Backport the fix", repository: "acme/api", state: JobState.FAILED }) };
 const jobs = [
-  { id: "t_a1", title: "Add cursor pagination", repo: "acme/api" },
-  { id: "t_b2", title: "Paginate the runners table", repo: "acme/web" },
+  job({ id: "t_a1", title: "Add cursor pagination", repository: "acme/api" }),
+  job({ id: "t_b2", title: "Paginate the runners table", repository: "acme/web" }),
 ];
 const labels = commands => commands.map(command => command.label);
 
@@ -43,7 +47,7 @@ test("a match at the start of a name comes first in its group", () => {
 });
 
 test("a search lists at most a few jobs", () => {
-  const many = Array.from({ length: 20 }, (_, index) => ({ id: `t_${index}`, title: `Fix bug ${index}`, repo: "acme/api" }));
+  const many = Array.from({ length: 20 }, (_, index) => job({ id: `t_${index}`, title: `Fix bug ${index}`, repository: "acme/api" }));
   assert.equal(filterCommands(paletteCommands({ role: "admin", jobs: many }), "fix").length, jobResultLimit);
 });
 

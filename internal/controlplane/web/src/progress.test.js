@@ -2,54 +2,56 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { runner } from "./test-fixtures.js";
+import { contract, runner } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
+
+const { JobState, RunState, StepState, job, run, getJob } = await contract();
 
 // The board and the job page are rendered as HTML, as the browser first gets them.
 test("a running job shows its step, how long it has run and what it is doing", { timeout: 30000 }, async context => {
   const server = await testVite();
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
-  const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
 
   const minutesAgo = minutes => new Date(Date.now() - minutes * 60000).toISOString();
-  const ticket = { id: "t_1", title: "Center the toasts", repo: "owner/repo", agent: "default", state: "working", created_at: minutesAgo(9), updated_at: minutesAgo(1) };
-  const job = { runId: "run_1", jobId: "t_1", startedAt: minutesAgo(9), step: "work", stepStartedAt: minutesAgo(7), action: "Run go test ./..." };
-  const board = renderToStaticMarkup(React.createElement(JobsPage, { tickets: [ticket], runners: [runner({ name: "runner-1", jobs: [job] })], loaded: true }));
+  const running = job({ id: "t_1", title: "Center the toasts", repository: "owner/repo", pipeline: "default", state: JobState.RUNNING, createdAt: minutesAgo(9), updatedAt: minutesAgo(1) });
+  const progress = { runId: "run_1", jobId: "t_1", startedAt: minutesAgo(9), step: "work", stepStartedAt: minutesAgo(7), action: "Run go test ./..." };
+  const board = renderToStaticMarkup(React.createElement(JobsPage, { jobs: [running], runners: [runner({ name: "runner-1", jobs: [progress] })], loaded: true }));
   assert.match(board, /<code data-slot="code"[^>]*data-step="true">work<\/code><span data-elapsed="true"[^>]*>7m \ds<\/span>/);
   assert.match(board, /<p data-action="true"[^>]*title="Run go test \.\/\.\.\.">Run go test \.\/\.\.\.<\/p>/);
 
   assert.match(board, /<li data-job-card="t_1" data-state="running"/, "the running card is marked so it can show it is live");
   assert.match(board, /data-andon="running"[^>]*><svg[^>]*animate-spin-running[^>]*>.*?<\/svg>Running</, "its state badge is the one thing that moves");
 
-  const quiet = renderToStaticMarkup(React.createElement(JobsPage, { tickets: [ticket], runners: [runner({ name: "runner-1", jobs: [{ ...job, step: "", action: "" }] })], loaded: true }));
+  const quiet = renderToStaticMarkup(React.createElement(JobsPage, { jobs: [running], runners: [runner({ name: "runner-1", jobs: [{ ...progress, step: "", action: "" }] })], loaded: true }));
   assert.doesNotMatch(quiet, /data-now-doing/, "a job with no progress yet shows none");
 });
 
-test("a run that saved its change as a patch links to it from the job page", async context => {
+test("a run that saved its change as a patch offers it from the job page", async context => {
   const server = await testVite();
-  const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
+  const { JobView } = await server.ssrLoadModule("/src/job/page.tsx");
   const now = new Date().toISOString();
-  const ticket = { id: "t_1", title: "Use Postgres", repo: "owner/repo", agent: "default", state: "failed", created_at: now, updated_at: now };
-  const run = { id: "run_1", ticket_id: "t_1", status: "failed", started_at: now, ended_at: now, stages: [{ name: "publish", state: "failed" }] };
-  const page = patch => renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [{ ...run, patch }] } }));
-  assert.match(page(true), /<a data-slot="text-link" href="\/api\/v1\/runs\/run_1\/patch"[^>]*download="">.*Download the change as a patch<\/a>/);
+  const failed = job({ id: "t_1", title: "Use Postgres", repository: "owner/repo", pipeline: "default", state: JobState.FAILED, createdAt: now, updatedAt: now });
+  const publish = { id: "run_1", state: RunState.FAILED, startedAt: now, endedAt: now, steps: [{ name: "publish", state: StepState.FAILED }] };
+  const page = hasPatch => renderToStaticMarkup(React.createElement(JobView, { detail: getJob({ job: failed, runs: [run({ ...publish, hasPatch })] }) }));
+  assert.match(page(true), /data-attempt-patch.*Download the change as a patch/);
   assert.match(page(true), /Apply it with <code[^>]*>git am<\/code>/);
-  assert.doesNotMatch(page(undefined), /data-attempt-patch/, "a run with no patch links to none");
+  assert.doesNotMatch(page(false), /data-attempt-patch/, "a run with no patch offers none");
 });
 
 test("a queued job names the harness no online runner has", async context => {
   const server = await testVite();
-  const { JobView } = await server.ssrLoadModule("/src/job/page.jsx");
+  const { JobView } = await server.ssrLoadModule("/src/job/page.tsx");
   const now = new Date().toISOString();
-  const ticket = { id: "t_1", title: "Review it", repo: "owner/repo", agent: "review", state: "working", created_at: now, updated_at: now };
-  const run = { id: "run_1", ticket_id: "t_1", status: "queued" };
-  const page = waiting_for => renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [run], waiting_for } }));
+  const queued = job({ id: "t_1", title: "Review it", repository: "owner/repo", pipeline: "review", state: JobState.QUEUED, createdAt: now, updatedAt: now });
+  const waiting = run({ id: "run_1", state: RunState.QUEUED });
+  const page = waitingForHarnesses => renderToStaticMarkup(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForHarnesses }) }));
   assert.match(page(["codex"]), /Waiting for a runner with Codex/);
   assert.match(page(["codex"]), /No online runner has Codex, which this job’s agents run, so it cannot start/);
   assert.match(page(undefined), /Waiting for a runner</);
   assert.doesNotMatch(page(undefined), /data-slot="notice"/);
 
-  const labelOnly = renderToStaticMarkup(React.createElement(JobView, { detail: { ticket, runs: [run], runs_on: ["arm64", "macos"], waiting_for_labels: ["arm64"] } }));
+  const labelled = job({ id: "t_1", title: "Review it", repository: "owner/repo", pipeline: "review", state: JobState.QUEUED, createdAt: now, updatedAt: now, runsOn: ["arm64", "macos"] });
+  const labelOnly = renderToStaticMarkup(React.createElement(JobView, { detail: getJob({ job: labelled, runs: [waiting], waitingForLabels: ["arm64"] }) }));
   assert.match(labelOnly, /Waiting for a runner with label arm64/);
   assert.match(labelOnly, /No online runner has label arm64, which this job targets, so it cannot start/);
   assert.match(labelOnly, /<dt[^>]*>Runs on<\/dt>.*data-runner-label="true">arm64<\/span>.*data-runner-label="true">macos<\/span>/);

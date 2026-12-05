@@ -33,6 +33,7 @@ function Tag({ href, slot, className, ...props }) {
   return <span data-slot={slot} className={className} {...props} />;
 }
 
+/** @param {{ className?: string, [prop: string]: any }} props */
 export function Badge({ className, ...props }) {
   return <Tag slot="badge" className={cn(badgeVariants({ state: "neutral" }), className)} {...props} />;
 }

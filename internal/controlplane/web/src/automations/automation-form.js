@@ -1,4 +1,4 @@
-import { initialInputValues, pipelineInputs } from "../new-job.js";
+import { initialInputValues, pipelineInputs } from "../new-job";
 
 // The form both dialogs edit, one shape for the editor and for a single run:
 //   { name, repo, base_branch, pipeline, harness, model, schedule, timezone, vars, prompt }

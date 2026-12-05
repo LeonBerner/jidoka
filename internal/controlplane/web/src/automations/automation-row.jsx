@@ -8,7 +8,7 @@ import { AutomationActions } from "./automation-actions.jsx";
 import { savedPipeline } from "./automation-form.js";
 import { AutomationSchedule, NextDue } from "./automation-schedule.jsx";
 import { SourceBadge } from "./automation-source.jsx";
-import { LastRun } from "./last-run.jsx";
+import { LastRun } from "./last-run";
 import { columnClass, rowClass } from "./automation-columns.js";
 
 // Name is the automation, and a badge when it lives in a file.

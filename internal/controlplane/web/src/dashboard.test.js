@@ -3,13 +3,14 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import {
+// dashboard.js imports TypeScript, so it loads through Vite.
+const {
   autoMergeRate, availableRepos, dailyTouchTrend, dashboardEmptyState, dayLabel, detailParts, doneRate, emptyNote, formatCostPerPR,
   formatMedianCost, formatMillis, formatPercent, formatRatio, formatSpend, formatTokens, formatUSD,
   handsFreeDetail, handsFreeMerges, hasDashboardActivity, jobsDetail, linePoints, mergeGateRiskParts, mergedWindow, modelLabel, monthLabel, niceMax,
   runsActiveDetail, runsOn, sortBySpend, sparkPoints, spendShare, statsPath, stepDays, stepSeries,
   touchParts, unreportedNote,
-} from "./dashboard.js";
+} = await (await testVite()).ssrLoadModule("/src/dashboard.js");
 
 test("chart tops are round numbers above the data", () => {
   assert.equal(niceMax(0), 1);

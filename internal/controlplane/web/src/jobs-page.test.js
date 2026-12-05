@@ -3,19 +3,26 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectRequest, contract, runner } from "./test-fixtures.js";
 
-function makeTicket(index, { state = "done", source = "api", minutesAgo = index } = {}) {
-  const time = new Date(Date.UTC(2026, 10, 24, 12, 0, 0) - minutesAgo * 60_000).toISOString();
-  return {
+const c = await contract();
+const { JobState, PullRequestState, MergeDecision, MergeRisk, job } = c;
+
+const stateNames = { working: JobState.QUEUED, running: JobState.RUNNING, waiting: JobState.WAITING, pr_ready: JobState.PR_READY, done: JobState.DONE, failed: JobState.FAILED };
+
+function makeJob(index, { state = "done", source = "api", minutesAgo = index, ...rest } = {}) {
+  const time = Date.UTC(2026, 10, 24, 12, 0, 0) - minutesAgo * 60_000;
+  return job({
     id: `t_${String(index).padStart(4, "0")}`,
     title: `Job #${index}`,
-    repo: "owner/repo",
-    agent: "default",
-    state,
+    repository: "owner/repo",
+    pipeline: "default",
+    state: stateNames[state],
     source,
-    created_at: time,
-    updated_at: time,
-  };
+    createdAt: time,
+    updatedAt: time,
+    ...rest,
+  });
 }
 
 function setupDOM(initialView = "board") {
@@ -57,89 +64,23 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   });
 
   // 23 active jobs (12 queued + 11 running) + 215 finished jobs = 238 total (> 200 cliff).
-  const queued = Array.from({ length: 12 }, (_, i) => makeTicket(i + 1, { state: "working", source: "web", minutesAgo: 400 + i }));
-  const running = Array.from({ length: 11 }, (_, i) => makeTicket(100 + i, { state: "working", source: "linear", minutesAgo: 300 + i }));
-  const finished = Array.from({ length: 215 }, (_, i) => makeTicket(1000 + i, {
+  const queued = Array.from({ length: 12 }, (_, i) => makeJob(i + 1, { state: "working", source: "web", minutesAgo: 400 + i }));
+  const running = Array.from({ length: 11 }, (_, i) => makeJob(100 + i, { state: "running", source: "linear", minutesAgo: 300 + i }));
+  const finished = Array.from({ length: 215 }, (_, i) => makeJob(1000 + i, {
     state: i % 5 === 0 ? "failed" : "done",
     source: i % 2 === 0 ? "linear" : "api",
     minutesAgo: i,
   }));
-  const all = [...finished, ...running, ...queued];
-  const runningSet = new Set(running.map(ticket => ticket.id));
-  const runners = [{ name: "runner-1", jobs: running.map(ticket => ({ jobId: ticket.id, step: "work" })) }];
+  const serve = c.listJobsServer([...finished, ...running, ...queued]);
+  const runners = [runner({ name: "runner-1", jobs: running.map(item => ({ jobId: item.id, step: "work" })) })];
   const requests = [];
 
-  globalThis.fetch = async url => {
-    requests.push(url);
-    const parsed = new URL(url, "http://localhost");
-    const source = parsed.searchParams.get("source") || "";
-    const stateParam = parsed.searchParams.get("state") || "";
-    const view = parsed.searchParams.get("view") || "";
-
-    const matchesSource = ticket => !source || ticket.source === source;
-    const states = stateParam ? stateParam.split(",") : [];
-    const matchesState = ticket => {
-      if (!states.length) return true;
-      return states.some(st => {
-        if (st === "running") return ticket.state === "working" && runningSet.has(ticket.id);
-        if (st === "queued") return ticket.state === "working" && !runningSet.has(ticket.id);
-        return ticket.state === st;
-      });
-    };
-
-    const bySource = all.filter(matchesSource);
-    const counts = {
-      queued: bySource.filter(t => t.state === "working" && !runningSet.has(t.id)).length,
-      running: bySource.filter(t => t.state === "working" && runningSet.has(t.id)).length,
-      done: bySource.filter(t => t.state === "done" || t.state === "pr_ready").length,
-      failed: bySource.filter(t => t.state === "failed").length,
-      needs_person: bySource.filter(t => t.state === "pr_ready").length,
-      cancelled: bySource.filter(t => t.state === "cancelled").length,
-    };
-    const sources = ["api", "linear", "web"];
-    const matching = bySource.filter(matchesState);
-
-    if (view === "board") {
-      const doneLimit = Number(parsed.searchParams.get("done_limit") || 20);
-      const active = matching.filter(t => t.state === "working" || t.state === "pr_ready");
-      const done = matching.filter(t => t.state !== "working" && t.state !== "pr_ready");
-      const capped = done.slice(0, doneLimit);
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          tickets: [...active, ...capped],
-          total: active.length + done.length,
-          limit: doneLimit,
-          offset: 0,
-          has_more: done.length > capped.length,
-          done_total: done.length,
-          done_limit: doneLimit,
-          counts,
-          sources,
-        }),
-      };
-    }
-
-    const limit = Number(parsed.searchParams.get("limit") || 50);
-    const offset = Number(parsed.searchParams.get("offset") || 0);
-    const page = matching.slice(offset, offset + limit);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        tickets: page,
-        total: matching.length,
-        limit,
-        offset,
-        has_more: offset + page.length < matching.length,
-        counts,
-        sources,
-      }),
-    };
+  globalThis.fetch = async (url, init) => {
+    requests.push(connectRequest(url, init));
+    return serve(url, init);
   };
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
   await act(async () => root.render(React.createElement(JobsPage, { runners, onSignedOut() {} })));
 
   // Board shows all 12 Queued, all 11 Running, and caps Done to 20 cards while showing total 215.
@@ -149,7 +90,7 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   assert.equal(document.querySelector('#board-done [data-board-count]').textContent, "215");
   assert.match(document.querySelector("[data-board-summary]").textContent, /Showing 20 of 215/);
 
-  // Footer button switches to List view and fetches page 1 (limit=50&offset=0).
+  // Footer button switches to List view and fetches page 1 (limit 50, offset 0).
   const viewAll = [...document.querySelectorAll('[aria-labelledby="board-done"] button')].find(button => button.textContent === "View all in List");
   assert.equal(viewAll.textContent, "View all in List");
   await act(async () => viewAll.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
@@ -173,20 +114,20 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   assert.equal(document.querySelectorAll("[data-job-row]").length, 38);
   assert.equal(prevButton().disabled, false);
   assert.equal(nextButton().disabled, true);
-  assert.ok(requests.some(url => url.includes("limit=50&offset=200")), `expected offset=200 request, got ${requests.join(", ")}`);
+  assert.ok(requests.some(request => request.limit === 50 && request.offset === 200), `expected offset=200 request, got ${JSON.stringify(requests)}`);
 
   // Step back to Page 4.
   await act(async () => prevButton().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   await eventually(() => assert.equal(document.querySelector("[data-pagination-page]").textContent, "Page 4 of 5"));
   assert.equal(document.querySelector("[data-pagination-summary]").textContent, "Showing 151 to 200 of 238");
 
-  // Applying a quick filter resets to Page 1 and queries with state=failed.
+  // Applying a quick filter resets to Page 1 and asks for the failed jobs.
   const failedChip = document.querySelector('[aria-label="Show jobs that are"] [data-value="failed"]');
   assert.equal(failedChip.querySelector(`[data-slot="segmented-count"]`).textContent, "43", "chip counts span all 238 jobs");
   await act(async () => failedChip.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 43));
   assert.equal(document.querySelector('nav[aria-label="Jobs pages"]'), null, "single-page results hide pagination controls");
-  assert.ok(requests.some(url => url.includes("state=failed&limit=50&offset=0")));
+  assert.ok(requests.some(request => request.states?.join() === "JOB_STATE_FAILED" && request.limit === 50 && !request.offset));
 });
 
 test("Board cards and List rows show Low, Medium, and High merge-gate risk badges and omit them when absent", { timeout: 30000 }, async context => {
@@ -199,48 +140,36 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
     cleanup();
   });
 
-  const tickets = [
-    {
-      ...makeTicket(1, { state: "done", source: "linear", minutesAgo: 1 }),
+  const pullRequest = (number, state, extra = {}) => ({ number, url: `https://github.com/owner/repo/pull/${number}`, state, ...extra });
+  const jobs = [
+    makeJob(1, {
+      state: "done", source: "linear", minutesAgo: 1,
       title: "Auto-merged low risk",
-      pr_number: 101, pr_url: "https://github.com/owner/repo/pull/101",
-      pr_state: "merged",
-      merge_gate_decision: "approve",
-      merge_gate_risk: "low",
-      merge_gate_reason: "Small docs update covered by tests.",
-    },
-    {
-      ...makeTicket(2, { state: "pr_ready", source: "linear", minutesAgo: 2 }),
+      pullRequest: pullRequest(101, PullRequestState.MERGED),
+      mergeGate: { decision: MergeDecision.APPROVE, risk: MergeRisk.LOW, reason: "Small docs update covered by tests." },
+    }),
+    makeJob(2, {
+      state: "pr_ready", source: "linear", minutesAgo: 2,
       title: "Held medium risk",
-      pr_number: 102, pr_url: "https://github.com/owner/repo/pull/102",
-      pr_state: "open",
-      merge_gate_decision: "approve",
-      merge_gate_risk: "medium",
-      merge_gate_reason: "Changes API response schema.",
-    },
-    {
-      ...makeTicket(3, { state: "pr_ready", source: "api", minutesAgo: 3 }),
+      pullRequest: pullRequest(102, PullRequestState.OPEN),
+      mergeGate: { decision: MergeDecision.APPROVE, risk: MergeRisk.MEDIUM, reason: "Changes API response schema." },
+    }),
+    makeJob(3, {
+      state: "pr_ready", source: "api", minutesAgo: 3,
       title: "Held high risk",
-      pr_number: 103, pr_url: "https://github.com/owner/repo/pull/103",
-      pr_state: "open",
-      merge_gate_decision: "human_review",
-      merge_gate_risk: "high",
-      merge_gate_reason: "Alters authentication token handling.",
-    },
-    {
-      ...makeTicket(4, { state: "working", source: "web", minutesAgo: 4 }),
-      title: "Plain queued job",
-    },
-    {
-      ...makeTicket(5, { state: "pr_ready", source: "api", minutesAgo: 5 }),
+      pullRequest: pullRequest(103, PullRequestState.OPEN),
+      mergeGate: { decision: MergeDecision.HUMAN_REVIEW, risk: MergeRisk.HIGH, reason: "Alters authentication token handling." },
+    }),
+    makeJob(4, { state: "working", source: "web", minutesAgo: 4, title: "Plain queued job" }),
+    makeJob(5, {
+      state: "pr_ready", source: "api", minutesAgo: 5,
       title: "Legacy PR without merge gate",
-      pr_number: 105, pr_url: "https://github.com/owner/repo/pull/105",
-      pr_state: "open",
-    },
+      pullRequest: pullRequest(105, PullRequestState.OPEN),
+    }),
   ];
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
-  await act(async () => root.render(React.createElement(JobsPage, { tickets, runners: [], loaded: true })));
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
 
   const cardByTitle = title => [...document.querySelectorAll("[data-job-card]")].find(card => card.querySelector("[data-job-title]")?.textContent === title);
 
@@ -264,13 +193,13 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
   assert.equal(highBadge.textContent, "High");
 
   const plainCard = cardByTitle("Plain queued job");
-  assert.equal(plainCard.querySelector("[data-pipeline]")?.textContent, "default", "queued card shows its preset badge");
+  assert.equal(plainCard.querySelector("[data-pipeline]")?.textContent, "default", "queued card shows its pipeline badge");
   assert.equal(plainCard.querySelector(".pr-chip"), null);
   assert.equal(plainCard.querySelector(".risk-badge"), null);
 
   const legacyCard = cardByTitle("Legacy PR without merge gate");
   assert.ok(legacyCard.querySelector("[data-job-badges] .pr-chip"));
-  assert.equal(legacyCard.querySelector(".risk-badge"), null, "card without merge_gate_risk shows no risk badge");
+  assert.equal(legacyCard.querySelector(".risk-badge"), null, "card without a merge gate risk shows no risk badge");
 
   // Switch to List view and verify the Risk column renders matching badges cleanly.
   const listButton = [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(button => button.textContent.includes("List"));
@@ -296,25 +225,21 @@ test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI
     cleanup();
   });
 
-  const tickets = [
-    {
-      ...makeTicket(1, { state: "pr_ready", source: "linear", minutesAgo: 1 }),
+  const jobs = [
+    makeJob(1, {
+      state: "pr_ready", source: "linear", minutesAgo: 1,
       title: "Approved PR waiting on CI",
-      pr_number: 201, pr_url: "https://github.com/owner/repo/pull/201",
-      pr_state: "open",
-      shipping: '{"since":"2026-11-27T15:00:00Z","head":"abc"}',
-    },
-    {
-      ...makeTicket(2, { state: "pr_ready", source: "linear", minutesAgo: 2 }),
+      pullRequest: { number: 201, url: "https://github.com/owner/repo/pull/201", state: PullRequestState.OPEN, waitsForChecks: true },
+    }),
+    makeJob(2, {
+      state: "pr_ready", source: "linear", minutesAgo: 2,
       title: "Held PR needing review",
-      pr_number: 202, pr_url: "https://github.com/owner/repo/pull/202",
-      pr_state: "open",
-      shipping: '{"hold":"merge gate requires human review"}',
-    },
+      pullRequest: { number: 202, url: "https://github.com/owner/repo/pull/202", state: PullRequestState.OPEN },
+    }),
   ];
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
-  await act(async () => root.render(React.createElement(JobsPage, { tickets, runners: [], loaded: true })));
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
 
   const runningTitles = [...document.querySelectorAll('[aria-labelledby="board-running"] [data-job-title]')].map(el => el.textContent);
   const reviewTitles = [...document.querySelectorAll('[aria-labelledby="board-needs_you"] [data-job-title]')].map(el => el.textContent);
@@ -343,26 +268,22 @@ test("Board places waiting gate jobs in Review with a Needs approval badge and i
     cleanup();
   });
 
-  const tickets = [
-    {
-      ...makeTicket(1, { state: "waiting", source: "linear", minutesAgo: 1 }),
+  const jobs = [
+    makeJob(1, {
+      state: "waiting", source: "linear", minutesAgo: 1,
       title: "Approve production deploy",
       gate: { step: "approve-prod", message: "Promote build to production?" },
-    },
-    {
-      ...makeTicket(2, { state: "pr_ready", source: "linear", minutesAgo: 2 }),
+    }),
+    makeJob(2, {
+      state: "pr_ready", source: "linear", minutesAgo: 2,
       title: "Open PR needing review",
-      pr_number: 301, pr_url: "https://github.com/owner/repo/pull/301",
-      pr_state: "open",
-    },
-    {
-      ...makeTicket(3, { state: "done", source: "api", minutesAgo: 3 }),
-      title: "Finished job",
-    },
+      pullRequest: { number: 301, url: "https://github.com/owner/repo/pull/301", state: PullRequestState.OPEN },
+    }),
+    makeJob(3, { state: "done", source: "api", minutesAgo: 3, title: "Finished job" }),
   ];
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
-  await act(async () => root.render(React.createElement(JobsPage, { tickets, runners: [], loaded: true })));
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
 
   const reviewTitles = [...document.querySelectorAll('[aria-labelledby="board-needs_you"] [data-job-title]')].map(el => el.textContent);
   assert.deepEqual(reviewTitles, ["Approve production deploy", "Open PR needing review"]);
@@ -389,7 +310,7 @@ test("Board places waiting gate jobs in Review with a Needs approval badge and i
   assert.match(rowByTitle("Approve production deploy").querySelector(`[data-slot="status-badge"][data-andon="attention"]`)?.textContent || "", /Needs approval/);
 });
 
-test("Board cards show preset badges and Trigger source icon so parent and child jobs are distinct", { timeout: 30000 }, async context => {
+test("Board cards show pipeline badges and Trigger source icon so parent and child jobs are distinct", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("board");
   const server = await testVite();
   const { createRoot } = await import("react-dom/client");
@@ -399,24 +320,13 @@ test("Board cards show preset badges and Trigger source icon so parent and child
     cleanup();
   });
 
-  const tickets = [
-    {
-      ...makeTicket(1, { state: "done", source: "linear", minutesAgo: 2 }),
-      title: "Ship billing v2",
-      pipeline: "feature",
-      agent: "feature",
-    },
-    {
-      ...makeTicket(2, { state: "working", source: "trigger", minutesAgo: 1 }),
-      title: "Ship billing v2",
-      preset: "deploy",
-      agent: "",
-      parent_ticket_id: "t_0001",
-    },
+  const jobs = [
+    makeJob(1, { state: "done", source: "linear", minutesAgo: 2, title: "Ship billing v2", pipeline: "feature" }),
+    makeJob(2, { state: "working", source: "trigger", minutesAgo: 1, title: "Ship billing v2", pipeline: "deploy", parentId: "t_0001" }),
   ];
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
-  await act(async () => root.render(React.createElement(JobsPage, { tickets, runners: [], loaded: true })));
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
 
   const doneCard = document.querySelector('[aria-labelledby="board-done"] [data-job-card]');
   const queuedCard = document.querySelector('[aria-labelledby="board-queued"] [data-job-card]');
@@ -427,7 +337,7 @@ test("Board cards show preset badges and Trigger source icon so parent and child
   assert.ok(queuedCard.querySelector('.source[data-source="trigger"] svg'), "trigger source renders its icon");
   assert.equal(queuedCard.querySelector('.source[data-source="trigger"]')?.getAttribute("title"), "Trigger");
 
-  // List view column header says Pipeline and reads pipeline || preset || agent.
+  // List view column header says Pipeline and reads the job's pipeline.
   await act(async () => [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(btn => btn.textContent === "List").click());
   assert.equal(document.querySelector(`th[data-column="pipeline"]`)?.textContent, "Pipeline");
   assert.deepEqual([...document.querySelectorAll(`td[data-column="pipeline"]`)].map(td => td.textContent), ["deploy", "feature"]);
@@ -443,10 +353,10 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
     cleanup();
   });
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.jsx");
+  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
 
   for (const role of ["admin", "member"]) {
-    await act(async () => root.render(React.createElement(JobsPage, { tickets: [], runners: [], loaded: true, role })));
+    await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role })));
     const panel = document.querySelector('[data-slot="empty-state"]');
     assert.ok(panel, `${role} sees structured jobs-empty panel`);
     assert.match(panel.textContent, /No jobs yet/);
@@ -455,7 +365,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
     assert.ok(panel.querySelector('a[href="#/automations"]'), `${role} sees Automations link`);
   }
 
-  await act(async () => root.render(React.createElement(JobsPage, { tickets: [], runners: [], loaded: true, role: "viewer" })));
+  await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role: "viewer" })));
   const viewerPanel = document.querySelector('[data-slot="empty-state"]');
   assert.ok(viewerPanel, "viewer sees structured jobs-empty panel");
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");

@@ -3,7 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isListRunners } from "./test-fixtures.js";
+import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
 
 const check = (name, ok, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
@@ -191,7 +191,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
         },
       ],
     });
-    if (url === "/api/v1/tickets") return reply(200, { tickets: [] });
+    if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
     if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
     return reply(404, { error: `no route ${url}` });
   };

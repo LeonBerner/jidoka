@@ -11,6 +11,7 @@ import { cn, focusRing } from "@/lib/utils";
 // otherwise it holds that itself. A section's children stay in the page while
 // closed, so find-in-page reaches them; a line's render only while it is open,
 // since what it holds can be a long log.
+/** @param {{ title?: any, summary?: any, open?: boolean, defaultOpen?: boolean, onOpenChange?: (open: boolean) => void, className?: string, summaryClassName?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function Disclosure({ title, summary, open: held, defaultOpen = false, onOpenChange, className, summaryClassName, children, ...props }) {
   const [own, setOwn] = useState(defaultOpen);
   const open = held ?? own;

@@ -4,6 +4,7 @@ import { controlBase } from "@/components/ui/input";
 
 // Select is the browser's own select, with a chevron drawn over it, so it
 // keeps the platform's keyboard and screen reader behaviour.
+/** @param {{ className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function Select({ className, children, ...props }) {
   return <span data-slot="select" className={cn("relative inline-flex w-full min-w-0", className)}>
     <select className={cn(controlBase, "h-(--size-element-md) appearance-none pr-8 pl-3")} data-slot="select-control" {...props}>{children}</select>

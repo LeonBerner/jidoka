@@ -1,22 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canDecideGates, decideGate, failedWindowMillis, inboxItems, viewerHandle } from "./inbox.js";
+import { connectReply, contract, connectRequest, isJobsCall } from "./test-fixtures.js";
+import { testVite } from "./test-vite.js";
+
+const { JobSort, JobState, job } = await contract();
+const { canDecideGates, decideGate, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } = await (await testVite()).ssrLoadModule("/src/inbox.ts");
 
 const now = Date.parse("2026-06-01T12:00:00Z");
 const me = { role: "admin", user: { github_login: "maya" } };
-const gate = (id, since) => ({ id, state: "waiting", created_by: "deploy-bot", updated_at: since, gate: { step: "approve", waiting_since: since } });
-const failed = (id, by, at) => ({ id, state: "failed", created_by: by, updated_at: at });
+const gate = (id, since) => job({ id, state: JobState.WAITING, createdBy: "deploy-bot", updatedAt: since, gate: { step: "approve", waitingSince: since } });
+const failed = (id, by, at) => job({ id, state: JobState.FAILED, createdBy: by, updatedAt: at });
+
+test("the inbox asks for the waiting and failed jobs, the most recently changed first", () => {
+  assert.deepEqual(inboxRequest, { states: [JobState.WAITING, JobState.FAILED], sort: JobSort.UPDATED, limit: 100 });
+});
 
 test("the inbox holds every gate, longest waiting first, then my failed jobs, newest first", () => {
-  const tickets = [
+  const jobs = [
     failed("t_old_mine", "maya", "2026-05-31T09:00:00Z"),
     gate("t_gate_new", "2026-06-01T11:00:00Z"),
     failed("t_theirs", "omar", "2026-06-01T11:30:00Z"),
     failed("t_new_mine", "maya", "2026-06-01T10:00:00Z"),
     gate("t_gate_old", "2026-06-01T08:00:00Z"),
   ];
-  const items = inboxItems(tickets, { me, role: "admin", now });
-  assert.deepEqual(items.map(item => [item.kind, item.ticket.id]), [
+  const items = inboxItems(jobs, { me, role: "admin", now });
+  assert.deepEqual(items.map(item => [item.kind, item.job.id]), [
     ["gate", "t_gate_old"], ["gate", "t_gate_new"], ["failed", "t_new_mine"], ["failed", "t_old_mine"],
   ]);
 });
@@ -25,7 +33,7 @@ test("a failure leaves the inbox a week after it happened", () => {
   const edge = new Date(now - failedWindowMillis).toISOString();
   const older = new Date(now - failedWindowMillis - 1000).toISOString();
   const items = inboxItems([failed("t_edge", "maya", edge), failed("t_older", "maya", older)], { me, role: "admin", now });
-  assert.deepEqual(items.map(item => item.ticket.id), ["t_edge"]);
+  assert.deepEqual(items.map(item => item.job.id), ["t_edge"]);
 });
 
 test("a viewer cannot decide gates, so none wait on them", () => {
@@ -42,21 +50,20 @@ test("a token's failures are found by the token's name", () => {
   assert.deepEqual(inboxItems([failed("t_1", "", "2026-06-01T11:00:00Z")], { me: null, role: "admin", now }), [], "nobody signed in owns an anonymous job");
 });
 
-test("decideGate posts the decision, with the reason only when there is one", async context => {
+test("decideGate sends the decision, with the reason only when there is one", async context => {
   const calls = [];
-  const previous = globalThis.fetch;
-  context.after(() => { globalThis.fetch = previous; });
-  globalThis.fetch = async (url, options) => {
-    calls.push([url, options.method, options.body]);
-    return { ok: true, status: 200, json: async () => ({}) };
-  };
+  context.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push([String(url).replace(/\?.*/, ""), init.method, connectRequest(url, init)]);
+    return connectReply({});
+  });
   await decideGate("t/1", "approve");
   await decideGate("t_2", "deny", "  not before the freeze  ");
   await decideGate("t_3", "approve", "   ");
+  assert.ok(calls.every(([url]) => isJobsCall(url, "ApproveGate") || isJobsCall(url, "DenyGate")));
   assert.deepEqual(calls, [
-    ["/api/v1/tickets/t%2F1/approve", "POST", undefined],
-    ["/api/v1/tickets/t_2/deny", "POST", JSON.stringify({ reason: "not before the freeze" })],
-    ["/api/v1/tickets/t_3/approve", "POST", undefined],
+    ["/api/jidoka.v1.JobService/ApproveGate", "POST", { jobId: "t/1" }],
+    ["/api/jidoka.v1.JobService/DenyGate", "POST", { jobId: "t_2", reason: "not before the freeze" }],
+    ["/api/jidoka.v1.JobService/ApproveGate", "POST", { jobId: "t_3" }],
   ]);
   await assert.rejects(decideGate("t_4", "delete"), /unknown gate decision/);
 });

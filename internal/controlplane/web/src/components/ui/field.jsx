@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 // control's aria-describedby, so the control announces them. An action sits
 // at the far end of the label's line, such as a reset for what was edited;
 // given as null it still holds the line's height, so showing it moves nothing.
+/** @param {{ label: import("react").ReactNode, hint?: import("react").ReactNode, error?: import("react").ReactNode, optional?: boolean, action?: import("react").ReactNode, className?: string, children: import("react").ReactElement }} props */
 export function Field({ label, hint, error, optional = false, action, className, children }) {
   const id = useId();
   const control = Children.only(children);

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changeHarness, changePipeline, declaredInputs, formFromAutomation, resetToSaved, savedPipeline, withCurrent, withOptions } from "./automations/automation-form.js";
+import { testVite } from "./test-vite.js";
+
+// automation-form.js imports TypeScript, so it loads through Vite.
+const { changeHarness, changePipeline, declaredInputs, formFromAutomation, resetToSaved, savedPipeline, withCurrent, withOptions } = await (await testVite()).ssrLoadModule("/src/automations/automation-form.js");
 
 const pipelines = [
   { name: "default" },
