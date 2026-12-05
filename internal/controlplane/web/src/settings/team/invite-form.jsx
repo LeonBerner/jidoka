@@ -28,17 +28,17 @@ export function InviteForm({ busy, creating, onCreate }) {
     if (await onCreate(body)) setValue("");
   }
 
-  return <form data-invite-form onSubmit={submit} className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,8rem)_auto]">
-    <Field label="Invite by">
+  return <form data-invite-form onSubmit={submit} className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
+    <Field label="Invite by" className="sm:w-40">
       <Select id="invite-target-type" value={kind} onChange={event => setKind(event.target.value)} disabled={locked}>
         <option value="github">GitHub username</option>
         <option value="email">Email</option>
       </Select>
     </Field>
-    <Field label={target.label}>
+    <Field label={target.label} className="sm:flex-1">
       <Input id="invite-target-value" type={target.type} placeholder={target.placeholder} value={value} onChange={event => setValue(event.target.value)} autoComplete="off" spellCheck={false} disabled={locked} />
     </Field>
-    <Field label="Role">
+    <Field label="Role" className="sm:w-32">
       <Select id="invite-role" value={role} onChange={event => setRole(event.target.value)} disabled={locked}>
         {roles.map(([name, label]) => <option key={name} value={name}>{label}</option>)}
       </Select>

@@ -8,7 +8,7 @@ const sizes = {
 
 // initials are the first letters of the first two words of a name, or the
 // first letter of a login.
-export function initials(name = "") {
+function initials(name = "") {
   const words = name.replace(/^@/, "").trim().split(/\s+/).filter(Boolean);
   return words.slice(0, 2).map(word => word[0]).join("").toUpperCase();
 }
