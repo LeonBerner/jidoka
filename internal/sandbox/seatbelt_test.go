@@ -21,7 +21,7 @@ func TestWrapPassesEveryPathAsAParameter(t *testing.T) {
 	profile := args[2]
 	for _, rule := range []string{
 		"(allow file-read*\n  (subpath (param \"READ_0\"))\n  (subpath (param \"READ_1\")))",
-		"(allow file-read* file-write*\n  (subpath (param \"WRITE_0\")))",
+		"(allow file-read* file-write* network-outbound network-bind\n  (subpath (param \"WRITE_0\")))",
 		"(deny file-read* file-write* network-outbound\n  (subpath (param \"DENY_0\"))\n  (with message (param \"TAG\")))",
 	} {
 		if !strings.Contains(profile, rule) {
@@ -132,6 +132,26 @@ func TestReadableAddsPathEntriesAndInstallRootsButNeverHome(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Fatalf("readable = %q, want %q", got, want)
+	}
+}
+
+// A PATH entry never exposes the runner's own token or data, such as the
+// directory the jidoka binary sits in beside its .jidoka state.
+func TestReadableNeverExposesTheRunnersTokenOrData(t *testing.T) {
+	base := canonical(t, t.TempDir())
+	project := filepath.Join(base, "project")
+	token := filepath.Join(project, ".jidoka", "runner.token")
+	data := filepath.Join(base, "var", "jidoka")
+	tools := filepath.Join(base, "tools")
+	for _, directory := range []string{filepath.Dir(token), data, tools} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seatbelt := &Seatbelt{home: filepath.Join(base, "home"), protect: []string{token, data}}
+	got := seatbelt.readable(filepath.Join(data, "work", "run"), []string{project, filepath.Join(project, ".jidoka"), filepath.Join(base, "var"), tools})
+	if !slices.Equal(got, []string{tools}) {
+		t.Fatalf("readable = %q, want only %q", got, tools)
 	}
 }
 

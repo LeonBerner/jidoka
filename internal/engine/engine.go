@@ -18,6 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -766,11 +767,13 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 		if pr != nil && ticket.PRNumber == 0 {
 			transition.FirstPR = e.firstPR(ticket, pr.Number)
 		}
-		if transition.State == tickets.StatePRReady && completion.Ship != nil {
-			transition.Shipping = e.startWatch(*completion.Ship)
-		}
-		if completion.Ship != nil && (transition.State == tickets.StatePRReady || transition.State == tickets.StateDone) {
-			transition.MergeGate = mergeGateOf(*completion.Ship)
+		if handed := handedOverShip(runFac, ticket.Agent, completion.Ship); handed != nil {
+			if transition.State == tickets.StatePRReady {
+				transition.Shipping = e.startWatch(*handed)
+			}
+			if transition.State == tickets.StatePRReady || transition.State == tickets.StateDone {
+				transition.MergeGate = mergeGateOf(*handed)
+			}
 		}
 		if transition.MergedAt != nil {
 			transition.Reviews = reviews
@@ -1080,6 +1083,35 @@ func (e *Engine) remainingBudgetMillisFor(run tickets.Run, ticket tickets.Ticket
 	elapsed := max(e.now().Sub(*run.StartedAt).Milliseconds(), 0)
 	remaining := max(budget-elapsed, 0)
 	return &remaining
+}
+
+// handedOverShip is the pull request a run handed over, with the merge rules
+// of the pipeline's own `jidoka merge` step in place of the ones the run
+// reported. It is nil when the run handed nothing over or the pipeline has no
+// merge step: any step can write ship.json, so only the factory says whether
+// and how a pipeline merges.
+func handedOverShip(fac *factory.Factory, presetName string, reported *protocol.Ship) *protocol.Ship {
+	if reported == nil || fac == nil {
+		return nil
+	}
+	preset, ok := fac.Preset(presetName)
+	if !ok {
+		return nil
+	}
+	policy, ok := preset.MergePolicy()
+	if !ok {
+		return nil
+	}
+	handed := *reported
+	handed.WithoutReview = policy.WithoutReview
+	switch {
+	case handed.Hold != "":
+	case policy.Observe:
+		handed.Hold = "auto-merge is off"
+	case policy.RequireGate && handed.MergeGateDecision == "":
+		handed.Hold = ship.ErrNoGate.Error()
+	}
+	return &handed
 }
 
 func mergeGateOf(request protocol.Ship) *tickets.MergeGate {

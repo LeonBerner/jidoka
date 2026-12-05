@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -44,6 +45,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 				AutoMerge:     os.Getenv("JIDOKA_AUTO_MERGE") == "true",
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
+				Head:          workspaceHead(command.Context()),
 				Forge:         host,
 				Repo:          repo,
 				Log:           options.stdout,
@@ -157,6 +159,16 @@ func controlDirectory(command string) (string, error) {
 		return "", errors.New("jidoka " + command + " runs inside a step, where JIDOKA_DIR is set")
 	}
 	return control, nil
+}
+
+// workspaceHead is the commit the step's workspace has checked out, or empty
+// outside a repository.
+func workspaceHead(ctx context.Context) string {
+	var head bytes.Buffer
+	if _, err := runGit(ctx, &head, "rev-parse", "--verify", "HEAD"); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(head.String())
 }
 
 func runGit(ctx context.Context, stdout io.Writer, args ...string) (string, error) {

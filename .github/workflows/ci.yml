@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.6
+          go-version: 1.26.11
           cache: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -31,10 +31,12 @@ jobs:
         run: python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
       - name: Test Cloud Run packaging safety
         run: python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
+      - name: Test systemd unit safety
+        run: python3 -m unittest discover -s deploy/systemd -p 'test_*.py'
       - name: Test install script
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Confirm toolchain
-        run: test "$(go env GOVERSION)" = "go1.26.6"
+        run: test "$(go env GOVERSION)" = "go1.26.11"
       - name: Install frontend dependencies
         working-directory: internal/controlplane/web
         run: npm ci
@@ -57,6 +59,8 @@ jobs:
         run: go vet ./...
       - name: Run staticcheck
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: Check for reachable vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Run Go tests with the race detector
         run: go test -race ./...
       - name: Build Jidoka
@@ -76,10 +80,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.6
+          go-version: 1.26.11
           cache: true
       - name: Confirm toolchain
-        run: test "$(go env GOVERSION)" = "go1.26.6"
+        run: test "$(go env GOVERSION)" = "go1.26.11"
       - name: Run Go tests with the race detector
         run: go test -race ./...
       - name: Build Jidoka
@@ -113,7 +117,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.6
+          go-version: 1.26.11
           cache: true
       - name: Run Go tests against PostgreSQL 16 with race detector
         env:

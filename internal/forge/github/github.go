@@ -90,6 +90,11 @@ func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int
 	return refusal(f.client.UpdateBranch(ctx, repo.Path(), number))
 }
 
+func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (string, error) {
+	diff, err := f.client.PullDiff(ctx, repo.Path(), number)
+	return diff, classify(err)
+}
+
 func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
 	found, err := f.client.Reviews(ctx, repo.Path(), number)
 	if err != nil {

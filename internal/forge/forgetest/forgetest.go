@@ -19,6 +19,9 @@ type Pull struct {
 	MergeSHA  string
 	MergeErr  error
 	UpdateErr error
+	// Diff is the pull request's diff, and DiffErr the error reading it.
+	Diff    string
+	DiffErr error
 	// Merged lists the heads Merge was asked to merge.
 	Merged []string
 	// Updated counts UpdateBranch calls.
@@ -215,6 +218,16 @@ func (f *Forge) UpdateBranch(_ context.Context, repo forge.RepoRef, number int) 
 	}
 	pull.Updated++
 	return pull.UpdateErr
+}
+
+func (f *Forge) PullDiff(_ context.Context, repo forge.RepoRef, number int) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return "", err
+	}
+	return pull.Diff, pull.DiffErr
 }
 
 func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {

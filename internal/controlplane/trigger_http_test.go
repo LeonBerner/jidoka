@@ -392,6 +392,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 				},
 				Steps: []runner.Step{
 					{Name: "build", Run: "true"},
+					{Name: "merge", Run: "jidoka merge"},
 				},
 			},
 			"deploy": {

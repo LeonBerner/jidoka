@@ -33,21 +33,29 @@ case "$1 $2" in
   # A step names the branch, and the control plane names the number.
   case "$3" in
   *[!0-9]*)
+    branch=$3
     file="$dir/prlist-$(printf %%s "$3" | tr / _)"
     number=$(sed -n 's/.*"number":\([0-9]*\).*/\1/p' "$file" 2>/dev/null);;
   *)
+    branch=$(cat "$dir/pr-branch-$3" 2>/dev/null)
     file=$(grep -l "\"number\":$3," "$dir"/prlist-* 2>/dev/null | head -n 1)
     number=; [ -n "$file" ] && number=$3;;
   esac
   if [ -z "$number" ]; then echo "no pull requests found for branch \"$3\"" >&2; exit 1; fi
+  # The head is the branch's tip on the test's remote, as on GitHub.
+  head=
+  if [ -n "$branch" ] && [ -f "$dir/remote" ]; then
+    head=$(git ls-remote "$(cat "$dir/remote")" "refs/heads/$branch" | cut -f1)
+  fi
+  if [ -z "$head" ]; then head=fakehead; fi
   case "$*" in
   *--json*)
     state=$(sed -n 's/.*"number":'"$number"',"state":"\([A-Z]*\)".*/\1/p' "$file")
     merge_sha=$(sed -n 's/.*"mergeCommit":{"oid":"\([^"]*\)"}.*/\1/p' "$file")
     if [ "$state" = MERGED ] && [ -n "$merge_sha" ]; then
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","headRefOid":"fakehead","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$merge_sha"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$head" "$merge_sha"
     else
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","headRefOid":"fakehead","mergeCommit":null}\n' "$number" "$number" "$state"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$head"
     fi;;
   *) echo "https://github.com/owner/repo/pull/$number";;
   esac
@@ -70,6 +78,7 @@ case "$1 $2" in
     shift
   done
   printf '[{"number":%%s,"state":"OPEN","isCrossRepository":false}]' "$number" > "$dir/prlist-$(printf %%s "$branch" | tr / _)"
+  printf '%%s' "$branch" > "$dir/pr-branch-$number"
   cp "$dir/open-pr" "$dir/pr-$number"
   echo "https://github.com/owner/repo/pull/$number"
   exit 0;;
@@ -90,6 +99,9 @@ case "$1 $2" in
   if grep -q '"pending"' "$dir/checks" 2>/dev/null; then exit 8; fi
   exit 0;;
 "pr update-branch")
+  exit 0;;
+"pr diff")
+  show "$dir/diff-$3" ''
   exit 0;;
 "pr merge")
   number=$3
@@ -258,6 +270,7 @@ func (g *GitHub) RemoveIssue(number int) {
 func (g *GitHub) SetBranchPR(branch string, number int, state string, fork bool) {
 	g.t.Helper()
 	g.write("prlist-"+strings.ReplaceAll(branch, "/", "_"), []map[string]any{{"number": number, "state": state, "isCrossRepository": fork}})
+	g.writeText("pr-branch-"+strconv.Itoa(number), branch)
 }
 
 // SetBranchPRs sets the full PR list for a branch.

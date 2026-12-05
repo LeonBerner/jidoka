@@ -39,7 +39,7 @@ body:
     attributes:
       label: Environment
       description: Include the operating system and relevant Go, Git, and agent CLI versions.
-      placeholder: macOS 15, Go 1.26.6, Git 2.x, Codex 0.x
+      placeholder: macOS 15, Go 1.26.11, Git 2.x, Codex 0.x
     validations:
       required: true
   - type: textarea

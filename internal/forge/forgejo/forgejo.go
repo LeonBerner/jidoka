@@ -183,6 +183,13 @@ func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int
 	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), query, nil, nil)
 }
 
+// PullDiff reads the pull request's .diff, which Forgejo computes against the
+// merge base like the pull request's own Files tab.
+func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (string, error) {
+	diff, err := f.client.send(ctx, http.MethodGet, fmt.Sprintf("%s/pulls/%d.diff", repoPath(repo), number), nil, nil, "text/plain")
+	return string(diff), err
+}
+
 // Reviews lists submitted reviews. Forgejo has no bot accounts, so only
 // Jidoka's own reviews count as a bot's.
 func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {

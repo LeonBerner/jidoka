@@ -68,6 +68,10 @@ func (g *guardedPull) UpdateBranch(ctx context.Context) error {
 	return g.inner.UpdateBranch(ctx)
 }
 
+func (g *guardedPull) Diff(ctx context.Context) (string, error) {
+	return g.inner.Diff(ctx)
+}
+
 const (
 	defaultPRInterval = time.Minute
 	maxPRBackoff      = 5 * time.Minute

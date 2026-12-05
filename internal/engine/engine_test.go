@@ -74,7 +74,7 @@ func assignRun(t *testing.T, e *Engine) *runner.RunRequest {
 }
 
 func testPreset() factory.Preset {
-	return factory.Preset{Name: "default", Steps: []runner.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}}}
+	return factory.Preset{Name: "default", Steps: []runner.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}, {Name: "merge", Run: "jidoka merge"}}}
 }
 
 // prompt is the prompt a run's steps receive: the ticket log.
@@ -120,7 +120,7 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 	if request.TimeoutMillis != time.Hour.Milliseconds() || request.GitName != "jidoka-bot" || request.GitEmail != "jidoka-bot@users.noreply.github.com" {
 		t.Fatalf("request = %+v", request)
 	}
-	if len(request.Steps) != 2 || request.Steps[0] != testPreset().Steps[0] {
+	if len(request.Steps) != 3 || request.Steps[0] != testPreset().Steps[0] {
 		t.Fatalf("steps = %+v", request.Steps)
 	}
 	if request.GitHubToken != "" {

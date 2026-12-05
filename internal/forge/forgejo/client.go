@@ -54,6 +54,21 @@ var errConflict = errors.New("the branch conflicts with its base")
 // do sends one request below the API root and decodes the answer into out,
 // when out is not nil. Its error has a neutral kind.
 func (c *client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
+	answer, err := c.send(ctx, method, path, query, body, "application/json")
+	if err != nil {
+		return err
+	}
+	if out != nil && len(bytes.TrimSpace(answer)) > 0 {
+		if err := json.Unmarshal(answer, out); err != nil {
+			return fmt.Errorf("read Forgejo's answer to %s %s: %w", method, path, err)
+		}
+	}
+	return nil
+}
+
+// send sends one request below the API root and returns the answer whole. An
+// answer over maxResponseBytes is an error, so no caller reads half of one.
+func (c *client) send(ctx context.Context, method, path string, query url.Values, body any, accept string) ([]byte, error) {
 	address := c.api + path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
@@ -62,40 +77,38 @@ func (c *client) do(ctx context.Context, method, path string, query url.Values, 
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		reader = bytes.NewReader(encoded)
 	}
 	request, err := http.NewRequestWithContext(ctx, method, address, reader)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	request.Header.Set("Authorization", "token "+c.token)
-	request.Header.Set("Accept", "application/json")
+	request.Header.Set("Accept", accept)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
-		return forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", err))
+		return nil, forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", err))
 	}
 	defer response.Body.Close()
-	answer, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
+	answer, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
-		return forge.Classify(forge.Transient, fmt.Errorf("read Forgejo's answer: %w", err))
+		return nil, forge.Classify(forge.Transient, fmt.Errorf("read Forgejo's answer: %w", err))
 	}
 	if response.StatusCode >= 300 {
-		return classify(response.StatusCode, answer)
+		return nil, classify(response.StatusCode, answer)
 	}
-	if out != nil && len(bytes.TrimSpace(answer)) > 0 {
-		if err := json.Unmarshal(answer, out); err != nil {
-			return fmt.Errorf("read Forgejo's answer to %s %s: %w", method, path, err)
-		}
+	if len(answer) > maxResponseBytes {
+		return nil, fmt.Errorf("the answer from Forgejo to %s %s is over %d MiB", method, path, maxResponseBytes>>20)
 	}
-	return nil
+	return answer, nil
 }
 
 // classify gives a failing answer its neutral kind.

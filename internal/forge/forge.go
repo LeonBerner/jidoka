@@ -26,6 +26,10 @@ type Forge interface {
 	Merge(ctx context.Context, repo RepoRef, number int, head string) (string, error)
 	// UpdateBranch brings a pull request's branch up to date with its base.
 	UpdateBranch(ctx context.Context, repo RepoRef, number int) error
+	// PullDiff is a pull request's change as a unified diff, as the forge
+	// computes it against the base. A diff too large to read whole is an
+	// error, never a truncated diff.
+	PullDiff(ctx context.Context, repo RepoRef, number int) (string, error)
 	// Reviews lists a pull request's submitted reviews, oldest first.
 	Reviews(ctx context.Context, repo RepoRef, number int) ([]Review, error)
 	// Comment adds a comment to an issue or pull request.

@@ -42,38 +42,71 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl git gh jq openssh-client tar
 
+# The control plane and the runner run as separate users, so an agent the
+# runner starts cannot read the control plane's database, environment or keys.
 runtime_user=jidoka
-if ! id "$runtime_user" >/dev/null 2>&1; then
-  useradd --create-home --shell /bin/bash "$runtime_user"
-fi
-runtime_home=$(getent passwd "$runtime_user" | cut -d: -f6)
-if [[ -z $runtime_home || ! -d $runtime_home ]]; then
-  echo "could not determine home directory for $runtime_user" >&2
-  exit 1
-fi
+runner_user=jidoka-runner
+home_of() {
+  local home
+  home=$(getent passwd "$1" | cut -d: -f6)
+  if [[ -z $home || ! -d $home ]]; then
+    echo "could not determine home directory for $1" >&2
+    exit 1
+  fi
+  printf '%s\n' "$home"
+}
+for user in "$runtime_user" "$runner_user"; do
+  if ! id "$user" >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash "$user"
+  fi
+  chmod 0700 "$(home_of "$user")"
+done
+runtime_home=$(home_of "$runtime_user")
+runner_home=$(home_of "$runner_user")
 
 # Codex and Claude Code use per-user credentials, so install their standalone
-# distributions as the account that will run Jidoka.
-runuser -u "$runtime_user" -- env HOME="$runtime_home" \
+# distributions as the account that runs them. The runner's unit puts its
+# ~/.local/bin on PATH; nothing links them into root's PATH, where an agent
+# could replace what root runs.
+runuser -u "$runner_user" -- env HOME="$runner_home" \
   bash -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'
-runuser -u "$runtime_user" -- env HOME="$runtime_home" \
+runuser -u "$runner_user" -- env HOME="$runner_home" \
   bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
-curl -fsSL "https://raw.githubusercontent.com/LeonBerner/jidoka/$jidoka_version/install.sh" | \
-  env JIDOKA_VERSION="$jidoka_version" sh
-
-# Standalone agent installers use ~/.local/bin. Login shells commonly add that
-# directory to PATH, but services and other non-interactive processes do not.
 for agent_command in codex claude; do
-  agent_path="$runtime_home/.local/bin/$agent_command"
+  agent_path="$runner_home/.local/bin/$agent_command"
   if [[ ! -x "$agent_path" ]]; then
     echo "$agent_command installer did not create $agent_path" >&2
     exit 1
   fi
-  ln -sfn "$agent_path" "/usr/local/bin/$agent_command"
+  # An older bootstrap linked these into root's PATH.
+  if [[ -L /usr/local/bin/$agent_command ]]; then
+    rm -f "/usr/local/bin/$agent_command"
+  fi
 done
+curl -fsSL "https://raw.githubusercontent.com/LeonBerner/jidoka/$jidoka_version/install.sh" | \
+  env JIDOKA_VERSION="$jidoka_version" sh
 
-# The services run from the home directory, which holds the config and factory.
+# The control plane runs from its home, which holds the config and factory.
 runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && jidoka init'
+
+# The runner runs from its own home, with its config and token. jidoka init
+# writes them beside the control plane's. runner.yaml moves once, so a later
+# run of this script keeps the runner's own. The token always moves: init
+# writes one only after revoking the last, so the one it wrote is the only
+# one that works.
+install -d -o "$runner_user" -g "$runner_user" -m 0700 "$runner_home/.jidoka"
+if [[ -e $runtime_home/runner.yaml && ! -e $runner_home/runner.yaml ]]; then
+  install -o "$runner_user" -g "$runner_user" -m 0600 \
+    "$runtime_home/runner.yaml" "$runner_home/runner.yaml"
+fi
+rm -f "$runtime_home/runner.yaml"
+runner_token_moved=false
+if [[ -e $runtime_home/.jidoka/runner.token ]]; then
+  install -o "$runner_user" -g "$runner_user" -m 0600 \
+    "$runtime_home/.jidoka/runner.token" "$runner_home/.jidoka/runner.token"
+  rm -f "$runtime_home/.jidoka/runner.token"
+  runner_token_moved=true
+fi
 
 service_base_url="https://raw.githubusercontent.com/LeonBerner/jidoka/$jidoka_version/deploy/systemd"
 service_tmp_dir=$(mktemp -d)
@@ -95,8 +128,12 @@ done
 systemctl daemon-reload
 systemctl enable jidoka-control-plane.service
 systemctl restart jidoka-control-plane.service
-# The runner needs credentials first, so the operator enables it in the steps below.
+# The runner needs credentials first, so the operator enables it in the steps
+# below. One already running picks up its new user and token.
 systemctl disable --now jidoka-worker.service 2>/dev/null || true
+if [[ $runner_token_moved == true ]]; then
+  systemctl try-restart jidoka-runner.service
+fi
 
 cat <<'EOF'
 
@@ -106,14 +143,16 @@ Next steps:
   1. Run `su - jidoka`, then edit ~/config.yaml and set github.handle
      and github.repositories. Set up a GitHub App and add github.app, as in
      docs/github-app.md.
-  2. Edit ~/runner.yaml and choose the credential for each harness. For a Claude
-     login, set env: [] and login: true, then run `claude` once and sign in.
+  2. Run `su - jidoka-runner`, then edit ~/runner.yaml and choose the
+     credential for each harness. For a Claude login, set env: [] and
+     login: true, then run `claude` once and sign in. The runner runs as
+     jidoka-runner, so sign in as that user, not as jidoka.
   3. Exit back to root. Put the variables listed in runner.yaml's env in
      /etc/jidoka/runner.env. Without a GitHub App, also put GH_TOKEN, for the
      bot account, in both /etc/jidoka/runner.env and
      /etc/jidoka/control-plane.env. Make both files readable only by root.
   4. Run `systemctl restart jidoka-control-plane`.
-  5. Without a GitHub App, run `su - jidoka -c 'set -a; . /etc/jidoka/runner.env; jidoka runner check --repo owner/name'` as root.
+  5. Without a GitHub App, run `su - jidoka-runner -c 'set -a; . /etc/jidoka/runner.env; jidoka runner check --repo owner/name'` as root.
   6. Run `systemctl enable --now jidoka-runner`.
   7. Check `systemctl status jidoka-control-plane jidoka-runner`.
   8. Run `su - jidoka -c 'jidoka token create your-name'` and copy the token.

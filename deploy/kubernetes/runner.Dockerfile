@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.26.6-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS build
 ARG TARGETARCH
 ARG VERSION=development
 WORKDIR /src
@@ -7,7 +7,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-X main.version=${VERSION}" -o /jidoka ./cmd/jidoka
 
-FROM golang:1.26.6-bookworm AS target-toolchain
+FROM golang:1.26.11-bookworm AS target-toolchain
 
 FROM node:22.22.2-bookworm-slim
 ARG TARGETARCH

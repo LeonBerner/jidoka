@@ -11,7 +11,7 @@ Report vulnerabilities through [SECURITY.md](SECURITY.md), not a public issue.
 
 Install:
 
-- Go 1.26.6
+- Go 1.26.11
 - Node.js 22.22.2 or a compatible newer release, plus npm
 - Git
 - `just` for repository shortcuts

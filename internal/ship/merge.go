@@ -15,6 +15,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
+// ErrHeadMoved holds a pull request whose head is not the commit the review
+// and merge gate judged, such as one pushed while they ran.
+var ErrHeadMoved = errors.New("the pull request's head is not the commit the merge gate judged")
+
 // MergeOptions configures the merge step.
 type MergeOptions struct {
 	// Control is the control directory, where review.json, result.md and
@@ -31,6 +35,10 @@ type MergeOptions struct {
 	// false, a missing merge-gate.json is ignored for presets without a gate,
 	// while a present merge-gate.json is always validated and enforced.
 	RequireGate bool
+	// Head is the commit the workspace has checked out, which the review
+	// and merge gate judged. A pull request whose head is another commit
+	// stays open. Empty skips the check.
+	Head string
 	// Forge and Repo are the job's repository and the forge it lives on.
 	Forge forge.Step
 	Repo  forge.RepoRef
@@ -68,6 +76,9 @@ func Merge(ctx context.Context, options MergeOptions) error {
 	}
 	request, gate, hasGate := shipRequest(options)
 	request.Head = pr.HeadSHA
+	if options.Head != "" && pr.HeadSHA != options.Head && request.Hold == "" {
+		request.Hold = ErrHeadMoved.Error()
+	}
 	body, err := json.Marshal(request)
 	if err != nil {
 		return err
