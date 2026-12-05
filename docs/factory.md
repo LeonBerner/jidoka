@@ -508,7 +508,9 @@ open for a person:
   `JIDOKA_AUTO_MERGE=false` prefix turns on observe mode). The control plane reads
   `--without-review` and `--require-gate` from that step in the factory, not from the run, so no
   step can drop a review or merge gate the pipeline asks for. A pipeline without such a step
-  never auto-merges, and neither does one that wraps `jidoka merge` in a script.
+  never auto-merges, and neither does one that wraps `jidoka merge` in a script: anywhere
+  else, `jidoka merge` fails, because the runner gives only that step a way to hand the pull
+  request over.
 - `github.auto_merge` is on. The control plane checks its own setting, whatever a step says.
 - When a pipeline requires a review step (`jidoka merge --require-gate`, without
   `--without-review`), `review.json` must be valid with verdict `accepted` (a missing review
@@ -591,8 +593,9 @@ to stderr.
 
 Every run carries the factory's `agents/`, `prompts/` and `scripts/` to the runner, so they
 work on any runner, local or Kubernetes. They are written under `$JIDOKA_DIR`, and
-`$JIDOKA_DIR/scripts` is first on `PATH`, so a step runs a script by its file name.
-Together they must be under 4 MiB.
+`$JIDOKA_DIR/scripts` is first on `PATH` after `jidoka` itself, so a step runs a script by its
+file name, and nothing a step writes stands in for `jidoka`. Under the macOS sandbox steps can
+read them but not change them. Together they must be under 4 MiB.
 
 `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
 `assumptions.md`, follow the repository's instructions. `scripts/checkout.sh` clones the

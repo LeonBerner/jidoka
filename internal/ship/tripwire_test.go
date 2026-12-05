@@ -139,7 +139,7 @@ func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"find jidoka/t_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire"}
@@ -156,7 +156,7 @@ func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "sha2")
 	gh.PR.Labels = []string{"merge-gate:auto-merge", "bug"}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	// The unrelated bug label stays.

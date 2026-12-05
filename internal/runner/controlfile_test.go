@@ -17,7 +17,7 @@ func TestControlFilesNeverFollowALinkOutOfTheControlDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	control := t.TempDir()
-	for _, name := range []string{"result.md", protocol.PatchFile, protocol.ShipFile, "assumptions.md"} {
+	for _, name := range []string{"result.md", protocol.PatchFile, "assumptions.md"} {
 		if err := os.Symlink(secret, filepath.Join(control, name)); err != nil {
 			t.Fatal(err)
 		}

@@ -43,16 +43,25 @@ type WorkspaceOptions struct {
 	Environment []string
 	// Home is private to the run unless the runner shares the user's login.
 	Home string
+	// Jidoka is the program steps run as jidoka. Empty is this process's own
+	// executable.
+	Jidoka string
 }
 
 // Workspace is an empty directory, the control directory beside it and the
-// complete environment of the steps. The control directory holds prompt.md and
-// the factory's agents/, prompts/ and scripts/, and a step can leave result.md there. scripts/ is first on PATH, so a step runs a script by name. It is outside the
+// complete environment of the steps. The control directory holds prompt.md,
+// the factory's agents/, prompts/ and scripts/, and bin/, which holds only
+// jidoka. A step can leave result.md there. bin/ and then scripts/ come first
+// on PATH, so a step runs jidoka and a script by name. It is outside the
 // workspace, so a clone into the workspace never commits it.
 type Workspace struct {
 	Directory   string
 	Control     string
 	Environment []string
+	// ReadOnly are the paths in the control directory a sandbox must keep
+	// steps from changing: the factory's files and bin/. A step that could
+	// change them could stand in for jidoka merge or the merge gate.
+	ReadOnly []string
 	// Sandbox, when set, confines every step.
 	Sandbox Sandbox
 }
@@ -83,6 +92,12 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	if err := writeFiles(workspace.Control, request.Files); err != nil {
 		return Workspace{}, err
 	}
+	if err := linkJidoka(workspace.Control, options.Jidoka); err != nil {
+		return Workspace{}, err
+	}
+	for _, name := range []string{"bin", "agents", "prompts", "scripts"} {
+		workspace.ReadOnly = append(workspace.ReadOnly, filepath.Join(workspace.Control, name))
+	}
 	environment, err := stepEnvironment(options, workspace.Control)
 	if err != nil {
 		return Workspace{}, err
@@ -112,10 +127,28 @@ func writeFiles(control string, files map[string]string) error {
 	return nil
 }
 
-// withScriptsOnPath puts the factory's scripts first on PATH, and the running
-// jidoka's own directory last, so a step can call jidoka agent-log even
-// when jidoka is not installed on PATH. When a key is listed twice, a
-// process sees the last value.
+// linkJidoka makes bin/jidoka in the control directory run jidoka, or this
+// process's own executable when jidoka is empty, so a step runs the real
+// jidoka whether or not it is installed on PATH.
+func linkJidoka(control, jidoka string) error {
+	if jidoka == "" {
+		executable, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("find jidoka: %w", err)
+		}
+		jidoka = executable
+	}
+	bin := filepath.Join(control, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		return err
+	}
+	return os.Symlink(jidoka, filepath.Join(bin, "jidoka"))
+}
+
+// withScriptsOnPath puts bin/ and then the factory's scripts first on PATH.
+// bin/ holds only jidoka, so no script and no PATH entry a step can write
+// stands in for it. When a key is listed twice, a process sees the last
+// value.
 func withScriptsOnPath(environment []string, control string) []string {
 	path := defaultPath
 	for _, entry := range environment {
@@ -123,10 +156,7 @@ func withScriptsOnPath(environment []string, control string) []string {
 			path = value
 		}
 	}
-	path = filepath.Join(control, "scripts") + string(os.PathListSeparator) + path
-	if executable, err := os.Executable(); err == nil {
-		path += string(os.PathListSeparator) + filepath.Dir(executable)
-	}
+	path = strings.Join([]string{filepath.Join(control, "bin"), filepath.Join(control, "scripts"), path}, string(os.PathListSeparator))
 	return append(environment, "PATH="+path)
 }
 
@@ -231,6 +261,8 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 		checkoutIdx = stepIndex(request.Steps, "checkout")
 	}
 	restored := false
+	// handedOver is what the last merge step handed to the control plane.
+	var handedOver *protocol.Ship
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index, step := range request.Steps {
 		if resumeIdx >= 0 && index < resumeIdx && index != checkoutIdx {
@@ -336,7 +368,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 		workspace.Environment = freshToken(ctx, request, workspace.Environment)
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
 		stderr := &lastLine{}
-		result, err := runStep(ctx, request, step, workspace, dataDirectory, log, time.Until(deadline), stderr)
+		result, shipped, err := runStep(ctx, request, step, workspace, dataDirectory, log, time.Until(deadline), stderr)
 		if result.State == "" {
 			result.State = StateFailed
 		}
@@ -372,6 +404,9 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 			break
 		}
+		if _, merges := protocol.ParseMergeStep(step.Run); merges {
+			handedOver = shipped
+		}
 		if resumeIdx >= 0 && index == checkoutIdx && index < resumeIdx && !restored {
 			if restoreErr := restoreCheckpoint(ctx, workspace, request.Checkpoint, log); restoreErr != nil {
 				output.State = StateFailed
@@ -394,24 +429,9 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 	output.Stages = results
 	output.Patch = savedPatch(workspace.Control)
 	if output.State == StateSucceeded {
-		output.Ship = handedOver(workspace.Control)
+		output.Ship = handedOver
 	}
 	return output
-}
-
-// handedOver is the pull request a step handed to the control plane in
-// protocol.ShipFile, or nil. A file that is not valid hands over nothing, so
-// the pull request stays open for a person.
-func handedOver(control string) *protocol.Ship {
-	body, err := readControlFile(control, protocol.ShipFile)
-	if err != nil || body == "" {
-		return nil
-	}
-	var request protocol.Ship
-	if json.Unmarshal([]byte(body), &request) != nil {
-		return nil
-	}
-	return &request
 }
 
 // savedPatch is the change a step saved in the control directory because it
@@ -516,9 +536,11 @@ func stepOverrideEnvironment(base []string, step Step) []string {
 	return env
 }
 
-func runStep(ctx context.Context, request RunRequest, step Step, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, error) {
+// runStep runs one command step. A merge step, whose whole command is jidoka
+// merge, also returns the pull request it handed over, if any.
+func runStep(ctx context.Context, request RunRequest, step Step, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *protocol.Ship, error) {
 	if remaining <= 0 {
-		return Result{State: StateTimedOut}, errors.New("the run timed out before this step started")
+		return Result{State: StateTimedOut}, nil, errors.New("the run timed out before this step started")
 	}
 	timeout := remaining
 	if step.TimeoutMillis > 0 {
@@ -532,10 +554,21 @@ func runStep(ctx context.Context, request RunRequest, step Step, workspace Works
 		idle = 0
 	}
 	if err := log.append("step.started", "", "name="+step.Name); err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
-	return Execute(ctx, Options{
-		Environment:   stepOverrideEnvironment(workspace.Environment, step),
+	environment := stepOverrideEnvironment(workspace.Environment, step)
+	var handover *handoff
+	var extraFiles []*os.File
+	if _, merges := protocol.ParseMergeStep(step.Run); merges {
+		var err error
+		if handover, err = openHandoff(); err != nil {
+			return Result{}, nil, err
+		}
+		environment = append(environment, handover.environment())
+		extraFiles = []*os.File{handover.writer}
+	}
+	result, err := Execute(ctx, Options{
+		Environment:   environment,
 		Prompt:        request.Prompt,
 		RunID:         request.RunID,
 		Command:       Command{Name: step.Name, Args: []string{"sh", "-e", "-c", step.Run}, Timeout: timeout, IdleTimeout: idle},
@@ -544,8 +577,14 @@ func runStep(ctx context.Context, request RunRequest, step Step, workspace Works
 		Stdout:        io.Discard,
 		Stderr:        stderr,
 		Sandbox:       workspace.Sandbox,
+		ExtraFiles:    extraFiles,
 		log:           log,
 	})
+	var shipped *protocol.Ship
+	if handover != nil {
+		shipped = handover.ship()
+	}
+	return result, shipped, err
 }
 
 const (

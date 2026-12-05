@@ -69,6 +69,8 @@ type Options struct {
 	Stderr        io.Writer
 	// Sandbox, when set, confines the process and everything it starts.
 	Sandbox Sandbox
+	// ExtraFiles are open to the process from descriptor 3 on.
+	ExtraFiles []*os.File
 
 	// log is the open event log of a run with steps. Execute appends to it
 	// and leaves it open, so every step writes to one file.
@@ -186,6 +188,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	}
 	command := exec.Command(args[0], args[1:]...)
 	command.Dir = directory
+	command.ExtraFiles = options.ExtraFiles
 	command.Env = append(append([]string(nil), options.Environment...), "JIDOKA_RUN_ID="+runID)
 	processOwner, err := randomID("owner", 16)
 	if err != nil {

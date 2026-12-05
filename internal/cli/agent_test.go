@@ -223,6 +223,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		GitHubToken: "token",
 		Environment: []string{"PATH=" + binDir + string(os.PathListSeparator) + os.Getenv("PATH")},
 		Home:        filepath.Join(root, "home"),
+		Jidoka:      filepath.Join(binDir, "jidoka"),
 	})
 	if err != nil {
 		t.Fatal(err)

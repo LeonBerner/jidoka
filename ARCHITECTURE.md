@@ -124,8 +124,12 @@ hands the pull request to the control plane, and ends right away so the runner d
 CI. The step names the head commit it judged, and holds the pull request when the forge's head
 is another commit.
 
-Any step can write the hand-off file, so the control plane trusts only the factory for how a
-pipeline merges. It reads `--without-review`, `--require-gate` and observe mode
+The runner opens a private pipe for the hand-off only when a step's whole command is
+`jidoka merge`, so no other step, and nothing an earlier step left running, can hand a pull
+request over. `jidoka` reaches steps through `$JIDOKA_DIR/bin`, first on `PATH`, so a script
+named `jidoka` cannot stand in for it, and the macOS sandbox keeps `bin/`, `agents/`,
+`prompts/` and `scripts/` read-only to steps. A container runner reports its own result,
+though, so the control plane still trusts only the factory for how a pipeline merges. It reads `--without-review`, `--require-gate` and observe mode
 (`JIDOKA_AUTO_MERGE=false`) from the pipeline's own step whose `run:` is exactly `jidoka merge`,
 ignores a hand-off from a pipeline without one, and holds a hand-off that names no head commit.
 

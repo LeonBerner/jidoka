@@ -264,6 +264,7 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
+	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
 	s := &system{}
 	daemon, err := agentrunner.NewDaemon(runnerConfig, local, io.Discard)
 	if err != nil {

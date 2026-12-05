@@ -165,8 +165,9 @@ func enginePresetSteps(t *testing.T, steps ...runner.Step) *Engine {
 	return e
 }
 
-// Any step can write ship.json, so a pipeline with no jidoka merge step never
-// hands its pull request to the control plane, whatever its run reports.
+// A container runner reports its own result, so a pipeline with no jidoka
+// merge step never hands its pull request to the control plane, whatever its
+// run reports.
 func TestAPipelineWithoutAMergeStepNeverHandsOverItsPullRequest(t *testing.T) {
 	e := enginePresetSteps(t, runner.Step{Name: "implement", Run: "claude -p"}, runner.Step{Name: "publish", Run: "publish.sh"})
 	e, pull, ticket := handedOverOn(t, e, true, &protocol.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow})

@@ -19,11 +19,19 @@ import (
 // and merge gate judged, such as one pushed while they ran.
 var ErrHeadMoved = errors.New("the pull request's head is not the commit the merge gate judged")
 
+// ErrNoHandoff is jidoka merge run where the runner gave it no way to hand
+// the pull request over: in a step whose command is more than jidoka merge.
+var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as a step's whole command")
+
 // MergeOptions configures the merge step.
 type MergeOptions struct {
-	// Control is the control directory, where review.json, result.md and
-	// ship.json live.
+	// Control is the control directory, where review.json, merge-gate.json
+	// and result.md live.
 	Control string
+	// Handoff is where the step hands the pull request to the runner, which
+	// passes it to the control plane: the descriptor protocol.HandoffFDEnv
+	// names.
+	Handoff io.Writer
 	// Branch is the job's branch, whose pull request is merged.
 	Branch string
 	// AutoMerge is JIDOKA_AUTO_MERGE: false leaves every pull request open.
@@ -47,7 +55,7 @@ type MergeOptions struct {
 
 // Merge hands the job's pull request to the control plane, which waits for its
 // checks and merges it when auto-merge is on, the review accepted the change
-// and every check passed. The step writes what it found to ship.json and ends
+// and every check passed. The step hands what it found to the runner and ends
 // at once, so the runner's slot is free while CI runs. result.md says whether
 // the pull request will merge or stays open, and why.
 //
@@ -83,8 +91,11 @@ func Merge(ctx context.Context, options MergeOptions) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(options.Control, protocol.ShipFile), body, 0o600); err != nil {
-		return err
+	if options.Handoff == nil {
+		return ErrNoHandoff
+	}
+	if _, err := options.Handoff.Write(body); err != nil {
+		return fmt.Errorf("hand the pull request over: %w", err)
 	}
 	reason := Blocker(options.AutoMerge, request)
 	if hasGate {

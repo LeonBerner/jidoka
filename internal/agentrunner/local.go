@@ -19,6 +19,9 @@ var loginAllowlist = []string{"USER", "LOGNAME"}
 
 // Local runs each step as a process on this machine, in a private directory.
 type Local struct {
+	// Jidoka is the program steps run as jidoka. Empty is this process's
+	// own executable.
+	Jidoka string
 	config config.Runner
 	getenv func(string) string
 	// sandbox confines every step, when runner.yaml enables it.
@@ -69,7 +72,7 @@ func (l *Local) workspaceOptions(request runner.RunRequest, root string) (runner
 	if err != nil {
 		return runner.WorkspaceOptions{}, err
 	}
-	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Home: filepath.Join(root, "home")}
+	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
 	options.Environment = append(l.environment(environmentAllowlist), l.environment(l.config.Env)...)
 	if l.config.Login {
 		options.Environment = append(options.Environment, l.environment(loginAllowlist)...)
@@ -109,7 +112,7 @@ func (l *Local) Execute(ctx context.Context, request runner.RunRequest) runner.R
 		return failure(err)
 	}
 	if l.sandbox != nil {
-		policy, environment, err := l.sandbox.Prepare(root, workspace.Environment)
+		policy, environment, err := l.sandbox.Prepare(root, workspace.ReadOnly, workspace.Environment)
 		if err != nil {
 			return failure(err)
 		}

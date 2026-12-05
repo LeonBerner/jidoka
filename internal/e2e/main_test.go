@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// jidokaBin holds a jidoka built from this tree, first on PATH for every
-// test, so a step that calls jidoka agent-log runs the real command.
+// jidokaBin holds a jidoka built from this tree, which steps run as jidoka,
+// so a step that calls jidoka agent-log runs the real command.
 var jidokaBin string
 
 func TestMain(m *testing.M) {

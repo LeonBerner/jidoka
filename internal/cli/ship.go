@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/protocol"
@@ -46,6 +47,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
 				Head:          workspaceHead(command.Context()),
+				Handoff:       handoff(),
 				Forge:         host,
 				Repo:          repo,
 				Log:           options.stdout,
@@ -55,6 +57,16 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	command.Flags().BoolVar(&withoutReview, "without-review", false, "merge when there is no review.json, for presets with no review step")
 	command.Flags().BoolVar(&requireGate, "require-gate", false, "require a valid merge-gate.json before auto-merging")
 	return command
+}
+
+// handoff is the descriptor the runner opened for this merge step to hand
+// the pull request over on, or nil when it opened none.
+func handoff() io.Writer {
+	fd, err := strconv.Atoi(os.Getenv(protocol.HandoffFDEnv))
+	if err != nil || fd < 3 {
+		return nil
+	}
+	return os.NewFile(uintptr(fd), "handoff")
 }
 
 // newPushCommand pushes the job's branch. A push the forge rejects fails the step

@@ -54,6 +54,13 @@ type Policy struct {
 	Read []string
 	// Write lists paths that can be read and written.
 	Write []string
+	// ReadOnly lists paths that can be read but not written, even under
+	// Write.
+	ReadOnly []string
+	// Pinned lists directories that cannot be removed or renamed, though
+	// what is in them can change, so no read-only path below one can be
+	// moved away and replaced.
+	Pinned []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
 	// Tag marks every denial in the unified log, so a watch finds this
@@ -78,6 +85,9 @@ type pathList struct {
 	param string
 	rule  string
 	paths []string
+	// filter matches each path: subpath for it and everything below it,
+	// literal for it alone.
+	filter string
 	// modifier follows the rule's paths.
 	modifier string
 }
@@ -86,9 +96,11 @@ type pathList struct {
 // last rule that matches, so the denials come last and win.
 func (p Policy) lists() []pathList {
 	return []pathList{
-		{"READ", "allow file-read*", p.Read, ""},
-		{"WRITE", "allow file-read* file-write* network-outbound network-bind", p.Write, ""},
-		{"DENY", "deny file-read* file-write* network-outbound", p.Deny, `(with message (param "TAG"))`},
+		{"READ", "allow file-read*", p.Read, "subpath", ""},
+		{"WRITE", "allow file-read* file-write* network-outbound network-bind", p.Write, "subpath", ""},
+		{"READONLY", "deny file-write*", p.ReadOnly, "subpath", `(with message (param "TAG"))`},
+		{"PINNED", "deny file-write-unlink", p.Pinned, "literal", `(with message (param "TAG"))`},
+		{"DENY", "deny file-read* file-write* network-outbound", p.Deny, "subpath", `(with message (param "TAG"))`},
 	}
 }
 
@@ -104,7 +116,7 @@ func (p Policy) profile() string {
 		}
 		fmt.Fprintf(&profile, "\n(%s", list.rule)
 		for index := range list.paths {
-			fmt.Fprintf(&profile, "\n  (subpath (param \"%s_%d\"))", list.param, index)
+			fmt.Fprintf(&profile, "\n  (%s (param \"%s_%d\"))", list.filter, list.param, index)
 		}
 		if list.modifier != "" {
 			profile.WriteString("\n  " + list.modifier)
@@ -211,8 +223,10 @@ func developerDirectory() string {
 
 // Prepare makes the run's private temporary directory and the mktemp shim
 // under root, and returns the policy for the run's steps and their
-// environment. root is the run's own directory: its steps may write all of it.
-func (s *Seatbelt) Prepare(root string, environment []string) (Policy, []string, error) {
+// environment. root is the run's own directory: its steps may write all of it
+// but readOnly and the shim, which come first on PATH and stand in for
+// programs.
+func (s *Seatbelt) Prepare(root string, readOnly, environment []string) (Policy, []string, error) {
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return Policy{}, nil, fmt.Errorf("sandbox: resolve run directory: %w", err)
@@ -243,10 +257,12 @@ func (s *Seatbelt) Prepare(root string, environment []string) (Policy, []string,
 		return Policy{}, nil, fmt.Errorf("sandbox: %w", err)
 	}
 	policy := Policy{
-		Read:  s.readable(root, filepath.SplitList(path)),
-		Write: append([]string{root}, s.write...),
-		Deny:  slices.Clone(s.deny),
-		Tag:   "jidoka-" + hex.EncodeToString(tag),
+		Read:     s.readable(root, filepath.SplitList(path)),
+		Write:    append([]string{root}, s.write...),
+		ReadOnly: append([]string{shims}, readOnly...),
+		Pinned:   pinned(root, append([]string{shims}, readOnly...)),
+		Deny:     slices.Clone(s.deny),
+		Tag:      "jidoka-" + hex.EncodeToString(tag),
 	}
 	return policy, environment, nil
 }
@@ -285,6 +301,22 @@ func (s *Seatbelt) readable(root string, path []string) []string {
 		}
 	}
 	return covering(append(slices.Clone(s.read), found...))
+}
+
+// pinned are root and every directory between it and a read-only path in it.
+func pinned(root string, readOnly []string) []string {
+	found := []string{root}
+	for _, path := range readOnly {
+		if !within(path, root) {
+			continue
+		}
+		for directory := filepath.Dir(path); directory != root && within(directory, root); directory = filepath.Dir(directory) {
+			if !slices.Contains(found, directory) {
+				found = append(found, directory)
+			}
+		}
+	}
+	return found
 }
 
 // canonicalPath resolves path's symlinks, or makes it absolute when it does
