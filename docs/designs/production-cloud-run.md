@@ -221,7 +221,7 @@ Key architectural boundaries for Cloud Run:
   2. **Runners:** `Authorization: Bearer <runner-token>` **only** (cookies ignored) on
      `POST /api/v1/runners/poll` and `POST /api/v1/runs/{id}/{heartbeat,events,complete,github-token}`.
   3. **Bots / MCP / CLI:** `Authorization: Bearer <scoped-operator-token>` on `/mcp`,
-     `/jidoka/*`, and `/api/v1/*` (cookies ignored on `/mcp`; `POST /api/v1/session`
+     `/jidoka/*`, and `/api/*` (cookies ignored on `/mcp`; `IdentityService/SignIn`
      disabled on public OAuth installs).
 - **Cloud IAP caveat:** Do **not** place Google Cloud IAP blindly in front of the entire
   Cloud Run service, or IAP's `302` browser login redirect will break dial-out runners

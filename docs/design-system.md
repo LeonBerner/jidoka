@@ -195,7 +195,7 @@ The primary nav has two groups and Settings apart:
 | Factory | Automations, Runners | What makes jobs and what runs them. You change these, you don’t watch them. |
 | Settings | Settings, at the foot | Eight subpages, six admin only. It is visited, not watched, so it leaves the main list. |
 
-`navigation` in `src/routes.js` is the one list. The sidebar, the phone bar and the command palette all read it.
+`navigation` in `src/routes.ts` is the one list. The sidebar, the phone bar and the command palette all read it.
 The current item is `--color-background-hover` and weight 500, never a hue.
 
 ### Landing page
@@ -240,7 +240,7 @@ what the bar has no room for: Search, Settings and Sign out.
 
 ### Addresses
 
-Every hash address that worked before still works. One that moved goes through `redirectFor` in `src/routes.js`,
+Every hash address that worked before still works. One that moved goes through `redirectFor` in `src/routes.ts`,
 which replaces it in place so Back does not return to it: `#/setup` goes to the Settings overview (or My Account
 for a non-admin), `#/settings/presets` to `#/settings/pipelines`, a Settings page a role may not see to the first one
 it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.

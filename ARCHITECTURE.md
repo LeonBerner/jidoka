@@ -36,7 +36,7 @@ ensures only one control-plane revision runs periodic background loops during ro
 The UI has five top-level sections:
 
 - **Dashboard:** counts (including waiting approval gates), rates, tokens, and cost from
-  `GET /api/v1/stats`.
+  `InsightsService/GetStats`.
 - **Jobs:** a 4-column board (**Queued**, **Running**, **Review**, **Done**) and a paginated
   list. Auto-merging pull requests waiting on CI stay in **Running** as `Waiting for CI`; jobs
   paused at an approval gate (`waiting`, with a `Gate` badge) and pull requests waiting for a
