@@ -75,7 +75,7 @@ test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Ac
   });
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "My Account"));
   assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(a => a.getAttribute("href")), ["#/settings/pipelines", "#/settings/account"]);
-  await eventually(() => assert.match(document.querySelector(".session-list")?.textContent || "", /Chrome/));
+  await eventually(() => assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome/));
 });
 
 test("Admin Settings -> Team lists members, guards sole admin, and creates one-time fragment invite", { timeout: 30000 }, async context => {
@@ -109,6 +109,8 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
   // Sole admin role dropdown and Disable button are disabled.
   assert.equal(document.querySelector('select[aria-label="Role for boss"]').disabled, true);
   assert.equal(document.querySelector('select[aria-label="Role for dev"]').disabled, false);
+  assert.equal(document.querySelector('button[aria-label="Disable boss"]').disabled, true);
+  assert.equal(document.querySelector('button[aria-label="Disable dev"]').disabled, false);
 
   // Create invite and check one-time fragment banner.
   const input = document.querySelector("#invite-target-value");
@@ -118,9 +120,9 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
   await act(async () => {
-    document.querySelector(".team-invite-form button[type='submit']").click();
+    document.querySelector("[data-invite-form] button[type='submit']").click();
   });
-  await eventually(() => assert.match(document.querySelector(".team-invite-url")?.textContent || "", /#\/invite#minv_onetime/));
+  await eventually(() => assert.match(document.querySelector('[data-invite-link] input[aria-label="Invite link"]')?.value || "", /#\/invite#minv_onetime/));
   await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
 });
 

@@ -331,6 +331,24 @@
       "body": {
         "error": "Couldn’t load the pipelines: the control plane did not answer within 5s. Check that it is running, then retry."
       }
+    },
+    "GET /api/v1/team/members": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t load the team: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+      }
+    },
+    "GET /api/v1/team/invites": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t load the team: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+      }
+    },
+    "GET /api/v1/me/sessions": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t load your sessions: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+      }
     }
   }
 }

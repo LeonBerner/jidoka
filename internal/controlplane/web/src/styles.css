@@ -560,42 +560,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
   .modal-head, .modal-body { padding: 14px 16px; }
 }
 
-/* #32 Team and My Account. */
-.team-avatar, .account-avatar { border-radius: 999px; object-fit: cover; flex-shrink: 0; }
-.settings-body .panel > .label, .settings-section .panel > .label { display: inline-flex; align-items: center; gap: 6px; }
-.panel .table-scroll { margin-top: 8px; }
-.account-profile { display: flex; align-items: center; gap: 14px; }
-.account-meta { min-width: 0; }
-.account-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.session-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 13px 16px; }
-.session-info { min-width: 0; flex: 1 1 220px; }
-.session-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.session-title strong { font-weight: 600; overflow-wrap: anywhere; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.data-table th { border-bottom: 1px solid var(--border); padding: 9px 12px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; text-align: left; white-space: nowrap; }
-.data-table td { padding: 11px 12px; vertical-align: middle; white-space: nowrap; }
-.data-table th:first-child, .data-table td:first-child { padding-left: 0; }
-.data-table th:last-child, .data-table td:last-child { padding-right: 0; }
-.data-table tbody tr + tr > * { border-top: 1px solid var(--border-subtle); }
-.data-table tbody tr { transition: background-color .12s ease; }
-.data-table tbody tr:hover { background: color-mix(in srgb, var(--surface-raised) 65%, transparent); }
-.data-table code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.team-invite-fields { display: grid; grid-template-columns: 160px minmax(0, 1fr) 120px auto; gap: 8px; align-items: center; }
-.team-invite-banner { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); font-size: 13px; }
-.team-invite-banner p { margin: 0 0 8px; }
-.team-invite-banner .form-error { margin: 8px 0 0; }
-.team-invite-url-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.team-invite-url { flex: 1; min-width: 0; overflow-x: auto; padding: 6px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; }
-.team-member-cell { display: flex; align-items: center; gap: 10px; }
-.team-role-cell { display: inline-flex; align-items: center; gap: 8px; }
-.role-select { width: 116px; }
-.role-select .field-control { min-height: 30px; padding-block: 4px; font-size: 12.5px; }
-.team-actions-cell { text-align: right; white-space: nowrap; }
-.team-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
-@media (max-width: 767px) {
-  .team-invite-fields { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Shared (#21 to #32). Page skeletons, steady header slots, and subtle refreshing transitions. */
 .page-head-main { min-width: 0; }
 .page-head-title { display: flex; align-items: center; gap: 8px; }
@@ -606,24 +570,16 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .field-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted-foreground); font-size: 12.5px; }
 
 .skeleton-page-title { width: 132px; height: 24px; }
-.skeleton-avatar { width: 24px; height: 24px; flex: none; border-radius: 999px; }
 .skeleton-control { width: 100%; height: 36px; border-radius: 8px; }
 .skeleton-table-head { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding: 10px 14px; }
 .skeleton-table-row { display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
 .skeleton-table-row + .skeleton-table-row { border-top: 1px solid var(--border-subtle); }
-.skeleton-session-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 13px 16px; }
-.skeleton-team-list { display: flex; flex-direction: column; margin-top: 8px; }
-.skeleton-team-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 116px 84px 96px auto; align-items: center; gap: 12px; padding: 11px 0; }
-.skeleton-team-row + .skeleton-team-row { border-top: 1px solid var(--border-subtle); }
-.skeleton-invite-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 84px 96px auto; align-items: center; gap: 12px; padding: 11px 0; }
-.skeleton-invite-row + .skeleton-invite-row { border-top: 1px solid var(--border-subtle); }
 
 @media (max-width: 900px) {
   .skeleton-table-head { display: none; }
   .skeleton-hide-narrow { display: none; }
 }
 @media (max-width: 767px) {
-  .skeleton-team-row, .skeleton-invite-row { grid-template-columns: minmax(0, 1fr) auto; }
   .skeleton-hide-mobile { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

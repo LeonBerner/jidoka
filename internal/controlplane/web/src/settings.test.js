@@ -149,14 +149,16 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
   assert.deepEqual(disjoint.pipelineGroups.map(entry => entry.pipeline), ["coding", "spec"]);
 });
 
-test("a Settings address resolves to a page the role may see, and the redesigned pages are on the tokens", () => {
+test("a Settings address resolves to a page the role may see, and which pages are on the tokens", () => {
   assert.equal(resolveSettingsPage("projects", "admin"), "projects");
   assert.equal(resolveSettingsPage("projects", "viewer"), "account");
   assert.equal(resolveSettingsPage("nonsense", "admin"), "overview");
   assert.equal(resolveSettingsPage("pipelines", "member"), "pipelines");
   assert.equal(settingsPageOnTokens("overview"), true);
   assert.equal(settingsPageOnTokens("projects", "admin"), true);
-  assert.equal(settingsPageOnTokens("projects", "viewer"), false, "a viewer lands on My Account, which is not on the tokens yet");
+  assert.equal(settingsPageOnTokens("projects", "viewer"), true, "a viewer lands on My Account, which is on the tokens");
+  assert.equal(settingsPageOnTokens("team"), true);
+  assert.equal(settingsPageOnTokens("team", "member"), true, "a member lands on My Account");
   assert.equal(settingsPageOnTokens("github"), true);
   assert.equal(settingsPageOnTokens("linear"), true);
   assert.equal(settingsPageOnTokens("tokens"), false);

@@ -467,3 +467,20 @@ test("a disclosure starts closed unless asked, and a flush table drops its own f
   assert.doesNotMatch(table(true).querySelector("[data-slot=table]").className, /border|rounded-container/);
   assert.equal(table(true).querySelector("th").getAttribute("scope"), "row");
 });
+
+test("an avatar is the person's picture, or their initials on the neutral ground, and says nothing to a screen reader", async context => {
+  const { Avatar } = await load(context, "/src/components/ui/avatar.jsx");
+  const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Avatar, props))).window.document.querySelector("[data-slot=avatar]");
+  const picture = render({ src: "https://avatars.example/u/1", name: "Maya Lindqvist" });
+  assert.equal(picture.tagName, "IMG");
+  assert.equal(picture.getAttribute("alt"), "");
+  assert.equal(picture.getAttribute("aria-hidden"), "true");
+  const initials = render({ name: "Maya Lindqvist" });
+  assert.equal(initials.tagName, "SPAN");
+  assert.equal(initials.textContent, "ML");
+  assert.equal(initials.getAttribute("aria-hidden"), "true");
+  assert.match(initials.className, /bg-background-hover/);
+  assert.equal(render({ name: "@jchen" }).textContent, "J");
+  assert.equal(render({ name: "Ada King Lovelace" }).textContent, "AK");
+  assert.match(render({ name: "Ada", size: "md" }).className, /size-10/);
+});

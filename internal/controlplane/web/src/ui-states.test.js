@@ -307,7 +307,7 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   await eventually(() => assert.equal(document.querySelectorAll(".token-row").length, 1));
 });
 
-test("TeamPage and AccountPage lock sibling inputs with spinners, wrap tables in .table-scroll, use <Select>, and handle clipboard fallback + reset", { timeout: 30000 }, async context => {
+test("TeamPage locks sibling controls while a change runs, scopes the spinner to it, and shows the one-time link with a clipboard fallback", { timeout: 30000 }, async context => {
   const createInviteDeferred = deferred();
   const disableMemberDeferred = deferred();
   const revokeInviteDeferred = deferred();
@@ -343,107 +343,96 @@ test("TeamPage and AccountPage lock sibling inputs with spinners, wrap tables in
     return false;
   };
 
-  const { TeamPage } = await env.server.ssrLoadModule("/src/team-pages.jsx");
+  const { TeamPage } = await env.server.ssrLoadModule("/src/settings/team/team-page.jsx");
   await env.render(React.createElement(TeamPage, { onSignedOut: () => {} }));
 
-  // Failed initial load shows styled .page-error banner with Retry.
+  // A failed load is an ErrorBanner with Retry.
   await eventually(() => {
-    const banner = document.querySelector('.page-error[role="alert"]');
-    assert.ok(banner, "expected .page-error on Team load failure");
+    const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
+    assert.ok(banner, "expected an error banner on Team load failure");
     assert.match(banner.textContent, /team db offline/);
   });
-  await act(async () => document.querySelector(".page-error button").click());
+  await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
   await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
+  assert.equal(document.querySelector('[data-slot="error-banner"]'), null);
 
-  // Tables are wrapped in .table-scroll and selects use shared .select-field wrapper.
-  assert.ok(document.querySelector(".table-scroll table.data-table"), "Members table wrapped in .table-scroll");
-  assert.equal(document.querySelectorAll(".select-field select.field-control").length, 5, "invite selects and member role selects use <Select>");
+  // Members are a Table, and every select is the Select primitive.
+  assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Members"]'));
+  assert.equal(document.querySelectorAll('[data-slot="select"] select').length, 5, "invite selects and member role selects use <Select>");
 
-  // Creating invite disables sibling inputs and shows spinner + Creating.
+  // Creating an invite locks the form and shows a spinner and Creating.
   await act(async () => setValue(document.querySelector("#invite-target-value"), "newdev"));
-  const inviteBtn = document.querySelector('.team-invite-form button[type="submit"]');
+  const inviteBtn = document.querySelector('[data-invite-form] button[type="submit"]');
   await act(async () => { inviteBtn.click(); });
   assert.equal(document.querySelector("#invite-target-type").disabled, true);
   assert.equal(document.querySelector("#invite-target-value").disabled, true);
   assert.equal(document.querySelector("#invite-role").disabled, true);
   assert.match(inviteBtn.textContent, /Creating/);
-  assert.ok(inviteBtn.querySelector(".state-working"));
+  assert.equal(inviteBtn.getAttribute("aria-busy"), "true");
 
   const createdInvite = { id: "inv_1", role: "member", github_login: "newdev", expires_at: "2026-12-03T00:00:00Z" };
   const secondInvite = { id: "inv_2", role: "viewer", email: "second@team.example", expires_at: "2026-12-04T00:00:00Z" };
   invites = [createdInvite, secondInvite];
   await act(async () => createInviteDeferred.resolve(reply(201, { invite: createdInvite, invite_url: "https://jidoka.example/#/invite#tok_1" })));
   await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
-  assert.equal(document.querySelectorAll(".table-scroll table.data-table").length, 2, "both Members and Pending Invites tables wrapped in .table-scroll");
+  assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]'));
+  assert.equal(document.querySelector("#invite-target-value").value, "", "the form clears once the invite is made");
 
-  // Clipboard fallback copies invite URL, shows Copied, and resets to Copy link.
-  const origSetTimeout = window.setTimeout;
-  const scheduled = [];
-  window.setTimeout = (fn, delay) => {
-    if (delay === 2000) { scheduled.push(fn); return 999; }
-    return origSetTimeout(fn, delay);
-  };
-  try {
-    const copyBtn = document.querySelector(".team-invite-url-row button");
-    await act(async () => { copyBtn.click(); });
-    assert.equal(execCopied, 1, "clipboard fallback should use document.execCommand('copy')");
-    assert.match(copyBtn.textContent, /Copied/);
-    assert.equal(scheduled.length, 1, "copied state must schedule a reset timer");
-    await act(async () => scheduled[0]());
-    assert.match(copyBtn.textContent, /Copy link/);
+  // The one-time link is in a read-only field, copied by the clipboard fallback.
+  const link = document.querySelector("[data-invite-link]");
+  assert.match(link.querySelector("h3").textContent, /Invite link for @newdev/);
+  assert.equal(link.querySelector('input[aria-label="Invite link"]').value, "https://jidoka.example/#/invite#tok_1");
+  assert.equal(link.querySelector('input[aria-label="Invite link"]').readOnly, true);
+  await act(async () => link.querySelector('button[aria-label="Copy invite link"]').click());
+  assert.equal(execCopied, 1, "clipboard fallback should use document.execCommand('copy')");
+  assert.equal(link.querySelector('[data-slot="copy-status"]').textContent, "Copied");
 
-    // When both Clipboard API and execCommand fail, show an alert instead of claiming Copied.
-    document.execCommand = () => false;
-    await act(async () => { copyBtn.click(); });
-    assert.match(copyBtn.textContent, /Copy link/);
-    assert.match(document.querySelector('.team-invite-banner [role="alert"]')?.textContent || "", /Could not copy automatically/);
-  } finally {
-    window.setTimeout = origSetTimeout;
-  }
+  // When both the Clipboard API and execCommand fail, it says so instead of claiming Copied.
+  document.execCommand = () => false;
+  await eventually(() => assert.ok(link.querySelector('button[aria-label="Copy invite link"]')), 120);
+  await act(async () => link.querySelector('button[aria-label="Copy invite link"]').click());
+  assert.equal(link.querySelector('[data-slot="copy-status"]').textContent, "Couldn’t copy");
 
-  // Disabling a member disables sibling role select, sibling member rows, and invite rows while scoping spinner to active row.
+  // Disabling a member asks first, then locks every other control while only its own button spins.
   const devRow = document.querySelector('tr[data-member="dev"]');
   const opsRow = document.querySelector('tr[data-member="ops"]');
   const invRow = document.querySelector('tr[data-invite="inv_1"]');
   const invRow2 = document.querySelector('tr[data-invite="inv_2"]');
-  const disableBtn = devRow.querySelector("button");
+  await act(async () => devRow.querySelector('button[aria-label="Disable dev"]').click());
+  const confirmRow = devRow.nextElementSibling;
+  assert.ok(confirmRow.matches("[data-confirm-row]"));
+  assert.match(confirmRow.textContent, /Dev can no longer sign in/);
+  const disableBtn = [...confirmRow.querySelectorAll("button")].find(button => button.textContent === "Disable member");
   await act(async () => { disableBtn.click(); });
   assert.equal(devRow.querySelector("select").disabled, true);
   assert.match(disableBtn.textContent, /Disabling/);
-  assert.ok(disableBtn.querySelector(".state-working"));
+  assert.equal(disableBtn.getAttribute("aria-busy"), "true");
   assert.equal(opsRow.querySelector("select").disabled, true, "sibling member role select disabled during row action");
   assert.equal(opsRow.querySelector("button").disabled, true, "sibling member action button disabled during row action");
-  assert.equal(opsRow.querySelector(".state-working"), null, "sibling member row must not show spinner");
-  for (const btn of invRow.querySelectorAll("button")) {
-    assert.equal(btn.disabled, true, "invite row controls disabled during member row action");
-  }
-  assert.equal(invRow.querySelector(".state-working"), null, "invite row must not show spinner during member action");
+  assert.equal(opsRow.querySelector("[aria-busy]"), null, "sibling member row must not show spinner");
+  for (const btn of invRow.querySelectorAll("button")) assert.equal(btn.disabled, true, "invite row controls disabled during member row action");
+  assert.equal(invRow.querySelector("[aria-busy]"), null, "invite row must not show spinner during member action");
   await act(async () => disableMemberDeferred.resolve(reply(200, { ok: true })));
   await eventually(() => assert.equal(devRow.querySelector("select").disabled, false));
+  assert.equal(document.querySelector("[data-confirm-row]"), null, "the question closes once answered");
   assert.equal(opsRow.querySelector("select").disabled, false);
   assert.equal(opsRow.querySelector("button").disabled, false);
 
-  // Revoking an invite disables sibling buttons, sibling invite rows, and member rows while scoping spinner to active button.
-  const [regenBtn, revokeBtn] = [...invRow.querySelectorAll("button")];
+  // Revoking an invite asks first, then locks the rest while only its confirm button spins.
+  await act(async () => invRow.querySelector('button[aria-label="Revoke the invite for @newdev"]').click());
+  const revokeBtn = [...invRow.nextElementSibling.querySelectorAll("button")].find(button => button.textContent === "Revoke invite");
   await act(async () => { revokeBtn.click(); });
-  assert.equal(regenBtn.disabled, true);
-  assert.equal(revokeBtn.disabled, true);
   assert.match(revokeBtn.textContent, /Revoking/);
-  assert.ok(revokeBtn.querySelector(".state-working"));
-  for (const btn of invRow2.querySelectorAll("button")) {
-    assert.equal(btn.disabled, true, "sibling invite row controls disabled during invite revoke");
-  }
-  assert.equal(invRow2.querySelector(".state-working"), null, "sibling invite row must not show spinner");
+  assert.equal(revokeBtn.getAttribute("aria-busy"), "true");
+  for (const btn of invRow.querySelectorAll("button")) assert.equal(btn.disabled, true);
+  for (const btn of invRow2.querySelectorAll("button")) assert.equal(btn.disabled, true, "sibling invite row controls disabled during invite revoke");
+  assert.equal(invRow2.querySelector("[aria-busy]"), null, "sibling invite row must not show spinner");
   assert.equal(opsRow.querySelector("select").disabled, true, "member role select disabled during invite revoke");
-  assert.equal(opsRow.querySelector("button").disabled, true, "member action button disabled during invite revoke");
   invites = [secondInvite];
   await act(async () => revokeInviteDeferred.resolve(reply(200, { ok: true })));
   await eventually(() => assert.equal(document.querySelector('tr[data-invite="inv_1"]'), null));
   assert.equal(opsRow.querySelector("select").disabled, false);
-  assert.equal(opsRow.querySelector("button").disabled, false);
-  for (const btn of document.querySelector('tr[data-invite="inv_2"]').querySelectorAll("button")) {
-    assert.equal(btn.disabled, false);
-  }
+  for (const btn of document.querySelector('tr[data-invite="inv_2"]').querySelectorAll("button")) assert.equal(btn.disabled, false);
 });
 
 test("Sign Out button disables and shows spinner while signing out", { timeout: 30000 }, async context => {
@@ -563,7 +552,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   assert.match(document.querySelector("[data-github-connection]").textContent, /bot/, "the retry loads the page");
 });
 
-test("AccountPage retries failed session loads and locks sibling revoke buttons with spinner", { timeout: 30000 }, async context => {
+test("AccountPage retries failed session loads and locks sibling sign-out buttons with spinner", { timeout: 30000 }, async context => {
   let sessionCalls = 0;
   const revokeDeferred = deferred();
   const sessions = [
@@ -583,22 +572,22 @@ test("AccountPage retries failed session loads and locks sibling revoke buttons 
     },
   });
 
-  const { AccountPage } = await env.server.ssrLoadModule("/src/team-pages.jsx");
+  const { AccountPage } = await env.server.ssrLoadModule("/src/settings/account/account-page.jsx");
   await env.render(React.createElement(AccountPage, {
     me: { role: "admin", user: { github_login: "boss", name: "Boss" } },
     onSignedOut: () => {},
   }));
 
-  await eventually(() => assert.match(document.querySelector('.page-error[role="alert"]')?.textContent || "", /sessions unavailable/));
-  await act(async () => document.querySelector(".page-error button").click());
-  await eventually(() => assert.equal(document.querySelectorAll(".session-item").length, 2));
+  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /sessions unavailable/));
+  await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-session]").length, 2));
 
-  const buttons = [...document.querySelectorAll(".session-item button")];
+  const buttons = [...document.querySelectorAll("tr[data-session] button")];
   await act(async () => { buttons[1].click(); });
-  assert.equal(buttons[0].disabled, true, "sibling session revoke button disabled while revoking");
+  assert.equal(buttons[0].disabled, true, "sibling sign-out button disabled while signing out");
   assert.equal(buttons[1].disabled, true);
-  assert.match(buttons[1].textContent, /Revoking/);
-  assert.ok(buttons[1].querySelector(".state-working"));
+  assert.match(buttons[1].textContent, /Signing out/);
+  assert.equal(buttons[1].getAttribute("aria-busy"), "true");
 
   await act(async () => revokeDeferred.resolve(reply(200, { ok: true })));
   await eventually(() => assert.equal(buttons[0].disabled, false));

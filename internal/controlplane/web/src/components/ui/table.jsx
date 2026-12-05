@@ -3,8 +3,10 @@ import { cn } from "@/lib/utils";
 // Table is for a list of things with the same fields. Rows are a fixed 40px so
 // forty of them scan as one column; the head stays in view as the body
 // scrolls under it. A flush table sits inside a Panel, which is its frame.
+// The frame is the containing block of what it holds, so a visually hidden
+// head scrolls with the table instead of widening the page.
 export function Table({ label, flush = false, className, children, ...props }) {
-  return <div data-slot="table" className={cn("min-w-0 overflow-auto bg-background-surface", !flush && "rounded-container border border-border-subtle shadow-(--shadow-low)", className)}>
+  return <div data-slot="table" className={cn("relative min-w-0 overflow-auto bg-background-surface", !flush && "rounded-container border border-border-subtle shadow-(--shadow-low)", className)}>
     <table aria-label={label} className="w-full border-collapse text-left text-sm text-text-primary" {...props}>{children}</table>
   </div>;
 }
