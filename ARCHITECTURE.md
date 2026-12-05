@@ -8,9 +8,10 @@ Jidoka has one Go control plane with an embedded React UI, and any number of run
 
 - **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go code
   and database still call a job a `ticket` (for example in `internal/tickets` and `tickets.db`).
-- **Run:** one attempt to execute a job on a runner, from the first step to the last. A job can
-  have more than one run when it is retried, rerun, or replied to.
-- **Step:** one shell command or agent inside a pipeline, run in order during a run.
+- **Run:** one attempt to execute a job on a runner, from the first step to the last or to a
+  gate. A job can have more than one run when it is retried, rerun, replied to, or resumed.
+- **Step:** one entry in a pipeline (a shell command, an agent, a gate or a trigger), run in
+  order during a run.
 - **Runner:** a daemon that asks the control plane for runs and executes their steps.
 - **Forge:** a code host, such as GitHub. The control plane reaches every pull request, check,
   merge, review, comment, label, issue, step token and web link through the `forge.Forge`

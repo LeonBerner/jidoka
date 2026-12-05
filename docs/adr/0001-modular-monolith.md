@@ -26,11 +26,21 @@ context to change any of it.
 
 ## Decision
 
-Keep one binary and one database, and organise the code by domain inside it.
+Keep one binary and one database, and organise the code by domain inside it. This
+section describes where Phase A of #67 ends; today's packages move there one issue at a
+time.
 
-- **Modules by domain, not by layer.** The target modules are jobs, runs, factory, intake,
-  identity, fleet and insights. Each owns its tables, its state machine and a small Go
-  interface. Folders named `domain/`, `application/` or `adapters/` that hold every
+- **Modules by domain, not by layer.** Each module owns its tables, its state machine and
+  a small Go interface. The target modules are:
+  - **jobs:** jobs and their lifecycle, including gates and linked jobs
+  - **runs:** runs, steps, leases and checkpoints
+  - **factory:** pipelines, agents, automations and factory snapshots
+  - **intake:** turning a request from any job source into one job, once
+  - **identity:** users, sessions, invites, tokens and roles
+  - **fleet:** runners, their labels and harnesses, and matching runs to them
+  - **insights:** stats, usage and cost
+
+  Folders named `domain/`, `application/` or `adapters/` that hold every
   feature are not used.
 - **A pure core.** Each lifecycle is a function `decide(state, event) → (state, effects)`
   with no I/O. Storage records what `decide` returned; it never decides.
@@ -42,7 +52,10 @@ Keep one binary and one database, and organise the code by domain inside it.
   HTTP handlers, MCP tools and the TypeScript client are generated from it.
 - **The dependency rule.** Transports and adapters depend on the domain. The domain
   depends only on its own ports and the contract. The control plane and runners share only
-  the contract. Only `cmd/jidoka` wires everything together.
+  the contract. Only `cmd/jidoka` wires everything together. Today the two sides share a
+  wider kernel (the wire types, the Forge port, agent files, configuration, GitHub App
+  tokens and merge-gate logic). A3 starts narrowing it by moving the wire types into
+  `api/`.
 
 `internal/archtest` checks the dependency rule against the real import graph. Imports
 that break it today are listed there with the issue that removes them, and that list

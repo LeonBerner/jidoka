@@ -9,15 +9,24 @@ import (
 	"strings"
 )
 
-// A rule forbids the packages from matches, minus those except matches, to
-// import anything mustNot matches. A pattern names one package, or a package
-// and everything below it when it ends in "/...". Paths are relative to the
-// module root.
+// A rule limits what the packages from matches, minus those except matches,
+// may import from this module. With mustNot set, it forbids what mustNot
+// matches. Without it, it allows only what mayOnly matches, so an empty mayOnly
+// allows nothing. A pattern names one package, or a package and everything
+// below it when it ends in "/...". Paths are relative to the module root.
 type rule struct {
 	from    []string
 	except  []string
 	mustNot []string
+	mayOnly []string
 	why     string
+}
+
+func (r rule) forbids(path string) bool {
+	if r.mustNot != nil {
+		return matchesAny(r.mustNot, path)
+	}
+	return !matchesAny(r.mayOnly, path)
 }
 
 func (r rule) covers(path string) bool {
@@ -50,15 +59,16 @@ func check(graph map[string][]string, rules []rule, allowed map[string]string) [
 	for _, from := range packages {
 		for _, to := range graph[from] {
 			for _, r := range rules {
-				if !r.covers(from) || !matchesAny(r.mustNot, to) {
+				if !r.covers(from) || !r.forbids(to) {
 					continue
 				}
 				key := from + " -> " + to
 				if _, ok := allowed[key]; ok {
 					seen[key] = true
-					continue
+				} else {
+					problems = append(problems, fmt.Sprintf("%s imports %s, which the dependency rule forbids: %s", from, to, r.why))
 				}
-				problems = append(problems, fmt.Sprintf("%s imports %s, which the dependency rule forbids: %s", from, to, r.why))
+				break
 			}
 		}
 	}

@@ -19,7 +19,8 @@ A job has a new run each time it is retried, rerun, replied to or resumed.
 _Avoid_: attempt, execution
 
 **Step**:
-One agent or shell command in a pipeline, run in order inside a run.
+One entry in a pipeline, run in order inside a run: a shell command, an agent, a gate or a
+trigger.
 _Avoid_: stage, task
 
 **Gate**:
@@ -29,12 +30,24 @@ _Avoid_: approval step, checkpoint
 **Job source**:
 Where a job came from: the web app, the run API, MCP, an automation, a trigger, or an
 issue tracker.
-_Avoid_: origin, channel
+_Avoid_: channel
+
+**Intake**:
+The one path every request takes to become a job. A request it has seen before does not
+make a second job.
+_Avoid_: ingestion, import
 
 **Linked job**:
-A job another job started, through a `trigger:` step or an `on_merge:` rule. The job that
-started it is its parent.
+A job another job started through a trigger. The job that started it is its parent.
 _Avoid_: sub-job, downstream build
+
+**Trigger**:
+A `trigger:` step or an `on_merge:` rule that starts a linked job.
+_Avoid_: hook, chain (and never for a schedule)
+
+**Schedule**:
+When an automation starts a job by itself, written as a cron expression.
+_Avoid_: trigger, timer
 
 ## Factory
 
@@ -56,7 +69,8 @@ A coding agent program Jidoka runs headless, such as Claude Code, Codex, Pi or A
 _Avoid_: agent CLI, tool, model
 
 **Automation**:
-A saved job with an optional schedule, defined in the factory or in the web app.
+A job definition kept to be started again, by hand or on a schedule, from the factory or
+the web app.
 _Avoid_: cron job, saved job, routine
 
 **Input**:
@@ -80,8 +94,18 @@ runs and executes their steps.
 _Avoid_: worker, agent, executor
 
 **Label**:
-A tag a runner advertises, such as `gpu`, that a pipeline or job can require with `runs_on`.
+A name a runner advertises, such as `gpu`, that a pipeline or job can require with
+`runs_on`.
 _Avoid_: tag, selector
+
+**Lease**:
+A runner's hold on the run it is executing. Heartbeats renew it; when it expires, the run
+is given to another runner.
+_Avoid_: lock, claim
+
+**Workspace**:
+The directory a run's steps work in. Every run starts with an empty one.
+_Avoid_: sandbox, checkout
 
 **Checkpoint**:
 The saved state of a run's workspace, so a failed or gated job can resume from a step.
@@ -103,7 +127,7 @@ _Avoid_: repo (in UI copy), workspace
 
 **Merge gate**:
 The step that rates a pull request's risk against the merge policy and decides whether
-Jidoka may merge it without a person.
+Jidoka may merge it without a person. It is not a gate: no person approves it.
 _Avoid_: risk check, auto-merge check
 
 **PR Steward**:

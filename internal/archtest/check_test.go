@@ -40,6 +40,41 @@ func TestCheckAsksToDeleteAnAllowlistEntryOnceItIsFixed(t *testing.T) {
 	}
 }
 
+func TestAnAllowListRuleRejectsAnythingItDoesNotName(t *testing.T) {
+	graph := map[string][]string{
+		"internal/forge/github": {"internal/forge", "internal/jobs"},
+		"internal/protocol":     {"internal/forge"},
+	}
+	rules := []rule{
+		{from: []string{"internal/forge/github"}, mayOnly: []string{"internal/forge"}, why: "adapters import ports only"},
+		{from: []string{"internal/protocol"}, why: "the contract imports nothing"},
+	}
+
+	problems := check(graph, rules, nil)
+
+	want := []string{"internal/forge/github imports internal/jobs", "internal/protocol imports internal/forge"}
+	if len(problems) != len(want) {
+		t.Fatalf("problems = %q, want %d", problems, len(want))
+	}
+	for i, w := range want {
+		if !strings.Contains(problems[i], w) {
+			t.Errorf("problems[%d] = %q, want it to name %q", i, problems[i], w)
+		}
+	}
+}
+
+func TestCheckReportsAnImportOnceWhenSeveralRulesForbidIt(t *testing.T) {
+	graph := map[string][]string{"internal/engine": {"internal/runner"}}
+	rules := []rule{
+		{from: []string{"internal/engine"}, mustNot: []string{"internal/runner"}},
+		{from: []string{"internal/..."}, mustNot: []string{"internal/runner"}},
+	}
+
+	if problems := check(graph, rules, nil); len(problems) != 1 {
+		t.Fatalf("problems = %q, want one", problems)
+	}
+}
+
 func TestPatternsMatchAPackageOrEverythingBelowIt(t *testing.T) {
 	cases := []struct {
 		pattern, path string

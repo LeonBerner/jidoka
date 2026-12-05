@@ -4,26 +4,48 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 )
 
 const module = "github.com/LeonBerner/jidoka/"
 
-// runnerSide runs steps. It must work from the wire contract alone, so a
-// runner never needs the control plane's code.
+// shared is the kernel both sides build on: the wire contract, the Forge port,
+// agent files, configuration, GitHub App tokens and merge-gate logic. It may
+// import only itself. A3 (#71) moves the contract into api/ and shrinks it.
+var shared = []string{
+	"internal/protocol",
+	"internal/forge",
+	"internal/harness",
+	"internal/config",
+	"internal/githubapp",
+	"internal/ship",
+}
+
+// runnerSide runs steps. It shares only the kernel with the control plane.
 var runnerSide = []string{
 	"internal/runner/...",
 	"internal/agentrunner/...",
 	"internal/dockerrunner/...",
 	"internal/kuberunner/...",
-	"internal/harness/...",
 	"internal/sandbox/...",
 	"internal/forgeauth/...",
 }
 
-// adapters reach one outside system each.
+// controlPlane decides and records. It shares only the kernel with runners.
+var controlPlane = []string{
+	"internal/controlplane/...",
+	"internal/engine/...",
+	"internal/tickets/...",
+	"internal/sources/...",
+	"internal/factory/...",
+	"internal/triggers/...",
+}
+
+// adapters each reach one outside system through a port.
 var adapters = []string{
 	"internal/forge/github/...",
 	"internal/forge/forgejo/...",
@@ -31,34 +53,39 @@ var adapters = []string{
 
 // rules is the dependency rule from docs/adr/0001-modular-monolith.md, in the
 // packages that exist today. Later issues in #67 add rules as modules appear.
+// A package two rules cover is reported under the first.
 var rules = []rule{
 	{
-		from:    []string{"internal/protocol", "internal/forge"},
-		mustNot: []string{"internal/..."},
-		why:     "the wire contract and the Forge port depend on nothing else in Jidoka",
+		from: []string{"internal/protocol", "internal/forge"},
+		why:  "the wire contract and the Forge port depend on nothing else in Jidoka",
+	},
+	{
+		from:    shared,
+		mayOnly: shared,
+		why:     "the shared kernel builds only on itself",
 	},
 	{
 		from:    adapters,
-		mustNot: []string{"internal/sources/...", "internal/tickets/...", "internal/engine/...", "internal/controlplane/...", "internal/factory/..."},
+		mayOnly: append([]string{"internal/forge/..."}, shared...),
 		why:     "an adapter implements a port and never reaches into application code",
 	},
 	{
 		from:    runnerSide,
-		mustNot: []string{"internal/controlplane/...", "internal/engine/...", "internal/tickets/...", "internal/sources/..."},
-		why:     "runners share only the wire contract with the control plane",
-	},
-	{
-		from:    []string{"internal/controlplane/...", "internal/engine/...", "internal/factory/..."},
-		mustNot: []string{"internal/runner/..."},
-		why:     "the control plane shares only the wire contract with runners",
+		mayOnly: append(append([]string{}, runnerSide...), shared...),
+		why:     "runners share only the shared kernel with the control plane",
 	},
 	{
 		from:    []string{"internal/tickets/..."},
-		mustNot: []string{"internal/engine/...", "internal/controlplane/...", "internal/sources/..."},
+		mayOnly: shared,
 		why:     "storage persists decisions and never makes them",
 	},
 	{
-		from:    []string{"internal/engine/...", "internal/sources/..."},
+		from:    controlPlane,
+		mustNot: runnerSide,
+		why:     "the control plane shares only the shared kernel with runners",
+	},
+	{
+		from:    []string{"internal/engine/...", "internal/sources/...", "internal/factory/...", "internal/triggers/..."},
 		mustNot: []string{"internal/controlplane/..."},
 		why:     "the domain does not depend on its transport",
 	},
@@ -82,6 +109,9 @@ var allowed = map[string]string{
 func TestImportsFollowTheDependencyRule(t *testing.T) {
 	for _, problem := range check(importGraph(t), rules, allowed) {
 		t.Error(problem)
+	}
+	for _, key := range slices.Sorted(maps.Keys(allowed)) {
+		t.Logf("known: %s, until %s", key, allowed[key])
 	}
 }
 
