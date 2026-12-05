@@ -235,11 +235,13 @@ func postReload(ctx context.Context, baseURL, token string) (*jidokav1.ReloadRes
 	request.Header().Set("Authorization", "Bearer "+token)
 	response, err := client.Reload(ctx, request)
 	if err != nil {
-		var failure *connect.Error
-		if errors.As(err, &failure) && failure.Code() != connect.CodeUnknown && failure.Code() != connect.CodeUnavailable {
-			return nil, errors.New(failure.Message())
+		switch connect.CodeOf(err) {
+		case connect.CodeUnknown, connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeCanceled:
+			return nil, fmt.Errorf("could not reach control plane at %s: %w", baseURL, err)
 		}
-		return nil, fmt.Errorf("could not reach control plane at %s: %w", baseURL, err)
+		var failure *connect.Error
+		errors.As(err, &failure)
+		return nil, errors.New(failure.Message())
 	}
 	return response.Msg, nil
 }
