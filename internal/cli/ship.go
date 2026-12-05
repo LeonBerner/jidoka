@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -46,6 +48,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
 				Head:          workspaceHead(command.Context()),
+				Handoff:       handoff(),
 				Forge:         host,
 				Repo:          repo,
 				Log:           options.stdout,
@@ -55,6 +58,18 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	command.Flags().BoolVar(&withoutReview, "without-review", false, "merge when there is no review.json, for presets with no review step")
 	command.Flags().BoolVar(&requireGate, "require-gate", false, "require a valid merge-gate.json before auto-merging")
 	return command
+}
+
+// handoff is the descriptor the runner opened for this merge step to hand
+// the pull request over on, or nil when it opened none. It is closed on exec,
+// so git and anything else the step starts in the workspace never get it.
+func handoff() io.Writer {
+	fd, err := strconv.Atoi(os.Getenv(protocol.HandoffFDEnv))
+	if err != nil || fd < 3 {
+		return nil
+	}
+	syscall.CloseOnExec(fd)
+	return os.NewFile(uintptr(fd), "handoff")
 }
 
 // newPushCommand pushes the job's branch. A push the forge rejects fails the step

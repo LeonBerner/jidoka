@@ -1088,8 +1088,8 @@ func (e *Engine) remainingBudgetMillisFor(run tickets.Run, ticket tickets.Ticket
 // handedOverShip is the pull request a run handed over, with the merge rules
 // of the pipeline's own `jidoka merge` step in place of the ones the run
 // reported. It is nil when the run handed nothing over or the pipeline has no
-// merge step: any step can write ship.json, so only the factory says whether
-// and how a pipeline merges.
+// merge step: a container runner reports its own result, so only the factory
+// says whether and how a pipeline merges.
 func handedOverShip(fac *factory.Factory, presetName string, reported *protocol.Ship) *protocol.Ship {
 	if reported == nil || fac == nil {
 		return nil

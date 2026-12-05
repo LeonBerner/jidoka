@@ -73,7 +73,7 @@ func TestEmptyListsAddNoRule(t *testing.T) {
 func TestPrepareGivesTheRunItsOwnTemporaryDirectoryAndShim(t *testing.T) {
 	root := canonical(t, t.TempDir())
 	seatbelt := &Seatbelt{home: canonical(t, t.TempDir()), read: []string{"/usr"}, write: []string{"/extra"}, deny: []string{"/denied"}}
-	policy, environment, err := seatbelt.Prepare(root, []string{"PATH=/usr/bin:/bin", "TMPDIR=/var/folders/runner", "KEEP=1"})
+	policy, environment, err := seatbelt.Prepare(root, nil, []string{"PATH=/usr/bin:/bin", "TMPDIR=/var/folders/runner", "KEEP=1"})
 	if err != nil {
 		t.Fatal(err)
 	}

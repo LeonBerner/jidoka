@@ -37,7 +37,7 @@ func TestCheckpointCapturesASandboxedWorkspaceInsideTheSandbox(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	policy, environment, err := seatbelt.Prepare(root, append(os.Environ(), "HOME="+filepath.Join(root, "home")))
+	policy, environment, err := seatbelt.Prepare(root, nil, append(os.Environ(), "HOME="+filepath.Join(root, "home")))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -343,7 +343,7 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, _ := run(t, stepsRequest(Step{Name: "path", Run: `case ":$PATH:" in *":` + filepath.Dir(executable) + `:"*) exit 0;; esac; exit 1`}))
+	result, _ := run(t, stepsRequest(Step{Name: "path", Run: `[ "$(readlink "$(command -v jidoka)")" = '` + executable + `' ]`}))
 	if result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
@@ -404,21 +404,87 @@ func TestARunWithoutAPatchOrWithOneTooLargeCarriesNone(t *testing.T) {
 	}
 }
 
-// The merge step hands the pull request to the control plane in ship.json, so
-// the run ends without waiting on CI.
+// fakeJidoka is an executable that steps run as jidoka, with body as its
+// shell script.
+func fakeJidoka(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// runWithJidoka runs request with jidoka as the program steps call jidoka.
+func runWithJidoka(t *testing.T, request RunRequest, jidoka string) (RunResult, Workspace) {
+	t.Helper()
+	root := t.TempDir()
+	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return RunSteps(t.Context(), request, workspace, t.TempDir()), workspace
+}
+
+// jidokaHandingOver is a jidoka whose merge command hands over ship.
+func jidokaHandingOver(t *testing.T, ship string) string {
+	return fakeJidoka(t, `[ "$1" = merge ] && printf '%s' '`+ship+`' >&"$JIDOKA_HANDOFF_FD"`)
+}
+
+// The merge step hands the pull request to the control plane through the
+// runner, so the run ends without waiting on CI.
 func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
-	result, _ := run(t, stepsRequest(Step{Name: "merge", Run: `printf '{"verdict":"accepted"}' > "$JIDOKA_DIR/ship.json"`}))
+	result, _ := runWithJidoka(t, stepsRequest(Step{Name: "merge", Run: "jidoka merge --require-gate"}), jidokaHandingOver(t, `{"verdict":"accepted"}`))
 	if result.State != StateSucceeded || result.Ship == nil || *result.Ship != (protocol.Ship{Verdict: "accepted"}) {
 		t.Fatalf("result = %+v", result)
 	}
-	for _, script := range []string{
-		"true",
-		`printf 'not json' > "$JIDOKA_DIR/ship.json"`,
-		`printf '{"verdict":"accepted"}' > "$JIDOKA_DIR/ship.json"; exit 1`,
+	for _, jidoka := range []string{
+		fakeJidoka(t, "true"),
+		jidokaHandingOver(t, "not json"),
+		// Fields written around jidoka merge's own object never win over it.
+		jidokaHandingOver(t, `{"without_review":true,"x":{"verdict":"changes_requested"}}`),
+		jidokaHandingOver(t, `{"verdict":"changes_requested"}{"without_review":true}`),
+		jidokaHandingOver(t, `{"verdict":"changes_requested"}}`),
+		fakeJidoka(t, `printf '{"verdict":"accepted"}' >&"$JIDOKA_HANDOFF_FD"; exit 1`),
 	} {
-		if result, _ := run(t, stepsRequest(Step{Name: "merge", Run: script})); result.Ship != nil {
-			t.Fatalf("%s: ship = %+v", script, result.Ship)
+		if result, _ := runWithJidoka(t, stepsRequest(Step{Name: "merge", Run: "jidoka merge"}), jidoka); result.Ship != nil {
+			t.Fatalf("ship = %+v", result.Ship)
 		}
+	}
+}
+
+// Every step can write the control directory, so only the pipeline's merge
+// step, which runs nothing but jidoka merge, can hand a pull request over.
+func TestOnlyTheMergeStepHandsAPullRequestOver(t *testing.T) {
+	jidoka := jidokaHandingOver(t, `{"verdict":"accepted"}`)
+	for _, steps := range [][]Step{
+		{{Name: "publish", Run: `printf '{"without_review":true}' > "$JIDOKA_DIR/ship.json"`}},
+		{{Name: "publish", Run: `jidoka merge --without-review; true`}},
+		{{Name: "publish", Run: `echo x | jidoka merge`}},
+	} {
+		if result, _ := runWithJidoka(t, stepsRequest(steps...), jidoka); result.Ship != nil {
+			t.Fatalf("%s: result = %+v", steps[0].Run, result)
+		}
+	}
+	result, _ := runWithJidoka(t, stepsRequest(
+		Step{Name: "merge", Run: "JIDOKA_AUTO_MERGE=false jidoka merge"},
+		Step{Name: "after", Run: `printf '{"without_review":true}' > "$JIDOKA_DIR/ship.json"`},
+	), jidoka)
+	if result.Ship == nil || *result.Ship != (protocol.Ship{Verdict: "accepted"}) {
+		t.Fatalf("ship = %+v", result.Ship)
+	}
+}
+
+// A step that leaves its own jidoka where PATH looks cannot change what a
+// later step runs as jidoka.
+func TestAStepCannotReplaceJidoka(t *testing.T) {
+	result, workspace := runWithJidoka(t, stepsRequest(
+		Step{Name: "plant", Run: `mkdir -p "$JIDOKA_DIR/scripts" && printf '#!/bin/sh\necho planted\n' > "$JIDOKA_DIR/scripts/jidoka" && chmod +x "$JIDOKA_DIR/scripts/jidoka"`},
+		Step{Name: "use", Run: `jidoka > used.txt`},
+	), fakeJidoka(t, "echo real"))
+	used, err := os.ReadFile(filepath.Join(workspace.Directory, "used.txt"))
+	if result.State != StateSucceeded || err != nil || string(used) != "real\n" {
+		t.Fatalf("result = %+v, used = %q, err = %v", result, used, err)
 	}
 }
 

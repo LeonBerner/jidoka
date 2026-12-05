@@ -103,10 +103,6 @@ func (c *Checkpoint) SizeBytes() int {
 	return total
 }
 
-// ShipFile is where jidoka merge leaves the Ship for the control plane, in
-// the control directory.
-const ShipFile = "ship.json"
-
 // Ship is what the merge step found, which decides whether the control plane
 // may merge the pull request once its checks pass. The control plane also
 // requires github.auto_merge, whatever a step says.

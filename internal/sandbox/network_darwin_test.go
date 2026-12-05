@@ -56,7 +56,7 @@ func TestStepsCannotReadTheRunnersToken(t *testing.T) {
 	if err != nil {
 		t.Skipf("no Seatbelt here: %v", err)
 	}
-	policy, environment, err := seatbelt.Prepare(shortTempDir(t), os.Environ())
+	policy, environment, err := seatbelt.Prepare(shortTempDir(t), nil, os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestStepsReachIPHostsButNoUnixSocketOutsideTheirRun(t *testing.T) {
 		t.Skipf("no Seatbelt here: %v", err)
 	}
 	root := shortTempDir(t)
-	policy, environment, err := seatbelt.Prepare(root, os.Environ())
+	policy, environment, err := seatbelt.Prepare(root, nil, os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}
