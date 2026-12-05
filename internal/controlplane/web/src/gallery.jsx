@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,11 @@ function Badges() {
       <Badge>Admin</Badge>
       <Badge>Default</Badge>
       <Badge href="https://github.com/acme/api"><GitBranch aria-hidden="true" />main</Badge>
+    </Row>
+    <Row label="Avatar, a picture or initials">
+      <Avatar name="Maya Lindqvist" />
+      <Avatar name="jchen" />
+      <Avatar name="Maya Lindqvist" size="md" />
     </Row>
     <Row label="Merge gate risk">
       <RiskBadge ticket={{ merge_gate_risk: "low" }} />

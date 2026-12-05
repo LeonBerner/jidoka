@@ -1,8 +1,8 @@
 import React from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 
-// The Settings pages not yet on the tokens (GitHub, Linear, Tokens, Team,
-// Pipelines and agents, My Account) share these. They draw in the legacy
+// The Settings pages not yet on the tokens (GitHub, Linear, Tokens,
+// Pipelines and agents) share these. They draw in the legacy
 // palette, so they stay readable inside the dark legacy region the shell puts
 // those pages in. Each page moves to settings/head.jsx and the primitives
 // (DescriptionList for Facts and Fact, Badge or StatusBadge for OnOff,

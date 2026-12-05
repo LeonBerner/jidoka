@@ -1,0 +1,132 @@
+import React from "react";
+import { LoaderCircle, UserCheck, UserX } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
+import { relativeTime } from "../../display.jsx";
+import { ConfirmRow } from "../confirm-row.jsx";
+import { displayRole, memberName, roles } from "../people.js";
+
+const columns = 5;
+const soleAdminHint = "At least one active admin is required";
+
+function roleChange(member, role) {
+  const word = displayRole(role).toLowerCase();
+  return `${memberName(member)} becomes ${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+}
+
+function LastSeen({ value }) {
+  if (!value) return <span className="text-text-tertiary">Never</span>;
+  return <time dateTime={value} title={new Date(value).toUTCString()}>{relativeTime(value)}</time>;
+}
+
+function MemberRow({ member, you, soleAdmin, team, confirm }) {
+  const { busy } = team;
+  const { asking } = confirm;
+  const disabled = Boolean(member.disabled_at);
+  const locked = Boolean(busy || asking);
+  const mine = busy?.id === member.id ? busy.kind : "";
+  const roleKey = `role:${member.id}`;
+  const disableKey = `disable:${member.id}`;
+  const pendingRole = asking?.key === roleKey ? asking.role : null;
+  const login = member.github_login || member.id;
+
+  async function answer(request) {
+    if (await request()) confirm.close();
+  }
+
+  return <>
+    <TableRow data-member={login}>
+      <TableRowHead className="py-2 font-normal">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar src={member.avatar_url} name={memberName(member)} className="max-sm:hidden" />
+          <div className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="truncate font-medium text-text-primary">{memberName(member)}</span>
+              {you && <Badge>You</Badge>}
+              {disabled && <Badge>Disabled</Badge>}
+            </span>
+            <span className="truncate text-xs text-text-secondary">@{login}</span>
+          </div>
+        </div>
+      </TableRowHead>
+      <TableCell className="text-text-secondary max-md:hidden">{member.email}</TableCell>
+      <TableCell>
+        <Select
+            ref={confirm.trigger(roleKey)}
+            aria-label={`Role for ${login}`}
+            aria-busy={mine === "role" || undefined}
+            className="w-28"
+            value={pendingRole || member.role}
+            disabled={locked || soleAdmin}
+            title={soleAdmin ? soleAdminHint : undefined}
+            onChange={event => { if (event.target.value !== member.role) confirm.ask(roleKey, { role: event.target.value }); }}
+          >
+            {roles.map(([name, label]) => <option key={name} value={name}>{label}</option>)}
+        </Select>
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-text-secondary max-sm:hidden"><LastSeen value={member.last_seen_at} /></TableCell>
+      <TableCell className="text-right">
+        {disabled
+          ? <Button variant="ghost" size="sm" disabled={locked} aria-busy={mine === "enable" || undefined} aria-label={`Re-enable ${login}`} onClick={() => team.updateMember(member.id, { disabled: false }, "enable")}>
+            {mine === "enable" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <UserCheck aria-hidden="true" />}
+            <span className="max-sm:sr-only">{mine === "enable" ? "Re-enabling" : "Re-enable"}</span>
+          </Button>
+          : <Button ref={confirm.trigger(disableKey)} variant="ghost" size="sm" disabled={locked || soleAdmin} title={soleAdmin ? soleAdminHint : undefined} aria-label={`Disable ${login}`} onClick={() => confirm.ask(disableKey)}>
+            <UserX aria-hidden="true" /><span className="max-sm:sr-only">Disable</span>
+          </Button>}
+      </TableCell>
+    </TableRow>
+    {pendingRole && <ConfirmRow
+      columns={columns}
+      label={`Change the role for ${login}?`}
+      message={roleChange(member, pendingRole)}
+      confirmLabel="Change role"
+      busyLabel="Changing role"
+      destructive={false}
+      busy={mine === "role"}
+      onConfirm={() => answer(() => team.updateMember(member.id, { role: pendingRole }, "role"))}
+      onCancel={confirm.keep}
+    />}
+    {asking?.key === disableKey && <ConfirmRow
+      columns={columns}
+      label={`Disable ${login}?`}
+      message={`${memberName(member)} can no longer sign in`}
+      confirmLabel="Disable member"
+      busyLabel="Disabling"
+      busy={mine === "disable"}
+      onConfirm={() => answer(() => team.updateMember(member.id, { disabled: true }, "disable"))}
+      onCancel={confirm.keep}
+    />}
+  </>;
+}
+
+// MembersTable lists everyone on the team: who they are, their role, when
+// they were last seen, and turning their access off and on. The last active
+// admin can be neither demoted nor disabled.
+export function MembersTable({ members, me, team, confirm }) {
+  const activeAdmins = members.filter(member => member.role === "admin" && !member.disabled_at).length;
+  return <Table label="Members" flush>
+    <TableHeader className="static">
+      <TableRow>
+        <TableHead>Member</TableHead>
+        <TableHead className="max-md:hidden">Email</TableHead>
+        <TableHead>Role</TableHead>
+        <TableHead className="max-sm:hidden">Last seen</TableHead>
+        <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {members.map(member => <MemberRow
+        key={member.id}
+        member={member}
+        you={Boolean(me?.user?.id) && me.user.id === member.id}
+        soleAdmin={member.role === "admin" && !member.disabled_at && activeAdmins <= 1}
+        team={team}
+        confirm={confirm}
+      />)}
+    </TableBody>
+  </Table>;
+}

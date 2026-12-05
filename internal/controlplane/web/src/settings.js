@@ -344,7 +344,7 @@ export const sentence = text => text.charAt(0).toUpperCase() + text.slice(1).rep
 
 // tokenSettingsPages are the Settings pages drawn on the design tokens. The
 // rest keep the legacy palette until their own screen issue moves them.
-const tokenSettingsPages = new Set(["overview", "projects"]);
+const tokenSettingsPages = new Set(["overview", "projects", "team", "account"]);
 
 // resolveSettingsPage is the page a role lands on for a Settings address:
 // the one asked for when the role may see it, or the role's default.

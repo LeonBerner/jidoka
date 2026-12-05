@@ -6,9 +6,10 @@ import { settingsHref } from "../routes.js";
 import { resolveSettingsPage, settingsPageOnTokens, visibleSettingsPages } from "../settings.js";
 import { GitHubPage, LinearPage, PipelinesPage, TokensPage } from "../settings-pages.jsx";
 import { factoryUpdates, missingSteps } from "../setup.js";
-import { AccountPage, TeamPage } from "../team-pages.jsx";
+import { AccountPage } from "./account/account-page.jsx";
 import { OverviewPage } from "./overview.jsx";
 import { ProjectsPage } from "./projects.jsx";
+import { TeamPage } from "./team/team-page.jsx";
 
 const pages = {
   overview: OverviewPage,
