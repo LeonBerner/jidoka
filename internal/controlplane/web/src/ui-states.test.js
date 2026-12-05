@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, contract, isJobsCall, isListRunners, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, contract, isAutomationsCall, isJobsCall, isListRunners, isPipelinesCall, runner } from "./test-fixtures.js";
 
 const c = await contract();
 
@@ -74,10 +74,10 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
   const env = await setupDOM(context, {
     url: "http://localhost/#/new",
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/pipelines") {
+      if (isPipelinesCall(url, "ListPipelines")) {
         pipelineCalls += 1;
-        if (pipelineCalls === 1) return reply(500, { error: "pipelines temporarily unavailable" });
-        return reply(200, { default: "ship", pipelines: [{ name: "ship", description: "Ship it", steps: [{ name: "code", agents: [] }] }] });
+        if (pipelineCalls === 1) return connectFailure("internal", "pipelines temporarily unavailable");
+        return connectReply({ defaultPipeline: "ship", pipelines: [{ name: "ship", description: "Ship it", steps: [{ name: "code" }] }] });
       }
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
       if (isListRunners(url)) return connectReply({ runners: [] });
@@ -490,10 +490,10 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
         if (statsCalls === 1) return reply(500, { error: "stats fetch failed" });
         return reply(200, { days: 14, repo: "", repos: [], jobs: { total: 0 }, runs: { total: 0 }, prs: {}, daily: [], presets: [], sources: [], models: [], model_steps: [] });
       }
-      if (url === "/api/v1/automations") {
+      if (isAutomationsCall(url, "ListAutomations")) {
         autoCalls += 1;
-        if (autoCalls === 1) return reply(500, { error: "automations fetch failed" });
-        return reply(200, { automations: [] });
+        if (autoCalls === 1) return connectFailure("internal", "automations fetch failed");
+        return connectReply({});
       }
       if (isJobsCall(url, "GetJob")) {
         jobCalls += 1;

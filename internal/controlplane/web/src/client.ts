@@ -3,7 +3,10 @@
 // reads are the ones generated from api/jidoka/v1.
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
+import { AgentService } from "./gen/jidoka/v1/agents_pb";
+import { AutomationService } from "./gen/jidoka/v1/automations_pb";
 import { JobService } from "./gen/jidoka/v1/jobs_pb";
+import { PipelineService } from "./gen/jidoka/v1/pipelines_pb";
 import { RunnerService } from "./gen/jidoka/v1/runners_pb";
 import { RunService } from "./gen/jidoka/v1/runs_pb";
 import { SignedOutError } from "./signed-out.js";
@@ -26,7 +29,10 @@ const transport: Transport = {
   unary: (...call) => connectTransport.unary(...call).catch(signedOutOnUnauthenticated),
 };
 
+export const agents = createClient(AgentService, transport);
+export const automations = createClient(AutomationService, transport);
 export const jobs = createClient(JobService, transport);
+export const pipelines = createClient(PipelineService, transport);
 export const runners = createClient(RunnerService, transport);
 export const runs = createClient(RunService, transport);
 

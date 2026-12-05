@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, isJobsCall, isListRunners, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isJobsCall, isListRunners, isPipelinesCall, runner } from "./test-fixtures.js";
 
 // new-job.ts is TypeScript, so it loads through Vite.
 const { canStart, createJobRequest, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, titleOf } = await (await testVite()).ssrLoadModule("/src/new-job.ts");
@@ -91,13 +91,14 @@ test("a retry of the same fields keeps its key and an edit gets a new one", () =
 });
 
 test("pipelineInputs, initialInputValues, canStart and createJobRequest handle declared pipeline inputs", () => {
+  // The API lists a pipeline's inputs by name, and a default of "" is a default.
   const deploy = {
     name: "deploy",
-    inputs: {
-      region: { description: "AWS region", default: "us-east-1" },
-      environment: { description: "Target environment" },
-      notes: { description: "Optional notes", default: "" },
-    },
+    inputs: [
+      { name: "environment", description: "Target environment" },
+      { name: "notes", description: "Optional notes", defaultValue: "" },
+      { name: "region", description: "AWS region", defaultValue: "us-east-1" },
+    ],
   };
   const declared = pipelineInputs(deploy);
   assert.deepEqual(declared, [
@@ -115,7 +116,7 @@ test("pipelineInputs, initialInputValues, canStart and createJobRequest handle d
 });
 
 test("fieldErrors names each field a job cannot start without, in the form's order", () => {
-  const declared = pipelineInputs({ inputs: { region: { default: "us-east-1" }, environment: {}, cluster: {} } });
+  const declared = pipelineInputs({ inputs: [{ name: "cluster", description: "" }, { name: "environment", description: "" }, { name: "region", description: "", defaultValue: "us-east-1" }] });
   assert.deepEqual(fieldErrors({ prompt: "  ", inputs: { environment: " ", region: "" }, pipelineInputs: declared }), {
     "input:cluster": "Enter a value for cluster",
     "input:environment": "Enter a value for environment",
@@ -168,26 +169,22 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
   const { dom, cleanup } = setupDOM();
   const posted = [];
   globalThis.fetch = async (url, options = {}) => {
-    if (url === "/api/v1/pipelines") {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          default: "default",
-          pipelines: [
-            { name: "default", description: "Default.", steps: [{ name: "work", agents: [] }] },
-            {
-              name: "deploy",
-              description: "Deploy service.",
-              inputs: {
-                environment: { description: "Target env" },
-                region: { description: "AWS region", default: "us-east-1" },
-              },
-              steps: [{ name: "deploy", agents: [] }],
-            },
-          ],
-        }),
-      };
+    if (isPipelinesCall(url, "ListPipelines")) {
+      return connectReply({
+        defaultPipeline: "default",
+        pipelines: [
+          { name: "default", description: "Default.", steps: [{ name: "work" }] },
+          {
+            name: "deploy",
+            description: "Deploy service.",
+            inputs: [
+              { name: "environment", description: "Target env" },
+              { name: "region", description: "AWS region", defaultValue: "us-east-1" },
+            ],
+            steps: [{ name: "deploy" }],
+          },
+        ],
+      });
     }
     if (url === "/api/v1/repositories") {
       return { ok: true, status: 200, json: async () => ({ repositories: ["owner/repo"] }) };
@@ -255,7 +252,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
   const submitted = [];
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async (url, options = {}) => {
-    if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
+    if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
     if (isListRunners(url)) return connectReply({
       runners: [
@@ -317,7 +314,7 @@ test("NewJobPage still loads when listing the runners fails", { timeout: 30000 }
   const { cleanup } = setupDOM();
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async url => {
-    if (url === "/api/v1/pipelines") return reply(200, { default: "coding", presets: [{ name: "coding", description: "Implement.", steps: [] }] });
+    if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
     if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
     if (isListRunners(url)) return connectFailure("internal", "runners unavailable");
     throw new Error(`unexpected ${url}`);
@@ -344,7 +341,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   let repositories = [];
   let runners = [];
   globalThis.fetch = async url => {
-    if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
+    if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
     if (url === "/api/v1/repositories") return reply(200, { repositories });
     if (isListRunners(url)) return connectReply({ runners, queue: { waiting: 0 } });
     throw new Error(`unexpected ${url}`);

@@ -8,14 +8,17 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isPipelinesCall } from "./test-fixtures.js";
 
 const now = Date.UTC(2026, 5, 1, 12, 0, 0);
 const ago = seconds => new Date(now - seconds * 1000).toISOString();
 const inHours = hours => new Date(now + hours * 3600 * 1000).toISOString();
 
-const weekdays = { name: "nightly-review", repo: "acme/web", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", next_due: inHours(2), prompt: "Review open pull requests.", editable: false, last_ticket: { id: "t_last", state: "done", created_at: ago(600), updated_at: ago(300), outcome: "Reviewed 2 pull requests" } };
-const unsayable = { name: "odd-hours", repo: "acme/api", pipeline: "default", schedule: "*/7 * * * *", timezone: "UTC", next_due: inHours(1), prompt: "Sweep.", editable: true };
-const manual = { name: "triage", repo: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", schedule: "", timezone: "", prompt: "Triage errors.", editable: true };
+const { JobState, automation, job, listAutomations, listPipelines, pipelineSpec, reply, ListAutomationsResponseSchema, ListPipelinesResponseSchema } = await contract();
+
+const weekdays = automation({ name: "nightly-review", spec: { repository: "acme/web", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", prompt: "Review open pull requests." }, nextDue: inHours(2), editable: false, lastJob: { job: job({ id: "t_last", state: JobState.DONE, createdAt: ago(600), updatedAt: ago(300) }), outcome: "Reviewed 2 pull requests" } });
+const unsayable = automation({ name: "odd-hours", spec: { repository: "acme/api", pipeline: "default", schedule: "*/7 * * * *", timezone: "UTC", prompt: "Sweep." }, nextDue: inHours(1), editable: true });
+const manual = automation({ name: "triage", spec: { repository: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Triage errors." }, editable: true });
 
 // server loads the app's modules with a document in place. Radix reads
 // whether there is a document once, when it first loads, and a dialog opened
@@ -31,12 +34,12 @@ async function server(context) {
 }
 
 function listOf(AutomationList, automations, props = {}) {
-  const html = renderToStaticMarkup(React.createElement(AutomationList, { automations, running: new Set(), now, canRun: true, onRun() {}, onEdit() {}, onDelete() {}, ...props }));
+  const html = renderToStaticMarkup(React.createElement(AutomationList, { automations, now, canRun: true, onRun() {}, onEdit() {}, onDelete() {}, ...props }));
   return new JSDOM(html).window.document;
 }
 
 test("a schedule reads in words first, with its cron and timezone, and the cron alone when the words would guess", async context => {
-  const { AutomationList } = await (await server(context)).ssrLoadModule("/src/automations/automation-list.jsx");
+  const { AutomationList } = await (await server(context)).ssrLoadModule("/src/automations/automation-list.tsx");
   const document = listOf(AutomationList, [weekdays, unsayable, manual]);
   const row = name => document.querySelector(`tr[data-automation="${name}"]`);
 
@@ -57,7 +60,7 @@ test("a schedule reads in words first, with its cron and timezone, and the cron 
 });
 
 test("an automation from a file is badged and read only, and one saved in Jidoka can be edited and deleted", async context => {
-  const { AutomationList } = await (await server(context)).ssrLoadModule("/src/automations/automation-list.jsx");
+  const { AutomationList } = await (await server(context)).ssrLoadModule("/src/automations/automation-list.tsx");
   const document = listOf(AutomationList, [weekdays, manual]);
   const file = document.querySelector('tr[data-automation="nightly-review"]');
   const saved = document.querySelector('tr[data-automation="triage"]');
@@ -81,7 +84,7 @@ test("an automation from a file is badged and read only, and one saved in Jidoka
 });
 
 test("the last run is a link to its job with its state as a badge", async context => {
-  const { AutomationList } = await (await server(context)).ssrLoadModule("/src/automations/automation-list.jsx");
+  const { AutomationList } = await (await server(context)).ssrLoadModule("/src/automations/automation-list.tsx");
   const document = listOf(AutomationList, [weekdays, manual]);
   const link = document.querySelector('tr[data-automation="nightly-review"] a[data-last-run]');
   assert.equal(link.getAttribute("href"), "#/jobs/t_last");
@@ -130,19 +133,21 @@ async function mount(context, automations, { onRequest } = {}) {
   let list = automations;
   const requests = [];
   globalThis.fetch = async (url, options = {}) => {
-    const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
+    const procedure = String(url).split("?")[0].split("/").pop();
     const method = options.method || "GET";
-    if (method !== "GET") requests.push({ method, url });
-    const held = onRequest?.(method, url);
+    if (method === "POST") requests.push({ procedure, message: connectRequest(url, options) });
+    const held = onRequest?.(procedure);
     if (held) return held;
-    if (url === "/api/v1/repositories") return reply(200, { repositories: ["acme/web", "acme/api"] });
-    if (url === "/api/v1/pipelines") return reply(200, { default: "default", pipelines: [{ name: "default" }] });
-    if (url === "/api/v1/automations" && method === "GET") return reply(200, { automations: list });
-    if (method === "DELETE") {
-      list = list.filter(item => url !== `/api/v1/automations/${item.name}`);
-      return { ok: true, status: 204, json: async () => null };
+    if (url === "/api/v1/repositories") return { ok: true, status: 200, json: async () => ({ repositories: ["acme/web", "acme/api"] }) };
+    if (isPipelinesCall(url, "ListPipelines")) return reply(ListPipelinesResponseSchema, listPipelines({ pipelines: [pipelineSpec({ name: "default" })], defaultPipeline: "default" }));
+    if (isAutomationsCall(url, "ListAutomations")) return reply(ListAutomationsResponseSchema, listAutomations(list));
+    if (isAutomationsCall(url, "DeleteAutomation")) {
+      const { name } = connectRequest(url, options);
+      list = list.filter(item => item.name !== name);
+      return connectReply({});
     }
-    if (url.endsWith("/run") || method === "PUT") return reply(201, { id: "t_started" });
+    if (isAutomationsCall(url, "RunAutomation")) return connectReply({ job: { id: "t_started" }, created: true });
+    if (isAutomationsCall(url, "UpdateAutomation")) return connectReply({});
     throw new Error(`unexpected ${method} ${url}`);
   };
   const { AutomationsPage } = await vite.ssrLoadModule("/src/automations/automations-page.tsx");
@@ -188,7 +193,7 @@ test("while a request is out the dialog cannot be closed, and it closes once the
   let release;
   const held = new Promise(resolve => { release = resolve; });
   const { dom, requests } = await mount(context, [manual], {
-    onRequest: (method, url) => (method === "PUT" ? held.then(() => ({ ok: true, status: 200, json: async () => ({}) })) : undefined),
+    onRequest: procedure => (procedure === "UpdateAutomation" ? held.then(() => connectReply({})) : undefined),
   });
   const edit = document.querySelector('button[aria-label="Edit triage"]');
   await focus(edit);
@@ -198,7 +203,7 @@ test("while a request is out the dialog cannot be closed, and it closes once the
 
   await click(dom, dialog().querySelector('button[type="submit"]'));
   await eventually(() => assert.equal(requests.length, 1));
-  assert.equal(requests[0].method, "PUT");
+  assert.equal(requests[0].procedure, "UpdateAutomation");
   const submit = dialog().querySelector('button[type="submit"]');
   assert.equal(submit.disabled, true);
   assert.equal(submit.getAttribute("aria-busy"), "true");
@@ -218,7 +223,7 @@ test("a run that starts after the page has gone does not pull the person to its 
   let release;
   const held = new Promise(resolve => { release = resolve; });
   const { dom, requests, root } = await mount(context, [manual], {
-    onRequest: (method, url) => (url.endsWith("/run") ? held.then(() => ({ ok: true, status: 201, json: async () => ({ id: "t_late" }) })) : undefined),
+    onRequest: procedure => (procedure === "RunAutomation" ? held.then(() => connectReply({ job: { id: "t_late" }, created: true })) : undefined),
   });
   await click(dom, document.querySelector('button[aria-label="Run triage"]'));
   await eventually(() => assert.equal(document.querySelectorAll("#automation-run-repo option").length, 2));
@@ -234,7 +239,7 @@ test("a run that starts after the page has gone does not pull the person to its 
 
 test("a failed request leaves the dialog open with the reason, and it closes again", { timeout: 30000 }, async context => {
   const { dom } = await mount(context, [manual], {
-    onRequest: method => (method === "PUT" ? { ok: false, status: 400, json: async () => ({ error: "schedule is not a cron expression" }) } : undefined),
+    onRequest: procedure => (procedure === "UpdateAutomation" ? connectFailure("invalid_argument", "schedule is not a cron expression") : undefined),
   });
   await click(dom, document.querySelector('button[aria-label="Edit triage"]'));
   await eventually(() => assert.equal(document.querySelectorAll("#automation-edit-repo option").length, 2));
@@ -268,7 +273,7 @@ test("Delete asks in place with ConfirmInline, Escape keeps the automation and r
   await click(dom, row().querySelector('button[aria-label="Delete triage"]'));
   await eventually(() => assert.ok(confirm()));
   await click(dom, [...confirm().querySelectorAll("button")].find(button => button.textContent === "Delete"));
-  await eventually(() => assert.deepEqual(requests, [{ method: "DELETE", url: "/api/v1/automations/triage" }]));
+  await eventually(() => assert.deepEqual(requests, [{ procedure: "DeleteAutomation", message: { name: "triage" } }]));
   await eventually(() => assert.equal(row(), null, "the row goes once the list reloads"));
   assert.ok(document.querySelector('tr[data-automation="nightly-review"]'));
 });

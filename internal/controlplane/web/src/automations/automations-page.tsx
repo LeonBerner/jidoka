@@ -2,22 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { api, SignedOutError } from "../api.js";
-import { automationPath, onlineHarnessSet } from "../automations.js";
+import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
-import { runningJobs } from "../jobs";
+import { onlineHarnessSet } from "../automations";
+import { automations as automationsClient, described, describeError, SignedOutError } from "../client";
 import { createStatusLoader } from "../status-loader.js";
-import { AutomationEditorDialog } from "./automation-editor-dialog.jsx";
-import { AutomationList } from "./automation-list.jsx";
-import { AutomationsEmpty } from "./automations-empty.jsx";
-import { AutomationsSkeleton } from "./automations-skeleton.jsx";
+import { AutomationEditorDialog } from "./automation-editor-dialog";
+import { AutomationList } from "./automation-list";
+import { AutomationsEmpty } from "./automations-empty";
+import { AutomationsSkeleton } from "./automations-skeleton";
 import { RunAutomationDialog } from "./run-automation-dialog";
-import type { LegacyTicket } from "./ticket-job";
 
 const pollMillis = 2000;
-
-// An automation as /api/v1/automations lists it.
-type Automation = { name: string; last_ticket?: LegacyTicket | null; [field: string]: unknown };
 
 // useAutomations is the list, polled while the screen is open. refresh asks
 // for it now, and returns when it has arrived.
@@ -34,10 +30,10 @@ function useAutomations(onSignedOut?: () => void) {
     let stopped = false;
     let timer: number | undefined;
     const loader = createStatusLoader({
-      request: () => api("/api/v1/automations"),
+      request: async () => (await described(automationsClient.listAutomations({}))).automations,
       apply: result => {
         if (result.kind === "success") {
-          setAutomations(Array.isArray(result.status?.automations) ? result.status.automations : []);
+          setAutomations(result.status);
           setNow(Date.now());
           setLoadError("");
           setLoaded(true);
@@ -65,7 +61,6 @@ function useAutomations(onSignedOut?: () => void) {
 // run it, edit it, or create a new one. createOpen opens the editor on a new
 // automation, for the page's New automation button.
 type AutomationsViewProps = {
-  running?: Set<string>;
   runners?: Runner[];
   role?: string;
   onSignedOut?: () => void;
@@ -74,7 +69,7 @@ type AutomationsViewProps = {
   onOpenCreate?: () => void;
 };
 
-export function AutomationsView({ running = new Set(), runners = [], role = "admin", onSignedOut, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
+export function AutomationsView({ runners = [], role = "admin", onSignedOut, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
   const canRun = role !== "viewer";
   const onlineHarnesses = onlineHarnessSet(runners);
   const { automations, loaded, loadError, now, refresh } = useAutomations(onSignedOut);
@@ -95,11 +90,11 @@ export function AutomationsView({ running = new Set(), runners = [], role = "adm
   async function deleteAutomation(automation: Automation) {
     setActionError("");
     try {
-      await api(automationPath(automation.name), { method: "DELETE" });
+      await automationsClient.deleteAutomation({ name: automation.name });
       await refresh();
     } catch (failure) {
       if (failure instanceof SignedOutError) onSignedOut?.();
-      else setActionError(failure instanceof Error ? failure.message : String(failure));
+      else setActionError(describeError(failure));
     }
   }
 
@@ -114,7 +109,6 @@ export function AutomationsView({ running = new Set(), runners = [], role = "adm
     {loaded && !loadError && automations.length === 0 && <AutomationsEmpty canRun={canRun} onNew={onOpenCreate} />}
     {loaded && automations.length > 0 && <AutomationList
       automations={automations}
-      running={running}
       now={now}
       canRun={canRun}
       onRun={setSelected}
@@ -124,7 +118,6 @@ export function AutomationsView({ running = new Set(), runners = [], role = "adm
     {selectedLive && <RunAutomationDialog
       key={selectedLive.name}
       automation={selectedLive}
-      running={running}
       onlineHarnesses={onlineHarnesses}
       onClose={() => setSelected(null)}
       onSignedOut={onSignedOut}
@@ -146,7 +139,6 @@ export function AutomationsView({ running = new Set(), runners = [], role = "adm
 export function AutomationsPage({ runners = [], role = "admin", onSignedOut }: { runners?: Runner[]; role?: string; onSignedOut?: () => void }) {
   const canRun = role !== "viewer";
   const [createOpen, setCreateOpen] = useState(false);
-  const running = new Set(runningJobs(runners).keys());
 
   return <div data-page="automations" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -154,7 +146,6 @@ export function AutomationsPage({ runners = [], role = "admin", onSignedOut }: {
       {canRun && <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />New automation</Button>}
     </header>
     <AutomationsView
-      running={running}
       runners={runners}
       role={role}
       onSignedOut={onSignedOut}

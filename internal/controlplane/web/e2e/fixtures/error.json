@@ -36,10 +36,11 @@
         "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/automations": {
+    "GET /api/jidoka.v1.AutomationService/ListAutomations": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load automations: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load automations: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
     "GET /api/jidoka.v1.RunnerService/ListRunners": {
@@ -67,10 +68,11 @@
         "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/pipelines": {
+    "GET /api/jidoka.v1.PipelineService/ListPipelines": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the pipelines: the control plane did not answer within 5s. Check that it is running, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the pipelines: the control plane did not answer within 5s. Check that it is running, then retry."
       }
     },
     "GET /api/v1/team/members": {

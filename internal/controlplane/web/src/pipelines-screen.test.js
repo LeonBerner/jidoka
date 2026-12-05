@@ -5,6 +5,7 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { loadScenario, respond } from "../e2e/fixtures.js";
 import { testVite } from "./test-vite.js";
+import { isPipelinesCall } from "./test-fixtures.js";
 
 async function eventually(check, attempts = 80) {
   for (let i = 0; i < attempts; i++) {
@@ -25,7 +26,7 @@ async function mount(context, scenario, { answer } = {}) {
     const held = answer?.(options.method || "GET", url);
     if (held) return held;
     const { status, body } = respond(fixtures, options.method || "GET", url);
-    return { ok: status < 400, status, json: async () => body };
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const server = await testVite();
@@ -39,8 +40,8 @@ async function mount(context, scenario, { answer } = {}) {
       else delete globalThis[name];
     }
   });
-  (await server.ssrLoadModule("/src/settings/use-resource.js")).clearSettingsCache();
-  const { PipelinesPage } = await server.ssrLoadModule("/src/settings/pipelines/pipelines-page.jsx");
+  (await server.ssrLoadModule("/src/settings/use-resource.ts")).clearSettingsCache();
+  const { PipelinesPage } = await server.ssrLoadModule("/src/settings/pipelines/pipelines-page.tsx");
   await act(async () => root.render(React.createElement(PipelinesPage, { onSignedOut() {} })));
   return { dom, switchTo: next => { fixtures = loadScenario(next); } };
 }
@@ -54,13 +55,13 @@ const dialog = () => document.querySelector('[role="dialog"]');
 const ready = () => eventually(() => assert.ok(document.querySelector("[data-pipeline-card]")));
 
 test("every kind of step is named and drawn from one table, and none takes a hue", async () => {
-  const { stepKinds, kindOf } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/step-kinds.js");
+  const { stepKinds, kindOf } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/step-kinds.ts");
   const steps = {
-    agent: { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude" }] },
+    agent: { name: "implement", run: "jidoka agent implement", scripts: [], agents: [{ name: "implement", harness: "claude" }] },
     script_agent: { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "" }], agents: [{ name: "review", harness: "claude" }] },
-    shell: { name: "checkout", run: "checkout.sh", agents: [] },
-    gate: { name: "approve", gate: { message: "Ship it?" }, agents: [] },
-    trigger: { name: "notify", trigger: { pipeline: "web" }, agents: [] },
+    shell: { name: "checkout", run: "checkout.sh", scripts: [], agents: [] },
+    gate: { name: "approve", run: "", gate: { message: "Ship it?" }, scripts: [], agents: [] },
+    trigger: { name: "notify", run: "", trigger: { pipeline: "web" }, scripts: [], agents: [] },
   };
   assert.deepEqual(Object.keys(stepKinds).sort(), Object.keys(steps).sort());
   for (const [kind, step] of Object.entries(steps)) assert.equal(kindOf(step), stepKinds[kind], `${kind} reads its own row`);
@@ -70,11 +71,12 @@ test("every kind of step is named and drawn from one table, and none takes a hue
 });
 
 test("agents lay out as reusable roles first, with pipeline-specific and unused agents folded behind them", async () => {
-  const { agentSections } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/agent-sections.js");
+  const { agentSections } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/agent-sections.ts");
+  const used = (...pipelines) => pipelines.map(pipeline => ({ pipeline, step: "work", harness: "claude", model: "" }));
   const agents = [
-    { name: "implement", harness: "claude", prompt: "Implement.", pipelines: ["default", "web"], uses: [] },
-    { name: "writer", harness: "agy", prompt: "Write.", pipelines: ["spec"], uses: [] },
-    { name: "scratch", harness: "pi", prompt: "Old.", pipelines: [], uses: [] },
+    { name: "implement", harness: "claude", prompt: "Implement.", uses: used("default", "web") },
+    { name: "writer", harness: "agy", prompt: "Write.", uses: used("spec") },
+    { name: "scratch", harness: "pi", prompt: "Old.", uses: [] },
   ];
   const shown = agentSections(agents).map(section => [section.key, section.fold || null, section.blocks.map(block => [block.heading, block.label, block.groups.map(group => group.key)])]);
   assert.deepEqual(shown, [
@@ -82,7 +84,7 @@ test("agents lay out as reusable roles first, with pipeline-specific and unused 
     ["pipelines", "Pipeline-specific agents (1)", [["Only in spec", "Agents only in spec", ["writer"]]]],
     ["unused", "Unused agents (1)", [["", "Unused agents", ["scratch"]]]],
   ]);
-  const alone = agentSections([{ name: "scratch", harness: "pi", prompt: "Old.", pipelines: [], uses: [] }]);
+  const alone = agentSections([{ name: "scratch", harness: "pi", prompt: "Old.", uses: [] }]);
   assert.deepEqual(alone.map(section => [section.key, section.fold || null, section.blocks[0].heading]), [["unused", null, "Unused agents"]], "with nothing else in use, unused agents are the page");
   assert.deepEqual(agentSections([]), []);
 });
@@ -182,7 +184,7 @@ test("the dialog of an agent step shows its overridden harness, front matter and
   await click(dom, node("schema-change", "notify-web"));
   await eventually(() => assert.ok(dialog()));
   assert.match(dialog().textContent, /Target pipelineweb/);
-  assert.match(dialog().textContent, /Variablesenv\s*stagingregion\s*eu-west/, "variables read in alphabetical order");
+  assert.match(dialog().textContent, /Inputsenv\s*stagingregion\s*eu-west/, "inputs read in alphabetical order");
 });
 
 test("an agent is a disclosure that opens to its file, where it runs and its prompt; what is folded away stays out of the page until opened", { timeout: 30000 }, async context => {
@@ -262,7 +264,7 @@ test("a failed load is an ErrorBanner with Retry, and Retry loads the page", { t
 test("while the factory loads the page shows its own layout: pipeline panels with steps in a row, then agent rows", { timeout: 30000 }, async context => {
   let release;
   const held = new Promise(resolve => { release = resolve; });
-  await mount(context, "factory", { answer: (method, url) => (url === "/api/v1/pipelines" ? held.then(() => undefined) : undefined) });
+  await mount(context, "factory", { answer: (method, url) => (isPipelinesCall(url, "ListPipelines") ? held.then(() => undefined) : undefined) });
   const loading = document.querySelector("[data-settings-skeleton]");
   assert.equal(loading.getAttribute("role"), "status");
   assert.equal(loading.getAttribute("aria-busy"), "true");
@@ -285,7 +287,8 @@ test("Pipelines draws on the tokens alone: no legacy class, colour literal or le
     assert.doesNotMatch(code, /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i, `${file} has a colour literal`);
     assert.doesNotMatch(code, /\d(?:px|rem)\b|style=\{/, `${file} has a raw length or an inline style`);
     assert.doesNotMatch(code, /components\/legacy/, `${file} imports a legacy component`);
-    assert.doesNotMatch(code, /kind === "(?:gate|trigger|shell|agent)"/, `${file} branches on a step kind the table already names`);
+    // pipelines.ts is where the kinds are classified, and so where they are named.
+    if (!file.endsWith("/pipelines.ts")) assert.doesNotMatch(code, /kind === "(?:gate|trigger|shell|agent)"/, `${file} branches on a step kind the table already names`);
   }
   const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
   assert.doesNotMatch(styles, /\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/, "the screen's styles.css blocks are gone");

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, SignedOutError } from "../../api.js";
 import { sentence } from "../../settings.js";
-import { useResource } from "../use-resource.js";
+import { fromRoutes, useResource } from "../use-resource";
 
 const tokenPath = name => `/api/v1/tokens/${encodeURIComponent(name)}`;
 
@@ -11,7 +11,7 @@ const tokenPath = name => `/api/v1/tokens/${encodeURIComponent(name)}`;
 // returned: the server keeps only its hash, so it is never shown again once
 // dismissed, and it lives here, not in the page cache.
 export function useTokens(onSignedOut) {
-  const { data, error: loadError, refreshing, retrying, retry, setData } = useResource(["/api/v1/tokens"], onSignedOut);
+  const { data, error: loadError, refreshing, retrying, retry, setData } = useResource(fromRoutes(["/api/v1/tokens"]), onSignedOut);
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState("");
   const [secret, setSecret] = useState(null);

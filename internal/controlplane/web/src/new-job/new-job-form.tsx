@@ -7,7 +7,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Kbd } from "../app-shell.jsx";
 import { describeError, jobs, SignedOutError } from "../client";
-import { onlineHarnessSet } from "../automations.js";
+import { onlineHarnessSet } from "../automations";
 import { canStart, createJobRequest, fieldErrors, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, pipelineInputs, supportedHarnesses, titleOf } from "../new-job";
 import { jobHref } from "../routes";
 import { isApplePlatform } from "../shortcuts.js";

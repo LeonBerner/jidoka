@@ -4,7 +4,7 @@ import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
 import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.js";
-import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
+import { connectReply, isAgentsCall, isAutomationsCall, isJobsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
 
 test("isNewJobShortcut matches bare n outside form fields, contentEditable, and dialogs", () => {
   const dom = new JSDOM(`
@@ -131,9 +131,9 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
-      if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [{ name: "checkout", agents: [] }] }] });
-      if (url === "/api/v1/agents") return reply(200, { agents: [] });
-      if (url === "/api/v1/automations") return reply(200, { automations: [] });
+      if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [{ name: "checkout", agents: [] }] }] });
+      if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
+      if (isAutomationsCall(url, "ListAutomations")) return connectReply({ automations: [] });
       if (isJobsCall(url, "GetJob")) return connectReply({ job: { id: "t_1", title: "Sample", state: "JOB_STATE_DONE", repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now } });
       return reply(404, { error: `unexpected ${url}` });
     },

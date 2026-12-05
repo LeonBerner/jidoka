@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, SignedOutError } from "../../api.js";
-import { useResource } from "../use-resource.js";
+import { fromRoutes, useResource } from "../use-resource";
 
 // useTeam loads the members and the pending invites, and runs one change to
 // them at a time. busy names the change in flight, so only its own control
@@ -8,7 +8,7 @@ import { useResource } from "../use-resource.js";
 // one-time link the last invite made: the server never shows it again.
 export function useTeam(onSignedOut) {
   const { data, error: loadError, refreshing, retrying, retry, reload } = useResource(
-    ["/api/v1/team/members", "/api/v1/team/invites"],
+    fromRoutes(["/api/v1/team/members", "/api/v1/team/invites"]),
     onSignedOut,
     { formatError: message => message },
   );

@@ -1,20 +1,13 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
+import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { harnessLabel } from "./agents.js";
-import { automationHarnesses, runnerOnline } from "./automations.js";
+import { automationHarnesses, runnerOnline } from "./automations";
 
-// A pipeline as /api/v1/pipelines lists it: the steps a job runs, the agents
-// that run them, and the inputs it asks for.
-export type PipelineSpec = {
-  name: string;
-  description?: string;
-  steps: { name: string; agents: { name: string; harness: string; model?: string }[] }[];
-  inputs?: Record<string, { description?: string; default?: string | null }>;
-};
-
-// PipelineInput is one input a pipeline asks for. One with a default is optional.
-export type PipelineInput = { name: string; description: string; default: string | null | undefined; required: boolean };
+// DeclaredInput is one input a pipeline asks for, with its default. One with a
+// default is optional.
+export type DeclaredInput = { name: string; description: string; default: string | undefined; required: boolean };
 
 export const supportedHarnesses = automationHarnesses;
 
@@ -71,30 +64,18 @@ export function keyFor(last: { key: string; fields: string } | null | undefined,
   return { key: make(), fields };
 }
 
-// pipelineInputs returns a pipeline's declared inputs in alphabetical order.
-export function pipelineInputs(pipeline: Pick<PipelineSpec, "inputs"> | undefined): PipelineInput[] {
-  const declared = pipeline?.inputs;
-  if (!declared || typeof declared !== "object") return [];
-  return Object.entries(declared)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, spec]) => ({
-      name,
-      description: spec?.description || "",
-      default: spec?.default,
-      required: spec?.default === undefined || spec?.default === null,
-    }));
+// pipelineInputs is the inputs a pipeline declares, in the order the API lists
+// them, which is by name.
+export function pipelineInputs(pipeline: Pick<Pipeline, "inputs"> | undefined): DeclaredInput[] {
+  return (pipeline?.inputs ?? []).map(({ name, description, defaultValue }) => ({ name, description, default: defaultValue, required: defaultValue === undefined }));
 }
 
 // initialInputValues builds the initial input map for a pipeline, applying saved
 // overrides when present and falling back to each declared default.
-export function initialInputValues(pipeline: Pick<PipelineSpec, "inputs"> | undefined, saved: Record<string, unknown> | null = null): Record<string, string> {
+export function initialInputValues(pipeline: Pick<Pipeline, "inputs"> | undefined, saved: Record<string, string> | null = null): Record<string, string> {
   const values: Record<string, string> = {};
   for (const item of pipelineInputs(pipeline)) {
-    if (saved && Object.prototype.hasOwnProperty.call(saved, item.name) && saved[item.name] !== undefined && saved[item.name] !== null) {
-      values[item.name] = String(saved[item.name]);
-    } else {
-      values[item.name] = item.default ?? "";
-    }
+    values[item.name] = saved && Object.hasOwn(saved, item.name) ? saved[item.name] : item.default ?? "";
   }
   return values;
 }
@@ -108,7 +89,7 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
   baseBranch?: string;
   prompt: string;
   inputs?: Record<string, unknown>;
-  pipelineInputs?: PipelineInput[];
+  pipelineInputs?: DeclaredInput[];
   harness?: string;
   model?: string;
 }): MessageInitShape<typeof CreateJobRequestSchema> {
@@ -138,7 +119,7 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
 
 // The form can start a job once it has a pipeline, a repository, a prompt, and
 // every required pipeline input.
-export function canStart({ pipeline, repo, prompt, inputs = {}, pipelineInputs: declared = [] }: { pipeline: string; repo: string; prompt: string; inputs?: Record<string, unknown>; pipelineInputs?: PipelineInput[] }): boolean {
+export function canStart({ pipeline, repo, prompt, inputs = {}, pipelineInputs: declared = [] }: { pipeline: string; repo: string; prompt: string; inputs?: Record<string, unknown>; pipelineInputs?: DeclaredInput[] }): boolean {
   if (!pipeline || !repo) return false;
   return Object.keys(fieldErrors({ prompt, inputs, pipelineInputs: declared })).length === 0;
 }
@@ -146,7 +127,7 @@ export function canStart({ pipeline, repo, prompt, inputs = {}, pipelineInputs: 
 // fieldErrors says, for each field the form cannot start a job without, what
 // to put there. Keys are the prompt and each required input as input:<name>.
 // The order is the form's, so the first key is the first field to fix.
-export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared = [] }: { prompt?: string; inputs?: Record<string, unknown>; pipelineInputs?: PipelineInput[] }): Record<string, string> {
+export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared = [] }: { prompt?: string; inputs?: Record<string, unknown>; pipelineInputs?: DeclaredInput[] }): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const item of declared) {
     if (item.required && !String(inputs?.[item.name] ?? "").trim()) errors[`input:${item.name}`] = `Enter a value for ${item.name}`;
@@ -156,7 +137,7 @@ export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared
 }
 
 // The pipeline to show first: the configured default, or else the first.
-export function initialPipeline(pipelines: Pick<PipelineSpec, "name">[], preferred: string | undefined): string {
+export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: string | undefined): string {
   return pipelines.find(pipeline => pipeline.name === preferred)?.name ?? pipelines[0]?.name ?? "";
 }
 

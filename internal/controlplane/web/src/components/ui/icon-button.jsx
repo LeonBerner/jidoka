@@ -23,6 +23,7 @@ const iconButtonVariants = cva(
 // name and its tooltip, so the words a pointer sees are the words a screen
 // reader hears. With an href it is a link that looks the same, for an icon
 // that goes somewhere instead of doing something.
+/** @param {{ label: string, size?: string, className?: string, children?: import("react").ReactNode, href?: string, type?: string, [prop: string]: any }} props */
 export function IconButton({ label, size, className, children, href, type = "button", ...props }) {
   const classes = cn(iconButtonVariants({ size }), className);
   return <Tooltip content={label}>

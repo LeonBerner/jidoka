@@ -6,7 +6,7 @@ import { SettingsHead } from "../head.jsx";
 import { accountLine } from "../people.js";
 import { TableSkeleton } from "../table-skeleton.jsx";
 import { useConfirm } from "../use-confirm.js";
-import { useResource } from "../use-resource.js";
+import { fromRoutes, useResource } from "../use-resource";
 import { Profile } from "./profile.jsx";
 import { SessionsTable } from "./sessions-table.jsx";
 
@@ -15,7 +15,7 @@ const sessionColumns = [["", "w-36"], ["max-sm:hidden", "w-16"], ["max-xl:hidden
 // AccountPage is who you are signed in as, and every browser signed in as
 // you, each of which you can sign out.
 export function AccountPage({ me, onSignedOut }) {
-  const { data, error: loadError, refreshing, retrying, retry, reload } = useResource(["/api/v1/me/sessions"], onSignedOut, { formatError: message => message });
+  const { data, error: loadError, refreshing, retrying, retry, reload } = useResource(fromRoutes(["/api/v1/me/sessions"]), onSignedOut, { formatError: message => message });
   const sessions = data ? data[0]?.sessions || [] : null;
   const [actionError, setActionError] = useState("");
   const [busyID, setBusyID] = useState("");

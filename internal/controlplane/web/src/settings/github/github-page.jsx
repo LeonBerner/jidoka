@@ -3,7 +3,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { TextLink } from "@/components/ui/text-link";
 import { SettingsHead } from "../head.jsx";
 import { githubLine } from "../integrations.js";
-import { useResource } from "../use-resource.js";
+import { fromRoutes, useResource } from "../use-resource";
 import { Branches } from "./branches.jsx";
 import { Connection } from "./connection.jsx";
 import { GitHubSkeleton } from "./github-skeleton.jsx";
@@ -13,7 +13,7 @@ import { Issues } from "./issues.jsx";
 // jobs, and whether each project's default branch is protected. It is read
 // only: config.yaml and GitHub itself change these.
 export function GitHubPage({ onSignedOut }) {
-  const { data, error, refreshing, retrying, retry } = useResource(["/api/v1/settings/github"], onSignedOut);
+  const { data, error, refreshing, retrying, retry } = useResource(fromRoutes(["/api/v1/settings/github"]), onSignedOut);
   const settings = data?.[0];
   const loading = !settings && !error;
   return <>
