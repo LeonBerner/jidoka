@@ -509,6 +509,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"]')?.textContent || "", /An active token with this name exists\./));
   assert.equal(document.querySelector("#token-name").value, "alice");
   await act(async () => [...document.querySelectorAll("[data-token-form] button")].find(button => button.textContent === "Cancel").click());
+  assert.equal(document.querySelector('[data-slot="error-banner"]'), null, "cancelling the form takes its error with it");
 
   // Regenerating asks first in a row under the token, says what stops working, reveals the new token once, and updates its prefix.
   await act(async () => document.querySelector('[aria-label="Regenerate vm-runner"]').click());

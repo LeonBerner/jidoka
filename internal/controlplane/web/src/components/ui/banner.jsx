@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 // reports: a title that says what is wrong, then what to do. It is for the
 // line stopping (attention: a person must act), never for news. A failed load
 // is an ErrorBanner. Its role is status, so a screen reader hears it once
-// when it appears without losing its place.
+// when it appears without losing its place. Its words take the width the
+// action leaves, so a field in them can fill the banner.
 export function Banner({ state = "attention", title, action, className, children, ...props }) {
   const known = andon[state] ? state : "attention";
   const Icon = andon[known].icon;
@@ -19,9 +20,9 @@ export function Banner({ state = "attention", title, action, className, children
     known === "cancelled" && "bg-(--status-cancelled-tint) text-(--status-cancelled-fg)",
     className,
   )} {...props}>
-    <div className="flex min-w-0 items-start gap-2">
+    <div className="flex min-w-0 grow items-start gap-2">
       <span className="flex h-5 shrink-0 items-center"><Icon className="size-(--size-icon-md)" aria-hidden="true" /></span>
-      <div className="flex min-w-0 flex-col gap-1 text-pretty">
+      <div className="flex min-w-0 grow flex-col gap-1 text-pretty">
         <p className="font-semibold text-balance">{title}</p>
         {children && <div className="flex flex-col gap-1 [&_code]:bg-transparent [&_code]:px-0 [&_code]:text-current">{children}</div>}
       </div>

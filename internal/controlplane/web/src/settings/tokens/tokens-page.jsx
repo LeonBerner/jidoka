@@ -49,11 +49,13 @@ export function TokensPage({ onSignedOut }) {
 
   function open() {
     confirm.close();
+    tokens.clearError();
     setCreating(true);
   }
 
   function cancel() {
     refocus.current = true;
+    tokens.clearError();
     setCreating(false);
   }
 

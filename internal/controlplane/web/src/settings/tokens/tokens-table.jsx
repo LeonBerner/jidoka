@@ -38,7 +38,7 @@ function TokenName({ token, revoked = false }) {
         {scope && <Badge title={scope[1]}>{scope[0]}</Badge>}
       </span>
       <span className="text-xs text-text-secondary md:hidden">
-        {revoked ? <>Revoked <Day value={token.revoked_at} /></> : <>Last used <LastUsed value={token.last_used_at} /></>}
+        {revoked ? <>Revoked <Day value={token.revoked_at} /></> : token.last_used_at ? <>Last used <LastUsed value={token.last_used_at} /></> : "Never used"}
       </span>
     </div>
   </TableRowHead>;

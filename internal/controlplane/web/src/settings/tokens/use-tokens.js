@@ -55,6 +55,7 @@ export function useTokens(onSignedOut) {
     actionError,
     secret,
     dismissSecret: () => setSecret(null),
+    clearError: () => setActionError(""),
     create: async body => reveal(await run("", "create", () => api("/api/v1/tokens", { method: "POST", body })), "created"),
     regenerate: async name => reveal(await run(name, "regenerate", () => api(`${tokenPath(name)}/regenerate`, { method: "POST" })), "regenerated"),
     revoke: async name => {
