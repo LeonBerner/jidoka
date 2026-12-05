@@ -298,3 +298,15 @@ test("Pipelines draws on the tokens alone: no legacy class, colour literal or le
   assert.doesNotMatch(styles, /\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/, "the screen's styles.css blocks are gone");
   await assert.rejects(readFile(new URL("./settings-pages.jsx", import.meta.url)), "the old page is gone");
 });
+
+test("with Pipelines the last screen on the tokens, the legacy layer is gone: its theme, element styles, components and region", async () => {
+  const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
+  assert.doesNotMatch(styles, /Legacy theme|--legacy-|--(?:background|surface|muted|foreground|primary|danger):|\.settings-body|\.page\b|\.pill\b|@keyframes run-spin|\[data-tokens\]/);
+  assert.match(styles, /^body \{[^}]*var\(--color-background-body\)[^}]*var\(--font-sans\)/m, "the page's ground and type are the tokens'");
+  for (const gone of ["./components/legacy/button.jsx", "./components/legacy/error-banner.jsx", "./components/legacy/select.jsx", "./settings/legacy.jsx"]) {
+    await assert.rejects(readFile(new URL(gone, import.meta.url)), gone);
+  }
+  assert.doesNotMatch(await readFile(new URL("./main.jsx", import.meta.url), "utf8"), /fontsource-variable\/inter/, "the legacy face is no longer loaded");
+  assert.doesNotMatch(await readFile(new URL("./settings/shell.jsx", import.meta.url), "utf8"), /onTokens|settings-body/);
+  assert.doesNotMatch(await readFile(new URL("./settings.js", import.meta.url), "utf8"), /settingsPageOnTokens/);
+});

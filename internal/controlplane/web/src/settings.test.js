@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentFrontMatter, agentOverridden, agentUses, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, agentUses, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, sortedEntries, stepKind, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
 
 test("the side nav lists one page per topic, overview first", () => {
   assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
@@ -166,20 +166,11 @@ test("the pipelines line counts both, singular and plural", () => {
   assert.equal(pipelinesLine(), "0 pipelines and 0 agents.");
 });
 
-test("a Settings address resolves to a page the role may see, and which pages are on the tokens", () => {
+test("a Settings address resolves to a page the role may see", () => {
   assert.equal(resolveSettingsPage("projects", "admin"), "projects");
   assert.equal(resolveSettingsPage("projects", "viewer"), "account");
   assert.equal(resolveSettingsPage("nonsense", "admin"), "overview");
   assert.equal(resolveSettingsPage("pipelines", "member"), "pipelines");
-  assert.equal(settingsPageOnTokens("overview"), true);
-  assert.equal(settingsPageOnTokens("projects", "admin"), true);
-  assert.equal(settingsPageOnTokens("projects", "viewer"), true, "a viewer lands on My Account, which is on the tokens");
-  assert.equal(settingsPageOnTokens("team"), true);
-  assert.equal(settingsPageOnTokens("team", "member"), true, "a member lands on My Account");
-  assert.equal(settingsPageOnTokens("github"), true);
-  assert.equal(settingsPageOnTokens("linear"), true);
-  assert.equal(settingsPageOnTokens("tokens"), true);
-  assert.equal(settingsPageOnTokens(undefined, "admin"), true, "the default admin page is the overview");
 });
 
 test("sentence capitalises a server message and ends it with a stop", () => {

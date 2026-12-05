@@ -221,7 +221,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   await eventually(() => assert.equal(heading(), "Overview"));
   assert.equal(marked(), "Overview");
-  assert.ok(document.querySelector('main[data-tokens] [data-settings-page="overview"][data-tokens]'), "the overview draws on the tokens");
   assert.equal(document.querySelector("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "Setup needs attention", "the overview topic says setup waits, with an icon and words");
   assert.equal(document.querySelector('nav[aria-label="Primary"] a[aria-current="page"]').textContent, "Settings");
   assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(link => link.getAttribute("href")), ["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
@@ -266,8 +265,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   // saying what is wrong with a link to the guide that fixes it.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="github"]'), "GitHub is drawn on the tokens");
-  assert.equal(document.querySelector(".settings-body"), null, "and leaves the legacy region");
   assert.equal(marked(), "GitHub");
   const connection = () => document.querySelector("[data-github-connection]")?.textContent || "";
   await eventually(() => assert.match(connection(), /jidokaagent\[bot\]/));
@@ -286,7 +283,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   // Linear: off, and how to turn it on.
   await go("#/settings/linear");
   await eventually(() => assert.equal(heading(), "Linear"));
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="linear"]'), "Linear is drawn on the tokens");
   assert.equal(marked(), "Linear");
   await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
   assert.equal(document.querySelector("header [data-slot=status-badge]").textContent, "Off");
@@ -313,7 +309,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));
   assert.equal(marked(), "Pipelines and agents");
   await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 2));
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="pipelines"]'), "Pipelines is drawn on the tokens");
   assert.equal(document.querySelector("[data-factory-warning]"), null, "no factory warning when up to date");
 
   // Outdated factory files warn on Settings overview and on Pipelines and agents.
@@ -350,7 +345,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await go("#/settings/tokens");
   await eventually(() => assert.equal(heading(), "Tokens"));
   assert.equal(marked(), "Tokens");
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="tokens"]'), "Tokens is drawn on the design tokens");
   await eventually(() => assert.equal(activeRows().length, 2));
   assert.equal(revokedFold().open, false, "revoked tokens are folded away by default");
   assert.match(document.querySelector("[data-settings-sub]").textContent, /2 active tokens, 1 revoked/);

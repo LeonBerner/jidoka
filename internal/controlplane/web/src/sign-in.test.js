@@ -183,7 +183,6 @@ const noFetch = async () => { throw new Error("unexpected fetch"); };
 test("SignIn carries the identity: the mark, what Jidoka is, the padlock on the page and the way in", { timeout: 30000 }, async context => {
   await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: { methods: ["github"], token_signin_enabled: true }, fetchImpl: noFetch });
   const main = document.querySelector("main[data-sign-in]");
-  assert.ok(main.hasAttribute("data-tokens"), "the screen is drawn on the tokens");
   assert.equal(main.querySelector('[data-slot="brand"]').textContent, "Jidoka");
   assert.equal(main.querySelector("h1").textContent, "A job runner for coding agents");
   assert.match(main.textContent, /what is waiting on a person/);

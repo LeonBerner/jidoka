@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { Hand } from "lucide-react";
 import { cn, focusRing, pressable } from "@/lib/utils";
-import { onTokens } from "../app-shell.jsx";
 import { settingsHref } from "../routes.js";
-import { resolveSettingsPage, settingsPageOnTokens, visibleSettingsPages } from "../settings.js";
+import { resolveSettingsPage, visibleSettingsPages } from "../settings.js";
 import { PipelinesPage } from "./pipelines/pipelines-page.jsx";
 import { factoryUpdates, missingSteps } from "../setup.js";
 import { AccountPage } from "./account/account-page.jsx";
@@ -55,7 +54,7 @@ function SettingsNav({ topics, current, attention }) {
     return () => { live = false; };
   }, [current]);
 
-  return <nav data-tokens data-settings-nav aria-label="Settings" className="min-w-0 lg:sticky lg:top-6 lg:w-48 lg:shrink-0 lg:self-start">
+  return <nav data-settings-nav aria-label="Settings" className="min-w-0 lg:sticky lg:top-6 lg:w-48 lg:shrink-0 lg:self-start">
     <p className="hidden px-2 pb-2 text-xs font-medium text-text-secondary lg:block">Settings</p>
     <div ref={list} className="-mx-4 flex gap-4 overflow-x-auto border-b border-border-subtle px-4 [scrollbar-width:none] md:-mx-8 md:px-8 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:border-b-0 lg:px-0">
       {topics.map(([name, label]) => <a key={name} href={settingsHref(name)} aria-current={name === current ? "page" : undefined} className={topic}>
@@ -67,10 +66,7 @@ function SettingsNav({ topics, current, attention }) {
 }
 
 // SettingsPage shows how Jidoka is configured, one topic a page, beside a
-// side nav. Non-admins only see Pipelines and My Account. Pages already on
-// the tokens draw straight on the shell; the rest sit in the legacy region
-// (.settings-body in styles.css) that keeps their dark palette readable until
-// each moves.
+// side nav. Non-admins only see Pipelines and My Account.
 export function SettingsPage({ page, setup, me, role = "admin", onSignedOut, onSetupChange }) {
   const current = resolveSettingsPage(page, role);
   const Page = pages[current] || AccountPage;
@@ -81,10 +77,8 @@ export function SettingsPage({ page, setup, me, role = "admin", onSignedOut, onS
   };
   const body = <Page key={current} setup={setup} me={me} onSignedOut={onSignedOut} onChange={onSetupChange} />;
 
-  return <div className={cn("flex min-h-full min-w-0 flex-col gap-6 bg-background-body px-4 pt-2 pb-12 md:px-8 lg:flex-row lg:pt-6 lg:gap-8", onTokens)}>
+  return <div className="flex min-h-full min-w-0 flex-col gap-6 bg-background-body px-4 pt-2 pb-12 md:px-8 lg:flex-row lg:pt-6 lg:gap-8">
     <SettingsNav topics={visibleSettingsPages(role)} current={current} attention={attention} />
-    {settingsPageOnTokens(current, role)
-      ? <div data-tokens data-settings-page={current} className="flex min-w-0 max-w-4xl flex-1 flex-col gap-6">{body}</div>
-      : <div data-settings-page={current} className="settings-body">{body}</div>}
+    <div data-settings-page={current} className="flex min-w-0 max-w-4xl flex-1 flex-col gap-6">{body}</div>
   </div>;
 }

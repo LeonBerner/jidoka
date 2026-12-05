@@ -267,8 +267,7 @@ neutral ground when they have none; it is hidden from a screen reader, since the
 Field adds its hint or error to the control’s own `aria-describedby`, so a select can also point at what it chooses.
 Its `action` sits at the far end of the label's line, such as the "Edited for this run" badge and a reset beside a prompt.
 Open `#/gallery` in the running app to see every one in every variant; nothing links there.
-Screens drawn before this system import the old Button, Select and ErrorBanner from `components/legacy/` until
-their own redesign. Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
+Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--size-dialog`,
 `--size-tooltip`, `--size-prose` and `--size-form` (the column a form page sits in) for widths.
 
 ## Icons

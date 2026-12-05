@@ -1,6 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/inter";
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
@@ -18,7 +17,6 @@ import { JobsPage } from "./jobs/jobs-page.jsx";
 import { NewJobPage } from "./new-job/new-job-page.jsx";
 import { RunnersPage } from "./runners/runners-page.jsx";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
-import { settingsPageOnTokens } from "./settings.js";
 import { SettingsPage } from "./settings/shell.jsx";
 import { clearSettingsCache } from "./settings/use-resource.js";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts.js";
@@ -216,7 +214,6 @@ function App() {
     avatar={user?.avatar_url}
     onOpenPalette={() => setPaletteOpen(true)}
     signOut={{ busy: signingOut, run: signOut }}
-    tokens={["inbox", "jobs", "dashboard", "job", "new", "runners", "automations"].includes(route.view) || (route.view === "settings" && settingsPageOnTokens(route.page, role))}
   >
     {route.view === "inbox" && <InboxPage inbox={{ ...inbox, items }} role={role} onRefresh={refreshInbox} onSignedOut={signedOut} />}
     {route.view === "jobs" && <JobsPage runners={status.runners} role={role} onSignedOut={signedOut} />}

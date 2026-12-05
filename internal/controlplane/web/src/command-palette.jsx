@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, CornerDownLeft, LoaderCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, SignedOutError } from "./api.js";
-import { Kbd, onTokens } from "./app-shell.jsx";
+import { Kbd } from "./app-shell.jsx";
 import { decideGate } from "./inbox.js";
 import { filterCommands, paletteCommands, paletteJobsPath } from "./palette.js";
 
@@ -28,10 +28,9 @@ export function CommandPalette({ open, onOpenChange, role, inbox, onDecided, onS
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-(--color-scrim)" />
       <DialogPrimitive.Content
         data-slot="command-palette"
-        data-tokens
         aria-describedby={undefined}
         onCloseAutoFocus={restoreFocus}
-        className={cn("fixed top-[12dvh] left-1/2 z-50 flex max-h-[76dvh] w-[calc(100vw-var(--spacing-4))] max-w-(--size-dialog) -translate-x-1/2 flex-col overflow-hidden rounded-container border border-border-subtle bg-background-overlay shadow-(--shadow-med) focus:outline-none", onTokens)}
+        className="fixed top-[12dvh] left-1/2 z-50 flex max-h-[76dvh] w-[calc(100vw-var(--spacing-4))] max-w-(--size-dialog) -translate-x-1/2 flex-col overflow-hidden rounded-container border border-border-subtle bg-background-overlay shadow-(--shadow-med) focus:outline-none"
       >
         <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
         {open && <Palette role={role} inbox={inbox} onClose={() => onOpenChange(false)} onDecided={onDecided} onSignedOut={onSignedOut} />}
