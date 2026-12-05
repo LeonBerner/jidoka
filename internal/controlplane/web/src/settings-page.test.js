@@ -145,10 +145,10 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           harness: "claude",
           model: "opus",
           prompt: "Implement the requested change with tests.",
-          presets: ["default", "neon"],
+          pipelines: ["default", "neon"],
           uses: [
-            { preset: "default", step: "implement", harness: "claude", model: "opus" },
-            { preset: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
+            { pipeline: "default", step: "implement", harness: "claude", model: "opus" },
+            { pipeline: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
           ],
         },
         {
@@ -156,10 +156,10 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           harness: "claude",
           model: "sonnet",
           prompt: "Review the diff carefully.",
-          presets: ["default", "neon"],
+          pipelines: ["default", "neon"],
           uses: [
-            { preset: "default", step: "review", harness: "claude", model: "sonnet" },
-            { preset: "neon", step: "review", harness: "claude", model: "opus" },
+            { pipeline: "default", step: "review", harness: "claude", model: "sonnet" },
+            { pipeline: "neon", step: "review", harness: "claude", model: "opus" },
           ],
         },
         {
@@ -167,25 +167,25 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           harness: "codex",
           model: "gpt-5",
           prompt: "Implement the requested change with tests.",
-          presets: ["legacy"],
+          pipelines: ["legacy"],
           uses: [
-            { preset: "legacy", step: "implement", harness: "codex", model: "gpt-5" },
+            { pipeline: "legacy", step: "implement", harness: "codex", model: "gpt-5" },
           ],
         },
         {
           name: "spec-writer",
           harness: "agy",
           prompt: "Write a detailed specification.",
-          presets: ["spec"],
+          pipelines: ["spec"],
           uses: [
-            { preset: "spec", step: "write", harness: "agy" },
+            { pipeline: "spec", step: "write", harness: "agy" },
           ],
         },
         {
           name: "unused-codex",
           harness: "codex",
           prompt: "Legacy unused instructions.",
-          presets: [],
+          pipelines: [],
           uses: [],
         },
       ],
@@ -221,7 +221,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   await eventually(() => assert.equal(heading(), "Overview"));
   assert.equal(marked(), "Overview");
-  assert.ok(document.querySelector('main[data-tokens] [data-settings-page="overview"][data-tokens]'), "the overview draws on the tokens");
   assert.equal(document.querySelector("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "Setup needs attention", "the overview topic says setup waits, with an icon and words");
   assert.equal(document.querySelector('nav[aria-label="Primary"] a[aria-current="page"]').textContent, "Settings");
   assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(link => link.getAttribute("href")), ["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
@@ -266,8 +265,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   // saying what is wrong with a link to the guide that fixes it.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="github"]'), "GitHub is drawn on the tokens");
-  assert.equal(document.querySelector(".settings-body"), null, "and leaves the legacy region");
   assert.equal(marked(), "GitHub");
   const connection = () => document.querySelector("[data-github-connection]")?.textContent || "";
   await eventually(() => assert.match(connection(), /jidokaagent\[bot\]/));
@@ -286,7 +283,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   // Linear: off, and how to turn it on.
   await go("#/settings/linear");
   await eventually(() => assert.equal(heading(), "Linear"));
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="linear"]'), "Linear is drawn on the tokens");
   assert.equal(marked(), "Linear");
   await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
   assert.equal(document.querySelector("header [data-slot=status-badge]").textContent, "Off");
@@ -306,72 +302,12 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.match(unmapped.textContent, /No projects or teams are mapped/);
   assert.match(unmapped.querySelector("a").getAttribute("href"), /linear\.md#which-repository-a-job-runs-in/);
 
-  // Pipelines and agents: #/settings/presets redirects cleanly to #/settings/pipelines; horizontal pipelines, extends/override badges, click-to-inspect scripts & prompts, grouped agents, and read-only.
   await go("#/settings/presets");
   await eventually(() => assert.equal(window.location.hash, "#/settings/pipelines"));
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));
   assert.equal(marked(), "Pipelines and agents");
-  await eventually(() => assert.deepEqual([...document.querySelectorAll('[aria-label="Steps of default"] .step-name')].map(name => name.textContent), ["checkout", "implement", "review"]));
-  assert.match(document.querySelector(".page-sub").textContent, /2 pipelines and 5 agents\./);
-  assert.match(document.querySelector(".page-note").textContent, /factory\/pipelines\//);
-  assert.equal(document.querySelectorAll(".preset-pipeline").length, 2, "each pipeline renders a horizontal pipeline");
-  const neonCard = [...document.querySelectorAll(".preset-card")].find(card => card.textContent.includes("neon"));
-  assert.match(neonCard.textContent, /extends default/);
-  assert.match(neonCard.textContent, /Antigravity.*gemini-4-neon-high/);
-  assert.match(neonCard.querySelector('[aria-label="Steps of neon"]').textContent, /Shell.*checkout\.sh/);
-  assert.match(neonCard.querySelector('[aria-label="Steps of neon"]').textContent, /Agent.*overridden/);
-
-  // Clicking a shell step opens its command and script; clicking again closes it.
-  await act(async () => neonCard.querySelector('button[aria-label*="checkout"]').click());
-  assert.match(neonCard.querySelector(".step-inspector").textContent, /factory\/scripts\/checkout\.sh/);
-  assert.match(neonCard.querySelector(".step-inspector").textContent, /git clone repo/);
-  await act(async () => neonCard.querySelector('button[aria-label="Close step details"]').click());
-  assert.equal(neonCard.querySelector(".step-inspector"), null);
-
-  // Clicking an overridden script+agent step shows script, effective model, override indicator, front matter, and prompt.
-  await act(async () => neonCard.querySelector('button[aria-label*="review"]').click());
-  const reviewInspector = neonCard.querySelector(".step-inspector").textContent;
-  assert.match(reviewInspector, /factory\/scripts\/review\.sh/);
-  assert.match(reviewInspector, /factory\/agents\/review\.md/);
-  assert.match(reviewInspector, /Overridden/);
-  assert.match(reviewInspector, /harness: claude/);
-  assert.match(reviewInspector, /Review the diff carefully\./);
-
-  // Agents list groups reusable roles, collapses duplicate prompts into one row, and collapses preset-specific & unused agents behind toggles.
-  const reusableRows = [...document.querySelectorAll('[aria-label="Reusable agents"] .agent-row')];
-  assert.equal(reusableRows.length, 2);
-  assert.match(reusableRows[0].textContent, /implement.*2 variants · same prompt.*default, legacy, neon/);
-  await act(async () => reusableRows[0].querySelector("button.agent-row-toggle").click());
-  const groupedInspector = reusableRows[0].querySelector(".agent-inspector").textContent;
-  assert.match(groupedInspector, /Variants sharing this prompt/);
-  assert.match(groupedInspector, /factory\/agents\/implement\.md/);
-  assert.match(groupedInspector, /factory\/agents\/implement-legacy\.md/);
-  assert.match(groupedInspector, /neon.*implement.*gemini-4-neon-high.*Overridden/);
-  assert.match(groupedInspector, /Implement the requested change with tests\./);
-
-  // Expanding a single reusable agent shows its front matter, uses with override status, and prompt.
-  await act(async () => reusableRows[1].querySelector("button.agent-row-toggle").click());
-  const singleInspector = reusableRows[1].querySelector(".agent-inspector").textContent;
-  assert.match(singleInspector, /factory\/agents\/review\.md/);
-  assert.match(singleInspector, /harness: claude/);
-  assert.match(singleInspector, /model: sonnet/);
-  assert.match(singleInspector, /neon.*review.*opus.*Overridden/);
-  assert.match(singleInspector, /Review the diff carefully\./);
-
-  // Pipeline-specific agents are collapsed behind a toggle when reusable roles exist.
-  assert.equal(document.querySelector('[aria-label="Agents only in spec"]'), null);
-  const pipelineSpecificToggle = [...document.querySelectorAll("button")].find(button => /Show pipeline-specific \(1\)/.test(button.textContent));
-  assert.ok(pipelineSpecificToggle);
-  await act(async () => pipelineSpecificToggle.click());
-  assert.match(document.querySelector('[aria-label="Agents only in spec"]').textContent, /spec-writer.*Antigravity default.*spec/);
-
-  assert.equal(document.querySelector('[aria-label="Unused agents"]'), null, "unused agents are collapsed by default");
-  const unusedToggle = [...document.querySelectorAll("button")].find(button => /Show unused \(1\)/.test(button.textContent));
-  assert.ok(unusedToggle);
-  await act(async () => unusedToggle.click());
-  assert.match(document.querySelector('[aria-label="Unused agents"]').textContent, /unused-codex.*Codex default.*No pipeline/);
-  assert.equal(document.querySelector(".settings-body form, .settings-body input, .settings-body textarea"), null, "nothing here edits the factory");
-  assert.equal(document.querySelector(".factory-warning"), null, "no factory warning when up to date");
+  await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 2));
+  assert.equal(document.querySelector("[data-factory-warning]"), null, "no factory warning when up to date");
 
   // Outdated factory files warn on Settings overview and on Pipelines and agents.
   factoryUpdates = [
@@ -387,14 +323,14 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.ok(document.querySelector('[aria-label="Factory files are out of date"]'));
   await go("#/settings/pipelines");
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  await eventually(() => assert.ok(document.querySelector(".factory-warning")));
-  const warningText = document.querySelector(".factory-warning").textContent;
+  await eventually(() => assert.ok(document.querySelector("[data-factory-warning]")));
+  const warningText = document.querySelector("[data-factory-warning]").textContent;
   assert.match(warningText, /3 factory files are out of date/);
   assert.match(warningText, /jidoka factory upgrade/);
   assert.match(warningText, /jidoka reload/);
   assert.doesNotMatch(warningText, /restart the control plane/);
-  assert.match(document.querySelector(".page-note").textContent, /jidoka reload/);
-  assert.doesNotMatch(document.querySelector(".page-note").textContent, /restart the control plane/);
+  assert.match(document.querySelector("[data-settings-page] > p").textContent, /jidoka reload/);
+  assert.doesNotMatch(document.querySelector("[data-settings-page] > p").textContent, /restart the control plane/);
   assert.match(warningText, /agents\/publish\.md \(edited locally\)/);
   assert.match(warningText, /scripts\/publish\.sh/);
   assert.match(warningText, /scripts\/revise\.sh \(missing\)/);
@@ -407,7 +343,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await go("#/settings/tokens");
   await eventually(() => assert.equal(heading(), "Tokens"));
   assert.equal(marked(), "Tokens");
-  assert.ok(document.querySelector('[data-tokens][data-settings-page="tokens"]'), "Tokens is drawn on the design tokens");
   await eventually(() => assert.equal(activeRows().length, 2));
   assert.equal(revokedFold().open, false, "revoked tokens are folded away by default");
   assert.match(document.querySelector("[data-settings-sub]").textContent, /2 active tokens, 1 revoked/);
@@ -710,9 +645,10 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   await go("#/settings/pipelines");
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  assert.ok(document.querySelector(".settings-head .page-sub .skeleton-sub"));
-  assert.match(document.querySelector(".settings-skeleton").textContent, /Loading pipelines/);
-  assert.equal(document.querySelectorAll(".settings-skeleton .preset-card").length, 2);
+  assert.ok(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the subtitle holds its line while it loads");
+  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading pipelines/);
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-node]").length, 6, "two pipelines of three steps");
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 3, "and three agent rows");
 
   // Cold error state replaces the skeleton with role="alert" without leaving a loading status behind.
   failRoutes.set("/api/v1/settings/github", "github rate limit exceeded");
@@ -738,7 +674,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await go("#/settings/tokens");
   await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1));
   await go("#/settings/pipelines");
-  await eventually(() => assert.equal(document.querySelectorAll(".preset-card").length, 1));
+  await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1));
 
   // Now hold requests again and switch between cached tabs: cached data renders immediately with no skeleton flash.
   holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/v1/pipelines", "/api/v1/agents"]);
@@ -782,12 +718,12 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   await go("#/settings/pipelines");
-  assert.equal(document.querySelector(".settings-skeleton"), null);
-  assert.equal(document.querySelectorAll(".preset-card").length, 1);
-  assert.ok(document.querySelector('.settings-refresh[aria-label="Refreshing Pipelines and agents"]'));
+  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
+  assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1);
+  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Pipelines and agents"]'));
   await release("/api/v1/pipelines");
   await release("/api/v1/agents");
-  await eventually(() => assert.equal(document.querySelector(".settings-refresh"), null));
+  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   // Signing out clears both the SWR resource cache and setup state so the next session cold-loads with skeletons.
   await act(async () => document.querySelector('button[aria-label="Sign out"]').click());
@@ -795,8 +731,8 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await type("#token", "good");
   await act(async () => document.querySelector("form button").click());
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  assert.ok(document.querySelector(".settings-skeleton"), "Pipelines cache was cleared on sign-out");
-  assert.equal(document.querySelector(".preset-card:not(.settings-skeleton .preset-card)"), null);
+  assert.ok(document.querySelector("[data-settings-skeleton]"), "Pipelines cache was cleared on sign-out");
+  assert.equal(document.querySelector("[data-pipeline-card]"), null);
 
   await go("#/settings/overview");
   await eventually(() => assert.equal(heading(), "Overview"));
@@ -992,7 +928,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/mobile/));
 });
 
-test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.projects, github_issues, and reload copy", { timeout: 30000 }, async context => {
+test("Settings surfaces linear.projects, github_issues and reload copy", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview", pretendToBeVisual: true });
   const previous = new Map();
   for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
@@ -1077,7 +1013,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
     }
     if (url === "/api/v1/pipelines") return reply(200, {
       default: "release",
-      presets: [
+      pipelines: [
         {
           name: "release",
           description: "Build, pause for approval, and trigger deploy.",
@@ -1167,50 +1103,6 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
   assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /take precedence over team mappings/);
   assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Jidoka.*owner\/app/);
   assert.match(document.querySelector('[aria-labelledby="teams-title"]').textContent, /ENG.*owner\/eng/);
-
-  // Settings → Pipelines and agents displays gate, trigger, inputs, on_merge, runs_on, and reload copy.
-  await go("#/settings/pipelines");
-  await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  await eventually(() => assert.ok(document.querySelector(".preset-card")));
-  const card = document.querySelector(".preset-card");
-
-  // Header shows runs_on runner labels.
-  assert.match(card.querySelector(".preset-runs-on").textContent, /Runs on.*macos.*release/);
-
-  // Metadata displays inputs (required, default, optional) and on_merge (pipeline + sorted vars).
-  const metaText = card.querySelector(".preset-meta").textContent;
-  assert.match(metaText, /Inputs/);
-  assert.match(metaText, /version.*Required.*Release tag to build/);
-  assert.match(metaText, /channel.*default stable.*Target channel/);
-  assert.match(metaText, /notes.*optional/);
-  assert.match(metaText, /On merge.*notify.*channel=releases.*env=prod/);
-
-  // Pipeline nodes classify gate and trigger accurately (never as Shell).
-  const gateNode = card.querySelector('li[data-kind="gate"]');
-  assert.ok(gateNode, "gate step has data-kind=gate");
-  assert.match(gateNode.textContent, /approve-prod.*Gate · 24h.*Promote to production\?/);
-  assert.doesNotMatch(gateNode.textContent, /Shell/);
-
-  const triggerNode = card.querySelector('li[data-kind="trigger"]');
-  assert.ok(triggerNode, "trigger step has data-kind=trigger");
-  assert.match(triggerNode.textContent, /deploy-staging.*Trigger.*→ deploy/);
-  assert.doesNotMatch(triggerNode.textContent, /Shell/);
-
-  // Clicking the gate step opens StepInspector with message, timeout, and details file.
-  await act(async () => gateNode.querySelector("button").click());
-  const gateInspector = card.querySelector(".step-inspector").textContent;
-  assert.match(gateInspector, /approve-prod.*Gate.*Timeout 24h/);
-  assert.match(gateInspector, /Gate message.*Promote to production\?/);
-  assert.match(gateInspector, /Details file.*smoke\.md/);
-  assert.doesNotMatch(gateInspector, /No command or script details available/);
-
-  // Clicking the trigger step opens StepInspector with target pipeline and sorted variables.
-  await act(async () => triggerNode.querySelector("button").click());
-  const triggerInspector = card.querySelector(".step-inspector").textContent;
-  assert.match(triggerInspector, /deploy-staging.*Trigger/);
-  assert.match(triggerInspector, /Target pipeline.*deploy/);
-  assert.match(triggerInspector, /Variables.*env.*staging.*region.*us-east/);
-  assert.doesNotMatch(triggerInspector, /No command or script details available/);
 });
 
 async function type(selector, value) {

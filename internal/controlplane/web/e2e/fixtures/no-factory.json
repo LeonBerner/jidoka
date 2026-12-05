@@ -1,0 +1,16 @@
+{
+  "description": "A factory with no pipelines and no agents yet.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/v1/pipelines": {
+      "body": {
+        "pipelines": []
+      }
+    },
+    "GET /api/v1/agents": {
+      "body": {
+        "agents": []
+      }
+    }
+  }
+}

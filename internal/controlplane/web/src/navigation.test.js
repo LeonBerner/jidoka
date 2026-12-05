@@ -109,7 +109,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   await eventually(() => assert.ok([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))));
   assert.equal(document.querySelector('li[data-step][data-state="skipped"] > button').disabled, true);
   assert.deepEqual([...document.querySelectorAll("[data-pipeline-node]")].map(node => node.getAttribute("aria-label")), ["checkout: Passed", "test: Failed", "publish: Skipped"]);
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline] .agent-badge")].map(badge => badge.title), ["Agent publish, on Codex, model gpt-5-codex"]);
+  assert.deepEqual([...document.querySelectorAll("[data-pipeline] [data-agent-badge]")].map(badge => badge.title), ["Agent publish, on Codex, model gpt-5-codex"]);
   await act(async () => document.querySelector('li[data-step][data-state="succeeded"] > button').click());
   await act(async () => document.querySelector('[data-pipeline] li[data-state="succeeded"] [data-pipeline-node]').click());
   await eventually(() => assert.ok([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))));
@@ -148,7 +148,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   assert.equal(document.querySelector("#new-job-repo").value, "owner/repo");
   assert.equal(document.querySelector("#new-job-pipeline-about p").textContent, "Implement the prompt and open a pull request.");
   assert.deepEqual([...document.querySelectorAll("[data-pipeline-steps] li")].map(item => item.textContent), ["checkout", "implement", "publish"]);
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline-agents] .agent-badge")].map(badge => badge.title), ["Agent implement, on Claude Code, model the harness default", "Agent publish, on Claude Code, model the harness default"]);
+  assert.deepEqual([...document.querySelectorAll("[data-pipeline-agents] [data-agent-badge]")].map(badge => badge.title), ["Agent implement, on Claude Code, model the harness default", "Agent publish, on Claude Code, model the harness default"]);
   const start = () => [...document.querySelectorAll("form button")].find(button => /Start job/.test(button.textContent));
   await act(async () => start().click());
   assert.equal(document.querySelector("#new-job-prompt").getAttribute("aria-invalid"), "true", "a job needs a prompt");

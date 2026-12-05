@@ -151,6 +151,4 @@ test("Tokens draws on the tokens alone: no legacy class, colour literal or lengt
   }
   const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
   assert.doesNotMatch(styles, /\.token-/, "the screen's styles.css block is gone");
-  const pages = await readFile(new URL("./settings-pages.jsx", import.meta.url), "utf8");
-  assert.doesNotMatch(pages, /TokensPage|TokenRow|token-/, "the old Tokens page is gone");
 });

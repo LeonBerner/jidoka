@@ -9,9 +9,7 @@ import { Figure } from "@/components/ui/figure";
 import { Input } from "@/components/ui/input";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { api, SignedOutError } from "./api.js";
-import { onTokens } from "./app-shell.jsx";
 
 // oauthErrorMessages turns the reason the server sends back from GitHub
 // (oauth_http.go) into what happened and what to do next.
@@ -128,7 +126,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
   // error and Retry rather than claiming no method is on.
   const noMethod = !githubEnabled && !tokenEnabled && !showingBootError;
 
-  return <main data-tokens data-sign-in className={cn("flex min-h-dvh items-start justify-center bg-background-body px-4 py-8 md:items-center md:px-8", onTokens)}>
+  return <main data-sign-in className="flex min-h-dvh items-start justify-center bg-background-body px-4 py-8 md:items-center md:px-8">
     <div className="grid w-full max-w-4xl items-center gap-8 md:grid-cols-2 md:gap-12">
       <Identity />
       <Panel title="Sign in" className="w-full">

@@ -488,3 +488,31 @@ test("an avatar is the person's picture, or their initials on the neutral ground
   assert.equal(render({ name: "Ada King Lovelace" }).textContent, "AK");
   assert.match(render({ name: "Ada", size: "md" }).className, /size-10/);
 });
+
+test("a pipeline strip is a labelled region of steps in order; a node is a button only when it opens something", async context => {
+  const { PipelineNode, PipelineStrip } = await load(context, "/src/components/ui/pipeline-strip.jsx");
+  const h = React.createElement;
+  const render = nodes => new JSDOM(renderToStaticMarkup(h(PipelineStrip, { label: "Pipeline for ship" }, ...nodes))).window.document;
+  const document = render([
+    h(PipelineNode, { key: "a", "data-state": "done", glyph: h("i", null, "1"), name: "checkout", meta: "Shell", label: "Inspect step 1, checkout", popup: "dialog", footer: h("code", null, "git clone") }),
+    h(PipelineNode, { key: "b", glyph: h("i", null, "2"), name: "review", meta: "Agent", label: "Inspect step 2, review", popup: "dialog", selected: true }),
+    h(PipelineNode, { key: "c", name: "ship", meta: "Pending", dashed: true, disabled: true, edge: "stopped", label: "ship: Pending" }),
+  ]);
+  const strip = document.querySelector("[data-pipeline]");
+  assert.equal(strip.getAttribute("aria-label"), "Pipeline for ship");
+  assert.match(strip.className, /overflow-x-auto/, "a wide pipeline scrolls inside itself");
+  const items = [...strip.querySelectorAll("ol > li")];
+  assert.equal(items.length, 3);
+  assert.equal(items[0].dataset.state, "done", "props beyond the node's own go to its list item");
+  const [first, second, third] = items.map(item => item.querySelector("[data-pipeline-node]"));
+  assert.deepEqual([first, second, third].map(node => node.querySelector("[data-pipeline-name]").textContent), ["checkout", "review", "ship"]);
+  assert.deepEqual([first, second, third].map(node => node.querySelector("[data-pipeline-meta]").textContent), ["Shell", "Agent", "Pending"]);
+  assert.ok(first.querySelector("code"), "the footer slot holds what the step runs");
+  assert.deepEqual([first, second].map(node => [node.getAttribute("aria-haspopup"), node.getAttribute("aria-expanded")]), [["dialog", "false"], ["dialog", "true"]], "a node that opens a dialog says so, and whether it is open");
+  assert.match(second.className, /border-accent/, "the selected node takes the ink edge");
+  assert.equal(second.dataset.selected, "true");
+  assert.equal(third.disabled, true);
+  assert.match(third.className, /border-dashed/);
+  assert.match(third.className, /border-\(--status-stopped\)/);
+  assert.equal(third.hasAttribute("aria-haspopup"), false);
+});

@@ -6,16 +6,6 @@ import { cn, focusRing, pressable } from "@/lib/utils";
 import { navHref, navigation, phoneBarPages, settingsHref } from "./routes.js";
 import { shortcutKeys } from "./shortcuts.js";
 
-// The app shell: on a desktop a sidebar beside the page; on a phone a top bar
-// above it and a bar of five pages along the bottom. The shell is on the
-// tokens, so it follows the theme; the page inside it keeps its own colours
-// until its screen issue moves it.
-
-// onTokens sets text on the tokens and undoes what the older pages' body sets
-// (letter-spacing, Inter's alternates), for the parts of the screen already
-// drawn on the design system.
-export const onTokens = "font-sans text-base tracking-normal text-text-primary [font-feature-settings:normal]";
-
 const icons = { inbox: Inbox, dashboard: ChartColumn, jobs: Rows3, automations: CalendarClock, runners: Server, settings: Settings2 };
 const groups = ["work", "factory"];
 const byPage = Object.fromEntries(navigation.map(item => [item.page, item]));
@@ -62,7 +52,7 @@ function SettingsAttention() {
 // groups, then who is signed in, Settings and Sign out.
 function Sidebar({ active, role, inboxCount, settingsAttention, handle, avatar, onOpenPalette, signOut }) {
   const keys = shortcutKeys("palette");
-  return <aside data-tokens className={cn("hidden h-dvh w-56 md:sticky md:top-0 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex", onTokens)}>
+  return <aside className="hidden h-dvh w-56 md:sticky md:top-0 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex">
     <Brand className="px-2" />
     <button type="button" onClick={onOpenPalette} aria-keyshortcuts="Meta+K Control+K" className={cn(sidebarItem, "border border-border-subtle bg-background-body")}>
       <Search aria-hidden="true" />
@@ -116,7 +106,7 @@ function SignOutButton({ className, signOut, withLabel = false }) {
 // PhoneTopBar holds what a phone's bottom bar has no room for: the palette,
 // Settings and Sign out.
 function PhoneTopBar({ active, role, settingsAttention, onOpenPalette, signOut }) {
-  return <header data-tokens className={cn("z-30 flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden", onTokens)}>
+  return <header className="z-30 flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden">
     <Brand className="mr-auto px-2" />
     <Tooltip content="Search">
       <button type="button" className={iconLink} onClick={onOpenPalette} aria-label="Search" aria-keyshortcuts="Meta+K Control+K"><Search aria-hidden="true" /></button>
@@ -133,7 +123,7 @@ function PhoneTopBar({ active, role, settingsAttention, onOpenPalette, signOut }
 
 // PhoneBar is the phone's primary nav: five pages along the bottom.
 function PhoneBar({ active, role, inboxCount }) {
-  return <nav data-tokens aria-label="Primary" className={cn("fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-background-sunken pb-[env(safe-area-inset-bottom)] md:hidden", onTokens)}>
+  return <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-background-sunken pb-[env(safe-area-inset-bottom)] md:hidden">
     <ul className="grid grid-cols-5">
       {phoneBarPages.map(page => {
         const Icon = icons[page];
@@ -158,13 +148,11 @@ function PhoneBar({ active, role, inboxCount }) {
 // phoneBarSpace keeps the end of a page clear of the phone bar.
 const phoneBarSpace = "pb-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] md:pb-0";
 
-// AppShell lays the shell around a page. tokens says the page is drawn on the
-// tokens, so the frame takes the body colour; older pages keep their own.
-export function AppShell({ active, role, inboxCount = 0, settingsAttention = false, handle, avatar, onOpenPalette, signOut, tokens = false, children }) {
+export function AppShell({ active, role, inboxCount = 0, settingsAttention = false, handle, avatar, onOpenPalette, signOut, children }) {
   return <div className="flex min-h-dvh flex-col md:flex-row">
     <Sidebar active={active} role={role} inboxCount={inboxCount} settingsAttention={settingsAttention} handle={handle} avatar={avatar} onOpenPalette={onOpenPalette} signOut={signOut} />
     <PhoneTopBar active={active} role={role} settingsAttention={settingsAttention} onOpenPalette={onOpenPalette} signOut={signOut} />
-    <main data-tokens={tokens || undefined} className={cn("app-main min-w-0 flex-1", phoneBarSpace, tokens && cn("bg-background-body", onTokens))}>{children}</main>
+    <main className={cn("app-main min-w-0 flex-1 bg-background-body", phoneBarSpace)}>{children}</main>
     <PhoneBar active={active} role={role} inboxCount={inboxCount} />
   </div>;
 }
@@ -175,7 +163,7 @@ const bootLabelWidths = ["w-12", "w-20", "w-10", "w-24", "w-16"];
 // the same frame, with the page as a title and rows.
 export function BootSkeleton() {
   return <div className="flex min-h-dvh flex-col md:flex-row">
-    <aside data-tokens aria-hidden="true" className={cn("hidden h-dvh w-56 md:sticky md:top-0 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex", onTokens)}>
+    <aside aria-hidden="true" className="hidden h-dvh w-56 md:sticky md:top-0 shrink-0 flex-col gap-4 border-r border-border-subtle bg-background-sunken px-3 py-4 md:flex">
       <Brand className="px-2" />
       <Skeleton shape="control" />
       <div className="flex flex-col gap-1">
@@ -185,7 +173,7 @@ export function BootSkeleton() {
         </div>)}
       </div>
     </aside>
-    <header data-tokens aria-hidden="true" className={cn("flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center border-b border-border-subtle bg-background-sunken px-2 md:hidden", onTokens)}>
+    <header aria-hidden="true" className="flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center border-b border-border-subtle bg-background-sunken px-2 md:hidden">
       <Brand className="px-2" />
     </header>
     <main className={cn("app-main min-w-0 flex-1", phoneBarSpace)}>
@@ -197,7 +185,7 @@ export function BootSkeleton() {
         </div>
       </div>
     </main>
-    <div data-tokens aria-hidden="true" className="fixed inset-x-0 bottom-0 grid h-(--size-row-touch) grid-cols-5 items-center justify-items-center border-t border-border-subtle bg-background-sunken md:hidden">
+    <div aria-hidden="true" className="fixed inset-x-0 bottom-0 grid h-(--size-row-touch) grid-cols-5 items-center justify-items-center border-t border-border-subtle bg-background-sunken md:hidden">
       {bootLabelWidths.map(width => <Skeleton key={width} className="size-(--size-icon-md)" />)}
     </div>
   </div>;

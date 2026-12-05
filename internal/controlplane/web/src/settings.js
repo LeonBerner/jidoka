@@ -177,15 +177,6 @@ export function stepKind(step) {
   return "script_agent";
 }
 
-export function stepKindLabel(step) {
-  const kind = stepKind(step);
-  if (kind === "gate") return "Gate";
-  if (kind === "trigger") return "Trigger";
-  if (kind === "agent") return "Agent";
-  if (kind === "script_agent") return "Script · Agent";
-  return "Shell";
-}
-
 // stepShellPreview is the first line of a shell-only step's command, for its
 // compact pipeline node.
 export function stepShellPreview(step) {
@@ -199,7 +190,7 @@ export function stepNodePreview(step) {
   const kind = stepKind(step);
   if (kind === "gate") return (step?.gate?.message || "").trim().split("\n")[0]?.trim() || "";
   if (kind === "trigger") {
-    const target = step?.trigger?.pipeline || step?.trigger?.preset;
+    const target = step?.trigger?.pipeline;
     return target ? `→ ${target}` : "";
   }
   if (kind === "shell") return stepShellPreview(step);
@@ -243,11 +234,16 @@ export function agentFrontMatter(agent) {
   return lines.join("\n");
 }
 
+export function pipelinesLine(pipelines = [], agents = []) {
+  const count = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
+  return `${count(pipelines, "pipeline", "pipelines")} and ${count(agents, "agent", "agents")}.`;
+}
+
 // groupAgents organizes agent files so reusable roles stand out, agents with
 // identical prompts collapse into one group, pipeline-specific agents group by
 // pipeline, and unused agents can stay collapsed.
 export function groupAgents(agents = []) {
-  const agentPipelines = agent => agent.pipelines || agent.presets || [];
+  const agentPipelines = agent => agent.pipelines || [];
   const active = [];
   const unused = [];
   for (const agent of agents) {
@@ -284,10 +280,7 @@ export function groupAgents(agents = []) {
     for (const variant of sorted) {
       const variantPipelines = agentPipelines(variant);
       for (const pipeline of variantPipelines) pipelineSet.add(pipeline);
-      const variantUses = variant.uses?.length
-        ? variant.uses.map(use => ({ ...use, pipeline: use.pipeline || use.preset || "" }))
-        : variantPipelines.map(pipeline => ({ pipeline, step: "", harness: variant.harness, model: variant.model || "" }));
-      for (const use of variantUses) uses.push({ ...use, agent: variant.name });
+      for (const use of variant.uses) uses.push({ ...use, agent: variant.name });
     }
     const harnesses = [...new Set(sorted.map(variant => variant.harness).filter(Boolean))];
     return {
@@ -345,18 +338,8 @@ export function groupAgents(agents = []) {
 // sentence starts a server message with a capital letter and ends it with a stop.
 export const sentence = text => text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.])$/, "$1.");
 
-// tokenSettingsPages are the Settings pages drawn on the design tokens. The
-// rest keep the legacy palette until their own screen issue moves them.
-const tokenSettingsPages = new Set(["overview", "projects", "github", "linear", "tokens", "team", "account"]);
-
 // resolveSettingsPage is the page a role lands on for a Settings address:
 // the one asked for when the role may see it, or the role's default.
 export function resolveSettingsPage(page, role = "admin") {
   return visibleSettingsPages(role).some(([name]) => name === page) ? page : defaultSettingsPage(role);
-}
-
-// settingsPageOnTokens is true when the Settings page a role sees at page is
-// drawn on the tokens.
-export function settingsPageOnTokens(page, role = "admin") {
-  return tokenSettingsPages.has(resolveSettingsPage(page, role));
 }
