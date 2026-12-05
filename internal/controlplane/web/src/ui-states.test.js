@@ -474,7 +474,7 @@ test("Sign Out button disables and shows spinner while signing out", { timeout: 
   assert.equal(iconOnly?.disabled, true, "the phone's icon button says it is signing out too");
 
   await act(async () => signOutDeferred.resolve(reply(200, { ok: true })));
-  await eventually(() => assert.ok(document.querySelector(".sign-in")));
+  await eventually(() => assert.ok(document.querySelector("[data-sign-in]")));
 });
 
 test("Page-level fetch errors render styled retryable error banners on Jobs, Dashboard, Automations, and Job pages", { timeout: 30000 }, async context => {

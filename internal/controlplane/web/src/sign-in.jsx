@@ -1,17 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
+import { Button } from "@/components/ui/button";
+import { Code } from "@/components/ui/code";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Field } from "@/components/ui/field";
 import { Figure } from "@/components/ui/figure";
-import { Button } from "@/components/legacy/button";
-import { ErrorBanner } from "@/components/legacy/error-banner";
+import { Input } from "@/components/ui/input";
+import { Panel, PanelSection } from "@/components/ui/panel";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { api, SignedOutError } from "./api.js";
+import { onTokens } from "./app-shell.jsx";
 
-const oauthErrorMessages = {
-  disabled: "Your account has been disabled. Contact an administrator to regain access.",
-  not_invited: "Your GitHub account is not invited to this Jidoka instance. Ask an admin for an invite link.",
-  oauth_denied: "GitHub sign-in was cancelled.",
-  oauth_failed: "GitHub sign-in could not be completed. Please try again.",
+// oauthErrorMessages turns the reason the server sends back from GitHub
+// (oauth_http.go) into what happened and what to do next.
+export const oauthErrorMessages = {
+  disabled: "Your Jidoka account is turned off. Ask an admin to turn it back on, then sign in again.",
+  not_invited: "Your GitHub account is not invited to this Jidoka. Ask an admin for an invite link, open it, then continue with GitHub.",
+  oauth_denied: "GitHub sign-in was cancelled. Continue with GitHub to try again.",
+  oauth_failed: "GitHub couldn’t finish signing you in. Continue with GitHub to try again. If it fails again, ask an admin to check the GitHub OAuth app.",
 };
+
+export const invalidTokenMessage = "That token is not valid. Check it, or create one with jidoka token create <name>.";
+export const invalidInviteMessage = "This invite link is invalid or has expired. Ask an admin for a new one.";
 
 function parseHashError(hash) {
   const queryIndex = hash.indexOf("?");
@@ -33,6 +45,9 @@ function buildOAuthStartURL(startUrl, hash) {
   return `${base}${sep}return_to=${encodeURIComponent("/" + hash)}`;
 }
 
+// SignIn is the first screen a new person sees: what Jidoka is beside the way
+// in. On a desk the two sit side by side, centred in the window; on a phone
+// the identity comes first, from the top.
 export function SignIn({ authStatus = { methods: [], token_signin_enabled: true }, error: initialError = "", onRetry, onSignedIn }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
@@ -75,7 +90,7 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
         if (!cancelled) setInvite(prepared);
       })
       .catch(failure => {
-        if (!cancelled) setError(failure.message || "This invite link is invalid or has expired.");
+        if (!cancelled) setError(failure.message || invalidInviteMessage);
       })
       .finally(() => {
         if (!cancelled) setPreparingInvite(false);
@@ -102,34 +117,81 @@ export function SignIn({ authStatus = { methods: [], token_signin_enabled: true 
       await api("/api/v1/session", { method: "POST", body: { token: token.trim() } });
       onSignedIn();
     } catch (failure) {
-      setError(failure instanceof SignedOutError ? "That token is not valid. Check it, or create one with jidoka token create <name>." : failure.message);
+      setError(failure instanceof SignedOutError ? invalidTokenMessage : failure.message);
     } finally {
       setPending(false);
     }
   }
 
   const startHref = buildOAuthStartURL(invite?.start_url, window.location.hash);
+  // A boot error means the methods are not known yet, so the panel shows the
+  // error and Retry rather than claiming no method is on.
+  const noMethod = !githubEnabled && !tokenEnabled && !showingBootError;
 
-  return <main className="sign-in">
-    <Figure name="sign-in" className="sign-in-figure" />
-    <div className="sign-in-card">
-      <Brand className="pb-6" />
-      {preparingInvite && <p className="sign-in-invite">Checking invite link…</p>}
-      {invite && <p className="sign-in-invite" role="status">
-        You have been invited as <strong>{invite.role}</strong>. Continue with GitHub to accept.
-      </p>}
-      {githubEnabled && <a className="sign-in-oauth-btn" href={startHref}>Continue with GitHub</a>}
-      {githubEnabled && tokenEnabled && <div className="sign-in-divider"><span>or sign in with a token</span></div>}
-      {tokenEnabled && <form onSubmit={submit}>
-        <label className="field-label" htmlFor="token">Token</label>
-        <input id="token" className="field-control" type="password" autoComplete="current-password" autoFocus={!githubEnabled} aria-describedby="token-hint" value={token} onChange={event => setToken(event.target.value)} disabled={pending} />
-        <p id="token-hint" className="field-hint sign-in-hint">Create a token with <code>jidoka token create &lt;name&gt;</code>.</p>
-        <Button type="submit" disabled={pending || !token.trim()} aria-busy={pending || undefined}>
-          {pending && <LoaderCircle className="size-4 state-working" aria-hidden="true" />}
-          {pending ? "Signing in" : "Sign in"}
-        </Button>
-      </form>}
-      {error && <ErrorBanner message={error} onRetry={showingBootError && onRetry ? retry : undefined} retrying={retrying} />}
+  return <main data-tokens data-sign-in className={cn("flex min-h-dvh items-start justify-center bg-background-body px-4 py-8 md:items-center md:px-8", onTokens)}>
+    <div className="grid w-full max-w-4xl items-center gap-8 md:grid-cols-2 md:gap-12">
+      <Identity />
+      <Panel title="Sign in" className="w-full">
+        {error && <PanelSection>
+          <ErrorBanner message={error} onRetry={showingBootError && onRetry ? retry : undefined} retrying={retrying} />
+        </PanelSection>}
+        {preparingInvite && <InviteSkeleton />}
+        {!preparingInvite && noMethod && <NoMethod />}
+        {!preparingInvite && githubEnabled && <PanelSection>
+          {invite && <p role="status" className="text-base text-pretty text-text-primary">
+            You’re invited as <strong className="font-semibold">{invite.role}</strong>. Continue with GitHub to accept.
+          </p>}
+          <Button asChild variant="primary" size="lg" className="w-full">
+            <a href={startHref}>Continue with GitHub</a>
+          </Button>
+        </PanelSection>}
+        {!preparingInvite && tokenEnabled && <PanelSection>
+          <form onSubmit={submit} className="flex flex-col gap-3">
+            {githubEnabled && <p className="text-sm text-text-secondary">Or sign in with a token</p>}
+            <Field label="Token" hint={<>Create one with <Code>jidoka token create &lt;name&gt;</Code></>}>
+              <Input id="token" type="password" autoComplete="current-password" autoFocus={!githubEnabled} value={token} onChange={event => setToken(event.target.value)} disabled={pending} />
+            </Field>
+            <Button type="submit" variant={githubEnabled ? "secondary" : "primary"} size={githubEnabled ? "md" : "lg"} className="w-full" disabled={pending || !token.trim()} aria-busy={pending || undefined}>
+              {pending && <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />}
+              {pending ? "Signing in" : "Sign in with token"}
+            </Button>
+          </form>
+        </PanelSection>}
+      </Panel>
     </div>
   </main>;
+}
+
+// Identity says whose door this is: the mark, the name and what Jidoka does,
+// over the padlock that signing in opens.
+function Identity() {
+  return <div className="flex flex-col items-start gap-4">
+    <Figure name="sign-in" ground="body" className="w-32 md:w-44" />
+    <Brand />
+    <div className="flex flex-col gap-2">
+      <h1 className="text-lg font-semibold text-balance text-text-primary">A job runner for coding agents</h1>
+      <p className="max-w-(--size-prose) text-base text-pretty text-text-secondary">See what each job is running and what is waiting on a person.</p>
+    </div>
+  </div>;
+}
+
+// InviteSkeleton holds the GitHub action's place while the invite link is
+// checked: the invitation line, then the button.
+function InviteSkeleton() {
+  return <PanelSection role="status" aria-busy="true">
+    <span className="sr-only">Checking your invite link</span>
+    <Skeleton className="w-2/3" />
+    <Skeleton className="h-(--size-element-lg)" />
+  </PanelSection>;
+}
+
+// NoMethod is the empty state: the control plane answers, but has every way
+// in turned off, so only its config can let anyone in.
+function NoMethod() {
+  return <PanelSection>
+    <p className="text-base font-medium text-text-primary">No way to sign in is turned on</p>
+    <p className="text-sm text-pretty text-text-secondary">
+      An admin turns one on in the control plane’s config: <Code>auth.github.enabled</Code> for GitHub, or <Code>auth.disable_token_signin: false</Code> for tokens. Reload this page once it restarts.
+    </p>
+  </PanelSection>;
 }

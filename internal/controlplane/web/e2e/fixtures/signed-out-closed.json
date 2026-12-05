@@ -1,0 +1,13 @@
+{
+  "description": "Nobody is signed in, and the control plane has GitHub sign-in and token sign-in both turned off.",
+  "extends": "signed-out",
+  "responses": {
+    "GET /api/v1/auth/status": {
+      "body": {
+        "authenticated": false,
+        "methods": [],
+        "token_signin_enabled": false
+      }
+    }
+  }
+}
