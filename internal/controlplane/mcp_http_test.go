@@ -195,7 +195,7 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	f.server.factory = &factory.Factory{
+	loaded := &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"default": {
 				Name: "default",
@@ -207,6 +207,8 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 			},
 		},
 	}
+	f.server.factory = loaded
+	f.server.engine.Factory = loaded
 	botToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
 
 	// 1. run_job starts a custom job with repo and prompt.

@@ -1,0 +1,246 @@
+package engine
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/protocol"
+	"github.com/LeonBerner/jidoka/internal/tickets"
+)
+
+// shipPipeline pauses at a gate, so a completion shows which pipeline resolved it.
+const shipPipeline = `description: Ship it.
+steps:
+  - name: checkout
+    run: git-clone
+  - name: approve
+    gate:
+      message: Ship it?
+  - name: ship
+    run: deploy.sh
+`
+
+const quickPipeline = `description: Run once.
+steps:
+  - name: only
+    run: echo new
+`
+
+func sourcesWith(pipeline, rules string) map[string]string {
+	return map[string]string{"pipelines/default.yaml": pipeline, "prompts/rules.md": rules}
+}
+
+func loadSources(t *testing.T, files map[string]string) *factory.Factory {
+	t.Helper()
+	loaded, err := factory.FromSources(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loaded
+}
+
+// restartedOn is a fresh engine over e's store, the way a control plane
+// restart or a second replica sees it.
+func restartedOn(e *Engine, loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool) *Engine {
+	return New(Options{Store: e.Store, Factory: loaded, RunTimeout: runTimeout, Handle: handle, AutoMerge: autoMerge})
+}
+
+func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *Engine {
+	t.Helper()
+	e := newEngine(t)
+	e.Factory = loaded
+	e.RunTimeout = 30 * time.Minute
+	e.Handle = "bot-one"
+	e.AutoMerge = true
+	return e
+}
+
+func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
+	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	ticket := newTicket(t, first, "api")
+	if err := first.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false)
+	request, err := second.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	if err != nil || request == nil {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if len(request.Steps) != 3 || request.Steps[1].Name != "approve" || request.Files["prompts/rules.md"] != "rules one" {
+		t.Fatalf("the run lost its factory: steps = %+v, files = %v", request.Steps, request.Files)
+	}
+	if request.TimeoutMillis != (30*time.Minute).Milliseconds() || request.Vars["auto_merge"] != "true" || request.GitName != "bot-one" {
+		t.Fatalf("the run lost its settings: %+v", request)
+	}
+
+	// Completing it, on yet another engine, still reads the pipeline it ran.
+	third := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules three")), time.Minute, "bot-three", false)
+	if err := third.Complete(t.Context(), request.RunID, protocol.Completion{
+		State:      tickets.RunWaiting,
+		GateStep:   "approve",
+		Checkpoint: &protocol.Checkpoint{FailedStep: "approve", HeadSHA: "abc123"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := third.Store.Ticket(t.Context(), ticket.ID)
+	if err != nil || got.State != tickets.StateWaiting || got.Gate == nil || got.Gate.Message != "Ship it?" {
+		t.Fatalf("ticket = %+v, err = %v", got, err)
+	}
+}
+
+func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	before := newTicket(t, e, "before")
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
+	after := newTicket(t, e, "after")
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []struct {
+		ticket tickets.Ticket
+		steps  int
+		rules  string
+	}{{before, 3, "rules one"}, {after, 1, "rules two"}} {
+		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+		if err != nil || request == nil || request.TicketID != want.ticket.ID {
+			t.Fatalf("request = %+v, err = %v, want ticket %s", request, err, want.ticket.ID)
+		}
+		if len(request.Steps) != want.steps || request.Files["prompts/rules.md"] != want.rules {
+			t.Fatalf("ticket %s ran %d steps with rules %q", want.ticket.ID, len(request.Steps), request.Files["prompts/rules.md"])
+		}
+	}
+}
+
+func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	ticket := newTicket(t, e, "api")
+	// A run queued before snapshots existed has no hash.
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, ""); err != nil {
+		t.Fatal(err)
+	}
+	var log strings.Builder
+	e.Log = &log
+	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	if err != nil || request == nil || len(request.Steps) != 3 {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if !strings.Contains(log.String(), "uses the current factory") {
+		t.Fatalf("the fallback was not logged: %q", log.String())
+	}
+}
+
+func TestARunWhoseSnapshotIsGoneUsesTheCurrentFactory(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	ticket := newTicket(t, e, "api")
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "no-such-hash"); err != nil {
+		t.Fatal(err)
+	}
+	var log strings.Builder
+	e.Log = &log
+	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	if err != nil || request == nil || len(request.Steps) != 3 {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if !strings.Contains(log.String(), "snapshot is unavailable") {
+		t.Fatalf("the fallback was not logged: %q", log.String())
+	}
+}
+
+func TestSnapshotsRoundTrip(t *testing.T) {
+	files := sourcesWith(shipPipeline, "rules one")
+	files["automations/nightly.md"] = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: owner/repo\npipeline: default\n---\nCheck the repo.\n"
+	original := newRunConfig(loadSources(t, files), 45*time.Minute, "bot", true)
+	if original.hash == "" {
+		t.Fatal("a factory with sources has no snapshot")
+	}
+	again := newRunConfig(loadSources(t, maps.Clone(files)), 45*time.Minute, "bot", true)
+	if again.hash != original.hash {
+		t.Fatal("the same config hashed to two addresses")
+	}
+	for name, changed := range map[string]*runConfig{
+		"factory":    newRunConfig(loadSources(t, sourcesWith(shipPipeline, "rules two")), 45*time.Minute, "bot", true),
+		"timeout":    newRunConfig(loadSources(t, files), time.Hour, "bot", true),
+		"handle":     newRunConfig(loadSources(t, files), 45*time.Minute, "other", true),
+		"auto-merge": newRunConfig(loadSources(t, files), 45*time.Minute, "bot", false),
+	} {
+		if changed.hash == original.hash {
+			t.Errorf("changing the %s did not change the address", name)
+		}
+	}
+
+	decoded, err := decodeSnapshot(original.hash, original.body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.runTimeout != 45*time.Minute || decoded.handle != "bot" || !decoded.autoMerge || decoded.hash != original.hash {
+		t.Fatalf("decoded = %+v", decoded)
+	}
+	if !maps.Equal(decoded.factory.Sources, files) || len(decoded.factory.Presets) != 1 || len(decoded.factory.Automations) != 1 || decoded.factory.Files["prompts/rules.md"] != "rules one" {
+		t.Fatalf("decoded factory = %+v", decoded.factory)
+	}
+	steps := decoded.factory.Presets["default"].Steps
+	if len(steps) != 3 || steps[1].Gate == nil || steps[1].Gate.Message != "Ship it?" {
+		t.Fatalf("decoded steps = %+v", steps)
+	}
+}
+
+func TestDecodingASnapshotChecksWhatItReads(t *testing.T) {
+	cfg := newRunConfig(loadSources(t, sourcesWith(shipPipeline, "rules one")), time.Minute, "bot", false)
+	if _, err := decodeSnapshot("0000", cfg.body); err == nil || !strings.Contains(err.Error(), "hash") {
+		t.Fatalf("a body under the wrong hash decoded: %v", err)
+	}
+	newer := []byte(strings.Replace(string(cfg.body), `"version":1`, `"version":99`, 1))
+	sum := sha256.Sum256(newer)
+	if _, err := decodeSnapshot(hex.EncodeToString(sum[:]), newer); err == nil || !strings.Contains(err.Error(), "version 99") {
+		t.Fatalf("a newer snapshot decoded: %v", err)
+	}
+}
+
+func TestAFactoryWithoutSourcesHasNoSnapshot(t *testing.T) {
+	cfg := newRunConfig(&factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}}, time.Minute, "bot", false)
+	if cfg.hash != "" || cfg.body != nil {
+		t.Fatalf("config = %+v", cfg)
+	}
+}
+
+func TestTheSnapshotIsSavedBeforeItsFirstRunIsQueued(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	cfg := e.currentConfig()
+	if _, err := e.Store.FactorySnapshot(t.Context(), cfg.hash); err == nil {
+		t.Fatal("the snapshot was saved before any run needed it")
+	}
+	newTicket(t, e, "api")
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	body, err := e.Store.FactorySnapshot(t.Context(), cfg.hash)
+	if err != nil || string(body) != string(cfg.body) {
+		t.Fatalf("stored snapshot = %q, err = %v", body, err)
+	}
+}
+
+func TestOldConfigsStayCachedOnlyUpToALimit(t *testing.T) {
+	var cache configCache
+	var first *runConfig
+	for i := range maxCachedConfigs + 2 {
+		cfg := newRunConfig(&factory.Factory{Sources: map[string]string{"n": strings.Repeat("x", i+1)}}, time.Minute, "bot", false)
+		if i == 0 {
+			first = cfg
+		}
+		cache.put(cfg)
+	}
+	if len(cache.byHash) != maxCachedConfigs || cache.get(first.hash) != nil {
+		t.Fatalf("cache holds %d configs, and still has the oldest: %v", len(cache.byHash), cache.get(first.hash) != nil)
+	}
+}

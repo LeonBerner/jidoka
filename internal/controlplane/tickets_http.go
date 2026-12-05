@@ -181,7 +181,7 @@ func (s *Server) getTicket(w http.ResponseWriter, r *http.Request, _ string) {
 		writeTicketError(w, err)
 		return
 	}
-	loaded := s.factoryForTicket(ticket)
+	loaded := s.factoryForJob(r.Context(), ticket, runs)
 	detail := map[string]any{"ticket": s.linkPR(ticket), "entries": entries, "runs": runs, "figures": figures, "steps": presetStepsFrom(loaded, ticket.Agent, ticket.Harness, ticket.Model)}
 	if ticket.ParentTicketID != "" {
 		detail["parent_id"] = ticket.ParentTicketID
@@ -467,7 +467,7 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 			Summary:       summary,
 			GateStep:      gateStep,
 			GateMessage:   gateMessage,
-			Steps:         buildChildSteps(s.presetStepsForTicket(child), child, runs, startedSteps, state),
+			Steps:         buildChildSteps(s.presetStepsForJob(ctx, child, runs), child, runs, startedSteps, state),
 		})
 	}
 	return views, nil
@@ -487,24 +487,24 @@ func effectiveRunsOnFrom(loaded *factory.Factory, ticket tickets.Ticket) []strin
 	return engine.EffectiveRunsOn(preset, ticket.RunsOn)
 }
 
-// factoryForTicket returns the factory that governs ticket: its pinned
-// pre-reload factory while it is still working in that generation, or the
-// server's current factory otherwise.
-func (s *Server) factoryForTicket(ticket tickets.Ticket) *factory.Factory {
-	if s.engine != nil && ticket.State == tickets.StateWorking {
-		if pinned := s.engine.PinnedFactory(ticket.ID, ticket.UpdatedAt); pinned != nil {
-			return pinned
+// factoryForJob returns the factory that governs a job. While one of its runs
+// is queued or running, that is the factory the run was queued with, so a
+// reload does not change the pipeline drawn for it. Otherwise it is the
+// server's current factory.
+func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, runs []tickets.Run) *factory.Factory {
+	if s.engine != nil && ticket.State == tickets.StateWorking && len(runs) > 0 {
+		if last := runs[len(runs)-1]; last.Status == tickets.RunQueued || last.Status == tickets.RunRunning {
+			return s.engine.FactoryForRun(ctx, last)
 		}
 	}
 	return s.state().factory
 }
 
-// presetStepsForTicket lists the steps of a preset, in order, with the agents
+// presetStepsForJob lists the steps of a preset, in order, with the agents
 // each runs, so the UI can draw a job's pipeline before its first run starts.
-// A queued ticket pinned before a reload uses the factory it started with. A
-// preset that is gone has none.
-func (s *Server) presetStepsForTicket(ticket tickets.Ticket) []stepView {
-	return presetStepsFrom(s.factoryForTicket(ticket), ticket.Agent, ticket.Harness, ticket.Model)
+// A preset that is gone has none.
+func (s *Server) presetStepsForJob(ctx context.Context, ticket tickets.Ticket, runs []tickets.Run) []stepView {
+	return presetStepsFrom(s.factoryForJob(ctx, ticket, runs), ticket.Agent, ticket.Harness, ticket.Model)
 }
 
 func presetStepsFrom(loaded *factory.Factory, name, harnessName, model string) []stepView {
@@ -557,7 +557,7 @@ func (s *Server) rerunTicketWithBody(w http.ResponseWriter, r *http.Request, id,
 		writeTicketError(w, tickets.ErrStillWorking)
 		return tickets.Ticket{}, false
 	}
-	if loaded := s.factoryForTicket(existing); loaded != nil {
+	if loaded := s.state().factory; loaded != nil {
 		if preset, ok := loaded.Preset(existing.Agent); ok {
 			resumeIdx := presetStepIndex(preset, fromStep)
 			if resumeIdx < 0 {
@@ -595,9 +595,6 @@ func (s *Server) rerunTicket(w http.ResponseWriter, r *http.Request, tokenName s
 	if !ok {
 		return
 	}
-	if s.engine != nil {
-		s.engine.UnpinBefore(ticket.ID, ticket.UpdatedAt)
-	}
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "job.rerun", actorID, actorName, ticket.ID, "succeeded")
 	writeJSON(w, http.StatusOK, s.linkPR(ticket))
@@ -608,9 +605,6 @@ func (s *Server) cancelTicket(w http.ResponseWriter, r *http.Request, tokenName 
 	if err != nil {
 		writeTicketError(w, err)
 		return
-	}
-	if s.engine != nil {
-		s.engine.UnpinThrough(ticket.ID, ticket.UpdatedAt)
 	}
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "job.cancelled", actorID, actorName, ticket.ID, "succeeded")
@@ -694,9 +688,6 @@ func (s *Server) approveGate(ctx context.Context, id, by, reason string) (ticket
 	if err != nil {
 		return tickets.Ticket{}, err
 	}
-	if s.engine != nil {
-		s.engine.UnpinBefore(ticket.ID, ticket.UpdatedAt)
-	}
 	return ticket, nil
 }
 
@@ -704,9 +695,6 @@ func (s *Server) denyGate(ctx context.Context, id, by, reason string) (tickets.T
 	ticket, err := s.store.DenyGate(ctx, id, by, reason)
 	if err != nil {
 		return tickets.Ticket{}, err
-	}
-	if s.engine != nil {
-		s.engine.UnpinThrough(ticket.ID, ticket.UpdatedAt)
 	}
 	return ticket, nil
 }
@@ -746,9 +734,6 @@ func (s *Server) deleteTicket(w http.ResponseWriter, r *http.Request, tokenName 
 	if err := s.store.DeleteTicket(r.Context(), id); err != nil {
 		writeTicketError(w, err)
 		return
-	}
-	if s.engine != nil {
-		s.engine.Unpin(id)
 	}
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "job.deleted", actorID, actorName, id, "succeeded")

@@ -125,8 +125,10 @@ jidoka reload
 
 `jidoka reload` prints what changed. If anything in `config.yaml` or the factory is
 invalid, the control plane rejects the reload, keeps what it had, and returns the error. Runs
-already queued or running keep the job definition they started with; new jobs use the reloaded
-configuration and factory.
+already queued or running keep the factory and run settings they were queued with, even across
+a control plane restart or on another replica; runs queued after the reload use the reloaded
+configuration and factory. Forges are the exception: they are credentials, so every run uses the
+live ones.
 
 To reload a remote control plane, pass `--url` and `--token` (or set `JIDOKA_URL` and
 `JIDOKA_TOKEN`), or call `POST /api/v1/reload` with a full operator token.

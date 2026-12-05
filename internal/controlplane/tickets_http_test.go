@@ -1027,17 +1027,13 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 		}
 	}
 
-	// Cancel active ticket, pin it via Reload, and delete via /api/v1/tickets/{id}.
+	// Cancel the active ticket, so it can be deleted via /api/v1/tickets/{id}.
 	if _, err := f.store.Cancel(t.Context(), active.ID, "admin-op"); err != nil {
 		t.Fatal(err)
 	}
 	cancelled, err := f.store.Ticket(t.Context(), active.ID)
 	if err != nil {
 		t.Fatal(err)
-	}
-	f.server.engine.Reload([]tickets.Ticket{cancelled}, testFactory(), time.Minute, "jidoka-bot", false, 0, f.server.state().forges)
-	if f.server.engine.PinnedFactory(cancelled.ID, cancelled.UpdatedAt) == nil {
-		t.Fatal("expected ticket to be pinned before delete")
 	}
 
 	// Non-admin tokens still get 403 on a deletable ticket.
@@ -1047,12 +1043,9 @@ func TestDeleteTicketAndJobEndpoints(t *testing.T) {
 		}
 	}
 
-	// Admin deletes via /api/v1/tickets/{id} -> 204, unpinned, removed, and audited.
+	// Admin deletes via /api/v1/tickets/{id} -> 204, removed, and audited.
 	if resp, body := f.call(t, http.MethodDelete, "/api/v1/tickets/"+cancelled.ID, adminTok, nil); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("DELETE /api/v1/tickets/%s = %d, want 204: %s", cancelled.ID, resp.StatusCode, body)
-	}
-	if f.server.engine.PinnedFactory(cancelled.ID, cancelled.UpdatedAt) != nil {
-		t.Fatal("expected reload pin to be dropped after delete")
 	}
 	if resp, _ := f.call(t, http.MethodGet, "/api/v1/tickets/"+cancelled.ID, adminTok, nil); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("GET deleted ticket = %d, want 404", resp.StatusCode)

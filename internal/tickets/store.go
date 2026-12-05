@@ -485,12 +485,10 @@ type RunCompletion struct {
 }
 
 // Claim is a run given to a runner, with the ticket and log it works from.
-// QueuedUpdatedAt is the ticket's UpdatedAt just before ClaimRun updated it.
 type Claim struct {
-	Run             Run
-	Ticket          Ticket
-	Entries         []Entry
-	QueuedUpdatedAt time.Time
+	Run     Run
+	Ticket  Ticket
+	Entries []Entry
 }
 
 type querier interface {
@@ -2089,17 +2087,6 @@ func (s *Store) Apply(ctx context.Context, ticketID, from string, transition Tra
 	return updated, applied, nil
 }
 
-// QueuedTickets returns working tickets that do not currently have a running
-// agent run (either awaiting QueueRun or already queued).
-func (s *Store) QueuedTickets(ctx context.Context) ([]Ticket, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state=? AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.ticket_id=tickets.id AND runs.kind=? AND runs.status=?) ORDER BY seq, id`, StateWorking, RunKindAgent, RunRunning)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanTickets(rows)
-}
-
 // TicketsAwaitingRun lists working tickets with no queued or running agent run.
 func (s *Store) TicketsAwaitingRun(ctx context.Context) ([]Ticket, error) {
 	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets t WHERE state=? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.ticket_id=t.id AND r.kind=? AND r.status IN (?,?)) ORDER BY created_at`, StateWorking, RunKindAgent, RunQueued, RunRunning)
@@ -2255,7 +2242,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 		var claim *Claim
 		err = s.inTx(ctx, func(tx querier) error {
 			// Global lock order: tickets FOR UPDATE before updating runs.
-			before, err := s.loadTicketForUpdate(ctx, tx, candidate.TicketID)
+			_, err := s.loadTicketForUpdate(ctx, tx, candidate.TicketID)
 			if errors.Is(err, ErrNotFound) {
 				return errClaimContended
 			}
@@ -2295,7 +2282,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 			if err != nil {
 				return err
 			}
-			claim = &Claim{Run: run, Ticket: ticket, Entries: entries, QueuedUpdatedAt: before.UpdatedAt}
+			claim = &Claim{Run: run, Ticket: ticket, Entries: entries}
 			return nil
 		})
 		if errors.Is(err, errClaimContended) {

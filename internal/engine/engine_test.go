@@ -200,7 +200,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			long.Steps[1].TimeoutMillis = (2 * time.Hour).Milliseconds()
 			fake := fakeForge(e)
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
-			e.Reload(nil, &factory.Factory{Presets: map[string]factory.Preset{"default": long}}, 3*time.Hour, "jidoka-bot", true, 0, fake.Forges())
+			e.Reload(&factory.Factory{Presets: map[string]factory.Preset{"default": long}}, 3*time.Hour, "jidoka-bot", true, 0, fake.Forges())
 			ticket := newTicket(t, e, "api")
 			if err := e.Tick(t.Context()); err != nil {
 				t.Fatal(err)

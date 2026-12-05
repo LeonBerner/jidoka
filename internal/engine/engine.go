@@ -85,27 +85,16 @@ type Options struct {
 	Log        io.Writer
 }
 
-// runConfig is an immutable snapshot of the reloadable engine settings a run
-// uses. Runs already queued before a reload keep the runConfig they started
-// with.
-type runConfig struct {
-	factory    *factory.Factory
-	runTimeout time.Duration
-	handle     string
-	autoMerge  bool
-	forges     forge.Forges
-}
-
-type pinnedConfig struct {
-	config    *runConfig
-	updatedAt time.Time
-}
-
 type Engine struct {
 	Options
-	mu          sync.RWMutex
-	pinned      map[string]pinnedConfig
-	runConfigs  map[string]*runConfig
+	mu sync.RWMutex
+	// current is the config new runs are queued with. It is derived from the
+	// factory and run settings in Options, so currentConfig rebuilds it when
+	// they change, and Reload only has to change them.
+	current *runConfig
+	// persisted is the hash of the last snapshot this engine saved.
+	persisted   string
+	configs     configCache
 	now         func() time.Time
 	sleep       func(context.Context, time.Duration) bool
 	deliverNext time.Time
@@ -116,86 +105,6 @@ func New(options Options) *Engine {
 		options.Log = io.Discard
 	}
 	return &Engine{Options: options, now: time.Now}
-}
-
-func (e *Engine) snapshotLocked() *runConfig {
-	return &runConfig{
-		factory:    e.Factory,
-		runTimeout: e.RunTimeout,
-		handle:     e.Handle,
-		autoMerge:  e.AutoMerge,
-		forges:     e.Forges,
-	}
-}
-
-func (e *Engine) configForTicket(ticketID string, updatedAt time.Time) *runConfig {
-	e.mu.RLock()
-	pin, ok := e.pinned[ticketID]
-	if !ok {
-		cfg := e.snapshotLocked()
-		e.mu.RUnlock()
-		return cfg
-	}
-	if pin.updatedAt.Equal(updatedAt) {
-		e.mu.RUnlock()
-		return pin.config
-	}
-	e.mu.RUnlock()
-
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if current, ok := e.pinned[ticketID]; ok && !current.updatedAt.Equal(updatedAt) {
-		delete(e.pinned, ticketID)
-	}
-	return e.snapshotLocked()
-}
-
-func (e *Engine) takeConfigForTicket(ticketID string, updatedAt time.Time) *runConfig {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if pin, ok := e.pinned[ticketID]; ok {
-		delete(e.pinned, ticketID)
-		if pin.updatedAt.Equal(updatedAt) {
-			return pin.config
-		}
-	}
-	return e.snapshotLocked()
-}
-
-// PinnedFactory returns the factory a ticket was pinned to during a reload,
-// or nil if the ticket uses the current factory or its generation changed.
-func (e *Engine) PinnedFactory(ticketID string, updatedAt time.Time) *factory.Factory {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	if pin, ok := e.pinned[ticketID]; ok && pin.updatedAt.Equal(updatedAt) {
-		return pin.config.factory
-	}
-	return nil
-}
-
-// Unpin drops any reload pin for ticketID.
-func (e *Engine) Unpin(ticketID string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	delete(e.pinned, ticketID)
-}
-
-// UnpinThrough drops any reload pin for ticketID recorded at or before at.
-func (e *Engine) UnpinThrough(ticketID string, at time.Time) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if pin, ok := e.pinned[ticketID]; ok && !pin.updatedAt.After(at) {
-		delete(e.pinned, ticketID)
-	}
-}
-
-// UnpinBefore drops any reload pin for ticketID recorded strictly before at.
-func (e *Engine) UnpinBefore(ticketID string, at time.Time) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if pin, ok := e.pinned[ticketID]; ok && pin.updatedAt.Before(at) {
-		delete(e.pinned, ticketID)
-	}
 }
 
 func (e *Engine) autoMerge() bool {
@@ -217,93 +126,15 @@ func (e *Engine) forges() forge.Forges {
 }
 
 func (e *Engine) currentFactory() *factory.Factory {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.Factory
+	return e.currentConfig().factory
 }
 
-func (e *Engine) pinRunConfig(runID string, cfg *runConfig) {
-	if runID == "" || cfg == nil {
-		return
-	}
+// Reload swaps the factory and settings that runs queued from now on use.
+// Runs already queued keep the ones they were queued with. Forges and steward
+// retries are live: they apply to every run at once.
+func (e *Engine) Reload(loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, forges forge.Forges) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.runConfigs == nil {
-		e.runConfigs = make(map[string]*runConfig)
-	}
-	e.runConfigs[runID] = cfg
-}
-
-func (e *Engine) unpinRunConfig(runID string) {
-	if runID == "" {
-		return
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	delete(e.runConfigs, runID)
-}
-
-func (e *Engine) configForRun(runID string) *runConfig {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	if cfg := e.runConfigs[runID]; cfg != nil {
-		return cfg
-	}
-	return e.snapshotLocked()
-}
-
-// factoryForRun returns the factory snapshot pinned when runID was assigned,
-// falling back to the live factory if the run is unpinned (for example after a
-// control-plane restart).
-func (e *Engine) factoryForRun(runID string) *factory.Factory {
-	return e.configForRun(runID).factory
-}
-
-func (e *Engine) pruneRunConfigs(ctx context.Context) {
-	e.mu.RLock()
-	if len(e.runConfigs) == 0 {
-		e.mu.RUnlock()
-		return
-	}
-	runIDs := make([]string, 0, len(e.runConfigs))
-	for id := range e.runConfigs {
-		runIDs = append(runIDs, id)
-	}
-	e.mu.RUnlock()
-
-	var stale []string
-	for _, id := range runIDs {
-		run, err := e.Store.Run(ctx, id)
-		if errors.Is(err, tickets.ErrNotFound) || (err == nil && run.Status != tickets.RunRunning) {
-			stale = append(stale, id)
-		}
-	}
-	if len(stale) == 0 {
-		return
-	}
-	e.mu.Lock()
-	for _, id := range stale {
-		delete(e.runConfigs, id)
-	}
-	e.mu.Unlock()
-}
-
-// Reload swaps the engine's factory and reloadable config atomically while
-// pinning every currently queued or awaiting-run ticket to the configuration
-// it started with, tied to that ticket's current UpdatedAt generation.
-func (e *Engine) Reload(queuedTickets []tickets.Ticket, loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, forges forge.Forges) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	previous := e.snapshotLocked()
-	nextPinned := make(map[string]pinnedConfig, len(queuedTickets))
-	for _, ticket := range queuedTickets {
-		if existing, ok := e.pinned[ticket.ID]; ok && existing.updatedAt.Equal(ticket.UpdatedAt) {
-			nextPinned[ticket.ID] = existing
-		} else {
-			nextPinned[ticket.ID] = pinnedConfig{config: previous, updatedAt: ticket.UpdatedAt}
-		}
-	}
-	e.pinned = nextPinned
 	e.Factory = loaded
 	e.RunTimeout = runTimeout
 	e.Handle = handle
@@ -341,12 +172,8 @@ func (e *Engine) Tick(ctx context.Context) error {
 	if err := e.expireLeases(ctx); err != nil {
 		return err
 	}
-	expiredGates, err := e.Store.ExpireGates(ctx, e.now())
-	if err != nil {
+	if _, err := e.Store.ExpireGates(ctx, e.now()); err != nil {
 		return err
-	}
-	for _, ticket := range expiredGates {
-		e.UnpinThrough(ticket.ID, ticket.UpdatedAt)
 	}
 	var failures []error
 	if err := e.DeliverTriggers(ctx); err != nil {
@@ -373,12 +200,15 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 		message := fmt.Sprintf("Stopped after %d attempts, because the runner was lost each time.", maxAttempts)
 		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: message})
 	}
-	cfg := e.configForTicket(ticket.ID, ticket.UpdatedAt)
+	cfg := e.currentConfig()
 	if _, ok := cfg.factory.Preset(ticket.Agent); !ok {
 		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: missingPresetMessage(ticket.Agent)})
 	}
+	if err := e.persist(ctx, cfg); err != nil {
+		return err
+	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, ""); errors.Is(err, tickets.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, cfg.hash); errors.Is(err, tickets.ErrNotWorking) {
 		return nil
 	}
 	return err
@@ -404,15 +234,8 @@ func EffectiveRunsOn(preset factory.Preset, ticketRunsOn []string) []string {
 // (an empty runs_on matches any runner). A probed runner, one that said which
 // harnesses it has, also gets only jobs whose preset's agents it can run.
 func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, labels []string, probed bool) (*runner.RunRequest, error) {
-	e.mu.RLock()
-	current := e.snapshotLocked()
-	pinned := maps.Clone(e.pinned)
-	e.mu.RUnlock()
-	accept := func(_ tickets.Run, ticket tickets.Ticket) bool {
-		cfg := current
-		if pin, ok := pinned[ticket.ID]; ok && pin.updatedAt.Equal(ticket.UpdatedAt) {
-			cfg = pin.config
-		}
+	accept := func(run tickets.Run, ticket tickets.Ticket) bool {
+		cfg, _ := e.resolveConfig(ctx, run)
 		if cfg.factory == nil {
 			return HasAll(labels, ticket.RunsOn)
 		}
@@ -433,7 +256,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	if err != nil || claim == nil {
 		return nil, err
 	}
-	cfg := e.takeConfigForTicket(claim.Ticket.ID, claim.QueuedUpdatedAt)
+	cfg := e.configForRun(ctx, claim.Run)
 	preset, ok := cfg.factory.Preset(claim.Ticket.Agent)
 	if !ok {
 		message := missingPresetMessage(claim.Ticket.Agent)
@@ -455,7 +278,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 		timeoutMillis = *claim.Ticket.RemainingTimeoutMillis
 	}
-	access, failure := runCredentials(ctx, cfg, claim.Ticket.Repo)
+	access, failure := runCredentials(ctx, cfg, e.forges(), claim.Ticket.Repo)
 	if failure == "" && access.endpoint.TokenLifetime > 0 {
 		if err := preset.FitsInAToken(preset.Name, cfg.runTimeout, access.endpoint.TokenLifetime); err != nil {
 			failure = sentence(err.Error())
@@ -494,7 +317,6 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 			inputs = nil
 		}
 	}
-	e.pinRunConfig(claim.Run.ID, cfg)
 	return &runner.RunRequest{
 		RunID:          claim.Run.ID,
 		TicketID:       claim.Ticket.ID,
@@ -531,12 +353,12 @@ type runAccess struct {
 // runCredentials is how a run of repo reaches its forge, or why the run must
 // fail. Without a forge token, the runner uses its own; without a forge
 // identity, the run commits as the handle.
-func runCredentials(ctx context.Context, cfg *runConfig, repo string) (runAccess, string) {
+func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, repo string) (runAccess, string) {
 	access := runAccess{identity: forge.Identity{Name: cfg.handle, Email: BotEmail(cfg.handle)}}
-	if cfg.forges == nil {
+	if forges == nil {
 		return access, ""
 	}
-	host, ref, err := cfg.forges.Resolve(repo)
+	host, ref, err := forges.Resolve(repo)
 	if err != nil {
 		return runAccess{}, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
 	}
@@ -658,7 +480,12 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 		runLoaded = true
 		return nil
 	}
-	runFac := e.factoryForRun(runID)
+	configRun, err := e.Store.Run(ctx, runID)
+	if err != nil {
+		return err
+	}
+	cfg := e.configForRun(ctx, configRun)
+	runFac := cfg.factory
 	if completion.State == tickets.RunWaiting {
 		gateStepName = completion.GateStep
 		if gateStepName == "" && completion.Checkpoint != nil {
@@ -681,7 +508,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 			runStatus = tickets.RunFailed
 			checkpoint = nil
 		} else {
-			remainingTimeoutMillis = e.remainingBudgetMillisFor(loadedRun, loadedTicket)
+			remainingTimeoutMillis = e.remainingBudgetMillisFor(cfg, loadedRun, loadedTicket)
 		}
 	}
 	var reviews *tickets.Reviews
@@ -789,9 +616,6 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 		enqueuedTriggers = len(transition.Triggers)
 		return transition
 	})
-	if err == nil || errors.Is(err, tickets.ErrRunNotActive) || errors.Is(err, tickets.ErrNotFound) {
-		e.unpinRunConfig(runID)
-	}
 	if err != nil {
 		return err
 	}
@@ -1060,7 +884,7 @@ func lookupGateIn(fac *factory.Factory, presetName, stepName string) *runner.Gat
 	return nil
 }
 
-func (e *Engine) remainingBudgetMillisFor(run tickets.Run, ticket tickets.Ticket) *int64 {
+func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run tickets.Run, ticket tickets.Ticket) *int64 {
 	if run.StartedAt == nil {
 		return nil
 	}
@@ -1068,7 +892,6 @@ func (e *Engine) remainingBudgetMillisFor(run tickets.Run, ticket tickets.Ticket
 	if ticket.RemainingTimeoutMillis != nil {
 		budget = *ticket.RemainingTimeoutMillis
 	} else {
-		cfg := e.configForRun(run.ID)
 		timeout := cfg.runTimeout
 		if cfg.factory != nil {
 			if preset, ok := cfg.factory.Preset(ticket.Agent); ok && preset.Timeout > 0 {

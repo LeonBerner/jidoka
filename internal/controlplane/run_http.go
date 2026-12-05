@@ -111,7 +111,7 @@ func (s *Server) job(r *http.Request, ticket tickets.Ticket) (job, error) {
 		Harness:           ticket.Harness,
 		Model:             ticket.Model,
 		Vars:              vars,
-		RunsOn:            effectiveRunsOnFrom(s.factoryForTicket(ticket), ticket),
+		RunsOn:            effectiveRunsOnFrom(s.factoryForJob(r.Context(), ticket, runs), ticket),
 		Title:             ticket.Title,
 		State:             jobState(ticket, runs),
 		Gate:              ticket.Gate,
@@ -225,9 +225,6 @@ func (s *Server) rerunJob(w http.ResponseWriter, r *http.Request, tokenName stri
 	if !ok {
 		return
 	}
-	if s.engine != nil {
-		s.engine.UnpinBefore(ticket.ID, ticket.UpdatedAt)
-	}
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "job.rerun", actorID, actorName, ticket.ID, "succeeded")
 	s.writeJob(w, r, http.StatusOK, ticket)
@@ -238,9 +235,6 @@ func (s *Server) cancelJob(w http.ResponseWriter, r *http.Request, tokenName str
 	if err != nil {
 		writeTicketError(w, err)
 		return
-	}
-	if s.engine != nil {
-		s.engine.UnpinThrough(ticket.ID, ticket.UpdatedAt)
 	}
 	actorID, actorName := s.actorInfo(r, tokenName)
 	s.audit(r, "job.cancelled", actorID, actorName, ticket.ID, "succeeded")
