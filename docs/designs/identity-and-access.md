@@ -299,61 +299,78 @@ Notes:
 
 ## 3. API contracts
 
-These procedures are defined in `api/jidoka/v1/{identity,team,tokens,setup,insights}.proto`,
-which is the source of truth for fields, enums and error codes. Each is served at
-`/api/jidoka.v1.<Service>/<Method>` and states its access with `(jidoka.v1.access)`. Errors
-are Connect errors: a JSON body with `code` and `message`, and the HTTP status that follows
-the code (`unauthenticated` `401`, `permission_denied` `403`, `not_found` `404`,
-`already_exists` `409`, `failed_precondition` `400`, `resource_exhausted` `429`).
+The files `api/jidoka/v1/{identity,team,tokens,setup,insights}.proto` define these
+procedures, with their fields, enums and error codes. Each procedure is served at
+`/api/jidoka.v1.<Service>/<Method>`, and its `(jidoka.v1.access)` option states who may call
+it. An error is a Connect error, a JSON body with `code` and `message`. Its HTTP status
+follows from the code:
 
-### `IdentityService/GetAuthStatus` *(public)*
-Returns `authenticated` and `methods`, the sign-in methods on this instance
-(`AUTH_METHOD_GITHUB`, `AUTH_METHOD_TOKEN`). When `authenticated` is false it leaks no user
-handles, repo names, or setup details. Never cached.
+| Code | HTTP status |
+| --- | --- |
+| `unauthenticated` | `401` |
+| `permission_denied` | `403` |
+| `not_found` | `404` |
+| `already_exists` | `409` |
+| `failed_precondition` | `400` |
+| `resource_exhausted` | `429` |
 
-### `IdentityService/GetMe` *(any authenticated caller)*
-Returns `auth_method`, `role` (`USER_ROLE_*`), `version`, and `identity`, which is `user`
-(`id`, `github_login`, `name`, `email`, `avatar_url`) for a GitHub session and `token_name`
-for a quickstart or workspace token. Never cached.
+### `IdentityService/GetAuthStatus`, public
+Returns `authenticated` and `methods`. `methods` lists the sign-in methods this instance
+accepts, `AUTH_METHOD_GITHUB` and `AUTH_METHOD_TOKEN`. When `authenticated` is false, the
+response holds no user handles, repository names or setup details. The response is never
+cached.
 
-### `IdentityService/ListMySessions`, `IdentityService/RevokeMySession` *(browser session only)*
-*   `ListMySessions` returns the sessions of the caller's `user_id` (or `token_id` in quickstart
-    mode): `id`, `auth_method`, `user_agent`, `ip_address`, `created_at`, `last_seen_at`, `current`.
-*   `RevokeMySession` revokes the session if the caller owns it, `not_found` otherwise, and
-    clears the cookie when it is the current one. A call that sends a Bearer token gets
-    `permission_denied`.
+### `IdentityService/GetMe`, any signed-in caller
+Returns `auth_method`, `role` as a `USER_ROLE_*` value, `version`, and `identity`. For a
+GitHub session, `identity` is `user`, with `id`, `github_login`, `name`, `email` and
+`avatar_url`. For a quickstart or workspace token, `identity` is `token_name`. The response
+is never cached.
 
-### `IdentityService/PrepareInvite` *(public, rate-limited, same-origin)*
-*   Request: `{"token": "<raw invite secret from URL fragment>"}`
-*   Validates `SHA-256(token)` against `invites` (`accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now`).
-*   Stores `invite_id` in a fresh `oauth_transactions` row, sets the `__Host-jidoka_oauth`
-    cookie, and returns `role`, `target_hint` (`github:alice` or an email) and
-    `start_url` (`/auth/github/start`).
-*   An invalid, expired or revoked invite is `not_found` with "This invite link is invalid or
-    has expired." (never distinguishing unknown vs. revoked vs. accepted).
+### `IdentityService/ListMySessions` and `IdentityService/RevokeMySession`, browser session only
+*   `ListMySessions` returns the sessions of the caller's `user_id`, or of its `token_id` in
+    quickstart mode. Each session has `id`, `auth_method`, `user_agent`, `ip_address`,
+    `created_at`, `last_seen_at` and `current`.
+*   `RevokeMySession` revokes the session when the caller owns it and answers `not_found`
+    when it does not. It clears the cookie when the session is the current one.
+*   A call to either procedure with a Bearer token gets `permission_denied`.
 
-### `TeamService/ListMembers`, `TeamService/UpdateMember` *(admin)*
-*   `ListMembers` returns `members` (`id`, `role`, `github_login`, `name`, `email`, `avatar_url`,
-    `disabled_at`, `last_seen_at`, `created_at`).
-*   `UpdateMember` takes `id` and `role`, `disabled`, or both (at least one required):
-    *   Changing `role` or setting `disabled: true` runs inside a transaction locking `auth_state`.
-    *   `failed_precondition` if the change would leave 0 active admins.
-    *   Setting `disabled: true` revokes all active `sessions` for `id` and all pending
-        `invites` matching their `github_login` or `email`. Setting `disabled: false`
-        re-enables the user (they must sign in again via GitHub OAuth).
-    *   Returns the updated `member`.
+### `IdentityService/PrepareInvite`, public, rate-limited and same-origin
+*   The request is `{"token": "<raw invite secret from the URL fragment>"}`.
+*   It checks `SHA-256(token)` against `invites`, and accepts only a row where
+    `accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now`.
+*   It stores `invite_id` in a new `oauth_transactions` row and sets the
+    `__Host-jidoka_oauth` cookie. It returns `role`, `target_hint` and `start_url`.
+    `target_hint` is `github:alice` or an email address, and `start_url` is
+    `/auth/github/start`.
+*   An invalid, expired, revoked or accepted invite gets `not_found` with "This invite link
+    is invalid or has expired." The answer is the same in each case, so a caller cannot tell
+    them apart.
 
-### `TeamService/{ListInvites,CreateInvite,RegenerateInvite,RevokeInvite}` *(admin)*
-*   `ListInvites` returns the pending unexpired `invites`; never any token or hash.
-*   `CreateInvite` takes `role` and exactly one of `github_login` or `email`:
-    *   If an active or disabled `users` row already matches the target, `already_exists`
-        directs the admin to update or re-enable that user with `UpdateMember`.
-    *   Otherwise it revokes any pending invite for the same target, creates the new invite,
-        and returns `invite` and `invite_url` (`https://jidoka.example.com/#/invite#<secret>`;
-        a relative `/#/invite#<secret>` when `server.public_url` is unset). `invite_url` is shown once.
-*   `RegenerateInvite` rotates `token_hash` and extends `expires_at` by 7 days, returning the
-    new one-time `invite_url`.
-*   `RevokeInvite` sets `revoked_at = now`.
+### `TeamService/ListMembers` and `TeamService/UpdateMember`, admin
+*   `ListMembers` returns `members`. Each member has `id`, `role`, `github_login`, `name`,
+    `email`, `avatar_url`, `disabled_at`, `last_seen_at` and `created_at`.
+*   `UpdateMember` takes `id` and at least one of `role` and `disabled`.
+    *   A change to `role`, or `disabled: true`, runs in a transaction that locks `auth_state`.
+    *   A change that would leave no active admin gets `failed_precondition`.
+    *   `disabled: true` revokes every active session of the member and every pending invite
+        that matches their `github_login` or `email`.
+    *   `disabled: false` enables the member again. They must then sign in again with GitHub.
+    *   It returns the updated `member`.
+
+### `TeamService/{ListInvites,CreateInvite,RegenerateInvite,RevokeInvite}`, admin
+*   `ListInvites` returns the pending invites that have not expired. It never returns an
+    invite's secret or its hash.
+*   `CreateInvite` takes `role` and exactly one of `github_login` and `email`.
+    *   When an active or disabled user already matches the target, it answers
+        `already_exists` and tells the admin to update or enable that user with
+        `UpdateMember`.
+    *   Otherwise it revokes any pending invite for the same target and creates the new one.
+        It returns `invite` and `invite_url`, and shows `invite_url` only this once.
+        `invite_url` is `https://jidoka.example.com/#/invite#<secret>`, or the relative
+        `/#/invite#<secret>` when `server.public_url` is not set.
+*   `RegenerateInvite` replaces `token_hash`, moves `expires_at` 7 days later, and returns the
+    new `invite_url`, again shown once.
+*   `RevokeInvite` sets `revoked_at` to now.
 
 ---
 
