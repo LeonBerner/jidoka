@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -24,15 +24,6 @@ import (
 func (f *fixture) connect(t *testing.T) {
 	t.Helper()
 	f.server.intake.Repositories = []string{"owner/repo"}
-}
-
-func decodeTicket(t *testing.T, body []byte) tickets.Ticket {
-	t.Helper()
-	var view tickets.Ticket
-	if err := json.Unmarshal(body, &view); err != nil {
-		t.Fatalf("%v: %s", err, body)
-	}
-	return view
 }
 
 func TestCreateJobReportsWhetherItCreatedTheJob(t *testing.T) {
@@ -319,107 +310,74 @@ func TestAutomationRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.server.schedule.Automations = []factory.Automation{{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Do the nightly work", Cron: cron}}
-	response, body := f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"next_due"`) || strings.Contains(string(body), "last_ticket") {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	listed := f.automations(t)
+	if len(listed) != 1 || listed[0].NextDue == nil || listed[0].LastJob != nil {
+		t.Fatalf("automations = %v", listed)
 	}
-	var listed struct {
-		Automations []sources.AutomationStatus `json:"automations"`
-	}
-	if err := json.Unmarshal(body, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if len(listed.Automations) != 1 || listed.Automations[0].Name != "nightly" || listed.Automations[0].Repo != "owner/repo" || listed.Automations[0].Agent != "default" || listed.Automations[0].Schedule != "0 9 * * *" || listed.Automations[0].Timezone != "UTC" || listed.Automations[0].Prompt != "Do the nightly work" {
-		t.Fatalf("automations = %+v", listed.Automations)
+	if got := listed[0]; got.Name != "nightly" || got.Spec.Repository != "owner/repo" || got.Spec.Pipeline != "default" || got.Spec.Schedule != "0 9 * * *" || got.Spec.Timezone != "UTC" || got.Spec.Prompt != "Do the nightly work" {
+		t.Fatalf("automation = %v", got)
 	}
 
-	response, body = f.call(t, http.MethodPost, "/api/v1/automations/nightly/run", f.token, nil)
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	first, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	if err != nil || !first.Created {
+		t.Fatalf("run: created = %v, err = %v", first.GetCreated(), err)
 	}
-	first := decodeTicket(t, body)
-	if first.Source != "schedule:nightly" || first.CreatedBy != "runner-1" {
-		t.Fatalf("ticket = %+v", first)
+	if first.Job.Source != "schedule" || first.Job.CreatedBy != "runner-1" {
+		t.Fatalf("job = %v", first.Job)
 	}
-	entries, err := f.store.Entries(t.Context(), first.ID)
+	entries, err := f.store.Entries(t.Context(), first.Job.Id)
 	if err != nil || len(entries) != 1 || entries[0].Body != "Do the nightly work" {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/v1/automations/nightly/run", f.token, nil)
-	if response.StatusCode != http.StatusOK || decodeTicket(t, body).ID != first.ID {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	again, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	if err != nil || again.Created || again.Job.Id != first.Job.Id {
+		t.Fatalf("second run = %v, err = %v", again, err)
 	}
-	if response, _ := f.call(t, http.MethodPost, "/api/v1/automations/missing/run", f.token, nil); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("status = %d", response.StatusCode)
+	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "missing"}); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing automation: err = %v", err)
 	}
-	if _, _, err := f.store.Apply(t.Context(), first.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Checked 3 PRs"}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), first.Job.Id, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Checked 3 PRs"}); err != nil {
 		t.Fatal(err)
 	}
-	response, body = f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
-	if err := json.Unmarshal(body, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if len(listed.Automations) != 1 || listed.Automations[0].LastTicket == nil || listed.Automations[0].LastTicket.ID != first.ID || listed.Automations[0].LastTicket.State != tickets.StateDone || listed.Automations[0].LastTicket.Outcome != "Checked 3 PRs" {
-		t.Fatalf("automations = %+v", listed.Automations)
+	listed = f.automations(t)
+	if len(listed) != 1 || listed[0].LastJob == nil || listed[0].LastJob.Job.Id != first.Job.Id || listed[0].LastJob.Job.State != jidokav1.JobState_JOB_STATE_DONE || listed[0].LastJob.Outcome != "Checked 3 PRs" {
+		t.Fatalf("automations = %v", listed)
 	}
 
 	// An edited prompt overrides this run only without changing the saved prompt.
-	response, body = f.call(t, http.MethodPost, "/api/v1/automations/nightly/run", f.token, map[string]string{"prompt": "  Focus only on flaky tests  "})
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("edited run status = %d: %s", response.StatusCode, body)
+	prompt := "  Focus only on flaky tests  "
+	edited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &prompt})
+	if err != nil || !edited.Created {
+		t.Fatalf("edited run: created = %v, err = %v", edited.GetCreated(), err)
 	}
-	edited := decodeTicket(t, body)
-	if edited.ID == first.ID {
-		t.Fatalf("expected a new ticket, got %s", edited.ID)
+	if edited.Job.Id == first.Job.Id {
+		t.Fatalf("expected a new job, got %s", edited.Job.Id)
 	}
-	entries, err = f.store.Entries(t.Context(), edited.ID)
+	entries, err = f.store.Entries(t.Context(), edited.Job.Id)
 	if err != nil || len(entries) != 1 || entries[0].Body != "Focus only on flaky tests" {
 		t.Fatalf("edited entries = %+v, err = %v", entries, err)
 	}
-	response, body = f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
-	if err := json.Unmarshal(body, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if listed.Automations[0].Prompt != "Do the nightly work" {
-		t.Fatalf("saved prompt changed to %q", listed.Automations[0].Prompt)
+	if listed := f.automations(t); listed[0].Spec.Prompt != "Do the nightly work" {
+		t.Fatalf("saved prompt changed to %q", listed[0].Spec.Prompt)
 	}
 
-	// End the edited run, then confirm an empty JSON object falls back to the saved prompt.
-	if _, err := f.store.Cancel(t.Context(), edited.ID, "test"); err != nil {
+	// End the edited run, then confirm a run with no overrides falls back to the saved prompt.
+	if _, err := f.store.Cancel(t.Context(), edited.Job.Id, "test"); err != nil {
 		t.Fatal(err)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/v1/automations/nightly/run", f.token, map[string]any{})
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("empty object run status = %d: %s", response.StatusCode, body)
+	fallback, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	if err != nil || !fallback.Created {
+		t.Fatalf("no-override run: created = %v, err = %v", fallback.GetCreated(), err)
 	}
-	fallback := decodeTicket(t, body)
-	entries, err = f.store.Entries(t.Context(), fallback.ID)
+	entries, err = f.store.Entries(t.Context(), fallback.Job.Id)
 	if err != nil || len(entries) != 1 || entries[0].Body != "Do the nightly work" {
 		t.Fatalf("fallback entries = %+v, err = %v", entries, err)
 	}
 
-	// Reject a blank prompt override or malformed JSON body.
-	if response, body := f.call(t, http.MethodPost, "/api/v1/automations/nightly/run", f.token, map[string]string{"prompt": "   "}); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("blank prompt status = %d: %s", response.StatusCode, body)
-	}
-	badReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.http.URL+"/api/v1/automations/nightly/run", strings.NewReader("{bad"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	badReq.Header.Set("Authorization", "Bearer "+f.token)
-	badResp, err := http.DefaultClient.Do(badReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-	badResp.Body.Close()
-	if badResp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("malformed json status = %d", badResp.StatusCode)
+	// A blank prompt override is not a prompt.
+	blank := "   "
+	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &blank}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("blank prompt: err = %v", err)
 	}
 }
 
@@ -438,94 +396,74 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	f.server.schedule.Automations = []factory.Automation{{Name: "from-file", Repo: "owner/repo", Preset: "default", Prompt: "File prompt", Cron: cron}}
 
 	// Reject colliding with a file automation or invalid inputs.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]string{
-		"name": "from-file", "repo": "owner/repo", "preset": "default", "prompt": "Clash",
-	}); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("file clash = %d %s", resp.StatusCode, body)
+	if _, err := f.createAutomation(t, "from-file", automationSpec("Clash")); codeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("file clash: err = %v", err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]string{
-		"name": "bad-tz", "repo": "owner/repo", "preset": "default", "prompt": "Go", "timezone": "UTC",
-	}); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("timezone without schedule = %d %s", resp.StatusCode, body)
+	badTimezone := automationSpec("Go")
+	badTimezone.Timezone = "UTC"
+	if _, err := f.createAutomation(t, "bad-tz", badTimezone); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("timezone without schedule: err = %v", err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]string{
-		"name": "bad-harness", "repo": "owner/repo", "preset": "default", "prompt": "Go", "harness": "unknown",
-	}); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad harness = %d %s", resp.StatusCode, body)
+	badHarness := automationSpec("Go")
+	badHarness.Harness = "unknown"
+	if _, err := f.createAutomation(t, "bad-harness", badHarness); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad harness: err = %v", err)
 	}
 
 	// Create a manual-only automation with harness and model.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]string{
-		"name":    "codex-audit",
-		"repo":    "owner/repo",
-		"preset":  "default",
-		"harness": "codex",
-		"model":   "gpt-5-codex",
-		"prompt":  "Audit the repo.",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("create = %d %s", resp.StatusCode, body)
+	audit := automationSpec("Audit the repo.")
+	audit.Harness, audit.Model = "codex", "gpt-5-codex"
+	created, err := f.createAutomation(t, "codex-audit", audit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Name != "codex-audit" || !created.Editable || created.Spec.Model != "gpt-5-codex" {
+		t.Fatalf("created = %v", created)
+	}
+	if _, err := f.createAutomation(t, "codex-audit", audit); codeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("saved clash: err = %v", err)
 	}
 
 	// List returns both file (editable=false) and UI (editable=true, no next_due).
-	resp, body = f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("list = %d %s", resp.StatusCode, body)
+	listed := f.automations(t)
+	if len(listed) != 2 {
+		t.Fatalf("automations = %v", listed)
 	}
-	var listed struct {
-		Automations []sources.AutomationStatus `json:"automations"`
-	}
-	if err := json.Unmarshal(body, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if len(listed.Automations) != 2 {
-		t.Fatalf("automations = %+v", listed.Automations)
-	}
-	uiItem, fileItem := listed.Automations[0], listed.Automations[1]
-	if uiItem.Name != "codex-audit" || !uiItem.Editable || uiItem.NextDue != nil || uiItem.Harness != "codex" || uiItem.Model != "gpt-5-codex" {
-		t.Fatalf("uiItem = %+v", uiItem)
+	uiItem, fileItem := listed[0], listed[1]
+	if uiItem.Name != "codex-audit" || !uiItem.Editable || uiItem.NextDue != nil || uiItem.Spec.Harness != "codex" || uiItem.Spec.Model != "gpt-5-codex" {
+		t.Fatalf("uiItem = %v", uiItem)
 	}
 	if fileItem.Name != "from-file" || fileItem.Editable || fileItem.NextDue == nil {
-		t.Fatalf("fileItem = %+v", fileItem)
+		t.Fatalf("fileItem = %v", fileItem)
 	}
 
 	// Update UI automation (omitting timezone defaults cleanly to UTC); reject editing or deleting file automation.
-	resp, body = f.call(t, http.MethodPut, "/api/v1/automations/codex-audit", f.token, map[string]string{
-		"repo":     "owner/other",
-		"preset":   "default",
-		"harness":  "claude",
-		"model":    "opus",
-		"schedule": "0 8 * * 1-5",
-		"prompt":   "Updated audit prompt.",
-	})
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"timezone":"UTC"`) {
-		t.Fatalf("update = %d %s", resp.StatusCode, body)
+	next := automationSpec("Updated audit prompt.")
+	next.Repository, next.Harness, next.Model, next.Schedule = "owner/other", "claude", "opus", "0 8 * * 1-5"
+	updated, err := f.updateAutomation(t, "codex-audit", next)
+	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" {
+		t.Fatalf("update = %v, err = %v", updated, err)
 	}
-	if resp, body := f.call(t, http.MethodPut, "/api/v1/automations/from-file", f.token, map[string]string{
-		"repo": "owner/repo", "preset": "default", "prompt": "No",
-	}); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("edit file = %d %s", resp.StatusCode, body)
+	if _, err := f.updateAutomation(t, "from-file", automationSpec("No")); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("edit file: err = %v", err)
 	}
-	if resp, body := f.call(t, http.MethodDelete, "/api/v1/automations/from-file", f.token, nil); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("delete file = %d %s", resp.StatusCode, body)
+	if err := f.deleteAutomation(t, "from-file"); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("delete file: err = %v", err)
+	}
+	if _, err := f.updateAutomation(t, "missing", automationSpec("No")); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("update missing: err = %v", err)
 	}
 
-	// Run with per-run overrides and verify ticket & job detail reflect them.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/codex-audit/run", f.token, map[string]string{
-		"repo":    "owner/repo",
-		"preset":  "default",
-		"harness": "codex",
-		"model":   "gpt-5.3-codex",
-		"prompt":  "One-off Codex run.",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run override = %d %s", resp.StatusCode, body)
+	// Run with per-run overrides and verify the job reflects them.
+	repository, harness, model, prompt := "owner/repo", "codex", "gpt-5.3-codex", "One-off Codex run."
+	started, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Harness: &harness, Model: &model, Prompt: &prompt})
+	if err != nil || !started.Created {
+		t.Fatalf("run override: created = %v, err = %v", started.GetCreated(), err)
 	}
-	started := decodeTicket(t, body)
-	if started.Repo != "owner/repo" || started.Harness != "codex" || started.Model != "gpt-5.3-codex" {
-		t.Fatalf("started = %+v", started)
+	if got := started.Job; got.Repository != "owner/repo" || got.Harness != "codex" || got.Model != "gpt-5.3-codex" {
+		t.Fatalf("started = %v", got)
 	}
-	if _, err := f.store.Cancel(t.Context(), started.ID, "test"); err != nil {
+	if _, err := f.store.Cancel(t.Context(), started.Job.Id, "test"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -533,16 +471,16 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	if removed, err := f.store.RemoveProject(t.Context(), "owner/other"); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/automations/codex-audit/run", f.token, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "not connected") {
-		t.Fatalf("run disconnected = %d %s", resp.StatusCode, body)
+	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit"}); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {
+		t.Fatalf("run disconnected: err = %v", err)
 	}
 
 	// Delete UI automation.
-	if resp, body := f.call(t, http.MethodDelete, "/api/v1/automations/codex-audit", f.token, nil); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("delete = %d %s", resp.StatusCode, body)
+	if err := f.deleteAutomation(t, "codex-audit"); err != nil {
+		t.Fatal(err)
 	}
-	if resp, body := f.call(t, http.MethodDelete, "/api/v1/automations/codex-audit", f.token, nil); resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("second delete = %d %s", resp.StatusCode, body)
+	if err := f.deleteAutomation(t, "codex-audit"); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("second delete: err = %v", err)
 	}
 }
 
@@ -693,9 +631,9 @@ func TestStatsRouteFiltersByRepoAndReportsModelsAndSpend(t *testing.T) {
 	}
 }
 
-func TestPresetsRouteListsEachPresetsSteps(t *testing.T) {
+func TestListPipelinesListsEachPipelinesSteps(t *testing.T) {
 	f := newFixture(t)
-	f.server.presets = presetViews(&factory.Factory{
+	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runnerv1.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "jidoka agent writer"}}},
 			"default": {Name: "default", Description: "Do the work.", Steps: []runnerv1.Step{{Name: "work", Run: "review.sh"}}},
@@ -706,27 +644,33 @@ func TestPresetsRouteListsEachPresetsSteps(t *testing.T) {
 			"revise": {Name: "revise", Harness: "codex"},
 		},
 		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"},
-	})
-	response, body := f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
 	// Each step names its command, referenced scripts, and the agents it runs.
-	items := `[` +
-		`{"name":"default","description":"Do the work.","steps":[{"name":"work","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"}],"agents":[{"name":"review","harness":"agy","model":"gemini-4-neon-high"},{"name":"revise","harness":"codex"}]}]},` +
-		`{"name":"spec","description":"Write a spec.","steps":[{"name":"checkout","run":"checkout.sh","agents":[]},{"name":"write","run":"jidoka agent writer","agents":[{"name":"writer","harness":"claude"}]}]}]`
-	want := `{"default":"default","pipelines":` + items + `,"presets":` + items + `}`
-	if strings.TrimSpace(string(body)) != want {
-		t.Fatalf("body = %s\nwant = %s", body, want)
+	want := []*jidokav1.Pipeline{
+		{Name: "default", Description: "Do the work.", Steps: []*jidokav1.StepDefinition{{
+			Name:    "work",
+			Run:     "review.sh",
+			Scripts: []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"}},
+			Agents:  []*jidokav1.AgentRef{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "codex"}},
+		}}},
+		{Name: "spec", Description: "Write a spec.", Steps: []*jidokav1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Agents: []*jidokav1.AgentRef{}},
+			{Name: "write", Run: "jidoka agent writer", Agents: []*jidokav1.AgentRef{{Name: "writer", Harness: "claude"}}},
+		}},
 	}
-	if response, _ := f.call(t, http.MethodGet, "/api/v1/presets", "", nil); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("signed out status = %d", response.StatusCode)
+	listed := f.pipelines(t)
+	if listed.DefaultPipeline != "default" {
+		t.Fatalf("default pipeline = %q", listed.DefaultPipeline)
+	}
+	requireProtos(t, want, listed.Pipelines)
+	if _, err := f.pipelineClient().ListPipelines(t.Context(), connect.NewRequest(&jidokav1.ListPipelinesRequest{})); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("signed out: err = %v", err)
 	}
 }
 
-func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
+func TestListPipelinesResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 	f := newFixture(t)
-	loaded := &factory.Factory{
+	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"default": {
 				Name:        "default",
@@ -760,26 +704,21 @@ func TestPresetsRouteResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
 		},
 	}
-	f.server.factory = loaded
-	f.server.presets = presetViews(loaded)
-
-	response, body := f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	script := []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"}}
+	hour, checkout := durationpb.New(time.Hour), durationpb.New(5*time.Minute)
+	want := []*jidokav1.Pipeline{
+		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*jidokav1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
+			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "claude"}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "sonnet"}}},
+		}},
+		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Harness: "agy", Model: "gemini-4-neon-high", Timeout: hour, Steps: []*jidokav1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
+			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "opus"}}},
+		}},
 	}
-	items := `[` +
-		`{"name":"default","description":"Default pipeline.","timeout_millis":3600000,"steps":[` +
-		`{"name":"checkout","run":"checkout.sh","timeout_millis":300000,"agents":[]},` +
-		`{"name":"implement","run":"jidoka agent implement","agents":[{"name":"implement","harness":"claude"}]},` +
-		`{"name":"review","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\njidoka agent review\n"}],"agents":[{"name":"review","harness":"claude","model":"sonnet"}]}]},` +
-		`{"name":"neon","description":"Default pipeline on Antigravity (Gemini 4 Neon).","extends":"default","harness":"agy","model":"gemini-4-neon-high","timeout_millis":3600000,"steps":[` +
-		`{"name":"checkout","run":"checkout.sh","timeout_millis":300000,"agents":[]},` +
-		`{"name":"implement","run":"jidoka agent implement","agents":[{"name":"implement","harness":"agy","model":"gemini-4-neon-high"}]},` +
-		`{"name":"review","run":"review.sh","scripts":[{"path":"scripts/review.sh","content":"#!/bin/sh\njidoka agent review\n"}],"agents":[{"name":"review","harness":"claude","model":"opus"}]}]}]`
-	want := `{"default":"default","pipelines":` + items + `,"presets":` + items + `}`
-	if strings.TrimSpace(string(body)) != want {
-		t.Fatalf("body = %s\nwant = %s", body, want)
-	}
+	requireProtos(t, want, f.pipelines(t).Pipelines)
 }
 
 // ENG-132: Run again straight after Cancel must not revive the cancelled run.
@@ -901,11 +840,11 @@ func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
 	}
 }
 
-func TestPresetsRouteIncludesDeclaredInputs(t *testing.T) {
+func TestListPipelinesIncludesDeclaredInputs(t *testing.T) {
 	f := newFixture(t)
 	staging := "staging"
 	empty := ""
-	loaded := &factory.Factory{
+	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"default": {
 				Name:        "default",
@@ -924,34 +863,21 @@ func TestPresetsRouteIncludesDeclaredInputs(t *testing.T) {
 			},
 		},
 	}
-	f.server.factory = loaded
-	f.server.presets = presetViews(loaded)
 
-	response, body := f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	listed := f.pipelines(t).Pipelines
+	if len(listed) != 2 || len(listed[0].Inputs) != 0 {
+		t.Fatalf("pipelines = %v", listed)
 	}
-	var payload struct {
-		Presets []struct {
-			Name   string                     `json:"name"`
-			Inputs map[string]json.RawMessage `json:"inputs"`
-		} `json:"presets"`
+	// An input with no default is required, so its default is unset. An optional
+	// one that defaults to nothing has an empty default.
+	want := []*jidokav1.PipelineInput{
+		{Name: "environment", Description: "Target environment", DefaultValue: &staging},
+		{Name: "notes", Description: "Optional notes", DefaultValue: &empty},
+		{Name: "ref", Description: "Git ref to deploy"},
 	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		t.Fatalf("%v: %s", err, body)
-	}
-	if len(payload.Presets) != 2 || payload.Presets[0].Inputs != nil {
-		t.Fatalf("presets = %s", body)
-	}
-	deployInputs := payload.Presets[1].Inputs
-	if string(deployInputs["environment"]) != `{"description":"Target environment","default":"staging"}` {
-		t.Fatalf("environment = %s", deployInputs["environment"])
-	}
-	if string(deployInputs["notes"]) != `{"description":"Optional notes","default":""}` {
-		t.Fatalf("notes = %s", deployInputs["notes"])
-	}
-	if string(deployInputs["ref"]) != `{"description":"Git ref to deploy"}` {
-		t.Fatalf("ref = %s", deployInputs["ref"])
+	requireProtos(t, want, listed[1].Inputs)
+	if listed[1].Inputs[2].DefaultValue != nil || listed[1].Inputs[1].DefaultValue == nil {
+		t.Fatalf("defaults = %v", listed[1].Inputs)
 	}
 }
 

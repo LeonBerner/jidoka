@@ -86,7 +86,6 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 		Inputs: map[string]factory.Input{"environment": {Description: "Target"}, "notes": {Description: "Notes", Default: &empty}},
 		Steps:  []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
-	f.server.presets = presetViews(f.server.factory)
 	f.server.intake.Update("default", []string{"owner/repo"}, f.server.factory.Preset)
 
 	for name, work := range map[string]func(*jidokav1.CreateJobRequest){

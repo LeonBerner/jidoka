@@ -132,7 +132,7 @@ queued after it, so it takes the reloaded factory. Forges are the exception: the
 so every run uses the live ones.
 
 To reload a remote control plane, pass `--url` and `--token` (or set `JIDOKA_URL` and
-`JIDOKA_TOKEN`), or call `POST /api/v1/reload` with a full operator token.
+`JIDOKA_TOKEN`), or call `jidoka.v1.PipelineService/Reload` with a full operator token.
 
 These settings still need a control plane restart to take effect (when they differ during a
 reload, `jidoka reload` names them and does not apply them):

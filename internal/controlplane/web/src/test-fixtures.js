@@ -42,11 +42,11 @@ export function connectReply(message = {}) {
 // connectFailure answers a Connect call with an error, as the control plane
 // does: an HTTP status that follows the code, and the code and message in JSON.
 export function connectFailure(code, message) {
-  const status = { unauthenticated: 401, permission_denied: 403, not_found: 404, failed_precondition: 400, internal: 500 }[code] ?? 500;
+  const status = { unauthenticated: 401, permission_denied: 403, not_found: 404, failed_precondition: 400, invalid_argument: 400, already_exists: 409, internal: 500 }[code] ?? 500;
   return new Response(JSON.stringify({ code, message }), { status, headers: { "Content-Type": "application/json" } });
 }
 
-// The messages of JobService and RunService, as the generated client hands them
+// The messages of the services, as the generated client hands them
 // over. They load through Vite, since the generated modules are TypeScript with
 // enums, which Node cannot run as they are. Every builder fills what a test
 // leaves out with the generated defaults, and takes times as ISO strings,
@@ -58,10 +58,10 @@ export async function contract() {
   const { testVite } = await import("./test-vite.js");
   const { create } = await import("@bufbuild/protobuf");
   const server = await testVite();
-  const [jobsModule, runsModule] = await Promise.all(["/src/gen/jidoka/v1/jobs_pb.ts", "/src/gen/jidoka/v1/runs_pb.ts"].map(file => server.ssrLoadModule(file)));
-  const m = { ...jobsModule, ...runsModule };
-  const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time"];
-  const durationFields = ["duration", "elapsed"];
+  const modules = await Promise.all(["jobs", "runs", "runners", "automations", "pipelines", "agents"].map(name => server.ssrLoadModule(`/src/gen/jidoka/v1/${name}_pb.ts`)));
+  const m = Object.assign({}, ...modules);
+  const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue"];
+  const durationFields = ["duration", "elapsed", "timeout", "idleTimeout"];
   const prepared = init => Object.fromEntries(Object.entries(init).map(([key, value]) => {
     if (timeFields.includes(key) && (typeof value === "string" || typeof value === "number" || value instanceof Date)) return [key, at(value)];
     if (durationFields.includes(key) && typeof value === "number") return [key, { seconds: BigInt(Math.floor(value / 1000)), nanos: (value % 1000) * 1e6 }];
@@ -106,6 +106,33 @@ export async function contract() {
       return connectReply(toJson(m.ListJobsResponseSchema, create(m.ListJobsResponseSchema, { jobs: page, total: matching.length, limit: limit ?? 0, offset, hasMore: offset + page.length < matching.length, counts, sources })));
     },
     pipelineStep: init => build(m.PipelineStepSchema, init),
+    // An automation, with its spec and the job it started last: { spec: {
+    // repository, pipeline, ... }, lastJob: { job: job({ ... }), outcome } }.
+    automation: ({ spec = {}, lastJob, ...init } = {}) => build(m.AutomationSchema, {
+      ...init,
+      spec: build(m.AutomationSpecSchema, spec),
+      lastJob: lastJob && build(m.LastJobSchema, lastJob),
+    }),
+    listAutomations: (automations = []) => build(m.ListAutomationsResponseSchema, { automations }),
+    // A pipeline, with the inputs, triggers and steps it declares as plain
+    // objects. A step names its gate, trigger, scripts and agents the same way.
+    pipelineSpec: ({ inputs = [], onMerge = [], steps = [], ...init } = {}) => build(m.PipelineSchema, {
+      ...init,
+      inputs: inputs.map(input => build(m.PipelineInputSchema, input)),
+      onMerge: onMerge.map(trigger => build(m.PipelineTriggerSchema, trigger)),
+      steps: steps.map(({ gate, trigger, scripts = [], agents = [], ...step }) => build(m.StepDefinitionSchema, {
+        ...step,
+        gate: gate && build(m.StepGateSchema, prepared(gate)),
+        trigger: trigger && build(m.PipelineTriggerSchema, trigger),
+        scripts: scripts.map(script => build(m.StepScriptSchema, script)),
+        agents: agents.map(agent => build(m.AgentRefSchema, agent)),
+      })),
+    }),
+    // listPipelines is a ListPipelinesResponse: { pipelines, defaultPipeline, factoryUpdates }.
+    listPipelines: ({ pipelines = [], ...rest } = {}) => build(m.ListPipelinesResponseSchema, { pipelines, ...rest }),
+    // An agent file, with the pipeline steps that run it in uses.
+    agent: ({ uses = [], ...init } = {}) => build(m.AgentSchema, { ...init, uses: uses.map(use => build(m.AgentUseSchema, use)) }),
+    listAgents: (agents = []) => build(m.ListAgentsResponseSchema, { agents }),
     runEvent: init => build(m.RunEventSchema, init),
     // getJob is a GetJobResponse. Pass the messages built above.
     getJob: ({ job, history = [], runs = [], figures, steps = [], children = [], ...rest } = {}) => build(m.GetJobResponseSchema, { job, history, runs, figures, steps, children, ...rest }),
@@ -136,3 +163,6 @@ export function connectRequest(url, init = {}) {
 // run services; procedure is the method's name, such as "GetJob".
 export const isJobsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.JobService/${procedure}`);
 export const isRunsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.RunService/${procedure}`);
+export const isAutomationsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.AutomationService/${procedure}`);
+export const isPipelinesCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.PipelineService/${procedure}`);
+export const isAgentsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.AgentService/${procedure}`);

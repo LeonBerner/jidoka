@@ -19,7 +19,7 @@ import { NewJobPage } from "./new-job/new-job-page";
 import { RunnersPage } from "./runners/runners-page";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup.js";
 import { SettingsPage } from "./settings/shell.jsx";
-import { clearSettingsCache } from "./settings/use-resource.js";
+import { clearSettingsCache } from "./settings/use-resource";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts.js";
 import { SignIn } from "./sign-in.jsx";
 import "./styles.css";

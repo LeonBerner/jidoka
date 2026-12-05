@@ -3,7 +3,10 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
+import { connectReply, isAgentsCall, isJobsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
+
+// The factory's files as the API names their state, for the ones a test marks.
+const fileStatuses = { edited: "FACTORY_FILE_STATUS_EDITED", outdated: "FACTORY_FILE_STATUS_OUTDATED", missing: "FACTORY_FILE_STATUS_MISSING" };
 
 const check = (name, ok, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
@@ -110,15 +113,15 @@ test("Settings: a new install opens on the overview, each page has a route, and 
       tokens = tokens.map(token => token.name === name && !token.revoked_at ? { ...token, revoked_at: now } : token);
       return reply(200, { tokens });
     }
-    if (url === "/api/v1/pipelines") return reply(200, {
-      default: "default",
+    if (isPipelinesCall(url, "ListPipelines")) return connectReply({
+      defaultPipeline: "default",
       pipelines: [
         {
           name: "default",
           description: "Implement and open a pull request.",
-          timeout_millis: 3600000,
+          timeout: "3600s",
           steps: [
-            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout_millis: 300000, agents: [] },
+            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: "300s" },
             { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude", model: "opus" }] },
             { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "sonnet" }] },
           ],
@@ -129,24 +132,23 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           extends: "default",
           harness: "agy",
           model: "gemini-4-neon-high",
-          timeout_millis: 3600000,
+          timeout: "3600s",
           steps: [
-            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout_millis: 300000, agents: [] },
+            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: "300s" },
             { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "agy", model: "gemini-4-neon-high" }] },
             { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "opus" }] },
           ],
         },
       ],
-      ...(factoryUpdates.length ? { updates: factoryUpdates } : {}),
+      factoryUpdates: factoryUpdates.map(file => ({ path: file.path, status: fileStatuses[file.status] })),
     });
-    if (url === "/api/v1/agents") return reply(200, {
+    if (isAgentsCall(url, "ListAgents")) return connectReply({
       agents: [
         {
           name: "implement",
           harness: "claude",
           model: "opus",
           prompt: "Implement the requested change with tests.",
-          pipelines: ["default", "neon"],
           uses: [
             { pipeline: "default", step: "implement", harness: "claude", model: "opus" },
             { pipeline: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
@@ -157,7 +159,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           harness: "claude",
           model: "sonnet",
           prompt: "Review the diff carefully.",
-          pipelines: ["default", "neon"],
           uses: [
             { pipeline: "default", step: "review", harness: "claude", model: "sonnet" },
             { pipeline: "neon", step: "review", harness: "claude", model: "opus" },
@@ -168,7 +169,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           harness: "codex",
           model: "gpt-5",
           prompt: "Implement the requested change with tests.",
-          pipelines: ["legacy"],
           uses: [
             { pipeline: "legacy", step: "implement", harness: "codex", model: "gpt-5" },
           ],
@@ -177,7 +177,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           name: "spec-writer",
           harness: "agy",
           prompt: "Write a detailed specification.",
-          pipelines: ["spec"],
           uses: [
             { pipeline: "spec", step: "write", harness: "agy" },
           ],
@@ -186,8 +185,6 @@ test("Settings: a new install opens on the overview, each page has a route, and 
           name: "unused-codex",
           harness: "codex",
           prompt: "Legacy unused instructions.",
-          pipelines: [],
-          uses: [],
         },
       ],
     });
@@ -504,7 +501,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   let signedIn = true;
   let githubHandle = "jidoka-bot";
   let setupVersion = 1;
-  let holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/v1/pipelines", "/api/v1/agents"]);
+  let holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/jidoka.v1.PipelineService/ListPipelines", "/api/jidoka.v1.AgentService/ListAgents"]);
   let failRoutes = new Map();
   const pending = new Map();
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
@@ -537,11 +534,11 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     tokens: [{ name: "alice", role: "operator", prefix: "mch_1a2b", created_at: "2026-11-01T12:00:00Z", current: true }],
   });
   const makePipelines = () => ({
-    default: "default",
-    pipelines: [{ name: "default", description: "Default pipeline.", steps: [{ name: "checkout", run: "checkout.sh", agents: [] }] }],
+    defaultPipeline: "default",
+    pipelines: [{ name: "default", description: "Default pipeline.", steps: [{ name: "checkout", run: "checkout.sh" }] }],
   });
   const makeAgents = () => ({
-    agents: [{ name: "implement", harness: "claude", model: "opus", prompt: "Implement.", pipelines: ["default"], uses: [] }],
+    agents: [{ name: "implement", harness: "claude", model: "opus", prompt: "Implement.", uses: [{ pipeline: "default", step: "checkout", harness: "claude", model: "opus" }] }],
   });
 
   const respond = url => {
@@ -550,8 +547,8 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     if (url === "/api/v1/settings/github") return reply(200, makeGitHub());
     if (url === "/api/v1/settings/linear") return reply(200, makeLinear());
     if (url === "/api/v1/tokens") return reply(200, makeTokens());
-    if (url === "/api/v1/pipelines") return reply(200, makePipelines());
-    if (url === "/api/v1/agents") return reply(200, makeAgents());
+    if (url === "/api/jidoka.v1.PipelineService/ListPipelines") return connectReply(makePipelines());
+    if (url === "/api/jidoka.v1.AgentService/ListAgents") return connectReply(makeAgents());
     return reply(404, { error: `no route ${url}` });
   };
 
@@ -571,13 +568,15 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
     if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
     if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-    if (holdRoutes.has(url)) {
+    // A Connect read carries its request in the query, so a route is its path.
+    const route = String(url).split("?")[0];
+    if (holdRoutes.has(route)) {
       return new Promise(resolve => {
-        if (!pending.has(url)) pending.set(url, []);
-        pending.get(url).push(() => resolve(respond(url)));
+        if (!pending.has(route)) pending.set(route, []);
+        pending.get(route).push(() => resolve(respond(route)));
       });
     }
-    return respond(url);
+    return respond(route);
   };
 
   const release = async url => {
@@ -678,7 +677,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1));
 
   // Now hold requests again and switch between cached tabs: cached data renders immediately with no skeleton flash.
-  holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/v1/pipelines", "/api/v1/agents"]);
+  holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/jidoka.v1.PipelineService/ListPipelines", "/api/jidoka.v1.AgentService/ListAgents"]);
   setupVersion = 2;
   await go("#/settings/projects");
   assert.equal(heading(), "Projects");
@@ -722,8 +721,8 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   assert.equal(document.querySelector("[data-settings-skeleton]"), null);
   assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1);
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Pipelines and agents"]'));
-  await release("/api/v1/pipelines");
-  await release("/api/v1/agents");
+  await release("/api/jidoka.v1.PipelineService/ListPipelines");
+  await release("/api/jidoka.v1.AgentService/ListAgents");
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   // Signing out clears both the SWR resource cache and setup state so the next session cold-loads with skeletons.
@@ -1012,31 +1011,31 @@ test("Settings surfaces linear.projects, github_issues and reload copy", { timeo
         docs: "https://example.com/linear.md#set-it-up",
       });
     }
-    if (url === "/api/v1/pipelines") return reply(200, {
-      default: "release",
+    if (isPipelinesCall(url, "ListPipelines")) return connectReply({
+      defaultPipeline: "release",
       pipelines: [
         {
           name: "release",
           description: "Build, pause for approval, and trigger deploy.",
-          runs_on: ["macos", "release"],
-          timeout_millis: 3600000,
-          inputs: {
-            version: { description: "Release tag to build" },
-            channel: { description: "Target channel", default: "stable" },
-            notes: { default: "" },
-          },
-          on_merge: [
-            { pipeline: "notify", vars: { env: "prod", channel: "releases" } },
+          runsOn: ["macos", "release"],
+          timeout: "3600s",
+          inputs: [
+            { name: "channel", description: "Target channel", defaultValue: "stable" },
+            { name: "notes", defaultValue: "" },
+            { name: "version", description: "Release tag to build" },
+          ],
+          onMerge: [
+            { pipeline: "notify", inputs: { env: "prod", channel: "releases" } },
           ],
           steps: [
-            { name: "build", run: "build.sh", agents: [] },
-            { name: "approve-prod", gate: { message: "Promote to production?", timeout_millis: 86400000, details: "smoke.md" }, agents: [] },
-            { name: "deploy-staging", trigger: { pipeline: "deploy", vars: { region: "us-east", env: "staging" } }, agents: [] },
+            { name: "build", run: "build.sh" },
+            { name: "approve-prod", gate: { message: "Promote to production?", timeout: "86400s", details: "smoke.md" } },
+            { name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { region: "us-east", env: "staging" } } },
           ],
         },
       ],
     });
-    if (url === "/api/v1/agents") return reply(200, { agents: [] });
+    if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
     return reply(404, { error: `no route ${url}` });
   };
 

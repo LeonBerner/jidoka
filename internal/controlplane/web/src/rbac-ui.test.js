@@ -3,7 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
+import { connectReply, isJobsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
 
 async function eventually(check, attempts = 60) {
   for (let i = 0; i < attempts; i++) {
@@ -135,7 +135,7 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (url.startsWith("/api/v1/stats")) return reply(200, { days: 14, repositories: [], jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 }, daily: [], presets: [], repos: [], sources: [], models: [], model_steps: [] });
       if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
-      if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Code.", steps: [] }] });
+      if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Code.", steps: [] }] });
       if (url === "/api/v1/repositories") return reply(200, { repositories: [] });
       return reply(404, { error: `unexpected ${url}` });
     },

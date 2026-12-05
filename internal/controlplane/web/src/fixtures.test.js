@@ -14,7 +14,7 @@ const schemas = await contract();
 const fixtureDir = new URL("../e2e/fixtures/", import.meta.url);
 const scenarios = readdirSync(fixtureDir).filter(name => name.endsWith(".json"));
 
-const procedureOf = pathname => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService)\/(\w+)$/)?.[1];
+const procedureOf = pathname => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService)\/(\w+)$/)?.[1];
 
 for (const file of scenarios) {
   const { responses } = JSON.parse(readFileSync(new URL(file, fixtureDir), "utf8"));

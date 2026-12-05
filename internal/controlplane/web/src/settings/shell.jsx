@@ -3,7 +3,7 @@ import { Hand } from "lucide-react";
 import { cn, focusRing, pressable } from "@/lib/utils";
 import { settingsHref } from "../routes.js";
 import { resolveSettingsPage, visibleSettingsPages } from "../settings.js";
-import { PipelinesPage } from "./pipelines/pipelines-page.jsx";
+import { PipelinesPage } from "./pipelines/pipelines-page";
 import { factoryUpdates, missingSteps } from "../setup.js";
 import { AccountPage } from "./account/account-page.jsx";
 import { GitHubPage } from "./github/github-page.jsx";

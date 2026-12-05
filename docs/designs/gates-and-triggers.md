@@ -72,7 +72,7 @@ inputs:
 * **Non-interactive entrypoints:** `Factory.Validate` and `linearPoller` reject any preset configured as `server.default_preset` or `linear.preset` if it declares a required input (one with no default), because GitHub issue intake (`POST /api/v1/tickets`) and Linear assignments cannot supply custom `vars`.
 * **Automations (file + DB/UI) and MCP:**
   * File automations (`factory/automations/*.md`) accept an optional `vars:` YAML map in front matter, validated at load time against the automation's preset.
-  * DB/UI automations (`internal/tickets/automations.go`, `POST/PUT /api/v1/automations`, `POST /api/v1/automations/{name}/run`, and `automations-view.jsx`) persist and validate `vars` (JSON column on `automations`) and support per-run `vars` overrides.
+  * DB/UI automations (`internal/tickets/automations.go`, `jidoka.v1.AutomationService`, and `src/automations/`) persist and validate `vars` (JSON column on `automations`) and support per-run `vars` overrides.
   * MCP `run_job` (`internal/controlplane/mcp_http.go`) adds an optional `vars` object (`map[string]string`) for custom jobs.
   * The **New job** page (`new-job-page.jsx`) renders one input field per declared input on the selected preset (pre-filled with defaults, marking required inputs) and sends them in `vars` to `POST /jidoka/run`.
   * The job page displays non-empty job inputs under job facts.

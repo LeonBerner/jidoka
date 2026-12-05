@@ -3,7 +3,6 @@ package controlplane
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -119,7 +118,7 @@ func TestPresetsEqualComparesTriggerValues(t *testing.T) {
 	}
 }
 
-func TestListPresetsIncludesTriggerOnStepView(t *testing.T) {
+func TestListPipelinesIncludesTriggerOnStep(t *testing.T) {
 	loaded := &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"release": {
@@ -135,28 +134,13 @@ func TestListPresetsIncludesTriggerOnStepView(t *testing.T) {
 			},
 		},
 	}
-	srv := &Server{
-		presets: presetViews(loaded),
-		factory: loaded,
+	pipelines := pipelineMessages(loaded)
+	triggerStep := pipelines[0].Steps[1]
+	if triggerStep.Name != "start-deploy" || triggerStep.Trigger == nil || triggerStep.Trigger.Pipeline != "deploy" || triggerStep.Trigger.Inputs["environment"] != "staging" {
+		t.Fatalf("triggerStep = %v", triggerStep)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/presets", nil)
-	rec := httptest.NewRecorder()
-	srv.listPresets(rec, req, "tok")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
-	}
-	var resp struct {
-		Presets []presetView `json:"presets"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	triggerStep := resp.Presets[0].Steps[1]
-	if triggerStep.Name != "start-deploy" || triggerStep.Trigger == nil || triggerStep.Trigger.Preset != "deploy" || triggerStep.Trigger.Vars["environment"] != "staging" {
-		t.Fatalf("triggerStep = %+v", triggerStep)
-	}
-	if len(resp.Presets[0].OnMerge) != 1 || resp.Presets[0].OnMerge[0].Preset != "deploy" || resp.Presets[0].OnMerge[0].Vars["environment"] != "staging" {
-		t.Fatalf("onMerge = %+v", resp.Presets[0].OnMerge)
+	if len(pipelines[0].OnMerge) != 1 || pipelines[0].OnMerge[0].Pipeline != "deploy" || pipelines[0].OnMerge[0].Inputs["environment"] != "staging" {
+		t.Fatalf("onMerge = %v", pipelines[0].OnMerge)
 	}
 }
 
@@ -876,43 +860,22 @@ steps:
 	}
 
 	// 7. UI automation create rejects empty caller override; valid creation succeeds;
-	//    UI automation update rejects empty override; POST /api/v1/automations/{name}/run rejects empty override.
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/automations", rf.token, map[string]any{
-		"name":   "deploy-auto",
-		"repo":   "owner/alpha",
-		"preset": "default",
-		"prompt": "Deploy nightly",
-		"vars":   map[string]string{"environment": ""},
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "must not be empty") {
-		t.Fatalf("POST /api/v1/automations (env=\"\") = (%d, %s), want 400 must not be empty", resp.StatusCode, body)
+	//    UI automation update rejects empty override; RunAutomation rejects empty override.
+	deployAuto := func(inputs map[string]string) *jidokav1.AutomationSpec {
+		return &jidokav1.AutomationSpec{Repository: "owner/alpha", Pipeline: "default", Prompt: "Deploy nightly", Inputs: inputs}
 	}
-
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/automations", rf.token, map[string]any{
-		"name":   "deploy-auto",
-		"repo":   "owner/alpha",
-		"preset": "default",
-		"prompt": "Deploy nightly",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /api/v1/automations (default) = (%d, %s), want 201", resp.StatusCode, body)
+	if _, err := rf.createAutomation(t, "deploy-auto", deployAuto(map[string]string{"environment": ""})); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {
+		t.Fatalf("CreateAutomation (env=\"\") err = %v, want INVALID_ARGUMENT must not be empty", err)
 	}
-
-	resp, body = rf.call(t, http.MethodPut, "/api/v1/automations/deploy-auto", rf.token, map[string]any{
-		"repo":   "owner/alpha",
-		"preset": "default",
-		"prompt": "Deploy nightly",
-		"vars":   map[string]string{"environment": ""},
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "must not be empty") {
-		t.Fatalf("PUT /api/v1/automations/deploy-auto (env=\"\") = (%d, %s), want 400 must not be empty", resp.StatusCode, body)
+	if _, err := rf.createAutomation(t, "deploy-auto", deployAuto(nil)); err != nil {
+		t.Fatalf("CreateAutomation (default) = %v, want success", err)
 	}
-
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/automations/deploy-auto/run", rf.token, map[string]any{
-		"vars": map[string]string{"environment": ""},
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "must not be empty") {
-		t.Fatalf("POST /api/v1/automations/deploy-auto/run (env=\"\") = (%d, %s), want 400 must not be empty", resp.StatusCode, body)
+	if _, err := rf.updateAutomation(t, "deploy-auto", deployAuto(map[string]string{"environment": ""})); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {
+		t.Fatalf("UpdateAutomation (env=\"\") err = %v, want INVALID_ARGUMENT must not be empty", err)
+	}
+	emptyInputs := &jidokav1.PipelineInputValues{Values: map[string]string{"environment": ""}}
+	if _, err := rf.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-auto", Inputs: emptyInputs}); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {
+		t.Fatalf("RunAutomation (env=\"\") err = %v, want INVALID_ARGUMENT must not be empty", err)
 	}
 
 	// 8. Submitting default (without empty override) creates the parent job and delivers the child trigger.
@@ -921,7 +884,7 @@ steps:
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = (%d, %s)", resp.StatusCode, body)
 	}
@@ -944,15 +907,11 @@ steps:
 	}
 
 	// 9. Running the automation without an empty override succeeds with the non-empty default.
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/automations/deploy-auto/run", rf.token, map[string]any{})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /api/v1/automations/deploy-auto/run (default) = (%d, %s), want 201", resp.StatusCode, body)
+	started, err := rf.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-auto"})
+	if err != nil || !started.Created {
+		t.Fatalf("RunAutomation (default) = %v, err = %v, want a new job", started, err)
 	}
-	var autoTicket tickets.Ticket
-	if err := json.Unmarshal(body, &autoTicket); err != nil {
-		t.Fatal(err)
-	}
-	if autoTicket.Vars["environment"] != "staging" {
-		t.Fatalf("automation ticket vars = %+v, want environment=staging", autoTicket.Vars)
+	if started.Job.Inputs["environment"] != "staging" {
+		t.Fatalf("automation job inputs = %+v, want environment=staging", started.Job.Inputs)
 	}
 }

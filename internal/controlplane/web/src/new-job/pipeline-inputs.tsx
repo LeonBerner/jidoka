@@ -2,12 +2,12 @@ import type { ChangeEvent, KeyboardEvent } from "react";
 import { Code } from "@/components/ui/code";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import type { PipelineInput } from "../new-job";
+import type { DeclaredInput } from "../new-job";
 
 // PipelineInputs are the values the chosen pipeline asks for, each named as
 // the pipeline names it. A default fills the field and makes it optional.
 type PipelineInputsProps = {
-  declared: PipelineInput[];
+  declared: DeclaredInput[];
   values: Record<string, string>;
   errors: Record<string, string>;
   disabled: boolean;

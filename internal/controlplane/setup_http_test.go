@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -260,9 +261,8 @@ func TestSetupAndPresetsReportOutdatedFactoryFiles(t *testing.T) {
 	if !setup.Ready || check(setup, "Factory").Name != "" || len(setup.FactoryUpdates) != 0 {
 		t.Fatalf("setup = %+v", setup)
 	}
-	_, presetsRaw := f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
-	if strings.Contains(string(presetsRaw), "updates") {
-		t.Fatalf("unexpected updates in presets: %s", presetsRaw)
+	if updates := f.pipelines(t).FactoryUpdates; len(updates) != 0 {
+		t.Fatalf("unexpected factory updates in pipelines: %v", updates)
 	}
 
 	// Outdated, edited and missing files warn without marking setup unready.
@@ -288,16 +288,12 @@ func TestSetupAndPresetsReportOutdatedFactoryFiles(t *testing.T) {
 		t.Fatalf("factory_updates = %+v", setup.FactoryUpdates)
 	}
 
-	_, presetsRaw = f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
-	var presetsBody struct {
-		Updates []factory.FileUpdate `json:"updates"`
+	want := []*jidokav1.FactoryUpdate{
+		{Path: "agents/publish.md", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
+		{Path: "scripts/publish.sh", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
+		{Path: "scripts/revise.sh", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 	}
-	if err := json.Unmarshal(presetsRaw, &presetsBody); err != nil {
-		t.Fatal(err)
-	}
-	if len(presetsBody.Updates) != 3 || presetsBody.Updates[0].Path != "agents/publish.md" || presetsBody.Updates[1].Path != "scripts/publish.sh" || presetsBody.Updates[2].Path != "scripts/revise.sh" {
-		t.Fatalf("presets updates = %+v", presetsBody.Updates)
-	}
+	requireProtos(t, want, f.pipelines(t).FactoryUpdates)
 }
 
 func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {

@@ -621,8 +621,8 @@ Developer routes, all JSON. Errors are `{"error": "..."}` with 400, 401, 404 or 
 | `GET /api/v1/ledger` | `repo`, `since` | The G9 figures |
 | `GET /api/v1/runners` | | Each runner's name, harnesses and last contact |
 | `GET /api/v1/repositories` | | Connected repositories and the caller's name. The UI uses it to learn if it is signed in |
-| `GET /api/v1/automations` | | Each automation, next due time and last ticket |
-| `POST /api/v1/automations/{name}/run` | | Ticket |
+| `AutomationService/ListAutomations` | | Each automation, next due time and last job |
+| `AutomationService/RunAutomation` | `name`, optional overrides | Job |
 
 MCP tools mirror these: `assign_ticket(request_id, repo, issue_number | title+body)`,
 `get_ticket(id)`, `list_tickets(state, repo)`, `answer_ticket(id, text)` and

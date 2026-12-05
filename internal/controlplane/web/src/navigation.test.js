@@ -3,7 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isJobsCall, isListRunners, isRunsCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAgentsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
 
 const c = await contract();
 
@@ -57,8 +57,8 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
         cycle: { merged: 3, reviewed: 2, to_merge: { median: 7_200_000, p90: 10_800_000 }, to_pr: { median: 1_800_000, p90: 2_400_000 }, to_review: { median: 3_600_000, p90: 3_600_000 }, review_to_merge: { median: null, p90: null } },
         touches: { replies: 2, reruns: 1, reviews: 1, per_pr: 4 / 3 } });
     }
-    if (url === "/api/v1/pipelines") return reply(200, { default: "coding", pipelines: [{ name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [{ name: "implement", harness: "claude" }] }, { name: "publish", agents: [{ name: "publish", harness: "claude" }] }] }, { name: "spec", description: "Write a spec.", steps: [{ name: "checkout", agents: [] }, { name: "write", agents: [{ name: "writer", harness: "agy", model: "gemini-4-neon-high" }] }] }] });
-    if (url === "/api/v1/agents") return reply(200, { agents: [] });
+    if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [{ name: "implement", harness: "claude" }] }, { name: "publish", agents: [{ name: "publish", harness: "claude" }] }] }, { name: "spec", description: "Write a spec.", steps: [{ name: "checkout", agents: [] }, { name: "write", agents: [{ name: "writer", harness: "agy", model: "gemini-4-neon-high" }] }] }] });
+    if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
     if (isJobsCall(url, "CreateJob") && options.method === "POST") {
       started.push(connectRequest(url, options));
       const created = connectReply({ job: { id: "t_new", state: "JOB_STATE_QUEUED" }, created: true });

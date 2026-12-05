@@ -80,77 +80,55 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 	f.connect(t)
 
 	// Invalid base_branch rejected on create.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-		"name":        "bad-auto",
-		"repo":        "owner/repo",
-		"base_branch": "-invalid",
-		"pipeline":    "default",
-		"prompt":      "Run check",
-	})
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("create invalid base_branch status = %d, want 400: %s", resp.StatusCode, body)
+	invalid := automationSpec("Run check")
+	invalid.BaseBranch = "-invalid"
+	if _, err := f.createAutomation(t, "bad-auto", invalid); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("create invalid base_branch: err = %v, want INVALID_ARGUMENT", err)
 	}
 
 	// Create DB-backed automation with base_branch.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-		"name":        "staging-audit",
-		"repo":        "owner/repo",
-		"base_branch": "staging",
-		"pipeline":    "default",
-		"prompt":      "Audit staging",
-	})
-	if resp.StatusCode != http.StatusCreated || !strings.Contains(string(body), `"base_branch":"staging"`) {
-		t.Fatalf("create automation status = %d: %s", resp.StatusCode, body)
+	staging := automationSpec("Audit staging")
+	staging.BaseBranch = "staging"
+	created, err := f.createAutomation(t, "staging-audit", staging)
+	if err != nil || created.Spec.BaseBranch != "staging" {
+		t.Fatalf("create automation = %v, err = %v", created, err)
 	}
 
 	// Update automation base_branch.
-	resp, body = f.call(t, http.MethodPut, "/api/v1/automations/staging-audit", f.token, map[string]any{
-		"repo":        "owner/repo",
-		"base_branch": "release/2.0",
-		"pipeline":    "default",
-		"prompt":      "Audit release",
-	})
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"base_branch":"release/2.0"`) {
-		t.Fatalf("update automation status = %d: %s", resp.StatusCode, body)
+	release := automationSpec("Audit release")
+	release.BaseBranch = "release/2.0"
+	updated, err := f.updateAutomation(t, "staging-audit", release)
+	if err != nil || updated.Spec.BaseBranch != "release/2.0" {
+		t.Fatalf("update automation = %v, err = %v", updated, err)
 	}
 
 	// List automations includes base_branch.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"base_branch":"release/2.0"`) {
-		t.Fatalf("list automations status = %d: %s", resp.StatusCode, body)
+	if listed := f.automations(t); len(listed) != 1 || listed[0].Spec.BaseBranch != "release/2.0" {
+		t.Fatalf("list automations = %v", listed)
 	}
 
 	// Running automation inherits its saved base_branch.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/staging-audit/run", f.token, nil)
-	if resp.StatusCode != http.StatusCreated || !strings.Contains(string(body), `"base_branch":"release/2.0"`) {
-		t.Fatalf("run automation status = %d: %s", resp.StatusCode, body)
+	first, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit"})
+	if err != nil || !first.Created || first.Job.BaseBranch != "release/2.0" {
+		t.Fatalf("run automation = %v, err = %v", first, err)
 	}
 
-	// Cancel active ticket so we can test per-run base_branch override and validation.
-	var firstTicket struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(body, &firstTicket); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.cancelJob(t, firstTicket.ID, f.token); err != nil {
+	// Cancel active job so we can test per-run base_branch override and validation.
+	if _, err := f.cancelJob(t, first.Job.Id, f.token); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 
-	// Invalid override rejected with 400.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/staging-audit/run", f.token, map[string]any{
-		"base_branch": "a..b",
-	})
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("invalid override status = %d, want 400: %s", resp.StatusCode, body)
+	// Invalid override is INVALID_ARGUMENT.
+	bad := "a..b"
+	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &bad}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("invalid override: err = %v, want INVALID_ARGUMENT", err)
 	}
 
 	// Valid override replaces base_branch for this run only.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/staging-audit/run", f.token, map[string]any{
-		"base_branch": "develop",
-	})
-	if resp.StatusCode != http.StatusCreated || !strings.Contains(string(body), `"base_branch":"develop"`) {
-		t.Fatalf("override run status = %d: %s", resp.StatusCode, body)
+	develop := "develop"
+	override, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &develop})
+	if err != nil || !override.Created || override.Job.BaseBranch != "develop" {
+		t.Fatalf("override run = %v, err = %v", override, err)
 	}
 }
 

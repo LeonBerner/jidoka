@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
-import { runners as runnersClient, SignedOutError } from "../client";
-import type { PipelineSpec } from "../new-job";
+import { describeError, pipelines as pipelinesClient, runners as runnersClient, SignedOutError } from "../client";
 
 // RunOptions is what the New job form chooses from.
 export type RunOptions = {
-  pipelines: PipelineSpec[];
+  pipelines: Pipeline[];
   defaultPipeline?: string;
   repositories: string[];
   runners: Runner[];
@@ -34,11 +34,11 @@ export function useRunOptions(onSignedOut?: () => void) {
         return { loaded: false, runners: [] as Runner[] };
       });
     try {
-      const [pipelinesRes, repositories, runners] = await Promise.all([api("/api/v1/pipelines"), api("/api/v1/repositories"), loadRunners]);
+      const [listed, repositories, runners] = await Promise.all([pipelinesClient.listPipelines({}), api("/api/v1/repositories"), loadRunners]);
       if (!mounted.current || seq !== loadSeq.current) return;
       setOptions({
-        pipelines: pipelinesRes.pipelines || pipelinesRes.presets || [],
-        defaultPipeline: pipelinesRes.default,
+        pipelines: listed.pipelines,
+        defaultPipeline: listed.defaultPipeline,
         repositories: repositories.repositories || [],
         runners: runners.runners,
         runnersLoaded: runners.loaded,
@@ -47,7 +47,7 @@ export function useRunOptions(onSignedOut?: () => void) {
     } catch (failure) {
       if (!mounted.current || seq !== loadSeq.current) return;
       if (failure instanceof SignedOutError) onSignedOut?.();
-      else setLoadError(failure instanceof Error ? failure.message : String(failure));
+      else setLoadError(describeError(failure));
     }
   }, [onSignedOut]);
 

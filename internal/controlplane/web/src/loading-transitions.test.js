@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isJobsCall, isListRunners, isRunsCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
 
 const c = await contract();
 
@@ -326,7 +326,7 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   const env = await setupDOM(context, {
     url: "http://localhost/#/runners",
     fetchImpl: async url => {
-      if (url === "/api/v1/pipelines") return pipelinesDeferred.promise;
+      if (isPipelinesCall(url, "ListPipelines")) return pipelinesDeferred.promise;
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
       if (isListRunners(url)) return connectReply({ runners: [] });
       return reply(404, { error: `unexpected ${url}` });
@@ -348,7 +348,7 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   assert.equal(document.querySelector("h1").textContent, "New job", "the title shows while the form loads");
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
 
-  await act(async () => pipelinesDeferred.resolve(reply(200, { default: "ship", pipelines: [{ name: "ship", steps: [{ name: "work", agents: [] }] }] })));
+  await act(async () => pipelinesDeferred.resolve(connectReply({ defaultPipeline: "ship", pipelines: [{ name: "ship", steps: [{ name: "work" }] }] })));
   await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
   assert.equal(document.querySelector("[data-new-job-skeleton]"), null);
 });
@@ -359,23 +359,19 @@ test("Automations renders list skeleton and shows option loading + retryable err
   let failOptions = true;
   const automation = {
     name: "nightly-audit",
-    repo: "owner/app",
-    agent: "default",
-    schedule: "0 9 * * 1-5",
-    timezone: "UTC",
-    prompt: "Audit dependencies.",
+    spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Audit dependencies." },
     editable: true,
   };
 
   const env = await setupDOM(context, {
     url: "http://localhost/#/automations",
     fetchImpl: async url => {
-      if (url === "/api/v1/automations") return listDeferred.promise;
+      if (isAutomationsCall(url, "ListAutomations")) return listDeferred.promise;
       if (url === "/api/v1/repositories") return editorOptionsDeferred.promise.then(() => (
         failOptions ? reply(500, { error: "repositories unavailable" }) : reply(200, { repositories: ["owner/app", "owner/api"] })
       ));
-      if (url === "/api/v1/pipelines") return editorOptionsDeferred.promise.then(() => (
-        failOptions ? reply(500, { error: "pipelines unavailable" }) : reply(200, { default: "default", pipelines: [{ name: "default" }, { name: "neon" }] })
+      if (isPipelinesCall(url, "ListPipelines")) return editorOptionsDeferred.promise.then(() => (
+        failOptions ? connectFailure("internal", "pipelines unavailable") : connectReply({ defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] })
       ));
       return reply(404, { error: `unexpected ${url}` });
     },
@@ -389,7 +385,7 @@ test("Automations renders list skeleton and shows option loading + retryable err
   assert.equal(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length, 4);
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
 
-  await act(async () => listDeferred.resolve(reply(200, { automations: [automation] })));
+  await act(async () => listDeferred.resolve(connectReply({ automations: [automation] })));
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 1));
   assert.equal(document.querySelector("[data-automations-skeleton]"), null);
 

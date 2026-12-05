@@ -50,7 +50,7 @@ The UI has five top-level sections:
 
 A project is a repository Jidoka works on: listed in `github.repositories` or added in
 Settings (stored in the `projects` table, active with no restart). Edits to `config.yaml` or
-`factory/` apply live via `jidoka reload` (`POST /api/v1/reload`).
+`factory/` apply live via `jidoka reload` (`jidoka.v1.PipelineService/Reload`).
 
 A job page shows each step's state (including `waiting` on a gate and `Held` on `merge` when
 waiting for a person), a **Gate** panel with the gate's message, safe `<pre>` details, and

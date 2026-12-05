@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeCron } from "./automations/schedule.js";
+import { testVite } from "./test-vite.js";
+
+// schedule.ts is TypeScript, so it loads through Vite.
+const { describeCron } = await (await testVite()).ssrLoadModule("/src/automations/schedule.ts");
 
 // Each row is an expression and the sentence it must say.
 const said = [
@@ -76,8 +79,6 @@ const unsaid = [
   ["four fields", "0 9 * *"],
   ["six fields", "0 0 9 * * *"],
   ["an empty string", ""],
-  ["nothing", undefined],
-  ["a number", 5],
 ];
 
 for (const [reason, expression] of unsaid) {

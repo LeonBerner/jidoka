@@ -4,7 +4,7 @@ import { OnOff } from "../facts.jsx";
 import { SettingsHead } from "../head.jsx";
 import { linearLine } from "../integrations.js";
 import { PanelSkeleton } from "../panel-skeleton.jsx";
-import { useResource } from "../use-resource.js";
+import { fromRoutes, useResource } from "../use-resource";
 import { Intake } from "./intake.jsx";
 import { Routing } from "./routing.jsx";
 import { TurnOn } from "./turn-on.jsx";
@@ -24,7 +24,7 @@ function LinearSkeleton() {
 // LinearPage shows whether Linear issues start jobs, and how: read only, as
 // config.yaml and the environment set it.
 export function LinearPage({ onSignedOut }) {
-  const { data, error, refreshing, retrying, retry } = useResource(["/api/v1/settings/linear"], onSignedOut);
+  const { data, error, refreshing, retrying, retry } = useResource(fromRoutes(["/api/v1/settings/linear"]), onSignedOut);
   const linear = data?.[0];
   const loading = !linear && !error;
   return <>

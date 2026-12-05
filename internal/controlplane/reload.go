@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/http"
 	"os"
 	"reflect"
 	"slices"
@@ -23,40 +22,19 @@ import (
 )
 
 // errReloadInvalid marks a reload failure caused by invalid configuration or
-// factory files, which maps to HTTP 400.
+// factory files, which the API reports as INVALID_ARGUMENT.
 var errReloadInvalid = errors.New("invalid reload")
 
 // ReloadResult reports what a live reload applied and which differing settings
 // require a control plane restart to take effect.
 type ReloadResult struct {
-	Changed        []string `json:"changed"`
-	RestartNeeded  []string `json:"restart_needed,omitempty"`
-	FactoryWarning string   `json:"factory_warning,omitempty"`
+	Changed        []string
+	RestartNeeded  []string
+	FactoryWarning string
 }
 
 func invalidReload(err error) error {
 	return fmt.Errorf("%w: %w", errReloadInvalid, err)
-}
-
-func (s *Server) reload(w http.ResponseWriter, r *http.Request, tokenName string) {
-	result, err := s.Reload(r.Context())
-	if err != nil {
-		if errors.Is(err, errReloadInvalid) {
-			writeError(w, http.StatusBadRequest, errors.New(strings.TrimPrefix(err.Error(), errReloadInvalid.Error()+": ")))
-			return
-		}
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	switch {
-	case len(result.Changed) > 0:
-		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (%s)\n", tokenName, strings.Join(result.Changed, "; "))
-	case len(result.RestartNeeded) > 0:
-		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (restart required for %s)\n", tokenName, strings.Join(result.RestartNeeded, ", "))
-	default:
-		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (no changes)\n", tokenName)
-	}
-	writeJSON(w, http.StatusOK, result)
 }
 
 // Reload re-reads config.yaml and the factory directory and applies every
@@ -149,11 +127,9 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	)
 	s.schedule.SetAutomations(nextFactory.Automations)
 
-	nextPresets := presetViews(nextFactory)
 	s.mu.Lock()
 	s.config = effectiveConfig
 	s.factory = nextFactory
-	s.presets = nextPresets
 	s.appKeyHash = nextAppKeyHash
 	s.forges = nextForges
 	if nextApp != nil {

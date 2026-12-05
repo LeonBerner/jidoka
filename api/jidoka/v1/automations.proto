@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+import "jidoka/v1/jobs.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// AutomationService is the work Jidoka starts by itself or on request: a
+// prompt, a pipeline and a repository, run on a schedule or by a person. An
+// automation either comes from a file in factory/automations/, which only that
+// file changes, or is saved in Jidoka and edited here.
+service AutomationService {
+  // ListAutomations returns every automation, from files and saved in Jidoka,
+  // with when each is next due and the job it started last.
+  rpc ListAutomations(ListAutomationsRequest) returns (ListAutomationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // CreateAutomation saves a new automation in Jidoka. It fails with
+  // INVALID_ARGUMENT when the name, repository, pipeline, prompt, inputs,
+  // harness, labels or schedule are not valid, such as a repository that is
+  // not connected, and with ALREADY_EXISTS when an automation has that name,
+  // in a file or saved.
+  rpc CreateAutomation(CreateAutomationRequest) returns (CreateAutomationResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // UpdateAutomation replaces what a saved automation says. It fails with
+  // INVALID_ARGUMENT for a spec that is not valid, with NOT_FOUND when no
+  // saved automation has that name, and with FAILED_PRECONDITION for an
+  // automation that comes from a file.
+  rpc UpdateAutomation(UpdateAutomationRequest) returns (UpdateAutomationResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // DeleteAutomation removes a saved automation. The jobs it started stay. It
+  // fails with NOT_FOUND when no saved automation has that name, and with
+  // FAILED_PRECONDITION for an automation that comes from a file.
+  rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // RunAutomation starts a job from an automation now, with any field of the
+  // request changed for this job alone. The automation itself stays as it is.
+  // While the automation has a job that has not ended, it returns that job
+  // instead of starting a second. It fails with INVALID_ARGUMENT for an
+  // override that is not valid, and with NOT_FOUND when no automation has that
+  // name.
+  rpc RunAutomation(RunAutomationRequest) returns (RunAutomationResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+}
+
+// Automation is one automation as the Automations page shows it.
+message Automation {
+  // name identifies the automation.
+  string name = 1;
+  // spec is what the automation does and when.
+  AutomationSpec spec = 2;
+  // next_due is when the schedule starts the automation next. It is unset for an
+  // automation that has no schedule.
+  google.protobuf.Timestamp next_due = 3;
+  // editable is true for an automation saved in Jidoka, which can be updated
+  // and deleted here. An automation from a file changes in its file.
+  bool editable = 4;
+  // last_job is the job the automation started last. It is unset until the
+  // automation has run.
+  LastJob last_job = 5;
+}
+
+// AutomationSpec is what an automation does and when it does it.
+message AutomationSpec {
+  // repository is the connected repository to work on, as "owner/name".
+  string repository = 1;
+  // base_branch is the branch the pull request is based on. It is empty for the
+  // repository's default branch.
+  string base_branch = 2;
+  // pipeline is the pipeline to run.
+  string pipeline = 3;
+  // prompt tells the agents what to do.
+  string prompt = 4;
+  // schedule is a cron expression for when to run. It is empty for an
+  // automation that only runs when asked.
+  string schedule = 5;
+  // timezone is the IANA zone the schedule is in. It is empty when there is no
+  // schedule, and UTC when a schedule names none.
+  string timezone = 6;
+  // harness is the agent harness to run in place of the pipeline's. It is empty
+  // when the pipeline's agents choose.
+  string harness = 7;
+  // model is the model to run in place of the pipeline's. It is empty when the
+  // pipeline's agents choose.
+  string model = 8;
+  // runs_on names the host labels a runner needs to take the job's runs, in
+  // place of the pipeline's. It is empty when the pipeline chooses.
+  repeated string runs_on = 9;
+  // inputs are the values of the pipeline's inputs, by name.
+  map<string, string> inputs = 10;
+}
+
+// LastJob is the job an automation started last and what it reported.
+message LastJob {
+  // job is the job.
+  Job job = 1;
+  // outcome is the last thing Jidoka said on the job, such as its summary. It
+  // is empty when it said nothing.
+  string outcome = 2;
+}
+
+// ListAutomationsRequest has no fields.
+message ListAutomationsRequest {}
+
+// ListAutomationsResponse is every automation, by name.
+message ListAutomationsResponse {
+  // automations lists every automation.
+  repeated Automation automations = 1;
+}
+
+// CreateAutomationRequest names an automation and says what it does.
+message CreateAutomationRequest {
+  // name identifies the automation. It starts with a letter or a digit and has
+  // only letters, digits, hyphens and underscores.
+  string name = 1;
+  // spec is what the automation does and when.
+  AutomationSpec spec = 2;
+}
+
+// CreateAutomationResponse is the automation that was saved.
+message CreateAutomationResponse {
+  // automation is the saved automation.
+  Automation automation = 1;
+}
+
+// UpdateAutomationRequest names a saved automation and what it says from now.
+message UpdateAutomationRequest {
+  // name is the automation's name.
+  string name = 1;
+  // spec replaces everything the automation said.
+  AutomationSpec spec = 2;
+}
+
+// UpdateAutomationResponse is the automation as it is now.
+message UpdateAutomationResponse {
+  // automation is the updated automation.
+  Automation automation = 1;
+}
+
+// DeleteAutomationRequest names the saved automation to remove.
+message DeleteAutomationRequest {
+  // name is the automation's name.
+  string name = 1;
+}
+
+// DeleteAutomationResponse has no fields. Call ListAutomations for what is left.
+message DeleteAutomationResponse {}
+
+// HostLabels is a list of host labels, so a request can tell an empty list from
+// no list.
+message HostLabels {
+  // labels names the host labels.
+  repeated string labels = 1;
+}
+
+// PipelineInputValues is the values of a pipeline's inputs, so a request can
+// tell no values from no change.
+message PipelineInputValues {
+  // values are the input values, by name.
+  map<string, string> values = 1;
+}
+
+// RunAutomationRequest names the automation to run. Every other field is set
+// to change that field for this job; a field left unset keeps what the
+// automation says, and one set to an empty string clears it where an empty
+// value means the pipeline chooses.
+message RunAutomationRequest {
+  // name is the automation's name.
+  string name = 1;
+  // prompt replaces the automation's prompt. It must not be empty.
+  optional string prompt = 2;
+  // repository replaces the automation's repository. It must be connected.
+  optional string repository = 3;
+  // base_branch replaces the branch the pull request is based on. An empty
+  // string is the repository's default branch.
+  optional string base_branch = 4;
+  // pipeline replaces the automation's pipeline. It must exist.
+  optional string pipeline = 5;
+  // harness replaces the automation's harness. An empty string lets the
+  // pipeline's agents choose.
+  optional string harness = 6;
+  // model replaces the automation's model. An empty string lets the
+  // pipeline's agents choose.
+  optional string model = 7;
+  // runs_on replaces the automation's host labels. An empty list lets the
+  // pipeline choose.
+  HostLabels runs_on = 8;
+  // inputs replaces the automation's input values.
+  PipelineInputValues inputs = 9;
+}
+
+// RunAutomationResponse is the job the automation started or found.
+message RunAutomationResponse {
+  // job is the job the call started, or the automation's job that had not ended.
+  Job job = 1;
+  // created is false when job is one that was already running or queued.
+  bool created = 2;
+}

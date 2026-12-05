@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -15,6 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -99,21 +103,27 @@ github:
 	}
 }
 
+// postReload reloads through PipelineService.Reload. It returns the HTTP status
+// the call has, the result, and the error's message when it failed.
 func (rf *reloadFixture) postReload(t *testing.T, token string) (int, ReloadResult, string) {
 	t.Helper()
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/reload", token, nil)
-	if resp.StatusCode == http.StatusOK {
-		var result ReloadResult
-		if err := json.Unmarshal(body, &result); err != nil {
-			t.Fatalf("decode reload result: %v (%s)", err, body)
-		}
-		return resp.StatusCode, result, ""
+	response, err := rf.reloadAs(t, token)
+	if err == nil {
+		return http.StatusOK, ReloadResult{Changed: response.Changed, RestartNeeded: response.RestartNeeded, FactoryWarning: response.FactoryWarning}, ""
 	}
-	var failure struct {
-		Error string `json:"error"`
+	status := map[connect.Code]int{
+		connect.CodeInvalidArgument:  http.StatusBadRequest,
+		connect.CodeUnauthenticated:  http.StatusUnauthorized,
+		connect.CodePermissionDenied: http.StatusForbidden,
+	}[connect.CodeOf(err)]
+	if status == 0 {
+		status = http.StatusInternalServerError
 	}
-	_ = json.Unmarshal(body, &failure)
-	return resp.StatusCode, ReloadResult{}, failure.Error
+	var failure *connect.Error
+	if !errors.As(err, &failure) {
+		t.Fatalf("reload: %v", err)
+	}
+	return status, ReloadResult{}, failure.Message()
 }
 
 func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
@@ -189,17 +199,14 @@ linear:
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "owner/beta") || strings.Contains(string(body), "owner/alpha") {
 		t.Fatalf("repositories = %d %s", resp.StatusCode, body)
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/presets", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"default":"fast"`) || !strings.Contains(string(body), `"name":"fast"`) {
-		t.Fatalf("presets = %d %s", resp.StatusCode, body)
+	if pipelines := rf.pipelines(t); pipelines.DefaultPipeline != "fast" || rf.pipeline(t, "fast") == nil {
+		t.Fatalf("pipelines = %v", pipelines)
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/agents", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"review"`) || !strings.Contains(string(body), `"harness":"codex"`) {
-		t.Fatalf("agents = %d %s", resp.StatusCode, body)
+	if agents := rf.agents(t); len(agents) != 2 || agents[0].Name != "implement" || agents[0].Harness != "codex" || agents[1].Name != "review" {
+		t.Fatalf("agents = %v", agents)
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/automations", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"nightly"`) {
-		t.Fatalf("automations = %d %s", resp.StatusCode, body)
+	if automations := rf.automations(t); !slices.ContainsFunc(automations, func(automation *jidokav1.Automation) bool { return automation.Name == "nightly" }) {
+		t.Fatalf("automations = %v", automations)
 	}
 	resp, body = rf.call(t, http.MethodGet, "/api/v1/settings/github", rf.token, nil)
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"handle":"new-bot"`) || !strings.Contains(string(body), `"auto_merge":false`) {
@@ -263,9 +270,9 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "owner/alpha") {
 			t.Fatalf("repositories changed after failed reload: %d %s", resp.StatusCode, body)
 		}
-		resp, body = rf.call(t, http.MethodGet, "/api/v1/presets", rf.token, nil)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"default":"default"`) || !strings.Contains(string(body), "echo old-step") {
-			t.Fatalf("presets changed after failed reload: %d %s", resp.StatusCode, body)
+		pipelines := rf.pipelines(t)
+		if pipelines.DefaultPipeline != "default" || len(rf.pipeline(t, "default").Steps) != 1 || rf.pipeline(t, "default").Steps[0].Run != "echo old-step" {
+			t.Fatalf("pipelines changed after failed reload: %v", pipelines)
 		}
 	}
 
@@ -571,7 +578,13 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 
 	var wg sync.WaitGroup
 	stopReaders := make(chan struct{})
-	for _, path := range []string{"/api/v1/presets", "/api/v1/agents", "/api/v1/automations", "/api/v1/repositories", "/api/v1/settings/linear"} {
+	for _, path := range []string{
+		"/api/jidoka.v1.PipelineService/ListPipelines?encoding=json&message=%7B%7D",
+		"/api/jidoka.v1.AgentService/ListAgents?encoding=json&message=%7B%7D",
+		"/api/jidoka.v1.AutomationService/ListAutomations?encoding=json&message=%7B%7D",
+		"/api/v1/repositories",
+		"/api/v1/settings/linear",
+	} {
 		wg.Add(1)
 		go func(route string) {
 			defer wg.Done()
@@ -1021,13 +1034,11 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 		}
 	}
 
-	resp, body := rf.call(t, http.MethodGet, "/api/v1/presets", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"runs_on":["macos"]`) {
-		t.Fatalf("presets = %d %s", resp.StatusCode, body)
+	if pipeline := rf.pipeline(t, "default"); !slices.Equal(pipeline.RunsOn, []string{"macos"}) {
+		t.Fatalf("pipeline = %v", pipeline)
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/automations", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"runs_on":["gpu","vpc"]`) {
-		t.Fatalf("automations = %d %s", resp.StatusCode, body)
+	if automations := rf.automations(t); len(automations) != 1 || !slices.Equal(automations[0].Spec.RunsOn, []string{"gpu", "vpc"}) {
+		t.Fatalf("automations = %v", automations)
 	}
 
 	// Reloading again with identical runs_on reports no changes.

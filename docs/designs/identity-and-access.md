@@ -271,11 +271,11 @@ struct (`Kind: "user" | "token"`, `UserID`, `Name`, `Role: "admin" | "member" | 
 | `GET /api/v1/me`, `DELETE /api/v1/session` | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `403` |
 | `GET /api/v1/me/sessions`, `DELETE /api/v1/me/sessions/{id}` *(browser session only)* | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `401`/`403` |
 | `GET /api/v1/tickets`, `GET /api/v1/tickets/{id}`, `GET /api/v1/runs/{id}/{events,patch}` | `401` | `200` | `200` | `200` | `403` |
-| `GET /api/v1/{ledger,usage,stats,runners,repositories,presets,agents,automations}` | `401` | `200` | `200` | `200` | `403` |
+| `GET /api/v1/{ledger,usage,stats,repositories}`, `ListRunners`, `ListPipelines`, `ListAgents`, `ListAutomations` | `401` | `200` | `200` | `200` | `403` |
 | `GET /jidoka/jobs`, `GET /jidoka/jobs/{id}` | `401` | `200` | `200` | `200` | `403` |
 | `POST /api/v1/tickets`, `POST /api/v1/tickets/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
 | `POST /jidoka/run`, `POST /jidoka/jobs/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
-| `POST /api/v1/automations/{name}/run` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
+| `CreateAutomation`, `UpdateAutomation`, `DeleteAutomation`, `RunAutomation` | `401` | `403` | `200` | `200` | `403` |
 | `POST /mcp` *(Bearer only — cookies ignored → `401`)* | `401` | Read tools ok; write tools return HTTP `200` + JSON-RPC `isError: true` | Read & run tools ok | Read & run tools ok | `403` |
 | `GET /api/v1/setup`, `GET /api/v1/settings/{github,linear}` | `401` | `403` | `403` | `200` | `403` |
 | `POST /api/v1/projects`, `DELETE /api/v1/projects/{owner}/{name}` | `401` | `403` | `403` | `200`/`204` | `403` |
@@ -283,7 +283,7 @@ struct (`Kind: "user" | "token"`, `UserID`, `Name`, `Role: "admin" | "member" | 
 | `GET/POST/DELETE /api/v1/tokens`, `POST /api/v1/tokens/{name}/regenerate` | `401` | `403` | `403` | `200`/`201`/`204` | `403` |
 | `GET /api/v1/team/members`, `PATCH /api/v1/team/members/{id}` | `401` | `403` | `403` | `200` | `403` |
 | `GET/POST /api/v1/team/invites`, `DELETE /api/v1/team/invites/{id}`, `POST /api/v1/team/invites/{id}/regenerate` | `401` | `403` | `403` | `200`/`201`/`204` | `403` |
-| `POST /api/v1/reload` | `401` | `403` | `403` | `200` | `403` |
+| `PipelineService/Reload` | `401` | `403` | `403` | `200` | `403` |
 | `POST /api/v1/runners/poll`, `POST /api/v1/runs/{id}/{heartbeat,events,complete,github-token}` *(Bearer only)* | `401` | `401` (cookie) / `403` (bearer) | `401` (cookie) / `403` (bearer) | `401` (cookie) / `403` (bearer) | `200`/`204` |
 
 Notes:

@@ -33,8 +33,14 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodGet, "/api/v1/ledger"},
 		{http.MethodDelete, "/api/v1/session"},
 		{http.MethodGet, "/api/v1/repositories"},
-		{http.MethodGet, "/api/v1/automations"},
-		{http.MethodPost, "/api/v1/automations/x/run"},
+		{http.MethodPost, "/api/jidoka.v1.AutomationService/ListAutomations"},
+		{http.MethodPost, "/api/jidoka.v1.AutomationService/CreateAutomation"},
+		{http.MethodPost, "/api/jidoka.v1.AutomationService/UpdateAutomation"},
+		{http.MethodPost, "/api/jidoka.v1.AutomationService/DeleteAutomation"},
+		{http.MethodPost, "/api/jidoka.v1.AutomationService/RunAutomation"},
+		{http.MethodPost, "/api/jidoka.v1.PipelineService/ListPipelines"},
+		{http.MethodPost, "/api/jidoka.v1.PipelineService/Reload"},
+		{http.MethodPost, "/api/jidoka.v1.AgentService/ListAgents"},
 		{http.MethodPost, "/mcp"},
 	} {
 		for _, token := range []string{"", "wrong"} {

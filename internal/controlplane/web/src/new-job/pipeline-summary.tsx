@@ -4,12 +4,12 @@ import { Description, DescriptionList } from "@/components/ui/description-list";
 import { AgentBadges } from "../agent-badge";
 import { pipelineAgents } from "../agents.js";
 import { HarnessMark } from "../harness-mark";
-import type { PipelineSpec } from "../new-job";
+import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 
 // PipelineSummary is what the chosen pipeline will do: its description, the
 // steps the job runs down in order, and the agents that do the work. The
 // Pipeline select points at it, so a screen reader hears it on choosing.
-export function PipelineSummary({ id, pipeline, className }: { id: string; pipeline: PipelineSpec; className?: string }) {
+export function PipelineSummary({ id, pipeline, className }: { id: string; pipeline: Pipeline; className?: string }) {
   const agents = pipelineAgents(pipeline);
   return <div id={id} data-pipeline-summary className={cn("flex min-w-0 flex-col gap-3 rounded-container border border-border-subtle bg-background-surface px-4 py-3 shadow-(--shadow-low)", className)}>
     {pipeline.description && <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">{pipeline.description}</p>}

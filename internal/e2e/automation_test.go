@@ -2,11 +2,14 @@ package e2e
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/http"
 	"path/filepath"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -19,28 +22,17 @@ func installAutomation(t *testing.T, directory string) {
 // CUJ 6: an automation run now starts a job that opens a pull request.
 func TestAutomationRunsTheDefaultPreset(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, factory: installAutomation})
-	request, err := http.NewRequest(http.MethodPost, "http://"+s.address+"/api/v1/automations/tidy-readme/run", bytes.NewReader(nil))
-	if err != nil {
-		t.Fatal(err)
+	client := jidokav1connect.NewAutomationServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+	response, err := client.RunAutomation(t.Context(), withToken(connect.NewRequest(&jidokav1.RunAutomationRequest{Name: "tidy-readme"}), s.token))
+	if err != nil || !response.Msg.Created {
+		t.Fatalf("RunAutomation = %v, err = %v", response, err)
 	}
-	request.Header.Set("Authorization", "Bearer "+s.token)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
+	job := response.Msg.Job
+	if job.Source != "schedule" || job.Pipeline != "default" {
+		t.Fatalf("job = %v", job)
 	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("status = %d", response.StatusCode)
-	}
-	var ticket tickets.Ticket
-	if err := json.NewDecoder(response.Body).Decode(&ticket); err != nil {
-		t.Fatal(err)
-	}
-	if ticket.Source != "schedule:tidy-readme" || ticket.Agent != "default" {
-		t.Fatalf("ticket = %+v", ticket)
-	}
-	s.waitForState(t, ticket.ID, tickets.StateDone)
-	if view := s.job(t, ticket.ID); view.PullRequest == nil {
+	s.waitForState(t, job.Id, tickets.StateDone)
+	if view := s.job(t, job.Id); view.PullRequest == nil {
 		t.Fatalf("job = %v", view)
 	}
 	if prompt := s.read(t, "prompt"); !bytes.Contains([]byte(prompt), []byte("Tidy the README.")) {
