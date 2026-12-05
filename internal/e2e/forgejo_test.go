@@ -182,10 +182,15 @@ forges:
 		t.Fatalf("job = %+v", job)
 	}
 	s.waitForState(t, job.ID, tickets.StateDone)
-	eventually(t, "the issue to close", func() bool {
-		closed := false
-		server.Read(func() { closed = issue.Closed })
-		return closed
+	// Finish closes the issue before it posts the closing comment, so wait
+	// for both.
+	eventually(t, "the issue to close with a closing comment", func() bool {
+		done := false
+		server.Read(func() {
+			done = issue.Closed && len(issue.Comments) > 0 &&
+				strings.HasPrefix(issue.Comments[len(issue.Comments)-1].Body, "Jidoka's pull request was merged.")
+		})
+		return done
 	})
 
 	var pull int
