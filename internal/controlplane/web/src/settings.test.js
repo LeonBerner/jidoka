@@ -47,11 +47,13 @@ test("regenerating and revoking a token each say what stops working", () => {
 });
 
 test("roles, scopes and token counts read as words", () => {
-  assert.equal(roleLabel(TokenRole.OPERATOR)[0], "Person");
+  // The server gives every non-runner token a scope, and full access is FULL.
+  assert.equal(roleLabel(TokenRole.OPERATOR, TokenScope.FULL)[0], "Person");
   assert.equal(roleLabel(TokenRole.OPERATOR, TokenScope.RUN)[0], "Bot");
   assert.equal(roleLabel(TokenRole.OPERATOR, TokenScope.READ)[0], "Bot");
   assert.equal(roleLabel(TokenRole.RUNNER)[0], "Runner");
-  assert.equal(roleLabel(TokenRole.ANY)[0], "Person and runner");
+  assert.equal(roleLabel(TokenRole.ANY, TokenScope.FULL)[0], "Person and runner");
+  assert.equal(scopeLabel(TokenScope.FULL), null);
   assert.equal(scopeLabel(TokenScope.UNSPECIFIED), null);
   assert.equal(scopeLabel(TokenScope.RUN)[0], "Runs jobs");
   assert.equal(scopeLabel(TokenScope.READ)[0], "Read only");
@@ -63,7 +65,7 @@ test("roles, scopes and token counts read as words", () => {
   ]);
   for (const kind of tokenKinds) assert.doesNotMatch(`${kind.label} ${kind.hint}`, /[—–]/, "no em or en dashes in copy");
   assert.deepEqual(tokenKinds.map(kind => [kind.role, kind.scope]), [
-    [TokenRole.OPERATOR, TokenScope.UNSPECIFIED],
+    [TokenRole.OPERATOR, TokenScope.FULL],
     [TokenRole.OPERATOR, TokenScope.RUN],
     [TokenRole.OPERATOR, TokenScope.READ],
     [TokenRole.RUNNER, TokenScope.UNSPECIFIED],

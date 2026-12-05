@@ -8,6 +8,7 @@
           {
             "name": "old-ci",
             "role": "TOKEN_ROLE_ANY",
+            "scope": "TOKEN_SCOPE_FULL",
             "prefix": "mch_0a1c",
             "createdAt": "2025-11-03T12:00:00Z",
             "lastUsedAt": "2026-02-14T09:00:00Z",

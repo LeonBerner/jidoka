@@ -1563,6 +1563,7 @@
           {
             "name": "admin",
             "role": "TOKEN_ROLE_OPERATOR",
+            "scope": "TOKEN_SCOPE_FULL",
             "prefix": "mch_5e2b",
             "createdAt": "2026-06-01T11:55:31Z",
             "lastUsedAt": "2026-06-01T11:59:40Z",

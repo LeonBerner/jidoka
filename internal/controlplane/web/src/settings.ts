@@ -68,7 +68,7 @@ export const tokenKinds: TokenKind[] = [
     value: "operator",
     label: "Person (full access)",
     role: TokenRole.OPERATOR,
-    scope: TokenScope.UNSPECIFIED,
+    scope: TokenScope.FULL,
     hint: "Signs in to the web app and uses the API, MCP and CLI.",
   },
   {
@@ -107,25 +107,26 @@ const roles: Partial<Record<TokenRole, [string, string]>> = {
   [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 
+// limitedScopes are the scopes narrower than full access, with the badge each
+// shows. A token with one of them is a bot; full access needs no badge.
+const limitedScopes: Partial<Record<TokenScope, [string, string]>> = {
+  [TokenScope.RUN]: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
+  [TokenScope.READ]: ["Read only", "Read-only access to jobs, automations, stats, and output via MCP and the API."],
+};
+
 // roleLabel is the badge a token's role shows and what that role lets it do.
-// A scoped operator token is a bot.
+// An operator token limited to a scope is a bot.
 export function roleLabel(role: TokenRole, scope: TokenScope = TokenScope.UNSPECIFIED): [string, string] {
-  if (role === TokenRole.OPERATOR && scope !== TokenScope.UNSPECIFIED) {
+  if (role === TokenRole.OPERATOR && limitedScopes[scope]) {
     return ["Bot", "Scoped bot token for MCP and the API."];
   }
   return roles[role] ?? ["Token", ""];
 }
 
-// scopes describes the scope badge of an operator token.
-const scopes: Partial<Record<TokenScope, [string, string]>> = {
-  [TokenScope.RUN]: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
-  [TokenScope.READ]: ["Read only", "Read-only access to jobs, automations, stats, and output via MCP and the API."],
-};
-
-// scopeLabel describes an operator token's scope badge, or returns null when unscoped.
+// scopeLabel is the scope badge of a token limited to a scope, or null for one
+// with full access.
 export function scopeLabel(scope: TokenScope = TokenScope.UNSPECIFIED): [string, string] | null {
-  if (scope === TokenScope.UNSPECIFIED) return null;
-  return scopes[scope] ?? [`scope: ${TokenScope[scope].toLowerCase()}`, ""];
+  return limitedScopes[scope] ?? null;
 }
 
 // tokenLine says how many tokens are active and how many are revoked.
