@@ -201,3 +201,9 @@ func (e *Engine) FactoryForRun(ctx context.Context, run tickets.Run) *factory.Fa
 	cfg, _ := e.resolveConfig(ctx, run)
 	return cfg.factory
 }
+
+// PruneSnapshots deletes the stored snapshots that no queued or running run
+// uses and that are not the current one. It returns how many it deleted.
+func (e *Engine) PruneSnapshots(ctx context.Context) (int64, error) {
+	return e.Store.PruneFactorySnapshots(ctx, e.currentConfig().hash)
+}

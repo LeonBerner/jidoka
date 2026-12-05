@@ -3,6 +3,7 @@ package engine
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"maps"
 	"strings"
 	"testing"
@@ -227,6 +228,38 @@ func TestTheSnapshotIsSavedBeforeItsFirstRunIsQueued(t *testing.T) {
 	body, err := e.Store.FactorySnapshot(t.Context(), cfg.hash)
 	if err != nil || string(body) != string(cfg.body) {
 		t.Fatalf("stored snapshot = %q, err = %v", body, err)
+	}
+}
+
+func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
+	old := e.currentConfig()
+	waiting := newTicket(t, e, "old")
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
+	newTicket(t, e, "new")
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	current := e.currentConfig()
+	e.Store.SetClock(func() time.Time { return time.Now().Add(2 * tickets.SnapshotGrace) })
+
+	if deleted, err := e.PruneSnapshots(t.Context()); err != nil || deleted != 0 {
+		t.Fatalf("pruned %d, err = %v, with both snapshots in use", deleted, err)
+	}
+	if _, err := e.Store.Cancel(t.Context(), waiting.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := e.PruneSnapshots(t.Context()); err != nil || deleted != 1 {
+		t.Fatalf("pruned %d, err = %v, want the old snapshot", deleted, err)
+	}
+	if _, err := e.Store.FactorySnapshot(t.Context(), old.hash); !errors.Is(err, tickets.ErrNotFound) {
+		t.Fatalf("old snapshot = %v, want ErrNotFound", err)
+	}
+	if _, err := e.Store.FactorySnapshot(t.Context(), current.hash); err != nil {
+		t.Fatalf("current snapshot lost: %v", err)
 	}
 }
 

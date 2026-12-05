@@ -760,6 +760,7 @@ func (s *Server) pruneRunBlobsOnce(ctx context.Context) {
 	if s.store == nil {
 		return
 	}
+	defer s.pruneFactorySnapshots(ctx)
 	serverCfg := s.state().config.Server
 	res, err := s.store.PruneRunBlobs(ctx, tickets.RetentionPolicy{
 		BlobTTL:       serverCfg.BlobRetention(),
@@ -774,6 +775,24 @@ func (s *Server) pruneRunBlobsOnce(ctx context.Context) {
 	if res.Total() > 0 && s.log != nil {
 		fmt.Fprintf(s.log, "jidoka: pruned expired run blobs (events=%d patches=%d progress=%d checkpoints=%d)\n",
 			res.ActivityEvents, res.Patches, res.Progress, res.Checkpoints)
+	}
+}
+
+// pruneFactorySnapshots deletes the factory snapshots that no queued or
+// running run needs.
+func (s *Server) pruneFactorySnapshots(ctx context.Context) {
+	if s.engine == nil {
+		return
+	}
+	deleted, err := s.engine.PruneSnapshots(ctx)
+	if err != nil {
+		if ctx.Err() == nil && s.log != nil {
+			fmt.Fprintf(s.log, "jidoka: factory snapshot prune failed: %v\n", err)
+		}
+		return
+	}
+	if deleted > 0 && s.log != nil {
+		fmt.Fprintf(s.log, "jidoka: pruned %d unused factory snapshots\n", deleted)
 	}
 }
 
