@@ -17,13 +17,13 @@ type JobFiltersProps = {
 // the pressed filter again clears it.
 export function JobFilters({ counts, sources, source, quick, onSource, onQuick }: JobFiltersProps) {
   const options = orderSources(source ? [...sources, source] : sources);
-  const quickOptions = [
+  const quickOptions: { value: QuickFilter | ""; label: string; count?: number }[] = [
     { value: "", label: "All" },
     ...quickFilters.map(({ key, label }) => ({ value: key, label, count: counts[key] })),
   ];
   return <Toolbar label="Filter jobs">
-    <SegmentedControl label="Show jobs that are" options={quickOptions} value={quick} onChange={(next: QuickFilter | "") => onQuick(next === quick ? "" : next)} />
-    <Select className="sm:w-48" value={source} onChange={(event: { target: { value: string } }) => onSource(event.target.value)} aria-label="Source">
+    <SegmentedControl label="Show jobs that are" options={quickOptions} value={quick} onChange={next => onQuick(next === quick ? "" : next)} />
+    <Select className="sm:w-48" value={source} onChange={event => onSource(event.target.value)} aria-label="Source">
       <option value="">All sources</option>
       {options.map(name => <option key={name} value={name}>{sourceLabel(name)}</option>)}
     </Select>

@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { harnessLabel } from "../agents.js";
+import { harnessLabel } from "../agents";
 import { automationHarnesses } from "../automations";
 import type { DeclaredInput } from "../new-job";
 import { withCurrent } from "./automation-form";

@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
-import { harnessLabel } from "../agents.js";
+import { harnessLabel } from "../agents";
 import { HarnessMark } from "../harness-mark";
 import { AutomationActions, type AutomationActionHandlers } from "./automation-actions";
 import { AutomationSchedule, NextDue } from "./automation-schedule";

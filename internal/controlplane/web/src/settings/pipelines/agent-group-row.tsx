@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
-import { agentSummary, harnessLabel } from "../../agents.js";
+import { agentSummary, harnessLabel } from "../../agents";
 import { HarnessMark } from "../../harness-mark";
 import { AgentUses } from "./agent-uses";
 import { Block, FrontMatter, Lines } from "./block";

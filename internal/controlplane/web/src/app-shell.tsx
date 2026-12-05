@@ -6,7 +6,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { cn, focusRing, pressable } from "@/lib/utils";
 import { navHref, navigation, phoneBarPages, settingsHref } from "./routes";
-import { shortcutKeys } from "./shortcuts.js";
+import { shortcutKeys } from "./shortcuts";
 
 const icons: Record<string, LucideIcon> = { inbox: Inbox, dashboard: ChartColumn, jobs: Rows3, automations: CalendarClock, runners: Server, settings: Settings2 };
 const groups = ["work", "factory"];

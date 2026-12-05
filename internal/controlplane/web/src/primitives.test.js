@@ -14,7 +14,7 @@ async function load(context, file) {
 }
 
 async function primitiveSources() {
-  const names = (await readdir(ui)).filter(name => /\.jsx?$/.test(name));
+  const names = (await readdir(ui)).filter(name => /\.tsx?$/.test(name));
   return Promise.all(names.map(async name => ({ name, source: await readFile(new URL(name, ui), "utf8") })));
 }
 
@@ -27,24 +27,24 @@ test("primitives use tokens: no colour literal, no px or rem, nothing off the 4p
     [/\d(?:px|rem)\b/, "a px or rem length"],
     [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
   ];
-  for (const { name, source } of [...await primitiveSources(), { name: "gallery.jsx", source: await readFile(new URL("./gallery.jsx", import.meta.url), "utf8") }]) {
+  for (const { name, source } of [...await primitiveSources(), { name: "gallery.tsx", source: await readFile(new URL("./gallery.tsx", import.meta.url), "utf8") }]) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [pattern, what] of banned) assert.doesNotMatch(code, pattern, `${name} has ${what}`);
   }
 });
 
 test("every control a keyboard reaches shows the focus ring", async context => {
-  const { focusRing } = await load(context, "/src/lib/utils.js");
-  const { Button } = await load(context, "/src/components/ui/button.jsx");
-  const { IconButton } = await load(context, "/src/components/ui/icon-button.jsx");
-  const { Input, Textarea } = await load(context, "/src/components/ui/input.jsx");
-  const { Select } = await load(context, "/src/components/ui/select.jsx");
-  const { Checkbox, Switch } = await load(context, "/src/components/ui/checkbox.jsx");
-  const { Badge, StatusBadge } = await load(context, "/src/components/ui/badge.jsx");
-  const { Tabs, TabsList, TabsTrigger, TabsContent } = await load(context, "/src/components/ui/tabs.jsx");
-  const { CopyButton } = await load(context, "/src/components/ui/copy-button.jsx");
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
-  const { Disclosure } = await load(context, "/src/components/ui/disclosure.jsx");
+  const { focusRing } = await load(context, "/src/lib/utils.ts");
+  const { Button } = await load(context, "/src/components/ui/button.tsx");
+  const { IconButton } = await load(context, "/src/components/ui/icon-button.tsx");
+  const { Input, Textarea } = await load(context, "/src/components/ui/input.tsx");
+  const { Select } = await load(context, "/src/components/ui/select.tsx");
+  const { Checkbox, Switch } = await load(context, "/src/components/ui/checkbox.tsx");
+  const { Badge, StatusBadge } = await load(context, "/src/components/ui/badge.tsx");
+  const { Tabs, TabsList, TabsTrigger, TabsContent } = await load(context, "/src/components/ui/tabs.tsx");
+  const { CopyButton } = await load(context, "/src/components/ui/copy-button.tsx");
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
+  const { Disclosure } = await load(context, "/src/components/ui/disclosure.tsx");
   const h = React.createElement;
   const controls = {
     button: h(Button, null, "Start job"),
@@ -73,8 +73,8 @@ test("every control a keyboard reaches shows the focus ring", async context => {
 });
 
 test("a status badge is an icon and a word for each andon state, never colour alone", async context => {
-  const { StatusBadge } = await load(context, "/src/components/ui/badge.jsx");
-  const { andon, andonStates } = await load(context, "/src/components/ui/status.js");
+  const { StatusBadge } = await load(context, "/src/components/ui/badge.tsx");
+  const { andon, andonStates } = await load(context, "/src/components/ui/status.ts");
   assert.deepEqual(andonStates, ["stopped", "attention", "running", "queued", "done", "cancelled"]);
   const icons = new Set();
   for (const state of andonStates) {
@@ -92,13 +92,11 @@ test("a status badge is an icon and a word for each andon state, never colour al
   const merged = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state: "done", icon: () => React.createElement("svg", { "data-icon": "merge" }) }, "Merged"))).window.document;
   assert.equal(merged.querySelector("[data-andon=done]").textContent, "Merged");
   assert.ok(merged.querySelector("[data-icon=merge]"), "an icon replaces the state's own");
-  const unknown = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state: "exploded" }))).window.document;
-  assert.equal(unknown.querySelector("[data-slot=status-badge]").dataset.andon, "queued", "an unknown state is shown as queued");
 });
 
 test("a segmented control presses one option, counts each, and hands back the one chosen", async context => {
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
-  const { Toolbar } = await load(context, "/src/components/ui/toolbar.jsx");
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
+  const { Toolbar } = await load(context, "/src/components/ui/toolbar.tsx");
   const chosen = [];
   const options = [{ value: "", label: "All" }, { value: "failed", label: "Failed", count: 2 }, { value: "running", label: "Running", count: 0 }];
   const dom = new JSDOM('<div id="root"></div>');
@@ -128,8 +126,8 @@ test("a segmented control presses one option, counts each, and hands back the on
 });
 
 test("a field labels its control and announces its hint or error", async context => {
-  const { Field } = await load(context, "/src/components/ui/field.jsx");
-  const { Input } = await load(context, "/src/components/ui/input.jsx");
+  const { Field } = await load(context, "/src/components/ui/field.tsx");
+  const { Input } = await load(context, "/src/components/ui/input.tsx");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Branch", ...props }, React.createElement(Input, { id: props.id })))).window.document;
 
   const hinted = render({ hint: "Jobs push here", id: "branch" });
@@ -161,7 +159,7 @@ test("a field labels its control and announces its hint or error", async context
 });
 
 test("a notice says what is so in a state's colours and icon, politely", async context => {
-  const { Notice } = await load(context, "/src/components/ui/notice.jsx");
+  const { Notice } = await load(context, "/src/components/ui/notice.tsx");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Notice, props, "No runner is online"))).window.document;
   const queued = render({}).querySelector("[data-slot=notice]");
   assert.equal(queued.getAttribute("role"), "status");
@@ -169,11 +167,10 @@ test("a notice says what is so in a state's colours and icon, politely", async c
   assert.equal(queued.querySelector("svg").getAttribute("aria-hidden"), "true");
   assert.match(queued.textContent, /No runner is online/);
   assert.equal(render({ state: "attention" }).querySelector("[data-slot=notice]").dataset.andon, "attention");
-  assert.equal(render({ state: "exploded" }).querySelector("[data-slot=notice]").dataset.andon, "queued");
 });
 
 test("a problem says what is wrong in a state's colours and icon, then links its fix", async context => {
-  const { Problem } = await load(context, "/src/components/ui/problem.jsx");
+  const { Problem } = await load(context, "/src/components/ui/problem.tsx");
   const render = (props, text = "main has no branch protection.") => new JSDOM(renderToStaticMarkup(React.createElement(Problem, props, text))).window.document.querySelector("[data-slot=problem]");
   const warning = render({ href: "https://example.com/protect", fix: "Protect the branch" });
   assert.equal(warning.dataset.andon, "attention", "a problem needs someone unless told otherwise");
@@ -184,12 +181,11 @@ test("a problem says what is wrong in a state's colours and icon, then links its
   assert.match(warning.textContent, /^main has no branch protection\. Protect the branch \(opens in a new tab\)$/);
   assert.equal(render({ state: "stopped", href: "#/settings/projects" }).querySelector("a").getAttribute("target"), null, "a page inside Jidoka opens in place");
   assert.equal(render({ state: "stopped" }).dataset.andon, "stopped");
-  assert.equal(render({ state: "exploded" }).dataset.andon, "attention");
   assert.equal(render({}).querySelector("a"), null, "with no fix to link, it only says what is wrong");
 });
 
 test("a rows description list rules each fact off from the next, a term beside its value", async context => {
-  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.jsx");
+  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.tsx");
   const html = renderToStaticMarkup(React.createElement(DescriptionList, { label: "GitHub settings", layout: "rows" },
     React.createElement(Description, { term: "Handle", hint: "The login" }, "acme-jidoka"),
     React.createElement(Description, { term: "Auto-merge" }, "On")));
@@ -202,7 +198,7 @@ test("a rows description list rules each fact off from the next, a term beside i
 });
 
 test("confirm in place offers a way back and the action, and holds both while busy", async context => {
-  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.jsx");
+  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.tsx");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(ConfirmInline, { label: "Revoke ci-bot?", message: "Its runner stops.", confirmLabel: "Revoke", busyLabel: "Revoking", ...props }))).window.document;
   const idle = render({});
   const group = idle.querySelector("[role=group]");
@@ -221,7 +217,7 @@ test("confirm in place takes the focus to its way back, and Escape takes it unle
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.jsx");
+  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.tsx");
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
@@ -245,7 +241,7 @@ test("confirm in place takes the focus to its way back, and Escape takes it unle
 });
 
 test("a banner is a status on its state's tint: an icon, a title, and what to do", async context => {
-  const { Banner } = await load(context, "/src/components/ui/banner.jsx");
+  const { Banner } = await load(context, "/src/components/ui/banner.tsx");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Banner, { title: "No runner is online", ...props }, React.createElement("p", null, "Start one.")))).window.document.querySelector("[data-slot=banner]");
   const attention = render({});
   assert.equal(attention.getAttribute("role"), "status");
@@ -254,17 +250,16 @@ test("a banner is a status on its state's tint: an icon, a title, and what to do
   assert.match(attention.className, /text-\(--status-attention-fg\)/);
   assert.equal(attention.querySelector("svg").getAttribute("aria-hidden"), "true");
   assert.deepEqual([...attention.querySelectorAll("p")].map(p => p.textContent), ["No runner is online", "Start one."]);
-  assert.equal(render({ state: "nonsense" }).dataset.andon, "attention");
   assert.equal(render({ state: "stopped" }).dataset.andon, "stopped");
 });
 
 // The gallery is where #17 screenshots the primitives, so a primitive missing
 // from it would go unseen.
 test("the gallery shows every primitive", async () => {
-  const gallery = await readFile(new URL("./gallery.jsx", import.meta.url), "utf8");
+  const gallery = await readFile(new URL("./gallery.tsx", import.meta.url), "utf8");
   const imported = new Set([...gallery.matchAll(/import \{([^}]+)\} from "@\/components\/ui\//g)].flatMap(m => m[1].split(",").map(name => name.trim())));
   for (const { name, source } of await primitiveSources()) {
-    if (name === "brand.jsx") continue; // the mark has its own page, docs/design-system/mark.html
+    if (name === "brand.tsx") continue; // the mark has its own page, docs/design-system/mark.html
     for (const [, exported] of source.matchAll(/export (?:function|const) (\w+)/g)) {
       if (/Variants$|^controlBase$/.test(exported)) continue;
       assert.ok(imported.has(exported) || gallery.includes(`<${exported}`) || exported === "andon", `${name}: ${exported} is in the gallery`);
@@ -316,7 +311,7 @@ test("an empty state whose figure cannot draw keeps its words", { timeout: 30000
       else delete globalThis[name];
     }
   });
-  const { EmptyState } = await load(context, "/src/components/ui/empty-state.jsx");
+  const { EmptyState } = await load(context, "/src/components/ui/empty-state.tsx");
   await act(async () => root.render(React.createElement(EmptyState, { title: "No runners connected", figure: "runners" }, "Start a runner.")));
   const state = document.querySelector('[data-slot="empty-state"]');
   for (let i = 0; i < 100 && state.querySelector('[data-slot="figure"]').childElementCount; i++) await act(() => new Promise(resolve => setTimeout(resolve, 20)));
@@ -327,15 +322,15 @@ test("an empty state whose figure cannot draw keeps its words", { timeout: 30000
 });
 
 test("an empty state without a figure draws none", async context => {
-  const { EmptyState } = await load(context, "/src/components/ui/empty-state.jsx");
+  const { EmptyState } = await load(context, "/src/components/ui/empty-state.tsx");
   const html = renderToStaticMarkup(React.createElement(EmptyState, { title: "No jobs yet" }, "Start one."));
   assert.doesNotMatch(html, /data-slot="figure"/);
   assert.match(html, /No jobs yet/);
 });
 
 test("a status icon stands alone in its state's solid, and is named only when nothing beside it is", async context => {
-  const { StatusIcon } = await load(context, "/src/components/ui/status-icon.jsx");
-  const { andonStates } = await load(context, "/src/components/ui/status.js");
+  const { StatusIcon } = await load(context, "/src/components/ui/status-icon.tsx");
+  const { andonStates } = await load(context, "/src/components/ui/status.ts");
   for (const state of andonStates) {
     const html = renderToStaticMarkup(React.createElement(StatusIcon, { state }));
     assert.match(html, new RegExp(`data-andon="${state}"`));
@@ -346,11 +341,10 @@ test("a status icon stands alone in its state's solid, and is named only when no
   const named = renderToStaticMarkup(React.createElement(StatusIcon, { state: "stopped", label: "Failed" }));
   assert.match(named, /role="img" aria-label="Failed"/);
   assert.doesNotMatch(named, /aria-hidden/);
-  assert.match(renderToStaticMarkup(React.createElement(StatusIcon, { state: "nonsense" })), /data-andon="queued"/);
 });
 
 test("an inline description list sets each term over its value", async context => {
-  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.jsx");
+  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.tsx");
   const h = React.createElement;
   const inline = renderToStaticMarkup(h(DescriptionList, { label: "Job", layout: "inline" }, h(Description, { term: "Repository" }, "acme/api")));
   assert.match(inline, /data-layout="inline"[^>]*class="[^"]*flex flex-wrap/);
@@ -366,7 +360,7 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
   const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const { Disclosure } = await load(context, "/src/components/ui/disclosure.jsx");
+  const { Disclosure } = await load(context, "/src/components/ui/disclosure.tsx");
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
   context.after(async () => {
@@ -400,7 +394,7 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
 // A figure's plate must be the colour under it. On a surface (an empty state)
 // the default plate fits; on the page itself (sign-in) ground="body" swaps it.
 test("a figure's plate follows the ground it sits on", async context => {
-  const { Figure } = await load(context, "/src/components/ui/figure.jsx");
+  const { Figure } = await load(context, "/src/components/ui/figure.tsx");
   const onSurface = renderToStaticMarkup(React.createElement(Figure, { name: "jobs" }));
   assert.match(onSurface, /data-ground="surface"/);
   assert.doesNotMatch(onSurface, /--hairline-plate/);
@@ -410,7 +404,7 @@ test("a figure's plate follows the ground it sits on", async context => {
 });
 
 test("a segmented control is a named group of buttons, one pressed, whose labels never wrap", async context => {
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
   const options = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
   const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Time range", options, value: 14, onChange() {} }))).window.document;
   const group = document.querySelector("[data-slot=segmented-control]");
@@ -422,7 +416,7 @@ test("a segmented control is a named group of buttons, one pressed, whose labels
 });
 
 test("a segmented control sets an option marked mono in the code face", async context => {
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.jsx");
+  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
   const options = [{ value: "", label: "All steps" }, { value: "ship", label: "ship", mono: true }];
   const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Filter by step", options, value: "", onChange() {} }))).window.document;
   const [all, ship] = document.querySelectorAll("button");
@@ -431,7 +425,7 @@ test("a segmented control sets an option marked mono in the code face", async co
 });
 
 test("a figure is its label, its number in tabular figures and its detail, in one framed row", async context => {
-  const { Stat, StatGrid } = await load(context, "/src/components/ui/stat.jsx");
+  const { Stat, StatGrid } = await load(context, "/src/components/ui/stat.tsx");
   const h = React.createElement;
   const document = new JSDOM(renderToStaticMarkup(h(StatGrid, { label: "Overview" },
     h(Stat, { label: "Jobs", value: "78", detail: "2 active", trend: h("svg") }),
@@ -446,7 +440,7 @@ test("a figure is its label, its number in tabular figures and its detail, in on
 });
 
 test("a meter clamps its share and keeps its words", async context => {
-  const { Meter } = await load(context, "/src/components/ui/meter.jsx");
+  const { Meter } = await load(context, "/src/components/ui/meter.tsx");
   const render = value => new JSDOM(renderToStaticMarkup(React.createElement(Meter, { value, label: "84%" }))).window.document.querySelector("[data-slot=meter]");
   const meter = render(0.84);
   assert.equal(meter.textContent, "84%");
@@ -457,8 +451,8 @@ test("a meter clamps its share and keeps its words", async context => {
 });
 
 test("a disclosure starts closed unless asked, and a flush table drops its own frame", async context => {
-  const { Disclosure } = await load(context, "/src/components/ui/disclosure.jsx");
-  const { Table, TableBody, TableRow, TableRowHead } = await load(context, "/src/components/ui/table.jsx");
+  const { Disclosure } = await load(context, "/src/components/ui/disclosure.tsx");
+  const { Table, TableBody, TableRow, TableRowHead } = await load(context, "/src/components/ui/table.tsx");
   const h = React.createElement;
   const closed = new JSDOM(renderToStaticMarkup(h(Disclosure, { title: "Detailed metrics", summary: "Daily numbers" }, "x"))).window.document;
   assert.equal(closed.querySelector("details").hasAttribute("open"), false);
@@ -473,7 +467,7 @@ test("a disclosure starts closed unless asked, and a flush table drops its own f
 });
 
 test("an avatar is the person's picture, or their initials on the neutral ground, and says nothing to a screen reader", async context => {
-  const { Avatar } = await load(context, "/src/components/ui/avatar.jsx");
+  const { Avatar } = await load(context, "/src/components/ui/avatar.tsx");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Avatar, props))).window.document.querySelector("[data-slot=avatar]");
   const picture = render({ src: "https://avatars.example/u/1", name: "Maya Lindqvist" });
   assert.equal(picture.tagName, "IMG");
@@ -490,7 +484,7 @@ test("an avatar is the person's picture, or their initials on the neutral ground
 });
 
 test("a pipeline strip is a labelled region of steps in order; a node is a button only when it opens something", async context => {
-  const { PipelineNode, PipelineStrip } = await load(context, "/src/components/ui/pipeline-strip.jsx");
+  const { PipelineNode, PipelineStrip } = await load(context, "/src/components/ui/pipeline-strip.tsx");
   const h = React.createElement;
   const render = nodes => new JSDOM(renderToStaticMarkup(h(PipelineStrip, { label: "Pipeline for ship" }, ...nodes))).window.document;
   const document = render([

@@ -4,7 +4,7 @@ import { isMessage } from "@bufbuild/protobuf";
 import { DurationSchema, type Duration } from "@bufbuild/protobuf/wkt";
 import type { GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
 import { durationMillis } from "@/lib/timestamp";
-import { harnessLabel } from "./agents.js";
+import { harnessLabel } from "./agents";
 import { formatDuration } from "./jobs";
 
 // Plain is a generated message as the dashboard reads it: int64 counts are
