@@ -17,7 +17,7 @@ const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one :
 // how many invites wait to be accepted.
 export function teamLine(members = [], invites = []) {
   const disabled = members.filter(member => member.disabled_at).length;
-  const parts = [plural(members.length, "member")];
+  const parts = [members.length ? plural(members.length, "member") : "No members"];
   if (disabled) parts.push(`${disabled} disabled`);
   if (invites.length) parts.push(`${plural(invites.length, "invite")} waiting`);
   return parts.join(", ");

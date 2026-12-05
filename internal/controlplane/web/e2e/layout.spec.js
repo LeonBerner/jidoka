@@ -183,11 +183,18 @@ test.describe("desktop", () => {
     await expect(page.getByText("Say what the agent should do")).toBeVisible();
   });
 
-  test("Team tables scroll inside their own frame", async ({ page }) => {
+  test("Team tables scroll inside their own frame, and never widen the page", async ({ page }) => {
     await open(page, "#/settings/team");
     const tables = page.locator(".app-main table");
     expect(await tables.count()).toBeGreaterThan(0);
-    for (const table of await tables.all()) await expect(table.locator("xpath=..")).toHaveClass(/table-scroll/);
+    for (const table of await tables.all()) {
+      await expect(table.locator("xpath=..")).toHaveAttribute("data-slot", "table");
+      await expect(table.locator("xpath=..")).toHaveCSS("overflow-x", "auto");
+    }
+    for (const width of [320, 375, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}px`).toBe(width);
+    }
   });
 
   test("a job's load error shows inside the page frame", async ({ page }) => {

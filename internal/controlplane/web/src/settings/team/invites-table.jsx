@@ -26,11 +26,11 @@ function InviteRow({ invite, team, confirm }) {
       <TableRowHead className="py-2 font-normal">
         <div className="flex min-w-0 flex-col">
           <span className="truncate font-medium text-text-primary">{target.name}</span>
-          <span className="text-xs text-text-secondary">{target.kind}<span className="sm:hidden">, {displayRole(invite.role)}</span></span>
+          <span className="text-xs text-text-secondary">{target.kind}<span className="sm:hidden">, {displayRole(invite.role)}</span><span className="xl:hidden">, expires {dayLabel(invite.expires_at)}</span></span>
         </div>
       </TableRowHead>
       <TableCell className="max-sm:hidden"><Badge>{displayRole(invite.role)}</Badge></TableCell>
-      <TableCell className="whitespace-nowrap text-text-secondary max-md:hidden"><time dateTime={invite.expires_at}>{dayLabel(invite.expires_at)}</time></TableCell>
+      <TableCell className="whitespace-nowrap text-text-secondary max-xl:hidden"><time dateTime={invite.expires_at}>{dayLabel(invite.expires_at)}</time></TableCell>
       <TableCell className="py-2 text-right">
         <span className="inline-flex items-center justify-end gap-2">
           <Button variant="ghost" size="sm" disabled={locked} aria-busy={mine === "regenerate" || undefined} aria-label={`New link for ${target.name}`} onClick={() => team.regenerateInvite(invite.id)}>
@@ -64,7 +64,7 @@ export function InvitesTable({ invites, team, confirm }) {
       <TableRow>
         <TableHead>Invitee</TableHead>
         <TableHead className="max-sm:hidden">Role</TableHead>
-        <TableHead className="max-md:hidden">Expires</TableHead>
+        <TableHead className="max-xl:hidden">Expires</TableHead>
         <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
       </TableRow>
     </TableHeader>

@@ -48,12 +48,10 @@ export function useTeam(onSignedOut) {
     inviteLink,
     updateMember: (id, patch, kind) => run(id, kind, () => api(member(id), { method: "PATCH", body: patch })),
     createInvite: body => run("new", "create", async () => {
-      setInviteLink(null);
       const created = await api("/api/v1/team/invites", { method: "POST", body });
       setInviteLink({ url: created.invite_url, invite: created.invite });
     }),
     regenerateInvite: id => run(id, "regenerate", async () => {
-      setInviteLink(null);
       const regenerated = await api(`${invite(id)}/regenerate`, { method: "POST" });
       setInviteLink({ url: regenerated.invite_url, invite: regenerated.invite });
     }),

@@ -10,7 +10,7 @@ import { useResource } from "../use-resource.js";
 import { SessionsTable } from "./sessions-table.jsx";
 import { Profile } from "./profile.jsx";
 
-const sessionColumns = [["", "w-36"], ["max-sm:hidden", "w-16"], ["max-md:hidden", "w-24"], ["max-md:hidden", "w-24"], ["flex-none justify-end", "h-(--size-element-sm) w-20"]];
+const sessionColumns = [["", "w-36"], ["max-sm:hidden", "w-16"], ["max-xl:hidden", "w-24"], ["max-lg:hidden", "w-24"], ["flex-none justify-end", "h-(--size-element-sm) w-20"]];
 
 // AccountPage is who you are signed in as, and every browser signed in as
 // you, each of which you can sign out.

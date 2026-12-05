@@ -95,6 +95,7 @@ test("deviceName reads a browser's User-Agent as the browser and the system, and
 
   assert.equal(teamLine(members, invites), "3 members, 1 disabled, 2 invites waiting");
   assert.equal(teamLine(members.slice(0, 1), []), "1 member");
+  assert.equal(teamLine([], invites.slice(0, 1)), "No members, 1 invite waiting");
   assert.equal(accountLine({ user: { github_login: "boss" } }), "Signed in with GitHub as @boss");
   assert.equal(accountLine({ token_name: "admin" }), "Signed in with the admin token");
   assert.deepEqual(inviteTarget(invites[0]), { name: "@newdev", kind: "GitHub" });
@@ -131,6 +132,7 @@ test("changing a role asks first: Escape takes the old role back and the focus t
   assert.equal(question.getAttribute("aria-label"), "Change the role for dev?");
   assert.match(question.textContent, /Dev becomes an admin/);
   assert.equal(select().value, "admin", "the select shows the role asked about");
+  assert.equal(document.querySelector("#invite-target-value").disabled, false, "a question about a row leaves the invite form alone");
   assert.equal(document.activeElement.textContent, "Keep", "the focus goes to the way back");
   assert.deepEqual(calls, [], "nothing changes before the answer");
 
@@ -177,6 +179,25 @@ test("disabling a member and revoking an invite each ask first, and Keep puts th
   ]);
 });
 
+test("a new link for an invite replaces the one shown, and a failed one keeps it and says why", { timeout: 30000 }, async context => {
+  let fail = false;
+  await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes({
+    "POST /api/v1/team/invites/inv_1/regenerate": () => (fail
+      ? reply(500, { error: "Couldn’t make a new link. Try again." })
+      : reply(200, { invite: invites[0], invite_url: "https://jidoka.example/#/invite#minv_second" })),
+  }));
+  await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
+  const link = () => document.querySelector('[data-invite-link] input[aria-label="Invite link"]')?.value;
+  await act(async () => document.querySelector('button[aria-label="New link for @newdev"]').click());
+  await eventually(() => assert.equal(link(), "https://jidoka.example/#/invite#minv_second"));
+  assert.match(document.querySelector("[data-invite-link] h3").textContent, /for @newdev/);
+
+  fail = true;
+  await act(async () => document.querySelector('button[aria-label="New link for @newdev"]').click());
+  await eventually(() => assert.match(document.querySelector("[data-slot=error-banner]")?.textContent || "", /Couldn’t make a new link/));
+  assert.equal(link(), "https://jidoka.example/#/invite#minv_second", "the link already shown stays");
+});
+
 test("an empty team says how people join, and an empty invite list says what shows there", { timeout: 30000 }, async context => {
   await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes({
     "GET /api/v1/team/members": () => reply(200, { members: [] }),
@@ -207,7 +228,7 @@ const sessions = [
   { id: "ses_2", user_agent: "Safari on iPhone", ip_address: "10.0.0.2", created_at: "2026-11-25T12:00:00Z", last_seen_at: "2026-11-25T12:00:00Z", current: false },
 ];
 
-test("sessions show the device, when each was last active and where from, and mark this browser", { timeout: 30000 }, async context => {
+test("sessions show the device, when each was last seen and where from, and mark this browser", { timeout: 30000 }, async context => {
   await mount(context, "/src/settings/account/account-page.jsx", "AccountPage", { me: { role: "member", user: { github_login: "dev", name: "Dev", email: "dev@team.example" } } }, {
     "GET /api/v1/me/sessions": () => reply(200, { sessions }),
   });
@@ -217,7 +238,7 @@ test("sessions show the device, when each was last active and where from, and ma
   assert.deepEqual([...profile.querySelectorAll("dt")].map(term => term.textContent), ["Name", "GitHub", "Email", "Role"]);
   assert.equal(profile.querySelector("[data-slot=badge]").textContent, "Member");
   assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Sessions"]'));
-  assert.deepEqual([...document.querySelectorAll('table[aria-label="Sessions"] thead th')].map(head => head.textContent.trim()), ["Device", "Last active", "IP address", "Signed in", "Actions"]);
+  assert.deepEqual([...document.querySelectorAll('table[aria-label="Sessions"] thead th')].map(head => head.textContent.trim()), ["Device", "Last seen", "IP address", "Signed in", "Actions"]);
   const current = document.querySelector('tr[data-session="ses_1"]');
   assert.match(current.querySelector("th").textContent, /^Firefox on macOS/);
   assert.equal(current.querySelector("[data-slot=badge]").textContent, "This browser");

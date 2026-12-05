@@ -13,8 +13,8 @@ import { InvitesTable } from "./invites-table.jsx";
 import { MembersTable } from "./members-table.jsx";
 import { useTeam } from "./use-team.js";
 
-const memberColumns = [["", "h-6 w-40"], ["max-md:hidden", "w-32"], ["", "h-(--size-element-md) w-28"], ["max-sm:hidden", "w-16"], ["flex-none justify-end", "h-(--size-element-sm) w-20"]];
-const inviteColumns = [["", "w-32"], ["max-sm:hidden", "h-5 w-16"], ["max-md:hidden", "w-24"], ["flex-none justify-end", "h-(--size-element-sm) w-40"]];
+const memberColumns = [["", "h-6 w-40"], ["max-xl:hidden", "w-32"], ["", "h-(--size-element-md) w-28"], ["max-lg:hidden", "w-16"], ["flex-none justify-end", "h-(--size-element-sm) w-20"]];
+const inviteColumns = [["", "w-32"], ["max-sm:hidden", "h-5 w-16"], ["max-xl:hidden", "w-24"], ["flex-none justify-end", "h-(--size-element-sm) w-40"]];
 
 function Members({ team, me, confirm }) {
   if (!team.members) return <Panel title="Members"><TableSkeleton label="Loading members" columns={memberColumns} rows={3} /></Panel>;
@@ -55,7 +55,7 @@ export function TeamPage({ me, onSignedOut }) {
     {team.actionError && <ErrorBanner message={team.actionError} />}
     <Panel title="Invite a teammate">
       <PanelSection>
-        <InviteForm busy={team.busy || confirm.asking} creating={team.busy?.kind === "create"} onCreate={team.createInvite} />
+        <InviteForm busy={team.busy} creating={team.busy?.kind === "create"} onCreate={team.createInvite} />
       </PanelSection>
       {team.inviteLink && <InviteLink link={team.inviteLink} />}
     </Panel>

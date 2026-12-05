@@ -32,8 +32,8 @@ export const screens = [
   { name: "job-long-output", hash: "#/jobs/t_long_output", themes },
   // A job no runner has taken yet: its empty state, without a figure.
   { name: "job-empty", hash: "#/jobs/t_fresh", themes },
-  // On a phone the automations table and the Team tables push the page wider
-  // than the screen. That is a bug to fix, not a promise; drop the flag then.
+  // On a phone the automations table pushes the page wider than the screen.
+  // That is a bug to fix, not a promise; drop the flag then.
   { name: "automations", hash: "#/automations", overflowsOnPhone: true },
   { name: "new-job", hash: "#/new", themes },
   // Start job on an empty form: the error sits on the prompt, which has focus.
@@ -46,13 +46,15 @@ export const screens = [
   { name: "settings-github", hash: "#/settings/github" },
   { name: "settings-linear", hash: "#/settings/linear" },
   { name: "settings-tokens", hash: "#/settings/tokens" },
-  { name: "settings-team", hash: "#/settings/team", overflowsOnPhone: true },
+  { name: "settings-team", hash: "#/settings/team", themes },
+  // A role change asked in place, under its member's row.
+  { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "admin"], themes },
   { name: "settings-pipelines", hash: "#/settings/pipelines" },
-  { name: "settings-account", hash: "#/settings/account" },
+  { name: "settings-account", hash: "#/settings/account", themes },
   { name: "viewer-inbox", hash: "#/inbox", scenario: "viewer", themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
   { name: "viewer-job-gate", hash: "#/jobs/t_gate", scenario: "viewer", themes },
-  { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer" },
+  { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer", themes },
   { name: "empty-inbox", hash: "#/inbox", scenario: "empty", themes },
   { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty", themes },
   // A set-up install before its first job: the dashboard's own empty state.
@@ -63,6 +65,7 @@ export const screens = [
   { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
   { name: "empty-settings-overview", hash: "#/settings/overview", scenario: "empty", themes },
+  { name: "empty-settings-team", hash: "#/settings/team", scenario: "empty", themes },
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "error-inbox", hash: "#/inbox", scenario: "error" },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error", themes },
@@ -74,6 +77,8 @@ export const screens = [
   { name: "error-new-job", hash: "#/new", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
+  { name: "error-settings-team", hash: "#/settings/team", scenario: "error", themes },
+  { name: "error-settings-account", hash: "#/settings/account", scenario: "error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   { name: "sign-in-invite", hash: "#/invite#minv_fixture", scenario: "signed-out-invite", signedOut: true, figure: true, themes },
   // Every way in turned off: the sign-in screen's empty state.
@@ -96,6 +101,7 @@ for (const theme of themes) {
           await open(page, screen.hash, screen);
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
           if (screen.click) await page.getByRole("button", { name: screen.click }).click();
+          if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption(screen.select[1]);
           if (screen.palette) {
             await page.keyboard.press("Control+K");
             await expect(page.getByRole("combobox", { name: "Search pages, jobs and commands" })).toBeFocused();

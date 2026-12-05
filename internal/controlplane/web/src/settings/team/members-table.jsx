@@ -52,7 +52,7 @@ function MemberRow({ member, you, soleAdmin, team, confirm }) {
           </div>
         </div>
       </TableRowHead>
-      <TableCell className="text-text-secondary max-md:hidden">{member.email}</TableCell>
+      <TableCell className="text-text-secondary max-xl:hidden">{member.email}</TableCell>
       <TableCell>
         <Select
             ref={confirm.trigger(roleKey)}
@@ -67,7 +67,7 @@ function MemberRow({ member, you, soleAdmin, team, confirm }) {
             {roles.map(([name, label]) => <option key={name} value={name}>{label}</option>)}
         </Select>
       </TableCell>
-      <TableCell className="whitespace-nowrap text-text-secondary max-sm:hidden"><LastSeen value={member.last_seen_at} /></TableCell>
+      <TableCell className="whitespace-nowrap text-text-secondary max-lg:hidden"><LastSeen value={member.last_seen_at} /></TableCell>
       <TableCell className="text-right">
         {disabled
           ? <Button variant="ghost" size="sm" disabled={locked} aria-busy={mine === "enable" || undefined} aria-label={`Re-enable ${login}`} onClick={() => team.updateMember(member.id, { disabled: false }, "enable")}>
@@ -112,9 +112,9 @@ export function MembersTable({ members, me, team, confirm }) {
     <TableHeader className="static">
       <TableRow>
         <TableHead>Member</TableHead>
-        <TableHead className="max-md:hidden">Email</TableHead>
+        <TableHead className="max-xl:hidden">Email</TableHead>
         <TableHead>Role</TableHead>
-        <TableHead className="max-sm:hidden">Last seen</TableHead>
+        <TableHead className="max-lg:hidden">Last seen</TableHead>
         <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
       </TableRow>
     </TableHeader>
