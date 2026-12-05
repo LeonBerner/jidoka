@@ -286,7 +286,7 @@ The mark is an andon cord hanging from its rail: the cord any worker may pull to
 [`design-system/mark.html`](design-system/mark.html) shows its construction, sizes and lockup in both themes.
 
 - It is ink (`currentColor`, so `--color-text-primary`), never a hue, never on a tile, never outlined. This is rule 1.
-- One source: `BrandMark` in `internal/controlplane/web/src/components/ui/brand.jsx`, and the same paths in
+- One source: `BrandMark` in `internal/controlplane/web/src/components/ui/brand.tsx`, and the same paths in
   `public/favicon.svg`, which follows `prefers-color-scheme` because a browser tab has no theme of ours.
 - The lockup is the mark at 20px beside "Jidoka" in Plex Sans semibold, gap 8px. Smallest size 16px.
 - The favicon is the one place the mark shows state: its handle may take the andon colour of the worst job on the
@@ -310,7 +310,7 @@ because none of what it shows is an empty state.
 | Sign-in | Padlock | The lock you open by signing in. |
 
 - A page never imports Hairline. It passes `figure="<moment>"` to `EmptyState`; sign-in renders `Figure` itself.
-  Both live in `components/ui/`, and `figure.jsx` holds the table above.
+  Both live in `components/ui/`, and `figure.tsx` holds the table above.
 - Every figure has a `label`, its accessible name, and an `intensity` of 0.2. None is given `play`, and none of the
   six plays on its own, so a figure moves only under the pointer, and under `prefers-reduced-motion` not even then.
 - Hairline is one chunk, loaded the first time a figure shows. Until it arrives the figure holds its 5:4 box, and
