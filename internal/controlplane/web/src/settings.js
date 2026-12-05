@@ -138,19 +138,6 @@ export function dayLabel(value) {
   return Number.isFinite(time) ? dateFormat.format(time) : "";
 }
 
-// githubWarnings counts the repositories with a warning or a problem.
-export function githubWarnings(settings) {
-  return (settings?.repositories || []).filter(repo => repo.problem || repo.warnings?.length).length;
-}
-
-// githubLine says how runs reach GitHub, and how many repositories need a look.
-export function githubLine(settings) {
-  const how = settings.app ? "Runs use short-lived tokens from the GitHub App." : "Runs use each runner's own GH_TOKEN.";
-  const count = githubWarnings(settings);
-  if (!count) return how;
-  return `${how} ${count} ${count === 1 ? "repository needs" : "repositories need"} a look.`;
-}
-
 // factoryUpdateLine says how many shipped factory files are out of date.
 export function factoryUpdateLine(updates = []) {
   if (!updates.length) return "";
@@ -344,7 +331,7 @@ export const sentence = text => text.charAt(0).toUpperCase() + text.slice(1).rep
 
 // tokenSettingsPages are the Settings pages drawn on the design tokens. The
 // rest keep the legacy palette until their own screen issue moves them.
-const tokenSettingsPages = new Set(["overview", "projects"]);
+const tokenSettingsPages = new Set(["overview", "projects", "github", "linear"]);
 
 // resolveSettingsPage is the page a role lands on for a Settings address:
 // the one asked for when the role may see it, or the role's default.

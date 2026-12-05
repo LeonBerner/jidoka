@@ -43,8 +43,12 @@ export const screens = [
   { name: "stalled-runners", hash: "#/runners", scenario: "runners-stalled", themes },
   { name: "settings-overview", hash: "#/settings/overview", themes },
   { name: "settings-projects", hash: "#/settings/projects", themes },
-  { name: "settings-github", hash: "#/settings/github" },
-  { name: "settings-linear", hash: "#/settings/linear" },
+  { name: "settings-github", hash: "#/settings/github", themes },
+  { name: "settings-linear", hash: "#/settings/linear", themes },
+  // GitHub and Linear set up wrong: each problem says what is wrong and
+  // links its fix.
+  { name: "misconfigured-settings-github", hash: "#/settings/github", scenario: "integrations-misconfigured", themes },
+  { name: "misconfigured-settings-linear", hash: "#/settings/linear", scenario: "integrations-misconfigured", themes },
   { name: "settings-tokens", hash: "#/settings/tokens" },
   { name: "settings-team", hash: "#/settings/team", overflowsOnPhone: true },
   { name: "settings-pipelines", hash: "#/settings/pipelines" },
@@ -64,6 +68,8 @@ export const screens = [
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
   { name: "empty-settings-overview", hash: "#/settings/overview", scenario: "empty", themes },
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
+  { name: "empty-settings-github", hash: "#/settings/github", scenario: "empty", themes },
+  { name: "empty-settings-linear", hash: "#/settings/linear", scenario: "empty", themes },
   { name: "error-inbox", hash: "#/inbox", scenario: "error" },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error", themes },
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
@@ -74,6 +80,8 @@ export const screens = [
   { name: "error-new-job", hash: "#/new", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
+  { name: "error-settings-github", hash: "#/settings/github", scenario: "integrations-error", themes },
+  { name: "error-settings-linear", hash: "#/settings/linear", scenario: "integrations-error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   { name: "sign-in-invite", hash: "#/invite#minv_fixture", scenario: "signed-out-invite", signedOut: true, figure: true, themes },
   // Every way in turned off: the sign-in screen's empty state.

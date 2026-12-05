@@ -263,35 +263,49 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await confirmIn("Remove owner/web?", "Remove repository");
   await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /No projects yet/));
 
-  // GitHub: the app, auto-merge and a warning for each unprotected branch.
+  // GitHub: on the tokens, the app, auto-merge, and each misconfigured branch
+  // saying what is wrong with a link to the guide that fixes it.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
-  assert.ok(document.querySelector('.settings-body[data-settings-page="github"]'), "a page not on the tokens keeps its legacy region");
-  assert.equal(document.querySelector("main[data-tokens]"), null, "and the frame does not mark it as drawn on the tokens");
+  assert.ok(document.querySelector('[data-tokens][data-settings-page="github"]'), "GitHub is drawn on the tokens");
+  assert.equal(document.querySelector(".settings-body"), null, "and leaves the legacy region");
   assert.equal(marked(), "GitHub");
-  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidokaagent\[bot\]/));
-  assert.match(document.querySelector(".page-sub").textContent, /1 repository needs a look/);
-  assert.match(document.querySelector(".settings-facts").textContent, /Auto-merge.*On/);
-  assert.deepEqual([...document.querySelectorAll(".settings-row .pill")].map(pill => pill.textContent), ["Protected", "Not protected"]);
-  assert.equal(document.querySelectorAll(".settings-warnings li").length, 2);
+  const connection = () => document.querySelector("[data-github-connection]")?.textContent || "";
+  await eventually(() => assert.match(connection(), /jidokaagent\[bot\]/));
+  assert.match(document.querySelector("[data-settings-sub]").textContent, /1 repository needs a look/);
+  assert.match(connection(), /Auto-merge.*On/);
+  assert.equal(document.querySelector("[data-github-connection] [data-slot=status-badge]").dataset.andon, "done", "on is a StatusBadge in the done colours");
+  const install = [...document.querySelectorAll("header a")].find(link => /Install the GitHub App/.test(link.textContent));
+  assert.equal(install.getAttribute("href"), "https://github.com/apps/jidokaagent/installations/new");
+  assert.deepEqual([...document.querySelectorAll("[data-branch]")].map(row => row.querySelector("[data-slot=status-badge]")).map(badge => [badge.textContent, badge.dataset.andon]), [["Protected", "done"], ["Not protected", "attention"]]);
+  const problems = [...document.querySelectorAll('[data-branch="owner/api"] [data-slot=problem]')];
+  assert.deepEqual(problems.map(problem => problem.querySelector("a").textContent.replace(" (opens in a new tab)", "")), ["Protect the branch", "Use a login with write access"]);
+  assert.match(problems[0].querySelector("a").getAttribute("href"), /docs\.github\.com.*branch-protection-rule/);
+  assert.match(problems[1].querySelector("a").getAttribute("href"), /credentials\.md#github-token-scopes/);
+  assert.equal(document.querySelector('[data-branch="owner/web"] [data-slot=problem]'), null, "a protected branch says nothing is wrong");
 
   // Linear: off, and how to turn it on.
   await go("#/settings/linear");
   await eventually(() => assert.equal(heading(), "Linear"));
+  assert.ok(document.querySelector('[data-tokens][data-settings-page="linear"]'), "Linear is drawn on the tokens");
   assert.equal(marked(), "Linear");
-  await eventually(() => assert.match(document.querySelector(".settings-howto")?.textContent || "", /LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
-  const guide = document.querySelector(".settings-howto a");
+  await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
+  assert.equal(document.querySelector("header [data-slot=status-badge]").textContent, "Off");
+  assert.equal(document.querySelector("header [data-slot=status-badge]").dataset.andon, "cancelled", "off is the grey of something stopped on purpose");
+  const guide = document.querySelector("[data-linear-howto] a");
   assert.equal(guide.getAttribute("href"), "https://example.com/linear.md#set-it-up");
   assert.match(guide.textContent, /setup guide/);
 
-  // Linear on, with no projects or teams mapped, says so rather than showing an empty list.
+  // Linear on, with no projects or teams mapped, says so, and links the guide that maps them.
   linear = true;
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
   await go("#/settings/linear");
-  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /app-1/));
-  assert.equal(document.querySelector('[aria-labelledby="teams-title"] .list'), null);
-  assert.match(document.querySelector('[aria-labelledby="teams-title"] .empty').textContent, /No projects or teams are mapped/);
+  await eventually(() => assert.match(document.querySelector("[data-linear-intake]")?.textContent || "", /app-1/));
+  assert.equal(document.querySelector("[data-linear-mapping]"), null);
+  const unmapped = document.querySelector("[data-slot=empty-state]");
+  assert.match(unmapped.textContent, /No projects or teams are mapped/);
+  assert.match(unmapped.querySelector("a").getAttribute("href"), /linear\.md#which-repository-a-job-runs-in/);
 
   // Pipelines and agents: #/settings/presets redirects cleanly to #/settings/pipelines; horizontal pipelines, extends/override badges, click-to-inspect scripts & prompts, grouped agents, and read-only.
   await go("#/settings/presets");
@@ -627,16 +641,16 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   // Cold load on GitHub, Linear, Tokens, Presets: each shows layout-matched skeletons and header action placeholders.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
-  assert.ok(document.querySelector(".settings-head .page-sub .skeleton-sub"));
-  assert.match(document.querySelector(".settings-skeleton").textContent, /Asking GitHub/);
-  assert.equal(document.querySelectorAll(".settings-skeleton .settings-fact").length, 3);
+  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
+  assert.equal(document.querySelector("[data-settings-skeleton]")?.getAttribute("role"), "status");
+  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Asking GitHub/);
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 5, "three facts and two branches");
 
   await go("#/settings/linear");
   await eventually(() => assert.equal(heading(), "Linear"));
-  assert.ok(document.querySelector(".settings-head .page-sub .skeleton-sub"));
-  assert.ok(document.querySelector(".settings-head-actions .skeleton-pill"), "Linear reserves status pill geometry");
-  assert.match(document.querySelector(".settings-skeleton").textContent, /Loading Linear/);
-  assert.equal(document.querySelectorAll(".settings-skeleton .settings-fact").length, 4);
+  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
+  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading Linear/);
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 7, "six facts and one mapping");
 
   await go("#/settings/tokens");
   await eventually(() => assert.equal(heading(), "Tokens"));
@@ -656,8 +670,8 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   holdRoutes.delete("/api/v1/settings/github");
   await go("#/settings/github");
   await eventually(() => assert.match(document.querySelector('[role="alert"]')?.textContent || "", /Github rate limit exceeded\./));
-  assert.equal(document.querySelector(".settings-skeleton"), null);
-  assert.ok(document.querySelector(".settings-head .page-sub"), "header keeps subtitle row height on error");
+  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
+  assert.ok(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error");
   failRoutes.delete("/api/v1/settings/github");
 
   // Populate caches for all tabs by releasing requests cleanly.
@@ -668,10 +682,10 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await go("#/settings/overview");
   await eventually(() => assert.match(document.querySelector("[data-settings-sub]")?.textContent || "", /^Jidoka is ready to take jobs$/));
   await go("#/settings/github");
-  await eventually(() => assert.match(document.querySelector(".settings-facts")?.textContent || "", /jidoka-bot/));
-  assert.match(document.querySelector(".settings-facts").textContent, /Auto-merge.*Observe mode/);
+  await eventually(() => assert.match(document.querySelector("[data-github-connection]")?.textContent || "", /jidoka-bot/));
+  assert.match(document.querySelector("[data-github-connection]").textContent, /Auto-merge.*Observe mode/);
   await go("#/settings/linear");
-  await eventually(() => assert.match(document.querySelector(".settings-howto")?.textContent || "", /LINEAR_CLIENT_ID/));
+  await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID/));
   await go("#/settings/tokens");
   await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 1));
   await go("#/settings/pipelines");
@@ -693,21 +707,21 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   githubHandle = "jidoka-bot-v2";
   await go("#/settings/github");
   assert.equal(heading(), "GitHub");
-  assert.equal(document.querySelector(".settings-skeleton"), null, "GitHub renders cached data immediately");
-  assert.match(document.querySelector(".settings-facts").textContent, /jidoka-bot/);
-  assert.ok(document.querySelector('.settings-refresh[aria-label="Refreshing GitHub"]'));
+  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "GitHub renders cached data immediately");
+  assert.match(document.querySelector("[data-github-connection]").textContent, /jidoka-bot/);
+  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing GitHub"]'));
   await release("/api/v1/settings/github");
-  await eventually(() => assert.match(document.querySelector(".settings-facts").textContent, /jidoka-bot-v2/));
-  await eventually(() => assert.equal(document.querySelector(".settings-refresh"), null));
+  await eventually(() => assert.match(document.querySelector("[data-github-connection]").textContent, /jidoka-bot-v2/));
+  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   // Background revalidation error on a cached tab shows an alert while keeping cached content visible.
   failRoutes.set("/api/v1/settings/linear", "linear api unavailable");
   await go("#/settings/linear");
-  assert.equal(document.querySelector(".settings-skeleton"), null);
-  assert.match(document.querySelector(".settings-howto").textContent, /LINEAR_CLIENT_ID/);
+  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
+  assert.match(document.querySelector("[data-linear-howto]").textContent, /LINEAR_CLIENT_ID/);
   await release("/api/v1/settings/linear");
   await eventually(() => assert.match(document.querySelector('[role="alert"]')?.textContent || "", /Linear api unavailable\./));
-  assert.match(document.querySelector(".settings-howto").textContent, /LINEAR_CLIENT_ID/, "cached Linear view stays visible on refresh failure");
+  assert.match(document.querySelector("[data-linear-howto]").textContent, /LINEAR_CLIENT_ID/, "cached Linear view stays visible on refresh failure");
   failRoutes.delete("/api/v1/settings/linear");
 
   // Tokens and Presets also render immediately from SWR cache while background refresh is pending.
@@ -1095,7 +1109,7 @@ test("Settings surfaces gate/trigger presets, inputs/on_merge/runs_on, linear.pr
   await eventually(() => assert.ok(document.querySelector('[aria-labelledby="linear-projects-title"]')));
   assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Jidoka.*owner\/app/);
   assert.equal(document.querySelector('[aria-labelledby="teams-title"]'), null, "project-only config hides empty teams section");
-  assert.doesNotMatch(document.querySelector(".settings-body").textContent, /No teams are mapped/);
+  assert.doesNotMatch(document.querySelector('[data-settings-page="linear"]').textContent, /No teams are mapped/);
 
   // When both projects and teams are mapped, both sections render with precedence copy.
   linearMode = "both";

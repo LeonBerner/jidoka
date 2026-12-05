@@ -553,13 +553,14 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
     }
     return origFetch(url);
   };
-  const { GitHubPage } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { GitHubPage } = await env.server.ssrLoadModule("/src/settings/github/github-page.jsx");
   const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
   clearSettingsCache();
   root = await env.render(React.createElement(GitHubPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('.page-error[role="alert"]')?.textContent || "", /Github unavailable\./));
-  await act(async () => document.querySelector(".page-error button").click());
-  await eventually(() => assert.equal(document.querySelector(".page-error"), null));
+  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /Github unavailable\./));
+  await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
+  await eventually(() => assert.equal(document.querySelector('[data-slot="error-banner"]'), null));
+  assert.match(document.querySelector("[data-github-connection]").textContent, /bot/, "the retry loads the page");
 });
 
 test("AccountPage retries failed session loads and locks sibling revoke buttons with spinner", { timeout: 30000 }, async context => {
