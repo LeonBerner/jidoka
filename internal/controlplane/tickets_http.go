@@ -38,14 +38,6 @@ func (s *Server) linkPR(ticket tickets.Ticket) tickets.Ticket {
 	return ticket
 }
 
-// linkPRs sets every ticket's pull request link.
-func (s *Server) linkPRs(list []tickets.Ticket) {
-	forges := s.state().forges
-	for i := range list {
-		list[i].PRURL = forges.PRURL(list[i].Repo, list[i].PRNumber)
-	}
-}
-
 func writeTicketError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, tickets.ErrNoCheckpoint), errors.Is(err, tickets.ErrInvalidResumeStep):
