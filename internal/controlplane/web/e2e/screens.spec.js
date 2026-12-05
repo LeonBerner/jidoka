@@ -9,7 +9,8 @@ const listView = { "jidoka-jobs-view": "list" };
 // the baseline's file name. themes lists the themes a screen is shot in, dark
 // alone unless given. A standalone screen has no app shell around it. figure
 // marks the screens that show a Hairline figure: empty states and sign-in.
-// click names a button to press first, or several, pressed in turn.
+// click names a button to press first, or several, pressed in turn; shows
+// is a selector the page must then show before it is shot.
 // Every other screen has data, and must show none.
 export const screens = [
   // The shell is in every shot; the inbox and the dashboard are on the
@@ -54,7 +55,7 @@ export const screens = [
   // Revoking a token asked in place, under its row, with what stops.
   { name: "settings-tokens-confirm", hash: "#/settings/tokens", click: "Revoke build-02", themes },
   // A regenerated token's one-time secret, leading the page.
-  { name: "settings-tokens-secret", hash: "#/settings/tokens", click: ["Regenerate build-02", "Regenerate token"], themes },
+  { name: "settings-tokens-secret", hash: "#/settings/tokens", click: ["Regenerate build-02", "Regenerate token"], shows: "[data-token-secret]", themes },
   { name: "settings-team", hash: "#/settings/team", themes },
   // A role change asked in place, under its member's row.
   { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "admin"], themes },
@@ -116,6 +117,7 @@ for (const theme of themes) {
           await open(page, screen.hash, screen);
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
           for (const name of [screen.click || []].flat()) await page.getByRole("button", { name }).click();
+          if (screen.shows) await expect(page.locator(screen.shows)).toBeVisible();
           if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption(screen.select[1]);
           if (screen.palette) {
             await page.keyboard.press("Control+K");
