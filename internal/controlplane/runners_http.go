@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -41,11 +42,12 @@ func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) 
 	writeJSON(w, http.StatusOK, run)
 }
 
-func (s *Server) listRunners(w http.ResponseWriter, r *http.Request, _ string) {
-	runners, queue, err := s.store.Fleet(r.Context())
+// fleet is every runner with the jobs it holds and the agents their steps run,
+// and the queue with the runs no online runner can take.
+func (s *Server) fleet(ctx context.Context) ([]tickets.Runner, tickets.Queue, error) {
+	runners, queue, err := s.store.Fleet(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
+		return nil, tickets.Queue{}, err
 	}
 	for index := range runners {
 		for jobIndex := range runners[index].Jobs {
@@ -54,14 +56,13 @@ func (s *Server) listRunners(w http.ResponseWriter, r *http.Request, _ string) {
 		}
 	}
 	if queue.Waiting > 0 {
-		specs, err := s.store.QueuedSpecs(r.Context())
+		specs, err := s.store.QueuedSpecs(ctx)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
+			return nil, tickets.Queue{}, err
 		}
 		queue.Blocked = s.blocked(runners, specs)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"runners": runners, "queue": queue})
+	return runners, queue, nil
 }
 
 // blocked groups the queued runs that no online runner can take by the
@@ -162,26 +163,6 @@ func missingRequirements(online []tickets.Runner, needsHarnesses, needsLabels []
 		}
 	}
 	return fewestH, fewestL
-}
-
-// removeRunner forgets a runner that is offline and holds no running job, so
-// a machine taken out of service stops counting in the fleet.
-func (s *Server) removeRunner(w http.ResponseWriter, r *http.Request, tokenName string) {
-	name := r.PathValue("name")
-	err := s.store.RemoveRunner(r.Context(), name, s.now().Add(-runnerWindow))
-	switch {
-	case errors.Is(err, tickets.ErrNotFound):
-		writeError(w, http.StatusNotFound, fmt.Errorf("no runner is named %q", name))
-	case errors.Is(err, tickets.ErrRunnerBusy):
-		writeError(w, http.StatusConflict, fmt.Errorf("runner %q has running jobs, so it cannot be removed until they end", name))
-	case errors.Is(err, tickets.ErrRunnerOnline):
-		writeError(w, http.StatusConflict, fmt.Errorf("runner %q is online, so it cannot be removed; stop it first", name))
-	case err != nil:
-		writeError(w, http.StatusInternalServerError, err)
-	default:
-		fmt.Fprintf(s.log, "jidoka: %s removed runner %q\n", tokenName, name)
-		s.listRunners(w, r, tokenName)
-	}
 }
 
 // ownsRun checks that the run was given to this runner, so one runner cannot

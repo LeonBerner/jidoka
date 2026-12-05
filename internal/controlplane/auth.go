@@ -46,7 +46,11 @@ func withPrincipal(ctx context.Context, p Principal) context.Context {
 }
 
 func principalFromRequest(r *http.Request) (Principal, bool) {
-	p, ok := r.Context().Value(principalContextKey{}).(Principal)
+	return principalFromContext(r.Context())
+}
+
+func principalFromContext(ctx context.Context) (Principal, bool) {
+	p, ok := ctx.Value(principalContextKey{}).(Principal)
 	return p, ok
 }
 
@@ -182,27 +186,34 @@ func (s *Server) requireScope(wantScope string, next authenticatedHandler) http.
 			writeError(w, status, err)
 			return
 		}
-		if p.Kind == "token" {
-			if !tickets.Allows(p.TokenRole, tickets.RoleOperator) {
-				writeError(w, http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", p.Name, p.TokenRole, tickets.RoleOperator))
-				return
-			}
-			if !tickets.AllowsScope(p.TokenRole, p.TokenScope, wantScope) {
-				need := wantScope
-				if need == tickets.ScopeAll {
-					need = "full"
-				}
-				writeError(w, http.StatusForbidden, fmt.Errorf("token %q has scope %q and cannot do this; it needs %s access", p.Name, p.TokenScope, need))
-				return
-			}
-		} else {
-			if !tickets.AllowsScope(tickets.RoleOperator, tickets.RoleToScope(p.Role), wantScope) {
-				writeError(w, http.StatusForbidden, fmt.Errorf("role %q cannot perform this action", p.Role))
-				return
-			}
+		if status, err := authorize(p, wantScope); err != nil {
+			writeError(w, status, err)
+			return
 		}
 		next(w, r.WithContext(withPrincipal(r.Context(), p)), p.Name)
 	}
+}
+
+// authorize checks that an authenticated caller holds at least wantScope. It
+// returns the HTTP status to refuse with and why when the caller does not.
+func authorize(p Principal, wantScope string) (int, error) {
+	if p.Kind == "token" {
+		if !tickets.Allows(p.TokenRole, tickets.RoleOperator) {
+			return http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", p.Name, p.TokenRole, tickets.RoleOperator)
+		}
+		if !tickets.AllowsScope(p.TokenRole, p.TokenScope, wantScope) {
+			need := wantScope
+			if need == tickets.ScopeAll {
+				need = "full"
+			}
+			return http.StatusForbidden, fmt.Errorf("token %q has scope %q and cannot do this; it needs %s access", p.Name, p.TokenScope, need)
+		}
+		return 0, nil
+	}
+	if !tickets.AllowsScope(tickets.RoleOperator, tickets.RoleToScope(p.Role), wantScope) {
+		return http.StatusForbidden, fmt.Errorf("role %q cannot perform this action", p.Role)
+	}
+	return 0, nil
 }
 
 // requireRunner lets a runner's bearer token through. Session cookies are

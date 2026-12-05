@@ -594,8 +594,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /jidoka/jobs/{id}/approve", s.requireScope(tickets.ScopeRun, s.approveJob))
 	mux.HandleFunc("POST /jidoka/jobs/{id}/deny", s.requireScope(tickets.ScopeRun, s.denyJob))
 	mux.HandleFunc("POST /api/v1/runners/poll", s.requireRunner(s.poll))
-	mux.HandleFunc("GET /api/v1/runners", s.requireScope(tickets.ScopeRead, s.listRunners))
-	mux.HandleFunc("DELETE /api/v1/runners/{name}", s.requireToken(s.removeRunner))
 	mux.HandleFunc("POST /api/v1/runs/{id}/heartbeat", s.requireRunner(s.heartbeat))
 	mux.HandleFunc("POST /api/v1/runs/{id}/events", s.requireRunner(s.ingestEvents))
 	mux.HandleFunc("POST /api/v1/runs/{id}/complete", s.requireRunner(s.complete))
@@ -626,6 +624,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/automations/{name}", s.requireScope(tickets.ScopeRun, s.deleteAutomation))
 	mux.HandleFunc("POST /api/v1/automations/{name}/run", s.requireScope(tickets.ScopeRun, s.runAutomation))
 	mux.HandleFunc("POST /api/v1/reload", s.requireToken(s.reload))
+	s.mountAPI(mux)
 	mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
 	var handler http.Handler = s.csrfMiddleware(mux)
 	cfg := s.state().config
