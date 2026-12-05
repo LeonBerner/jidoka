@@ -98,7 +98,7 @@ async function mount(context, hash, { scenario = "factory", answer } = {}) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   return { requests, window: dom.window };
 }

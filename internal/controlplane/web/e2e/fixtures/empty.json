@@ -1,80 +1,83 @@
 {
   "description": "A fresh install signed in with the first admin token: no repositories, runners, jobs or automations yet.",
   "responses": {
-    "GET /api/v1/auth/status": {
+    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": true,
-        "methods": [],
-        "token_signin_enabled": true
+        "methods": [
+          "AUTH_METHOD_TOKEN"
+        ]
       }
     },
-    "GET /api/v1/me": {
+    "GET /api/jidoka.v1.IdentityService/GetMe": {
       "body": {
-        "auth_method": "token",
-        "role": "admin",
+        "authMethod": "AUTH_METHOD_TOKEN",
+        "role": "USER_ROLE_ADMIN",
         "version": "0.2.0",
-        "token_name": "admin"
+        "tokenName": "admin"
       }
     },
-    "GET /api/v1/me/sessions": {
+    "GET /api/jidoka.v1.IdentityService/ListMySessions": {
       "body": {
         "sessions": [
           {
             "id": "ses_1f0e7a3b",
-            "auth_method": "token",
-            "user_agent": "Firefox 139 on macOS",
-            "ip_address": "127.0.0.1",
-            "created_at": "2026-06-01T11:56:02Z",
-            "last_seen_at": "2026-06-01T11:59:40Z",
+            "authMethod": "AUTH_METHOD_TOKEN",
+            "userAgent": "Firefox 139 on macOS",
+            "ipAddress": "127.0.0.1",
+            "createdAt": "2026-06-01T11:56:02Z",
+            "lastSeenAt": "2026-06-01T11:59:40Z",
             "current": true
           }
         ]
       }
     },
-    "GET /api/v1/setup": {
+    "GET /api/jidoka.v1.SetupService/GetSetup": {
       "body": {
-        "ready": false,
-        "checks": [
-          {
-            "name": "GitHub",
-            "ok": false,
-            "required": true,
-            "detail": "Neither a GitHub App nor GH_TOKEN is configured.",
-            "fix": "Configure github.app in config.yaml, or set GH_TOKEN in the control plane and runner environments.",
-            "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-app.md"
-          },
-          {
-            "name": "Runner",
-            "ok": false,
-            "required": true,
-            "detail": "No runner has connected yet.",
-            "fix": "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
-          },
-          {
-            "name": "Projects",
-            "ok": false,
-            "required": true,
-            "detail": "No repository is connected yet.",
-            "fix": "Add one on the Projects page."
-          },
-          {
-            "name": "Linear",
-            "ok": false,
-            "required": false,
-            "detail": "Off. This is optional.",
-            "fix": "Set linear.projects or linear.teams in config.yaml, and the Linear app's LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET, to start jobs from Linear.",
-            "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/linear.md#set-it-up"
-          },
-          {
-            "name": "GitHub Issues",
-            "ok": false,
-            "required": false,
-            "detail": "Off. This is optional.",
-            "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
-            "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
-          }
-        ],
-        "projects": []
+        "setup": {
+          "ready": false,
+          "checks": [
+            {
+              "name": "GitHub",
+              "ok": false,
+              "required": true,
+              "detail": "Neither a GitHub App nor GH_TOKEN is configured.",
+              "fix": "Configure github.app in config.yaml, or set GH_TOKEN in the control plane and runner environments.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-app.md"
+            },
+            {
+              "name": "Runner",
+              "ok": false,
+              "required": true,
+              "detail": "No runner has connected yet.",
+              "fix": "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
+            },
+            {
+              "name": "Projects",
+              "ok": false,
+              "required": true,
+              "detail": "No repository is connected yet.",
+              "fix": "Add one on the Projects page."
+            },
+            {
+              "name": "Linear",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Set linear.projects or linear.teams in config.yaml, and the Linear app's LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET, to start jobs from Linear.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/linear.md#set-it-up"
+            },
+            {
+              "name": "GitHub Issues",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
+            }
+          ],
+          "projects": []
+        }
       }
     },
     "GET /api/jidoka.v1.RunnerService/ListRunners": {
@@ -85,7 +88,7 @@
         }
       }
     },
-    "GET /api/v1/stats": {
+    "GET /api/jidoka.v1.InsightsService/GetStats": {
       "body": {
         "days": 14,
         "repositories": [],
@@ -103,29 +106,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -136,10 +130,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -151,10 +145,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -166,10 +160,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -181,10 +175,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -196,10 +190,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -211,10 +205,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -226,10 +220,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -241,10 +235,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -256,10 +250,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -271,10 +265,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -286,10 +280,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -301,10 +295,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -316,10 +310,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -331,59 +325,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -392,7 +372,7 @@
         "steps": []
       }
     },
-    "GET /api/v1/stats?days=7": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":7}": {
       "body": {
         "days": 7,
         "repositories": [],
@@ -410,29 +390,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -443,10 +414,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -458,10 +429,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -473,10 +444,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -488,10 +459,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -503,10 +474,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -518,10 +489,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -533,59 +504,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -594,7 +551,7 @@
         "steps": []
       }
     },
-    "GET /api/v1/stats?days=14": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":14}": {
       "body": {
         "days": 14,
         "repositories": [],
@@ -612,29 +569,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -645,10 +593,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -660,10 +608,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -675,10 +623,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -690,10 +638,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -705,10 +653,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -720,10 +668,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -735,10 +683,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -750,10 +698,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -765,10 +713,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -780,10 +728,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -795,10 +743,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -810,10 +758,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -825,10 +773,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -840,59 +788,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -901,7 +835,7 @@
         "steps": []
       }
     },
-    "GET /api/v1/stats?days=30": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":30}": {
       "body": {
         "days": 30,
         "repositories": [],
@@ -919,29 +853,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -952,10 +877,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -967,10 +892,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -982,10 +907,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -997,10 +922,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1012,10 +937,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1027,10 +952,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1042,10 +967,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1057,10 +982,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1072,10 +997,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1087,10 +1012,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1102,10 +1027,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1117,10 +1042,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1132,10 +1057,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1147,10 +1072,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1162,10 +1087,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1177,10 +1102,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1192,10 +1117,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1207,10 +1132,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1222,10 +1147,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1237,10 +1162,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1252,10 +1177,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1267,10 +1192,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1282,10 +1207,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1297,10 +1222,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1312,10 +1237,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1327,10 +1252,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1342,10 +1267,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1357,10 +1282,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1372,10 +1297,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1387,59 +1312,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -1478,10 +1389,9 @@
         "automations": []
       }
     },
-    "GET /api/v1/repositories": {
+    "GET /api/jidoka.v1.SetupService/ListRepositories": {
       "body": {
-        "repositories": [],
-        "name": "admin"
+        "repositories": []
       }
     },
     "GET /api/jidoka.v1.PipelineService/ListPipelines": {
@@ -1621,26 +1531,25 @@
         ]
       }
     },
-    "GET /api/v1/settings/github": {
+    "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
       "body": {
-        "handle": "",
-        "auto_merge": false,
-        "github_issues": {
+        "autoMerge": false,
+        "issues": {
           "enabled": false,
-          "allowed_users": [],
+          "allowedUsers": [],
           "repositories": [],
           "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
         },
         "repositories": []
       }
     },
-    "GET /api/v1/settings/linear": {
+    "GET /api/jidoka.v1.SetupService/GetLinearSettings": {
       "body": {
         "enabled": false,
-        "allowed_users": [],
+        "allowedUsers": [],
         "projects": [],
         "teams": [],
-        "credential_env": [
+        "credentialEnv": [
           "LINEAR_CLIENT_ID",
           "LINEAR_CLIENT_SECRET"
         ],
@@ -1648,26 +1557,27 @@
         "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/linear.md#set-it-up"
       }
     },
-    "GET /api/v1/tokens": {
+    "GET /api/jidoka.v1.TokenService/ListTokens": {
       "body": {
         "tokens": [
           {
             "name": "admin",
-            "role": "operator",
+            "role": "TOKEN_ROLE_OPERATOR",
+            "scope": "TOKEN_SCOPE_FULL",
             "prefix": "mch_5e2b",
-            "created_at": "2026-06-01T11:55:31Z",
-            "last_used_at": "2026-06-01T11:59:40Z",
+            "createdAt": "2026-06-01T11:55:31Z",
+            "lastUsedAt": "2026-06-01T11:59:40Z",
             "current": true
           }
         ]
       }
     },
-    "GET /api/v1/team/members": {
+    "GET /api/jidoka.v1.TeamService/ListMembers": {
       "body": {
         "members": []
       }
     },
-    "GET /api/v1/team/invites": {
+    "GET /api/jidoka.v1.TeamService/ListInvites": {
       "body": {
         "invites": []
       }

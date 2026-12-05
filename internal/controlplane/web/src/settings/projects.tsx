@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Code } from "@/components/ui/code";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TextLink } from "@/components/ui/text-link";
+import { setup as setupClient } from "../client";
+import { ProjectSource, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
+import { sentence } from "../settings";
+import { repoName } from "../setup";
+import { SettingsHead } from "./head";
+import { setupOf, useSetup } from "./use-setup";
+
+const repoHint = "owner/name on GitHub, host/owner/name on a Forgejo, or a link to either";
+const badRepoHint = "Type it as owner/name on GitHub, such as octocat/hello-world, or host/owner/name on a Forgejo";
+
+// projectsLine says how many repositories are connected.
+export function projectsLine(count: number): string {
+  if (!count) return "No repository is connected yet";
+  return `${count} ${count === 1 ? "repository" : "repositories"} connected`;
+}
+
+function AddProject({ busy, adding, onAdd }: { busy: boolean; adding: boolean; onAdd: (repository: string) => Promise<boolean> }) {
+  const [repo, setRepo] = useState("");
+  const name = repoName(repo);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (name && await onAdd(name)) setRepo("");
+  }
+  return <form data-project-add onSubmit={submit} className="flex min-w-0 items-start gap-2">
+    <Field label="Repository" hint={repo && !name ? badRepoHint : repoHint} className="min-w-0 flex-1 sm:max-w-(--size-dialog)">
+      <Input id="project-repo" value={repo} onChange={(event: ChangeEvent<HTMLInputElement>) => setRepo(event.target.value)} placeholder="owner/name" autoComplete="off" spellCheck={false} disabled={busy} />
+    </Field>
+    {/* The button lines up with the input, under the field's label. */}
+    <Button type="submit" className="mt-5" disabled={!name || busy} aria-busy={adding || undefined}>
+      {adding ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Plus aria-hidden="true" />}
+      {adding ? "Adding" : "Add repository"}
+    </Button>
+  </form>;
+}
+
+// RemoveProject asks in place before it removes a repository. Escape, or
+// Keep, puts the Remove button back and focus on it.
+function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy: boolean; removing: boolean; onRemove: (repository: string) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const group = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const reopened = useRef(false);
+
+  useEffect(() => {
+    if (confirming) group.current?.querySelector("button")?.focus();
+    else if (reopened.current) trigger.current?.focus();
+  }, [confirming]);
+
+  function cancel() {
+    reopened.current = true;
+    setConfirming(false);
+  }
+
+  if (!confirming) {
+    return <Button ref={trigger} variant="ghost" size="sm" onClick={() => setConfirming(true)} disabled={busy} aria-label={`Remove ${repo}`}>
+      <Trash2 aria-hidden="true" />Remove
+    </Button>;
+  }
+  return <span ref={group} onKeyDown={event => { if (event.key === "Escape" && !removing) cancel(); }}>
+    <ConfirmInline
+      label={`Remove ${repo}?`}
+      message="Jidoka stops working on it"
+      confirmLabel="Remove repository"
+      busyLabel="Removing"
+      busy={removing}
+      onConfirm={() => { if (!busy) onRemove(repo); }}
+      onCancel={cancel}
+    />
+  </span>;
+}
+
+function ProjectsTable({ projects, busy, busyAction, onRemove }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void }) {
+  return <Table label="Projects">
+    <TableHeader className="static">
+      <TableRow>
+        <TableHead>Repository</TableHead>
+        <TableHead className="max-sm:hidden">Source</TableHead>
+        <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {projects.map(project => {
+        const source = project.source === ProjectSource.CONFIG ? <>From <Code>config.yaml</Code></> : `Added by ${project.addedBy}`;
+        return <TableRow key={project.repository} data-project={project.repository}>
+          <TableCell className="py-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="font-medium break-words">{project.repository}</span>
+              <span className="text-xs text-text-secondary sm:hidden">{source}</span>
+              {project.problem && <span className="text-xs text-pretty text-(--status-stopped-fg)">{sentence(project.problem)}</span>}
+            </div>
+          </TableCell>
+          <TableCell className="text-text-secondary max-sm:hidden">{source}</TableCell>
+          <TableCell className="py-2 text-right">
+            {project.source === ProjectSource.APP
+              ? <RemoveProject repo={project.repository} busy={busy} removing={busyAction === `remove:${project.repository}`} onRemove={onRemove} />
+              : <span className="text-xs text-text-tertiary">Edit <Code>config.yaml</Code> to remove</span>}
+          </TableCell>
+        </TableRow>;
+      })}
+    </TableBody>
+  </Table>;
+}
+
+function ProjectsSkeleton() {
+  return <div data-settings-skeleton role="status" aria-busy="true" className="flex flex-col gap-6">
+    <span className="sr-only">Loading projects</span>
+    <div className="flex flex-col gap-6" aria-hidden="true">
+      <Skeleton className="w-2/3" />
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:max-w-(--size-dialog)">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton shape="control" />
+        </div>
+        <Skeleton className="mt-5 h-(--size-element-md) w-32" />
+      </div>
+      <div className="overflow-hidden rounded-container border border-border-subtle bg-background-surface">
+        <div className="flex h-(--size-element-md) items-center border-b border-border-subtle px-3"><Skeleton className="h-4 w-20" /></div>
+        {["w-1/3", "w-1/4"].map((width, index) => <div key={index} data-skeleton-row className="flex h-(--size-row-default) items-center justify-between gap-3 border-b border-border-subtle px-3 last:border-b-0">
+          <Skeleton className={width} />
+          <Skeleton className="h-(--size-element-sm) w-20" />
+        </div>)}
+      </div>
+    </div>
+  </div>;
+}
+
+// ProjectsPage lists the repositories Jidoka works on, and adds and removes them.
+export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange }: { setup?: Setup | null; onSignedOut?: () => void; onChange?: (setup: Setup) => void }) {
+  const { setup, loadError, actionError, busy, busyAction, refreshing, retrying, retry, handle } = useSetup({ initialSetup, onSignedOut, onChange });
+  const projects = setup?.projects || [];
+  const loading = !setup && !loadError;
+
+  const add = (repository: string) => handle("add", async () => setupOf(await setupClient.addProject({ repository })));
+  const remove = (repository: string) => handle(`remove:${repository}`, async () => setupOf(await setupClient.removeProject({ repository })));
+
+  return <>
+    <SettingsHead
+      title="Projects"
+      sub={setup && projectsLine(projects.length)}
+      loading={loading}
+      refreshing={Boolean(setup && refreshing)}
+      actions={setup?.installUrl && <TextLink href={setup.installUrl} external className="text-sm">Install the GitHub App on more repositories</TextLink>}
+    />
+    {loadError && <ErrorBanner message={loadError} onRetry={retry} retrying={retrying} />}
+    {loading && <ProjectsSkeleton />}
+    {setup && <section aria-label="Projects" className="flex flex-col gap-6">
+      <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
+        A project is a repository Jidoka can work on.{setup.installUrl && " The GitHub App must be installed on it first."}
+      </p>
+      <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
+      {actionError && <ErrorBanner message={actionError} />}
+      {projects.length > 0
+        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} />
+        : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
+    </section>}
+  </>;
+}

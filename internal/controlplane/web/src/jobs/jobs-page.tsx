@@ -5,6 +5,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { Job, JobCounts } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { described, jobs as jobsClient, SignedOutError } from "../client";
 import {
   boardDoneLimit, filterJobs, listJobsRequest, listPageSize, newestFirst, paginationOf, quickCounts, quickFilters, runningJobs,
@@ -87,7 +88,7 @@ type JobsPageProps = {
   runners?: Runner[];
   loaded?: boolean;
   error?: string;
-  role?: string;
+  role?: UserRole;
   onSignedOut?: () => void;
   onRetry?: () => void;
   pageSize?: number;
@@ -95,7 +96,7 @@ type JobsPageProps = {
 
 // JobsPage is every job, as a board of columns by state or as a paged list,
 // under one toolbar of filters.
-export function JobsPage({ jobs, runners = [], loaded, error, role = "admin", onSignedOut, onRetry, pageSize = listPageSize }: JobsPageProps) {
+export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.ADMIN, onSignedOut, onRetry, pageSize = listPageSize }: JobsPageProps) {
   const controlled = jobs !== undefined;
   const [view, setView] = useState<View>(savedView);
   const [source, setSource] = useState(() => savedFilters().source);
@@ -246,7 +247,7 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = "admin", on
     hasAnyJobs = Boolean(source || quick) || activeFetched.total > 0 || active.length > 0 || activeFetched.every > 0 || sources.length > 0;
   }
 
-  const canRun = role !== "viewer";
+  const canRun = role !== UserRole.VIEWER;
   const shownCount = view === "board" ? boardJobs.length : listJobs.length;
   const coldLoading = !isLoaded && !pageError;
 

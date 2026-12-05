@@ -7,9 +7,18 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
+import { connectFailure, connectRequest, contract } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
 
-const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
+const { GetMeResponseSchema, ListInvitesResponseSchema, ListMembersResponseSchema, ListMySessionsResponseSchema, RegenerateInviteResponseSchema, RevokeInviteResponseSchema, RevokeMySessionResponseSchema, UpdateMemberResponseSchema, UserRole, browserSession, create, reply, teamInvite, teamMember } = await contract();
+
+// answer is a reply to a Connect call: the message of a schema, as the control
+// plane sends it.
+const answer = (schema, init) => reply(schema, create(schema, init));
+
+// signedInAs is the GetMeResponse the shell hands a page: a GitHub account
+// with a role, or a token.
+const signedInAs = ({ role = UserRole.ADMIN, user, tokenName }) => create(GetMeResponseSchema, { role, identity: user ? { case: "user", value: user } : { case: "tokenName", value: tokenName } });
 
 async function eventually(check, attempts = 60) {
   for (let i = 0; i < attempts; i++) {
@@ -18,8 +27,10 @@ async function eventually(check, attempts = 60) {
   }
 }
 
-// mount renders one page in a fresh DOM, its API answered by routes, and
-// records every request that changes something.
+// mount renders one page in a fresh DOM, its API answered by routes, which
+// are keyed by procedure ("TeamService/ListMembers") and take the request's
+// message. It records every call that changes something, as the procedure and
+// the message it sent.
 async function mount(context, file, name, props, routes) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings", pretendToBeVisual: true });
   const previous = new Map();
@@ -29,10 +40,10 @@ async function mount(context, file, name, props, routes) {
   }
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
-    const method = options.method || "GET";
-    if (method !== "GET") calls.push([method, url, options.body ? JSON.parse(options.body) : undefined]);
-    const route = routes[`${method} ${url}`];
-    return route ? route() : reply(404, { error: `unexpected ${method} ${url}` });
+    const procedure = new URL(String(url), "http://localhost").pathname.replace("/api/jidoka.v1.", "");
+    if ((options.method || "GET") !== "GET") calls.push([procedure, connectRequest(url, options)]);
+    const route = routes[procedure];
+    return route ? route() : connectFailure("not_found", `unexpected ${procedure}`);
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const server = await testVite();
@@ -46,6 +57,7 @@ async function mount(context, file, name, props, routes) {
       else delete globalThis[global];
     }
   });
+  (await server.ssrLoadModule("/src/settings/use-resource.ts")).clearSettingsCache();
   const Page = (await server.ssrLoadModule(file))[name];
   await act(async () => root.render(React.createElement(Page, { onSignedOut: () => {}, ...props })));
   return { calls };
@@ -54,30 +66,30 @@ async function mount(context, file, name, props, routes) {
 const escape = element => act(async () => element.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
 const button = (scope, text) => [...scope.querySelectorAll("button")].find(element => element.textContent === text);
 const choose = (select, value) => act(async () => {
-  select.value = value;
+  select.value = String(value);
   select.dispatchEvent(new window.Event("change", { bubbles: true }));
 });
 
 const members = [
-  { id: "usr_1", role: "admin", github_login: "boss", name: "Boss", email: "boss@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T12:00:00Z" },
-  { id: "usr_2", role: "member", github_login: "dev", name: "Dev", email: "dev@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T11:00:00Z" },
-  { id: "usr_3", role: "viewer", github_login: "ops", name: "", email: "", avatar_url: "", disabled_at: "2026-11-20T00:00:00Z", last_seen_at: null },
+  teamMember({ id: "usr_1", role: UserRole.ADMIN, githubLogin: "boss", name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" }),
+  teamMember({ id: "usr_2", role: UserRole.MEMBER, githubLogin: "dev", name: "Dev", email: "dev@team.example", lastSeenAt: "2026-11-26T11:00:00Z" }),
+  teamMember({ id: "usr_3", role: UserRole.VIEWER, githubLogin: "ops", disabledAt: "2026-11-20T00:00:00Z" }),
 ];
 const invites = [
-  { id: "inv_1", role: "admin", github_login: "newdev", expires_at: "2026-12-03T00:00:00Z" },
-  { id: "inv_2", role: "viewer", email: "ann@team.example", expires_at: "2026-12-04T00:00:00Z" },
+  teamInvite({ id: "inv_1", role: UserRole.ADMIN, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" }),
+  teamInvite({ id: "inv_2", role: UserRole.VIEWER, email: "ann@team.example", expiresAt: "2026-12-04T00:00:00Z" }),
 ];
 const teamRoutes = (overrides = {}) => ({
-  "GET /api/v1/team/members": () => reply(200, { members }),
-  "GET /api/v1/team/invites": () => reply(200, { invites }),
-  "PATCH /api/v1/team/members/usr_2": () => reply(200, { ok: true }),
-  "DELETE /api/v1/team/invites/inv_1": () => reply(200, { ok: true }),
+  "TeamService/ListMembers": () => answer(ListMembersResponseSchema, { members }),
+  "TeamService/ListInvites": () => answer(ListInvitesResponseSchema, { invites }),
+  "TeamService/UpdateMember": () => answer(UpdateMemberResponseSchema, { member: members[1] }),
+  "TeamService/RevokeInvite": () => answer(RevokeInviteResponseSchema, {}),
   ...overrides,
 });
 
-test("deviceName reads a browser's User-Agent as the browser and the system, and leaves anything else as it is", async context => {
+test("deviceName reads a browser's User-Agent as the browser and the system, and leaves anything else as it is", async () => {
   const server = await testVite();
-  const { deviceName, teamLine, accountLine, inviteTarget, displayRole } = await server.ssrLoadModule("/src/settings/people.js");
+  const { deviceName, teamLine, accountLine, inviteTarget, displayRole } = await server.ssrLoadModule("/src/settings/people.ts");
   const agents = {
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36": "Chrome on macOS",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36 Edg/137.0.0.0": "Edge on Windows",
@@ -94,15 +106,15 @@ test("deviceName reads a browser's User-Agent as the browser and the system, and
   assert.equal(teamLine(members, invites), "3 members, 1 disabled, 2 invites waiting");
   assert.equal(teamLine(members.slice(0, 1), []), "1 member");
   assert.equal(teamLine([], invites.slice(0, 1)), "No members, 1 invite waiting");
-  assert.equal(accountLine({ user: { github_login: "boss" } }), "Signed in with GitHub as @boss");
-  assert.equal(accountLine({ token_name: "admin" }), "Signed in with the admin token");
+  assert.equal(accountLine(signedInAs({ user: { githubLogin: "boss" } })), "Signed in with GitHub as @boss");
+  assert.equal(accountLine(signedInAs({ tokenName: "admin" })), "Signed in with the admin token");
   assert.deepEqual(inviteTarget(invites[0]), { name: "@newdev", kind: "GitHub" });
   assert.deepEqual(inviteTarget(invites[1]), { name: "ann@team.example", kind: "Email" });
-  assert.equal(displayRole("viewer"), "Viewer");
+  assert.equal(displayRole(UserRole.VIEWER), "Viewer");
 });
 
 test("members and invites are Tables, and roles, you and disabled are neutral badges, never a state's colours", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", { me: { user: { id: "usr_1" } } }, teamRoutes());
+  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", { me: signedInAs({ user: { id: "usr_1", githubLogin: "boss" } }) }, teamRoutes());
   await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
 
   assert.equal(document.querySelector("h1").textContent, "Team");
@@ -121,34 +133,35 @@ test("members and invites are Tables, and roles, you and disabled are neutral ba
 });
 
 test("changing a role asks first: Escape takes the old role back and the focus to the select, and Change role sends it", { timeout: 30000 }, async context => {
-  const { calls } = await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes());
+  const { calls } = await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes());
   await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
   const select = () => document.querySelector('select[aria-label="Role for dev"]');
+  const chosen = () => select().selectedOptions[0].textContent;
 
-  await choose(select(), "admin");
+  await choose(select(), UserRole.ADMIN);
   let question = document.querySelector("[data-confirm-row] [data-slot=confirm-inline]");
   assert.equal(question.getAttribute("aria-label"), "Change the role for dev?");
   assert.match(question.textContent, /Dev becomes an admin/);
-  assert.equal(select().value, "admin", "the select shows the role asked about");
+  assert.equal(chosen(), "Admin", "the select shows the role asked about");
   assert.equal(document.querySelector("#invite-target-value").disabled, false, "a question about a row leaves the invite form alone");
   assert.equal(document.activeElement.textContent, "Keep", "the focus goes to the way back");
   assert.deepEqual(calls, [], "nothing changes before the answer");
 
   await escape(question);
   assert.equal(document.querySelector("[data-confirm-row]"), null);
-  assert.equal(select().value, "member", "Escape takes the old role back");
+  assert.equal(chosen(), "Member", "Escape takes the old role back");
   assert.equal(document.activeElement, select(), "and the focus back to the select");
 
-  await choose(select(), "viewer");
+  await choose(select(), UserRole.VIEWER);
   question = document.querySelector("[data-confirm-row] [data-slot=confirm-inline]");
   assert.match(question.textContent, /Dev becomes a viewer/);
   await act(async () => button(question, "Change role").click());
   await eventually(() => assert.equal(document.querySelector("[data-confirm-row]"), null));
-  assert.deepEqual(calls, [["PATCH", "/api/v1/team/members/usr_2", { role: "viewer" }]]);
+  assert.deepEqual(calls, [["TeamService/UpdateMember", { id: "usr_2", role: "USER_ROLE_VIEWER" }]]);
 });
 
 test("disabling a member and revoking an invite each ask first, and Keep puts the focus back on the button", { timeout: 30000 }, async context => {
-  const { calls } = await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes());
+  const { calls } = await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes());
   await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
 
   const disable = document.querySelector('button[aria-label="Disable dev"]');
@@ -172,17 +185,17 @@ test("disabling a member and revoking an invite each ask first, and Keep puts th
   await eventually(() => assert.equal(document.querySelector("[data-confirm-row]"), null));
 
   assert.deepEqual(calls, [
-    ["PATCH", "/api/v1/team/members/usr_2", { disabled: true }],
-    ["DELETE", "/api/v1/team/invites/inv_1", undefined],
+    ["TeamService/UpdateMember", { id: "usr_2", disabled: true }],
+    ["TeamService/RevokeInvite", { id: "inv_1" }],
   ]);
 });
 
 test("a new link for an invite replaces the one shown, and a failed one keeps it and says why", { timeout: 30000 }, async context => {
   let fail = false;
-  await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes({
-    "POST /api/v1/team/invites/inv_1/regenerate": () => (fail
-      ? reply(500, { error: "Couldn’t make a new link. Try again." })
-      : reply(200, { invite: invites[0], invite_url: "https://jidoka.example/#/invite#minv_second" })),
+  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes({
+    "TeamService/RegenerateInvite": () => (fail
+      ? connectFailure("internal", "Couldn’t make a new link. Try again.")
+      : answer(RegenerateInviteResponseSchema, { invite: invites[0], inviteUrl: "https://jidoka.example/#/invite#minv_second" })),
   }));
   await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
   const link = () => document.querySelector('[data-invite-link] input[aria-label="Invite link"]')?.value;
@@ -197,9 +210,9 @@ test("a new link for an invite replaces the one shown, and a failed one keeps it
 });
 
 test("an empty team says how people join, and an empty invite list says what shows there", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes({
-    "GET /api/v1/team/members": () => reply(200, { members: [] }),
-    "GET /api/v1/team/invites": () => reply(200, { invites: [] }),
+  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes({
+    "TeamService/ListMembers": () => answer(ListMembersResponseSchema, { members: [] }),
+    "TeamService/ListInvites": () => answer(ListInvitesResponseSchema, { invites: [] }),
   }));
   await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
   const empty = document.querySelector("[data-slot=empty-state]");
@@ -211,8 +224,8 @@ test("an empty team says how people join, and an empty invite list says what sho
 });
 
 test("a team that fails to load says why with Retry, and keeps the invite form", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/team/team-page.jsx", "TeamPage", {}, teamRoutes({
-    "GET /api/v1/team/members": () => reply(500, { error: "Couldn’t load the team. Check the database, then retry." }),
+  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes({
+    "TeamService/ListMembers": () => connectFailure("internal", "Couldn’t load the team. Check the database, then retry."),
   }));
   await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
   assert.match(document.querySelector("[data-slot=error-banner]").textContent, /Couldn’t load the team/);
@@ -222,13 +235,13 @@ test("a team that fails to load says why with Retry, and keeps the invite form",
 });
 
 const sessions = [
-  { id: "ses_1", user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:139.0) Gecko/20100101 Firefox/139.0", ip_address: "127.0.0.1", created_at: "2026-11-26T12:00:00Z", last_seen_at: "2026-11-26T12:00:00Z", current: true },
-  { id: "ses_2", user_agent: "Safari on iPhone", ip_address: "10.0.0.2", created_at: "2026-11-25T12:00:00Z", last_seen_at: "2026-11-25T12:00:00Z", current: false },
+  browserSession({ id: "ses_1", userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:139.0) Gecko/20100101 Firefox/139.0", ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true }),
+  browserSession({ id: "ses_2", userAgent: "Safari on iPhone", ipAddress: "10.0.0.2", createdAt: "2026-11-25T12:00:00Z", lastSeenAt: "2026-11-25T12:00:00Z" }),
 ];
 
 test("sessions show the device, when each was last seen and where from, and mark this browser", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/account/account-page.jsx", "AccountPage", { me: { role: "member", user: { github_login: "dev", name: "Dev", email: "dev@team.example" } } }, {
-    "GET /api/v1/me/sessions": () => reply(200, { sessions }),
+  await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.MEMBER, user: { githubLogin: "dev", name: "Dev", email: "dev@team.example" } }) }, {
+    "IdentityService/ListMySessions": () => answer(ListMySessionsResponseSchema, { sessions }),
   });
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-session]").length, 2));
   assert.equal(document.querySelector("[data-settings-sub]").textContent, "Signed in with GitHub as @dev");
@@ -241,16 +254,16 @@ test("sessions show the device, when each was last seen and where from, and mark
   assert.match(current.querySelector("th").textContent, /^Firefox on macOS/);
   assert.equal(current.querySelector("[data-slot=badge]").textContent, "This browser");
   const lastActive = current.querySelector("td time");
-  assert.equal(lastActive.getAttribute("datetime"), "2026-11-26T12:00:00Z");
+  assert.equal(lastActive.getAttribute("datetime"), "2026-11-26T12:00:00.000Z");
   assert.ok(lastActive.getAttribute("title"), "the full time is in its title");
   assert.match(document.querySelector('tr[data-session="ses_2"]').textContent, /10\.0\.0\.2/);
 });
 
 test("signing out this browser warns first, Escape keeps it, and the answer signs you out", { timeout: 30000 }, async context => {
   let signedOut = 0;
-  const { calls } = await mount(context, "/src/settings/account/account-page.jsx", "AccountPage", { me: { role: "admin", token_name: "admin" }, onSignedOut: () => { signedOut += 1; } }, {
-    "GET /api/v1/me/sessions": () => reply(200, { sessions }),
-    "DELETE /api/v1/me/sessions/ses_1": () => reply(200, { ok: true }),
+  const { calls } = await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.ADMIN, tokenName: "admin" }), onSignedOut: () => { signedOut += 1; } }, {
+    "IdentityService/ListMySessions": () => answer(ListMySessionsResponseSchema, { sessions }),
+    "IdentityService/RevokeMySession": () => answer(RevokeMySessionResponseSchema, {}),
   });
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-session]").length, 2));
   assert.equal(document.querySelector("[data-settings-sub]").textContent, "Signed in with the admin token");
@@ -270,20 +283,20 @@ test("signing out this browser warns first, Escape keeps it, and the answer sign
   await act(async () => signOut().click());
   await act(async () => button(document.querySelector("[data-confirm-row]"), "Sign out here").click());
   await eventually(() => assert.equal(signedOut, 1));
-  assert.deepEqual(calls, [["DELETE", "/api/v1/me/sessions/ses_1", undefined]]);
+  assert.deepEqual(calls, [["IdentityService/RevokeMySession", { id: "ses_1" }]]);
 });
 
 test("an account with no sessions says what shows there", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/account/account-page.jsx", "AccountPage", { me: { role: "viewer", user: { github_login: "ops" } } }, {
-    "GET /api/v1/me/sessions": () => reply(200, { sessions: [] }),
+  await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.VIEWER, user: { githubLogin: "ops" } }) }, {
+    "IdentityService/ListMySessions": () => answer(ListMySessionsResponseSchema, { sessions: [] }),
   });
   await eventually(() => assert.match(document.body.textContent, /No browser is signed in as you/));
   assert.equal(document.querySelector("table"), null);
 });
 
 test("sessions that fail to load say why with Retry, and the profile still shows", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/account/account-page.jsx", "AccountPage", { me: { role: "viewer", user: { github_login: "ops" } } }, {
-    "GET /api/v1/me/sessions": () => reply(500, { error: "Couldn’t load your sessions. Check the database, then retry." }),
+  await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.VIEWER, user: { githubLogin: "ops" } }) }, {
+    "IdentityService/ListMySessions": () => connectFailure("internal", "Couldn’t load your sessions. Check the database, then retry."),
   });
   await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
   assert.ok(button(document.querySelector("[data-slot=error-banner]"), "Retry"));
@@ -294,7 +307,7 @@ test("sessions that fail to load say why with Retry, and the profile still shows
 
 test("Team and My Account draw on the tokens alone: no legacy class, colour literal or length in their JSX", async () => {
   const folders = ["./settings/team/", "./settings/account/"];
-  const files = ["./settings/people.js", "./settings/confirm-row.jsx", "./settings/table-skeleton.jsx", "./settings/use-confirm.js"];
+  const files = ["./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts"];
   for (const folder of folders) for (const name of await readdir(new URL(folder, import.meta.url))) files.push(folder + name);
   const legacy = /\b(?:pill|data-table|table-scroll|page-note|ticket-meta|form-error|panel|label|skeleton-[\w-]+|team-[\w-]+|session-[\w-]+|account-[\w-]+|role-select|field-control|state-working)\b/;
   for (const file of files) {

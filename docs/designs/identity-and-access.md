@@ -74,8 +74,8 @@ paths:
 
 ```mermaid
 flowchart LR
-    Human[Human in browser] -->|GitHub OAuth -> __Host- session cookie + CrossOriginProtection| UI["Web UI, /api/v1/*, /jidoka/*"]
-    Bot[MCP / CI / curl] -->|Authorization: Bearer scoped operator token| API["/mcp, /jidoka/*, /api/v1/*"]
+    Human[Human in browser] -->|GitHub OAuth -> __Host- session cookie + CrossOriginProtection| UI["Web UI, /api/*, /jidoka/*"]
+    Bot[MCP / CI / curl] -->|Authorization: Bearer scoped operator token| API["/mcp, /jidoka/*, /api/*"]
     Runner[Runner daemon] -->|Authorization: Bearer runner token ONLY| RunAPI["/api/v1/runners/poll & /api/v1/runs/{id}/*"]
     UI --> AuthZ["Identity + RBAC (admin / member / viewer)"]
     API --> AuthZ
@@ -84,9 +84,9 @@ flowchart LR
 
 | Plane | Credential | Accepted on | Rejected on |
 | --- | --- | --- | --- |
-| **1. Human UI** | Opaque random session token in `__Host-jidoka_session` (HTTPS) or `jidoka_session` (HTTP) cookie | Browser UI, `/api/v1/*`, `/jidoka/*` | `/api/v1/runners/poll`, `/api/v1/runs/{id}/{heartbeat,events,complete,github-token}`, `/mcp` |
+| **1. Human UI** | Opaque random session token in `__Host-jidoka_session` (HTTPS) or `jidoka_session` (HTTP) cookie | Browser UI, `/api/*`, `/jidoka/*` | `/api/v1/runners/poll`, `/api/v1/runs/{id}/{heartbeat,events,complete,github-token}`, `/mcp` |
 | **2. Runners** | `Authorization: Bearer <runner-token>` (`role = 'runner'`, **cookies ignored**) | `POST /api/v1/runners/poll`, `POST /api/v1/runs/{id}/{heartbeat,events,complete,github-token}` | All UI, Settings, Run API, and MCP routes |
-| **3. Bots / CLI / MCP** | `Authorization: Bearer <operator-token>` (`role = 'operator'`, scope `""` / `"run"` / `"read"`, **cookies ignored on `/mcp`**) | `/mcp`, `/jidoka/*`, `/api/v1/*` within token scope | Runner protocol routes; browser sign-in (`POST /api/v1/session`) when `disable_token_signin` is true; human-session-only `/api/v1/me/*` routes |
+| **3. Bots / CLI / MCP** | `Authorization: Bearer <operator-token>` (`role = 'operator'`, scope `""` / `"run"` / `"read"`, **cookies ignored on `/mcp`**) | `/mcp`, `/jidoka/*`, `/api/*` within token scope | Runner protocol routes; browser sign-in (`IdentityService/SignIn`) when `disable_token_signin` is true; human-session-only `ListMySessions` and `RevokeMySession` |
 
 **Legacy `RoleAll` (`role == ""`) tokens:** Existing `internal/tickets/store.go:1706` allows
 pre-role tokens (`role == ""`) on both operator and runner routes. In v1:
@@ -183,7 +183,7 @@ CREATE INDEX IF NOT EXISTS idx_invites_email ON invites(email) WHERE accepted_at
        fragments to servers, the invite secret **never** appears in Cloud Run access logs or
        HTTP proxy logs.
     3. The teammate can either open that link (the SPA reads `#<secret>`, `POST`s it to
-       `POST /api/v1/invites/prepare`, and initiates GitHub OAuth) **or** simply visit
+       `IdentityService/PrepareInvite`, and initiates GitHub OAuth) **or** simply visit
        Jidoka and click **Continue with GitHub** (which matches their pending targeted
        invite automatically).
     4. Because only `token_hash` is stored, the **Pending invites** table shows **Regenerate
@@ -218,7 +218,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_id, revoked_at);
     creates a row in `sessions` and puts only the opaque random session secret (`mses_...`)
     in the cookie, never a raw API bearer token.
 *   **Instant revocation cascade:**
-    *   `DELETE /api/v1/session` revokes the current session row immediately.
+    *   `IdentityService/SignOut` revokes the current session row immediately.
     *   Disabling a user revokes **all** of their active `sessions` AND revokes all pending
         `invites` matching their `github_login` or `email` in the same transaction.
     *   `RevokeToken` and `RegenerateToken` (`internal/tickets/store.go`) revoke all
@@ -266,31 +266,30 @@ struct (`Kind: "user" | "token"`, `UserID`, `Name`, `Role: "admin" | "member" | 
 
 | Route | Unauth | `viewer` | `member` | `admin` | `runner` (Bearer only) |
 | --- | --- | --- | --- | --- | --- |
-| `GET /healthz`, `GET /api/v1/auth/status`, `GET /auth/github/{start,callback}`, `POST /api/v1/invites/prepare`, static shell `/` | `200`/`302` | `200`/`302` | `200`/`302` | `200`/`302` | `200`/`302` (public) |
-| `POST /api/v1/session` (quickstart token sign-in) | `200` (if enabled) / `403` (if disabled) | Same | Same | Same | `403` |
-| `GET /api/v1/me`, `DELETE /api/v1/session` | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `403` |
-| `GET /api/v1/me/sessions`, `DELETE /api/v1/me/sessions/{id}` *(browser session only)* | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `401`/`403` |
+| `GET /healthz`, `IdentityService/GetAuthStatus`, `GET /auth/github/{start,callback}`, `IdentityService/PrepareInvite`, static shell `/` | `200`/`302` | `200`/`302` | `200`/`302` | `200`/`302` | `200`/`302` (public) |
+| `IdentityService/SignIn` (quickstart token sign-in) | `200` (if enabled) / `403` (if disabled) | Same | Same | Same | `403` |
+| `IdentityService/GetMe`, `IdentityService/SignOut` | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `403` |
+| `IdentityService/ListMySessions`, `IdentityService/RevokeMySession` *(browser session only)* | `401` | `200`/`204` | `200`/`204` | `200`/`204` | `401`/`403` |
 | `GET /api/v1/tickets`, `GET /api/v1/tickets/{id}`, `GET /api/v1/runs/{id}/{events,patch}` | `401` | `200` | `200` | `200` | `403` |
-| `GET /api/v1/{ledger,usage,stats,repositories}`, `ListRunners`, `ListPipelines`, `ListAgents`, `ListAutomations` | `401` | `200` | `200` | `200` | `403` |
+| `InsightsService/{GetLedger,GetUsage,GetStats}`, `SetupService/ListRepositories`, `ListRunners`, `ListPipelines`, `ListAgents`, `ListAutomations` | `401` | `200` | `200` | `200` | `403` |
 | `GET /jidoka/jobs`, `GET /jidoka/jobs/{id}` | `401` | `200` | `200` | `200` | `403` |
 | `POST /api/v1/tickets`, `POST /api/v1/tickets/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
 | `POST /jidoka/run`, `POST /jidoka/jobs/{id}/{cancel,rerun}` | `401` | `403` | `200`/`201` | `200`/`201` | `403` |
 | `CreateAutomation`, `UpdateAutomation`, `DeleteAutomation`, `RunAutomation` | `401` | `403` | `200` | `200` | `403` |
 | `POST /mcp` *(Bearer only — cookies ignored → `401`)* | `401` | Read tools ok; write tools return HTTP `200` + JSON-RPC `isError: true` | Read & run tools ok | Read & run tools ok | `403` |
-| `GET /api/v1/setup`, `GET /api/v1/settings/{github,linear}` | `401` | `403` | `403` | `200` | `403` |
-| `POST /api/v1/projects`, `DELETE /api/v1/projects/{owner}/{name}` | `401` | `403` | `403` | `200`/`204` | `403` |
-| `DELETE /api/v1/runners/{name}` | `401` | `403` | `403` | `204` | `403` |
-| `GET/POST/DELETE /api/v1/tokens`, `POST /api/v1/tokens/{name}/regenerate` | `401` | `403` | `403` | `200`/`201`/`204` | `403` |
-| `GET /api/v1/team/members`, `PATCH /api/v1/team/members/{id}` | `401` | `403` | `403` | `200` | `403` |
-| `GET/POST /api/v1/team/invites`, `DELETE /api/v1/team/invites/{id}`, `POST /api/v1/team/invites/{id}/regenerate` | `401` | `403` | `403` | `200`/`201`/`204` | `403` |
+| `SetupService/{GetSetup,GetGitHubSettings,GetLinearSettings}` | `401` | `403` | `403` | `200` | `403` |
+| `SetupService/{AddProject,RemoveProject}` | `401` | `403` | `403` | `200`/`204` | `403` |
+| `RunnerService/RemoveRunner` | `401` | `403` | `403` | `204` | `403` |
+| `TokenService/{ListTokens,CreateToken,RegenerateToken,RevokeToken}` | `401` | `403` | `403` | `200`/`201`/`204` | `403` |
+| `TeamService/{ListMembers,UpdateMember}` | `401` | `403` | `403` | `200` | `403` |
+| `TeamService/{ListInvites,CreateInvite,RegenerateInvite,RevokeInvite}` | `401` | `403` | `403` | `200`/`201`/`204` | `403` |
 | `PipelineService/Reload` | `401` | `403` | `403` | `200` | `403` |
 | `POST /api/v1/runners/poll`, `POST /api/v1/runs/{id}/{heartbeat,events,complete,github-token}` *(Bearer only)* | `401` | `401` (cookie) / `403` (bearer) | `401` (cookie) / `403` (bearer) | `401` (cookie) / `403` (bearer) | `200`/`204` |
 
 Notes:
-*   `DELETE /api/v1/session` (`internal/controlplane/server.go:402`) is loosened from
-    `requireToken` (`admin`) to any authenticated human role (`viewer`+).
+*   `IdentityService/SignOut` needs only read access (`viewer`+), not an admin.
 *   Workspace operator tokens (`role = 'operator'`) keep mapping directly: `ScopeRead` →
-    `viewer`, `ScopeRun` → `member`, `ScopeAll` (`""`, displayed as `"full"`) → `admin` (so
+    `viewer`, `ScopeRun` → `member`, `ScopeAll` (`""`, `TOKEN_SCOPE_FULL`) → `admin` (so
     `jidoka reload`, which mints a temporary operator token in `internal/cli/reload.go:200`,
     keeps working seamlessly).
 *   Role changes take effect **immediately** on active browser sessions because the session
@@ -298,87 +297,80 @@ Notes:
 
 ---
 
-## 3. Concrete HTTP API Contracts
+## 3. API contracts
 
-All JSON error responses follow Jidoka's existing `{"error": "..."}` envelope.
+The files `api/jidoka/v1/{identity,team,tokens,setup,insights}.proto` define these
+procedures, with their fields, enums and error codes. Each procedure is served at
+`/api/jidoka.v1.<Service>/<Method>`, and its `(jidoka.v1.access)` option states who may call
+it. An error is a Connect error, a JSON body with `code` and `message`. Its HTTP status
+follows from the code:
 
-### `GET /api/v1/auth/status` *(unauthenticated)*
-```json
-{
-  "authenticated": false,
-  "methods": ["github"],
-  "token_signin_enabled": false
-}
-```
-When `authenticated: false`, leaks no user handles, repo names, or setup details.
+| Code | HTTP status |
+| --- | --- |
+| `unauthenticated` | `401` |
+| `permission_denied` | `403` |
+| `not_found` | `404` |
+| `already_exists` | `409` |
+| `failed_precondition` | `400` |
+| `resource_exhausted` | `429` |
 
-### `GET /api/v1/me` *(any authenticated caller)*
-*   For a GitHub OAuth session (`auth_method = "github"`):
-```json
-{
-  "auth_method": "github",
-  "role": "admin",
-  "version": "v0.6.0",
-  "user": {
-    "id": "usr_...",
-    "github_login": "octocat",
-    "name": "Octo Cat",
-    "email": "octo@example.com",
-    "avatar_url": "https://avatars.githubusercontent.com/u/..."
-  }
-}
-```
-*   For a quickstart/workspace bearer token (no `users` row):
-```json
-{
-  "auth_method": "token",
-  "role": "admin",
-  "version": "v0.6.0",
-  "token_name": "octo"
-}
-```
+### `IdentityService/GetAuthStatus`, public
+Returns `authenticated` and `methods`. `methods` lists the sign-in methods this instance
+accepts, `AUTH_METHOD_GITHUB` and `AUTH_METHOD_TOKEN`. When `authenticated` is false, the
+response holds no user handles, repository names or setup details. The response is never
+cached.
 
-### `GET /api/v1/me/sessions` & `DELETE /api/v1/me/sessions/{id}` *(browser session only)*
-*   `GET` returns `{"sessions": [{"id", "auth_method", "user_agent", "ip_address", "created_at", "last_seen_at", "current": true}]}` scoped strictly to the caller's `user_id` (or `token_id` in quickstart mode).
-*   `DELETE` revokes the specified session if owned by the caller (`204`, else `404`).
+### `IdentityService/GetMe`, any signed-in caller
+Returns `auth_method`, `role` as a `USER_ROLE_*` value, `version`, and `identity`. For a
+GitHub session, `identity` is `user`, with `id`, `github_login`, `name`, `email` and
+`avatar_url`. For a quickstart or workspace token, `identity` is `token_name`. The response
+is never cached.
 
-### `POST /api/v1/invites/prepare` *(unauthenticated, rate-limited, same-origin)*
-*   Request: `{"token": "<raw invite secret from URL fragment>"}`
-*   Validates `SHA-256(token)` against `invites` (`accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now`).
-*   Returns `200`: `{"valid": true, "role": "member", "target_hint": "github:alice", "start_url": "/auth/github/start?invite_tx=..."}` (or stores `invite_id` in a fresh `oauth_transactions` row + sets `__Host-jidoka_oauth` cookie and returns `{"valid": true, "role": "member", "start_url": "/auth/github/start"}`).
-*   Invalid / expired / revoked invite returns `404 {"error": "This invite link is invalid or has expired."}` (never distinguishing unknown vs. revoked vs. accepted).
+### `IdentityService/ListMySessions` and `IdentityService/RevokeMySession`, browser session only
+*   `ListMySessions` returns the sessions of the caller's `user_id`, or of its `token_id` in
+    quickstart mode. Each session has `id`, `auth_method`, `user_agent`, `ip_address`,
+    `created_at`, `last_seen_at` and `current`.
+*   `RevokeMySession` revokes the session when the caller owns it and answers `not_found`
+    when it does not. It clears the cookie when the session is the current one.
+*   A call to either procedure with a Bearer token gets `permission_denied`.
 
-### `GET /api/v1/team/members` & `PATCH /api/v1/team/members/{id}` *(admin)*
-*   `GET` returns `{"members": [{"id", "role", "github_login", "name", "email", "avatar_url", "disabled_at", "last_seen_at", "created_at"}]}` (ordered active first, then `created_at`).
-*   `PATCH /api/v1/team/members/{id}` request (at least one field required):
-    ```json
-    {"role": "member", "disabled": false}
-    ```
-    *   Changing `role` to `"admin" | "member" | "viewer"` or setting `disabled: true` runs
-        inside a transaction locking `auth_state`.
-    *   Returns `409 Conflict` if the change would leave 0 active admins.
-    *   Setting `disabled: true` revokes all active `sessions` for `{id}` and all pending
-        `invites` matching their `github_login` or `email`. Setting `disabled: false`
-        re-enables the user (they must sign in again via GitHub OAuth).
-    *   Returns `200` with the updated member object.
+### `IdentityService/PrepareInvite`, public, rate-limited and same-origin
+*   The request is `{"token": "<raw invite secret from the URL fragment>"}`.
+*   It checks `SHA-256(token)` against `invites`, and accepts only a row where
+    `accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now`.
+*   It stores `invite_id` in a new `oauth_transactions` row and sets the
+    `__Host-jidoka_oauth` cookie. It returns `role`, `target_hint` and `start_url`.
+    `target_hint` is `github:alice` or an email address, and `start_url` is
+    `/auth/github/start`.
+*   An invalid, expired, revoked or accepted invite gets `not_found` with "This invite link
+    is invalid or has expired." The answer is the same in each case, so a caller cannot tell
+    them apart.
 
-### `GET/POST /api/v1/team/invites`, `DELETE /api/v1/team/invites/{id}`, `POST /api/v1/team/invites/{id}/regenerate` *(admin)*
-*   `GET /api/v1/team/invites` returns `{"invites": [{"id", "role", "github_login", "email", "created_by", "expires_at", "created_at"}]}` (pending unexpired invites only; never returns any token/hash).
-*   `POST /api/v1/team/invites` request (exactly one of `github_login` or `email` required):
-    ```json
-    {"role": "member", "github_login": "alice"}
-    ```
-    *   If an active or disabled `users` row already matches the target, returns `409 Conflict`
-        directing the admin to update or re-enable that user via `PATCH /api/v1/team/members/{id}`
-        instead of creating a duplicate invite.
-    *   Otherwise revokes any existing pending invite for the same target, creates the new
-        invite, and returns `201`:
-        ```json
-        {"invite": {"id": "inv_...", "role": "member", "github_login": "alice", "expires_at": "..."}, "invite_url": "https://jidoka.example.com/#/invite#<secret>"}
-        ```
-        (`invite_url` is shown once; when `server.public_url` is unset, returns relative path `/#/invite#<secret>`.)
-*   `POST /api/v1/team/invites/{id}/regenerate` rotates `token_hash` and extends `expires_at` by 7 days, returning `200` with the new one-time `invite_url`.
-*   `DELETE /api/v1/team/invites/{id}` sets `revoked_at = now` and returns `204`.
+### `TeamService/ListMembers` and `TeamService/UpdateMember`, admin
+*   `ListMembers` returns `members`. Each member has `id`, `role`, `github_login`, `name`,
+    `email`, `avatar_url`, `disabled_at`, `last_seen_at` and `created_at`.
+*   `UpdateMember` takes `id` and at least one of `role` and `disabled`.
+    *   A change to `role`, or `disabled: true`, runs in a transaction that locks `auth_state`.
+    *   A change that would leave no active admin gets `failed_precondition`.
+    *   `disabled: true` revokes every active session of the member and every pending invite
+        that matches their `github_login` or `email`.
+    *   `disabled: false` enables the member again. They must then sign in again with GitHub.
+    *   It returns the updated `member`.
+
+### `TeamService/{ListInvites,CreateInvite,RegenerateInvite,RevokeInvite}`, admin
+*   `ListInvites` returns the pending invites that have not expired. It never returns an
+    invite's secret or its hash.
+*   `CreateInvite` takes `role` and exactly one of `github_login` and `email`.
+    *   When an active or disabled user already matches the target, it answers
+        `already_exists` and tells the admin to update or enable that user with
+        `UpdateMember`.
+    *   Otherwise it revokes any pending invite for the same target and creates the new one.
+        It returns `invite` and `invite_url`, and shows `invite_url` only this once.
+        `invite_url` is `https://jidoka.example.com/#/invite#<secret>`, or the relative
+        `/#/invite#<secret>` when `server.public_url` is not set.
+*   `RegenerateInvite` replaces `token_hash`, moves `expires_at` 7 days later, and returns the
+    new `invite_url`, again shown once.
+*   `RevokeInvite` sets `revoked_at` to now.
 
 ---
 
@@ -431,7 +423,7 @@ auth:
 2. Server validates `return_to` (must start with `/` and NOT `//`, and contain no `\`),
    generates 32-byte random `state`, PKCE `code_verifier` (`S256`), and opaque cookie token
    `moauth_<64 hex>`, inserts an `oauth_transactions` row (preserving any `invite_id` from
-   `POST /api/v1/invites/prepare`), sets `__Host-jidoka_oauth` (HTTPS) or
+   `IdentityService/PrepareInvite`), sets `__Host-jidoka_oauth` (HTTPS) or
    `jidoka_oauth` (HTTP) (`HttpOnly; SameSite=Lax; MaxAge=600`), and redirects to
    `https://github.com/login/oauth/authorize` with minimal scope `read:user user:email`
    (**never** `repo`).
@@ -485,7 +477,7 @@ auth:
 2. **CSRF protection using Go stdlib `net/http.CrossOriginProtection`:**
    *   Jidoka targets Go 1.26.6 (`go.mod:3`), which includes `net/http.NewCrossOriginProtection()`.
    *   Enforce it on all cookie-authenticated non-safe requests (`POST`/`PUT`/`PATCH`/`DELETE`),
-       on `POST /api/v1/session` (prevents Login CSRF), and on `POST /api/v1/invites/prepare`.
+       on `IdentityService/SignIn` (prevents Login CSRF), and on `IdentityService/PrepareInvite`.
    *   Bypass only requests authenticated strictly via `Authorization: Bearer` (with no cookie
        fallback), enforce `Content-Type: application/json` on JSON mutation handlers, and
        reject `Origin: null`.
@@ -503,7 +495,7 @@ auth:
    *   Extract client IP using `server.trusted_proxy_hops` (default `0` → `r.RemoteAddr`,
        preventing `X-Forwarded-For` spoofing on direct VMs).
    *   Bounded LRU/TTL in-memory token bucket (e.g., max 10,000 tracked IPs) on `/auth/*`,
-       `/api/v1/invites/prepare`, and `POST /api/v1/session` (20 req/min per IP, burst 10).
+       `IdentityService/PrepareInvite`, and `IdentityService/SignIn` (20 req/min per IP, burst 10).
    *   Do **not** block valid authenticated bearer traffic sharing a NAT IP when an invalid
        token hits `401`; log `401` bursts to stdout only.
 6. **Structured JSON audit logs (`log/slog`):**
@@ -521,9 +513,9 @@ auth:
 ## 6. Web UI & CLI Experience
 
 ### Frontend Boot & Role-Aware Routing
-*   Replace `GET /api/v1/repositories` probe in `internal/controlplane/web/src/main.jsx:67`
-    with `GET /api/v1/auth/status` followed by `GET /api/v1/me` when authenticated.
-*   Gate `GET /api/v1/setup` (`main.jsx:101`) and the Settings nav dot on `me.role === "admin"`.
+*   Replace the repositories probe in the web app's `main` module with
+    `IdentityService/GetAuthStatus` followed by `IdentityService/GetMe` when authenticated.
+*   Gate `SetupService/GetSetup` and the Settings nav dot on `me.role === UserRole.ADMIN`.
 *   Update `routes.js:20` so `#/settings` defaults to `overview` for `admin` and `account` for
     `member`/`viewer`; redirect `viewer` away from `#/new` (`jobs-page.jsx:286`).
 *   Hide write/admin controls by role:
@@ -558,17 +550,17 @@ auth:
 
 | Slice | Scope | Done when |
 | --- | --- | --- |
-| **Slice 1: Schema & Public Hardening** | Add `auth_state`, `users`, `invites`, `sessions`, `oauth_transactions` tables; enable SQLite `PRAGMA foreign_keys = ON`; migrate quickstart `POST /api/v1/session` to `sessions` (`auth_method='token'`) with token-revocation cascade & decoupled `settings_http.go`; fix proxy-aware `__Host-` cookies; add `net/http.CrossOriginProtection`, bearer-only `requireRunner`, `RoleAll` public rejection, extended `securityHeaders`, `server.trusted_proxy_hops` + bounded rate limiter, and `reload.go` restart-only rules. | Existing quickstart flow & tests pass; new tests prove `__Host-` cookie behind proxy, CSRF `403`, bearer-only runners (`401` on cookie), `RoleAll` rejection, token revocation cascading to browser sessions, and rate limits. |
-| **Slice 2: GitHub OAuth, Bootstrap & Invites** | Implement `auth.github`, `auth.bootstrap_admin`, fail-closed non-loopback startup check, `/auth/github/{start,callback}` (stdlib `net/http` + PKCE + `oauth_transactions`), `POST /api/v1/invites/prepare`, `GET /api/v1/auth/status`, `GET /api/v1/me`, `GET/DELETE /api/v1/me/sessions`, CLI `jidoka invite`, and Sign-in + `/#/invite#<secret>` UI. | First admin bootstraps once (`auth_state.bootstrapped_at`); invited user redeems targeted or fragment invite; disabled user is blocked; uninvited user gets `not_invited` + `slog` audit JSON; handle rename cannot hijack `github_id`. |
-| **Slice 3: 3-Role RBAC & Settings → Team** | Enforce `admin`/`member`/`viewer` across every route in `server.go` (using `Principal` + `AllowsScope`), build `/api/v1/team/{members,invites}` endpoints with `auth_state`-locked last-admin guard & offboarding cascade, build **Settings → Team** & **Settings → My Account** UI, role-gate frontend actions (`main.jsx`, `routes.js`, `runners.jsx`, `jobs-page.jsx`), add CLI `jidoka user`, and wire `log/slog` JSON audit events. | Full RBAC matrix test suite passes across `viewer`, `member`, `admin`, `runner`, and scoped workspace tokens (including `/mcp` JSON-RPC `isError: true`); disabling a user kills all active sessions + pending invites; last admin cannot be demoted or disabled. |
+| **Slice 1: Schema & Public Hardening** | Add `auth_state`, `users`, `invites`, `sessions`, `oauth_transactions` tables; enable SQLite `PRAGMA foreign_keys = ON`; migrate quickstart `IdentityService/SignIn` to `sessions` (`auth_method='token'`) with token-revocation cascade & decoupled `settings_http.go`; fix proxy-aware `__Host-` cookies; add `net/http.CrossOriginProtection`, bearer-only `requireRunner`, `RoleAll` public rejection, extended `securityHeaders`, `server.trusted_proxy_hops` + bounded rate limiter, and `reload.go` restart-only rules. | Existing quickstart flow & tests pass; new tests prove `__Host-` cookie behind proxy, CSRF `403`, bearer-only runners (`401` on cookie), `RoleAll` rejection, token revocation cascading to browser sessions, and rate limits. |
+| **Slice 2: GitHub OAuth, Bootstrap & Invites** | Implement `auth.github`, `auth.bootstrap_admin`, fail-closed non-loopback startup check, `/auth/github/{start,callback}` (stdlib `net/http` + PKCE + `oauth_transactions`), `IdentityService/PrepareInvite`, `GetAuthStatus`, `GetMe`, `ListMySessions` and `RevokeMySession`, CLI `jidoka invite`, and Sign-in + `/#/invite#<secret>` UI. | First admin bootstraps once (`auth_state.bootstrapped_at`); invited user redeems targeted or fragment invite; disabled user is blocked; uninvited user gets `not_invited` + `slog` audit JSON; handle rename cannot hijack `github_id`. |
+| **Slice 3: 3-Role RBAC & Settings → Team** | Enforce `admin`/`member`/`viewer` across every route in `server.go` (using `Principal` + `AllowsScope`), build the `TeamService` procedures with `auth_state`-locked last-admin guard & offboarding cascade, build **Settings → Team** & **Settings → My Account** UI, role-gate frontend actions (`main.jsx`, `routes.js`, `runners.jsx`, `jobs-page.jsx`), add CLI `jidoka user`, and wire `log/slog` JSON audit events. | Full RBAC matrix test suite passes across `viewer`, `member`, `admin`, `runner`, and scoped workspace tokens (including `/mcp` JSON-RPC `isError: true`); disabling a user kills all active sessions + pending invites; last admin cannot be demoted or disabled. |
 
 ---
 
 ## Security Verification Checklist
 
-- [ ] Every `/api/v1/*`, `/jidoka/*`, and `/mcp` route returns `401` when unauthenticated (except `GET /api/v1/auth/status`, `POST /api/v1/invites/prepare`, and `POST /api/v1/session` when enabled).
+- [ ] Every `/api/v1/*`, `/jidoka/*`, and `/mcp` route returns `401` when unauthenticated (except `GetAuthStatus`, `PrepareInvite`, and `SignIn` when enabled).
 - [ ] Every route in the RBAC matrix is tested against `viewer`, `member`, `admin`, `runner`, and scoped operator tokens (including `/mcp` JSON-RPC `isError: true` on insufficient scope).
-- [ ] Cookie-authenticated mutations, `POST /api/v1/session`, and `POST /api/v1/invites/prepare` reject cross-origin or `Origin: null` requests (`403`).
+- [ ] Cookie-authenticated mutations, `IdentityService/SignIn`, and `IdentityService/PrepareInvite` reject cross-origin or `Origin: null` requests (`403`).
 - [ ] Runner routes ignore browser session cookies (`401`) and reject non-runner bearer tokens (`403`); `RoleAll` tokens are rejected when public auth is enabled.
 - [ ] Disabling a user revokes all active browser sessions and pending invites matching their handle/email in one transaction; `RevokeToken`/`RegenerateToken` revokes quickstart `token` sessions without touching OAuth cookies.
 - [ ] Concurrent admin demotion/disable transactions cannot reduce active admins below 1 (`409`); `bootstrap_admin` fires at most once (`auth_state.bootstrapped_at`).

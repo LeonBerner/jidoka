@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall, isSetupCall } from "./test-fixtures.js";
 
 const c = await contract();
 
@@ -55,7 +55,7 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsV
     },
     async mountApp() {
       globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-      root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+      root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       return root;
     },
@@ -67,9 +67,9 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   const env = await setupDOM(context, {
     url: "http://localhost/#/jobs",
     fetchImpl: async url => {
-      if (url === "/api/v1/auth/status") return authDeferred.promise;
-      if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", token_name: "alice" });
-      if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
+      if (isIdentityCall(url, "GetAuthStatus")) return authDeferred.promise;
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me());
+      if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (isJobsCall(url, "ListJobs")) return c.reply(c.ListJobsResponseSchema, c.listJobs({ doneTotal: 0 }));
       return reply(404, { error: `unexpected ${url}` });
@@ -78,57 +78,48 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
 
   await env.mountApp();
 
-  // Before /api/v1/auth/status resolves, boot shell skeleton renders instead of null.
+  // Before the sign-in check resolves, boot shell skeleton renders instead of null.
   const booting = () => document.querySelector('[role="status"][aria-busy="true"]');
   await eventually(() => assert.match(booting()?.textContent || "", /Loading Jidoka/));
   assert.ok(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting");
   assert.ok(document.querySelectorAll('[data-slot="skeleton"]').length > 5);
   assert.equal(document.querySelector("#token"), null);
 
-  await act(async () => authDeferred.resolve(reply(200, { authenticated: true, methods: [], token_signin_enabled: true })));
+  await act(async () => authDeferred.resolve(c.reply(c.GetAuthStatusResponseSchema, c.authStatus())));
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
   assert.equal(booting(), null);
 });
 
 test("Dashboard renders skeletons + reserved header control on cold load, and preserves data with refreshing indicator on filter changes", { timeout: 30000 }, async context => {
   const pending = [];
-  const makeStats = (days, repo) => ({
+  const makeStats = (days, repository) => c.reply(c.GetStatsResponseSchema, c.stats({
     days,
-    ...(repo ? { repo } : {}),
+    repository,
     repositories: ["owner/app", "owner/api"],
     jobs: { total: days === 7 ? 3 : 9, active: 0, done: days === 7 ? 3 : 8, failed: days === 7 ? 0 : 1, cancelled: 0 },
     runs: { total: days === 7 ? 3 : 10, succeeded: days === 7 ? 3 : 9, failed: days === 7 ? 0 : 1, cancelled: 0 },
-    success_rate: days === 7 ? 1 : 0.9,
-    run_millis: { median: 60_000, p90: 120_000 },
-    wait_millis: { median: 2_000, p90: 5_000 },
+    successRate: days === 7 ? 1 : 0.9,
+    runTime: { median: 60_000, p90: 120_000 },
+    waitTime: { median: 2_000, p90: 5_000 },
     tokens: 100_000,
-    cost: 4.5,
-    has_cost: true,
-    cost_unknown: 0,
-    daily: [{ day: "2026-11-28", jobs: days === 7 ? 1 : 3, succeeded: 1, failed: 0, cancelled: 0, opened: 1, merged: 1, cost: 1.5, has_cost: true, tokens: 10_000, cost_unknown: 0, touches: 0, steps: {} }],
-    presets: [],
-    repos: [],
-    sources: [],
-    models: [],
-    model_steps: [],
-    prs: { opened: 2, merged: 2, merge_rate: 1 },
-    cycle: { merged: 2, reviewed: 1, to_merge: { median: 60_000, p90: 120_000 } },
-    touches: { replies: 0, reruns: 0, reviews: 1, per_pr: 0.5 },
-    steward: { retries: 0, rescued: 0 },
-    steps: [],
-  });
+    costUsd: 4.5,
+    hasCost: true,
+    daily: [{ day: "2026-11-28", jobs: days === 7 ? 1 : 3, succeeded: 1, opened: 1, merged: 1, costUsd: 1.5, hasCost: true, tokens: 10_000 }],
+    pullRequests: { opened: 2, merged: 2, mergeRate: 1 },
+    cycle: { merged: 2, reviewed: 1, toMerge: { median: 60_000, p90: 120_000 } },
+    touches: { reviews: 1, perPullRequest: 0.5 },
+  }));
 
   const env = await setupDOM(context, {
     url: "http://localhost/#/dashboard",
-    fetchImpl: async url => new Promise(resolve => {
-      const parsed = new URL(url, "http://localhost");
-      const days = Number(parsed.searchParams.get("days") || "14");
-      const repo = parsed.searchParams.get("repo") || "";
-      pending.push({ url, resolve: () => resolve(reply(200, makeStats(days, repo))) });
+    fetchImpl: async (url, options) => new Promise(resolve => {
+      assert.ok(isInsightsCall(url, "GetStats"));
+      const { days, repository = "" } = connectRequest(url, options);
+      pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
     }),
   });
 
-  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
   await env.render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
 
   // Cold load shows layout-matched skeleton and reserves repo-filter space; no bare Loading text or refresh spinner.
@@ -180,7 +171,7 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   await eventually(() => assert.equal(pending.length, 1));
-  assert.ok(pending[0].url.includes("repo=owner%2Fapp"));
+  assert.equal(pending[0].repository, "owner/app");
   assert.ok(document.querySelector('[data-tab="overview"]'), "repo filter change preserves previous panel");
   assert.ok(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]'));
   await act(async () => pending.shift().resolve());
@@ -327,7 +318,7 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
     url: "http://localhost/#/runners",
     fetchImpl: async url => {
       if (isPipelinesCall(url, "ListPipelines")) return pipelinesDeferred.promise;
-      if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
+      if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["owner/repo"] });
       if (isListRunners(url)) return connectReply({ runners: [] });
       return reply(404, { error: `unexpected ${url}` });
     },
@@ -367,8 +358,8 @@ test("Automations renders list skeleton and shows option loading + retryable err
     url: "http://localhost/#/automations",
     fetchImpl: async url => {
       if (isAutomationsCall(url, "ListAutomations")) return listDeferred.promise;
-      if (url === "/api/v1/repositories") return editorOptionsDeferred.promise.then(() => (
-        failOptions ? reply(500, { error: "repositories unavailable" }) : reply(200, { repositories: ["owner/app", "owner/api"] })
+      if (isSetupCall(url, "ListRepositories")) return editorOptionsDeferred.promise.then(() => (
+        failOptions ? connectFailure("internal", "repositories unavailable") : connectReply({ repositories: ["owner/app", "owner/api"] })
       ));
       if (isPipelinesCall(url, "ListPipelines")) return editorOptionsDeferred.promise.then(() => (
         failOptions ? connectFailure("internal", "pipelines unavailable") : connectReply({ defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] })
@@ -426,42 +417,47 @@ test("Automations renders list skeleton and shows option loading + retryable err
 });
 
 test("Settings Account and Team show skeletons on cold load, preserve cached data across tab switches, and clear on sign-out", { timeout: 30000 }, async context => {
-  let holdRoutes = new Set(["/api/v1/me/sessions", "/api/v1/team/members", "/api/v1/team/invites"]);
+  const sessionsPath = "/api/jidoka.v1.IdentityService/ListMySessions";
+  const membersPath = "/api/jidoka.v1.TeamService/ListMembers";
+  const invitesPath = "/api/jidoka.v1.TeamService/ListInvites";
+  let holdRoutes = new Set([sessionsPath, membersPath, invitesPath]);
   const pending = new Map();
   let signedIn = true;
   let memberName = "Boss v1";
   let sessionAgent = "Chrome v1";
 
-  const respond = url => {
-    if (url === "/api/v1/me/sessions") {
-      return reply(200, { sessions: [{ id: "ses_1", user_agent: sessionAgent, ip_address: "127.0.0.1", created_at: "2026-11-26T12:00:00Z", last_seen_at: "2026-11-26T12:00:00Z", current: true }] });
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
+  const respond = path => {
+    if (path === sessionsPath) {
+      return answer(c.ListMySessionsResponseSchema, { sessions: [c.browserSession({ id: "ses_1", userAgent: sessionAgent, ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true })] });
     }
-    if (url === "/api/v1/team/members") {
-      return reply(200, { members: [{ id: "usr_1", role: "admin", github_login: "boss", name: memberName, email: "boss@team.example", disabled_at: null, last_seen_at: "2026-11-26T12:00:00Z" }] });
+    if (path === membersPath) {
+      return answer(c.ListMembersResponseSchema, { members: [c.teamMember({ id: "usr_1", role: c.UserRole.ADMIN, githubLogin: "boss", name: memberName, email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" })] });
     }
-    if (url === "/api/v1/team/invites") {
-      return reply(200, { invites: [{ id: "inv_1", role: "member", github_login: "newdev", expires_at: "2026-12-03T00:00:00Z" }] });
+    if (path === invitesPath) {
+      return answer(c.ListInvitesResponseSchema, { invites: [c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" })] });
     }
-    return reply(404, { error: `unexpected ${url}` });
+    return connectFailure("not_found", `unexpected ${path}`);
   };
 
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/account",
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: signedIn, methods: [], token_signin_enabled: true });
-      if (url === "/api/v1/session" && options.method === "POST") { signedIn = true; return reply(200, { name: "boss" }); }
-      if (url === "/api/v1/session" && options.method === "DELETE") { signedIn = false; return { ok: true, status: 204, json: async () => null }; }
-      if (!signedIn) return isListRunners(url) ? connectFailure("unauthenticated", "unauthorized") : reply(401, { error: "unauthorized" });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "admin", user: { id: "usr_1", github_login: "boss", name: "Boss" } });
-      if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ authenticated: signedIn }));
+      if (isIdentityCall(url, "SignIn")) { signedIn = true; return connectReply({ tokenName: "boss" }); }
+      if (isIdentityCall(url, "SignOut")) { signedIn = false; return connectReply({}); }
+      if (!signedIn) return connectFailure("unauthenticated", "unauthorized");
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me({ user: { id: "usr_1", githubLogin: "boss", name: "Boss" } }));
+      if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      if (holdRoutes.has(url)) {
+      const path = String(url).split("?")[0];
+      if (holdRoutes.has(path)) {
         return new Promise(resolve => {
-          if (!pending.has(url)) pending.set(url, []);
-          pending.get(url).push(() => resolve(respond(url)));
+          if (!pending.has(path)) pending.set(path, []);
+          pending.get(path).push(() => resolve(respond(path)));
         });
       }
-      return respond(url);
+      return respond(path);
     },
   });
 
@@ -486,7 +482,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
   assert.equal(document.querySelector("[data-settings-refresh]"), null);
 
-  await release("/api/v1/me/sessions");
+  await release(sessionsPath);
   await eventually(() => assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome v1/));
   assert.equal(document.querySelector("[data-settings-skeleton]"), null);
 
@@ -498,8 +494,8 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   assert.deepEqual(skeletons.map(skeleton => skeleton.querySelectorAll("[data-skeleton-row]").length), [3, 2], "members, then invites, in the shape of their tables");
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
 
-  await release("/api/v1/team/members");
-  await release("/api/v1/team/invites");
+  await release(membersPath);
+  await release(invitesPath);
   await eventually(() => assert.match(document.querySelector('tr[data-member="boss"]')?.textContent || "", /Boss v1/));
   assert.ok(document.querySelector('tr[data-invite="inv_1"]'));
 
@@ -510,7 +506,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   assert.equal(document.querySelector("[data-settings-skeleton]"), null, "Account renders cached sessions immediately");
   assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome v1/);
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing My Account"]'));
-  await release("/api/v1/me/sessions");
+  await release(sessionsPath);
   await eventually(() => assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome v2/));
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
@@ -521,8 +517,8 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   assert.equal(document.querySelector("[data-settings-skeleton]"), null, "Team renders cached content immediately");
   assert.match(document.querySelector('tr[data-member="boss"]')?.textContent || "", /Boss v1/);
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Team"]'));
-  await release("/api/v1/team/members");
-  await release("/api/v1/team/invites");
+  await release(membersPath);
+  await release(invitesPath);
   await eventually(() => assert.match(document.querySelector('tr[data-member="boss"]')?.textContent || "", /Boss v2/));
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 

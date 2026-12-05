@@ -28,9 +28,9 @@ test("sign-in works from the keyboard: GitHub, then the token, then its button",
   await expect(submit).toBeDisabled();
 
   let sent = null;
-  await page.route("**/api/v1/session", async route => {
+  await page.route("**/api/jidoka.v1.IdentityService/SignIn", async route => {
     sent = route.request().postDataJSON();
-    await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "unauthorized" }) });
+    await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "unauthenticated", message: "that token is not valid" }) });
   });
   await page.keyboard.type("jdk_wrong");
   expect(await focusTo(page, submit), "then the button").toBe(1);

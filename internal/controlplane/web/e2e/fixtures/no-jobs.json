@@ -2,7 +2,7 @@
   "description": "The working install before its first job: set up, with runners and repositories, and no jobs, runs or spend yet.",
   "extends": "factory",
   "responses": {
-    "GET /api/v1/stats": {
+    "GET /api/jidoka.v1.InsightsService/GetStats": {
       "body": {
         "days": 14,
         "repositories": [],
@@ -20,29 +20,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -53,10 +44,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -68,10 +59,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -83,10 +74,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -98,10 +89,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -113,10 +104,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -128,10 +119,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -143,10 +134,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -158,10 +149,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -173,10 +164,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -188,10 +179,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -203,10 +194,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -218,10 +209,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -233,10 +224,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -248,59 +239,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -309,7 +286,7 @@
         "steps": []
       }
     },
-    "GET /api/v1/stats?days=7": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":7}": {
       "body": {
         "days": 7,
         "repositories": [],
@@ -327,29 +304,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -360,10 +328,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -375,10 +343,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -390,10 +358,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -405,10 +373,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -420,10 +388,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -435,10 +403,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -450,59 +418,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -511,7 +465,7 @@
         "steps": []
       }
     },
-    "GET /api/v1/stats?days=14": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":14}": {
       "body": {
         "days": 14,
         "repositories": [],
@@ -529,29 +483,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -562,10 +507,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -577,10 +522,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -592,10 +537,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -607,10 +552,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -622,10 +567,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -637,10 +582,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -652,10 +597,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -667,10 +612,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -682,10 +627,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -697,10 +642,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -712,10 +657,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -727,10 +672,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -742,10 +687,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -757,59 +702,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,
@@ -818,7 +749,7 @@
         "steps": []
       }
     },
-    "GET /api/v1/stats?days=30": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":30}": {
       "body": {
         "days": 30,
         "repositories": [],
@@ -836,29 +767,20 @@
           "failed": 0,
           "cancelled": 0
         },
-        "success_rate": null,
-        "run_millis": {
-          "median": null,
-          "p90": null
-        },
-        "wait_millis": {
-          "median": null,
-          "p90": null
-        },
-        "tokens": 0,
-        "cost": 0,
-        "has_cost": false,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": null,
-        "month_spend": {
+        "runTime": {},
+        "waitTime": {},
+        "tokens": "0",
+        "costUsd": 0,
+        "hasCost": false,
+        "costUnknown": 0,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 0,
-          "has_cost": false,
-          "tokens": 0,
+          "costUsd": 0,
+          "hasCost": false,
+          "tokens": "0",
           "runs": 0,
-          "cost_unknown": 0,
-          "merged_prs": 0,
-          "cost_per_merged_pr": null
+          "costUnknown": 0,
+          "mergedPullRequests": 0
         },
         "daily": [
           {
@@ -869,10 +791,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -884,10 +806,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -899,10 +821,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -914,10 +836,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -929,10 +851,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -944,10 +866,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -959,10 +881,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -974,10 +896,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -989,10 +911,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1004,10 +926,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1019,10 +941,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1034,10 +956,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1049,10 +971,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1064,10 +986,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1079,10 +1001,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1094,10 +1016,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1109,10 +1031,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1124,10 +1046,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1139,10 +1061,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1154,10 +1076,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1169,10 +1091,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1184,10 +1106,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1199,10 +1121,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1214,10 +1136,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1229,10 +1151,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1244,10 +1166,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1259,10 +1181,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1274,10 +1196,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1289,10 +1211,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1304,59 +1226,45 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           }
         ],
-        "presets": [],
-        "repos": [],
-        "sources": [],
+        "byPipeline": [],
+        "byRepository": [],
+        "bySource": [],
         "models": [],
-        "model_steps": [],
-        "prs": {
+        "modelSteps": [],
+        "pullRequests": {
           "opened": 0,
-          "merged": 0,
-          "merge_rate": null
+          "merged": 0
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 0,
           "approved": 0,
-          "auto_merged": 0,
-          "held_policy": 0,
-          "held_tripwire": 0,
-          "low_risk": 0,
-          "medium_risk": 0,
-          "high_risk": 0
+          "autoMerged": 0,
+          "heldPolicy": 0,
+          "heldTripwire": 0,
+          "lowRisk": 0,
+          "mediumRisk": 0,
+          "highRisk": 0
         },
         "cycle": {
           "merged": 0,
           "reviewed": 0,
-          "to_merge": {
-            "median": null,
-            "p90": null
-          },
-          "to_pr": {
-            "median": null,
-            "p90": null
-          },
-          "to_review": {
-            "median": null,
-            "p90": null
-          },
-          "review_to_merge": {
-            "median": null,
-            "p90": null
-          }
+          "toMerge": {},
+          "toPullRequest": {},
+          "toReview": {},
+          "reviewToMerge": {}
         },
         "touches": {
           "replies": 0,
           "reruns": 0,
-          "reviews": 0,
-          "per_pr": null
+          "reviews": 0
         },
         "steward": {
           "retries": 0,

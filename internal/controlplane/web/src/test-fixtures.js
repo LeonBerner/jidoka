@@ -2,7 +2,7 @@
 // the generated client hands them over, and replies as its transport reads
 // them. Not a test file, so `node --test src/*.test.js` does not run it.
 import { toJson } from "@bufbuild/protobuf";
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
 
 // at is a protobuf Timestamp for an ISO string, a Date or milliseconds.
 export function at(value) {
@@ -58,10 +58,10 @@ export async function contract() {
   const { testVite } = await import("./test-vite.js");
   const { create } = await import("@bufbuild/protobuf");
   const server = await testVite();
-  const modules = await Promise.all(["jobs", "runs", "runners", "automations", "pipelines", "agents"].map(name => server.ssrLoadModule(`/src/gen/jidoka/v1/${name}_pb.ts`)));
+  const modules = await Promise.all(["jobs", "runs", "runners", "automations", "pipelines", "agents", "identity", "team", "tokens", "setup", "insights"].map(name => server.ssrLoadModule(`/src/gen/jidoka/v1/${name}_pb.ts`)));
   const m = Object.assign({}, ...modules);
-  const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue"];
-  const durationFields = ["duration", "elapsed", "timeout", "idleTimeout"];
+  const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue", "lastSeenAt", "disabledAt", "expiresAt", "lastUsedAt", "revokedAt"];
+  const durationFields = ["duration", "elapsed", "timeout", "idleTimeout", "pollInterval"];
   const prepared = init => Object.fromEntries(Object.entries(init).map(([key, value]) => {
     if (timeFields.includes(key) && (typeof value === "string" || typeof value === "number" || value instanceof Date)) return [key, at(value)];
     if (durationFields.includes(key) && typeof value === "number") return [key, { seconds: BigInt(Math.floor(value / 1000)), nanos: (value % 1000) * 1e6 }];
@@ -148,6 +148,64 @@ export async function contract() {
     processOutput: (text, stream = "stdout") => build(m.RunEventSchema, { type: "process.output", stream, data: typeof text === "string" ? new TextEncoder().encode(text) : text }),
     runEvents: ({ events = [], nextCursor = BigInt(events.length) } = {}) => build(m.ListRunEventsResponseSchema, { events, nextCursor }),
     runPatch: init => build(m.GetRunPatchResponseSchema, init),
+    // authStatus is a GetAuthStatusResponse. By default someone is signed in and
+    // token sign-in is on. Pass methods: [AuthMethod.GITHUB, AuthMethod.TOKEN] to
+    // change how a person can sign in.
+    authStatus: ({ authenticated = true, methods = [m.AuthMethod.TOKEN] } = {}) => build(m.GetAuthStatusResponseSchema, { authenticated, methods }),
+    // me is a GetMeResponse: an admin signed in with a token named alice. Pass
+    // user: { githubLogin, name, ... } to be a person signed in with GitHub.
+    me: ({ role = m.UserRole.ADMIN, user, tokenName = "alice", version = "v1.0.0", authMethod = user ? m.AuthMethod.GITHUB : m.AuthMethod.TOKEN } = {}) => build(m.GetMeResponseSchema, {
+      authMethod, role, version, identity: user ? { case: "user", value: build(m.ProfileSchema, user) } : { case: "tokenName", value: tokenName },
+    }),
+    // getSetup is a GetSetupResponse: a ready install unless told otherwise.
+    getSetup: ({ ready = true, checks = [], projects = [], ...rest } = {}) => build(m.GetSetupResponseSchema, { setup: { ready, checks, projects, ...rest } }),
+    // listRepositories is a ListRepositoriesResponse.
+    listRepositories: (repositories = []) => build(m.ListRepositoriesResponseSchema, { repositories }),
+    // stats is a GetStatsResponse for a range of days. Durations (runTime,
+    // waitTime, a model's stepTime, the cycle's spreads) take milliseconds, or
+    // { median, p90 } in milliseconds, and token counts take numbers. What it
+    // leaves out is the generated default.
+    stats: (init = {}) => {
+      const durations = ["runTime", "waitTime", "stepTime", "toMerge", "toPullRequest", "toReview", "reviewToMerge"];
+      const spread = value => (typeof value === "number" ? durationFromMs(value) : Object.fromEntries(Object.entries(value).map(([key, millis]) => [key, millis === undefined ? undefined : durationFromMs(millis)])));
+      const convert = value => {
+        if (Array.isArray(value)) return value.map(convert);
+        if (!value || typeof value !== "object") return value;
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => {
+          if (key === "tokens" && typeof item === "number") return [key, BigInt(item)];
+          if (durations.includes(key) && item !== undefined) return [key, spread(item)];
+          return [key, convert(item)];
+        }));
+      };
+      return build(m.GetStatsResponseSchema, convert({ days: 14, ...init }));
+    },
+    // A member of the team, an invite no one has accepted, an API token and a
+    // browser session, as the Team, Tokens and My Account pages list them.
+    teamMember: ({ role = m.UserRole.MEMBER, ...init } = {}) => build(m.MemberSchema, { role, ...init }),
+    teamInvite: ({ role = m.UserRole.MEMBER, ...init } = {}) => build(m.InviteSchema, { role, ...init }),
+    apiToken: ({ role = m.TokenRole.OPERATOR, ...init } = {}) => build(m.TokenSchema, { role, ...init }),
+    browserSession: ({ authMethod = m.AuthMethod.GITHUB, ...init } = {}) => build(m.BrowserSessionSchema, { authMethod, ...init }),
+    // The setup checklist and the projects: { checks: [{ name, ok, required }],
+    // projects: [{ repository, source, addedBy }], installUrl, factoryUpdates }.
+    setupPage: ({ checks = [], projects = [], factoryUpdates = [], ...init } = {}) => build(m.SetupSchema, {
+      ...init,
+      checks: checks.map(check => build(m.SetupCheckSchema, check)),
+      projects: projects.map(project => build(m.ProjectSchema, project)),
+      factoryUpdates: factoryUpdates.map(update => build(m.FactoryUpdateSchema, update)),
+    }),
+    // The GitHub and Linear settings. A duration is milliseconds, as in the
+    // builders above.
+    githubSettings: ({ app, issues, repositories = [], ...init } = {}) => build(m.GetGitHubSettingsResponseSchema, {
+      ...init,
+      app: app && build(m.GitHubAppSchema, app),
+      issues: issues && build(m.GitHubIssuesSettingsSchema, prepared(issues)),
+      repositories: repositories.map(repository => build(m.RepositoryAccessSchema, repository)),
+    }),
+    linearSettings: ({ projects = [], teams = [], ...init } = {}) => build(m.GetLinearSettingsResponseSchema, {
+      ...init,
+      projects: projects.map(route => build(m.LinearProjectRouteSchema, route)),
+      teams: teams.map(route => build(m.LinearTeamRouteSchema, route)),
+    }),
   };
 }
 
@@ -165,4 +223,9 @@ export const isJobsCall = (url, procedure) => String(url).startsWith(`/api/jidok
 export const isRunsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.RunService/${procedure}`);
 export const isAutomationsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.AutomationService/${procedure}`);
 export const isPipelinesCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.PipelineService/${procedure}`);
+export const isIdentityCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.IdentityService/${procedure}`);
+export const isInsightsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.InsightsService/${procedure}`);
 export const isAgentsCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.AgentService/${procedure}`);
+export const isSetupCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.SetupService/${procedure}`);
+export const isTeamCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.TeamService/${procedure}`);
+export const isTokensCall = (url, procedure) => String(url).startsWith(`/api/jidoka.v1.TokenService/${procedure}`);

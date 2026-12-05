@@ -2,30 +2,30 @@
   "description": "The working install seen by a viewer, who can read jobs but not start, approve or change anything.",
   "extends": "factory",
   "responses": {
-    "GET /api/v1/me": {
+    "GET /api/jidoka.v1.IdentityService/GetMe": {
       "body": {
-        "auth_method": "github",
-        "role": "viewer",
+        "authMethod": "AUTH_METHOD_GITHUB",
+        "role": "USER_ROLE_VIEWER",
         "version": "0.2.0",
         "user": {
           "id": "usr_7a3f1d6c8e25",
-          "github_login": "praman",
+          "githubLogin": "praman",
           "name": "Priya Raman",
           "email": "priya@acme.dev",
-          "avatar_url": ""
+          "avatarUrl": ""
         }
       }
     },
-    "GET /api/v1/me/sessions": {
+    "GET /api/jidoka.v1.IdentityService/ListMySessions": {
       "body": {
         "sessions": [
           {
             "id": "ses_6c0d2e91",
-            "auth_method": "github",
-            "user_agent": "Chrome 137 on Windows",
-            "ip_address": "10.20.4.18",
-            "created_at": "2026-05-29T14:01:00Z",
-            "last_seen_at": "2026-06-01T11:57:12Z",
+            "authMethod": "AUTH_METHOD_GITHUB",
+            "userAgent": "Chrome 137 on Windows",
+            "ipAddress": "10.20.4.18",
+            "createdAt": "2026-05-29T14:01:00Z",
+            "lastSeenAt": "2026-06-01T11:57:12Z",
             "current": true
           }
         ]

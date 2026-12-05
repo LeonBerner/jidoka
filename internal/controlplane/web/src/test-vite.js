@@ -1,6 +1,6 @@
 // testVite is the Vite server a test loads the app's modules through. A test
 // file shares one server, and each call empties its module graph, so every test
-// still evaluates the app anew: main.jsx mounts into that test's document, and
+// still evaluates the app anew: main.tsx mounts into that test's document, and
 // no module cache carries over from the test before. A server per test cost
 // ~150ms to start and kept its modules alive until the file ended, which took
 // job-page.test.js to 1.7 GB.

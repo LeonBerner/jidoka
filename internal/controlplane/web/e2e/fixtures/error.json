@@ -30,10 +30,11 @@
         "message": "Couldn’t load this attempt’s output: the database did not answer within 5s. Retry in a moment."
       }
     },
-    "GET /api/v1/stats": {
+    "GET /api/jidoka.v1.InsightsService/GetStats": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
     "GET /api/jidoka.v1.AutomationService/ListAutomations": {
@@ -50,22 +51,25 @@
         "message": "Couldn’t load runners: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/stats?days=7": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":7}": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/stats?days=14": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":14}": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/stats?days=30": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":30}": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the dashboard: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
     "GET /api/jidoka.v1.PipelineService/ListPipelines": {
@@ -75,28 +79,32 @@
         "message": "Couldn’t load the pipelines: the control plane did not answer within 5s. Check that it is running, then retry."
       }
     },
-    "GET /api/v1/team/members": {
+    "GET /api/jidoka.v1.TeamService/ListMembers": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the team: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the team: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/team/invites": {
+    "GET /api/jidoka.v1.TeamService/ListInvites": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load the team: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load the team: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/me/sessions": {
+    "GET /api/jidoka.v1.IdentityService/ListMySessions": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load your sessions: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load your sessions: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     },
-    "GET /api/v1/tokens": {
+    "GET /api/jidoka.v1.TokenService/ListTokens": {
       "status": 500,
       "body": {
-        "error": "Couldn’t load tokens: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t load tokens: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     }
   }

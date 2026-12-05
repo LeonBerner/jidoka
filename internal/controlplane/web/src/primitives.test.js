@@ -289,7 +289,7 @@ test("#/gallery shows the primitives without signing in", { timeout: 30000 }, as
       else delete globalThis[name];
     }
   });
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   for (let i = 0; i < 100 && !document.querySelector("h1"); i++) await act(() => new Promise(resolve => setTimeout(resolve, 20)));
   assert.equal(document.querySelector("h1")?.textContent, "Primitives");

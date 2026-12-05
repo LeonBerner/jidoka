@@ -8,7 +8,9 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { testVite } from "./test-vite.js";
-import { runner, runQueue } from "./test-fixtures.js";
+import { contract, runner, runQueue } from "./test-fixtures.js";
+
+const { UserRole } = await contract();
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = seconds => new Date(now - seconds * 1000).toISOString();
@@ -110,7 +112,7 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
     }
   });
   const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.tsx");
-  await act(async () => root.render(React.createElement(RunnersPage, { runners: fleet, queue: runQueue({ waiting: 0 }), loaded: true, role: "admin", now })));
+  await act(async () => root.render(React.createElement(RunnersPage, { runners: fleet, queue: runQueue({ waiting: 0 }), loaded: true, role: UserRole.ADMIN, now })));
 
   assert.deepEqual([...document.querySelectorAll('[aria-label^="Remove "]')].map(button => button.getAttribute("aria-label")), ["Remove lost-box"], "only a runner that stopped answering with nothing to hand back");
   await act(async () => document.querySelector('[aria-label="Remove lost-box"]').click());

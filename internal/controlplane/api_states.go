@@ -160,3 +160,33 @@ var factoryFileStatuses = names[jidokav1.FactoryFileStatus]{
 	{string(factory.FileEdited), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
 	{string(factory.FileMissing), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 }
+
+// authMethods are how a session signed in.
+var authMethods = names[jidokav1.AuthMethod]{
+	{tickets.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},
+	{tickets.AuthMethodGitHub, jidokav1.AuthMethod_AUTH_METHOD_GITHUB},
+}
+
+// userRoles are the roles a person has.
+var userRoles = names[jidokav1.UserRole]{
+	{tickets.UserRoleAdmin, jidokav1.UserRole_USER_ROLE_ADMIN},
+	{tickets.UserRoleMember, jidokav1.UserRole_USER_ROLE_MEMBER},
+	{tickets.UserRoleViewer, jidokav1.UserRole_USER_ROLE_VIEWER},
+}
+
+// tokenRoles are what a token is for. A token from before roles, which has none,
+// is for both.
+var tokenRoles = names[jidokav1.TokenRole]{
+	{tickets.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
+	{tickets.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
+	{tickets.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
+}
+
+// tokenScopes are how much an operator token may do. The store keeps full as no
+// scope, which is also what a runner token has, so a runner token is told apart
+// by its role, in tokenMessage.
+var tokenScopes = names[jidokav1.TokenScope]{
+	{tickets.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
+	{tickets.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},
+	{tickets.ScopeAll, jidokav1.TokenScope_TOKEN_SCOPE_FULL},
+}

@@ -15,7 +15,7 @@ import {
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import type { RunEvent } from "@/gen/jidoka/v1/runs_pb";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
-import { formatTokens } from "./dashboard.js";
+import { formatTokens } from "./dashboard";
 import { formatDuration } from "./jobs";
 
 // A step keeps the end of its output, which is where a failure shows.

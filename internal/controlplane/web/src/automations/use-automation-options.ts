@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../api.js";
-import { describeError, pipelines as pipelinesClient, SignedOutError } from "../client";
+import { describeError, pipelines as pipelinesClient, setup as setupClient, SignedOutError } from "../client";
 import type { EditorOptions } from "./automation-form";
 
 // useEditorOptions loads what a dialog offers to choose from: the repositories
@@ -18,10 +17,10 @@ export function useEditorOptions(onSignedOut?: () => void) {
   const load = useCallback(async () => {
     const seq = ++seqRef.current;
     try {
-      const [repos, listed] = await Promise.all([api("/api/v1/repositories"), pipelinesClient.listPipelines({})]);
+      const [repos, listed] = await Promise.all([setupClient.listRepositories({}), pipelinesClient.listPipelines({})]);
       if (!mountedRef.current || seq !== seqRef.current) return;
       setOptions({
-        repositories: Array.isArray(repos?.repositories) ? repos.repositories : [],
+        repositories: repos.repositories,
         pipelines: listed.pipelines,
         defaultPipeline: listed.defaultPipeline,
       });

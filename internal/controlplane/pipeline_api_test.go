@@ -272,7 +272,7 @@ func TestMCPPipelineAliasesConflictsAndViews(t *testing.T) {
 	}
 }
 
-func TestSettingsEndpointsIncludePipelineAlongsidePreset(t *testing.T) {
+func TestSettingsReportThePipelineGitHubIssuesAndLinearUse(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	f.server.config.Server.DefaultPipeline = "fast"
@@ -290,15 +290,10 @@ func TestSettingsEndpointsIncludePipelineAlongsidePreset(t *testing.T) {
 	}
 	f.server.linear = &sources.Poller{}
 
-	status, body := f.get(t, "/api/v1/settings/github")
-	gh := decodeAs[GitHubSettings](t, status, http.StatusOK, body)
-	if gh.GitHubIssues.Pipeline != "issues-pipe" || gh.GitHubIssues.Preset != "issues-pipe" {
-		t.Fatalf("github_issues settings = %+v", gh.GitHubIssues)
+	if gh := f.githubSettings(t, false).Issues; gh.Pipeline != "issues-pipe" {
+		t.Fatalf("github issues settings = %v", gh)
 	}
-
-	status, body = f.get(t, "/api/v1/settings/linear")
-	lin := decodeAs[LinearSettings](t, status, http.StatusOK, body)
-	if lin.Pipeline != "linear-pipe" || lin.Preset != "linear-pipe" {
-		t.Fatalf("linear settings = %+v", lin)
+	if lin := f.linearSettings(t); lin.Pipeline != "linear-pipe" {
+		t.Fatalf("linear settings = %v", lin)
 	}
 }

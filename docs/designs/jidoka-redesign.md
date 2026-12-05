@@ -600,7 +600,7 @@ reports it (`total_cost_usd` on Claude Code) and is otherwise blank.
 
 The control plane serves the UI, the API and MCP at `/mcp` on one address, which the
 operator keeps on a private network. TLS is optional. Every route needs a token, except
-`GET /healthz`, `POST /api/v1/session` and static assets. Tokens are random and stored as
+`GET /healthz`, `IdentityService/SignIn` and static assets. Tokens are random and stored as
 hashes. There is one kind of token, used by developers and runners alike.
 
 Signing in to the UI stores the token in an HttpOnly, SameSite=Strict cookie, marked
@@ -611,16 +611,16 @@ Developer routes, all JSON. Errors are `{"error": "..."}` with 400, 401, 404 or 
 
 | Route | Body or query | Returns |
 | --- | --- | --- |
-| `POST /api/v1/session`, `DELETE` | `{token}` | Sets or clears the cookie |
+| `IdentityService/SignIn`, `IdentityService/SignOut` | `token` | Sets or clears the cookie |
 | `POST /api/v1/tickets` | `{request_id, repo, issue_number}` or `{request_id, repo, title, body}` | Ticket. 200 if it already existed |
 | `GET /api/v1/tickets` | `state`, `repo` | Newest 200 tickets |
 | `GET /api/v1/tickets/{id}` | | Ticket, entries, runs |
 | `GET /api/v1/runs/{id}/events` | `after` | Activity page, in today's format |
 | `POST /api/v1/tickets/{id}/answer` | `{text}` | Ticket. 409 unless `needs_you` |
 | `POST /api/v1/tickets/{id}/cancel` | | Ticket. 409 if ended |
-| `GET /api/v1/ledger` | `repo`, `since` | The G9 figures |
+| `InsightsService/GetLedger` | `repository`, `since` | The G9 figures |
 | `GET /api/v1/runners` | | Each runner's name, harnesses and last contact |
-| `GET /api/v1/repositories` | | Connected repositories and the caller's name. The UI uses it to learn if it is signed in |
+| `SetupService/ListRepositories` | | Connected repositories |
 | `AutomationService/ListAutomations` | | Each automation, next due time and last job |
 | `AutomationService/RunAutomation` | `name`, optional overrides | Job |
 

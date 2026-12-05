@@ -7,9 +7,14 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
+import { connectFailure, connectRequest, contract } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
 
-const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
+const { ListTokensResponseSchema, RegenerateTokenResponseSchema, RevokeTokenResponseSchema, TokenRole, TokenScope, apiToken, create, reply } = await contract();
+
+// answer is a reply to a Connect call: the message of a schema, as the control
+// plane sends it.
+const answer = (schema, init) => reply(schema, create(schema, init));
 
 async function eventually(check, attempts = 60) {
   for (let i = 0; i < attempts; i++) {
@@ -19,7 +24,8 @@ async function eventually(check, attempts = 60) {
 }
 
 // mount renders the Tokens page in a fresh DOM, its API answered by routes,
-// and records every request that changes something.
+// which are keyed by procedure ("TokenService/ListTokens"). It records every
+// call that changes something, as the procedure and the message it sent.
 async function mount(context, routes) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/tokens", pretendToBeVisual: true });
   const previous = new Map();
@@ -29,10 +35,10 @@ async function mount(context, routes) {
   }
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
-    const method = options.method || "GET";
-    if (method !== "GET") calls.push([method, url]);
-    const route = routes[`${method} ${url}`];
-    return route ? route() : reply(404, { error: `unexpected ${method} ${url}` });
+    const procedure = new URL(String(url), "http://localhost").pathname.replace("/api/jidoka.v1.", "");
+    if ((options.method || "GET") !== "GET") calls.push([procedure, connectRequest(url, options)]);
+    const route = routes[procedure];
+    return route ? route() : connectFailure("not_found", `unexpected ${procedure}`);
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const server = await testVite();
@@ -46,8 +52,8 @@ async function mount(context, routes) {
       else delete globalThis[global];
     }
   });
-  (await server.ssrLoadModule("/src/settings/use-resource.js")).clearSettingsCache();
-  const { TokensPage } = await server.ssrLoadModule("/src/settings/tokens/tokens-page.jsx");
+  (await server.ssrLoadModule("/src/settings/use-resource.ts")).clearSettingsCache();
+  const { TokensPage } = await server.ssrLoadModule("/src/settings/tokens/tokens-page.tsx");
   await act(async () => root.render(React.createElement(TokensPage, { onSignedOut: () => {} })));
   return { calls };
 }
@@ -56,13 +62,13 @@ const button = (scope, text) => [...scope.querySelectorAll("button")].find(eleme
 const rows = () => [...document.querySelectorAll('table[aria-label="Tokens"] tbody tr[data-token]')];
 
 const tokens = [
-  { name: "build-02", role: "runner", prefix: "mch_8d3f", created_at: "2026-04-02T09:14:00Z", last_used_at: "2026-06-01T11:59:53Z" },
-  { name: "deploy-bot", role: "operator", scope: "run", prefix: "mch_c52a", created_at: "2026-03-11T16:02:00Z", last_used_at: null },
-  { name: "old-ci", role: "all", prefix: "mch_0a1c", created_at: "2025-11-03T12:00:00Z", revoked_at: "2026-02-20T10:15:00Z" },
+  apiToken({ name: "build-02", role: TokenRole.RUNNER, prefix: "mch_8d3f", createdAt: "2026-04-02T09:14:00Z", lastUsedAt: "2026-06-01T11:59:53Z" }),
+  apiToken({ name: "deploy-bot", role: TokenRole.OPERATOR, scope: TokenScope.RUN, prefix: "mch_c52a", createdAt: "2026-03-11T16:02:00Z" }),
+  apiToken({ name: "old-ci", role: TokenRole.ANY, prefix: "mch_0a1c", createdAt: "2025-11-03T12:00:00Z", revokedAt: "2026-02-20T10:15:00Z" }),
 ];
 
 test("tokens are a Table with neutral badges, a mono prefix and when each was made and used", { timeout: 30000 }, async context => {
-  await mount(context, { "GET /api/v1/tokens": () => reply(200, { tokens }) });
+  await mount(context, { "TokenService/ListTokens": () => answer(ListTokensResponseSchema, { tokens }) });
   await eventually(() => assert.equal(rows().length, 2));
   const heads = [...document.querySelectorAll('table[aria-label="Tokens"] thead th')].map(head => head.textContent);
   assert.deepEqual(heads, ["Token", "Prefix", "Created", "Last used", "Actions"]);
@@ -76,7 +82,7 @@ test("tokens are a Table with neutral badges, a mono prefix and when each was ma
 });
 
 test("with no active token the page says what belongs there and keeps New token and the revoked ones", { timeout: 30000 }, async context => {
-  await mount(context, { "GET /api/v1/tokens": () => reply(200, { tokens: [tokens[2]] }) });
+  await mount(context, { "TokenService/ListTokens": () => answer(ListTokensResponseSchema, { tokens: [tokens[2]] }) });
   await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
   const empty = document.querySelector("[data-slot=empty-state]");
   assert.equal(empty.querySelector("h2").textContent, "No active tokens");
@@ -91,7 +97,7 @@ test("with no active token the page says what belongs there and keeps New token 
 test("tokens that fail to load say why with Retry, and Retry loads them", { timeout: 30000 }, async context => {
   let fail = true;
   await mount(context, {
-    "GET /api/v1/tokens": () => (fail ? reply(500, { error: "couldn’t load tokens: the database did not answer" }) : reply(200, { tokens })),
+    "TokenService/ListTokens": () => (fail ? connectFailure("internal", "couldn’t load tokens: the database did not answer") : answer(ListTokensResponseSchema, { tokens })),
   });
   await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
   const banner = document.querySelector("[data-slot=error-banner]");
@@ -107,11 +113,11 @@ test("tokens that fail to load say why with Retry, and Retry loads them", { time
 test("a failed regenerate keeps the question open and says why; revoking a token puts its secret away", { timeout: 30000 }, async context => {
   let regenerateFails = true;
   const { calls } = await mount(context, {
-    "GET /api/v1/tokens": () => reply(200, { tokens }),
-    "POST /api/v1/tokens/build-02/regenerate": () => (regenerateFails
-      ? reply(500, { error: "the database did not answer" })
-      : reply(200, { token: "mch_9f9f_secret", name: "build-02", role: "runner", tokens })),
-    "DELETE /api/v1/tokens/build-02": () => reply(200, { tokens: tokens.map(token => (token.name === "build-02" ? { ...token, revoked_at: "2026-06-01T12:00:00Z" } : token)) }),
+    "TokenService/ListTokens": () => answer(ListTokensResponseSchema, { tokens }),
+    "TokenService/RegenerateToken": () => (regenerateFails
+      ? connectFailure("internal", "the database did not answer")
+      : answer(RegenerateTokenResponseSchema, { secret: "mch_9f9f_secret", token: tokens[0], tokens })),
+    "TokenService/RevokeToken": () => answer(RevokeTokenResponseSchema, { tokens: tokens.map(token => (token.name === "build-02" ? apiToken({ ...token, revokedAt: "2026-06-01T12:00:00Z" }) : token)) }),
   });
   await eventually(() => assert.equal(rows().length, 2));
   await act(async () => document.querySelector('[aria-label="Regenerate build-02"]').click());
@@ -132,9 +138,9 @@ test("a failed regenerate keeps the question open and says why; revoking a token
   await eventually(() => assert.equal(rows().length, 1));
   assert.equal(document.querySelector("[data-token-secret]"), null, "a revoked token's secret is no use, so it goes");
   assert.deepEqual(calls, [
-    ["POST", "/api/v1/tokens/build-02/regenerate"],
-    ["POST", "/api/v1/tokens/build-02/regenerate"],
-    ["DELETE", "/api/v1/tokens/build-02"],
+    ["TokenService/RegenerateToken", { name: "build-02" }],
+    ["TokenService/RegenerateToken", { name: "build-02" }],
+    ["TokenService/RevokeToken", { name: "build-02" }],
   ]);
 });
 

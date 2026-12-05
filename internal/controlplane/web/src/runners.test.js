@@ -3,7 +3,9 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { testVite } from "./test-vite.js";
-import { runner, runQueue } from "./test-fixtures.js";
+import { contract, runner, runQueue } from "./test-fixtures.js";
+
+const { UserRole } = await contract();
 
 async function load(context) {
   const server = await testVite();
@@ -23,10 +25,10 @@ test("Runners shows each runner and when it last made contact", async context =>
   assert.equal(runnerStartCommand, "jidoka runner start");
   const html = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [runner({ name: "mac-mini", lastContact: new Date().toISOString() }), runner({ name: "lost", lastContact: "2026-01-01T00:00:00Z" })] }));
   for (const want of [/mac-mini/, /Online/, /Not responding/, /Last contact/, /1 of 2 online, 0 of 1 slot busy/]) assert.match(html, want);
-  const emptyAdmin = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [], role: "admin" }));
+  const emptyAdmin = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [], role: UserRole.ADMIN }));
   assert.match(emptyAdmin, /href="#\/settings\/tokens"/);
   assert.match(emptyAdmin, /jidoka runner start/);
-  const emptyMember = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [], role: "member" }));
+  const emptyMember = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [], role: UserRole.MEMBER }));
   assert.doesNotMatch(emptyMember, /#\/settings\/tokens/);
   assert.match(emptyMember, /Ask an admin/);
   assert.match(emptyMember, /jidoka runner start/);

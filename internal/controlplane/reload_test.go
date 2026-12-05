@@ -195,9 +195,8 @@ linear:
 	}
 
 	// Verify live endpoints serve the reloaded state.
-	resp, body := rf.call(t, http.MethodGet, "/api/v1/repositories", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "owner/beta") || strings.Contains(string(body), "owner/alpha") {
-		t.Fatalf("repositories = %d %s", resp.StatusCode, body)
+	if repositories, err := rf.repositories(rf.token); err != nil || !slices.Contains(repositories, "owner/beta") || slices.Contains(repositories, "owner/alpha") {
+		t.Fatalf("repositories = %v, err = %v", repositories, err)
 	}
 	if pipelines := rf.pipelines(t); pipelines.DefaultPipeline != "fast" || rf.pipeline(t, "fast") == nil {
 		t.Fatalf("pipelines = %v", pipelines)
@@ -208,13 +207,11 @@ linear:
 	if automations := rf.automations(t); !slices.ContainsFunc(automations, func(automation *jidokav1.Automation) bool { return automation.Name == "nightly" }) {
 		t.Fatalf("automations = %v", automations)
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/settings/github", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"handle":"new-bot"`) || !strings.Contains(string(body), `"auto_merge":false`) {
-		t.Fatalf("github settings = %d %s", resp.StatusCode, body)
+	if github := rf.githubSettings(t, false); github.Handle != "new-bot" || github.AutoMerge {
+		t.Fatalf("github settings = %v", github)
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/settings/linear", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"enabled":true`) || !strings.Contains(string(body), `"poll_seconds":30`) {
-		t.Fatalf("linear settings = %d %s", resp.StatusCode, body)
+	if linear := rf.linearSettings(t); !linear.Enabled || linear.PollInterval.AsDuration() != 30*time.Second {
+		t.Fatalf("linear settings = %v", linear)
 	}
 
 	// Disable Linear and remove the automation & legacy preset, then reload again.
@@ -247,9 +244,8 @@ github:
 			t.Fatalf("changed = %q, missing %q", res.Changed, want)
 		}
 	}
-	resp, body = rf.call(t, http.MethodGet, "/api/v1/settings/linear", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"enabled":false`) {
-		t.Fatalf("linear settings after disable = %d %s", resp.StatusCode, body)
+	if linear := rf.linearSettings(t); linear.Enabled {
+		t.Fatalf("linear settings after disable = %v", linear)
 	}
 }
 
@@ -266,9 +262,8 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 
 	assertUnchanged := func(t *testing.T) {
 		t.Helper()
-		resp, body := rf.call(t, http.MethodGet, "/api/v1/repositories", rf.token, nil)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "owner/alpha") {
-			t.Fatalf("repositories changed after failed reload: %d %s", resp.StatusCode, body)
+		if repositories, err := rf.repositories(rf.token); err != nil || !slices.Contains(repositories, "owner/alpha") {
+			t.Fatalf("repositories changed after failed reload: %v, err = %v", repositories, err)
 		}
 		pipelines := rf.pipelines(t)
 		if pipelines.DefaultPipeline != "default" || len(rf.pipeline(t, "default").Steps) != 1 || rf.pipeline(t, "default").Steps[0].Run != "echo old-step" {
@@ -380,9 +375,8 @@ github:
 	}
 
 	// Reloadable repository change took effect.
-	resp, body := rf.call(t, http.MethodGet, "/api/v1/repositories", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "owner/gamma") {
-		t.Fatalf("repositories = %d %s", resp.StatusCode, body)
+	if repositories, err := rf.repositories(rf.token); err != nil || !slices.Contains(repositories, "owner/gamma") {
+		t.Fatalf("repositories = %v, err = %v", repositories, err)
 	}
 
 	// A second reload without restarting still reports the same restart-needed settings.
@@ -582,8 +576,8 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 		"/api/jidoka.v1.PipelineService/ListPipelines?encoding=json&message=%7B%7D",
 		"/api/jidoka.v1.AgentService/ListAgents?encoding=json&message=%7B%7D",
 		"/api/jidoka.v1.AutomationService/ListAutomations?encoding=json&message=%7B%7D",
-		"/api/v1/repositories",
-		"/api/v1/settings/linear",
+		"/api/jidoka.v1.SetupService/ListRepositories?encoding=json&message=%7B%7D",
+		"/api/jidoka.v1.SetupService/GetLinearSettings?encoding=json&message=%7B%7D",
 	} {
 		wg.Add(1)
 		go func(route string) {
@@ -1128,9 +1122,8 @@ forges:
 	if _, err := rf.server.state().forges.For(forge.RepoRef{Host: "git.example.com", Owner: "team", Name: "app"}); err != nil {
 		t.Fatalf("no forge serves the new host: %v", err)
 	}
-	resp, body := rf.call(t, http.MethodGet, "/api/v1/repositories", rf.token, nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "git.example.com/team/app") || !strings.Contains(string(body), "owner/alpha") {
-		t.Fatalf("repositories = %d %s", resp.StatusCode, body)
+	if repositories, err := rf.repositories(rf.token); err != nil || !slices.Contains(repositories, "git.example.com/team/app") || !slices.Contains(repositories, "owner/alpha") {
+		t.Fatalf("repositories = %v, err = %v", repositories, err)
 	}
 
 	t.Setenv("FORGEJO_TOKEN", "second-token")

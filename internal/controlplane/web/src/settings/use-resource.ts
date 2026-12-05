@@ -1,25 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../api.js";
 import { describeError, SignedOutError } from "../client";
-import { sentence } from "../settings.js";
+import { sentence } from "../settings";
 
 // A Resource is what a Settings page shows and how to load it. key names it,
-// so the last response is cached under it, and load fetches the whole of it.
+// so the last response is cached under it, and load fetches the whole of it
+// with calls of the generated client. The key names the procedures it calls.
 export type Resource<T> = { key: string; load: () => Promise<T> };
-
-// fromRoutes is the Resource for routes of the REST API, which answers with
-// one JSON body per route. A route that has moved to the generated client is a
-// Resource of its own.
-export function fromRoutes(routes: string[]): Resource<any[]> {
-  return { key: routes.join(" "), load: () => Promise.all(routes.map(route => api(route))) };
-}
 
 // resourceCache keeps the last loaded response per resource so switching
 // Settings tabs renders immediately while revalidating in the background.
 const resourceCache = new Map<string, unknown>();
 let cacheGeneration = 0;
 
-export function clearSettingsCache() {
+// clearSettingsCache forgets every loaded page, such as when the person signs
+// out, so the next person never sees what the last one loaded.
+export function clearSettingsCache(): void {
   cacheGeneration++;
   resourceCache.clear();
 }

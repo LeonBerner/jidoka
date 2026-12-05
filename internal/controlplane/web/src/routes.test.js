@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref } from "./routes.js";
+import { contract } from "./test-fixtures.js";
+import { testVite } from "./test-vite.js";
+
+const { UserRole } = await contract();
+// routes.ts reads the generated roles, so it loads through Vite.
+const { jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref } = await (await testVite()).ssrLoadModule("/src/routes.ts");
 
 test("the dashboard, jobs, automations, the new job form and runners are addressable", () => {
   for (const view of ["dashboard", "jobs", "automations", "new", "runners"]) assert.deepEqual(routeFromHash(`#/${view}`), { view, jobID: "" });
@@ -14,7 +19,7 @@ test("each Settings page has its own route", () => {
 });
 
 test("#/settings/presets redirects cleanly to #/settings/pipelines", () => {
-  for (const role of ["admin", "operator", "viewer"]) {
+  for (const role of [UserRole.ADMIN, UserRole.MEMBER, UserRole.VIEWER]) {
     assert.deepEqual(routeFromHash("#/settings/presets", role), { view: "settings", jobID: "", page: "pipelines" });
     assert.equal(redirectFor("#/settings/presets", role), "#/settings/pipelines");
     assert.equal(redirectFor("#settings/presets", role), "#/settings/pipelines");
@@ -72,11 +77,12 @@ test("every address from before the inbox still opens the same page", () => {
 
 test("every old address resolves for every role, through redirectFor where it moved", () => {
   const moved = {
-    admin: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "" },
-    member: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account" },
-    viewer: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
+    [UserRole.ADMIN]: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "" },
+    [UserRole.MEMBER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account" },
+    [UserRole.VIEWER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
   };
-  for (const [role, redirects] of Object.entries(moved)) {
+  for (const [name, redirects] of Object.entries(moved)) {
+    const role = Number(name);
     for (const [hash, target] of Object.entries(redirects)) {
       assert.equal(redirectFor(hash, role), target, `${role} ${hash}`);
       const landed = routeFromHash(target || hash, role);
@@ -98,8 +104,8 @@ test("a phone's bottom bar keeps five pages, and Settings moves to its top bar",
 
 test("a nav item goes to its page, and Settings to the first one the role may see", () => {
   assert.equal(navHref("inbox"), "#/inbox");
-  assert.equal(navHref("settings", "admin"), "#/settings/overview");
-  assert.equal(navHref("settings", "viewer"), "#/settings/account");
+  assert.equal(navHref("settings", UserRole.ADMIN), "#/settings/overview");
+  assert.equal(navHref("settings", UserRole.VIEWER), "#/settings/account");
   assert.equal(navPage(routeFromHash("#/jobs/t_1")), "jobs");
   assert.equal(navPage(routeFromHash("#/new")), "jobs");
   assert.equal(navPage(routeFromHash("#/settings/github")), "settings");

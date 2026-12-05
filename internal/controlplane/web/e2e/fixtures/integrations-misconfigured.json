@@ -2,37 +2,42 @@
   "description": "The working install with its integrations set up wrong: the GitHub App cannot be reached, a branch has no protection and the login is an admin there, one repository cannot be read, and Linear is on with no project or team mapped.",
   "extends": "factory",
   "responses": {
-    "GET /api/v1/settings/github": {
+    "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
       "body": {
         "handle": "acme-jidoka",
         "app": {
-          "id": 918273,
+          "id": "918273",
           "error": "the private key was rejected: 401 A JSON web token could not be decoded"
         },
-        "auto_merge": true,
-        "github_issues": {
+        "autoMerge": true,
+        "issues": {
           "enabled": true,
           "label": "jidoka",
-          "in_progress_label": "in-progress",
-          "allowed_users": ["mlindqvist", "priya-acme"],
-          "repositories": ["acme/api", "acme/web"],
+          "inProgressLabel": "in-progress",
+          "allowedUsers": [
+            "mlindqvist",
+            "priya-acme"
+          ],
+          "repositories": [
+            "acme/api",
+            "acme/web"
+          ],
           "pipeline": "default",
-          "preset": "default",
-          "poll_seconds": 60,
-          "max_jobs_per_hour": 10,
+          "pollInterval": "60s",
+          "maxJobsPerHour": 10,
           "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
         },
         "repositories": [
           {
-            "repo": "acme/api",
-            "default_branch": "main",
+            "repository": "acme/api",
+            "defaultBranch": "main",
             "protected": true,
             "admin": false,
             "warnings": []
           },
           {
-            "repo": "acme/web",
-            "default_branch": "main",
+            "repository": "acme/web",
+            "defaultBranch": "main",
             "protected": false,
             "admin": true,
             "warnings": [
@@ -41,15 +46,15 @@
             ]
           },
           {
-            "repo": "acme/billing",
+            "repository": "acme/billing",
             "protected": false,
             "admin": false,
             "warnings": [],
             "problem": "Jidoka could not read this repository from GitHub: 404 Not Found"
           },
           {
-            "repo": "git.acme.dev/ops/deploy",
-            "default_branch": "trunk",
+            "repository": "git.acme.dev/ops/deploy",
+            "defaultBranch": "trunk",
             "protected": false,
             "admin": false,
             "warnings": [
@@ -59,18 +64,21 @@
         ]
       }
     },
-    "GET /api/v1/settings/linear": {
+    "GET /api/jidoka.v1.SetupService/GetLinearSettings": {
       "body": {
         "enabled": true,
-        "app_user_id": "5b0f3c6e-2d8a-4e71-9c14-7a3e5d9b1f02",
-        "allowed_users": ["maya@acme.dev"],
+        "appUserId": "5b0f3c6e-2d8a-4e71-9c14-7a3e5d9b1f02",
+        "allowedUsers": [
+          "maya@acme.dev"
+        ],
         "pipeline": "default",
-        "preset": "default",
         "projects": [],
         "teams": [],
-        "poll_seconds": 60,
-        "max_jobs_per_hour": 20,
-        "credential_env": ["LINEAR_API_KEY"],
+        "pollInterval": "60s",
+        "maxJobsPerHour": 20,
+        "credentialEnv": [
+          "LINEAR_API_KEY"
+        ],
         "renews": false,
         "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/linear.md#set-it-up"
       }

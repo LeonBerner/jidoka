@@ -92,7 +92,7 @@ github:
 | `checkpoint_retention_days` | Days to keep workspace checkpoints for terminal/non-waiting tickets (`1` to `3650`, default `7`). Superseded checkpoints are also cleaned up immediately when a ticket finishes, cancels, or a newer run succeeds; active `waiting` gates and resumable active jobs are never pruned |
 | `tls_cert`, `tls_key` | Serve HTTPS, and mark the sign-in cookie Secure |
 | `auth.github.enabled` | Turn on GitHub OAuth sign-in for people. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in the environment |
-| `auth.disable_token_signin` | Turn off token sign-in at `POST /api/v1/session`. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
+| `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
 | `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback. Defaults to `false` |
 | `auth.bootstrap_admin` | First admin account in `github:<login>` format. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
@@ -227,6 +227,6 @@ and can do both; replace it with one of each.
 ## API
 
 Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except `GET /healthz`,
-`GET /api/v1/auth/status`, `GET /auth/github/start`, `GET /auth/github/callback`,
-`POST /api/v1/invites/prepare`, `POST /api/v1/session`, and static assets. See the
+`IdentityService/GetAuthStatus`, `GET /auth/github/start`, `GET /auth/github/callback`,
+`IdentityService/PrepareInvite`, `IdentityService/SignIn`, and static assets. See the
 [design](designs/jidoka-redesign.md#access) for the routes.

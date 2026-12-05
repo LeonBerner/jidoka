@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// TokenService is the API tokens that scripts, the CLI and runners sign in
+// with. A token's plaintext is shown once, when it is created or regenerated,
+// and never again. Every call needs an admin.
+service TokenService {
+  // ListTokens returns every token, revoked ones too, the oldest first. It never
+  // returns a secret.
+  rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // CreateToken makes a token and returns its plaintext once. It fails with
+  // ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
+  // for a name that is empty or has a "/", for an operator token with no scope,
+  // and for a runner token with one.
+  rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // RegenerateToken replaces a token's secret and returns the new plaintext
+  // once. The old secret stops working at once. When the caller is signed in as
+  // that token in a browser, the browser's session moves to the new secret. It
+  // fails with NOT_FOUND when no active token has the name.
+  rpc RegenerateToken(RegenerateTokenRequest) returns (RegenerateTokenResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // RevokeToken ends a token for good. When the caller is signed in as that
+  // token in a browser, the session ends and its cookie clears. It fails with
+  // NOT_FOUND when no active token has the name.
+  rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// TokenRole is what a token is for.
+enum TokenRole {
+  // TOKEN_ROLE_UNSPECIFIED is a role this version does not know. A request that
+  // names it is invalid.
+  TOKEN_ROLE_UNSPECIFIED = 0;
+  // TOKEN_ROLE_OPERATOR is for a person or a script that uses the API.
+  TOKEN_ROLE_OPERATOR = 1;
+  // TOKEN_ROLE_RUNNER is for a runner, which asks for work and reports on it.
+  TOKEN_ROLE_RUNNER = 2;
+  // TOKEN_ROLE_ANY is a token from before roles, which acts as both an operator
+  // and a runner. A new token never has it.
+  TOKEN_ROLE_ANY = 3;
+}
+
+// TokenScope is how much an operator token may do.
+enum TokenScope {
+  // TOKEN_SCOPE_UNSPECIFIED is no scope, which is what a runner token has. An
+  // operator token always has one, so a request for one that leaves it out is
+  // invalid.
+  TOKEN_SCOPE_UNSPECIFIED = 0;
+  // TOKEN_SCOPE_READ may only read.
+  TOKEN_SCOPE_READ = 1;
+  // TOKEN_SCOPE_RUN may read, and start, stop and decide on jobs.
+  TOKEN_SCOPE_RUN = 2;
+  // TOKEN_SCOPE_FULL may do everything, including managing tokens and the team.
+  TOKEN_SCOPE_FULL = 3;
+}
+
+// ListTokensRequest has no fields.
+message ListTokensRequest {}
+
+// ListTokensResponse is every token.
+message ListTokensResponse {
+  // tokens lists every token.
+  repeated Token tokens = 1;
+}
+
+// Token is an API token, without the secret.
+message Token {
+  // name identifies the token among the active ones.
+  string name = 1;
+  // role is what the token is for.
+  TokenRole role = 2;
+  // scope is how much an operator token may do. A runner token has no scope.
+  TokenScope scope = 3;
+  // prefix is the first characters of the secret, to tell tokens apart.
+  string prefix = 4;
+  // created_at is when the token was made.
+  google.protobuf.Timestamp created_at = 5;
+  // last_used_at is when the token last made a call. It is unset until it does.
+  google.protobuf.Timestamp last_used_at = 6;
+  // revoked_at is when the token was revoked. It is unset for an active token.
+  google.protobuf.Timestamp revoked_at = 7;
+  // current is true for the active token that made this call.
+  bool current = 8;
+}
+
+// CreateTokenRequest says what token to make.
+message CreateTokenRequest {
+  // name names the token. It must not be empty or have a "/".
+  string name = 1;
+  // role is what the token is for. It is operator or runner.
+  TokenRole role = 2;
+  // scope is how much an operator token may do. A runner token has none, so it
+  // must be TOKEN_SCOPE_UNSPECIFIED.
+  TokenScope scope = 3;
+}
+
+// CreateTokenResponse is the new token, once.
+message CreateTokenResponse {
+  // secret is the plaintext token. Nothing returns it again.
+  string secret = 1;
+  // token is the token without its secret.
+  Token token = 2;
+  // tokens lists every token after the change.
+  repeated Token tokens = 3;
+}
+
+// RegenerateTokenRequest names the token to give a new secret.
+message RegenerateTokenRequest {
+  // name is the active token's name.
+  string name = 1;
+}
+
+// RegenerateTokenResponse is the token with its new secret, once.
+message RegenerateTokenResponse {
+  // secret is the new plaintext token. Nothing returns it again.
+  string secret = 1;
+  // token is the token without its secret.
+  Token token = 2;
+  // tokens lists every token after the change.
+  repeated Token tokens = 3;
+}
+
+// RevokeTokenRequest names the token to revoke.
+message RevokeTokenRequest {
+  // name is the active token's name.
+  string name = 1;
+}
+
+// RevokeTokenResponse is the tokens that are left.
+message RevokeTokenResponse {
+  // tokens lists every token after the change.
+  repeated Token tokens = 1;
+}

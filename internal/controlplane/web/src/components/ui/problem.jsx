@@ -6,7 +6,7 @@ import { TextLink } from "@/components/ui/text-link";
 // the colours and icon of the state it puts the line in, then a link to the
 // page that fixes it. A branch no check guards needs someone (attention); a
 // repository Jidoka cannot read has stopped (stopped).
-export function Problem({ state = "attention", href, fix = "Read how", className, children }) {
+export function Problem({ state = "attention", href, fix = "Read how", className = "", children }) {
   const known = andon[state] ? state : "attention";
   const Icon = andon[known].icon;
   return <p data-slot="problem" data-andon={known} className={cn("flex min-w-0 items-start gap-2 text-sm text-pretty", tones[known], className)}>

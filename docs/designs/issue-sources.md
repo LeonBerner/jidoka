@@ -21,7 +21,7 @@ with a link to the original issue or message when there is one.
 
 The source is stored on the ticket (`tickets.origin`) with the link (`tickets.source_url`).
 The run API returns them as `source` and `source_url`, `GET /jidoka/jobs?source=linear`
-filters by them, and `GET /api/v1/stats` counts jobs by them in `sources`. The web app shows
+filters by them, and `InsightsService/GetStats` counts jobs by them in `sources`. The web app shows
 the source as an icon on every job, filters the list by it, and links the job page to the
 original.
 

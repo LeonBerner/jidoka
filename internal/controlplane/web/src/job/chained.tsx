@@ -8,7 +8,7 @@ import type { ChildJob } from "@/gen/jidoka/v1/jobs_pb";
 import { durationMillis } from "@/lib/timestamp";
 import { cn } from "@/lib/utils";
 import { childState } from "../jobs";
-import { jobHref } from "../routes.js";
+import { jobHref } from "../routes";
 import { blankStep, stepStateName, type PipelineNode } from "../step-log";
 import { Pipeline } from "./pipeline";
 import { jobAndon } from "./states";

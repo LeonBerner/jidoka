@@ -3,11 +3,12 @@ import test from "node:test";
 import { connectReply, contract, connectRequest, isJobsCall } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
 
-const { JobSort, JobState, job } = await contract();
+const { JobSort, JobState, UserRole, job } = await contract();
 const { canDecideGates, decideGate, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } = await (await testVite()).ssrLoadModule("/src/inbox.ts");
 
 const now = Date.parse("2026-06-01T12:00:00Z");
-const me = { role: "admin", user: { github_login: "maya" } };
+const me = { role: UserRole.ADMIN, identity: { case: "user", value: { githubLogin: "maya" } } };
+const tokenMe = name => ({ role: UserRole.ADMIN, identity: { case: "tokenName", value: name } });
 const gate = (id, since) => job({ id, state: JobState.WAITING, createdBy: "deploy-bot", updatedAt: since, gate: { step: "approve", waitingSince: since } });
 const failed = (id, by, at) => job({ id, state: JobState.FAILED, createdBy: by, updatedAt: at });
 
@@ -23,7 +24,7 @@ test("the inbox holds every gate, longest waiting first, then my failed jobs, ne
     failed("t_new_mine", "maya", "2026-06-01T10:00:00Z"),
     gate("t_gate_old", "2026-06-01T08:00:00Z"),
   ];
-  const items = inboxItems(jobs, { me, role: "admin", now });
+  const items = inboxItems(jobs, { me, role: UserRole.ADMIN, now });
   assert.deepEqual(items.map(item => [item.kind, item.job.id]), [
     ["gate", "t_gate_old"], ["gate", "t_gate_new"], ["failed", "t_new_mine"], ["failed", "t_old_mine"],
   ]);
@@ -32,22 +33,22 @@ test("the inbox holds every gate, longest waiting first, then my failed jobs, ne
 test("a failure leaves the inbox a week after it happened", () => {
   const edge = new Date(now - failedWindowMillis).toISOString();
   const older = new Date(now - failedWindowMillis - 1000).toISOString();
-  const items = inboxItems([failed("t_edge", "maya", edge), failed("t_older", "maya", older)], { me, role: "admin", now });
+  const items = inboxItems([failed("t_edge", "maya", edge), failed("t_older", "maya", older)], { me, role: UserRole.ADMIN, now });
   assert.deepEqual(items.map(item => item.job.id), ["t_edge"]);
 });
 
 test("a viewer cannot decide gates, so none wait on them", () => {
-  assert.equal(canDecideGates("viewer"), false);
-  for (const role of ["admin", "member", "operator"]) assert.equal(canDecideGates(role), true, role);
-  assert.deepEqual(inboxItems([gate("t_gate", "2026-06-01T11:00:00Z")], { me, role: "viewer", now }), []);
+  assert.equal(canDecideGates(UserRole.VIEWER), false);
+  for (const role of [UserRole.ADMIN, UserRole.MEMBER]) assert.equal(canDecideGates(role), true, role);
+  assert.deepEqual(inboxItems([gate("t_gate", "2026-06-01T11:00:00Z")], { me, role: UserRole.VIEWER, now }), []);
 });
 
 test("a token's failures are found by the token's name", () => {
-  assert.equal(viewerHandle({ token_name: "ci-bot" }), "ci-bot");
+  assert.equal(viewerHandle(tokenMe("ci-bot")), "ci-bot");
   assert.equal(viewerHandle(null), "");
-  const items = inboxItems([failed("t_1", "ci-bot", "2026-06-01T11:00:00Z")], { me: { token_name: "ci-bot" }, role: "admin", now });
+  const items = inboxItems([failed("t_1", "ci-bot", "2026-06-01T11:00:00Z")], { me: tokenMe("ci-bot"), role: UserRole.ADMIN, now });
   assert.deepEqual(items.map(item => item.kind), ["failed"]);
-  assert.deepEqual(inboxItems([failed("t_1", "", "2026-06-01T11:00:00Z")], { me: null, role: "admin", now }), [], "nobody signed in owns an anonymous job");
+  assert.deepEqual(inboxItems([failed("t_1", "", "2026-06-01T11:00:00Z")], { me: null, role: UserRole.ADMIN, now }), [], "nobody signed in owns an anonymous job");
 });
 
 test("decideGate sends the decision, with the reason only when there is one", async context => {

@@ -2,10 +2,11 @@
   "description": "The working install while the control plane cannot check its setup: every other page answers, the setup checklist and the projects fail with a 500.",
   "extends": "factory",
   "responses": {
-    "GET /api/v1/setup": {
+    "GET /api/jidoka.v1.SetupService/GetSetup": {
       "status": 500,
       "body": {
-        "error": "Couldn’t check setup: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+        "code": "internal",
+        "message": "Couldn’t check setup: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
     }
   }

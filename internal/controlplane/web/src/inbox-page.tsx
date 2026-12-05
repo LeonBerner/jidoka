@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { cn, focusRing } from "@/lib/utils";
@@ -107,7 +108,7 @@ function InboxSkeleton() {
   </div>;
 }
 
-function Empty({ role }: { role?: string }) {
+function Empty({ role }: { role?: UserRole }) {
   const action = <Button asChild><a href="#/jobs">Open jobs</a></Button>;
   if (!canDecideGates(role)) {
     return <EmptyState title="Nothing waits on you" action={action}>
@@ -124,7 +125,7 @@ function Empty({ role }: { role?: string }) {
 // this page never disagree.
 type InboxPageProps = {
   inbox: { items: InboxItem[]; loaded: boolean; error: string; retrying: boolean };
-  role?: string;
+  role?: UserRole;
   now?: number;
   onRefresh?: () => unknown;
   onSignedOut?: () => void;

@@ -59,7 +59,7 @@ Cloud Run sends `SIGTERM` and hard-kills (`SIGKILL`) after **10 seconds**.
 *   **Aligned HTTP timeouts:**
     *   `ReadHeaderTimeout: 5 * time.Second`
     *   `ReadTimeout: 30 * time.Second`
-    *   `WriteTimeout: 120 * time.Second` *(aligned with Cloud Run `--timeout=120` — gives headroom for `POST /api/v1/runs/{id}/complete` PR/review checks and `GET /api/v1/settings/github?refresh=1` without premature TCP drops; Jidoka has no long-lived SSE/WebSocket routes).*
+    *   `WriteTimeout: 120 * time.Second` *(aligned with Cloud Run `--timeout=120` — gives headroom for `POST /api/v1/runs/{id}/complete` PR/review checks and `SetupService/GetGitHubSettings` with `refresh` without premature TCP drops; Jidoka has no long-lived SSE/WebSocket routes).*
     *   `IdleTimeout: 60 * time.Second`
 
 ### 4. Bounded GitHub Lookup & `gh` Subprocess Concurrency

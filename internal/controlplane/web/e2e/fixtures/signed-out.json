@@ -1,13 +1,13 @@
 {
   "description": "Nobody is signed in. GitHub sign-in and token sign-in are both on.",
   "responses": {
-    "GET /api/v1/auth/status": {
+    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": false,
         "methods": [
-          "github"
-        ],
-        "token_signin_enabled": true
+          "AUTH_METHOD_GITHUB",
+          "AUTH_METHOD_TOKEN"
+        ]
       }
     }
   }

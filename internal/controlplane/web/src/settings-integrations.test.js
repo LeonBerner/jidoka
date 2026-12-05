@@ -9,23 +9,26 @@ import test from "node:test";
 import React from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
+import { fromJson } from "@bufbuild/protobuf";
+import { contract } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
 import { loadScenario } from "../e2e/fixtures.js";
-import { branchProblems, fixes, githubLine, githubWarnings, linearLine, onGitHub, protection, routingNote } from "./settings/integrations.js";
+const { GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchema } = await contract();
+const { branchProblems, fixes, githubLine, githubWarnings, linearLine, onGitHub, protection, routingNote } = await (await testVite()).ssrLoadModule("/src/settings/integrations.ts");
 
 const fixture = (scenario, path) => loadScenario(scenario).responses[`GET ${path}`].body;
-const github = scenario => fixture(scenario, "/api/v1/settings/github");
-const linear = scenario => fixture(scenario, "/api/v1/settings/linear");
+const github = scenario => fromJson(GetGitHubSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetGitHubSettings"));
+const linear = scenario => fromJson(GetLinearSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetLinearSettings"));
 
 async function load(context) {
   const server = await testVite();
   const modules = await Promise.all([
-    "/src/settings/github/connection.jsx",
-    "/src/settings/github/issues.jsx",
-    "/src/settings/github/branches.jsx",
-    "/src/settings/linear/turn-on.jsx",
-    "/src/settings/linear/intake.jsx",
-    "/src/settings/linear/routing.jsx",
+    "/src/settings/github/connection.tsx",
+    "/src/settings/github/issues.tsx",
+    "/src/settings/github/branches.tsx",
+    "/src/settings/linear/turn-on.tsx",
+    "/src/settings/linear/intake.tsx",
+    "/src/settings/linear/routing.tsx",
   ].map(path => server.ssrLoadModule(path)));
   return Object.assign({}, ...modules);
 }
@@ -58,20 +61,20 @@ test("a repository is on GitHub unless another host leads its name", () => {
 });
 
 test("each thing wrong with a branch points at the guide that fixes it", () => {
-  const unprotected = { repo: "acme/web", protected: false, admin: true, warnings: ["main has no branch protection.", "The login is an admin here."] };
+  const unprotected = { repository: "acme/web", protected: false, admin: true, warnings: ["main has no branch protection.", "The login is an admin here."] };
   assert.deepEqual(branchProblems(unprotected).map(({ state, href, fix }) => [state, href, fix]), [
     ["attention", fixes.githubProtection, "Protect the branch"],
     ["attention", fixes.token, "Use a login with write access"],
   ]);
-  const forgejo = { ...unprotected, repo: "git.acme.dev/ops/deploy" };
+  const forgejo = { ...unprotected, repository: "git.acme.dev/ops/deploy" };
   assert.deepEqual(branchProblems(forgejo).map(problem => problem.href), [fixes.forgejoProtection, fixes.forgejoBot]);
-  assert.deepEqual(branchProblems({ repo: "acme/api", protected: true, admin: false, warnings: [] }), [], "a protected branch has nothing wrong");
-  assert.deepEqual(branchProblems({ repo: "acme/api", protected: true, admin: false, warnings: ["Something new."] }).map(problem => problem.fix), ["Read how"], "a warning the page does not know still links a guide");
+  assert.deepEqual(branchProblems({ repository: "acme/api", protected: true, admin: false, warnings: [] }), [], "a protected branch has nothing wrong");
+  assert.deepEqual(branchProblems({ repository: "acme/api", protected: true, admin: false, warnings: ["Something new."] }).map(problem => problem.fix), ["Read how"], "a warning the page does not know still links a guide");
 
-  const unreadable = { repo: "acme/billing", protected: false, admin: false, warnings: [], problem: "Jidoka could not read this repository from GitHub: 404" };
+  const unreadable = { repository: "acme/billing", protected: false, admin: false, warnings: [], problem: "Jidoka could not read this repository from GitHub: 404" };
   assert.deepEqual(branchProblems(unreadable, { app: true }).map(({ state, href }) => [state, href]), [["stopped", fixes.appInstall]]);
   assert.deepEqual(branchProblems(unreadable).map(problem => problem.href), [fixes.token], "without the app, the token's scopes");
-  assert.deepEqual(branchProblems({ ...unreadable, repo: "git.acme.dev/ops/deploy" }).map(problem => problem.href), [fixes.forgejo]);
+  assert.deepEqual(branchProblems({ ...unreadable, repository: "git.acme.dev/ops/deploy" }).map(problem => problem.href), [fixes.forgejo]);
 });
 
 test("a branch's protection is a state: protected is done, not protected needs someone, unreadable has stopped", () => {
@@ -102,9 +105,9 @@ test("GitHub on the factory fixture: the app, auto-merge on, and the one unprote
   assert.deepEqual([autoMerge.textContent, autoMerge.dataset.andon], ["On", "done"]);
   assert.deepEqual(problemsOf(connection), [], "nothing is wrong with the connection");
 
-  const issues = render(Issues, { issues: settings.github_issues });
+  const issues = render(Issues, { issues: settings.issues });
   assert.deepEqual([issues.querySelector("header [data-slot=status-badge]").textContent, issues.querySelector("header [data-slot=status-badge]").dataset.andon], ["Off", "cancelled"]);
-  assert.equal(issues.querySelector("a").getAttribute("href"), settings.github_issues.docs);
+  assert.equal(issues.querySelector("a").getAttribute("href"), settings.issues.docs);
 
   const branches = render(Branches, { repositories: settings.repositories, app: true });
   assert.equal(branches.querySelector("table").getAttribute("aria-label"), "Default branches");
@@ -130,7 +133,7 @@ test("GitHub set up wrong: each problem says what is wrong and links its fix", a
   assert.deepEqual(problemsOf(connection).map(({ state, fix, href }) => [state, fix, href]), [["stopped", "Check the app", fixes.appCheck]]);
   assert.match(connection.querySelector("[data-slot=problem]").textContent, /^Jidoka cannot reach the GitHub App: the private key was rejected/);
 
-  const issues = render(Issues, { issues: settings.github_issues });
+  const issues = render(Issues, { issues: settings.issues });
   assert.equal(issues.querySelector("header [data-slot=status-badge]").dataset.andon, "done");
   assert.deepEqual([...issues.querySelectorAll("dt")].map(term => term.textContent), ["Trigger label", "In-progress label", "Watched repositories", "Allowed users", "Pipeline", "Poll interval", "Limit"]);
   assert.deepEqual([...issues.querySelectorAll('ul[aria-label="Allowed users"] li')].map(user => user.textContent), ["mlindqvist", "priya-acme"]);
@@ -202,7 +205,7 @@ test("Linear off: the steps that turn it on, then the setup guide", async contex
 const screenFiles = async () => {
   const folders = ["./settings/github/", "./settings/linear/"];
   const files = (await Promise.all(folders.map(async folder => (await readdir(new URL(folder, import.meta.url))).map(name => new URL(`${folder}${name}`, import.meta.url))))).flat();
-  return [...files, new URL("./settings/facts.jsx", import.meta.url), new URL("./settings/panel-skeleton.jsx", import.meta.url)];
+  return [...files, new URL("./settings/facts.tsx", import.meta.url), new URL("./settings/panel-skeleton.tsx", import.meta.url)];
 };
 
 test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", async () => {

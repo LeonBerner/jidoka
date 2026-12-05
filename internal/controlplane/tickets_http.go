@@ -4,34 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const maxGateReasonBytes = 1024
 
 var errGateUnresumable = errors.New("gate cannot be resumed")
-
-// writeTicketError answers a failed read of the ledger, usage or stats.
-func writeTicketError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, sources.ErrInvalidRequest):
-		writeError(w, http.StatusBadRequest, err)
-	case errors.Is(err, tickets.ErrNotFound):
-		writeError(w, http.StatusNotFound, err)
-	default:
-		writeError(w, http.StatusInternalServerError, err)
-	}
-}
 
 // childStepView is one step in a triggered child job's current/latest pipeline.
 type childStepView struct {
@@ -404,70 +388,6 @@ func (s *Server) denyGate(ctx context.Context, id, by, reason string) (tickets.T
 		return tickets.Ticket{}, err
 	}
 	return ticket, nil
-}
-
-func (s *Server) ledger(w http.ResponseWriter, r *http.Request, _ string) {
-	var since time.Time
-	if value := r.URL.Query().Get("since"); value != "" {
-		parsed, err := time.Parse(time.RFC3339, value)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, errors.New("since must be an RFC 3339 time"))
-			return
-		}
-		since = parsed
-	}
-	ledger, err := s.store.Ledger(r.Context(), r.URL.Query().Get("repo"), since)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, ledger)
-}
-
-// usageDays is how far back the usage charts on Home look.
-const usageDays = 14
-
-func (s *Server) usage(w http.ResponseWriter, r *http.Request, _ string) {
-	usage, err := s.store.Usage(r.Context(), usageDays)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, usage)
-}
-
-// maxStatsDays is the longest window the dashboard can ask for.
-const maxStatsDays = 90
-
-func (s *Server) stats(w http.ResponseWriter, r *http.Request, _ string) {
-	days := usageDays
-	if value := r.URL.Query().Get("days"); value != "" {
-		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 || parsed > maxStatsDays {
-			writeError(w, http.StatusBadRequest, errors.New("days must be a whole number from 1 to 90"))
-			return
-		}
-		days = parsed
-	}
-	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
-	stats, err := s.store.Stats(r.Context(), days, repo)
-	if err != nil {
-		writeTicketError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, stats)
-}
-
-func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, tokenName string) {
-	repositories, err := s.intake.Connected(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if repositories == nil {
-		repositories = []string{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"repositories": repositories, "name": tokenName})
 }
 
 // stepView is one step and the agents it runs, with their harness and model.

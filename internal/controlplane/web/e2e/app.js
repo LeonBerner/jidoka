@@ -13,7 +13,7 @@ export const viewports = {
 export const themes = ["dark", "light"];
 
 // shell is what the app loads before it shows a page.
-const shell = new Set(["/api/v1/auth/status", "/api/v1/me", "/api/v1/setup"]);
+const shell = new Set(["/api/jidoka.v1.IdentityService/GetAuthStatus", "/api/jidoka.v1.IdentityService/GetMe", "/api/jidoka.v1.SetupService/GetSetup"]);
 
 const scenarios = new Map();
 function scenario(name) {

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, CornerDownLeft, LoaderCircle, Search } from "lucide-react";
+import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/lib/utils";
-import { Kbd } from "./app-shell.jsx";
+import { Kbd } from "./app-shell";
 import { describeError, jobs as jobsClient, SignedOutError } from "./client";
 import { decideGate, type InboxItem } from "./inbox";
 import { recentJobsRequest } from "./jobs";
@@ -17,7 +18,7 @@ import { filterCommands, paletteCommands, type PaletteCommand } from "./palette"
 type CommandPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  role?: string;
+  role?: UserRole;
   inbox: InboxItem[];
   onDecided?: () => unknown;
   onSignedOut?: () => void;

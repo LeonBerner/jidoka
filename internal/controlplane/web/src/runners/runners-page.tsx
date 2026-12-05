@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { RunQueue, Runner } from "@/gen/jidoka/v1/runners_pb";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { fleetSummary, queueLine, stalled } from "./fleet";
 import { QueueWarnings } from "./queue-warnings";
 import { RunnerList } from "./runner-list";
@@ -24,7 +25,7 @@ type RunnersPageProps = {
   queue?: RunQueue;
   loaded?: boolean;
   error?: string;
-  role?: string;
+  role?: UserRole;
   now?: number;
   onChange?: () => Promise<void> | void;
   onSignedOut?: () => void;
@@ -33,7 +34,7 @@ type RunnersPageProps = {
 // RunnersPage is every runner the control plane has heard from, what each is
 // doing, and why queued runs are waiting when they are. The shell loads the
 // runners; onChange asks it again.
-export function RunnersPage({ runners = [], queue, loaded, error, role = "admin", now, onChange, onSignedOut }: RunnersPageProps) {
+export function RunnersPage({ runners = [], queue, loaded, error, role = UserRole.ADMIN, now, onChange, onSignedOut }: RunnersPageProps) {
   const [retrying, setRetrying] = useState(false);
   const retry = useCallback(async () => {
     if (!onChange) return;
@@ -44,7 +45,7 @@ export function RunnersPage({ runners = [], queue, loaded, error, role = "admin"
       setRetrying(false);
     }
   }, [onChange]);
-  const canRemove = role === "admin";
+  const canRemove = role === UserRole.ADMIN;
   const loading = !loaded && !error;
 
   return <div data-page="runners" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">

@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -278,16 +279,26 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
 }
 
-// auditAPI records what the caller did to a job or an automation.
-func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, action, target string) {
+// auditAPI records what the caller did to a job, an automation, a member, an
+// invite or a token.
+func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, action, target string, extra ...slog.Attr) {
 	caller, _ := principalFromContext(ctx)
 	id := caller.TokenID
 	if caller.UserID != "" {
 		id = caller.UserID
 	}
-	// The audit log reads the caller's address from an HTTP request, which a
-	// Connect handler is not given, so it gets one with what it reads.
-	s.audit(&http.Request{RemoteAddr: request.Peer().Addr, Header: request.Header()}, action, id, caller.Name, target, "succeeded", slog.Bool("api", true))
+	s.audit(callRequest(ctx, request), action, id, caller.Name, target, "succeeded", append([]slog.Attr{slog.Bool("api", true)}, extra...)...)
+}
+
+// callRequest is the HTTP request a Connect call stands for, with what the
+// session, cookie and audit helpers read from one: its address, headers and
+// context. A Connect handler is not given the request itself.
+func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request {
+	r := (&http.Request{Method: request.HTTPMethod(), RemoteAddr: request.Peer().Addr, Header: request.Header()}).WithContext(ctx)
+	if viaTLS, _ := ctx.Value(viaTLSKey{}).(bool); viaTLS {
+		r.TLS = &tls.ConnectionState{}
+	}
+	return r
 }
 
 // rerunJob runs a job that ended again, from its first step, or from fromStep

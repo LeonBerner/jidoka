@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,6 +35,11 @@ func (s *Server) mountAPI(mux *http.ServeMux) {
 	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{s}, limit))
 	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{s}, limit))
 	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{s}, limit))
+	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{s}, limit))
+	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{s}, limit))
+	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{s}, limit))
+	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
+	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{s}, limit))
 }
 
 // requireAccess authenticates a call to a Connect procedure as the method's
@@ -42,6 +48,7 @@ func (s *Server) mountAPI(mux *http.ServeMux) {
 // forgotten option can only close a method, never open one.
 func (s *Server) requireAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.WithContext(context.WithValue(r.Context(), viaTLSKey{}, r.TLS != nil))
 		access, ok := procedureAccess(r.URL.Path)
 		if !ok {
 			http.NotFound(w, r)
@@ -137,6 +144,8 @@ func apiError(err error) error {
 		return err
 	case errors.Is(err, tickets.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, tickets.ErrLastAdmin):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, tickets.ErrNoCheckpoint), errors.Is(err, tickets.ErrInvalidResumeStep):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, tickets.ErrRunNotActive), errors.Is(err, tickets.ErrRunnerBusy), errors.Is(err, tickets.ErrRunnerOnline),
@@ -145,3 +154,7 @@ func apiError(err error) error {
 	}
 	return connect.NewError(connect.CodeInternal, err)
 }
+
+// viaTLSKey holds whether a call arrived over a TLS connection. A Connect
+// handler is not given the connection, and the cookies it sets depend on it.
+type viaTLSKey struct{}

@@ -1,0 +1,303 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/duration.proto";
+import "jidoka/v1/access.proto";
+import "jidoka/v1/pipelines.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// SetupService is how Jidoka is set up: the checklist that says whether it can
+// run jobs, the repositories it works on, and how it connects to GitHub and
+// Linear. config.yaml and the factory files stay the source of truth, so the
+// only things a call changes are the repositories added in the web app.
+service SetupService {
+  // GetSetup returns the setup checklist and the connected repositories. Asking
+  // it checks the GitHub App, the forges and the repositories, so it can take
+  // a moment.
+  rpc GetSetup(GetSetupRequest) returns (GetSetupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AddProject connects a repository, after checking the GitHub App is installed
+  // on it, or its forge can read it. It fails with INVALID_ARGUMENT for a name
+  // that is not a repository, a host that is not configured, and a repository
+  // Jidoka cannot reach.
+  rpc AddProject(AddProjectRequest) returns (AddProjectResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // RemoveProject disconnects a repository that was added in the web app. It
+  // fails with FAILED_PRECONDITION for one that config.yaml lists, which only
+  // config.yaml can remove, and with NOT_FOUND for one that is not connected.
+  rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ListRepositories returns the names of the repositories a job can work on,
+  // for a form's choices. It does not check that Jidoka can reach them.
+  rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetGitHubSettings returns how Jidoka acts on GitHub: its login, the GitHub
+  // App, GitHub Issues polling, and what each repository lets it do. It asks
+  // GitHub about every repository, so it can take a moment.
+  rpc GetGitHubSettings(GetGitHubSettingsRequest) returns (GetGitHubSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // GetLinearSettings returns how Jidoka takes work from Linear. It never
+  // returns the client secret or the access token.
+  rpc GetLinearSettings(GetLinearSettingsRequest) returns (GetLinearSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// ProjectSource says where a connected repository is listed.
+enum ProjectSource {
+  // PROJECT_SOURCE_UNSPECIFIED is a source this version does not know.
+  PROJECT_SOURCE_UNSPECIFIED = 0;
+  // PROJECT_SOURCE_CONFIG is a repository config.yaml lists. Only config.yaml
+  // can remove it.
+  PROJECT_SOURCE_CONFIG = 1;
+  // PROJECT_SOURCE_APP is a repository someone added in the web app. AddProject
+  // adds one and RemoveProject removes it.
+  PROJECT_SOURCE_APP = 2;
+}
+
+// GetSetupRequest says how fresh the answer must be.
+message GetSetupRequest {
+  // refresh is true to ask GitHub again, instead of using what the control plane
+  // learned in the last few minutes.
+  bool refresh = 1;
+}
+
+// GetSetupResponse is the setup page.
+message GetSetupResponse {
+  // setup is the checklist and the repositories.
+  Setup setup = 1;
+}
+
+// Setup is whether Jidoka can run jobs, and what is missing when it cannot.
+message Setup {
+  // ready is true when every required check passes.
+  bool ready = 1;
+  // checks are the checklist, in the order the page shows it.
+  repeated SetupCheck checks = 2;
+  // projects are the connected repositories.
+  repeated Project projects = 3;
+  // install_url is the page that installs the GitHub App on more repositories.
+  // It is empty without a GitHub App.
+  string install_url = 4;
+  // factory_updates are the shipped factory files that need attention. It is
+  // empty when the factory is current.
+  repeated FactoryUpdate factory_updates = 5;
+}
+
+// SetupCheck is one line of the checklist.
+message SetupCheck {
+  // name is what the check is about, such as "GitHub" or "Runner".
+  string name = 1;
+  // ok is true when the check passes. An optional feature that is off is not
+  // ok.
+  bool ok = 2;
+  // required is true when jobs cannot run while the check fails.
+  bool required = 3;
+  // warning marks an optional check that found a problem, such as out-of-date
+  // factory files, rather than an optional feature that is off.
+  bool warning = 4;
+  // detail says what the check found.
+  string detail = 5;
+  // fix says what to do when the check fails. It is empty when nothing is wrong.
+  string fix = 6;
+  // link is a page that helps, such as the GitHub App's install page.
+  string link = 7;
+}
+
+// Project is a repository Jidoka works on.
+message Project {
+  // repository is the repository's name: "owner/name" on GitHub, and
+  // "host/owner/name" on another forge.
+  string repository = 1;
+  // source says where the repository is listed.
+  ProjectSource source = 2;
+  // added_by names who added the repository in the web app. It is empty for one
+  // config.yaml lists.
+  string added_by = 3;
+  // problem says why Jidoka cannot reach the repository. It is empty when it
+  // can.
+  string problem = 4;
+}
+
+// AddProjectRequest names the repository to connect.
+message AddProjectRequest {
+  // repository is the repository's name, or its URL: "owner/name",
+  // "github.com/owner/name" or "https://github.com/owner/name.git".
+  string repository = 1;
+}
+
+// AddProjectResponse is the setup after the repository was connected.
+message AddProjectResponse {
+  // setup is the checklist and the repositories as they are now.
+  Setup setup = 1;
+}
+
+// RemoveProjectRequest names the repository to disconnect.
+message RemoveProjectRequest {
+  // repository is the repository's name, as GetSetup reports it.
+  string repository = 1;
+}
+
+// RemoveProjectResponse is the setup after the repository was disconnected.
+message RemoveProjectResponse {
+  // setup is the checklist and the repositories as they are now.
+  Setup setup = 1;
+}
+
+// ListRepositoriesRequest has no fields.
+message ListRepositoriesRequest {}
+
+// ListRepositoriesResponse is the repositories a job can work on.
+message ListRepositoriesResponse {
+  // repositories lists their names.
+  repeated string repositories = 1;
+}
+
+// GetGitHubSettingsRequest says how fresh the answer must be.
+message GetGitHubSettingsRequest {
+  // refresh is true to ask GitHub again, instead of using what the control plane
+  // learned in the last few minutes.
+  bool refresh = 1;
+}
+
+// GetGitHubSettingsResponse is the GitHub page.
+message GetGitHubSettingsResponse {
+  // handle is github.handle, the login commits and comments are made under.
+  string handle = 1;
+  // app is the GitHub App. It is unset when runs use the runner's own GH_TOKEN.
+  GitHubApp app = 2;
+  // auto_merge is true when Jidoka merges a pull request whose checks pass.
+  bool auto_merge = 3;
+  // issues is GitHub Issues polling.
+  GitHubIssuesSettings issues = 4;
+  // repositories says what each connected repository lets Jidoka do.
+  repeated RepositoryAccess repositories = 5;
+}
+
+// GitHubApp is the GitHub App, by its ID and name. Its key stays on disk.
+message GitHubApp {
+  // id is the app's ID in config.yaml.
+  int64 id = 1;
+  // name is the app's name on GitHub. It is empty when Jidoka cannot reach the
+  // app.
+  string name = 2;
+  // install_url is the page that installs the app on more repositories. It is
+  // empty when Jidoka cannot reach the app.
+  string install_url = 3;
+  // error says why Jidoka cannot reach the app. It is empty when it can.
+  string error = 4;
+}
+
+// GitHubIssuesSettings is the GitHub Issues polling configuration. Tokens are
+// never included.
+message GitHubIssuesSettings {
+  // enabled is true when Jidoka polls GitHub Issues.
+  bool enabled = 1;
+  // label is the label that marks an issue for Jidoka. It is empty while polling
+  // is off.
+  string label = 2;
+  // in_progress_label is the label Jidoka puts on an issue it started a job for.
+  // It is empty when it puts none.
+  string in_progress_label = 3;
+  // allowed_users are the GitHub logins whose labeled issues start jobs.
+  repeated string allowed_users = 4;
+  // repositories are the repositories Jidoka polls.
+  repeated string repositories = 5;
+  // pipeline is the pipeline the jobs run. It is empty while polling is off.
+  string pipeline = 6;
+  // poll_interval is how often Jidoka asks GitHub for issues. It is unset while
+  // polling is off.
+  google.protobuf.Duration poll_interval = 7;
+  // max_jobs_per_hour is how many jobs polling may start in an hour. It is 0
+  // while polling is off.
+  int32 max_jobs_per_hour = 8;
+  // docs is the page that says how to set polling up.
+  string docs = 9;
+}
+
+// RepositoryAccess is one connected repository's default branch and what is
+// wrong with it.
+message RepositoryAccess {
+  // repository is the repository's name.
+  string repository = 1;
+  // default_branch is the repository's default branch.
+  string default_branch = 2;
+  // protected is true when the default branch has branch protection.
+  bool protected = 3;
+  // admin is true when Jidoka's login is an admin of the repository.
+  bool admin = 4;
+  // warnings say what could go wrong, such as a pull request merging with no
+  // checks.
+  repeated string warnings = 5;
+  // problem says why the repository's forge could not be asked. It is empty when
+  // it could.
+  string problem = 6;
+}
+
+// GetLinearSettingsRequest has no fields.
+message GetLinearSettingsRequest {}
+
+// GetLinearSettingsResponse is the Linear page. The client secret and the access
+// token are never included.
+message GetLinearSettingsResponse {
+  // enabled is true when Jidoka takes work from Linear.
+  bool enabled = 1;
+  // app_user_id is the Linear user the app signs in as.
+  string app_user_id = 2;
+  // allowed_users are the Linear users whose assigned issues start jobs.
+  repeated string allowed_users = 3;
+  // pipeline is the pipeline the jobs run. It is empty while Linear is off.
+  string pipeline = 4;
+  // projects are the Linear projects and the repository each one's issues work
+  // in, by project.
+  repeated LinearProjectRoute projects = 5;
+  // teams are the Linear teams and the repository each one's issues work in, by
+  // team.
+  repeated LinearTeamRoute teams = 6;
+  // poll_interval is how often Jidoka asks Linear for new assignments. It is
+  // unset while Linear is off.
+  google.protobuf.Duration poll_interval = 7;
+  // max_jobs_per_hour is how many jobs Linear may start in an hour. It is 0
+  // while Linear is off.
+  int32 max_jobs_per_hour = 8;
+  // credential_env names the environment variables the app signs in with. While
+  // Linear is off, they are the ones the setup guide asks for.
+  repeated string credential_env = 9;
+  // renews is true when Jidoka gets and renews its own access token.
+  bool renews = 10;
+  // docs is the page that says how to set Linear up.
+  string docs = 11;
+}
+
+// LinearProjectRoute is one Linear project, by name or ID, and the repository its
+// issues work in.
+message LinearProjectRoute {
+  // project is the Linear project's name or ID.
+  string project = 1;
+  // repository is the repository its issues work in.
+  string repository = 2;
+}
+
+// LinearTeamRoute is one Linear team and the repository its issues work in.
+message LinearTeamRoute {
+  // team is the Linear team's key or name.
+  string team = 1;
+  // repository is the repository its issues work in.
+  string repository = 2;
+}

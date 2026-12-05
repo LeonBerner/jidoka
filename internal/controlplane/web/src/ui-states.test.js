@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, contract, isAutomationsCall, isJobsCall, isListRunners, isPipelinesCall, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, contract, isAutomationsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, isTeamCall, isTokensCall, runner } from "./test-fixtures.js";
 
 const c = await contract();
 
@@ -54,7 +54,7 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl }) {
     },
     async mountApp() {
       globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-      root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+      root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       return root;
     },
@@ -79,7 +79,7 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
         if (pipelineCalls === 1) return connectFailure("internal", "pipelines temporarily unavailable");
         return connectReply({ defaultPipeline: "ship", pipelines: [{ name: "ship", description: "Ship it", steps: [{ name: "code" }] }] });
       }
-      if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
+      if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["owner/repo"] });
       if (isListRunners(url)) return connectReply({ runners: [] });
       if (isJobsCall(url, "CreateJob") && options.method === "POST") return runDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
@@ -127,22 +127,24 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   let setupCalls = 0;
   const addDeferred = deferred();
   const removeDeferred = deferred();
-  const setupData = { ready: true, checks: [], projects: [{ repo: "owner/app", source: "app", added_by: "alice" }] };
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
+  const setupOf = projects => c.setupPage({ ready: true, projects: projects.map(repository => ({ repository, source: c.ProjectSource.APP, addedBy: "alice" })) });
+  const setupData = setupOf(["owner/app"]);
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/projects",
-    fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/setup") {
+    fetchImpl: async url => {
+      if (isSetupCall(url, "GetSetup")) {
         setupCalls += 1;
-        if (setupCalls === 1) return reply(500, { error: "setup unavailable" });
-        return reply(200, setupData);
+        if (setupCalls === 1) return connectFailure("internal", "setup unavailable");
+        return answer(c.GetSetupResponseSchema, { setup: setupData });
       }
-      if (url === "/api/v1/projects" && options.method === "POST") return addDeferred.promise;
-      if (url === "/api/v1/projects/owner/app" && options.method === "DELETE") return removeDeferred.promise;
-      return reply(404, { error: `unexpected ${url}` });
+      if (isSetupCall(url, "AddProject")) return addDeferred.promise;
+      if (isSetupCall(url, "RemoveProject")) return removeDeferred.promise;
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
-  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.jsx");
+  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.tsx");
   await env.render(React.createElement(ProjectsPage, { onSignedOut: () => {} }));
 
   // Failed cold load shows a retryable error banner.
@@ -164,10 +166,7 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   assert.equal(addBtn.getAttribute("aria-busy"), "true");
   assert.ok(addBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on Add button");
 
-  await act(async () => addDeferred.resolve(reply(200, {
-    ...setupData,
-    projects: [...setupData.projects, { repo: "owner/new", source: "app", added_by: "alice" }],
-  })));
+  await act(async () => addDeferred.resolve(answer(c.AddProjectResponseSchema, { setup: setupOf(["owner/app", "owner/new"]) })));
   await eventually(() => assert.equal(document.querySelector("#project-repo").disabled, false));
   assert.equal(document.querySelector("#project-repo").value, "", "the field empties once the repository is added");
 
@@ -190,10 +189,7 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   assert.equal(removeBtn.getAttribute("aria-busy"), "true");
   assert.ok(removeBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on the remove button");
 
-  await act(async () => removeDeferred.resolve(reply(200, {
-    ...setupData,
-    projects: [{ repo: "owner/new", source: "app", added_by: "alice" }],
-  })));
+  await act(async () => removeDeferred.resolve(answer(c.RemoveProjectResponseSchema, { setup: setupOf(["owner/new"]) })));
   await eventually(() => assert.equal(document.querySelector('[data-project="owner/app"]'), null));
 });
 
@@ -214,7 +210,7 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
     queue: { waiting: 0 },
     loaded: true,
     error: "runner poll failed",
-    role: "admin",
+    role: c.UserRole.ADMIN,
     onChange: async () => { retried += 1; },
     onSignedOut: () => {},
   }));
@@ -249,21 +245,22 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   const createDeferred = deferred();
   const regenDeferred = deferred();
   const revokeDeferred = deferred();
-  const baseToken = { name: "bot", role: "operator", prefix: "mch_abc", created_at: "2026-11-20T00:00:00Z", last_used_at: null, current: false };
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
+  const baseToken = c.apiToken({ name: "bot", role: c.TokenRole.OPERATOR, prefix: "mch_abc", createdAt: "2026-11-20T00:00:00Z" });
   let tokens = [baseToken];
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/tokens",
-    fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/tokens" && (!options.method || options.method === "GET")) return reply(200, { tokens });
-      if (url === "/api/v1/tokens" && options.method === "POST") return createDeferred.promise;
-      if (url === "/api/v1/tokens/bot/regenerate" && options.method === "POST") return regenDeferred.promise;
-      if (url === "/api/v1/tokens/bot" && options.method === "DELETE") return revokeDeferred.promise;
-      return reply(404, { error: `unexpected ${url}` });
+    fetchImpl: async url => {
+      if (isTokensCall(url, "ListTokens")) return answer(c.ListTokensResponseSchema, { tokens });
+      if (isTokensCall(url, "CreateToken")) return createDeferred.promise;
+      if (isTokensCall(url, "RegenerateToken")) return regenDeferred.promise;
+      if (isTokensCall(url, "RevokeToken")) return revokeDeferred.promise;
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
-  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.jsx");
-  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
+  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.tsx");
+  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.ts");
   clearSettingsCache();
   await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
@@ -281,9 +278,9 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   assert.equal(createBtn.getAttribute("aria-busy"), "true");
   assert.ok(createBtn.querySelector(".lucide-loader-circle"), "expected spinner on Create token button");
 
-  const nextToken = { name: "ci-bot", role: "operator", prefix: "mch_def", created_at: "2026-11-28T00:00:00Z", last_used_at: null, current: false };
+  const nextToken = c.apiToken({ name: "ci-bot", role: c.TokenRole.OPERATOR, prefix: "mch_def", createdAt: "2026-11-28T00:00:00Z" });
   tokens = [baseToken, nextToken];
-  await act(async () => createDeferred.resolve(reply(201, { token: "mch_def_secret", name: "ci-bot", role: "operator", tokens })));
+  await act(async () => createDeferred.resolve(answer(c.CreateTokenResponseSchema, { secret: "mch_def_secret", token: nextToken, tokens })));
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 2));
 
   // Regenerate confirmation shows Regenerating + spinner and disables Cancel.
@@ -295,7 +292,7 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   assert.equal(regenCancelBtn.disabled, true);
   assert.match(regenConfirmBtn.textContent, /Regenerating/);
   assert.ok(regenConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Regenerate confirm button");
-  await act(async () => regenDeferred.resolve(reply(200, { token: "mch_abc2_secret", name: "bot", role: "operator", tokens })));
+  await act(async () => regenDeferred.resolve(answer(c.RegenerateTokenResponseSchema, { secret: "mch_abc2_secret", token: baseToken, tokens })));
   await eventually(() => assert.equal(document.querySelector('[aria-label="Regenerate bot?"]'), null));
 
   // Revoke confirmation shows Revoking + spinner and disables Keep.
@@ -308,7 +305,7 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   assert.match(revokeConfirmBtn.textContent, /Revoking/);
   assert.ok(revokeConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Revoke confirm button");
   tokens = [nextToken];
-  await act(async () => revokeDeferred.resolve(reply(200, { tokens })));
+  await act(async () => revokeDeferred.resolve(answer(c.RevokeTokenResponseSchema, { tokens })));
   await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
 });
 
@@ -316,27 +313,28 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   const createInviteDeferred = deferred();
   const disableMemberDeferred = deferred();
   const revokeInviteDeferred = deferred();
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
   const members = [
-    { id: "usr_1", role: "admin", github_login: "boss", name: "Boss", email: "boss@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T12:00:00Z" },
-    { id: "usr_2", role: "member", github_login: "dev", name: "Dev", email: "dev@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T11:00:00Z" },
-    { id: "usr_3", role: "viewer", github_login: "ops", name: "Ops", email: "ops@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T10:00:00Z" },
+    c.teamMember({ id: "usr_1", role: c.UserRole.ADMIN, githubLogin: "boss", name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" }),
+    c.teamMember({ id: "usr_2", role: c.UserRole.MEMBER, githubLogin: "dev", name: "Dev", email: "dev@team.example", lastSeenAt: "2026-11-26T11:00:00Z" }),
+    c.teamMember({ id: "usr_3", role: c.UserRole.VIEWER, githubLogin: "ops", name: "Ops", email: "ops@team.example", lastSeenAt: "2026-11-26T10:00:00Z" }),
   ];
   let invites = [];
   let teamLoadCalls = 0;
 
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/team",
-    fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/team/members" && (!options.method || options.method === "GET")) {
+    fetchImpl: async url => {
+      if (isTeamCall(url, "ListMembers")) {
         teamLoadCalls += 1;
-        if (teamLoadCalls === 1) return reply(500, { error: "team db offline" });
-        return reply(200, { members });
+        if (teamLoadCalls === 1) return connectFailure("internal", "team db offline");
+        return answer(c.ListMembersResponseSchema, { members });
       }
-      if (url === "/api/v1/team/invites" && (!options.method || options.method === "GET")) return reply(200, { invites });
-      if (url === "/api/v1/team/invites" && options.method === "POST") return createInviteDeferred.promise;
-      if (url === "/api/v1/team/members/usr_2" && options.method === "PATCH") return disableMemberDeferred.promise;
-      if (url === "/api/v1/team/invites/inv_1" && options.method === "DELETE") return revokeInviteDeferred.promise;
-      return reply(404, { error: `unexpected ${url}` });
+      if (isTeamCall(url, "ListInvites")) return answer(c.ListInvitesResponseSchema, { invites });
+      if (isTeamCall(url, "CreateInvite")) return createInviteDeferred.promise;
+      if (isTeamCall(url, "UpdateMember")) return disableMemberDeferred.promise;
+      if (isTeamCall(url, "RevokeInvite")) return revokeInviteDeferred.promise;
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
@@ -348,7 +346,7 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
     return false;
   };
 
-  const { TeamPage } = await env.server.ssrLoadModule("/src/settings/team/team-page.jsx");
+  const { TeamPage } = await env.server.ssrLoadModule("/src/settings/team/team-page.tsx");
   await env.render(React.createElement(TeamPage, { onSignedOut: () => {} }));
 
   // A failed load is an ErrorBanner with Retry.
@@ -375,10 +373,10 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   assert.match(inviteBtn.textContent, /Creating/);
   assert.equal(inviteBtn.getAttribute("aria-busy"), "true");
 
-  const createdInvite = { id: "inv_1", role: "member", github_login: "newdev", expires_at: "2026-12-03T00:00:00Z" };
-  const secondInvite = { id: "inv_2", role: "viewer", email: "second@team.example", expires_at: "2026-12-04T00:00:00Z" };
+  const createdInvite = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" });
+  const secondInvite = c.teamInvite({ id: "inv_2", role: c.UserRole.VIEWER, email: "second@team.example", expiresAt: "2026-12-04T00:00:00Z" });
   invites = [createdInvite, secondInvite];
-  await act(async () => createInviteDeferred.resolve(reply(201, { invite: createdInvite, invite_url: "https://jidoka.example/#/invite#tok_1" })));
+  await act(async () => createInviteDeferred.resolve(answer(c.CreateInviteResponseSchema, { invite: createdInvite, inviteUrl: "https://jidoka.example/#/invite#tok_1" })));
   await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
   assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]'));
   assert.equal(document.querySelector("#invite-target-value").value, "", "the form clears once the invite is made");
@@ -417,7 +415,7 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   assert.equal(opsRow.querySelector("[aria-busy]"), null, "sibling member row must not show spinner");
   for (const btn of invRow.querySelectorAll("button")) assert.equal(btn.disabled, true, "invite row controls disabled during member row action");
   assert.equal(invRow.querySelector("[aria-busy]"), null, "invite row must not show spinner during member action");
-  await act(async () => disableMemberDeferred.resolve(reply(200, { ok: true })));
+  await act(async () => disableMemberDeferred.resolve(answer(c.UpdateMemberResponseSchema, { member: members[1] })));
   await eventually(() => assert.equal(devRow.querySelector("select").disabled, false));
   assert.equal(document.querySelector("[data-confirm-row]"), null, "the question closes once answered");
   assert.equal(opsRow.querySelector("select").disabled, false);
@@ -434,7 +432,7 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   assert.equal(invRow2.querySelector("[aria-busy]"), null, "sibling invite row must not show spinner");
   assert.equal(opsRow.querySelector("select").disabled, true, "member role select disabled during invite revoke");
   invites = [secondInvite];
-  await act(async () => revokeInviteDeferred.resolve(reply(200, { ok: true })));
+  await act(async () => revokeInviteDeferred.resolve(answer(c.RevokeInviteResponseSchema, {})));
   await eventually(() => assert.equal(document.querySelector('tr[data-invite="inv_1"]'), null));
   assert.equal(opsRow.querySelector("select").disabled, false);
   for (const btn of document.querySelector('tr[data-invite="inv_2"]').querySelectorAll("button")) assert.equal(btn.disabled, false);
@@ -445,11 +443,11 @@ test("Sign Out button disables and shows spinner while signing out", { timeout: 
   const env = await setupDOM(context, {
     url: "http://localhost/#/runners",
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-      if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus());
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me());
+      if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      if (url === "/api/v1/session" && options.method === "DELETE") return signOutDeferred.promise;
+      if (isIdentityCall(url, "SignOut")) return signOutDeferred.promise;
       return reply(404, { error: `unexpected ${url}` });
     },
   });
@@ -467,7 +465,7 @@ test("Sign Out button disables and shows spinner while signing out", { timeout: 
   const iconOnly = document.querySelector('button[aria-label="Signing out"]');
   assert.equal(iconOnly?.disabled, true, "the phone's icon button says it is signing out too");
 
-  await act(async () => signOutDeferred.resolve(reply(200, { ok: true })));
+  await act(async () => signOutDeferred.resolve(connectReply({})));
   await eventually(() => assert.ok(document.querySelector("[data-sign-in]")));
 });
 
@@ -485,10 +483,10 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
         if (jobsCalls === 1) return connectFailure("internal", "jobs fetch failed");
         return c.reply(c.ListJobsResponseSchema, c.listJobs({ doneTotal: 0 }));
       }
-      if (url.startsWith("/api/v1/stats")) {
+      if (isInsightsCall(url, "GetStats")) {
         statsCalls += 1;
-        if (statsCalls === 1) return reply(500, { error: "stats fetch failed" });
-        return reply(200, { days: 14, repo: "", repos: [], jobs: { total: 0 }, runs: { total: 0 }, prs: {}, daily: [], presets: [], sources: [], models: [], model_steps: [] });
+        if (statsCalls === 1) return connectFailure("internal", "stats fetch failed");
+        return c.reply(c.GetStatsResponseSchema, c.stats());
       }
       if (isAutomationsCall(url, "ListAutomations")) {
         autoCalls += 1;
@@ -513,7 +511,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await act(async () => root.unmount());
 
   // DashboardPage
-  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
   root = await env.render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
   await eventually(() => assert.match(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "", /stats fetch failed/));
   await act(async () => document.querySelector("[data-slot=error-banner] button").click());
@@ -539,16 +537,16 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   // Settings (GitHubPage via useResource)
   let githubCalls = 0;
   const origFetch = globalThis.fetch;
-  globalThis.fetch = async url => {
-    if (url === "/api/v1/settings/github") {
+  globalThis.fetch = async (url, options) => {
+    if (isSetupCall(url, "GetGitHubSettings")) {
       githubCalls += 1;
-      if (githubCalls === 1) return reply(500, { error: "github unavailable" });
-      return reply(200, { handle: "bot", auto_merge: false, repositories: [] });
+      if (githubCalls === 1) return connectFailure("internal", "github unavailable");
+      return c.reply(c.GetGitHubSettingsResponseSchema, c.githubSettings({ handle: "bot" }));
     }
-    return origFetch(url);
+    return origFetch(url, options);
   };
-  const { GitHubPage } = await env.server.ssrLoadModule("/src/settings/github/github-page.jsx");
-  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
+  const { GitHubPage } = await env.server.ssrLoadModule("/src/settings/github/github-page.tsx");
+  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.ts");
   clearSettingsCache();
   root = await env.render(React.createElement(GitHubPage, { onSignedOut: () => {} }));
   await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /Github unavailable\./));
@@ -561,25 +559,25 @@ test("AccountPage retries failed session loads and locks sibling sign-out button
   let sessionCalls = 0;
   const revokeDeferred = deferred();
   const sessions = [
-    { id: "ses_1", user_agent: "Chrome", ip_address: "127.0.0.1", created_at: "2026-11-26T12:00:00Z", last_seen_at: "2026-11-26T12:00:00Z", current: true },
-    { id: "ses_2", user_agent: "Safari", ip_address: "10.0.0.2", created_at: "2026-11-25T12:00:00Z", last_seen_at: "2026-11-25T12:00:00Z", current: false },
+    c.browserSession({ id: "ses_1", userAgent: "Chrome", ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true }),
+    c.browserSession({ id: "ses_2", userAgent: "Safari", ipAddress: "10.0.0.2", createdAt: "2026-11-25T12:00:00Z", lastSeenAt: "2026-11-25T12:00:00Z" }),
   ];
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/account",
-    fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/me/sessions") {
+    fetchImpl: async url => {
+      if (isIdentityCall(url, "ListMySessions")) {
         sessionCalls += 1;
-        if (sessionCalls === 1) return reply(500, { error: "sessions unavailable" });
-        return reply(200, { sessions });
+        if (sessionCalls === 1) return connectFailure("internal", "sessions unavailable");
+        return c.reply(c.ListMySessionsResponseSchema, c.create(c.ListMySessionsResponseSchema, { sessions }));
       }
-      if (url === "/api/v1/me/sessions/ses_2" && options.method === "DELETE") return revokeDeferred.promise;
-      return reply(404, { error: `unexpected ${url}` });
+      if (isIdentityCall(url, "RevokeMySession")) return revokeDeferred.promise;
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
-  const { AccountPage } = await env.server.ssrLoadModule("/src/settings/account/account-page.jsx");
+  const { AccountPage } = await env.server.ssrLoadModule("/src/settings/account/account-page.tsx");
   await env.render(React.createElement(AccountPage, {
-    me: { role: "admin", user: { github_login: "boss", name: "Boss" } },
+    me: c.create(c.GetMeResponseSchema, { role: c.UserRole.ADMIN, identity: { case: "user", value: { githubLogin: "boss", name: "Boss" } } }),
     onSignedOut: () => {},
   }));
 
@@ -594,36 +592,37 @@ test("AccountPage retries failed session loads and locks sibling sign-out button
   assert.match(buttons[1].textContent, /Signing out/);
   assert.equal(buttons[1].getAttribute("aria-busy"), "true");
 
-  await act(async () => revokeDeferred.resolve(reply(200, { ok: true })));
+  await act(async () => revokeDeferred.resolve(c.reply(c.RevokeMySessionResponseSchema, c.create(c.RevokeMySessionResponseSchema, {}))));
   await eventually(() => assert.equal(buttons[0].disabled, false));
 });
 
 test("useResource clears retrying state when setData or clearSettingsCache runs during an in-flight retry", { timeout: 30000 }, async context => {
-  const baseToken = { name: "bot", role: "operator", prefix: "mch_abc", created_at: "2026-11-20T00:00:00Z", last_used_at: null, current: false };
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
+  const baseToken = c.apiToken({ name: "bot", role: c.TokenRole.OPERATOR, prefix: "mch_abc", createdAt: "2026-11-20T00:00:00Z" });
   const retryDeferred1 = deferred();
   const retryDeferred2 = deferred();
   let tokenGetCalls = 0;
 
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/tokens",
-    fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/tokens" && (!options.method || options.method === "GET")) {
+    fetchImpl: async url => {
+      if (isTokensCall(url, "ListTokens")) {
         tokenGetCalls += 1;
-        if (tokenGetCalls === 1) return reply(200, { tokens: [baseToken] });
-        if (tokenGetCalls === 2) return reply(500, { error: "tokens refresh failed" });
+        if (tokenGetCalls === 1) return answer(c.ListTokensResponseSchema, { tokens: [baseToken] });
+        if (tokenGetCalls === 2) return connectFailure("internal", "tokens refresh failed");
         if (tokenGetCalls === 3) return retryDeferred1.promise;
         if (tokenGetCalls === 4) return retryDeferred2.promise;
-        return reply(200, { tokens: [baseToken] });
+        return answer(c.ListTokensResponseSchema, { tokens: [baseToken] });
       }
-      if (url === "/api/v1/tokens/bot/regenerate" && options.method === "POST") {
-        return reply(200, { token: "mch_new_secret", name: "bot", role: "operator", tokens: [baseToken] });
+      if (isTokensCall(url, "RegenerateToken")) {
+        return answer(c.RegenerateTokenResponseSchema, { secret: "mch_new_secret", token: baseToken, tokens: [baseToken] });
       }
-      return reply(404, { error: `unexpected ${url}` });
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
-  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.jsx");
-  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
+  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.tsx");
+  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.ts");
   clearSettingsCache();
 
   // First mount populates resourceCache.
@@ -648,7 +647,7 @@ test("useResource clears retrying state when setData or clearSettingsCache runs 
   await eventually(() => assert.ok(document.querySelector("[data-token-secret]")));
 
   // Resolving the superseded retry must clear retrying so the Retry button is not stuck disabled.
-  await act(async () => retryDeferred1.resolve(reply(200, { tokens: [baseToken] })));
+  await act(async () => retryDeferred1.resolve(answer(c.ListTokensResponseSchema, { tokens: [baseToken] })));
   await eventually(() => {
     const btn = document.querySelector('[data-slot="error-banner"] button');
     assert.ok(btn, "error banner remains visible after superseded retry");
@@ -662,7 +661,7 @@ test("useResource clears retrying state when setData or clearSettingsCache runs 
   await act(async () => { retryBtn2.click(); });
   assert.equal(retryBtn2.disabled, true);
   clearSettingsCache();
-  await act(async () => retryDeferred2.resolve(reply(200, { tokens: [baseToken] })));
+  await act(async () => retryDeferred2.resolve(answer(c.ListTokensResponseSchema, { tokens: [baseToken] })));
   await eventually(() => {
     const btn = document.querySelector('[data-slot="error-banner"] button');
     assert.equal(btn.disabled, false, "Retry button must not remain stuck disabled after clearSettingsCache");
@@ -672,30 +671,27 @@ test("useResource clears retrying state when setData or clearSettingsCache runs 
 });
 
 test("useSetup clears retrying state when a mutation completes during an in-flight retry", { timeout: 30000 }, async context => {
-  const initialSetup = { ready: true, checks: [], projects: [{ repo: "owner/app", source: "app", added_by: "alice" }] };
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
+  const setupOf = repositories => c.setupPage({ ready: true, projects: repositories.map(repository => ({ repository, source: c.ProjectSource.APP, addedBy: "alice" })) });
+  const initialSetup = setupOf(["owner/app"]);
   const retryDeferred = deferred();
   let setupCalls = 0;
 
   const env = await setupDOM(context, {
     url: "http://localhost/#/settings/projects",
-    fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/setup") {
+    fetchImpl: async url => {
+      if (isSetupCall(url, "GetSetup")) {
         setupCalls += 1;
-        if (setupCalls === 1) return reply(500, { error: "setup refresh failed" });
+        if (setupCalls === 1) return connectFailure("internal", "setup refresh failed");
         if (setupCalls === 2) return retryDeferred.promise;
-        return reply(500, { error: "setup still unavailable" });
+        return connectFailure("internal", "setup still unavailable");
       }
-      if (url === "/api/v1/projects" && options.method === "POST") {
-        return reply(200, {
-          ...initialSetup,
-          projects: [...initialSetup.projects, { repo: "owner/new", source: "app", added_by: "alice" }],
-        });
-      }
-      return reply(404, { error: `unexpected ${url}` });
+      if (isSetupCall(url, "AddProject")) return answer(c.AddProjectResponseSchema, { setup: setupOf(["owner/app", "owner/new"]) });
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
-  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.jsx");
+  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.tsx");
   const root = await env.render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
 
   // Initial background fetch fails while initialSetup is rendered, showing Retry alongside the form.
@@ -714,7 +710,7 @@ test("useSetup clears retrying state when a mutation completes during an in-flig
   await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 2));
 
   // Settle the superseded retry().
-  await act(async () => retryDeferred.resolve(reply(200, initialSetup)));
+  await act(async () => retryDeferred.resolve(answer(c.GetSetupResponseSchema, { setup: initialSetup })));
 
   // Trigger a fresh background setup failure; the ErrorBanner Retry button must not be stuck spinning/disabled.
   await act(async () => {
