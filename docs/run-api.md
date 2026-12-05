@@ -1,116 +1,349 @@
 # Run API
 
-Any system can start a job with one HTTP call: a tracker, a webhook, a cron job or `curl`.
-Every route needs a token from `jidoka token create`.
+Any system can start and follow a job with a few HTTP calls: a tracker, a webhook, a cron job or `curl`.
+The API is defined once, in [`api/jidoka/v1/`](../api/jidoka/v1), as protobuf services served over
+[Connect](https://connectrpc.com/docs/protocol/). Connect speaks plain HTTP and JSON, so you need no
+client library. The `.proto` files are the full reference: every field says what it means and when it is empty.
+
+Every call needs a token from `jidoka token create`, sent as `Authorization: Bearer $JIDOKA_TOKEN`.
+
+## Call a procedure
+
+A procedure is at `$JIDOKA_URL/api/jidoka.v1.<Service>/<Method>`.
+
+- A call that changes something is a `POST` with `Content-Type: application/json` and the request message as the body.
+- A call that only reads is also a `GET`, with the message in the `message` query parameter.
+
+The JSON is [protobuf JSON](https://protobuf.dev/programming-guides/json/): field names in `camelCase`, enums as their names
+(`"JOB_STATE_WAITING"`), times as RFC 3339 text and durations as seconds, such as `"12.5s"`.
+A call that fails answers with an HTTP status and `{"code": "...", "message": "..."}`. The codes you will meet:
+
+| Code | HTTP status | Meaning |
+| --- | --- | --- |
+| `unauthenticated` | 401 | No valid token or session |
+| `permission_denied` | 403 | The token's scope or role cannot do this. Starting, stopping and deciding jobs needs `run` scope, deleting needs a full-scope token. `read` tokens and `viewer` users can only read |
+| `invalid_argument` | 400 | The request is not valid: a missing key, a repository that is not connected, an unknown pipeline, a missing or undeclared pipeline input |
+| `not_found` | 404 | No job or run has that ID |
+| `failed_precondition` | 400 | The job is not in a state that allows this, such as cancelling a job that ended |
 
 ## Start a job
 
+`jidoka.v1.JobService/CreateJob` starts a job on a connected repository, either from a prompt or from an issue.
+
 ```sh
-curl -sS -X POST "$JIDOKA_URL/jidoka/run" \
+curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
   -H "Authorization: Bearer $JIDOKA_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "key": "linear:ENG-142",
+    "repository": "owner/name",
     "pipeline": "deploy",
-    "vars": {"repo": "owner/name", "environment": "staging"},
+    "inputs": {"environment": "staging"},
     "prompt": "Deploy the latest release to staging."
   }'
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `key` | Your ID for the request, at most 200 bytes. The same key returns the same job, so retries are safe |
-| `pipeline` | Optional (legacy alias: `preset`). A pipeline in the factory. Without one, the job uses `default_pipeline`, which clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when `github.auto_merge` is `true` |
-| `base_branch` | Optional. Target base branch (for example `develop`, `staging`, or `release/1.2`) to fork `jidoka/<job-id>` from and target with the pull request. Omit or leave empty to target the repository's default branch (`origin/HEAD`). Invalid git branch names, leading `-`, `..`, control characters, or whitespace return `400` |
-| `vars` | String key-value map. `vars.repo` is always required and must be a connected repository (in `github.repositories` or added on Settings → Projects). Pass any [pipeline inputs](factory.md#pipeline-inputs) declared by `pipeline` alongside `repo` (missing required inputs, undeclared names, or values over 1024 bytes return `400`) |
-| `runs_on` | Optional. List of runner labels (e.g. `["macos", "arm64"]`) a runner must advertise to claim the job. Overrides the pipeline's `runs_on` when set |
-| `prompt` | The work. Its first line is the job's title |
-
-The reply is the job, with `201` when it was created and `200` when the key already had one.
-
-## Follow and decide a job
-
-| Route | Does |
-| --- | --- |
-| `GET /jidoka/jobs` | Lists the newest jobs. `?repo=owner/name` and `?source=linear` (or `?source=github`) filter them |
-| `GET /jidoka/jobs/{id}` | Returns one job, including any direct triggered `children` |
-| `POST /jidoka/jobs/{id}/approve` | Approves a job paused at a gate (`state: "waiting"`) so it resumes from the next step. Optional JSON body `{"reason": "..."}` (trimmed, max 1024 bytes). Requires `run` scope (`403` for `read` tokens or `viewer` users); returns `409` if the job is not `waiting` or the gate can no longer be resumed |
-| `POST /jidoka/jobs/{id}/deny` | Denies a job paused at a gate (`state: "waiting"`), cancelling it. Optional JSON body `{"reason": "..."}` (trimmed, max 1024 bytes). Requires `run` scope (`403` for `read` tokens or `viewer` users); returns `409` if the job is not `waiting` |
-| `POST /jidoka/jobs/{id}/cancel` | Stops a `queued`, `running`, or `waiting` job. Its pull request stays open |
-| `POST /jidoka/jobs/{id}/rerun` | Runs an ended job again, on the same branch, and returns it. Returns `409` while the job is `queued`, `running`, or `waiting` |
-
-```sh
-# Approve or deny a job waiting at a gate
-curl -sS -X POST "$JIDOKA_URL/jidoka/jobs/$JOB_ID/approve" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"reason": "Smoke tests look good."}'
-```
-
-A job looks like this:
-
+<!-- jidoka.v1.JobService/CreateJob request -->
 ```json
 {
-  "id": "t_cc205867de0efc0e",
-  "key": "on_merge:t_aa104756cd9deb0d:0:deploy",
-  "source": "trigger",
+  "key": "linear:ENG-142",
+  "repository": "owner/name",
   "pipeline": "deploy",
-  "preset": "deploy",
-  "vars": {"repo": "owner/name", "environment": "staging"},
-  "title": "Deploy the latest release to staging.",
-  "state": "waiting",
-  "gate": {
-    "step": "approve-production",
-    "message": "Promote to production?",
-    "details": "All staging smoke checks passed.",
-    "waiting_since": "2026-11-22T15:02:00Z",
-    "timeout_at": "2026-11-23T15:02:00Z"
-  },
-  "parent_id": "t_aa104756cd9deb0d",
-  "current_step": "",
-  "tokens": 0,
-  "cost_usd": null,
-  "created_by": "trigger",
-  "created_at": "2026-11-22T15:00:00Z",
-  "updated_at": "2026-11-22T15:02:00Z"
+  "inputs": {"environment": "staging"},
+  "prompt": "Deploy the latest release to staging."
 }
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Jidoka's ID for the job. Use it in the routes above |
-| `key` | The key the job was started with. A job that came from somewhere else, such as a schedule or trigger, shows that source's key |
-| `source` | Where the job came from: `web` for the web app, `api` for a call with a token such as `curl`, `mcp` for a bot calling the [MCP endpoint](mcp.md), `schedule` for an automation, `trigger` for a child job started by a [`trigger:` step or `on_merge`](factory.md#triggers-and-on_merge), or an issue tracker such as `github` ([GitHub Issues](github-issues.md)) or `linear` ([Linear](linear.md)). See [job sources](designs/issue-sources.md) |
-| `source_url` | The original issue, parent job, or message, such as a GitHub issue, Linear issue, or parent Jidoka job link. Left out when there is none, as for a job started with `curl` |
-| `pipeline`, `vars`, `title` | What the job runs, as in the request (`vars` includes `repo` plus resolved pipeline inputs; `preset` is also returned as a backwards-compatible alias of `pipeline`) |
-| `base_branch` | Target base branch when the job targets a non-default branch. Left out when targeting the repository's default branch |
-| `state` | Where the job is. See the table below |
-| `gate` | Present when a job is waiting at an [approval gate](factory.md#approval-gates) or has a recorded gate decision. While `waiting`, includes `step`, `message`, optional `details`, `waiting_since`, and optional `timeout_at`. Once decided, retains decision history (`decided_by`, `decided_at`, `decision`, and optional `reason`) |
-| `parent_id` | The parent job's ID when this job was started by a `trigger:` step or `on_merge`. Left out otherwise |
-| `children` | Returned by `GET /jidoka/jobs/{id}` when this job triggered downstream child jobs. Each entry has `id`, `pipeline` (and alias `preset`), `state`, and `title` |
-| `current_step` | The pipeline step a running job is on. Empty when the job is not running, or has not started a step yet |
-| `tokens` | Tokens the job's runs used, added up. It counts a run once the run ends |
-| `cost_usd` | What the job's runs cost in US dollars, added up as runs end. `null` until a run reports a cost. Some harnesses report tokens but no cost |
-| `pr_number`, `pr_state` | The job's pull request, once it has one |
-| `merge_gate_decision`, `merge_gate_risk`, `merge_gate_reason` | The merge gate's judgment (`approve` or `human_review`, risk `low`/`medium`/`high`, and reason), when a merge gate ran. Left out when no merge gate ran |
-| `created_by` | The token or source that started the job |
-| `created_at` | When the job was made |
-| `updated_at` | When the job last changed: it started running, paused at or left a gate, opened a pull request, ended, or its pull request merged or closed |
+| `key` | Your ID for the request, at most 200 bytes. The same key returns the same job, so retries are safe |
+| `repository` | A connected repository (in `github.repositories`, or added on Settings → Projects), as `owner/name` |
+| `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`, which clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when `github.auto_merge` is `true` |
+| `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
+| `inputs` | Optional. String values for the [pipeline's inputs](factory.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input; name the repository in `repository` |
+| `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
+| `runsOn` | Optional. Runner labels (such as `["macos", "arm64"]`) a runner must advertise to take the job's runs, in place of the pipeline's `runs_on` |
+| `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
+| `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one |
 
-| State | Meaning |
+The response is the job, and whether this call created it. A repeated key answers with the first job and `created` false.
+
+<!-- jidoka.v1.JobService/CreateJob response -->
+```json
+{
+  "job": {
+    "id": "t_cc205867de0efc0e",
+    "title": "Deploy the latest release to staging.",
+    "state": "JOB_STATE_QUEUED",
+    "repository": "owner/name",
+    "pipeline": "deploy",
+    "inputs": {"environment": "staging"},
+    "source": "api",
+    "createdBy": "ci",
+    "createdAt": "2026-11-22T15:00:00Z",
+    "updatedAt": "2026-11-22T15:00:00Z"
+  },
+  "created": true
+}
+```
+
+## Follow jobs
+
+`jidoka.v1.JobService/ListJobs` lists jobs, newest first. All its fields are optional filters: `repository`,
+`source` (`"linear"`, `"api"`, `"schedule"`, ...), `states`, `sort` (`JOB_SORT_UPDATED` for the job that changed last),
+`limit` (at most 200) and `offset`. `view` set to `JOB_LIST_VIEW_BOARD` answers with every job that has not
+ended plus the most recent ended ones, as the web app's board does.
+
+```sh
+curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
+  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+  --data-urlencode "connect=v1" --data-urlencode "encoding=json" \
+  --data-urlencode 'message={"states": ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], "limit": 20}'
+```
+
+<!-- jidoka.v1.JobService/ListJobs request -->
+```json
+{
+  "states": ["JOB_STATE_WAITING", "JOB_STATE_FAILED"],
+  "sort": "JOB_SORT_UPDATED",
+  "limit": 20
+}
+```
+
+<!-- jidoka.v1.JobService/ListJobs response -->
+```json
+{
+  "jobs": [
+    {
+      "id": "t_cc205867de0efc0e",
+      "title": "Deploy the latest release to staging.",
+      "state": "JOB_STATE_WAITING",
+      "repository": "owner/name",
+      "pipeline": "deploy",
+      "source": "trigger",
+      "createdBy": "trigger",
+      "createdAt": "2026-11-22T15:00:00Z",
+      "updatedAt": "2026-11-22T15:02:00Z",
+      "gate": {
+        "step": "approve-production",
+        "message": "Promote to production?",
+        "waitingSince": "2026-11-22T15:02:00Z"
+      },
+      "parentId": "t_aa104756cd9deb0d"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "counts": {"waiting": 1, "needsPerson": 1},
+  "sources": ["api", "trigger"]
+}
+```
+
+`jidoka.v1.JobService/GetJob` returns one job with everything about it: its history, its runs with the result of
+each step, the jobs it started (`children`), the pipeline's steps and what keeps a queued run from starting.
+
+```sh
+curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
+  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+  --data-urlencode "connect=v1" --data-urlencode "encoding=json" \
+  --data-urlencode 'message={"jobId": "t_cc205867de0efc0e"}'
+```
+
+<!-- jidoka.v1.JobService/GetJob request -->
+```json
+{"jobId": "t_cc205867de0efc0e"}
+```
+
+<!-- jidoka.v1.JobService/GetJob response -->
+```json
+{
+  "job": {
+    "id": "t_cc205867de0efc0e",
+    "title": "Deploy the latest release to staging.",
+    "state": "JOB_STATE_PR_READY",
+    "repository": "owner/name",
+    "pipeline": "deploy",
+    "source": "api",
+    "createdBy": "ci",
+    "createdAt": "2026-11-22T15:00:00Z",
+    "updatedAt": "2026-11-22T15:09:00Z",
+    "pullRequest": {
+      "number": 31,
+      "state": "PULL_REQUEST_STATE_OPEN",
+      "url": "https://github.com/owner/name/pull/31",
+      "waitsForChecks": true
+    },
+    "mergeGate": {
+      "decision": "MERGE_DECISION_APPROVE",
+      "risk": "MERGE_RISK_LOW",
+      "reason": "Only the staging manifest changed."
+    }
+  },
+  "history": [
+    {"id": "1", "kind": "HISTORY_KIND_REQUEST", "author": "ci", "body": "Deploy the latest release to staging.", "createdAt": "2026-11-22T15:00:00Z"}
+  ],
+  "runs": [
+    {
+      "id": "r_5d2b1e90",
+      "state": "RUN_STATE_SUCCEEDED",
+      "harness": "claude",
+      "runner": "build-box",
+      "tokens": 18204,
+      "costUsd": 0.42,
+      "report": {"outcome": "pr_ready", "summary": "Deployed 1.8.0 to staging."},
+      "steps": [
+        {"name": "checkout", "kind": "STEP_KIND_COMMAND", "state": "STEP_STATE_SUCCEEDED", "duration": "3.2s"},
+        {"name": "implement", "kind": "STEP_KIND_COMMAND", "state": "STEP_STATE_SUCCEEDED", "duration": "212s", "agents": [{"name": "implementer", "harness": "claude"}]}
+      ],
+      "startedAt": "2026-11-22T15:00:30Z",
+      "endedAt": "2026-11-22T15:08:50Z"
+    }
+  ],
+  "figures": {"tokens": 18204, "costUsd": 0.42, "elapsed": "500s"},
+  "steps": [
+    {"name": "checkout"},
+    {"name": "implement", "agents": [{"name": "implementer", "harness": "claude"}]}
+  ]
+}
+```
+
+Jidoka checks each open pull request on the job's branch every minute, so `pullRequest.state` changes
+within about a minute of a merge or close. It stops checking once the pull request has merged or closed.
+
+| `state` | Meaning |
 | --- | --- |
-| `queued` | Waiting for a runner |
-| `running` | A runner holds it |
-| `waiting` | Paused at a human approval gate (`gate` describes what it is waiting on). Approve it to resume from the next step, or deny/cancel it |
-| `done` | It finished. `pr_number` is set when it opened a pull request, and `pr_state` says whether that pull request is `open`, `merged` or `closed` |
-| `failed` | It could not finish |
-| `cancelled` | Someone cancelled or denied it, or a gate timed out |
+| `JOB_STATE_QUEUED` | Waiting for a runner |
+| `JOB_STATE_RUNNING` | A runner holds it |
+| `JOB_STATE_WAITING` | Paused at a human [approval gate](factory.md#approval-gates). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
+| `JOB_STATE_PR_READY` | It opened a pull request that has not merged. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person has to |
+| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed |
+| `JOB_STATE_FAILED` | It could not finish |
+| `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
 
-Jidoka checks each open pull request on the job's branch every minute, so `pr_state`
-changes within about a minute of a merge or close. It stops checking once the pull request
-has merged or closed.
+`source` says where a job came from: `web` for the web app, `api` for a call with a token such as `curl`, `mcp` for a bot
+calling the [MCP endpoint](mcp.md), `schedule` for an automation, `trigger` for a child job started by a
+[`trigger:` step or `on_merge`](factory.md#triggers-and-on_merge), or an issue tracker such as `github`
+([GitHub Issues](github-issues.md)) or `linear` ([Linear](linear.md)). See [job sources](designs/issue-sources.md).
 
-Steps run headless without mid-step Q&A; a job pauses only at an explicit `gate:` step in its
-pipeline. Calling `approve` or `deny` on a job that is not `waiting` returns `409`, cancelling a
-job that has ended returns `409`, and running a job again while it is `queued`, `running`, or
-`waiting` returns `409`. Calling a write route (`run`, `approve`, `deny`, `cancel`, `rerun`)
-with a `read`-scoped token or `viewer` session returns `403`. A missing job returns `404`.
+### Follow a run
+
+`jidoka.v1.RunService/ListRunEvents` returns what a run printed and did, up to 128 events at a time. Pass the
+`nextCursor` of one page as `afterCursor` of the next until a page comes back empty. Output is in `data`, as base64 text in JSON.
+
+<!-- jidoka.v1.RunService/ListRunEvents request -->
+```json
+{"runId": "r_5d2b1e90", "afterCursor": 0}
+```
+
+<!-- jidoka.v1.RunService/ListRunEvents response -->
+```json
+{
+  "events": [
+    {"sequence": 1, "time": "2026-11-22T15:00:31Z", "type": "step.started", "message": "name=checkout"},
+    {"sequence": 2, "time": "2026-11-22T15:00:32Z", "type": "process.output", "stream": "stdout", "data": "Q2xvbmluZyBpbnRvICd3b3JrJy4uLgo="}
+  ],
+  "nextCursor": 2
+}
+```
+
+A run that could not push its change saves it as a patch (`hasPatch` on the run).
+`jidoka.v1.RunService/GetRunPatch` returns it, ready for `git am`.
+
+<!-- jidoka.v1.RunService/GetRunPatch request -->
+```json
+{"runId": "r_5d2b1e90"}
+```
+
+<!-- jidoka.v1.RunService/GetRunPatch response -->
+```json
+{"patch": "RnJvbSA3ZjNhMQo=", "fileName": "t_cc205867de0efc0e.patch"}
+```
+
+```sh
+curl -sS "$JIDOKA_URL/api/jidoka.v1.RunService/GetRunPatch" \
+  -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/json" \
+  -d '{"runId": "r_5d2b1e90"}' | jq -r .patch | base64 -d | git am
+```
+
+## Decide and stop jobs
+
+Steps run headless without mid-step Q&A. A job pauses only at an explicit `gate:` step in its pipeline.
+
+`jidoka.v1.JobService/ApproveGate` lets a job paused at a gate carry on from the step after it.
+`jidoka.v1.JobService/DenyGate` ends it. Both take an optional `reason` (trimmed, at most 1024 bytes) that is shown
+beside the decision. Both answer with the job, and fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`
+or, for approval, the gate's step has left the pipeline.
+
+```sh
+curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
+  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"jobId": "t_cc205867de0efc0e", "reason": "Smoke tests look good."}'
+```
+
+<!-- jidoka.v1.JobService/ApproveGate request -->
+```json
+{"jobId": "t_cc205867de0efc0e", "reason": "Smoke tests look good."}
+```
+
+<!-- jidoka.v1.JobService/ApproveGate response -->
+```json
+{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
+```
+
+<!-- jidoka.v1.JobService/DenyGate request -->
+```json
+{"jobId": "t_cc205867de0efc0e", "reason": "Not before the freeze ends."}
+```
+
+<!-- jidoka.v1.JobService/DenyGate response -->
+```json
+{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+```
+
+`jidoka.v1.JobService/CancelJob` stops a job that has not ended, or that holds a pull request for review. The pull request stays open.
+It fails with `failed_precondition` for a job that ended.
+
+<!-- jidoka.v1.JobService/CancelJob request -->
+```json
+{"jobId": "t_cc205867de0efc0e"}
+```
+
+<!-- jidoka.v1.JobService/CancelJob response -->
+```json
+{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+```
+
+`jidoka.v1.JobService/RerunJob` runs a job that ended again, on the same branch. With `fromStep` it carries on from
+that step of the latest run, in the workspace the run saved when it failed (the failed run has `hasCheckpoint`, and the step
+must come after `checkout` and not after the step that failed). It fails with `failed_precondition` while the job is
+`JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or `JOB_STATE_WAITING`.
+
+<!-- jidoka.v1.JobService/RerunJob request -->
+```json
+{"jobId": "t_cc205867de0efc0e", "fromStep": "implement"}
+```
+
+<!-- jidoka.v1.JobService/RerunJob response -->
+```json
+{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
+```
+
+`jidoka.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It needs a full-scope token.
+
+<!-- jidoka.v1.JobService/DeleteJob request -->
+```json
+{"jobId": "t_cc205867de0efc0e"}
+```
+
+<!-- jidoka.v1.JobService/DeleteJob response -->
+```json
+{}
+```
+
+## Keep these examples true
+
+`internal/controlplane/run_api_docs_test.go` reads this page. Every JSON block that follows a
+`<!-- jidoka.v1.Service/Method request -->` or `response` comment must parse strictly, with no unknown field, into that
+method's message, and every method of `JobService` and `RunService` must have both. Renaming a field in the
+`.proto` files fails that test until this page follows.

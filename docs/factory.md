@@ -225,8 +225,8 @@ Rules for pipeline inputs:
   - **Web app:** The **New job** form renders one field per declared input on the selected pipeline
     (pre-filled with defaults and marking required fields). Non-empty inputs are displayed on the
     job page.
-  - **Run API & MCP:** Pass pipeline inputs in `vars` on `POST /jidoka/run` (alongside `repo`) or
-    on the MCP `run_job` tool (where `repo` stays a top-level argument).
+  - **Run API & MCP:** Pass pipeline inputs in `inputs` on `JobService/CreateJob` (the repository is its own
+    field) or in `vars` on the MCP `run_job` tool (where `repo` stays a top-level argument).
   - **Automations:** File automations (`factory/automations/*.md`) accept an optional `vars:` YAML
     map in front matter (validated at load/reload time). UI/database automations store `vars` on the
     automation and accept per-run `vars` overrides when triggered via the UI or
@@ -290,7 +290,7 @@ How pause and resume work:
    with the static `gate.message` and job URL (never `details`). Jobs started from
    [GitHub Issues](github-issues.md) or [Linear](linear.md) also post a comment on the originating
    issue.
-3. **Approve:** Approving (via the web UI, `POST /jidoka/jobs/{id}/approve`, or MCP
+3. **Approve:** Approving (via the web UI, `JobService/ApproveGate`, or MCP
    `approve_job`) requires `run` scope (`admin`/`member` users or `full`/`run` tokens). The control
    plane moves the job back to `working` and queues a resumed run starting at the step after the
    gate. Any online runner matching the pipeline's `runs_on` and harnesses runs `checkout`, restores

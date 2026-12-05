@@ -59,7 +59,7 @@ any merge-gate verdict, and live output for every run. **Run again** adds an ent
 queues a new run on the same branch (and failed runs with a saved checkpoint can resume from a
 specific step; when the checkpoint cannot be saved, for example because it exceeds `4 MiB`, the
 failed step's error says so). The **New job** form renders fields for any declared pipeline inputs and sends
-`POST /jidoka/run`. Jobs start from the web app, [run API](docs/run-api.md),
+`JobService/CreateJob`. Jobs start from the web app, [run API](docs/run-api.md),
 [MCP](docs/mcp.md) (`POST /mcp`), automations, linked triggers (`trigger:` / `on_merge:`), or
 [Linear](docs/linear.md).
 
@@ -176,7 +176,7 @@ The full state table is in the
 ## Intake
 
 Work comes from the web app (**New job** and **Automations**), the [run API](docs/run-api.md)
-(`POST /jidoka/run`), [MCP](docs/mcp.md) (`POST /mcp`, using bearer tokens with `read` or
+(`JobService/CreateJob`), [MCP](docs/mcp.md) (`POST /mcp`, using bearer tokens with `read` or
 `run` scope), automation schedules, linked child triggers (`trigger:` steps and `on_merge:`),
 and [Linear](docs/linear.md). Each job records its source (`web`, `api`, `mcp`, `schedule`,
 `trigger`, or `linear`) and a link to the original issue or parent job when there is one; see

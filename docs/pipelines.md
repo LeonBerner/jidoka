@@ -50,7 +50,7 @@ written:
    `Waiting` (in the Board's **Review** column with a `Gate` badge).
 
 A reviewer reads `spec.md` in the job's **Gate** panel and clicks **Approve** (or calls
-`POST /jidoka/jobs/{id}/approve`) to resume at `implement`, or **Deny** to cancel. Time spent
+`JobService/ApproveGate`) to resume at `implement`, or **Deny** to cancel. Time spent
 waiting never consumes the pipeline's `timeout`, and setting `timeout: 72h` on the gate also makes
 the pipeline safe for scheduled automations. See [Approval gates](factory.md#approval-gates).
 
@@ -76,7 +76,7 @@ can also be run standalone from **New job**, the [run API](run-api.md), or an au
 Shows how to parameterize a pipeline with both required and optional `inputs:` and chain a
 mid-pipeline `trigger:` step:
 
-- `release_tag` has no `default:`, making it **required** (callers must supply it in **New job**, `vars` in `POST /jidoka/run`, MCP `run_job`, or an automation's `vars:`; omitting it returns `400`).
+- `release_tag` has no `default:`, making it **required** (callers must supply it in **New job**, `inputs` in `JobService/CreateJob`, MCP `run_job`, or an automation's `vars:`; omitting it is `invalid_argument`).
 - `environment` defaults to `staging`.
 - Steps read inputs as `$JIDOKA_INPUT_RELEASE_TAG` and `$JIDOKA_INPUT_ENVIRONMENT`.
 - After `approve-release` passes, the `start-deploy` step runs `trigger: staged-deploy`, forwarding matching parent inputs (`environment`) without needing network access from the runner sandbox.
