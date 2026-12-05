@@ -4,7 +4,7 @@ import { cn, focusRing, pressable } from "@/lib/utils";
 import { onTokens } from "../app-shell.jsx";
 import { settingsHref } from "../routes.js";
 import { resolveSettingsPage, settingsPageOnTokens, visibleSettingsPages } from "../settings.js";
-import { PipelinesPage } from "../settings-pages.jsx";
+import { PipelinesPage } from "./pipelines/pipelines-page.jsx";
 import { factoryUpdates, missingSteps } from "../setup.js";
 import { AccountPage } from "./account/account-page.jsx";
 import { GitHubPage } from "./github/github-page.jsx";

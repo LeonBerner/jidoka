@@ -71,11 +71,13 @@ test.describe("phone", () => {
 
   test("a wide pipeline scrolls inside its settings card", async ({ page }) => {
     await open(page, "#/settings/pipelines");
-    await expect(page.locator(".settings-section").first()).toBeVisible();
-    for (const section of await page.locator(".settings-section").all()) {
-      const fits = await section.evaluate(element => element.getBoundingClientRect().right <= document.documentElement.clientWidth);
+    await expect(page.locator("[data-pipeline-card]").first()).toBeVisible();
+    for (const card of await page.locator("[data-pipeline-card]").all()) {
+      const fits = await card.evaluate(element => element.getBoundingClientRect().right <= document.documentElement.clientWidth);
       expect(fits).toBe(true);
     }
+    const strip = page.locator('[data-pipeline-card="reviewed"] [data-pipeline]');
+    expect(await strip.evaluate(element => element.scrollWidth > element.clientWidth), "seven steps do not fit a phone, so the strip scrolls").toBe(true);
   });
 
   test("the board is one column", async ({ page }) => {

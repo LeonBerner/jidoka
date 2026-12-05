@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, agentUses, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
 
 test("the side nav lists one page per topic, overview first", () => {
   assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
@@ -76,33 +76,26 @@ test("preset steps distinguish gate, trigger, direct agent, script+agent, and sh
   const scriptAgent = { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "jidoka agent review" }], agents: [{ name: "review", harness: "claude" }] };
   const gate = { name: "approve-prod", gate: { message: "Promote to production?\nSecond line", timeout_millis: 86400000, details: "smoke.md" }, agents: [] };
   const trigger = { name: "deploy-staging", trigger: { pipeline: "deploy", vars: { env: "staging", region: "us" } }, agents: [] };
-  const legacyTrigger = { name: "deploy-legacy", trigger: { preset: "rollback" }, agents: [] };
-
+  
   assert.equal(stepKind(shell), "shell");
-  assert.equal(stepKindLabel(shell), "Shell");
   assert.equal(stepShellPreview(shell), "checkout.sh");
   assert.equal(stepNodePreview(shell), "checkout.sh");
 
   assert.equal(stepKind(agent), "agent");
-  assert.equal(stepKindLabel(agent), "Agent");
   assert.equal(stepShellPreview(agent), "");
   assert.equal(stepNodePreview(agent), "");
 
   assert.equal(stepKind(scriptAgent), "script_agent");
-  assert.equal(stepKindLabel(scriptAgent), "Script · Agent");
   assert.equal(stepShellPreview(scriptAgent), "");
   assert.equal(stepNodePreview(scriptAgent), "");
 
   assert.equal(stepKind(gate), "gate");
-  assert.equal(stepKindLabel(gate), "Gate");
   assert.equal(stepShellPreview(gate), "");
   assert.equal(stepNodePreview(gate), "Promote to production?");
 
   assert.equal(stepKind(trigger), "trigger");
-  assert.equal(stepKindLabel(trigger), "Trigger");
   assert.equal(stepShellPreview(trigger), "");
   assert.equal(stepNodePreview(trigger), "→ deploy");
-  assert.equal(stepNodePreview(legacyTrigger), "→ rollback");
 
   assert.deepEqual(sortedEntries({ z: "1", a: "2" }), [["a", "2"], ["z", "1"]]);
   assert.deepEqual(sortedEntries(null), []);
@@ -132,10 +125,10 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
   assert.deepEqual(single.pipelineGroups, []);
   assert.deepEqual(single.unused.map(group => group.key), ["unused"]);
 
-  // Shared roles, duplicate-prompt variants, pipeline-specific agents, and unused agents (supporting legacy presets field).
+  // Shared roles, duplicate-prompt variants, pipeline-specific agents, and unused agents .
   const mixed = groupAgents([
     { name: "implement", harness: "claude", prompt: "Implement the task.", pipelines: ["default"] },
-    { name: "implement-neon", harness: "agy", model: "gemini-4-neon-high", prompt: "  Implement the task.\n", presets: ["neon"] },
+    { name: "implement-neon", harness: "agy", model: "gemini-4-neon-high", prompt: "  Implement the task.\n", pipelines: ["neon"] },
     { name: "review", harness: "claude", prompt: "Review the diff.", pipelines: ["default", "neon"] },
     { name: "writer", harness: "claude", prompt: "Write a spec.", pipelines: ["spec"] },
     { name: "scratch", harness: "pi", prompt: "Old prompt.", pipelines: [] },
@@ -153,11 +146,24 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
   // Multiple pipelines with completely disjoint agents group by pipeline.
   const disjoint = groupAgents([
     { name: "coder", harness: "claude", prompt: "Code.", pipelines: ["coding"] },
-    { name: "writer", harness: "agy", prompt: "Write.", presets: ["spec"] },
+    { name: "writer", harness: "agy", prompt: "Write.", pipelines: ["spec"] },
   ]);
   assert.equal(disjoint.hasShared, false);
   assert.deepEqual(disjoint.primary, []);
   assert.deepEqual(disjoint.pipelineGroups.map(entry => entry.pipeline), ["coding", "spec"]);
+});
+
+test("an agent's uses are its own, or one per pipeline it is in when the server sent none", () => {
+  const sent = { name: "review", harness: "claude", uses: [{ pipeline: "reviewed", step: "review", harness: "codex", model: "gpt-5" }], pipelines: ["reviewed"] };
+  assert.deepEqual(agentUses(sent), sent.uses);
+  assert.deepEqual(agentUses({ name: "write", harness: "agy", pipelines: ["spec"] }), [{ pipeline: "spec", step: "", harness: "agy", model: "" }]);
+  assert.deepEqual(agentUses({ name: "idle", harness: "pi" }), []);
+});
+
+test("the pipelines line counts both, singular and plural", () => {
+  assert.equal(pipelinesLine([{}, {}], [{}, {}, {}]), "2 pipelines and 3 agents.");
+  assert.equal(pipelinesLine([{}], [{}]), "1 pipeline and 1 agent.");
+  assert.equal(pipelinesLine(), "0 pipelines and 0 agents.");
 });
 
 test("a Settings address resolves to a page the role may see, and which pages are on the tokens", () => {

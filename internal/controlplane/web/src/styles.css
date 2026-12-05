@@ -299,22 +299,7 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .back-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 13px; transition: color .12s ease; }
 .back-link:hover { color: var(--foreground); }
 
-/* #31 Pipelines. A preset's runs_on labels, left behind by #27 Runners. */
-.runner-label { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border)); border-radius: 999px; background: var(--info-soft); color: var(--foreground); font-family: var(--legacy-mono); font-size: 11.5px; }
-/* #31 Pipelines. The preset pipeline in Settings: one node per step, left to right. Job detail (#24) draws its own on the tokens. */
-.pipeline { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .045) 1px, transparent 0) 0 0 / 16px 16px, var(--surface); box-shadow: var(--specular); padding: 8px; }
 /* The list's own padding keeps the running node's ring inside the scroll area, at both ends. */
-.pipeline ol { display: flex; width: max-content; min-width: 100%; align-items: stretch; margin: 0; padding: 4px; list-style: none; }
-.pipeline li { display: flex; flex: 1 0 auto; align-items: stretch; }
-.pipeline-edge { display: block; width: 8px; height: 1.5px; flex: none; align-self: center; background: var(--border); }
-.pipeline-node { position: relative; display: grid; overflow: hidden; width: 100%; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-content: start; row-gap: 2px; column-gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--background); padding: 7px 9px; text-align: left; transition: border-color .14s ease, background-color .14s ease; }
-.pipeline-node:not(:disabled):hover { border-color: color-mix(in srgb, var(--foreground) 22%, var(--border)); background: var(--surface-raised); }
-.pipeline-node:disabled { cursor: default; }
-.pipeline-node > svg { grid-row: 1; width: 14px; height: 14px; }
-.pipeline-name { grid-column: 2; grid-row: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
-.pipeline-meta { grid-column: 2; grid-row: 2; color: var(--faint); font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.step-name { font-weight: 500; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.step-chevron { color: var(--faint); transition: transform .15s ease; }
 
 /* Shared (#26 to #32). Left behind by #25 New job for the forms still drawn on them: Sign-in, Settings and
  * Team. */
@@ -331,9 +316,6 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 @keyframes run-spin { to { transform: rotate(360deg); } }
 @keyframes run-sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .pipeline li[data-state="running"] .pipeline-node::after { animation: none; }
-}
 
 @media (max-width: 767px) {
   .page { gap: 16px; padding: 20px 16px 48px; }
@@ -364,92 +346,16 @@ main h1:where(:not([data-tokens] *)) { font-size: 22px; line-height: 1.25; font-
 .skeleton-input { flex: 1; height: 36px; border-radius: 8px; }
 .skeleton-icon { width: 30px; height: 30px; border-radius: 8px; }
 .skeleton-dot { width: 14px; height: 14px; border-radius: 999px; }
-.skeleton-pipeline-nodes { display: flex; align-items: center; overflow: hidden; padding: 4px; }
-.skeleton-pipeline-node { display: flex; min-width: 120px; flex: 1 1 0; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); padding: 9px 10px; }
-.skeleton-agent-row { display: grid; grid-template-columns: 14px 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; }
 .settings-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.settings-row code, .page-note code, .empty code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 13px 16px; }
 .settings-row-main { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .settings-row-main strong { font-weight: 600; overflow-wrap: anywhere; }
 .settings-row-main svg { color: var(--foreground); }
 .settings-row > .ticket-meta { flex-basis: 100%; margin-top: -4px; }
-.preset-cards { display: flex; min-width: 0; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.preset-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
-.preset-card-head { display: flex; flex-direction: column; gap: 6px; }
-.preset-extends { gap: 5px; }
-.preset-extends code { border-radius: 4px; background: color-mix(in srgb, var(--foreground) 8%, transparent); padding: 0 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--foreground); }
-.preset-override-badge { font-size: 11.5px; padding: 2px 8px 2px 6px; }
-.preset-runs-on { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.preset-meta { display: flex; flex-direction: column; gap: 8px; margin: 0; border-top: 1px solid var(--border); padding-top: 10px; }
-.preset-meta-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: baseline; gap: 4px 12px; font-size: 13px; }
-.preset-meta-row dt { color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; }
-.preset-meta-row dd { min-width: 0; margin: 0; }
-.preset-meta-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.preset-meta-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.preset-meta-item code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--foreground); }
-.preset-meta-vars { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.preset-pipeline { background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--border) 65%, transparent) 1px, transparent 0) 0 0 / 16px 16px, var(--background); }
-.preset-pipeline-node { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
-.preset-pipeline-node:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
-.preset-pipeline li[data-selected] .preset-pipeline-node { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 24%, transparent); }
-.preset-pipeline li[data-kind="shell"] .preset-pipeline-node { background: color-mix(in srgb, var(--surface) 75%, var(--background)); }
-.preset-pipeline li[data-kind="gate"] .preset-pipeline-node { border-color: color-mix(in srgb, var(--warning) 35%, var(--border)); background: color-mix(in srgb, var(--warning-soft) 40%, var(--surface)); }
-.preset-pipeline li[data-kind="trigger"] .preset-pipeline-node { border-color: color-mix(in srgb, var(--info) 35%, var(--border)); background: color-mix(in srgb, var(--info-soft) 40%, var(--surface)); }
-.preset-pipeline-node > .preset-step-number { grid-row: span 2; }
-.preset-step-number { display: grid; width: 20px; height: 20px; flex: none; place-items: center; border-radius: 999px; background: var(--muted); color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
-.pipeline-meta .inline-icon { display: inline-block; margin-right: 4px; vertical-align: -1px; }
-.pipeline-shell-cmd { grid-column: 2; max-width: 150px; overflow: hidden; margin-top: 6px; border-radius: 5px; background: var(--muted); padding: 1px 6px; color: var(--muted-foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* #31 Pipelines and agents. Read-only inspectors for preset steps and agent files. */
-.inspector { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); padding: 14px 16px; }
-.inspector-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-.inspector-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.inspector-file-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; }
-.inspector-file-label code, .inspector code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--foreground); }
-.inspector-code, .inspector-prompt { max-height: 360px; overflow: auto; margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 10px 12px; color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.inspector-prompt { font-family: var(--legacy-sans); font-size: 13.5px; line-height: 1.65; }
-.inspector-agent { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
-.inspector-agent-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.inspector-variants { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.inspector-variant { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in srgb, var(--surface) 60%, var(--background)); padding: 10px 12px; }
-.inspector-uses { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.inspector-uses li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
-.inspector-use-target { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
-.inspector-vars { display: flex; flex-direction: column; gap: 6px; margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 10px 12px; }
-.inspector-var { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font-size: 13px; }
-.inspector-var dt, .inspector-var dd { margin: 0; }
-.inspector-var dt::after { content: "="; margin-left: 4px; color: var(--faint); }
 
-/* #31 Pipelines and agents. Grouped, expandable agent rows. */
-.agent-section-group { display: flex; flex-direction: column; gap: 8px; }
-.agent-preset-groups { display: flex; width: 100%; flex-direction: column; gap: 14px; }
-.agent-row-toggle { display: grid; width: 100%; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; text-align: left; }
-.agent-row-toggle:hover { background: var(--muted); }
-.agent-row-toggle[aria-expanded="true"] .step-chevron { transform: rotate(90deg); }
-.agent-row-marks { display: inline-flex; align-items: center; gap: 4px; color: var(--foreground); }
-.agent-row-name { display: inline-flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.agent-row-name strong { font-weight: 600; overflow-wrap: anywhere; }
-.agent-row-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; }
-.agent-row-summary code { border-radius: 5px; background: var(--muted); padding: 1px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.agent-row-usage { color: var(--faint); }
-.agent-inspector { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
-.agent-more-section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; }
-.agent-more-section .list { width: 100%; }
-.agent-more-toggle { color: var(--muted-foreground); }
-.agent-more-chevron { transition: transform .15s ease; }
-.agent-more-chevron-open { transform: rotate(90deg); }
 
-@media (max-width: 767px) {
-  .preset-meta-row { grid-template-columns: minmax(0, 1fr); }
-  .agent-row-toggle { grid-template-columns: auto auto minmax(0, 1fr); }
-  .agent-row-summary { grid-column: 1 / -1; justify-content: flex-start; padding-left: 26px; }
-}
 
-/* #25 and #31. Where agent badges sit: in preset pipeline nodes and on New job. */
-.agent-badges { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.pipeline-agents { grid-column: 1 / -1; grid-row: 3; flex-direction: column; align-items: flex-start; align-self: end; margin-top: 6px; }
-.pipeline-agents .agent-badge-model { max-width: 132px; }
 
 /* Shared (#21 to #32). Page skeletons, steady header slots, and subtle refreshing transitions. */
 .page-head-main { min-width: 0; }

@@ -10,7 +10,8 @@ const listView = { "jidoka-jobs-view": "list" };
 // alone unless given. A standalone screen has no app shell around it. figure
 // marks the screens that show a Hairline figure: empty states and sign-in.
 // click names a button to press first, or several, pressed in turn; shows
-// is a selector the page must then show before it is shot.
+// is a selector the page must then show before it is shot. open names an
+// element to click, such as the summary of a disclosure.
 // Every other screen has data, and must show none.
 export const screens = [
   // The shell is in every shot; the inbox and the dashboard are on the
@@ -63,7 +64,15 @@ export const screens = [
   { name: "settings-team", hash: "#/settings/team", themes },
   // A role change asked in place, under its member's row.
   { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "admin"], themes },
-  { name: "settings-pipelines", hash: "#/settings/pipelines" },
+  { name: "settings-pipelines", hash: "#/settings/pipelines", themes },
+  // A default pipeline, one that extends another on a different harness, inputs,
+  // on-merge, a trigger, agent variants, an unused agent and out-of-date files.
+  { name: "settings-pipelines-detail", hash: "#/settings/pipelines", scenario: "pipelines-detail", themes },
+  // A step opens in a dialog from its node, which stays selected behind it.
+  { name: "settings-pipelines-gate", hash: "#/settings/pipelines", scenario: "pipelines-detail", click: "Inspect step 4, approve-migration (Gate)", shows: "[data-step-inspector]", themes },
+  { name: "settings-pipelines-agent-step", hash: "#/settings/pipelines", click: "Inspect step 3, implement (Agent)", shows: "[data-step-inspector]", themes },
+  // An agent row opened: the variants that share its prompt.
+  { name: "settings-pipelines-agent", hash: "#/settings/pipelines", scenario: "pipelines-detail", open: '[data-agent-group="implement"] summary', themes },
   { name: "settings-account", hash: "#/settings/account", themes },
   { name: "viewer-inbox", hash: "#/inbox", scenario: "viewer", themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
@@ -84,6 +93,7 @@ export const screens = [
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "empty-settings-github", hash: "#/settings/github", scenario: "empty", themes },
   { name: "empty-settings-linear", hash: "#/settings/linear", scenario: "empty", themes },
+  { name: "empty-settings-pipelines", hash: "#/settings/pipelines", scenario: "no-factory", themes },
   { name: "error-inbox", hash: "#/inbox", scenario: "error" },
   { name: "error-dashboard", hash: "#/dashboard", scenario: "error", themes },
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
@@ -99,6 +109,7 @@ export const screens = [
   { name: "error-settings-account", hash: "#/settings/account", scenario: "error", themes },
   { name: "error-settings-github", hash: "#/settings/github", scenario: "integrations-error", themes },
   { name: "error-settings-linear", hash: "#/settings/linear", scenario: "integrations-error", themes },
+  { name: "error-settings-pipelines", hash: "#/settings/pipelines", scenario: "error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   { name: "sign-in-invite", hash: "#/invite#minv_fixture", scenario: "signed-out-invite", signedOut: true, figure: true, themes },
   // Every way in turned off: the sign-in screen's empty state.
@@ -121,6 +132,7 @@ for (const theme of themes) {
           await open(page, screen.hash, screen);
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
           for (const name of [screen.click || []].flat()) await page.getByRole("button", { name }).click();
+          if (screen.open) await page.locator(screen.open).click();
           if (screen.shows) await expect(page.locator(screen.shows)).toBeVisible();
           if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption(screen.select[1]);
           if (screen.palette) {
