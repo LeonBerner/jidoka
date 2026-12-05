@@ -39,11 +39,14 @@ This runs `npm ci` in the web package, which supplies `buf` and `protoc-gen-es`,
 directives in `go.mod`, so there is nothing else to install. CI runs the same script and fails when
 `api/` or `src/gen/` differ from what is committed.
 
-The web app is TypeScript throughout, with `strict` on and `allowJs` off, so `tsc --noEmit` checks every
-file under `src/` (the generated client included). Components take typed props, and what comes from the
-API has the generated message type. The unit tests (`src/*.test.js`), their helpers and `e2e/` stay plain
-JavaScript: the tests build their messages by loading the generated modules through Vite, since Node
-cannot run their enums, so `tsc` has nothing honest to check there.
+The web app's source is TypeScript. `tsconfig.json` turns `strict` on and `allowJs` off, so
+`tsc --noEmit` checks every source file under `src/`, and the generated client with them. Components
+take typed props, and data from the API has its generated message type.
+
+The unit tests in `src/*.test.js`, their helpers and `e2e/` are JavaScript. Node cannot run the
+generated enums, so the tests load the generated modules through Vite at run time to build their
+messages. TypeScript cannot see the types of modules loaded that way, so converting the tests would
+only add casts.
 
 Every method needs an `option (jidoka.v1.access) = ...;` naming the access it requires, and a Go
 test fails without one. Renaming a field in a `.proto` file makes `npm run build` fail where the web
