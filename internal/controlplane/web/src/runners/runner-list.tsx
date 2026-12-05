@@ -1,8 +1,8 @@
-import React from "react";
+import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
-import { columns } from "./runner-layout.js";
-import { RunnerRow } from "./runner-row.jsx";
+import { columns } from "./runner-layout";
+import { RunnerRow } from "./runner-row";
 
 // RunnerHead names the columns the rows line up on. Each row says the same
 // to a screen reader in its own words, so the head is for the eye alone.
@@ -17,7 +17,13 @@ export function RunnerHead() {
 }
 
 // RunnerList is the fleet: one row per runner, in one panel.
-export function RunnerList({ runners, canRemove, now, onChange, onSignedOut }) {
+export function RunnerList({ runners, canRemove, now, onChange, onSignedOut }: {
+  runners: Runner[];
+  canRemove: boolean;
+  now?: number;
+  onChange?: () => Promise<void> | void;
+  onSignedOut?: () => void;
+}) {
   return <Panel>
     <RunnerHead />
     <ul aria-label="Runners" className="flex flex-col divide-y divide-border-subtle">

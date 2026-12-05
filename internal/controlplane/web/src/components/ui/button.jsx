@@ -31,6 +31,7 @@ export const buttonVariants = cva(
   },
 );
 
+/** @param {{ className?: string, variant?: string, size?: string, asChild?: boolean, type?: "button" | "submit" | "reset", [prop: string]: any }} props */
 export function Button({ className, variant, size, asChild = false, type, ...props }) {
   const Component = asChild ? Slot : "button";
   return <Component

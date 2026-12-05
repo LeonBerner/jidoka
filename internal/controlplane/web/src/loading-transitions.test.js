@@ -3,6 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectFailure, connectReply, isListRunners } from "./test-fixtures.js";
 
 function deferred() {
   let resolve;
@@ -67,7 +68,7 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
       if (url === "/api/v1/auth/status") return authDeferred.promise;
       if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", token_name: "alice" });
       if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
-      if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+      if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (url.startsWith("/api/v1/tickets")) return reply(200, { tickets: [], total: 0, offset: 0, has_more: false, done_total: 0 });
       return reply(404, { error: `unexpected ${url}` });
     },
@@ -348,12 +349,12 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
     fetchImpl: async url => {
       if (url === "/api/v1/pipelines") return pipelinesDeferred.promise;
       if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
-      if (url === "/api/v1/runners") return reply(200, { runners: [] });
+      if (isListRunners(url)) return connectReply({ runners: [] });
       return reply(404, { error: `unexpected ${url}` });
     },
   });
 
-  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.jsx");
+  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.tsx");
   let root = await env.render(React.createElement(RunnersPage, { runners: [], queue: null, loaded: false, error: "", onSignedOut: () => {} }));
   assert.ok(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load");
   assert.ok(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']"));
@@ -475,10 +476,10 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
       if (url === "/api/v1/auth/status") return reply(200, { authenticated: signedIn, methods: [], token_signin_enabled: true });
       if (url === "/api/v1/session" && options.method === "POST") { signedIn = true; return reply(200, { name: "boss" }); }
       if (url === "/api/v1/session" && options.method === "DELETE") { signedIn = false; return { ok: true, status: 204, json: async () => null }; }
-      if (!signedIn) return reply(401, { error: "unauthorized" });
+      if (!signedIn) return isListRunners(url) ? connectFailure("unauthenticated", "unauthorized") : reply(401, { error: "unauthorized" });
       if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "admin", user: { id: "usr_1", github_login: "boss", name: "Boss" } });
       if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
-      if (url === "/api/v1/runners") return reply(200, { runners: [], queue: { waiting: 0 } });
+      if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (holdRoutes.has(url)) {
         return new Promise(resolve => {
           if (!pending.has(url)) pending.set(url, []);

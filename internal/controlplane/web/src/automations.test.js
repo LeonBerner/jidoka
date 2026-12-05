@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { runner } from "./test-fixtures.js";
 import {
   automationExample, automationPath, automationPayload, automationRunPath,
   canRunAutomation, canSaveAutomation, formatDueAt, formatNextDue,
@@ -76,9 +77,9 @@ test("automationPayload and canSaveAutomation handle manual and scheduled forms"
   const now = Date.parse("2026-11-29T12:00:00Z");
   assert.deepEqual(
     [...onlineHarnessSet([
-      { name: "fresh", last_contact: "2026-11-29T11:59:30Z", harnesses: ["steps", "claude", "codex"] },
-      { name: "boundary", last_contact: "2026-11-29T11:58:30Z", harnesses: ["steps", "pi"] },
-      { name: "stale", last_contact: "2026-11-29T11:50:00Z", harnesses: ["steps", "agy"] },
+      runner({ name: "fresh", lastContact: "2026-11-29T11:59:30Z", harnesses: ["steps", "claude", "codex"] }),
+      runner({ name: "boundary", lastContact: "2026-11-29T11:58:30Z", harnesses: ["steps", "pi"] }),
+      runner({ name: "stale", lastContact: "2026-11-29T11:50:00Z", harnesses: ["steps", "agy"] }),
       { name: "missing-contact", harnesses: ["steps", "agy"] },
     ], now)],
     ["claude", "codex"],

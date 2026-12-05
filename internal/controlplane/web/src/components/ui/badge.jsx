@@ -40,6 +40,7 @@ export function Badge({ className, ...props }) {
 // StatusBadge is a state: its icon, its word and its colour, never the colour
 // alone. icon and children replace the state's own, as a merged pull request
 // shows git-merge and "Merged" in the done colour.
+/** @param {{ state: string, icon?: any, children?: import("react").ReactNode, className?: string, [prop: string]: any }} props */
 export function StatusBadge({ state, icon, children, className, ...props }) {
   const known = andon[state] ? state : "queued";
   const meaning = andon[known];

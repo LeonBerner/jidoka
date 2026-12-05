@@ -77,7 +77,7 @@
         "projects": []
       }
     },
-    "GET /api/v1/runners": {
+    "GET /api/jidoka.v1.RunnerService/ListRunners": {
       "body": {
         "runners": [],
         "queue": {

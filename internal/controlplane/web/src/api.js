@@ -1,6 +1,6 @@
-export class SignedOutError extends Error {
-  constructor() { super("Sign in to continue."); this.name = "SignedOutError"; }
-}
+import { SignedOutError } from "./signed-out.js";
+
+export { SignedOutError };
 
 export async function api(path, { method = "GET", body, signal } = {}) {
   const response = await fetch(path, {

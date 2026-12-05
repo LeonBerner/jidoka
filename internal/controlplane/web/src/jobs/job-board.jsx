@@ -2,6 +2,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
+import { timestampMillis } from "@/lib/timestamp";
 import { cn, focusRing } from "@/lib/utils";
 import { AgentBadges } from "../agent-badge.jsx";
 import { relativeTime, useNow } from "../display.jsx";
@@ -31,7 +32,7 @@ export function PipelineBadge({ ticket }) {
 // NowDoing is the step a running job is on, how long it has been on it, and
 // the last thing its agent did.
 function NowDoing({ job, now }) {
-  const since = Date.parse(job.step_started_at || job.started_at);
+  const since = timestampMillis(job.stepStartedAt ?? job.startedAt);
   return <div data-now-doing className="flex min-w-0 flex-col gap-1 border-t border-border-subtle pt-2 text-xs text-text-secondary">
     {job.step && <p className="flex items-center gap-2">
       <Code data-step>{job.step}</Code>

@@ -1,16 +1,16 @@
-import React from "react";
 import { StatusBadge } from "@/components/ui/badge";
+import type { RunnerState } from "./fleet";
 
 // The andon state and word for what a runner is doing (docs/design-system.md):
 // busy is running work, online is ready for it, and a runner that stopped
 // answering is a stopped line.
-const badges = {
+const badges: Record<RunnerState, { state: string; label: string }> = {
   busy: { state: "running", label: "Busy" },
   online: { state: "done", label: "Online" },
   offline: { state: "stopped", label: "Not responding" },
 };
 
-export function RunnerStatus({ state }) {
-  const badge = badges[state] || badges.offline;
+export function RunnerStatus({ state }: { state: RunnerState }) {
+  const badge = badges[state];
   return <StatusBadge state={badge.state} data-runner-state={state}>{badge.label}</StatusBadge>;
 }

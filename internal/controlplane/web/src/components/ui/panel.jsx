@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 // holds another panel; a second group inside it is a PanelSection, divided by
 // a rule. A titled panel is a region named by its title; titleId names the
 // heading when something else points at it.
+/** @param {{ title?: import("react").ReactNode, titleId?: string, actions?: import("react").ReactNode, className?: string, children?: import("react").ReactNode, [prop: string]: any }} props */
 export function Panel({ title, titleId, actions, className, children, ...props }) {
   const generated = useId();
   const headingId = titleId || generated;

@@ -6,6 +6,7 @@ import { Figure } from "@/components/ui/figure";
 // one action that fills it. figure names a Hairline figure from figure.jsx;
 // it stands beside the words, or above them on a narrow screen. children may
 // hold several blocks, such as a sentence and a snippet to copy.
+/** @param {{ title: string, figure: string, action?: import("react").ReactNode, className?: string, children?: import("react").ReactNode }} props */
 export function EmptyState({ title, figure, action, className, children }) {
   const titleId = useId();
   return <section data-slot="empty-state" aria-labelledby={titleId} className={cn(

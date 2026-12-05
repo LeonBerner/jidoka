@@ -8,6 +8,7 @@ const settleMillis = 1500;
 // CopyButton copies value and says so: its icon and label change to "Copied"
 // for a moment, or to "Couldn't copy" when the clipboard refuses, and a polite
 // live region says the same to a screen reader.
+/** @param {{ value: string, label?: string, size?: string, className?: string }} props */
 export function CopyButton({ value, label = "Copy", size = "sm", className }) {
   const [result, setResult] = useState("");
   useEffect(() => {

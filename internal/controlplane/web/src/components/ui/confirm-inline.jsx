@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 // action again. The caller swaps it in for the button and back. It takes the
 // focus to its way back when it opens, since the button that opened it is
 // gone, and Escape takes that way back, as it closes any overlay.
+/** @param {{ label: string, message: string, confirmLabel: string, busyLabel: string, cancelLabel?: string, busy?: boolean, destructive?: boolean, autoFocus?: boolean, onConfirm: () => void, onCancel: () => void, className?: string }} props */
 export function ConfirmInline({ label, message, confirmLabel, busyLabel, cancelLabel = "Keep", busy = false, destructive = true, autoFocus = true, onConfirm, onCancel, className }) {
   const cancelRef = useRef(null);
   useEffect(() => {

@@ -1,16 +1,17 @@
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
+import type { RunQueue, Runner } from "@/gen/jidoka/v1/runners_pb";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fleetSummary, queueLine, stalled } from "./fleet.js";
-import { QueueWarnings } from "./queue-warnings.jsx";
-import { RunnerList } from "./runner-list.jsx";
-import { RunnersEmpty } from "./runners-empty.jsx";
-import { RunnersSkeleton } from "./runners-skeleton.jsx";
+import { fleetSummary, queueLine, stalled } from "./fleet";
+import { QueueWarnings } from "./queue-warnings";
+import { RunnerList } from "./runner-list";
+import { RunnersEmpty } from "./runners-empty";
+import { RunnersSkeleton } from "./runners-skeleton";
 
 // Summary is the fleet in one line: how many runners answer, how many of
 // their slots hold work, and how long runs have waited for one. When no runner
 // answers, the wait is the warning's to say.
-function Summary({ runners, queue, loading, now }) {
+function Summary({ runners, queue, loading, now }: { runners: Runner[]; queue?: RunQueue; loading: boolean; now?: number }) {
   const waiting = stalled(runners, queue, now) ? "" : queueLine(queue, now);
   return <p data-runners-sub className="min-h-(--text-sm--line-height) text-sm text-text-secondary tabular-nums">
     {runners.length > 0 && <>{fleetSummary(runners, now)}{waiting && `. ${waiting}`}</>}
@@ -18,10 +19,21 @@ function Summary({ runners, queue, loading, now }) {
   </p>;
 }
 
+type RunnersPageProps = {
+  runners?: Runner[];
+  queue?: RunQueue;
+  loaded?: boolean;
+  error?: string;
+  role?: string;
+  now?: number;
+  onChange?: () => Promise<void> | void;
+  onSignedOut?: () => void;
+};
+
 // RunnersPage is every runner the control plane has heard from, what each is
 // doing, and why queued runs are waiting when they are. The shell loads the
 // runners; onChange asks it again.
-export function RunnersPage({ runners = [], queue, loaded, error, role = "admin", now, onChange, onSignedOut }) {
+export function RunnersPage({ runners = [], queue, loaded, error, role = "admin", now, onChange, onSignedOut }: RunnersPageProps) {
   const [retrying, setRetrying] = useState(false);
   const retry = useCallback(async () => {
     if (!onChange) return;

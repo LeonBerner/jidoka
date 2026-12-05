@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 // A share is not a state, so the bar is ink, never a status hue; the words
 // carry the number and the bar only lets a column be scanned. On a phone the
 // bar steps aside and the number stays.
+/** @param {{ value: number, label: string, title?: string, className?: string }} props */
 export function Meter({ value, label, title, className }) {
   const share = Math.min(Math.max(value, 0), 1);
   return <span data-slot="meter" title={title} className={cn("inline-flex items-center justify-end gap-2 tabular-nums", className)}>
