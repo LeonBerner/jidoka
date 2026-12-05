@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pollLabel, resolveSettingsPage, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, checkLink, dayLabel, durationShort, factoryUpdateLine, groupAgents, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPageOnTokens, settingsPages, sortedEntries, stepKind, stepKindLabel, stepNodePreview, stepShellPreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
 
 test("the side nav lists one page per topic, overview first", () => {
   assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
@@ -23,6 +23,16 @@ test("the poll interval reads in minutes and seconds", () => {
   assert.equal(pollLabel(0), "");
 });
 
+test("regenerating and revoking a token each say what stops working", () => {
+  assert.equal(regenerateConsequence({ name: "alice", role: "operator", current: true }), "Your old token stops working. This browser stays signed in.");
+  assert.equal(regenerateConsequence({ name: "mac-mini", role: "runner" }), "Its old token stops working, so the runner stops until it has the new one");
+  assert.equal(regenerateConsequence({ name: "grafana", role: "operator", scope: "read" }), "Its old token stops working. Whatever uses it needs the new one.");
+  assert.equal(revokeConsequence({ name: "alice", role: "operator", current: true }), "This signs you out, and the token can’t be brought back");
+  assert.equal(revokeConsequence({ name: "mac-mini", role: "runner" }), "Its runner stops taking jobs, and the token can’t be brought back");
+  assert.equal(revokeConsequence({ name: "deploy-bot", role: "operator", scope: "run" }), "Its API and MCP access ends, and the token can’t be brought back");
+  assert.equal(revokeConsequence({ name: "octo", role: "operator" }), "Its sign-ins end, and the token can’t be brought back");
+});
+
 test("roles, scopes and token counts read as words", () => {
   assert.equal(roleLabel("operator")[0], "Person");
   assert.equal(roleLabel("operator", "run")[0], "Bot");
@@ -30,14 +40,15 @@ test("roles, scopes and token counts read as words", () => {
   assert.equal(roleLabel("runner")[0], "Runner");
   assert.equal(roleLabel("all")[0], "Person and runner");
   assert.equal(scopeLabel(""), null);
-  assert.equal(scopeLabel("run")[0], "scope: run");
-  assert.equal(scopeLabel("read")[0], "scope: read");
+  assert.equal(scopeLabel("run")[0], "Runs jobs");
+  assert.equal(scopeLabel("read")[0], "Read only");
   assert.deepEqual(tokenKinds.map(k => k.label), [
     "Person (full access)",
-    "Bot — run & inspect (MCP / API)",
-    "Bot — read-only (MCP / API)",
+    "Bot that runs jobs (MCP and API)",
+    "Bot that reads (MCP and API)",
     "Runner",
   ]);
+  for (const kind of tokenKinds) assert.doesNotMatch(`${kind.label} ${kind.hint}`, /[—–]/, "no em or en dashes in copy");
   assert.deepEqual(tokenKind("operator:run"), tokenKinds[1]);
   assert.deepEqual(tokenKind("operator:read"), tokenKinds[2]);
   assert.deepEqual(tokenKind("unknown"), tokenKinds[0]);
@@ -161,7 +172,7 @@ test("a Settings address resolves to a page the role may see, and which pages ar
   assert.equal(settingsPageOnTokens("team", "member"), true, "a member lands on My Account");
   assert.equal(settingsPageOnTokens("github"), true);
   assert.equal(settingsPageOnTokens("linear"), true);
-  assert.equal(settingsPageOnTokens("tokens"), false);
+  assert.equal(settingsPageOnTokens("tokens"), true);
   assert.equal(settingsPageOnTokens(undefined, "admin"), true, "the default admin page is the overview");
 });
 

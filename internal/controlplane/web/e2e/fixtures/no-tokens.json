@@ -1,0 +1,20 @@
+{
+  "description": "The factory, signed in with GitHub, after every token was revoked: Tokens has nothing active and one revoked token folded away.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/v1/tokens": {
+      "body": {
+        "tokens": [
+          {
+            "name": "old-ci",
+            "role": "all",
+            "prefix": "mch_0a1c",
+            "created_at": "2025-11-03T12:00:00Z",
+            "last_used_at": "2026-02-14T09:00:00Z",
+            "revoked_at": "2026-02-20T10:15:00Z"
+          }
+        ]
+      }
+    }
+  }
+}

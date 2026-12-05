@@ -9,6 +9,7 @@ const listView = { "jidoka-jobs-view": "list" };
 // the baseline's file name. themes lists the themes a screen is shot in, dark
 // alone unless given. A standalone screen has no app shell around it. figure
 // marks the screens that show a Hairline figure: empty states and sign-in.
+// click names a button to press first, or several, pressed in turn.
 // Every other screen has data, and must show none.
 export const screens = [
   // The shell is in every shot; the inbox and the dashboard are on the
@@ -49,7 +50,11 @@ export const screens = [
   // links its fix.
   { name: "misconfigured-settings-github", hash: "#/settings/github", scenario: "integrations-misconfigured", themes },
   { name: "misconfigured-settings-linear", hash: "#/settings/linear", scenario: "integrations-misconfigured", themes },
-  { name: "settings-tokens", hash: "#/settings/tokens" },
+  { name: "settings-tokens", hash: "#/settings/tokens", themes },
+  // Revoking a token asked in place, under its row, with what stops.
+  { name: "settings-tokens-confirm", hash: "#/settings/tokens", click: "Revoke build-02", themes },
+  // A regenerated token's one-time secret, leading the page.
+  { name: "settings-tokens-secret", hash: "#/settings/tokens", click: ["Regenerate build-02", "Regenerate token"], themes },
   { name: "settings-team", hash: "#/settings/team", themes },
   // A role change asked in place, under its member's row.
   { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "admin"], themes },
@@ -70,6 +75,7 @@ export const screens = [
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
   { name: "empty-settings-overview", hash: "#/settings/overview", scenario: "empty", themes },
   { name: "empty-settings-team", hash: "#/settings/team", scenario: "empty", themes },
+  { name: "empty-settings-tokens", hash: "#/settings/tokens", scenario: "no-tokens", themes },
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "empty-settings-github", hash: "#/settings/github", scenario: "empty", themes },
   { name: "empty-settings-linear", hash: "#/settings/linear", scenario: "empty", themes },
@@ -84,6 +90,7 @@ export const screens = [
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
   { name: "error-settings-projects", hash: "#/settings/projects", scenario: "setup-error", themes },
   { name: "error-settings-team", hash: "#/settings/team", scenario: "error", themes },
+  { name: "error-settings-tokens", hash: "#/settings/tokens", scenario: "error", themes },
   { name: "error-settings-account", hash: "#/settings/account", scenario: "error", themes },
   { name: "error-settings-github", hash: "#/settings/github", scenario: "integrations-error", themes },
   { name: "error-settings-linear", hash: "#/settings/linear", scenario: "integrations-error", themes },
@@ -108,7 +115,7 @@ for (const theme of themes) {
         test(screen.name, async ({ page }) => {
           await open(page, screen.hash, screen);
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
-          if (screen.click) await page.getByRole("button", { name: screen.click }).click();
+          for (const name of [screen.click || []].flat()) await page.getByRole("button", { name }).click();
           if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption(screen.select[1]);
           if (screen.palette) {
             await page.keyboard.press("Control+K");

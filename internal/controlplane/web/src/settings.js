@@ -60,14 +60,14 @@ export const tokenKinds = [
   },
   {
     value: "operator:run",
-    label: "Bot — run & inspect (MCP / API)",
+    label: "Bot that runs jobs (MCP and API)",
     role: "operator",
     scope: "run",
     hint: "Lists and inspects jobs, reads output, and starts, reruns or cancels jobs via MCP and the API. Cannot sign in to the web app or manage settings.",
   },
   {
     value: "operator:read",
-    label: "Bot — read-only (MCP / API)",
+    label: "Bot that reads (MCP and API)",
     role: "operator",
     scope: "read",
     hint: "Lists and inspects jobs, automations, stats and output via MCP and the API. Cannot start, rerun or cancel jobs.",
@@ -100,8 +100,8 @@ export function roleLabel(role, scope = "") {
 
 // scopeLabel describes an operator token's scope badge, or returns null when unscoped.
 const scopes = {
-  run: ["scope: run", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
-  read: ["scope: read", "Read-only access to jobs, automations, stats, and output via MCP and the API."],
+  run: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
+  read: ["Read only", "Read-only access to jobs, automations, stats, and output via MCP and the API."],
 };
 export function scopeLabel(scope = "") {
   if (!scope) return null;
@@ -114,6 +114,22 @@ export function tokenLine(tokens = []) {
   const revoked = tokens.length - active;
   const words = `${active} active ${active === 1 ? "token" : "tokens"}`;
   return revoked ? `${words}, ${revoked} revoked.` : `${words}.`;
+}
+
+// regenerateConsequence says what stops working when a token is regenerated.
+export function regenerateConsequence(token) {
+  if (token.current) return "Your old token stops working. This browser stays signed in.";
+  if (token.role === "runner") return "Its old token stops working, so the runner stops until it has the new one";
+  return "Its old token stops working. Whatever uses it needs the new one.";
+}
+
+// revokeConsequence says what stops when a token is revoked. A revoked token
+// cannot be brought back.
+export function revokeConsequence(token) {
+  if (token.current) return "This signs you out, and the token can’t be brought back";
+  if (token.role === "runner") return "Its runner stops taking jobs, and the token can’t be brought back";
+  if (token.scope) return "Its API and MCP access ends, and the token can’t be brought back";
+  return "Its sign-ins end, and the token can’t be brought back";
 }
 
 // tokenPrefixLabel formats a token's stored prefix for display, or says when a
@@ -331,7 +347,7 @@ export const sentence = text => text.charAt(0).toUpperCase() + text.slice(1).rep
 
 // tokenSettingsPages are the Settings pages drawn on the design tokens. The
 // rest keep the legacy palette until their own screen issue moves them.
-const tokenSettingsPages = new Set(["overview", "projects", "github", "linear", "team", "account"]);
+const tokenSettingsPages = new Set(["overview", "projects", "github", "linear", "tokens", "team", "account"]);
 
 // resolveSettingsPage is the page a role lands on for a Settings address:
 // the one asked for when the role may see it, or the role's default.

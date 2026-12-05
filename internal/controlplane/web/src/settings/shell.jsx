@@ -4,7 +4,7 @@ import { cn, focusRing, pressable } from "@/lib/utils";
 import { onTokens } from "../app-shell.jsx";
 import { settingsHref } from "../routes.js";
 import { resolveSettingsPage, settingsPageOnTokens, visibleSettingsPages } from "../settings.js";
-import { PipelinesPage, TokensPage } from "../settings-pages.jsx";
+import { PipelinesPage } from "../settings-pages.jsx";
 import { factoryUpdates, missingSteps } from "../setup.js";
 import { AccountPage } from "./account/account-page.jsx";
 import { GitHubPage } from "./github/github-page.jsx";
@@ -12,6 +12,7 @@ import { LinearPage } from "./linear/linear-page.jsx";
 import { OverviewPage } from "./overview.jsx";
 import { ProjectsPage } from "./projects.jsx";
 import { TeamPage } from "./team/team-page.jsx";
+import { TokensPage } from "./tokens/tokens-page.jsx";
 
 const pages = {
   overview: OverviewPage,

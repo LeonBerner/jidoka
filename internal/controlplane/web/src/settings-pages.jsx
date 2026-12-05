@@ -1,42 +1,15 @@
-import React, { Fragment, useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, CirclePause, Copy, FileCode2, GitFork, LoaderCircle, Plus, RefreshCw, Terminal, Trash2, X, Zap } from "lucide-react";
+import React, { Fragment, useState } from "react";
+import { ChevronRight, CirclePause, FileCode2, GitFork, Terminal, X, Zap } from "lucide-react";
 import { Button } from "@/components/legacy/button";
 import { ErrorBanner } from "@/components/legacy/error-banner";
-import { Select } from "@/components/legacy/select";
-import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
-import { api, SignedOutError } from "./api.js";
 import { AgentBadge, AgentBadges } from "./agent-badge.jsx";
 import { agentSummary, harnessLabel } from "./agents.js";
-import { relativeTime } from "./display.jsx";
 import { HarnessMark } from "./harness-mark.jsx";
 import { pipelineInputs } from "./new-job.js";
-import { agentFrontMatter, agentOverridden, dayLabel, durationShort, factoryUpdateLine, groupAgents, roleLabel, scopeLabel, sentence, sortedEntries, stepKind, stepKindLabel, stepNodePreview, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName } from "./settings.js";
+import { agentFrontMatter, agentOverridden, durationShort, factoryUpdateLine, groupAgents, sortedEntries, stepKind, stepKindLabel, stepNodePreview } from "./settings.js";
 import { LegacySettingsHead as SettingsHead } from "./settings/legacy.jsx";
 import { useResource } from "./settings/use-resource.js";
-
-function TokensSkeleton() {
-  return <div className="settings-skeleton" role="status" aria-busy="true">
-    <span className="sr-only">Loading tokens</span>
-    <ul className="list" aria-hidden="true">
-      {[["92px", "64px"], ["116px", "72px"], ["84px", "68px"]].map(([nameWidth, pillWidth], index) => <li key={index} className="settings-row token-row">
-        <div className="settings-row-main">
-          <span className="skeleton skeleton-title" style={{ width: nameWidth }} />
-          <span className="skeleton skeleton-pill" style={{ width: pillWidth }} />
-        </div>
-        <div className="token-actions">
-          <span className="skeleton skeleton-button-sm" />
-          <span className="skeleton skeleton-button-sm" style={{ width: "64px" }} />
-        </div>
-        <div className="token-times">
-          <span className="skeleton skeleton-meta" style={{ width: "104px" }} />
-          <span className="skeleton skeleton-meta" style={{ width: "124px" }} />
-          <span className="skeleton skeleton-meta" style={{ width: "112px" }} />
-        </div>
-      </li>)}
-    </ul>
-  </div>;
-}
 
 function PipelinesSkeleton() {
   return <div className="settings-skeleton" role="status" aria-busy="true">
@@ -78,240 +51,6 @@ function PipelinesSkeleton() {
       </ul>
     </section>
   </div>;
-}
-
-export function TokensPage({ onSignedOut }) {
-  const { data, error, refreshing, retrying, retry, setData } = useResource(["/api/v1/tokens"], onSignedOut);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState("operator");
-  const [revealed, setRevealed] = useState(null);
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState("");
-  const [confirming, setConfirming] = useState(null);
-  const [showRevoked, setShowRevoked] = useState(false);
-  const [busyAction, setBusyAction] = useState(null);
-  const [failure, setFailure] = useState("");
-  const copyTimer = useRef(null);
-  const busy = Boolean(busyAction);
-  const creatingBusy = busyAction?.kind === "create";
-  const tokens = data?.[0].tokens;
-  const activeTokens = tokens ? tokens.filter(token => !token.revoked_at) : null;
-  const revokedTokens = tokens ? tokens.filter(token => Boolean(token.revoked_at)) : [];
-  const nameCheck = validateTokenName(name);
-  const selectedKind = tokenKind(kind);
-
-  useEffect(() => () => { window.clearTimeout(copyTimer.current); }, []);
-
-  function openCreate() {
-    setCreating(true);
-    setConfirming(null);
-    setFailure("");
-  }
-
-  function closeCreate() {
-    setCreating(false);
-    setName("");
-    setKind("operator");
-    setFailure("");
-  }
-
-  function dismissRevealed() {
-    window.clearTimeout(copyTimer.current);
-    setRevealed(null);
-    setCopied(false);
-    setCopyError("");
-  }
-
-  async function copyToken() {
-    if (!revealed) return;
-    setCopyError("");
-    try {
-      await copyText(revealed.token);
-      setCopied(true);
-      window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-      setCopyError("Could not copy automatically. Select the token and copy it.");
-    }
-  }
-
-  async function create(event) {
-    event.preventDefault();
-    if (!nameCheck.name || nameCheck.error || busy) return;
-    setBusyAction({ kind: "create" });
-    setFailure("");
-    try {
-      const body = { name: nameCheck.name, role: selectedKind.role };
-      if (selectedKind.scope) body.scope = selectedKind.scope;
-      const created = await api("/api/v1/tokens", { method: "POST", body });
-      setData([{ tokens: created.tokens }]);
-      window.clearTimeout(copyTimer.current);
-      setRevealed({ token: created.token, name: created.name, role: created.role, scope: created.scope, action: "created" });
-      setCopied(false);
-      setCopyError("");
-      setCreating(false);
-      setName("");
-      setKind("operator");
-      setConfirming(null);
-      setFailure("");
-    } catch (problem) {
-      if (problem instanceof SignedOutError) onSignedOut();
-      else setFailure(sentence(problem.message));
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function regenerate(token) {
-    setBusyAction({ kind: "regenerate", name: token.name });
-    setFailure("");
-    try {
-      const next = await api(`/api/v1/tokens/${encodeURIComponent(token.name)}/regenerate`, { method: "POST" });
-      setData([{ tokens: next.tokens }]);
-      window.clearTimeout(copyTimer.current);
-      setRevealed({ token: next.token, name: next.name, role: next.role, scope: next.scope, action: "regenerated" });
-      setCopied(false);
-      setCopyError("");
-      setConfirming(null);
-      setFailure("");
-    } catch (problem) {
-      if (problem instanceof SignedOutError) onSignedOut();
-      else setFailure(sentence(problem.message));
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function revoke(token) {
-    setBusyAction({ kind: "revoke", name: token.name });
-    setFailure("");
-    try {
-      const next = await api(`/api/v1/tokens/${encodeURIComponent(token.name)}`, { method: "DELETE" });
-      if (!next) { onSignedOut(); return; }
-      setData([next]);
-      if (revealed?.name === token.name) dismissRevealed();
-      setFailure("");
-      setConfirming(null);
-    } catch (problem) {
-      if (problem instanceof SignedOutError) onSignedOut();
-      else setFailure(sentence(problem.message));
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  const loading = !tokens && !error;
-  return <>
-    <SettingsHead
-      title="Tokens"
-      sub={tokens && tokenLine(tokens)}
-      loading={loading}
-      refreshing={Boolean(tokens && refreshing)}
-      actionPlaceholder={<span className="skeleton skeleton-button" aria-hidden="true" />}
-    >
-      {tokens && !creating && <Button size="sm" onClick={openCreate} disabled={busy}><Plus className="size-4" aria-hidden="true" />New token</Button>}
-    </SettingsHead>
-    <p className="page-note">People, bots, and runners authenticate with tokens. Only a token's hash and short prefix are kept, so each full token is shown once, when it is made.</p>
-    {creating && <form className="panel token-form" aria-label="New token" onSubmit={create}>
-      <div className="token-form-fields">
-        <div>
-          <label className="field-label" htmlFor="token-name">Name</label>
-          <input id="token-name" className="field-control" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. octo, grokbot, or mac-mini" autoComplete="off" autoFocus disabled={busy} />
-          {nameCheck.error && <p className="form-error">{nameCheck.error}</p>}
-        </div>
-        <div>
-          <label className="field-label" htmlFor="token-role">Role</label>
-          <Select id="token-role" value={kind} onChange={setKind} disabled={busy}>
-            {tokenKinds.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </Select>
-          <p className="ticket-meta token-role-hint">{selectedKind.hint}</p>
-        </div>
-      </div>
-      <div className="token-form-actions">
-        <Button type="submit" size="sm" disabled={!nameCheck.name || Boolean(nameCheck.error) || busy} aria-busy={creatingBusy || undefined}>
-          {creatingBusy && <LoaderCircle className="size-3.5 state-working" aria-hidden="true" />}
-          {creatingBusy ? "Creating" : "Create token"}
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={closeCreate} disabled={busy}>Cancel</Button>
-      </div>
-    </form>}
-    {revealed && <section className="panel token-reveal" aria-label="New token value">
-      <div className="token-reveal-head">
-        <div>
-          <strong>{revealed.action === "regenerated" ? `Regenerated token for ${revealed.name}` : `Token created for ${revealed.name}`}</strong>
-          <p className="ticket-meta">Copy this token now. It won't be shown again.</p>
-        </div>
-        <Button type="button" variant="ghost" size="sm" onClick={dismissRevealed} aria-label="Dismiss token"><X className="size-3.5" aria-hidden="true" />Done</Button>
-      </div>
-      <div className="token-reveal-value">
-        <code className="token-secret">{revealed.token}</code>
-        <Button type="button" variant="outline" size="sm" onClick={copyToken}>
-          {copied ? <><Check className="size-3.5" aria-hidden="true" />Copied</> : <><Copy className="size-3.5" aria-hidden="true" />Copy</>}
-        </Button>
-      </div>
-      {copyError && <p className="form-error" role="alert">{copyError}</p>}
-    </section>}
-    {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
-    {failure && <ErrorBanner message={failure} />}
-    {loading && <TokensSkeleton />}
-    {activeTokens && (activeTokens.length
-      ? <ul className="list" aria-label="Tokens">{activeTokens.map(token => <TokenRow key={`${token.name}-${token.created_at}`} token={token} busy={busy} activeAction={busyAction?.name === token.name ? busyAction.kind : ""} confirming={confirming?.name === token.name ? confirming.kind : ""} onAskRegenerate={() => setConfirming({ kind: "regenerate", name: token.name })} onAskRevoke={() => setConfirming({ kind: "revoke", name: token.name })} onCancel={() => setConfirming(null)} onRegenerate={() => regenerate(token)} onRevoke={() => revoke(token)} />)}</ul>
-      : <p className="empty">No active tokens.</p>)}
-    {revokedTokens.length > 0 && <div className="token-revoked-section">
-      <Button type="button" variant="ghost" size="sm" className="token-revoked-toggle" aria-expanded={showRevoked} onClick={() => setShowRevoked(open => !open)}>
-        <ChevronRight className={cn("size-3.5 token-revoked-chevron", showRevoked && "token-revoked-chevron-open")} aria-hidden="true" />
-        {showRevoked ? `Hide revoked (${revokedTokens.length})` : `Show revoked (${revokedTokens.length})`}
-      </Button>
-      {showRevoked && <ul className="list" aria-label="Revoked tokens">{revokedTokens.map((token, index) => <TokenRow key={`${token.name}-${token.created_at}-${index}`} token={token} />)}</ul>}
-    </div>}
-  </>;
-}
-
-function TokenRow({ token, busy, activeAction = "", confirming, onAskRegenerate, onAskRevoke, onCancel, onRegenerate, onRevoke }) {
-  const [role, about] = roleLabel(token.role, token.scope);
-  const scope = scopeLabel(token.scope);
-  const revoked = Boolean(token.revoked_at);
-  const regenerating = activeAction === "regenerate";
-  const revoking = activeAction === "revoke";
-  return <li className="settings-row token-row" data-revoked={revoked || undefined}>
-    <div className="settings-row-main">
-      <strong>{token.name}</strong>
-      {token.current && <span className="pill pill-info">You</span>}
-      <span className="pill" title={about}>{role}</span>
-      {scope && <span className="pill" title={scope[1]}>{scope[0]}</span>}
-    </div>
-    <div className="token-actions">
-      {revoked && <span className="pill pill-danger">Revoked</span>}
-      {!revoked && !confirming && <>
-        <Button variant="ghost" size="sm" onClick={onAskRegenerate} disabled={busy} aria-label={`Regenerate ${token.name}`}><RefreshCw className="size-3.5" aria-hidden="true" />Regenerate</Button>
-        <Button variant="ghost" size="sm" onClick={onAskRevoke} disabled={busy} aria-label={`Revoke ${token.name}`}><Trash2 className="size-3.5" aria-hidden="true" />Revoke</Button>
-      </>}
-      {confirming === "regenerate" && <span className="token-confirm" role="group" aria-label={`Regenerate ${token.name}?`}>
-        <span className="ticket-meta">{token.current ? "Your old token stops working. This browser stays signed in." : token.role === "runner" ? "Its old token stops working; update the runner." : "Its old token stops working."}</span>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>Cancel</Button>
-        <Button variant="outline" size="sm" onClick={onRegenerate} disabled={busy} aria-busy={regenerating || undefined}>
-          {regenerating && <LoaderCircle className="size-3.5 state-working" aria-hidden="true" />}
-          {regenerating ? "Regenerating" : "Regenerate"}
-        </Button>
-      </span>}
-      {confirming === "revoke" && <span className="token-confirm" role="group" aria-label={`Revoke ${token.name}?`}>
-        <span className="ticket-meta">{token.current ? "This signs you out." : token.role === "runner" ? "Its runner stops." : token.scope ? "Its API and MCP access ends." : "Its sign-ins end."}</span>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>Keep</Button>
-        <Button variant="outline" size="sm" className="text-danger" onClick={onRevoke} disabled={busy} aria-busy={revoking || undefined}>
-          {revoking && <LoaderCircle className="size-3.5 state-working" aria-hidden="true" />}
-          {revoking ? "Revoking" : "Revoke"}
-        </Button>
-      </span>}
-    </div>
-    <dl className="token-times">
-      <div><dt>Prefix</dt><dd>{token.prefix ? <code className="token-prefix">{tokenPrefixLabel(token.prefix)}</code> : <span className="token-no-prefix">No prefix</span>}</dd></div>
-      <div><dt>Created</dt><dd><time dateTime={token.created_at}>{dayLabel(token.created_at)}</time></dd></div>
-      <div><dt>Last used</dt><dd>{token.last_used_at ? <time dateTime={token.last_used_at}>{relativeTime(token.last_used_at)}</time> : "Never"}</dd></div>
-      {revoked && <div><dt>Revoked</dt><dd><time dateTime={token.revoked_at}>{dayLabel(token.revoked_at)}</time></dd></div>}
-    </dl>
-  </li>;
 }
 
 function PipelineCard({ pipeline, isDefault, agentsByName }) {
@@ -632,9 +371,9 @@ export function PipelinesPage({ onSignedOut }) {
               </ul>
             </div>}
             {grouped.pipelineGroups.length > 0 && (grouped.hasShared
-              ? <div className="token-revoked-section">
-                <Button type="button" variant="ghost" size="sm" className="token-revoked-toggle" aria-expanded={showPipelineSpecific} onClick={() => setShowPipelineSpecific(open => !open)}>
-                  <ChevronRight className={cn("size-3.5 token-revoked-chevron", showPipelineSpecific && "token-revoked-chevron-open")} aria-hidden="true" />
+              ? <div className="agent-more-section">
+                <Button type="button" variant="ghost" size="sm" className="agent-more-toggle" aria-expanded={showPipelineSpecific} onClick={() => setShowPipelineSpecific(open => !open)}>
+                  <ChevronRight className={cn("size-3.5 agent-more-chevron", showPipelineSpecific && "agent-more-chevron-open")} aria-hidden="true" />
                   {showPipelineSpecific ? `Hide pipeline-specific (${pipelineSpecificCount})` : `Show pipeline-specific (${pipelineSpecificCount})`}
                 </Button>
                 {showPipelineSpecific && <div className="agent-preset-groups">{grouped.pipelineGroups.map(({ pipeline, groups }) => <div key={pipeline} className="agent-section-group">
@@ -651,9 +390,9 @@ export function PipelinesPage({ onSignedOut }) {
                 </ul>
               </div>)}</div>)}
             {grouped.unused.length > 0 && (hasActiveAgents
-              ? <div className="token-revoked-section">
-                <Button type="button" variant="ghost" size="sm" className="token-revoked-toggle" aria-expanded={showUnused} onClick={() => setShowUnused(open => !open)}>
-                  <ChevronRight className={cn("size-3.5 token-revoked-chevron", showUnused && "token-revoked-chevron-open")} aria-hidden="true" />
+              ? <div className="agent-more-section">
+                <Button type="button" variant="ghost" size="sm" className="agent-more-toggle" aria-expanded={showUnused} onClick={() => setShowUnused(open => !open)}>
+                  <ChevronRight className={cn("size-3.5 agent-more-chevron", showUnused && "agent-more-chevron-open")} aria-hidden="true" />
                   {showUnused ? `Hide unused (${grouped.unused.length})` : `Show unused (${grouped.unused.length})`}
                 </Button>
                 {showUnused && <ul className="list" aria-label="Unused agents">

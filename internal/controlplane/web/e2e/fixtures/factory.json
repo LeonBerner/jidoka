@@ -10898,6 +10898,60 @@
         ]
       }
     },
+    "POST /api/v1/tokens/build-02/regenerate": {
+      "body": {
+        "token": "mch_9b41f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0",
+        "name": "build-02",
+        "role": "runner",
+        "prefix": "mch_9b41",
+        "tokens": [
+          {
+            "name": "build-02",
+            "role": "runner",
+            "prefix": "mch_9b41",
+            "created_at": "2026-06-01T12:00:00Z"
+          },
+          {
+            "name": "ci-runner-old",
+            "role": "runner",
+            "prefix": "mch_1b7e",
+            "created_at": "2026-01-19T13:40:00Z",
+            "last_used_at": "2026-05-30T17:48:12Z"
+          },
+          {
+            "name": "deploy-bot",
+            "role": "operator",
+            "scope": "run",
+            "prefix": "mch_c52a",
+            "created_at": "2026-03-11T16:02:00Z",
+            "last_used_at": "2026-06-01T11:09:27Z"
+          },
+          {
+            "name": "grafana",
+            "role": "operator",
+            "scope": "read",
+            "prefix": "mch_47d0",
+            "created_at": "2026-05-04T08:30:00Z",
+            "last_used_at": "2026-06-01T11:55:00Z"
+          },
+          {
+            "name": "mac-studio",
+            "role": "runner",
+            "prefix": "mch_e910",
+            "created_at": "2026-02-27T10:21:00Z",
+            "last_used_at": "2026-06-01T11:59:57Z"
+          },
+          {
+            "name": "old-ci",
+            "role": "all",
+            "prefix": "mch_0a1c",
+            "created_at": "2025-11-03T12:00:00Z",
+            "last_used_at": "2026-02-14T09:00:00Z",
+            "revoked_at": "2026-02-20T10:15:00Z"
+          }
+        ]
+      }
+    },
     "GET /api/v1/team/members": {
       "body": {
         "members": [

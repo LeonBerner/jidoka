@@ -260,51 +260,54 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
     },
   });
 
-  const { TokensPage } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.jsx");
   const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
   clearSettingsCache();
   await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.equal(document.querySelectorAll(".token-row").length, 1));
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
 
-  // Create form disables #token-name, #token-role, Cancel and shows Creating + spinner.
+  // Create form disables #token-name, #token-role, Cancel and every row's actions, and shows Creating + spinner.
   await act(async () => [...document.querySelectorAll("button")].find(btn => btn.textContent.includes("New token")).click());
   await act(async () => setValue(document.querySelector("#token-name"), "ci-bot"));
-  const createBtn = document.querySelector('form.token-form button[type="submit"]');
+  const createBtn = document.querySelector('[data-token-form] button[type="submit"]');
   await act(async () => { createBtn.click(); });
   assert.equal(document.querySelector("#token-name").disabled, true, "token name input disabled while creating");
   assert.equal(document.querySelector("#token-role").disabled, true, "token role select disabled while creating");
+  assert.equal([...document.querySelectorAll("[data-token-form] button")].find(btn => btn.textContent === "Cancel").disabled, true);
+  assert.equal(document.querySelector('[aria-label="Regenerate bot"]').disabled, true, "row actions wait while a token is made");
   assert.match(createBtn.textContent, /Creating/);
-  assert.ok(createBtn.querySelector(".state-working"), "expected spinner on Create token button");
+  assert.equal(createBtn.getAttribute("aria-busy"), "true");
+  assert.ok(createBtn.querySelector(".lucide-loader-circle"), "expected spinner on Create token button");
 
   const nextToken = { name: "ci-bot", role: "operator", prefix: "mch_def", created_at: "2026-11-28T00:00:00Z", last_used_at: null, current: false };
   tokens = [baseToken, nextToken];
   await act(async () => createDeferred.resolve(reply(201, { token: "mch_def_secret", name: "ci-bot", role: "operator", tokens })));
-  await eventually(() => assert.equal(document.querySelectorAll(".token-row").length, 2));
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 2));
 
   // Regenerate confirmation shows Regenerating + spinner and disables Cancel.
   await act(async () => document.querySelector('[aria-label="Regenerate bot"]').click());
   const regenGroup = document.querySelector('[aria-label="Regenerate bot?"]');
-  const regenConfirmBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Regenerate");
-  const regenCancelBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Cancel");
+  const regenConfirmBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Regenerate token");
+  const regenCancelBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Keep");
   await act(async () => { regenConfirmBtn.click(); });
   assert.equal(regenCancelBtn.disabled, true);
   assert.match(regenConfirmBtn.textContent, /Regenerating/);
-  assert.ok(regenConfirmBtn.querySelector(".state-working"), "expected spinner on Regenerate confirm button");
+  assert.ok(regenConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Regenerate confirm button");
   await act(async () => regenDeferred.resolve(reply(200, { token: "mch_abc2_secret", name: "bot", role: "operator", tokens })));
   await eventually(() => assert.equal(document.querySelector('[aria-label="Regenerate bot?"]'), null));
 
   // Revoke confirmation shows Revoking + spinner and disables Keep.
   await act(async () => document.querySelector('[aria-label="Revoke bot"]').click());
   const revokeGroup = document.querySelector('[aria-label="Revoke bot?"]');
-  const revokeConfirmBtn = [...revokeGroup.querySelectorAll("button")].find(btn => btn.textContent === "Revoke");
+  const revokeConfirmBtn = [...revokeGroup.querySelectorAll("button")].find(btn => btn.textContent === "Revoke token");
   const revokeKeepBtn = [...revokeGroup.querySelectorAll("button")].find(btn => btn.textContent === "Keep");
   await act(async () => { revokeConfirmBtn.click(); });
   assert.equal(revokeKeepBtn.disabled, true);
   assert.match(revokeConfirmBtn.textContent, /Revoking/);
-  assert.ok(revokeConfirmBtn.querySelector(".state-working"), "expected spinner on Revoke confirm button");
+  assert.ok(revokeConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Revoke confirm button");
   tokens = [nextToken];
   await act(async () => revokeDeferred.resolve(reply(200, { tokens })));
-  await eventually(() => assert.equal(document.querySelectorAll(".token-row").length, 1));
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
 });
 
 test("TeamPage locks sibling controls while a change runs, scopes the spinner to it, and shows the one-time link with a clipboard fallback", { timeout: 30000 }, async context => {
@@ -617,52 +620,52 @@ test("useResource clears retrying state when setData or clearSettingsCache runs 
     },
   });
 
-  const { TokensPage } = await env.server.ssrLoadModule("/src/settings-pages.jsx");
+  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.jsx");
   const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.js");
   clearSettingsCache();
 
   // First mount populates resourceCache.
   let root = await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.equal(document.querySelectorAll(".token-row").length, 1));
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
   await act(async () => root.unmount());
 
   // Second mount renders cached tokens while background revalidation fails, showing retryable ErrorBanner.
   root = await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('.page-error[role="alert"]')?.textContent || "", /Tokens refresh failed\./));
+  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /Tokens refresh failed\./));
 
   // Start manual retry, then run a mutation (setData) before the retry resolves.
-  const retryBtn = document.querySelector(".page-error button");
+  const retryBtn = document.querySelector('[data-slot="error-banner"] button');
   await act(async () => { retryBtn.click(); });
   assert.equal(retryBtn.disabled, true);
   assert.match(retryBtn.textContent, /Retrying/);
 
   await act(async () => document.querySelector('[aria-label="Regenerate bot"]').click());
   const regenGroup = document.querySelector('[aria-label="Regenerate bot?"]');
-  const confirmBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Regenerate");
+  const confirmBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Regenerate token");
   await act(async () => { confirmBtn.click(); });
-  await eventually(() => assert.ok(document.querySelector(".token-reveal")));
+  await eventually(() => assert.ok(document.querySelector("[data-token-secret]")));
 
   // Resolving the superseded retry must clear retrying so the Retry button is not stuck disabled.
   await act(async () => retryDeferred1.resolve(reply(200, { tokens: [baseToken] })));
   await eventually(() => {
-    const btn = document.querySelector(".page-error button");
+    const btn = document.querySelector('[data-slot="error-banner"] button');
     assert.ok(btn, "error banner remains visible after superseded retry");
     assert.equal(btn.disabled, false, "Retry button must not remain stuck disabled after setData");
     assert.match(btn.textContent, /^Retry$/);
-    assert.equal(btn.querySelector(".state-working"), null);
+    assert.equal(btn.querySelector(".lucide-loader-circle"), null);
   });
 
   // Start another manual retry, then call clearSettingsCache() before it settles.
-  const retryBtn2 = document.querySelector(".page-error button");
+  const retryBtn2 = document.querySelector('[data-slot="error-banner"] button');
   await act(async () => { retryBtn2.click(); });
   assert.equal(retryBtn2.disabled, true);
   clearSettingsCache();
   await act(async () => retryDeferred2.resolve(reply(200, { tokens: [baseToken] })));
   await eventually(() => {
-    const btn = document.querySelector(".page-error button");
+    const btn = document.querySelector('[data-slot="error-banner"] button');
     assert.equal(btn.disabled, false, "Retry button must not remain stuck disabled after clearSettingsCache");
     assert.match(btn.textContent, /^Retry$/);
-    assert.equal(btn.querySelector(".state-working"), null);
+    assert.equal(btn.querySelector(".lucide-loader-circle"), null);
   });
 });
 

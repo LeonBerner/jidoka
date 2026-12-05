@@ -349,6 +349,12 @@
       "body": {
         "error": "Couldn’t load your sessions: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
       }
+    },
+    "GET /api/v1/tokens": {
+      "status": 500,
+      "body": {
+        "error": "Couldn’t load tokens: the database did not answer within 5s. Check that the control plane can reach its database, then retry."
+      }
     }
   }
 }

@@ -183,8 +183,8 @@ test.describe("desktop", () => {
     await expect(page.getByText("Say what the agent should do")).toBeVisible();
   });
 
-  test("Team tables scroll inside their own frame, and never widen the page", async ({ page }) => {
-    await open(page, "#/settings/team");
+  for (const [screen, hash] of [["Team", "#/settings/team"], ["Tokens", "#/settings/tokens"]]) test(`${screen} tables scroll inside their own frame, and never widen the page`, async ({ page }) => {
+    await open(page, hash);
     const tables = page.locator(".app-main table");
     expect(await tables.count()).toBeGreaterThan(0);
     for (const table of await tables.all()) {
@@ -221,7 +221,7 @@ test.describe("desktop", () => {
 });
 
 test.describe("loading", () => {
-  for (const hash of ["#/dashboard", "#/jobs", "#/jobs/t_gate", "#/automations", "#/runners", "#/new", "#/settings/team", "#/settings/account"]) {
+  for (const hash of ["#/dashboard", "#/jobs", "#/jobs/t_gate", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
     test(`${hash} shows a still skeleton, not Loading text, while it loads`, async ({ page }) => {
       let release;
       const held = new Promise(resolve => { release = resolve; });
