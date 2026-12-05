@@ -401,110 +401,160 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.match(warningText, /scripts\/revise\.sh \(missing\)/);
   factoryUpdates = [];
 
-  // Tokens: revoked tokens are hidden by default, prefixes and "No prefix" show on rows, and tokens can be created, regenerated and revoked.
+  // Tokens: active tokens are a table, revoked ones fold away, prefixes and "No prefix" show on rows, and tokens can be created, regenerated and revoked.
+  const activeRows = () => [...document.querySelectorAll('table[aria-label="Tokens"] tbody tr[data-token]')];
+  const confirmButton = (group, name) => [...document.querySelectorAll(`[aria-label="${group}"] button`)].find(button => button.textContent === name);
+  const revokedFold = () => [...document.querySelectorAll("details")].find(details => details.querySelector("summary").textContent.includes("Revoked tokens"));
   await go("#/settings/tokens");
   await eventually(() => assert.equal(heading(), "Tokens"));
   assert.equal(marked(), "Tokens");
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 2));
-  assert.equal(document.querySelectorAll('.token-row[data-revoked]').length, 0, "revoked tokens are hidden by default");
-  assert.match(document.querySelector(".page-sub").textContent, /2 active tokens, 1 revoked/);
-  const initialRows = [...document.querySelectorAll('[aria-label="Tokens"] .token-row')];
-  assert.match(initialRows[0].textContent, /alice.*You.*Person.*mch_1a2b…/);
-  assert.match(initialRows[1].textContent, /vm-runner.*Runner.*No prefix/);
+  assert.ok(document.querySelector('[data-tokens][data-settings-page="tokens"]'), "Tokens is drawn on the design tokens");
+  await eventually(() => assert.equal(activeRows().length, 2));
+  assert.equal(revokedFold().open, false, "revoked tokens are folded away by default");
+  assert.match(document.querySelector("[data-settings-sub]").textContent, /2 active tokens, 1 revoked/);
+  assert.match(activeRows()[0].textContent, /alice.*You.*Person.*mch_1a2b…/);
+  assert.match(activeRows()[1].textContent, /vm-runner.*Runner.*No prefix/);
 
-  // Expanding the collapsed revoked toggle reveals revoked tokens, and collapsing hides them again.
-  const revokedToggle = () => [...document.querySelectorAll("button")].find(button => /revoked \(\d+\)/.test(button.textContent));
-  assert.match(revokedToggle().textContent, /Show revoked \(1\)/);
-  await act(async () => revokedToggle().click());
-  assert.equal(document.querySelectorAll('[aria-label="Revoked tokens"] .token-row[data-revoked]').length, 1);
+  // Opening the fold shows revoked tokens without actions; closing it folds them away again.
+  assert.match(revokedFold().querySelector("summary").textContent, /Revoked tokens1 token/);
+  await act(async () => revokedFold().querySelector("summary").click());
+  assert.equal(revokedFold().open, true);
+  assert.equal(document.querySelectorAll('table[aria-label="Revoked tokens"] tr[data-revoked]').length, 1);
+  assert.match(document.querySelector('table[aria-label="Revoked tokens"] tr[data-revoked]').textContent, /old.*Person and runner/);
   assert.equal(document.querySelector('[aria-label="Revoke old"]'), null, "a revoked token cannot be revoked again");
-  assert.match(revokedToggle().textContent, /Hide revoked \(1\)/);
-  await act(async () => revokedToggle().click());
-  assert.equal(document.querySelector('[aria-label="Revoked tokens"]'), null);
+  await act(async () => revokedFold().querySelector("summary").click());
+  assert.equal(revokedFold().open, false);
 
-  // Creating a new token exposes Person, Bot (run & read-only), and Runner options, shows the full value once with a copy button, and adds its row with a prefix.
-  await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent.includes("New token")).click());
+  // Creating a new token offers Person, two bots and Runner, shows the full value once in a read-only field with a CopyButton, and adds its row with a prefix.
+  const newToken = () => [...document.querySelectorAll("button")].find(button => button.textContent === "New token");
+  await act(async () => newToken().click());
+  assert.equal(newToken(), undefined, "New token hides while its form is open");
+  assert.equal(document.activeElement, document.querySelector("#token-name"), "the form takes the focus");
   assert.deepEqual(
     [...document.querySelectorAll("#token-role option")].map(option => option.textContent),
-    ["Person (full access)", "Bot — run & inspect (MCP / API)", "Bot — read-only (MCP / API)", "Runner"],
+    ["Person (full access)", "Bot that runs jobs (MCP and API)", "Bot that reads (MCP and API)", "Runner"],
   );
+  await type("#token-name", "a/b");
+  assert.match(document.querySelector("#token-name-note").textContent, /cannot contain \//);
+  assert.equal(document.querySelector("#token-name").getAttribute("aria-invalid"), "true");
+  assert.equal(document.querySelector("[data-token-form] button[type=submit]").disabled, true);
   await type("#token-name", "mac-mini");
   await act(async () => {
     const select = document.querySelector("#token-role");
     select.value = "runner";
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await act(async () => document.querySelector('.token-form button[type="submit"]').click());
+  assert.match(document.querySelector("#token-role-note").textContent, /Polls for runs/);
+  await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
   await eventually(() => assert.ok(document.querySelector('[aria-label="New token value"]')));
   assert.deepEqual(created, [{ name: "mac-mini", role: "runner" }]);
+  assert.equal(document.querySelector("[data-token-form]"), null, "the form closes once the token is made");
   const reveal = document.querySelector('[aria-label="New token value"]');
-  assert.match(reveal.textContent, /won't be shown again/i);
-  assert.equal(reveal.querySelector(".token-secret").textContent, `mch_abcd${"0".repeat(60)}`);
-  await act(async () => [...reveal.querySelectorAll("button")].find(button => button.textContent.includes("Copy")).click());
+  assert.match(reveal.textContent, /Copy the token for mac-mini now/);
+  assert.match(reveal.textContent, /won’t be shown again/);
+  assert.equal(reveal.querySelector('[data-slot="banner"]').dataset.andon, "attention", "the secret leads on the attention tint");
+  const secretField = reveal.querySelector('input[aria-label="Token for mac-mini"]');
+  assert.equal(secretField.value, `mch_abcd${"0".repeat(60)}`);
+  assert.equal(secretField.readOnly, true);
+  assert.equal(document.activeElement, secretField, "the secret takes the focus");
+  await act(async () => reveal.querySelector('button[aria-label="Copy token"]').click());
   assert.equal(copiedText, `mch_abcd${"0".repeat(60)}`);
-  assert.match(reveal.textContent, /Copied/);
-  assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 3);
-  assert.match(document.querySelectorAll('[aria-label="Tokens"] .token-row')[2].textContent, /mac-mini.*Runner.*mch_abcd…/);
-  await act(async () => document.querySelector('[aria-label="Dismiss token"]').click());
+  await eventually(() => assert.match(reveal.querySelector('[data-slot="copy-status"]').textContent, /Copied/));
+  assert.equal(activeRows().length, 3);
+  assert.match(activeRows()[2].textContent, /mac-mini.*Runner.*mch_abcd…/);
+  await act(async () => secretField.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  assert.ok(document.querySelector('[aria-label="New token value"]'), "Escape does not throw the secret away");
+  const done = () => [...document.querySelectorAll('[aria-label="New token value"] button')].find(button => button.textContent === "Done");
+  await act(async () => done().click());
   assert.equal(document.querySelector('[aria-label="New token value"]'), null);
+  assert.equal(document.activeElement, newToken(), "putting the secret away gives the focus to New token");
+
+  // Cancel, or Escape in the form, closes it and gives the focus back to New token.
+  await act(async () => newToken().click());
+  await act(async () => document.querySelector("#token-name").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  assert.equal(document.querySelector("[data-token-form]"), null);
+  assert.equal(document.activeElement, newToken());
 
   // Creating scoped bot tokens sends role=operator with scope=run/read and shows scope badges on each row.
-  await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent.includes("New token")).click());
+  await act(async () => newToken().click());
   await type("#token-name", "grokbot");
   await act(async () => {
     const select = document.querySelector("#token-role");
     select.value = "operator:run";
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await act(async () => document.querySelector('.token-form button[type="submit"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 4));
+  await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
+  await eventually(() => assert.equal(activeRows().length, 4));
   assert.deepEqual(created[1], { name: "grokbot", role: "operator", scope: "run" });
-  assert.match(document.querySelectorAll('[aria-label="Tokens"] .token-row')[3].textContent, /grokbot.*Bot.*scope: run.*mch_abcd…/);
-  await act(async () => document.querySelector('[aria-label="Dismiss token"]').click());
+  assert.match(activeRows()[3].textContent, /grokbot.*Bot.*Runs jobs.*mch_abcd…/);
+  await act(async () => done().click());
 
-  await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent.includes("New token")).click());
+  await act(async () => newToken().click());
   await type("#token-name", "watcher");
   await act(async () => {
     const select = document.querySelector("#token-role");
     select.value = "operator:read";
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await act(async () => document.querySelector('.token-form button[type="submit"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 5));
+  await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
+  await eventually(() => assert.equal(activeRows().length, 5));
   assert.deepEqual(created[2], { name: "watcher", role: "operator", scope: "read" });
-  assert.match(document.querySelectorAll('[aria-label="Tokens"] .token-row')[4].textContent, /watcher.*Bot.*scope: read.*mch_abcd…/);
-  await act(async () => document.querySelector('[aria-label="Dismiss token"]').click());
+  assert.match(activeRows()[4].textContent, /watcher.*Bot.*Read only.*mch_abcd…/);
+  await act(async () => done().click());
 
-  // Regenerating a legacy token asks first, reveals the new token once, updates its prefix, and keeps revoked rows hidden.
+  // A failed create says why in an ErrorBanner and keeps the form open with what was typed.
+  await act(async () => newToken().click());
+  await type("#token-name", "alice");
+  await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
+  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"]')?.textContent || "", /An active token with this name exists\./));
+  assert.equal(document.querySelector("#token-name").value, "alice");
+  await act(async () => [...document.querySelectorAll("[data-token-form] button")].find(button => button.textContent === "Cancel").click());
+  assert.equal(document.querySelector('[data-slot="error-banner"]'), null, "cancelling the form takes its error with it");
+
+  // Regenerating asks first in a row under the token, says what stops working, reveals the new token once, and updates its prefix.
   await act(async () => document.querySelector('[aria-label="Regenerate vm-runner"]').click());
   assert.deepEqual(regenerated, [], "regenerating asks first");
-  assert.match(document.querySelector('[aria-label="Regenerate vm-runner?"]').textContent, /update the runner/);
-  await act(async () => [...document.querySelectorAll('[aria-label="Regenerate vm-runner?"] button')].find(button => button.textContent === "Regenerate").click());
-  await eventually(() => assert.equal(document.querySelector(".token-secret")?.textContent, `mch_ef99${"1".repeat(60)}`));
+  const regenerateQuestion = document.querySelector('[aria-label="Regenerate vm-runner?"]');
+  assert.ok(regenerateQuestion.closest("tr[data-confirm-row]"), "the question sits in its own row");
+  assert.match(regenerateQuestion.textContent, /runner stops until it has the new one/);
+  assert.equal(document.activeElement.textContent, "Keep", "the question takes the focus to Keep");
+  assert.equal(document.querySelector('[aria-label="Revoke alice"]').disabled, true, "other rows wait while a question is open");
+  await act(async () => confirmButton("Regenerate vm-runner?", "Regenerate token").click());
+  await eventually(() => assert.equal(document.querySelector('[aria-label="New token value"] input')?.value, `mch_ef99${"1".repeat(60)}`));
+  assert.match(document.querySelector('[aria-label="New token value"]').textContent, /Copy the new token for vm-runner now/);
   assert.deepEqual(regenerated, ["vm-runner"]);
-  const vmRow = [...document.querySelectorAll('[aria-label="Tokens"] .token-row')].find(row => row.textContent.includes("vm-runner"));
+  assert.equal(document.querySelector('[aria-label="Regenerate vm-runner?"]'), null);
+  const vmRow = activeRows().find(row => row.textContent.includes("vm-runner"));
   assert.match(vmRow.textContent, /mch_ef99…/);
   assert.doesNotMatch(vmRow.textContent, /No prefix/);
-  assert.match(revokedToggle().textContent, /Show revoked \(2\)/);
+  assert.match(revokedFold().querySelector("summary").textContent, /2 tokens/);
 
   // Navigating away and back never shows the plaintext token again.
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
   await go("#/settings/tokens");
   await eventually(() => assert.equal(heading(), "Tokens"));
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 5));
+  await eventually(() => assert.equal(activeRows().length, 5));
   assert.equal(document.querySelector('[aria-label="New token value"]'), null);
 
-  // Revoking asks first, hides the revoked token from the active list, and revoking your own signs you out.
-  await act(async () => document.querySelector('[aria-label="Revoke vm-runner"]').click());
+  // Revoking asks first and says what stops; Keep puts the focus back on Revoke.
+  const revokeRunner = () => document.querySelector('[aria-label="Revoke vm-runner"]');
+  await act(async () => revokeRunner().click());
   assert.deepEqual(revoked, [], "revoking asks first");
-  assert.match(document.querySelector('[aria-label="Revoke vm-runner?"]').textContent, /Its runner stops/);
-  await act(async () => [...document.querySelectorAll('[aria-label="Revoke vm-runner?"] button')].find(button => button.textContent === "Revoke").click());
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 4));
-  assert.match(revokedToggle().textContent, /Show revoked \(3\)/);
+  assert.match(document.querySelector('[aria-label="Revoke vm-runner?"]').textContent, /Its runner stops taking jobs, and the token can’t be brought back/);
+  await act(async () => confirmButton("Revoke vm-runner?", "Keep").click());
+  assert.equal(document.querySelector('[aria-label="Revoke vm-runner?"]'), null);
+  assert.equal(document.activeElement, revokeRunner());
+  await act(async () => revokeRunner().click());
+  await act(async () => confirmButton("Revoke vm-runner?", "Revoke token").click());
+  await eventually(() => assert.equal(activeRows().length, 4));
+  assert.match(revokedFold().querySelector("summary").textContent, /3 tokens/);
   assert.deepEqual(revoked, ["vm-runner"]);
+
+  // Revoking your own token warns that it signs you out, then does.
   await act(async () => document.querySelector('[aria-label="Revoke alice"]').click());
-  await act(async () => [...document.querySelectorAll('[aria-label="Revoke alice?"] button')].find(button => button.textContent === "Revoke").click());
+  assert.match(document.querySelector('[aria-label="Revoke alice?"]').textContent, /This signs you out/);
+  await act(async () => confirmButton("Revoke alice?", "Revoke token").click());
   await eventually(() => assert.ok(document.querySelector("#token"), "signed out"));
 });
 
@@ -654,10 +704,11 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   await go("#/settings/tokens");
   await eventually(() => assert.equal(heading(), "Tokens"));
-  assert.ok(document.querySelector(".settings-head .page-sub .skeleton-sub"));
-  assert.ok(document.querySelector(".settings-head-actions .skeleton-button"), "Tokens reserves New token button geometry");
-  assert.match(document.querySelector(".settings-skeleton").textContent, /Loading tokens/);
-  assert.equal(document.querySelectorAll(".settings-skeleton .token-row").length, 3);
+  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
+  assert.equal([...document.querySelectorAll("button")].find(button => button.textContent === "New token"), undefined, "New token waits for the list");
+  assert.equal(document.querySelector("[data-settings-skeleton]")?.getAttribute("role"), "status");
+  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading tokens/);
+  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 3, "three rows of the tokens table");
 
   await go("#/settings/pipelines");
   await eventually(() => assert.equal(heading(), "Pipelines and agents"));
@@ -687,7 +738,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await go("#/settings/linear");
   await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID/));
   await go("#/settings/tokens");
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 1));
+  await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1));
   await go("#/settings/pipelines");
   await eventually(() => assert.equal(document.querySelectorAll(".preset-card").length, 1));
 
@@ -726,11 +777,11 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   // Tokens and Presets also render immediately from SWR cache while background refresh is pending.
   await go("#/settings/tokens");
-  assert.equal(document.querySelector(".settings-skeleton"), null);
-  assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 1);
-  assert.ok(document.querySelector('.settings-refresh[aria-label="Refreshing Tokens"]'));
+  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
+  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1);
+  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Tokens"]'));
   await release("/api/v1/tokens");
-  await eventually(() => assert.equal(document.querySelector(".settings-refresh"), null));
+  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   await go("#/settings/pipelines");
   assert.equal(document.querySelector(".settings-skeleton"), null);
@@ -866,7 +917,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
 
   // Warm the Tokens cache and App's setup state.
   await eventually(() => assert.equal(heading(), "Tokens"));
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 1));
+  await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1));
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
 
@@ -874,26 +925,26 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   holdRoutes = new Set(["/api/v1/tokens", "/api/v1/setup"]);
   await go("#/settings/tokens");
   assert.equal(heading(), "Tokens");
-  assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 1);
+  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1);
   await eventually(() => assert.equal((pending.get("/api/v1/tokens") || []).length, 1));
 
   await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent.includes("New token")).click());
   await type("#token-name", "mac-mini");
-  await act(async () => document.querySelector('.token-form button[type="submit"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 2));
+  await act(async () => document.querySelector('[data-token-form] button[type="submit"]').click());
+  await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2));
   assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
 
   // Resolving the stale pre-mutation GET must not clobber component state or resourceCache.
   await releaseAll("/api/v1/tokens");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
-  assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 2);
+  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2);
   assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
 
   await go("#/settings/github");
   await eventually(() => assert.equal(heading(), "GitHub"));
   await go("#/settings/tokens");
   assert.equal(heading(), "Tokens");
-  assert.equal(document.querySelectorAll('[aria-label="Tokens"] .token-row').length, 2, "resourceCache kept the created token");
+  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2, "resourceCache kept the created token");
   assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
   await releaseAll("/api/v1/tokens");
 

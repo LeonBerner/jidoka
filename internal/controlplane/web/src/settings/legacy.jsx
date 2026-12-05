@@ -1,8 +1,8 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
 
-// The Settings pages not yet on the tokens (Tokens, Pipelines and agents)
-// share this head. It draws in the legacy palette, so it stays readable inside
+// The Settings page not yet on the tokens (Pipelines and agents) uses this
+// head. It draws in the legacy palette, so it stays readable inside
 // the dark legacy region the shell puts those pages in. Each page moves to
 // settings/head.jsx in its own screen issue, and the last one deletes this
 // file.
