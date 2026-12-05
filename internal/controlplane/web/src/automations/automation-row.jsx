@@ -24,7 +24,7 @@ function Name({ automation }) {
 function Repository({ automation }) {
   return <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
     <span>{automation.repo}</span>
-    {automation.base_branch && <Code>{automation.base_branch}</Code>}
+    {automation.base_branch && <Code className="leading-4">{automation.base_branch}</Code>}
   </div>;
 }
 
@@ -58,8 +58,8 @@ export function AutomationRow({ automation, running, now, canRun, onRun, onEdit,
   </TableRow>;
 }
 
-// AutomationItem is the same automation on a phone: its name, its schedule and
-// its last run, then the actions on a row of their own.
+// AutomationItem is the same automation on a phone: its name, its schedule, and
+// its last run with the actions beside it.
 export function AutomationItem({ automation, running, now, canRun, onRun, onEdit, onDelete }) {
   return <li data-automation={automation.name} data-source={automation.editable ? "saved" : "file"} className="flex flex-col gap-2 border-b border-border-subtle px-3 py-3 text-sm last:border-b-0">
     <Name automation={automation} />
@@ -67,9 +67,9 @@ export function AutomationItem({ automation, running, now, canRun, onRun, onEdit
       <AutomationSchedule automation={automation} />
       {automation.schedule && <span className="text-xs text-text-secondary"><NextDue automation={automation} now={now} labelled /></span>}
     </div>
-    <LastRun automation={automation} running={running} now={now} />
-    {canRun && <div className="flex justify-end">
-      <AutomationActions automation={automation} onRun={onRun} onEdit={onEdit} onDelete={onDelete} />
-    </div>}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <LastRun automation={automation} running={running} now={now} />
+      {canRun && <div className="ml-auto"><AutomationActions automation={automation} onRun={onRun} onEdit={onEdit} onDelete={onDelete} /></div>}
+    </div>
   </li>;
 }

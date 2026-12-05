@@ -12,7 +12,7 @@ export function AutomationSchedule({ automation }) {
   return <div data-schedule className="flex min-w-0 flex-col gap-1">
     {words && <span data-schedule-words className="text-text-primary">{words}</span>}
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
-      <Code data-schedule-cron>{automation.schedule}</Code>
+      <Code data-schedule-cron className="leading-4">{automation.schedule}</Code>
       {automation.timezone && <span>{automation.timezone}</span>}
     </span>
   </div>;

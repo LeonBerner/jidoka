@@ -5,8 +5,11 @@ import { columns, columnClass } from "./automation-columns.js";
 import { AutomationItem, AutomationRow } from "./automation-row.jsx";
 
 // AutomationHead names the columns. Its actions column has no visible name.
+// The head does not stick: the table is a few dozen rows at most and scrolls
+// with the page, and a second sticky element beside the sidebar would hide
+// the first row under it.
 export function AutomationHead() {
-  return <TableHeader>
+  return <TableHeader className="static">
     <TableRow>{columns.map(item => <TableHead key={item.key} data-column={item.key} className={columnClass[item.key]}>
       {item.hiddenLabel ? <span className="sr-only">{item.label}</span> : item.label}
     </TableHead>)}</TableRow>

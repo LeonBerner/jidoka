@@ -9871,7 +9871,7 @@
             "prompt": "List the branches in acme/api with no commit in 60 days and no open pull request. Delete the ones already merged, and list the rest in the report.",
             "editable": true,
             "last_ticket": {
-              "id": "t_running",
+              "id": "t_queued",
               "intake": "schedule:stale-branches",
               "source": "schedule",
               "repo": "acme/api",
