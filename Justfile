@@ -1,5 +1,10 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# Regenerate the Go and TypeScript code from the protobuf contract in api/.
+generate:
+    cd internal/controlplane/web && npm ci
+    scripts/generate.sh
+
 frontend:
     cd internal/controlplane/web && npm ci && npm run build
 
@@ -76,6 +81,7 @@ format-check:
 
 check:
     python3 -m unittest discover -s scripts -p 'test_*.py'
+    just generate
     cd internal/controlplane/web && npm ci && npm test && npm run build
     just format-check
     python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'

@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// Access is the least access a caller needs to call a method. Every method in
+// the API states one, and the control plane checks it before the handler runs.
+enum Access {
+  // ACCESS_UNSPECIFIED is the zero value. A method that carries it is a bug, and
+  // a test fails for it.
+  ACCESS_UNSPECIFIED = 0;
+  // ACCESS_PUBLIC needs no credentials.
+  ACCESS_PUBLIC = 1;
+  // ACCESS_READ lets any signed-in user or token with read scope or more call
+  // the method.
+  ACCESS_READ = 2;
+  // ACCESS_RUN also lets the caller start, stop and decide on jobs.
+  ACCESS_RUN = 3;
+  // ACCESS_ADMIN needs a full-scope operator token or an admin user.
+  ACCESS_ADMIN = 4;
+}
+
+extend google.protobuf.MethodOptions {
+  // access is the Access a caller needs to call the method. Number 50001 is in
+  // the range protobuf leaves to a project's own options.
+  Access access = 50001;
+}
