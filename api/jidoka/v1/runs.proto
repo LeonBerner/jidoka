@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// RunService is what a run did: its output as it ran, and the change it could
+// not push. The runs themselves, with their steps and results, come with the job
+// in JobService.GetJob.
+service RunService {
+  // ListRunEvents returns one page of what a run printed and did, after a
+  // cursor. Call it again with next_cursor until a page comes back empty to
+  // follow a run. It fails with NOT_FOUND when no run has that ID.
+  rpc ListRunEvents(ListRunEventsRequest) returns (ListRunEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetRunPatch returns the change a run saved as a patch because it could not
+  // push it, ready for git am. It fails with NOT_FOUND when no run has that ID
+  // or the run saved no patch.
+  rpc GetRunPatch(GetRunPatchRequest) returns (GetRunPatchResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+}
+
+// ListRunEventsRequest names the run and where to read from.
+message ListRunEventsRequest {
+  // run_id identifies the run.
+  string run_id = 1;
+  // after_cursor is the next_cursor of the previous page. It is 0 to read from
+  // the start.
+  int64 after_cursor = 2;
+}
+
+// ListRunEventsResponse is a page of a run's events.
+message ListRunEventsResponse {
+  // events are up to 128 events after the cursor, in order.
+  repeated RunEvent events = 1;
+  // next_cursor is the cursor to read the next page from. It is the request's
+  // after_cursor when the page is empty.
+  int64 next_cursor = 2;
+}
+
+// RunEvent is one thing a run did or printed.
+message RunEvent {
+  // sequence orders the events of a run. It is the event's cursor.
+  int64 sequence = 1;
+  // time is when the runner saw it. It is unset when the runner sent no time
+  // this version can read.
+  google.protobuf.Timestamp time = 2;
+  // type says what happened, such as "step.started" or "process.output". The
+  // runner chooses it, so a newer runner can send a type this version does not
+  // know.
+  string type = 3;
+  // stream is "stdout" or "stderr" for process output.
+  string stream = 4;
+  // message is a short line about the event, such as "name=test" for the start
+  // of a step.
+  string message = 5;
+  // data is the bytes of process output.
+  bytes data = 6;
+}
+
+// GetRunPatchRequest names the run.
+message GetRunPatchRequest {
+  // run_id identifies the run.
+  string run_id = 1;
+}
+
+// GetRunPatchResponse is a run's saved change.
+message GetRunPatchResponse {
+  // patch is the change, in the format git am reads.
+  bytes patch = 1;
+  // file_name is a name to save it under, such as "job_123.patch".
+  string file_name = 2;
+}

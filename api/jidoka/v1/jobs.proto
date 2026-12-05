@@ -1,0 +1,743 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "jidoka/v1/access.proto";
+import "jidoka/v1/runners.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// JobService is the work Jidoka does. A job runs one pipeline on one
+// repository, as one or more runs, and ends in a pull request, a failure or a
+// cancellation.
+service JobService {
+  // CreateJob starts a job. A repeated key returns the job the first call
+  // created, so a caller can retry safely. It fails with INVALID_ARGUMENT when
+  // the key, repository, pipeline, inputs or work are not valid, such as a
+  // repository that is not connected.
+  rpc CreateJob(CreateJobRequest) returns (CreateJobResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // ListJobs returns jobs, newest first unless sorted otherwise, either as a
+  // page of the full list or as the board.
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetJob returns everything about one job: the job, its history, its runs and
+  // their steps, the jobs it started and what keeps a queued run from
+  // starting. It fails with NOT_FOUND when no job has that ID.
+  rpc GetJob(GetJobRequest) returns (GetJobResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // CancelJob stops a job that has not ended, or holds a pull request for
+  // review. Its runner stops the work. It fails with NOT_FOUND when no job has
+  // that ID, and with FAILED_PRECONDITION when the job ended already.
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // RerunJob runs a job that ended again, from its first step or from the step
+  // that failed. It fails with NOT_FOUND when no job has that ID, with
+  // FAILED_PRECONDITION while the job is still running or waiting, and with
+  // INVALID_ARGUMENT when from_step cannot be resumed from.
+  rpc RerunJob(RerunJobRequest) returns (RerunJobResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // ApproveGate lets a job that waits at an approval gate carry on with the
+  // step after it. It fails with NOT_FOUND when no job has that ID, and with
+  // FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
+  // is no longer in its pipeline.
+  rpc ApproveGate(ApproveGateRequest) returns (ApproveGateResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // DenyGate ends a job that waits at an approval gate. It fails with
+  // NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
+  // job does not wait at a gate.
+  rpc DenyGate(DenyGateRequest) returns (DenyGateResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+  }
+
+  // DeleteJob removes a job that ended, with its runs, logs and history, for
+  // good. It fails with NOT_FOUND when no job has that ID.
+  rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// JobState is where a job is in its life.
+enum JobState {
+  // JOB_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
+  JOB_STATE_UNSPECIFIED = 0;
+  // JOB_STATE_QUEUED means the job waits for a runner to take a run.
+  JOB_STATE_QUEUED = 1;
+  // JOB_STATE_RUNNING means a runner is running the job.
+  JOB_STATE_RUNNING = 2;
+  // JOB_STATE_WAITING means the job is paused at an approval gate and needs a
+  // person to approve or deny it.
+  JOB_STATE_WAITING = 3;
+  // JOB_STATE_PR_READY means the job opened a pull request that is not merged
+  // yet. PullRequest.waits_for_checks says whether Jidoka merges it once its
+  // checks pass or a person has to.
+  JOB_STATE_PR_READY = 4;
+  // JOB_STATE_DONE means the job ended well.
+  JOB_STATE_DONE = 5;
+  // JOB_STATE_FAILED means the job ended in failure.
+  JOB_STATE_FAILED = 6;
+  // JOB_STATE_CANCELLED means a person cancelled the job.
+  JOB_STATE_CANCELLED = 7;
+}
+
+// RunState is where one run of a job is.
+enum RunState {
+  // RUN_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
+  RUN_STATE_UNSPECIFIED = 0;
+  // RUN_STATE_QUEUED means no runner has taken the run yet.
+  RUN_STATE_QUEUED = 1;
+  // RUN_STATE_RUNNING means a runner is running it.
+  RUN_STATE_RUNNING = 2;
+  // RUN_STATE_WAITING means it stopped at an approval gate.
+  RUN_STATE_WAITING = 3;
+  // RUN_STATE_SUCCEEDED means every step passed.
+  RUN_STATE_SUCCEEDED = 4;
+  // RUN_STATE_FAILED means a step failed.
+  RUN_STATE_FAILED = 5;
+  // RUN_STATE_CANCELLED means someone cancelled it.
+  RUN_STATE_CANCELLED = 6;
+  // RUN_STATE_TIMED_OUT means it ran out of time.
+  RUN_STATE_TIMED_OUT = 7;
+  // RUN_STATE_INTERRUPTED means its runner went away before it ended.
+  RUN_STATE_INTERRUPTED = 8;
+}
+
+// StepState is where one step of a run is.
+enum StepState {
+  // STEP_STATE_UNSPECIFIED means the runner recorded no state for the step, as
+  // with a run from before states were recorded.
+  STEP_STATE_UNSPECIFIED = 0;
+  // STEP_STATE_PENDING means the step has not started and the run is not over.
+  STEP_STATE_PENDING = 1;
+  // STEP_STATE_RUNNING means the step is running now.
+  STEP_STATE_RUNNING = 2;
+  // STEP_STATE_SUCCEEDED means the step passed.
+  STEP_STATE_SUCCEEDED = 3;
+  // STEP_STATE_FAILED means the step failed.
+  STEP_STATE_FAILED = 4;
+  // STEP_STATE_SKIPPED means the step did not run, or an earlier run already
+  // did it.
+  STEP_STATE_SKIPPED = 5;
+  // STEP_STATE_WAITING means the gate step waits for a decision.
+  STEP_STATE_WAITING = 6;
+  // STEP_STATE_APPROVED means a person approved the gate step.
+  STEP_STATE_APPROVED = 7;
+  // STEP_STATE_DENIED means a person denied the gate step.
+  STEP_STATE_DENIED = 8;
+  // STEP_STATE_TIMED_OUT means the step ran out of time, or nobody decided its
+  // gate in time.
+  STEP_STATE_TIMED_OUT = 9;
+  // STEP_STATE_CANCELLED means the step ended because the run was cancelled.
+  STEP_STATE_CANCELLED = 10;
+  // STEP_STATE_HELD means the step passed but its result waits for a person,
+  // such as a merge step whose pull request is held for review.
+  STEP_STATE_HELD = 11;
+  // STEP_STATE_UNKNOWN means the control plane has no record of what the step
+  // did, such as a step of a run from before steps were recorded.
+  STEP_STATE_UNKNOWN = 12;
+}
+
+// StepKind is what a step does.
+enum StepKind {
+  // STEP_KIND_UNSPECIFIED means the runner did not say, as with a run from
+  // before kinds were recorded.
+  STEP_KIND_UNSPECIFIED = 0;
+  // STEP_KIND_COMMAND runs a command or an agent.
+  STEP_KIND_COMMAND = 1;
+  // STEP_KIND_GATE pauses the run until a person decides.
+  STEP_KIND_GATE = 2;
+  // STEP_KIND_TRIGGER starts another pipeline as a linked job.
+  STEP_KIND_TRIGGER = 3;
+}
+
+// GateDecision is how a person, or time, resolved an approval gate.
+enum GateDecision {
+  // GATE_DECISION_UNSPECIFIED means the gate is not decided yet.
+  GATE_DECISION_UNSPECIFIED = 0;
+  // GATE_DECISION_APPROVED means a person approved the gate.
+  GATE_DECISION_APPROVED = 1;
+  // GATE_DECISION_DENIED means a person denied the gate.
+  GATE_DECISION_DENIED = 2;
+  // GATE_DECISION_TIMED_OUT means nobody decided before the gate's timeout.
+  GATE_DECISION_TIMED_OUT = 3;
+}
+
+// PullRequestState is what the forge says about a pull request.
+enum PullRequestState {
+  // PULL_REQUEST_STATE_UNSPECIFIED means Jidoka has not read the state yet.
+  PULL_REQUEST_STATE_UNSPECIFIED = 0;
+  // PULL_REQUEST_STATE_OPEN means the pull request is open.
+  PULL_REQUEST_STATE_OPEN = 1;
+  // PULL_REQUEST_STATE_MERGED means the pull request merged.
+  PULL_REQUEST_STATE_MERGED = 2;
+  // PULL_REQUEST_STATE_CLOSED means the pull request closed without merging.
+  PULL_REQUEST_STATE_CLOSED = 3;
+}
+
+// MergeDecision is what the merge gate decided about a pull request.
+enum MergeDecision {
+  // MERGE_DECISION_UNSPECIFIED means the merge gate did not run, or said
+  // something this version does not know.
+  MERGE_DECISION_UNSPECIFIED = 0;
+  // MERGE_DECISION_APPROVE means the merge gate found the pull request safe to
+  // merge.
+  MERGE_DECISION_APPROVE = 1;
+  // MERGE_DECISION_HUMAN_REVIEW means the merge gate left the pull request for
+  // a person.
+  MERGE_DECISION_HUMAN_REVIEW = 2;
+}
+
+// MergeRisk is how risky the merge gate judged a pull request.
+enum MergeRisk {
+  // MERGE_RISK_UNSPECIFIED means the merge gate did not run, or said something
+  // this version does not know.
+  MERGE_RISK_UNSPECIFIED = 0;
+  // MERGE_RISK_LOW means a low risk.
+  MERGE_RISK_LOW = 1;
+  // MERGE_RISK_MEDIUM means a medium risk.
+  MERGE_RISK_MEDIUM = 2;
+  // MERGE_RISK_HIGH means a high risk.
+  MERGE_RISK_HIGH = 3;
+}
+
+// HistoryKind is where an entry in a job's history came from.
+enum HistoryKind {
+  // HISTORY_KIND_UNSPECIFIED is the zero value. The control plane never sends
+  // it.
+  HISTORY_KIND_UNSPECIFIED = 0;
+  // HISTORY_KIND_REQUEST is the request that started the job.
+  HISTORY_KIND_REQUEST = 1;
+  // HISTORY_KIND_COMMENT is a comment a person made on the job.
+  HISTORY_KIND_COMMENT = 2;
+  // HISTORY_KIND_REVIEW is a review of the job's pull request.
+  HISTORY_KIND_REVIEW = 3;
+  // HISTORY_KIND_CI is a result from the pull request's checks.
+  HISTORY_KIND_CI = 4;
+  // HISTORY_KIND_REPORT is what a run reported when it ended.
+  HISTORY_KIND_REPORT = 5;
+  // HISTORY_KIND_MESSAGE is something Jidoka said about the job, such as why it
+  // failed.
+  HISTORY_KIND_MESSAGE = 6;
+}
+
+// JobSort orders a list of jobs.
+enum JobSort {
+  // JOB_SORT_UNSPECIFIED is the same as JOB_SORT_CREATED.
+  JOB_SORT_UNSPECIFIED = 0;
+  // JOB_SORT_CREATED puts the job created last first.
+  JOB_SORT_CREATED = 1;
+  // JOB_SORT_UPDATED puts the job that changed last first.
+  JOB_SORT_UPDATED = 2;
+}
+
+// JobListView picks how ListJobs shapes its answer.
+enum JobListView {
+  // JOB_LIST_VIEW_UNSPECIFIED is the same as JOB_LIST_VIEW_LIST.
+  JOB_LIST_VIEW_UNSPECIFIED = 0;
+  // JOB_LIST_VIEW_LIST is one page of every matching job, as limit and offset
+  // say.
+  JOB_LIST_VIEW_LIST = 1;
+  // JOB_LIST_VIEW_BOARD is every job that has not ended, plus the jobs that
+  // ended last, as done_limit says.
+  JOB_LIST_VIEW_BOARD = 2;
+}
+
+// CreateJobRequest says what work to do, where, and how. A job either works on
+// an issue of the repository or on a prompt.
+message CreateJobRequest {
+  // key identifies this request. The same key always gets the same job, so a
+  // retry cannot start a second one. It is required, and at most 200 bytes.
+  string key = 1;
+  // repository is the connected repository to work on, as "owner/name".
+  string repository = 2;
+  // pipeline is the pipeline to run. It is empty for the default pipeline.
+  string pipeline = 3;
+  // base_branch is the branch the pull request is based on. It is empty for the
+  // repository's default branch.
+  string base_branch = 4;
+  // inputs are the values of the pipeline's inputs, by name.
+  map<string, string> inputs = 5;
+  // harness is the agent harness to run in place of the pipeline's. It is empty
+  // when the pipeline's agents choose.
+  string harness = 6;
+  // model is the model to run in place of the pipeline's. It is empty when the
+  // pipeline's agents choose.
+  string model = 7;
+  // runs_on names the host labels a runner needs to take the job's runs, in
+  // place of the pipeline's. It is empty when the pipeline chooses.
+  repeated string runs_on = 8;
+  // title is the job's title. It is empty to take the first line of the prompt,
+  // or the issue's title.
+  string title = 9;
+  // work is what the job does.
+  oneof work {
+    // prompt tells the agents what to do.
+    string prompt = 10;
+    // issue_number names an issue of the repository to work on.
+    int32 issue_number = 11;
+  }
+}
+
+// CreateJobResponse is the job a request started or found.
+message CreateJobResponse {
+  // job is the job for the request's key.
+  Job job = 1;
+  // created is false when the key had a job already.
+  bool created = 2;
+}
+
+// ListJobsRequest filters and orders the jobs to list. Every filter is optional.
+message ListJobsRequest {
+  // repository keeps the jobs of one repository, as "owner/name".
+  string repository = 1;
+  // source keeps the jobs that came from one source, such as "web", "api",
+  // "schedule" or a tracker's name such as "linear".
+  string source = 2;
+  // states keeps the jobs in any of these states.
+  repeated JobState states = 3;
+  // sort orders the jobs.
+  JobSort sort = 4;
+  // view says how to shape the answer.
+  JobListView view = 5;
+  // limit is the page size of the list view. It is from 1 to 200, and 200 when
+  // it is 0.
+  int32 limit = 6;
+  // offset is how many matching jobs the list view skips.
+  int32 offset = 7;
+  // done_limit is how many ended jobs the board view shows. It is from 1 to
+  // 200, and 20 when it is 0.
+  int32 done_limit = 8;
+}
+
+// ListJobsResponse is the jobs matching a request, with what the filters can
+// offer.
+message ListJobsResponse {
+  // jobs are the matching jobs. The board view lists the jobs that have not
+  // ended first, oldest first.
+  repeated Job jobs = 1;
+  // total is how many jobs match, whatever the page size.
+  int32 total = 2;
+  // limit is the page size used.
+  int32 limit = 3;
+  // offset is how many matching jobs were skipped.
+  int32 offset = 4;
+  // has_more is true when more matching jobs follow this page.
+  bool has_more = 5;
+  // done_total is how many ended jobs match. It is set in the board view only.
+  optional int32 done_total = 6;
+  // done_limit is how many ended jobs the board shows. It is set in the board
+  // view only.
+  optional int32 done_limit = 7;
+  // counts are how many jobs are in each state, within the repository and
+  // source of the request.
+  JobCounts counts = 8;
+  // sources are the sources jobs came from, within the repository of the
+  // request.
+  repeated string sources = 9;
+}
+
+// JobCounts is how many jobs are in each group the web app filters by.
+message JobCounts {
+  // queued is the jobs that wait for a runner.
+  int32 queued = 1;
+  // running is the jobs a runner is running.
+  int32 running = 2;
+  // waiting is the jobs paused at an approval gate.
+  int32 waiting = 3;
+  // done is the jobs that ended well, or have a pull request that is not merged
+  // yet.
+  int32 done = 4;
+  // failed is the jobs that failed.
+  int32 failed = 5;
+  // needs_person is the jobs paused at a gate or holding a pull request for a
+  // person.
+  int32 needs_person = 6;
+  // cancelled is the jobs a person cancelled.
+  int32 cancelled = 7;
+}
+
+// GetJobRequest names the job.
+message GetJobRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+}
+
+// GetJobResponse is one job with everything the job page shows.
+message GetJobResponse {
+  // job is the job.
+  Job job = 1;
+  // history is what happened on the job, oldest first.
+  repeated HistoryEntry history = 2;
+  // runs are the job's runs, oldest first.
+  repeated Run runs = 3;
+  // figures say what the job cost and how much help it needed.
+  JobFigures figures = 4;
+  // steps are the steps of the job's pipeline, in order, with the agents each
+  // runs. It is empty when the pipeline no longer exists.
+  repeated PipelineStep steps = 5;
+  // waiting_for_harnesses names the harnesses that keep a queued run from
+  // starting, because no online runner has them. It is empty when the latest
+  // run is not queued or a runner could take it.
+  repeated string waiting_for_harnesses = 6;
+  // waiting_for_labels names the host labels that keep a queued run from
+  // starting, because no online runner has them.
+  repeated string waiting_for_labels = 7;
+  // children are the jobs this job started, such as with a trigger step.
+  repeated ChildJob children = 8;
+}
+
+// Job is one job, as a list and the job page show it.
+message Job {
+  // id identifies the job.
+  string id = 1;
+  // title is a short name for the work.
+  string title = 2;
+  // state is where the job is.
+  JobState state = 3;
+  // repository is the repository the job works on, as "owner/name".
+  string repository = 4;
+  // base_branch is the branch the pull request is based on. It is empty for the
+  // repository's default branch.
+  string base_branch = 5;
+  // pipeline is the pipeline the job runs.
+  string pipeline = 6;
+  // harness is the harness the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string harness = 7;
+  // model is the model the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string model = 8;
+  // inputs are the values the pipeline's inputs have for this job, by name.
+  map<string, string> inputs = 9;
+  // runs_on names the host labels a runner needs to take the job's runs.
+  repeated string runs_on = 10;
+  // source is where the job came from: "web", "api", "schedule", "trigger", or
+  // a tracker's name such as "linear". A tracker added later sends its own
+  // name, so this is not an enum.
+  string source = 11;
+  // source_url links to the issue or message the job came from. It is empty
+  // when there is none.
+  string source_url = 12;
+  // created_by is the name of the person or token that started the job.
+  string created_by = 13;
+  // created_at is when the job was created.
+  google.protobuf.Timestamp created_at = 14;
+  // updated_at is when the job last changed.
+  google.protobuf.Timestamp updated_at = 15;
+  // gate is the approval gate the job waits at, or the last one it passed. It
+  // is unset when the job never reached a gate.
+  Gate gate = 16;
+  // parent_id is the job that started this one. It is empty for a job a person
+  // or an outside system started.
+  string parent_id = 17;
+  // pull_request is the pull request the job opened. It is unset until there
+  // is one.
+  PullRequest pull_request = 18;
+  // merge_gate is the merge gate's judgment of the pull request. It is unset
+  // when the merge gate did not run.
+  MergeGate merge_gate = 19;
+}
+
+// Gate is an approval gate on a job, and how it was decided.
+message Gate {
+  // step is the pipeline step that holds the gate.
+  string step = 1;
+  // message asks the approver what they are deciding.
+  string message = 2;
+  // details is more for the approver to read, such as the change's diff stat.
+  string details = 3;
+  // waiting_since is when the job started to wait.
+  google.protobuf.Timestamp waiting_since = 4;
+  // timeout_at is when the gate times out. It is unset when it never does.
+  google.protobuf.Timestamp timeout_at = 5;
+  // decided_by is the name of whoever decided. It is empty before a decision
+  // and when time decided.
+  string decided_by = 6;
+  // decided_at is when the gate was decided. It is unset before a decision.
+  google.protobuf.Timestamp decided_at = 7;
+  // decision is how the gate was decided.
+  GateDecision decision = 8;
+  // reason is what the decider said about the decision.
+  string reason = 9;
+}
+
+// PullRequest is the pull request a job opened.
+message PullRequest {
+  // number is the pull request's number on its forge.
+  int32 number = 1;
+  // state is what Jidoka last read about it from the forge.
+  PullRequestState state = 2;
+  // state_changed_at is when Jidoka saw the state change. It is unset when it
+  // did not.
+  google.protobuf.Timestamp state_changed_at = 3;
+  // url links to the pull request on its forge.
+  string url = 4;
+  // waits_for_checks is true while Jidoka holds the pull request until its
+  // checks pass, to merge it. It is false when a person has to merge it.
+  bool waits_for_checks = 5;
+}
+
+// MergeGate is the merge gate's judgment of a job's pull request.
+message MergeGate {
+  // decision is what the merge gate decided.
+  MergeDecision decision = 1;
+  // risk is how risky it judged the pull request.
+  MergeRisk risk = 2;
+  // reason is why, in its own words.
+  string reason = 3;
+}
+
+// HistoryEntry is one thing that happened on a job.
+message HistoryEntry {
+  // id orders the entries of a job.
+  int64 id = 1;
+  // kind is where the entry came from.
+  HistoryKind kind = 2;
+  // author is who or what wrote it.
+  string author = 3;
+  // body is its text.
+  string body = 4;
+  // created_at is when it was written.
+  google.protobuf.Timestamp created_at = 5;
+  // consumed_by_run is the run that read it as input. It is empty when no run
+  // did.
+  string consumed_by_run = 6;
+}
+
+// Run is one go at a job's pipeline on a runner. A rerun, and the carrying on
+// after an approved gate, are runs of their own.
+message Run {
+  // id identifies the run.
+  string id = 1;
+  // state is where the run is.
+  RunState state = 2;
+  // harness is the agent harness the run used.
+  string harness = 3;
+  // runner is the name of the runner that took the run. It is empty while the
+  // run is queued.
+  string runner = 4;
+  // tokens is the tokens the run's agents used. It is unset until a run
+  // reports them.
+  optional int64 tokens = 5;
+  // cost_usd is what the run's agents cost in US dollars. It is unset until a
+  // run reports it.
+  optional double cost_usd = 6;
+  // report is what the run said when it ended. It is unset before that.
+  RunReport report = 7;
+  // steps are the results of the run's steps, in order. It is empty until the
+  // run ends, or before its runner reports them.
+  repeated StepResult steps = 8;
+  // has_patch is true when the run saved its change as a patch because it
+  // could not push it. GetRunPatch returns it.
+  bool has_patch = 9;
+  // has_checkpoint is true when the run saved its workspace at a failed step,
+  // so a rerun can resume from that step.
+  bool has_checkpoint = 10;
+  // failed_step names the step that failed or timed out. It is empty when none
+  // did.
+  string failed_step = 11;
+  // resume_from_step names the step this run carried on from. It is empty for a
+  // run that started from the first step.
+  string resume_from_step = 12;
+  // cancel_requested is true when someone cancelled the run while it was
+  // running, and it has not stopped yet.
+  bool cancel_requested = 13;
+  // started_at is when a runner started the run. It is unset while queued.
+  google.protobuf.Timestamp started_at = 14;
+  // ended_at is when the run ended. It is unset while the run goes.
+  google.protobuf.Timestamp ended_at = 15;
+}
+
+// RunReport is what a run said about its work when it ended.
+message RunReport {
+  // outcome is "pr_ready", "no_change" or "failed". The runner reports it.
+  string outcome = 1;
+  // summary says what the run did.
+  string summary = 2;
+  // failed_step names the step that failed. It is empty when none did.
+  string failed_step = 3;
+}
+
+// StepResult is what one step of a run did.
+message StepResult {
+  // name is the step's name in the pipeline.
+  string name = 1;
+  // kind is what the step does.
+  StepKind kind = 2;
+  // state is where the step is.
+  StepState state = 3;
+  // resumed is true when the step was skipped because an earlier run already
+  // did it, and this run carried on from after it.
+  bool resumed = 4;
+  // tokens is the tokens the step's agents used. It is unset when none were
+  // reported.
+  optional int64 tokens = 5;
+  // cost_usd is what the step's agents cost in US dollars. It is unset when
+  // none was reported.
+  optional double cost_usd = 6;
+  // cost_unknown is true when an agent in the step reported no cost, so
+  // cost_usd is only part of what the step spent.
+  bool cost_unknown = 7;
+  // duration is how long the step took.
+  google.protobuf.Duration duration = 8;
+  // error says why the step failed. It is empty when it did not.
+  string error = 9;
+  // agents are the agents the step ran, in order.
+  repeated AgentRef agents = 10;
+}
+
+// PipelineStep is a step of a job's pipeline, before any run does it.
+message PipelineStep {
+  // name is the step's name.
+  string name = 1;
+  // agents are the agents the step runs, from the factory as it is now.
+  repeated AgentRef agents = 2;
+}
+
+// JobFigures is what a job cost and how much help it needed.
+message JobFigures {
+  // feedback_rounds is how many times people's comments or reviews sent the job
+  // round again.
+  int32 feedback_rounds = 1;
+  // human_commits is how many commits people added to the pull request before it
+  // merged. It is unset until the pull request merged.
+  optional int32 human_commits = 2;
+  // tokens is the tokens every run's agents used.
+  int64 tokens = 3;
+  // cost_usd is what every run's agents cost in US dollars. It is unset until a
+  // run reports a cost.
+  optional double cost_usd = 4;
+  // elapsed is how long the job's runs ran, added up. Time queued, and time
+  // between runs, is not in it.
+  google.protobuf.Duration elapsed = 5;
+  // merged is true when the job's pull request merged.
+  bool merged = 6;
+}
+
+// ChildJob is a job another job started, with where its pipeline is.
+message ChildJob {
+  // id identifies the child job.
+  string id = 1;
+  // pipeline is the pipeline the child runs.
+  string pipeline = 2;
+  // state is where the child is.
+  JobState state = 3;
+  // waits_for_checks is true while the child's pull request waits for its
+  // checks, and Jidoka merges it when they pass.
+  bool waits_for_checks = 4;
+  // title is the child's title.
+  string title = 5;
+  // runner is the name of the runner that took the child's latest run. It is
+  // empty before one did.
+  string runner = 6;
+  // trigger_origin names what started the child: the trigger step's name, or
+  // "on_merge" for a pipeline's on_merge rule. It is empty for neither.
+  string trigger_origin = 7;
+  // summary says what the child did, or why it failed. It is empty when it has
+  // said nothing.
+  string summary = 8;
+  // gate_step names the gate step the child waits at. It is empty when it does
+  // not wait.
+  string gate_step = 9;
+  // gate_message is the gate's question. It is empty when the child does not
+  // wait.
+  string gate_message = 10;
+  // steps are the child's steps in order, with where each is.
+  repeated ChildStep steps = 11;
+}
+
+// ChildStep is where one step of a child job's pipeline is.
+message ChildStep {
+  // name is the step's name.
+  string name = 1;
+  // state is where the step is.
+  StepState state = 2;
+  // duration is how long the step took. It is unset when no time was recorded.
+  google.protobuf.Duration duration = 3;
+  // error says why the step failed. It is empty when it did not.
+  string error = 4;
+}
+
+// CancelJobRequest names the job to cancel.
+message CancelJobRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+}
+
+// CancelJobResponse is the job after it was cancelled.
+message CancelJobResponse {
+  // job is the job.
+  Job job = 1;
+}
+
+// RerunJobRequest names the job to run again.
+message RerunJobRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+  // from_step is the step to carry on from, in a workspace saved at that step.
+  // It is empty to run the whole pipeline again. The latest run must have a
+  // checkpoint, and the step must come after checkout and not after the step
+  // that failed.
+  string from_step = 2;
+}
+
+// RerunJobResponse is the job as it starts again.
+message RerunJobResponse {
+  // job is the job.
+  Job job = 1;
+}
+
+// ApproveGateRequest names the job whose gate to approve.
+message ApproveGateRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+  // reason says why. It is optional, shown beside the decision, and cut to 1024
+  // bytes.
+  string reason = 2;
+}
+
+// ApproveGateResponse is the job as it carries on.
+message ApproveGateResponse {
+  // job is the job.
+  Job job = 1;
+}
+
+// DenyGateRequest names the job whose gate to deny.
+message DenyGateRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+  // reason says why. It is optional, shown beside the decision, and cut to 1024
+  // bytes.
+  string reason = 2;
+}
+
+// DenyGateResponse is the job after it ended.
+message DenyGateResponse {
+  // job is the job.
+  Job job = 1;
+}
+
+// DeleteJobRequest names the job to delete.
+message DeleteJobRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+}
+
+// DeleteJobResponse has no fields.
+message DeleteJobResponse {}
