@@ -226,10 +226,14 @@ func parse(sources map[string]string) (*Factory, error) {
 	return factory, nil
 }
 
-// checkSources refuses a path no directory of a factory holds. Load never
-// produces one, so only a stored snapshot can.
+// checkSources refuses a path no directory of a factory holds, and a file over
+// the size limit readFile enforces. Load never produces either, so only a
+// stored snapshot can.
 func checkSources(sources map[string]string) error {
-	for path := range sources {
+	for path, body := range sources {
+		if len(body) > maxFileBytes {
+			return fmt.Errorf("%s must be under 1 MiB", path)
+		}
 		directory, file, _ := strings.Cut(path, "/")
 		found := false
 		for _, kind := range sourceKinds {

@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"fmt"
 	"maps"
 	"reflect"
 	"strings"
@@ -50,7 +51,17 @@ func TestFromSourcesValidatesLikeLoad(t *testing.T) {
 		{"stray file", "not a factory file", func(files map[string]string) { files["notes.txt"] = "x" }},
 		{"nested file", "not a factory file", func(files map[string]string) { files["scripts/a/b.sh"] = "x" }},
 		{"bad file name", "invalid file name", func(files map[string]string) { files["prompts/.hidden.md"] = "x" }},
-		{"too big", "must add up to less than", func(files map[string]string) { files["scripts/big.sh"] = strings.Repeat("x", maxFactoryFiles+1) }},
+		{"file too big", "must be under 1 MiB", func(files map[string]string) {
+			files["pipelines/big.yaml"] = defaultPreset + "# " + strings.Repeat("x", maxFileBytes)
+		}},
+		{"automation too big", "must be under 1 MiB", func(files map[string]string) {
+			files["automations/big.md"] = nightly + strings.Repeat("x", maxFileBytes)
+		}},
+		{"too big", "must add up to less than", func(files map[string]string) {
+			for i := range 5 {
+				files[fmt.Sprintf("scripts/big%d.sh", i)] = strings.Repeat("x", maxFileBytes)
+			}
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			files := validFactory()
