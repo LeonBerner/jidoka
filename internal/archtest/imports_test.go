@@ -1,0 +1,157 @@
+package archtest
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"maps"
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const module = "github.com/LeonBerner/jidoka/"
+
+// shared is the kernel both sides build on: the wire contract, the Forge port,
+// agent files, configuration, GitHub App tokens and merge-gate logic. It may
+// import only itself. A3 (#71) moves the contract into api/ and shrinks it.
+var shared = []string{
+	"internal/protocol",
+	"internal/forge",
+	"internal/harness",
+	"internal/config",
+	"internal/githubapp",
+	"internal/ship",
+}
+
+// runnerSide runs steps. It shares only the kernel with the control plane.
+var runnerSide = []string{
+	"internal/runner/...",
+	"internal/agentrunner/...",
+	"internal/dockerrunner/...",
+	"internal/kuberunner/...",
+	"internal/sandbox/...",
+	"internal/forgeauth/...",
+}
+
+// controlPlane decides and records. It shares only the kernel with runners.
+var controlPlane = []string{
+	"internal/controlplane/...",
+	"internal/engine/...",
+	"internal/tickets/...",
+	"internal/sources/...",
+	"internal/factory/...",
+	"internal/triggers/...",
+}
+
+// adapters each reach one outside system through a port.
+var adapters = []string{
+	"internal/forge/github/...",
+	"internal/forge/forgejo/...",
+}
+
+// rules is the dependency rule from docs/adr/0001-modular-monolith.md, in the
+// packages that exist today. Later issues in #67 add rules as modules appear.
+// A package two rules cover is reported under the first.
+var rules = []rule{
+	{
+		from: []string{"internal/protocol", "internal/forge"},
+		why:  "the wire contract and the Forge port depend on nothing else in Jidoka",
+	},
+	{
+		from:    shared,
+		mayOnly: shared,
+		why:     "the shared kernel builds only on itself",
+	},
+	{
+		from:    adapters,
+		mayOnly: append([]string{"internal/forge/..."}, shared...),
+		why:     "an adapter implements a port and never reaches into application code",
+	},
+	{
+		from:    runnerSide,
+		mayOnly: append(append([]string{}, runnerSide...), shared...),
+		why:     "runners share only the shared kernel with the control plane",
+	},
+	{
+		from:    []string{"internal/tickets/..."},
+		mayOnly: shared,
+		why:     "storage persists decisions and never makes them",
+	},
+	{
+		from:    controlPlane,
+		mustNot: runnerSide,
+		why:     "the control plane shares only the shared kernel with runners",
+	},
+	{
+		from:    []string{"internal/engine/...", "internal/sources/...", "internal/factory/...", "internal/triggers/..."},
+		mustNot: []string{"internal/controlplane/..."},
+		why:     "the domain does not depend on its transport",
+	},
+	{
+		from:    []string{"internal/..."},
+		except:  []string{"internal/cli/..."},
+		mustNot: []string{"internal/cli/..."},
+		why:     "only cmd/jidoka wires the commands together",
+	},
+}
+
+// allowed lists the imports that break a rule today, each with the #67 issue
+// that removes it. Delete an entry when its import is gone; the test says when.
+var allowed = map[string]string{
+	"internal/controlplane -> internal/runner":   "A3 (#71)",
+	"internal/engine -> internal/runner":         "A3 (#71)",
+	"internal/factory -> internal/runner":        "A3 (#71)",
+	"internal/forge/forgejo -> internal/sources": "A9 (#77)",
+}
+
+func TestImportsFollowTheDependencyRule(t *testing.T) {
+	for _, problem := range check(importGraph(t), rules, allowed) {
+		t.Error(problem)
+	}
+	for _, key := range slices.Sorted(maps.Keys(allowed)) {
+		t.Logf("known: %s, until %s", key, allowed[key])
+	}
+}
+
+// importGraph lists each package's direct imports from inside this module,
+// with paths relative to the module root. Test files are left out: a test may
+// reach across layers to set up what it checks.
+func importGraph(t *testing.T) map[string][]string {
+	t.Helper()
+	command := exec.Command("go", "list", "-json=ImportPath,Imports", module+"...")
+	command.Dir = "../.."
+	output, err := command.Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			t.Fatalf("go list: %v\n%s", err, exitErr.Stderr)
+		}
+		t.Fatalf("go list: %v", err)
+	}
+	graph := map[string][]string{}
+	decoder := json.NewDecoder(strings.NewReader(string(output)))
+	for {
+		var listed struct {
+			ImportPath string
+			Imports    []string
+		}
+		if err := decoder.Decode(&listed); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatalf("read go list output: %v", err)
+		}
+		path := strings.TrimPrefix(listed.ImportPath, module)
+		graph[path] = nil
+		for _, imported := range listed.Imports {
+			if local, ok := strings.CutPrefix(imported, module); ok {
+				graph[path] = append(graph[path], local)
+			}
+		}
+	}
+	if len(graph) < 10 {
+		t.Fatalf("go list found %d packages, which means it did not list the module", len(graph))
+	}
+	return graph
+}

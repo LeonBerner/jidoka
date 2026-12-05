@@ -35,6 +35,8 @@ Start with the [quick start](../README.md#quick-start).
 | --- | --- |
 | [Development](development.md) | Build, test and contribute |
 | [Vision](../VISION.md) | See what Jidoka is for, where it is, and what comes next |
+| [Architecture decisions](adr/README.md) | Read why Jidoka is structured the way it is |
+| [Glossary](../GLOSSARY.md) | Look up the words Jidoka uses |
 | [Design](designs/generic-runner.md) | Read the design: one API, presets of steps, runners |
 | [Identity & access control](designs/identity-and-access.md) | Read Spec 1 (v1): GitHub OAuth, DB invites, 3-role RBAC, and public hardening |
 | [PostgreSQL storage](designs/postgresql-storage.md) | Read Spec 2: PostgreSQL backend, lock-free claiming, migrations, and leader leases |
