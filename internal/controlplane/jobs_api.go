@@ -68,7 +68,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 		return nil, apiError(err)
 	}
 	if created {
-		s.auditJob(ctx, request, "job.started", ticket.ID)
+		s.auditAPI(ctx, request, "job.started", ticket.ID)
 	}
 	job, err := s.jobFor(ctx, ticket)
 	if err != nil {
@@ -215,7 +215,7 @@ func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1
 	if err != nil {
 		return nil, apiError(err)
 	}
-	s.auditJob(ctx, request, "job.cancelled", ticket.ID)
+	s.auditAPI(ctx, request, "job.cancelled", ticket.ID)
 	job, err := s.jobFor(ctx, ticket)
 	if err != nil {
 		return nil, apiError(err)
@@ -230,7 +230,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	s.auditJob(ctx, request, "job.rerun", ticket.ID)
+	s.auditAPI(ctx, request, "job.rerun", ticket.ID)
 	job, err := s.jobFor(ctx, ticket)
 	if err != nil {
 		return nil, apiError(err)
@@ -245,7 +245,7 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidoka
 	if err != nil {
 		return nil, apiError(err)
 	}
-	s.auditJob(ctx, request, "gate.approved", ticket.ID)
+	s.auditAPI(ctx, request, "gate.approved", ticket.ID)
 	job, err := s.jobFor(ctx, ticket)
 	if err != nil {
 		return nil, apiError(err)
@@ -260,7 +260,7 @@ func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	s.auditJob(ctx, request, "gate.denied", ticket.ID)
+	s.auditAPI(ctx, request, "gate.denied", ticket.ID)
 	job, err := s.jobFor(ctx, ticket)
 	if err != nil {
 		return nil, apiError(err)
@@ -274,12 +274,12 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	if err := s.store.DeleteTicket(ctx, id); err != nil {
 		return nil, apiError(err)
 	}
-	s.auditJob(ctx, request, "job.deleted", id)
+	s.auditAPI(ctx, request, "job.deleted", id)
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
 }
 
-// auditJob records what the caller did to a job.
-func (s *Server) auditJob(ctx context.Context, request connect.AnyRequest, action, jobID string) {
+// auditAPI records what the caller did to a job or an automation.
+func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, action, target string) {
 	caller, _ := principalFromContext(ctx)
 	id := caller.TokenID
 	if caller.UserID != "" {
@@ -287,7 +287,7 @@ func (s *Server) auditJob(ctx context.Context, request connect.AnyRequest, actio
 	}
 	// The audit log reads the caller's address from an HTTP request, which a
 	// Connect handler is not given, so it gets one with what it reads.
-	s.audit(&http.Request{RemoteAddr: request.Peer().Addr, Header: request.Header()}, action, id, caller.Name, jobID, "succeeded", slog.Bool("api", true))
+	s.audit(&http.Request{RemoteAddr: request.Peer().Addr, Header: request.Header()}, action, id, caller.Name, target, "succeeded", slog.Bool("api", true))
 }
 
 // rerunJob runs a job that ended again, from its first step, or from fromStep
@@ -382,7 +382,7 @@ func (s *Server) jobMessage(ticket tickets.Ticket, state jidokav1.JobState, runs
 			Number:         int32(ticket.PRNumber),
 			State:          pullRequestStates.value(ticket.PRState, jidokav1.PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED),
 			StateChangedAt: timestampPointer(ticket.PRStateAt),
-			Url:            s.linkPR(ticket).PRURL,
+			Url:            s.state().forges.PRURL(ticket.Repo, ticket.PRNumber),
 			WaitsForChecks: isWaitingForCI(ticket),
 		}
 	}

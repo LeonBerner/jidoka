@@ -3,6 +3,7 @@ package controlplane
 import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -150,4 +151,12 @@ var historyKinds = names[jidokav1.HistoryKind]{
 	{tickets.EntryCI, jidokav1.HistoryKind_HISTORY_KIND_CI},
 	{tickets.EntryReport, jidokav1.HistoryKind_HISTORY_KIND_REPORT},
 	{tickets.EntryMessage, jidokav1.HistoryKind_HISTORY_KIND_MESSAGE},
+}
+
+var factoryFileStatuses = names[jidokav1.FactoryFileStatus]{
+	{string(factory.FileCurrent), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_CURRENT},
+	{string(factory.FileCustomized), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_CUSTOMIZED},
+	{string(factory.FileOutdated), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
+	{string(factory.FileEdited), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
+	{string(factory.FileMissing), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 }

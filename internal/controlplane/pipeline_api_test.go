@@ -1,7 +1,6 @@
 package controlplane
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -46,44 +45,24 @@ func multiPipelineFactory() *factory.Factory {
 func (f *fixture) useMultiPipelineFactory() {
 	fac := multiPipelineFactory()
 	f.server.factory = fac
-	f.server.presets = presetViews(fac)
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 }
 
-func TestPipelinesEndpointMatchesPresetsAndExposesTriggerPipelines(t *testing.T) {
+func TestListPipelinesExposesTriggerPipelines(t *testing.T) {
 	f := newFixture(t)
 	f.useMultiPipelineFactory()
 
-	respPipelines, bodyPipelines := f.call(t, http.MethodGet, "/api/v1/pipelines", f.token, nil)
-	if respPipelines.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/v1/pipelines status = %d: %s", respPipelines.StatusCode, bodyPipelines)
+	listed := f.pipelines(t)
+	if listed.DefaultPipeline != "default" || len(listed.Pipelines) != 3 {
+		t.Fatalf("pipelines = %v", listed)
 	}
-	respPresets, bodyPresets := f.call(t, http.MethodGet, "/api/v1/presets", f.token, nil)
-	if respPresets.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/v1/presets status = %d: %s", respPresets.StatusCode, bodyPresets)
+	def := listed.Pipelines[0]
+	if def.Name != "default" || len(def.OnMerge) != 1 || def.OnMerge[0].Pipeline != "deploy" {
+		t.Fatalf("default on_merge = %v", def.OnMerge)
 	}
-	if string(bodyPipelines) != string(bodyPresets) {
-		t.Fatalf("/api/v1/pipelines body != /api/v1/presets body:\npipelines=%s\npresets=%s", bodyPipelines, bodyPresets)
-	}
-
-	var payload struct {
-		Default   string       `json:"default"`
-		Pipelines []presetView `json:"pipelines"`
-		Presets   []presetView `json:"presets"`
-	}
-	if err := json.Unmarshal(bodyPipelines, &payload); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if payload.Default != "default" || len(payload.Pipelines) != 3 || len(payload.Presets) != 3 {
-		t.Fatalf("payload = %+v", payload)
-	}
-	def := payload.Pipelines[0]
-	if def.Name != "default" || len(def.OnMerge) != 1 || def.OnMerge[0].Pipeline != "deploy" || def.OnMerge[0].Preset != "deploy" {
-		t.Fatalf("default on_merge = %+v", def.OnMerge)
-	}
-	if trig := def.Steps[1].Trigger; trig == nil || trig.Pipeline != "deploy" || trig.Preset != "deploy" {
-		t.Fatalf("default trigger step = %+v", trig)
+	if trigger := def.Steps[1].Trigger; trigger == nil || trigger.Pipeline != "deploy" {
+		t.Fatalf("default trigger step = %v", trigger)
 	}
 }
 
@@ -170,99 +149,41 @@ func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 	}
 }
 
-func TestAutomationsEndpointsPipelineAliasesConflictsAndViews(t *testing.T) {
+func TestAutomationsTakeAPipelineOnCreateUpdateListAndRun(t *testing.T) {
 	f := newFixture(t)
 	f.useMultiPipelineFactory()
 
-	// POST /api/v1/automations with `pipeline`.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-		"name":     "nightly-fast",
-		"repo":     "owner/repo",
-		"pipeline": "fast",
-		"prompt":   "Run fast checks.",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("POST /api/v1/automations status = %d: %s", resp.StatusCode, body)
-	}
-	var created tickets.Automation
-	if err := json.Unmarshal(body, &created); err != nil {
-		t.Fatal(err)
-	}
-	if created.Pipeline != "fast" || created.Preset != "fast" {
-		t.Fatalf("created automation = %+v, want pipeline=fast preset=fast", created)
+	fast := automationSpec("Run fast checks.")
+	fast.Pipeline = "fast"
+	created, err := f.createAutomation(t, "nightly-fast", fast)
+	if err != nil || created.Spec.Pipeline != "fast" {
+		t.Fatalf("created automation = %v, err = %v, want pipeline fast", created, err)
 	}
 
-	// POST /api/v1/automations rejects conflicting pipeline and preset.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-		"name":     "nightly-conflict",
-		"repo":     "owner/repo",
-		"pipeline": "fast",
-		"preset":   "default",
-		"prompt":   "Conflict.",
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "conflicting pipeline") {
-		t.Fatalf("POST automation conflict = %d: %s", resp.StatusCode, body)
+	// An update changes the pipeline, and a pipeline the factory lacks is refused.
+	updated, err := f.updateAutomation(t, "nightly-fast", automationSpec("Run default checks."))
+	if err != nil || updated.Spec.Pipeline != "default" {
+		t.Fatalf("updated automation = %v, err = %v, want pipeline default", updated, err)
+	}
+	missing := automationSpec("Run it.")
+	missing.Pipeline = "nonexistent"
+	if _, err := f.updateAutomation(t, "nightly-fast", missing); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
+		t.Fatalf("update with unknown pipeline: err = %v", err)
 	}
 
-	// PUT /api/v1/automations/{name} with `pipeline` updates automation and rejects conflict.
-	resp, body = f.call(t, http.MethodPut, "/api/v1/automations/nightly-fast", f.token, map[string]any{
-		"repo":     "owner/repo",
-		"pipeline": "default",
-		"prompt":   "Run default checks.",
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("PUT /api/v1/automations status = %d: %s", resp.StatusCode, body)
-	}
-	var updated tickets.Automation
-	if err := json.Unmarshal(body, &updated); err != nil {
-		t.Fatal(err)
-	}
-	if updated.Pipeline != "default" || updated.Preset != "default" {
-		t.Fatalf("updated automation = %+v, want pipeline=default preset=default", updated)
+	if listed := f.automations(t); len(listed) != 1 || listed[0].Spec.Pipeline != "default" {
+		t.Fatalf("listed automations = %v", listed)
 	}
 
-	resp, body = f.call(t, http.MethodPut, "/api/v1/automations/nightly-fast", f.token, map[string]any{
-		"repo":     "owner/repo",
-		"pipeline": "fast",
-		"preset":   "default",
-		"prompt":   "Conflict.",
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "conflicting pipeline") {
-		t.Fatalf("PUT automation conflict = %d: %s", resp.StatusCode, body)
+	// A run takes a pipeline override.
+	override := "fast"
+	started, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &override})
+	if err != nil || !started.Created || started.Job.Pipeline != "fast" {
+		t.Fatalf("run with pipeline override = %v, err = %v, want a job on fast", started, err)
 	}
-
-	// GET /api/v1/automations includes pipeline, preset, and agent.
-	resp, body = f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/v1/automations status = %d: %s", resp.StatusCode, body)
-	}
-	var listed struct {
-		Automations []sources.AutomationStatus `json:"automations"`
-	}
-	if err := json.Unmarshal(body, &listed); err != nil || len(listed.Automations) != 1 {
-		t.Fatalf("listed automations = %+v, err = %v", listed, err)
-	}
-	if a := listed.Automations[0]; a.Pipeline != "default" || a.Preset != "default" || a.Agent != "default" {
-		t.Fatalf("listed automation = %+v", a)
-	}
-
-	// POST /api/v1/automations/{name}/run accepts `pipeline` override and rejects conflicting values.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/nightly-fast/run", f.token, map[string]any{
-		"pipeline": "fast",
-		"preset":   "default",
-	})
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "conflicting pipeline") {
-		t.Fatalf("run automation conflict = %d: %s", resp.StatusCode, body)
-	}
-
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/nightly-fast/run", f.token, map[string]any{
-		"pipeline": "fast",
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run automation with pipeline override = %d: %s", resp.StatusCode, body)
-	}
-	if tk := decodeTicket(t, body); tk.Agent != "fast" {
-		t.Fatalf("run automation ticket.Agent = %q, want fast", tk.Agent)
+	unknown := "nonexistent"
+	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &unknown}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("run with unknown pipeline: err = %v", err)
 	}
 }
 

@@ -17,8 +17,10 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
@@ -26,7 +28,6 @@ import (
 const (
 	controlPlaneStateFile = "control-plane.json"
 	reloadTimeout         = 30 * time.Second
-	maxReloadResponse     = 1 << 20
 )
 
 type controlPlaneState struct {
@@ -227,40 +228,23 @@ func newReloadTokenName() (string, error) {
 	return "reload-" + hex.EncodeToString(buf), nil
 }
 
-func postReload(ctx context.Context, baseURL, token string) (controlplane.ReloadResult, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/v1/reload", nil)
+// postReload asks the control plane to reload, through PipelineService.Reload.
+func postReload(ctx context.Context, baseURL, token string) (*jidokav1.ReloadResponse, error) {
+	client := jidokav1connect.NewPipelineServiceClient(&http.Client{Timeout: reloadTimeout}, baseURL+"/api")
+	request := connect.NewRequest(&jidokav1.ReloadRequest{})
+	request.Header().Set("Authorization", "Bearer "+token)
+	response, err := client.Reload(ctx, request)
 	if err != nil {
-		return controlplane.ReloadResult{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	client := &http.Client{Timeout: reloadTimeout}
-	resp, err := client.Do(req)
-	if err != nil {
-		return controlplane.ReloadResult{}, fmt.Errorf("could not reach control plane at %s: %w", baseURL, err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReloadResponse))
-	if err != nil {
-		return controlplane.ReloadResult{}, fmt.Errorf("read reload response: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		var failure struct {
-			Error string `json:"error"`
+		var failure *connect.Error
+		if errors.As(err, &failure) && failure.Code() != connect.CodeUnknown && failure.Code() != connect.CodeUnavailable {
+			return nil, errors.New(failure.Message())
 		}
-		if json.Unmarshal(body, &failure) == nil && failure.Error != "" {
-			return controlplane.ReloadResult{}, errors.New(failure.Error)
-		}
-		return controlplane.ReloadResult{}, fmt.Errorf("reload failed with HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("could not reach control plane at %s: %w", baseURL, err)
 	}
-	var result controlplane.ReloadResult
-	if err := json.Unmarshal(body, &result); err != nil {
-		return controlplane.ReloadResult{}, fmt.Errorf("decode reload response: %w", err)
-	}
-	return result, nil
+	return response.Msg, nil
 }
 
-func printReloadResult(out io.Writer, result controlplane.ReloadResult) {
+func printReloadResult(out io.Writer, result *jidokav1.ReloadResponse) {
 	switch {
 	case len(result.Changed) > 0:
 		fmt.Fprintln(out, "Reloaded:")

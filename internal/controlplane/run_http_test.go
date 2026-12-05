@@ -13,7 +13,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -300,43 +299,28 @@ func TestCreateJobAndAutomationsAcceptRunsOn(t *testing.T) {
 	}
 
 	// Automation create, manual run inheriting saved runs_on, and manual run with runs_on override.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-		"name":    "gpu-nightly",
-		"repo":    "owner/repo",
-		"preset":  "default",
-		"prompt":  "Run GPU benchmark.",
-		"runs_on": []string{"GPU", "vpc"},
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("create automation = %d: %s", resp.StatusCode, body)
+	gpu := automationSpec("Run GPU benchmark.")
+	gpu.RunsOn = []string{"GPU", "vpc"}
+	if _, err := f.createAutomation(t, "gpu-nightly", gpu); err != nil {
+		t.Fatalf("create automation: %v", err)
 	}
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/gpu-nightly/run", f.token, nil)
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run automation without override = %d: %s", resp.StatusCode, body)
+	inherited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "gpu-nightly"})
+	if err != nil {
+		t.Fatalf("run automation without override: %v", err)
 	}
-	var inherited tickets.Ticket
-	if err := json.Unmarshal(body, &inherited); err != nil {
-		t.Fatal(err)
+	if strings.Join(inherited.Job.RunsOn, ",") != "gpu,vpc" {
+		t.Fatalf("inherited automation job runs_on = %v, want [gpu vpc]", inherited.Job.RunsOn)
 	}
-	if strings.Join(inherited.RunsOn, ",") != "gpu,vpc" {
-		t.Fatalf("inherited automation ticket runs_on = %v, want [gpu vpc]", inherited.RunsOn)
-	}
-	if _, err := f.store.Cancel(t.Context(), inherited.ID, "test"); err != nil {
+	if _, err := f.store.Cancel(t.Context(), inherited.Job.Id, "test"); err != nil {
 		t.Fatal(err)
 	}
 
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/gpu-nightly/run", f.token, map[string]any{
-		"runs_on": []string{"MacOS"},
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run automation = %d: %s", resp.StatusCode, body)
+	overridden, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "gpu-nightly", RunsOn: &jidokav1.HostLabels{Labels: []string{"MacOS"}}})
+	if err != nil {
+		t.Fatalf("run automation: %v", err)
 	}
-	var ticket tickets.Ticket
-	if err := json.Unmarshal(body, &ticket); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(ticket.RunsOn, ",") != "macos" {
-		t.Fatalf("automation ticket runs_on = %v, want [macos]", ticket.RunsOn)
+	if strings.Join(overridden.Job.RunsOn, ",") != "macos" {
+		t.Fatalf("automation job runs_on = %v, want [macos]", overridden.Job.RunsOn)
 	}
 }
 
@@ -355,7 +339,6 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 		},
 		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
-	f.server.presets = presetViews(f.server.factory)
 	deploy := func(key string, inputs map[string]string) *jidokav1.CreateJobRequest {
 		request := promptJob(key)
 		request.Pipeline = "deploy"
@@ -423,7 +406,7 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 	}
 }
 
-func TestAutomationsAPIAndRunOverridesSupportVars(t *testing.T) {
+func TestAutomationsAPIAndRunOverridesSupportInputs(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	regionDefault := "us-east-1"
@@ -436,98 +419,60 @@ func TestAutomationsAPIAndRunOverridesSupportVars(t *testing.T) {
 		},
 		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
-	f.server.presets = presetViews(f.server.factory)
+	deploy := func(prompt string, inputs map[string]string) *jidokav1.AutomationSpec {
+		spec := automationSpec(prompt)
+		spec.Pipeline, spec.Inputs = "deploy", inputs
+		return spec
+	}
 
-	// Missing required var and unknown var rejected on create.
-	for name, vars := range map[string]any{
+	// Missing required input and unknown input rejected on create.
+	for name, inputs := range map[string]map[string]string{
 		"missing required": nil,
-		"unknown var":      map[string]string{"environment": "staging", "bogus": "x"},
+		"unknown input":    {"environment": "staging", "bogus": "x"},
 	} {
-		if resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-			"name":   "deploy-staging",
-			"repo":   "owner/repo",
-			"preset": "deploy",
-			"prompt": "Deploy staging.",
-			"vars":   vars,
-		}); resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("create %s = %d: %s", name, resp.StatusCode, body)
+		if _, err := f.createAutomation(t, "deploy-staging", deploy("Deploy staging.", inputs)); codeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("create %s: err = %v", name, err)
 		}
 	}
 
-	// Create automation with valid vars.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/automations", f.token, map[string]any{
-		"name":   "deploy-staging",
-		"repo":   "owner/repo",
-		"preset": "deploy",
-		"prompt": "Deploy staging.",
-		"vars":   map[string]string{"environment": "staging"},
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("create = %d: %s", resp.StatusCode, body)
-	}
-	var created tickets.Automation
-	if err := json.Unmarshal(body, &created); err != nil || !maps.Equal(created.Vars, map[string]string{"environment": "staging"}) {
-		t.Fatalf("created = %+v, err = %v", created, err)
+	// Create automation with valid inputs.
+	created, err := f.createAutomation(t, "deploy-staging", deploy("Deploy staging.", map[string]string{"environment": "staging"}))
+	if err != nil || !maps.Equal(created.Spec.Inputs, map[string]string{"environment": "staging"}) {
+		t.Fatalf("created = %v, err = %v", created, err)
 	}
 
-	// Update automation vars (invalid rejected, valid persisted).
-	if resp, body := f.call(t, http.MethodPut, "/api/v1/automations/deploy-staging", f.token, map[string]any{
-		"repo":   "owner/repo",
-		"preset": "deploy",
-		"prompt": "Deploy staging.",
-		"vars":   map[string]string{"unknown": "x"},
-	}); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad update = %d: %s", resp.StatusCode, body)
+	// Update automation inputs (invalid rejected, valid persisted).
+	if _, err := f.updateAutomation(t, "deploy-staging", deploy("Deploy staging.", map[string]string{"unknown": "x"})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad update: err = %v", err)
 	}
-	resp, body = f.call(t, http.MethodPut, "/api/v1/automations/deploy-staging", f.token, map[string]any{
-		"repo":   "owner/repo",
-		"preset": "deploy",
-		"prompt": "Deploy EU staging.",
-		"vars":   map[string]string{"environment": "staging", "region": "eu-west-1"},
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("update = %d: %s", resp.StatusCode, body)
+	saved := map[string]string{"environment": "staging", "region": "eu-west-1"}
+	if _, err := f.updateAutomation(t, "deploy-staging", deploy("Deploy EU staging.", saved)); err != nil {
+		t.Fatalf("update: %v", err)
 	}
 
-	// GET /api/v1/automations returns saved vars.
-	listResp, listBody := f.call(t, http.MethodGet, "/api/v1/automations", f.token, nil)
-	var listed struct {
-		Automations []sources.AutomationStatus `json:"automations"`
-	}
-	if listResp.StatusCode != http.StatusOK || json.Unmarshal(listBody, &listed) != nil || len(listed.Automations) != 1 || !maps.Equal(listed.Automations[0].Vars, map[string]string{"environment": "staging", "region": "eu-west-1"}) {
-		t.Fatalf("GET /api/v1/automations = %d %s", listResp.StatusCode, listBody)
+	// ListAutomations returns saved inputs.
+	if listed := f.automations(t); len(listed) != 1 || !maps.Equal(listed[0].Spec.Inputs, saved) {
+		t.Fatalf("automations = %v", listed)
 	}
 
-	// Run without override inherits saved vars.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/deploy-staging/run", f.token, nil)
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("run default = %d: %s", resp.StatusCode, body)
+	// Run without override inherits saved inputs.
+	inherited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-staging"})
+	if err != nil || !maps.Equal(inherited.Job.Inputs, saved) {
+		t.Fatalf("inherited run job = %v, err = %v", inherited, err)
 	}
-	var ticket tickets.Ticket
-	if err := json.Unmarshal(body, &ticket); err != nil || !maps.Equal(ticket.Vars, map[string]string{"environment": "staging", "region": "eu-west-1"}) {
-		t.Fatalf("inherited run ticket = %+v, err = %v", ticket, err)
-	}
-	if _, err := f.store.Cancel(t.Context(), ticket.ID, "test"); err != nil {
+	if _, err := f.store.Cancel(t.Context(), inherited.Job.Id, "test"); err != nil {
 		t.Fatal(err)
 	}
 
-	// Run with invalid vars override returns 400.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/automations/deploy-staging/run", f.token, map[string]any{
-		"vars": map[string]string{"bogus": "nope"},
-	}); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad run override = %d: %s", resp.StatusCode, body)
+	// Run with invalid inputs override is INVALID_ARGUMENT.
+	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-staging", Inputs: &jidokav1.PipelineInputValues{Values: map[string]string{"bogus": "nope"}}}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad run override: err = %v", err)
 	}
 
-	// Run with valid vars override applies override + preset defaults without modifying saved automation.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/automations/deploy-staging/run", f.token, map[string]any{
-		"vars": map[string]string{"environment": "prod"},
-	})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("override run = %d: %s", resp.StatusCode, body)
-	}
-	var overridden tickets.Ticket
-	if err := json.Unmarshal(body, &overridden); err != nil || !maps.Equal(overridden.Vars, map[string]string{"environment": "prod", "region": "us-east-1"}) {
-		t.Fatalf("overridden run ticket = %+v, err = %v", overridden, err)
+	// Run with valid inputs override applies override + pipeline defaults without modifying saved automation.
+	overridden, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-staging", Inputs: &jidokav1.PipelineInputValues{Values: map[string]string{"environment": "prod"}}})
+	if err != nil || !maps.Equal(overridden.Job.Inputs, map[string]string{"environment": "prod", "region": "us-east-1"}) {
+		t.Fatalf("overridden run job = %v, err = %v", overridden, err)
 	}
 }
 

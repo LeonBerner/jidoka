@@ -66,7 +66,6 @@ type Server struct {
 	forgejoIssues        []*sources.Poller
 	forgejoIssuesChanged chan struct{}
 	now                  func() time.Time
-	presets              []presetView
 	factory              *factory.Factory
 	// app is the GitHub App, or nil when there is none.
 	app                    githubApp
@@ -89,7 +88,6 @@ type Server struct {
 type serverState struct {
 	config        config.Config
 	factory       *factory.Factory
-	presets       []presetView
 	app           githubApp
 	appKeyHash    [32]byte
 	forges        forge.Forges
@@ -104,7 +102,6 @@ func (s *Server) state() serverState {
 	return serverState{
 		config:        s.config,
 		factory:       s.factory,
-		presets:       s.presets,
 		app:           s.app,
 		appKeyHash:    s.appKeyHash,
 		forges:        s.forges,
@@ -260,7 +257,6 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 		intake:               intake,
 		schedule:             schedule,
 		version:              version,
-		presets:              presetViews(loaded),
 		factory:              loaded,
 		appKeyHash:           appKeyHash,
 		log:                  log,
@@ -585,9 +581,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/projects", s.requireToken(s.addProject))
 	mux.HandleFunc("DELETE /api/v1/projects/{owner}/{name}", s.requireToken(s.removeProject))
 	mux.HandleFunc("DELETE /api/v1/projects/{host}/{owner}/{name}", s.requireToken(s.removeProject))
-	mux.HandleFunc("GET /api/v1/pipelines", s.requireScope(tickets.ScopeRead, s.listPresets))
-	mux.HandleFunc("GET /api/v1/presets", s.requireScope(tickets.ScopeRead, s.listPresets))
-	mux.HandleFunc("GET /api/v1/agents", s.requireScope(tickets.ScopeRead, s.listAgents))
 	mux.HandleFunc("GET /api/v1/settings/github", s.requireToken(s.githubSettings))
 	mux.HandleFunc("GET /api/v1/settings/linear", s.requireToken(s.linearSettings))
 	mux.HandleFunc("GET /api/v1/tokens", s.requireToken(s.listTokens))
@@ -600,12 +593,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/team/invites", s.requireToken(s.createTeamInvite))
 	mux.HandleFunc("POST /api/v1/team/invites/{id}/regenerate", s.requireToken(s.regenerateTeamInvite))
 	mux.HandleFunc("DELETE /api/v1/team/invites/{id}", s.requireToken(s.revokeTeamInvite))
-	mux.HandleFunc("GET /api/v1/automations", s.requireScope(tickets.ScopeRead, s.listAutomations))
-	mux.HandleFunc("POST /api/v1/automations", s.requireScope(tickets.ScopeRun, s.createAutomation))
-	mux.HandleFunc("PUT /api/v1/automations/{name}", s.requireScope(tickets.ScopeRun, s.updateAutomation))
-	mux.HandleFunc("DELETE /api/v1/automations/{name}", s.requireScope(tickets.ScopeRun, s.deleteAutomation))
-	mux.HandleFunc("POST /api/v1/automations/{name}/run", s.requireScope(tickets.ScopeRun, s.runAutomation))
-	mux.HandleFunc("POST /api/v1/reload", s.requireToken(s.reload))
 	s.mountAPI(mux)
 	mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
 	var handler http.Handler = s.csrfMiddleware(mux)

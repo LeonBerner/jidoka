@@ -1,9 +1,6 @@
 package controlplane
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -80,7 +77,7 @@ func TestPresetsEqualComparesGateValues(t *testing.T) {
 	}
 }
 
-func TestListPresetsIncludesGateOnStepView(t *testing.T) {
+func TestListPipelinesIncludesGateOnStep(t *testing.T) {
 	loaded := &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"deploy": {
@@ -102,31 +99,15 @@ func TestListPresetsIncludesGateOnStepView(t *testing.T) {
 		},
 	}
 
-	srv := &Server{
-		presets: presetViews(loaded),
-		factory: loaded,
+	pipelines := pipelineMessages(loaded)
+	if len(pipelines) != 1 || len(pipelines[0].Steps) != 3 {
+		t.Fatalf("pipelines = %v", pipelines)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/presets", nil)
-	rec := httptest.NewRecorder()
-	srv.listPresets(rec, req, "tok")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
-	}
-
-	var resp struct {
-		Presets []presetView `json:"presets"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if len(resp.Presets) != 1 || len(resp.Presets[0].Steps) != 3 {
-		t.Fatalf("presets = %+v", resp.Presets)
-	}
-	gateStep := resp.Presets[0].Steps[1]
+	gateStep := pipelines[0].Steps[1]
 	if gateStep.Name != "approve-prod" || gateStep.Run != "" || gateStep.Gate == nil {
-		t.Fatalf("gateStep = %+v", gateStep)
+		t.Fatalf("gateStep = %v", gateStep)
 	}
-	if gateStep.Gate.Message != "Promote to production?" || gateStep.Gate.TimeoutMillis != (24*time.Hour).Milliseconds() || gateStep.Gate.Details != "smoke.md" {
-		t.Fatalf("gateStep.Gate = %+v", gateStep.Gate)
+	if gateStep.Gate.Message != "Promote to production?" || gateStep.Gate.Timeout.AsDuration() != 24*time.Hour || gateStep.Gate.Details != "smoke.md" {
+		t.Fatalf("gateStep.Gate = %v", gateStep.Gate)
 	}
 }

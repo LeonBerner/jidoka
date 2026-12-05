@@ -1,0 +1,110 @@
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
+)
+
+// pipelineAPI serves jidoka.v1.PipelineService.
+type pipelineAPI struct{ server *Server }
+
+func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[jidokav1.ListPipelinesRequest]) (*connect.Response[jidokav1.ListPipelinesResponse], error) {
+	st := a.server.state()
+	response := &jidokav1.ListPipelinesResponse{DefaultPipeline: st.config.Server.EffectiveDefaultPipeline()}
+	if st.factory != nil {
+		response.Pipelines = pipelineMessages(st.factory)
+		for _, update := range st.factory.Updates {
+			response.FactoryUpdates = append(response.FactoryUpdates, &jidokav1.FactoryUpdate{
+				Path:   update.Path,
+				Status: factoryFileStatuses.value(string(update.Status), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED),
+			})
+		}
+	}
+	return connect.NewResponse(response), nil
+}
+
+func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.ReloadRequest]) (*connect.Response[jidokav1.ReloadResponse], error) {
+	s := a.server
+	result, err := s.Reload(ctx)
+	if errors.Is(err, errReloadInvalid) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(strings.TrimPrefix(err.Error(), errReloadInvalid.Error()+": ")))
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	caller, _ := principalFromContext(ctx)
+	switch {
+	case len(result.Changed) > 0:
+		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (%s)\n", caller.Name, strings.Join(result.Changed, "; "))
+	case len(result.RestartNeeded) > 0:
+		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (restart required for %s)\n", caller.Name, strings.Join(result.RestartNeeded, ", "))
+	default:
+		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (no changes)\n", caller.Name)
+	}
+	return connect.NewResponse(&jidokav1.ReloadResponse{
+		Changed:        result.Changed,
+		RestartNeeded:  result.RestartNeeded,
+		FactoryWarning: result.FactoryWarning,
+	}), nil
+}
+
+// pipelineMessages is every pipeline of the factory, by name.
+func pipelineMessages(loaded *factory.Factory) []*jidokav1.Pipeline {
+	pipelines := make([]*jidokav1.Pipeline, 0, len(loaded.Presets))
+	for name, preset := range loaded.Presets {
+		pipeline := &jidokav1.Pipeline{
+			Name:        name,
+			Description: preset.Description,
+			Extends:     preset.Extends,
+			Harness:     preset.Harness,
+			Model:       preset.Model,
+			RunsOn:      slices.Clone(preset.RunsOn),
+			Timeout:     millis(preset.Timeout.Milliseconds()),
+		}
+		for _, inputName := range slices.Sorted(maps.Keys(preset.Inputs)) {
+			spec := preset.Inputs[inputName]
+			pipeline.Inputs = append(pipeline.Inputs, &jidokav1.PipelineInput{Name: inputName, Description: spec.Description, DefaultValue: spec.Default})
+		}
+		for _, spec := range preset.OnMerge {
+			pipeline.OnMerge = append(pipeline.OnMerge, &jidokav1.PipelineTrigger{Pipeline: spec.Preset, Inputs: maps.Clone(spec.Vars)})
+		}
+		pipeline.Steps = stepDefinitions(loaded, preset)
+		pipelines = append(pipelines, pipeline)
+	}
+	slices.SortFunc(pipelines, func(a, b *jidokav1.Pipeline) int { return strings.Compare(a.Name, b.Name) })
+	return pipelines
+}
+
+func stepDefinitions(loaded *factory.Factory, preset factory.Preset) []*jidokav1.StepDefinition {
+	steps := make([]*jidokav1.StepDefinition, 0, len(preset.Steps))
+	for _, step := range preset.Steps {
+		effective := preset.EffectiveStep(step)
+		definition := &jidokav1.StepDefinition{
+			Name:        step.Name,
+			Run:         strings.TrimRight(step.Run, "\n"),
+			Timeout:     millis(step.TimeoutMillis),
+			IdleTimeout: millis(step.IdleTimeoutMillis),
+			Agents:      agentRefs(loaded.StepAgents(effective)),
+		}
+		if gate := effective.Gate; gate != nil {
+			definition.Gate = &jidokav1.StepGate{Message: gate.Message, Timeout: millis(gate.TimeoutMillis), Details: gate.Details}
+		}
+		if trigger := effective.Trigger; trigger != nil {
+			definition.Trigger = &jidokav1.PipelineTrigger{Pipeline: trigger.Preset, Inputs: maps.Clone(trigger.Vars)}
+		}
+		for _, script := range loaded.StepScripts(effective) {
+			definition.Scripts = append(definition.Scripts, &jidokav1.StepScript{Path: script.Path, Content: script.Content})
+		}
+		steps = append(steps, definition)
+	}
+	return steps
+}

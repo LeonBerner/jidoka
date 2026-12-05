@@ -31,6 +31,9 @@ func (s *Server) mountAPI(mux *http.ServeMux) {
 	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
 	mount(jidokav1connect.NewJobServiceHandler(jobAPI{s}, limit))
 	mount(jidokav1connect.NewRunServiceHandler(runAPI{s}, limit))
+	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{s}, limit))
+	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{s}, limit))
+	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{s}, limit))
 }
 
 // requireAccess authenticates a call to a Connect procedure as the method's

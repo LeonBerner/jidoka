@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -385,9 +386,9 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 	}
 }
 
-func TestAgentsListTheirFrontMatterPromptAndUses(t *testing.T) {
+func TestListAgentsReturnsFrontMatterPromptAndUses(t *testing.T) {
 	f := newFixture(t)
-	loaded := &factory.Factory{
+	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
 			"quick":   {Name: "quick", Harness: "agy", Model: "gemini-4-neon-high", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
@@ -398,44 +399,21 @@ func TestAgentsListTheirFrontMatterPromptAndUses(t *testing.T) {
 			"unused":    {Name: "unused", Harness: "pi", Prompt: "Unused instructions."},
 		},
 	}
-	f.server.factory, f.server.presets = loaded, presetViews(loaded)
-	type list struct {
-		Agents []AgentView `json:"agents"`
-	}
-	status, body := f.get(t, "/api/v1/agents")
-	found := decodeAs[list](t, status, http.StatusOK, body)
-	want := []AgentView{
+	want := []*jidokav1.Agent{
 		{
 			Name: "implement", Harness: "claude", Model: "opus", Prompt: "Implement the request.",
-			Pipelines: []string{"default", "quick"},
-			Presets:   []string{"default", "quick"},
-			Uses: []AgentUse{
-				{Pipeline: "default", Preset: "default", Step: "implement", Harness: "claude", Model: "opus"},
-				{Pipeline: "quick", Preset: "quick", Step: "implement", Harness: "agy", Model: "gemini-4-neon-high"},
+			Uses: []*jidokav1.AgentUse{
+				{Pipeline: "default", Step: "implement", Harness: "claude", Model: "opus"},
+				{Pipeline: "quick", Step: "implement", Harness: "agy", Model: "gemini-4-neon-high"},
 			},
 		},
 		{
 			Name: "review", Harness: "codex", Command: "/opt/codex", Prompt: "Review the diff.",
-			Pipelines: []string{"default"},
-			Presets:   []string{"default"},
-			Uses:      []AgentUse{{Pipeline: "default", Preset: "default", Step: "review", Harness: "codex"}},
+			Uses: []*jidokav1.AgentUse{{Pipeline: "default", Step: "review", Harness: "codex"}},
 		},
-		{
-			Name: "unused", Harness: "pi", Prompt: "Unused instructions.",
-			Pipelines: []string{},
-			Presets:   []string{},
-			Uses:      []AgentUse{},
-		},
+		{Name: "unused", Harness: "pi", Prompt: "Unused instructions."},
 	}
-	if len(found.Agents) != len(want) {
-		t.Fatalf("agents = %+v", found.Agents)
-	}
-	for index := range want {
-		got := found.Agents[index]
-		if got.Name != want[index].Name || got.Harness != want[index].Harness || got.Model != want[index].Model || got.Command != want[index].Command || got.Prompt != want[index].Prompt || !slices.Equal(got.Pipelines, want[index].Pipelines) || !slices.Equal(got.Presets, want[index].Presets) || !slices.Equal(got.Uses, want[index].Uses) {
-			t.Fatalf("agent %d = %+v, want %+v", index, got, want[index])
-		}
-	}
+	requireProtos(t, want, f.agents(t))
 }
 
 func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
@@ -612,7 +590,6 @@ func TestSettingsRoutesNeedASignIn(t *testing.T) {
 		{http.MethodPost, "/api/v1/tokens"},
 		{http.MethodPost, "/api/v1/tokens/runner-1/regenerate"},
 		{http.MethodDelete, "/api/v1/tokens/runner-1"},
-		{http.MethodGet, "/api/v1/agents"},
 	} {
 		if response, _ := f.call(t, route.method, route.path, "", nil); response.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("%s %s: status = %d", route.method, route.path, response.StatusCode)
