@@ -34,9 +34,13 @@ export const screens = [
   { name: "job-long-output", hash: "#/jobs/t_long_output", themes },
   // A job no runner has taken yet: its empty state, without a figure.
   { name: "job-empty", hash: "#/jobs/t_fresh", themes },
-  // On a phone the automations table pushes the page wider than the screen.
-  // That is a bug to fix, not a promise; drop the flag then.
-  { name: "automations", hash: "#/automations", overflowsOnPhone: true },
+  { name: "automations", hash: "#/automations", themes },
+  // Run starts one run with any field changed for it alone; Edit changes a
+  // saved automation; New starts an empty one; Delete asks in place.
+  { name: "automations-run", hash: "#/automations", click: "Run nightly-e2e", shows: "#automation-run-pipeline", themes },
+  { name: "automations-edit", hash: "#/automations", click: "Edit docs-sync", shows: "#automation-edit-pipeline", themes },
+  { name: "automations-new", hash: "#/automations", click: "New automation", shows: "#automation-edit-pipeline", themes },
+  { name: "automations-confirm", hash: "#/automations", click: "Delete docs-sync", themes },
   { name: "new-job", hash: "#/new", themes },
   // Start job on an empty form: the error sits on the prompt, which has focus.
   { name: "new-job-invalid", hash: "#/new", click: "Start job", themes },
@@ -85,7 +89,7 @@ export const screens = [
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/t_gate", scenario: "error", failedJob: true, themes },
-  { name: "error-automations", hash: "#/automations", scenario: "error" },
+  { name: "error-automations", hash: "#/automations", scenario: "error", themes },
   { name: "error-runners", hash: "#/runners", scenario: "error", themes },
   { name: "error-new-job", hash: "#/new", scenario: "error", themes },
   { name: "error-settings-overview", hash: "#/settings/overview", scenario: "setup-error", themes },
