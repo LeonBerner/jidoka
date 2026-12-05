@@ -39,11 +39,13 @@ export function RunAutomationDialog({ automation, running, onlineHarnesses, onCl
   function start(event) {
     event.preventDefault();
     if (!ready) return;
-    submit(async () => {
-      const ticket = await api(automationRunPath(automation.name), { method: "POST", body: runAutomationBody(current, automation, inputs) });
-      onClose();
-      window.location.hash = jobHref(ticket.id);
-    });
+    submit(
+      () => api(automationRunPath(automation.name), { method: "POST", body: runAutomationBody(current, automation, inputs) }),
+      ticket => {
+        onClose();
+        window.location.hash = jobHref(ticket.id);
+      },
+    );
   }
 
   function startOnShortcut(event) {

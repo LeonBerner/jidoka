@@ -36,17 +36,26 @@ export function useAutomationForm(saved, onSignedOut) {
 
 // useSubmit runs a dialog's request: it is pending until it fails, and a
 // failure shows its message in the dialog. A request that works leaves the
-// dialog pending, since the caller closes it. Signing out is the shell's to
-// handle.
+// dialog pending and hands its result to done, which closes it. If the dialog
+// went away while the request was out, done never runs, so a run that starts
+// late does not pull the person back from wherever they went. Signing out is
+// the shell's to handle.
 export function useSubmit(onSignedOut) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  async function submit(request) {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  async function submit(request, done) {
     setPending(true);
     setError("");
     try {
-      await request();
+      const result = await request();
+      if (mounted.current) done(result);
     } catch (failure) {
+      if (!mounted.current) return;
       if (failure instanceof SignedOutError) onSignedOut?.();
       else setError(failure.message);
       setPending(false);

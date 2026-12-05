@@ -148,7 +148,7 @@ async function mount(context, automations, { onRequest } = {}) {
   const { AutomationsPage } = await vite.ssrLoadModule("/src/automations/automations-page.jsx");
   await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
   await eventually(() => assert.ok(document.querySelector("tr[data-automation]")));
-  return { dom, requests };
+  return { dom, requests, root };
 }
 
 const press = (dom, element, key, init = {}) => act(async () => { element.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })); });
@@ -212,6 +212,24 @@ test("while a request is out the dialog cannot be closed, and it closes once the
   await act(async () => release());
   await eventually(() => assert.equal(dialog(), null, "the saved dialog closes itself"));
   await eventually(() => assert.ok(document.activeElement === edit));
+});
+
+test("a run that starts after the page has gone does not pull the person to its job", { timeout: 30000 }, async context => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const { dom, requests, root } = await mount(context, [manual], {
+    onRequest: (method, url) => (url.endsWith("/run") ? held.then(() => ({ ok: true, status: 201, json: async () => ({ id: "t_late" }) })) : undefined),
+  });
+  await click(dom, document.querySelector('button[aria-label="Run triage"]'));
+  await eventually(() => assert.equal(document.querySelectorAll("#automation-run-repo option").length, 2));
+  await click(dom, dialog().querySelector('button[type="submit"]'));
+  await eventually(() => assert.equal(requests.length, 1));
+
+  dom.window.location.hash = "#/runners";
+  await act(async () => root.render(null));
+  await act(async () => release());
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  assert.equal(dom.window.location.hash, "#/runners");
 });
 
 test("a failed request leaves the dialog open with the reason, and it closes again", { timeout: 30000 }, async context => {

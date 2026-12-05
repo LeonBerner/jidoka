@@ -34,7 +34,8 @@ function step(text, size) {
 }
 
 function weekdayValue(text) {
-  return weekdayAliases[text.toLowerCase()] ?? number(text, 0, 7);
+  const name = text.toLowerCase();
+  return Object.hasOwn(weekdayAliases, name) ? weekdayAliases[name] : number(text, 0, 7);
 }
 
 // weekdays reads a day-of-week field of numbers, names, ranges and lists into
@@ -101,7 +102,7 @@ export function describeCron(expression) {
   }
   const hours = numbers(hourField, 0, 23);
   if (!hours) return null;
-  const at = list(hours.map(hour => `${pad(hour)}:${pad(minute)}`));
+  const at = list(hours.toSorted((a, b) => a - b).map(hour => `${pad(hour)}:${pad(minute)}`));
 
   if (everyDay) return `Daily at ${at}`;
   if (dayField === "*") {

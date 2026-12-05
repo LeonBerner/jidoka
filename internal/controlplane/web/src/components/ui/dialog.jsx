@@ -30,7 +30,9 @@ export function DialogContent({ title, description, footer, className, children,
       }}
       onCloseAutoFocus={event => {
         onCloseAutoFocus?.(event);
-        if (event.defaultPrevented || !opener.current?.isConnected) return;
+        // Safari focuses no button on a click, so the opener can be the body.
+        // Radix then gives focus to the trigger, if there is one.
+        if (event.defaultPrevented || !opener.current?.isConnected || opener.current === document.body) return;
         event.preventDefault();
         opener.current.focus();
       }}

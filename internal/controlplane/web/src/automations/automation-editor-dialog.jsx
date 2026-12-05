@@ -29,12 +29,14 @@ export function AutomationEditorDialog({ automation, onlineHarnesses, onClose, o
   function save(event) {
     event.preventDefault();
     if (!ready) return;
-    submit(async () => {
-      const body = automationPayload(saving, { includeName: !editing, pipelineInputs: selectedPipeline ? inputs : undefined });
-      await api(editing ? automationPath(automation.name) : "/api/v1/automations", { method: editing ? "PUT" : "POST", body });
-      onSaved?.();
-      onClose();
-    });
+    const body = automationPayload(saving, { includeName: !editing, pipelineInputs: selectedPipeline ? inputs : undefined });
+    submit(
+      () => api(editing ? automationPath(automation.name) : "/api/v1/automations", { method: editing ? "PUT" : "POST", body }),
+      () => {
+        onSaved?.();
+        onClose();
+      },
+    );
   }
 
   function saveOnShortcut(event) {
