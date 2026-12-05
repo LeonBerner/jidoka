@@ -6,8 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
@@ -61,11 +60,11 @@ func TestRunAPIBaseBranchValidationAndPersistence(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("cancel default job status = %d", resp.StatusCode)
 	}
-	resp, body = f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body = f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll status = %d: %s", resp.StatusCode, body)
 	}
-	var assigned runner.RunRequest
+	var assigned runnerv1.RunRequest
 	if err := json.Unmarshal(body, &assigned); err != nil {
 		t.Fatalf("decode RunRequest: %v", err)
 	}

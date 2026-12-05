@@ -15,12 +15,11 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -400,11 +399,11 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-1 = %d %s", resp.StatusCode, body)
 	}
-	var runningReq runner.RunRequest
+	var runningReq runnerv1.RunRequest
 	if err := json.Unmarshal(body, &runningReq); err != nil {
 		t.Fatal(err)
 	}
@@ -460,9 +459,9 @@ github:
 	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runningReq.RunID+"/heartbeat", runnerToken, struct{}{}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("heartbeat job-1 = %d %s", resp.StatusCode, body)
 	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runningReq.RunID+"/complete", runnerToken, protocol.Completion{
+	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runningReq.RunID+"/complete", runnerToken, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Done."},
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete job-1 = %d %s", resp.StatusCode, body)
 	}
@@ -472,11 +471,11 @@ github:
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"legacy-step"`) {
 		t.Fatalf("get ticket job-2 = %d %s", resp.StatusCode, body)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-2 = %d %s", resp.StatusCode, body)
 	}
-	var req2 runner.RunRequest
+	var req2 runnerv1.RunRequest
 	if err := json.Unmarshal(body, &req2); err != nil {
 		t.Fatal(err)
 	}
@@ -489,11 +488,11 @@ github:
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-3 = %d %s", resp.StatusCode, body)
 	}
-	var req3 runner.RunRequest
+	var req3 runnerv1.RunRequest
 	if err := json.Unmarshal(body, &req3); err != nil {
 		t.Fatal(err)
 	}
@@ -511,11 +510,11 @@ github:
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-4 = %d %s", resp.StatusCode, body)
 	}
-	var req4 runner.RunRequest
+	var req4 runnerv1.RunRequest
 	if err := json.Unmarshal(body, &req4); err != nil {
 		t.Fatal(err)
 	}
@@ -700,7 +699,7 @@ github:
 		writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	}
 
-	assertReloadedRun := func(t *testing.T, req runner.RunRequest, ticketID string) {
+	assertReloadedRun := func(t *testing.T, req runnerv1.RunRequest, ticketID string) {
 		t.Helper()
 		if req.TicketID != ticketID || len(req.Steps) != 1 || req.Steps[0].Name != "work-v2" || req.Steps[0].Run != "echo new-step" || req.Files["prompts/rules.md"] != "New rules v2.\n" || req.Vars["auto_merge"] != "false" || req.GitName != "reloaded-bot" || req.TimeoutMillis != (15*time.Minute).Milliseconds() {
 			t.Fatalf("rerun got stale pre-reload definition: %+v", req)
@@ -748,11 +747,11 @@ github:
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
 		}
-		var req runner.RunRequest
+		var req runnerv1.RunRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			t.Fatal(err)
 		}
@@ -794,11 +793,11 @@ github:
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
 		}
-		var req runner.RunRequest
+		var req runnerv1.RunRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			t.Fatal(err)
 		}
@@ -820,17 +819,17 @@ github:
 		}
 
 		// Runner claims and completes the pre-reload run.
-		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll initial = %d %s", resp.StatusCode, body)
 		}
-		var firstReq runner.RunRequest
+		var firstReq runnerv1.RunRequest
 		if err := json.Unmarshal(body, &firstReq); err != nil {
 			t.Fatal(err)
 		}
-		if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+firstReq.RunID+"/complete", runnerToken, protocol.Completion{
+		if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+firstReq.RunID+"/complete", runnerToken, runnerv1.Completion{
 			State:  tickets.RunSucceeded,
-			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Done."},
+			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		}); resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("complete initial = %d %s", resp.StatusCode, body)
 		}
@@ -851,11 +850,11 @@ github:
 		if err := rf.server.engine.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll reply = %d %s", resp.StatusCode, body)
 		}
-		var secondReq runner.RunRequest
+		var secondReq runnerv1.RunRequest
 		if err := json.Unmarshal(body, &secondReq); err != nil {
 			t.Fatal(err)
 		}
@@ -881,8 +880,8 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 	}
 
 	// Register an online probed runner that only has claude (no codex).
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness, "claude"},
+	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness, "claude"},
 		Probed:    true,
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("initial runner poll = %d %s", resp.StatusCode, body)
@@ -948,22 +947,22 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 	}
 
 	// The claude-only runner claims the default ticket queued before the reload (and cannot claim review or legacy).
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness, "claude"},
+	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness, "claude"},
 		Probed:    true,
 	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll queued default = %d %s", resp.StatusCode, body)
 	}
-	var claimed runner.RunRequest
+	var claimed runnerv1.RunRequest
 	if err := json.Unmarshal(body, &claimed); err != nil {
 		t.Fatal(err)
 	}
 	if claimed.TicketID != tDefault.ID {
 		t.Fatalf("claimed %s, want %s", claimed.TicketID, tDefault.ID)
 	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness, "claude"},
+	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness, "claude"},
 		Probed:    true,
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 204 while only tickets queued for codex remain, got %d %s", resp.StatusCode, body)
@@ -996,14 +995,14 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 	if got := waitingFor(tReview.ID); len(got) != 0 {
 		t.Fatalf("rerun review waiting_for = %v, want empty", got)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness, "claude"},
+	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness, "claude"},
 		Probed:    true,
 	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll rerun review = %d %s", resp.StatusCode, body)
 	}
-	var rerunClaimed runner.RunRequest
+	var rerunClaimed runnerv1.RunRequest
 	if err := json.Unmarshal(body, &rerunClaimed); err != nil {
 		t.Fatal(err)
 	}

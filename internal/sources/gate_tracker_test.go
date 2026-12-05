@@ -5,24 +5,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket tickets.Ticket, message, details string) {
 	t.Helper()
-	run, err := p.store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
+	run, err := p.store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := p.store.ClaimRun(t.Context(), "runner-1", []string{protocol.StepsHarness}, p.now.Add(time.Hour), nil)
+	claim, err := p.store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, p.now.Add(time.Hour), nil)
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("claim = (%+v, %v)", claim, err)
 	}
 	if _, _, err := p.store.CompleteRun(t.Context(), tickets.RunCompletion{
 		RunID:      run.ID,
 		Status:     tickets.RunWaiting,
-		Checkpoint: &protocol.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 	}, func(tickets.Ticket, string) tickets.Transition {
 		return tickets.Transition{
 			State: tickets.StateWaiting,

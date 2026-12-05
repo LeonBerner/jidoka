@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -34,7 +36,7 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 		return err
 	}
 	runID := "run_" + hex.EncodeToString(random)
-	result := executor.Execute(ctx, runner.RunRequest{
+	result := executor.Execute(ctx, runnerv1.RunRequest{
 		RunID:         runID,
 		TicketID:      "check",
 		Preset:        "check",
@@ -42,7 +44,7 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 		Branch:        "jidoka/check-" + hex.EncodeToString(random[:4]),
 		Vars:          map[string]string{"repo": repo.String()},
 		Prompt:        "This is a setup check.",
-		Steps:         []runner.Step{{Name: "reach-repository", Run: checkStep(repo)}},
+		Steps:         []runnerv1.Step{{Name: "reach-repository", Run: checkStep(repo)}},
 		TimeoutMillis: time.Minute.Milliseconds(),
 		GitName:       "jidoka-check",
 		GitEmail:      "jidoka-check@users.noreply.github.com",

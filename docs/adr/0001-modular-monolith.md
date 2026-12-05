@@ -53,9 +53,8 @@ time.
 - **The dependency rule.** Transports and adapters depend on the domain. The domain
   depends only on its own ports and the contract. The control plane and runners share only
   the contract. Only `cmd/jidoka` wires everything together. Today the two sides share a
-  wider kernel (the wire types, the Forge port, agent files, configuration, GitHub App
-  tokens and merge-gate logic). A3 starts narrowing it by moving the wire types into
-  `api/`.
+  wider kernel (the runner protocol in `api/runner/v1`, the Forge port, agent files,
+  configuration, GitHub App tokens and merge-gate logic). Later issues narrow it.
 
 `internal/archtest` checks the dependency rule against the real import graph. Imports
 that break it today are listed there with the issue that removes them, and that list

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -30,15 +30,15 @@ func fixtureConfig() config.Docker {
 	}.WithDefaults()
 }
 
-func fixtureRequest() runner.RunRequest {
-	return runner.RunRequest{
+func fixtureRequest() runnerv1.RunRequest {
+	return runnerv1.RunRequest{
 		RunID:         fixtureRun,
 		TicketID:      "t_1",
 		Preset:        "default",
 		Repository:    "owner/repo",
 		Branch:        "jidoka/t_1",
 		Prompt:        "Do the work",
-		Steps:         []runner.Step{{Name: "work", Run: "true"}},
+		Steps:         []runnerv1.Step{{Name: "work", Run: "true"}},
 		TimeoutMillis: time.Minute.Milliseconds(),
 		GitName:       "bot",
 		GitEmail:      "bot@example.test",
@@ -458,7 +458,7 @@ func TestExecuteRejectsLongGitHubAppRunAndInvalidRunID(t *testing.T) {
 	}
 
 	longApp := fixtureRequest()
-	longApp.GitHubToken = "ghs_app_token"
+	longApp.ForgeToken = "ghs_app_token"
 	longApp.TimeoutMillis = (90 * time.Minute).Milliseconds()
 	res := c.Execute(t.Context(), longApp, t.TempDir())
 	if res.State != runner.StateFailed || !strings.Contains(res.Error, "1h30m0s") || !strings.Contains(res.Error, "1h0m0s") || started {
@@ -481,7 +481,7 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 		}
 	}
 	req := fixtureRequest()
-	req.Steps = []runner.Step{
+	req.Steps = []runnerv1.Step{
 		{Name: "work", Run: `echo "All good" > "$JIDOKA_DIR/result.md"`},
 	}
 	body, err := json.Marshal(req)
@@ -954,12 +954,12 @@ func (k *killNotifyProc) Kill() error {
 
 func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	dataDir := t.TempDir()
-	wantGate := &runner.Gate{
+	wantGate := &runnerv1.Gate{
 		Message:       "Promote to production?",
 		TimeoutMillis: (24 * time.Hour).Milliseconds(),
 		Details:       "smoke.md",
 	}
-	wantCP := &protocol.Checkpoint{
+	wantCP := &runnerv1.Checkpoint{
 		FailedStep:   "approve-prod",
 		HeadSHA:      "1111111111111111111111111111111111111111",
 		BaseRef:      "origin/HEAD",
@@ -968,7 +968,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 		Worktree:     []byte("worktree-bytes"),
 		ControlFiles: map[string]string{"smoke.md": "all smoke tests passed\n"},
 	}
-	var gotRequest runner.RunRequest
+	var gotRequest runnerv1.RunRequest
 
 	c := Connector{
 		Config: fixtureConfig(),
@@ -994,14 +994,14 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 						GateStep:    "approve-prod",
 						GateDetails: "all smoke tests passed",
 						Checkpoint:  wantCP,
-						Triggers: []protocol.TriggerRequest{
+						Triggers: []runnerv1.TriggerRequest{
 							{Step: "notify", Preset: "audit", Vars: map[string]string{"env": "staging"}},
 						},
-						Stages: []protocol.StageResult{
+						Stages: []runnerv1.StageResult{
 							{Name: "staging", Kind: "step", State: string(runner.StateSucceeded)},
 							{Name: "notify", Kind: "trigger", State: string(runner.StateSucceeded)},
-							{Name: "approve-prod", Kind: "gate", State: protocol.StageWaiting},
-							{Name: "prod", Kind: "step", State: protocol.StageSkipped},
+							{Name: "approve-prod", Kind: "gate", State: runnerv1.StageWaiting},
+							{Name: "prod", Kind: "step", State: runnerv1.StageSkipped},
 						},
 					})
 					if err != nil {
@@ -1015,9 +1015,9 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 
 	req := fixtureRequest()
 	req.ParentTicketID = "t_parent_docker"
-	req.Steps = []runner.Step{
+	req.Steps = []runnerv1.Step{
 		{Name: "staging", Run: "deploy.sh staging"},
-		{Name: "notify", Trigger: &runner.Trigger{Preset: "audit", Vars: map[string]string{"env": "staging"}}},
+		{Name: "notify", Trigger: &runnerv1.Trigger{Preset: "audit", Vars: map[string]string{"env": "staging"}}},
 		{Name: "approve-prod", Gate: wantGate},
 		{Name: "prod", Run: "deploy.sh prod"},
 	}
@@ -1050,7 +1050,7 @@ func TestReadRequestAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 			"prompts/large.md": strings.Repeat("f", 4<<20),
 		}
 		req.ResumeFromStep = "verify"
-		req.Checkpoint = &protocol.Checkpoint{
+		req.Checkpoint = &runnerv1.Checkpoint{
 			FailedStep: "verify",
 			HeadSHA:    strings.Repeat("a", 40),
 			BaseRef:    "origin/HEAD",

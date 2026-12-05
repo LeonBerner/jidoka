@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -115,8 +116,8 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-func readRequest(exchange string) (runner.RunRequest, error) {
-	var request runner.RunRequest
+func readRequest(exchange string) (runnerv1.RunRequest, error) {
+	var request runnerv1.RunRequest
 	body, err := os.ReadFile(filepath.Join(exchange, "request.json"))
 	if err != nil {
 		return request, err
@@ -153,7 +154,7 @@ func Sandbox(ctx context.Context, exchange, root, home string) error {
 	if err != nil {
 		return err
 	}
-	if request.GitHubToken, err = readToken(ctx, exchange); err != nil {
+	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
 		return err
 	}
 	body, err := json.Marshal(runRequest(ctx, request, exchange, root, home))
@@ -170,7 +171,7 @@ func Sandbox(ctx context.Context, exchange, root, home string) error {
 	return nil
 }
 
-func runRequest(ctx context.Context, request runner.RunRequest, exchange, root, home string) runner.RunResult {
+func runRequest(ctx context.Context, request runnerv1.RunRequest, exchange, root, home string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		state := runner.StateFailed
 		if ctx.Err() != nil {

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	_ "modernc.org/sqlite"
 )
 
@@ -358,8 +358,8 @@ type Run struct {
 	Status   string                 `json:"status"`
 	Tokens   *int64                 `json:"tokens,omitempty"`
 	Cost     *float64               `json:"cost,omitempty"`
-	Report   *protocol.Report       `json:"report,omitempty"`
-	Stages   []protocol.StageResult `json:"stages,omitempty"`
+	Report   *runnerv1.Report       `json:"report,omitempty"`
+	Stages   []runnerv1.StageResult `json:"stages,omitempty"`
 	// Patch says the run saved its change as a patch, which RunPatch reads.
 	Patch bool `json:"patch,omitempty"`
 	// Checkpoint says the run saved a workspace checkpoint for resuming from a failed step.
@@ -472,16 +472,16 @@ const (
 type RunCompletion struct {
 	RunID  string
 	Status string
-	Report *protocol.Report
+	Report *runnerv1.Report
 	Tokens *int64
 	Cost   *float64
-	Stages []protocol.StageResult
+	Stages []runnerv1.StageResult
 	// Patch is the change the run saved because it could not push it.
 	Patch []byte
 	// FailedStep names the step that failed or timed out, if any.
 	FailedStep string
 	// Checkpoint is the workspace snapshot captured when a step after checkout failed.
-	Checkpoint *protocol.Checkpoint
+	Checkpoint *runnerv1.Checkpoint
 }
 
 // Claim is a run given to a runner, with the ticket and log it works from.
@@ -870,7 +870,7 @@ func scanRun(row scanner) (Run, error) {
 		run.Cost = &cost.Float64
 	}
 	if report.Valid {
-		run.Report = &protocol.Report{}
+		run.Report = &runnerv1.Report{}
 		if err := json.Unmarshal([]byte(report.String), run.Report); err != nil {
 			return Run{}, fmt.Errorf("decode stored report: %w", err)
 		}
@@ -899,8 +899,8 @@ func (s *Store) RunPatch(ctx context.Context, runID string) ([]byte, error) {
 	return body, err
 }
 
-func loadRunCheckpoint(ctx context.Context, q querier, runID string) (*protocol.Checkpoint, error) {
-	var cp protocol.Checkpoint
+func loadRunCheckpoint(ctx context.Context, q querier, runID string) (*runnerv1.Checkpoint, error) {
+	var cp runnerv1.Checkpoint
 	var controlJSON string
 	err := q.QueryRowContext(ctx, `SELECT COALESCE(failed_step,''),COALESCE(head_sha,''),COALESCE(base_ref,''),COALESCE(base_sha,''),patch,worktree,COALESCE(control_files,'') FROM run_checkpoints WHERE run=?`, runID).
 		Scan(&cp.FailedStep, &cp.HeadSHA, &cp.BaseRef, &cp.BaseSHA, &cp.Patch, &cp.Worktree, &controlJSON)
@@ -920,11 +920,11 @@ func loadRunCheckpoint(ctx context.Context, q querier, runID string) (*protocol.
 
 // RunCheckpoint returns the workspace checkpoint saved by a failed run, or
 // ErrNotFound when the run saved none.
-func (s *Store) RunCheckpoint(ctx context.Context, runID string) (*protocol.Checkpoint, error) {
+func (s *Store) RunCheckpoint(ctx context.Context, runID string) (*runnerv1.Checkpoint, error) {
 	return loadRunCheckpoint(ctx, s.q(), runID)
 }
 
-func latestCheckpoint(ctx context.Context, q querier, ticketID string) (string, *protocol.Checkpoint, error) {
+func latestCheckpoint(ctx context.Context, q querier, ticketID string) (string, *runnerv1.Checkpoint, error) {
 	var runID, status string
 	err := q.QueryRowContext(ctx, `SELECT id,status FROM runs WHERE ticket_id=? ORDER BY seq DESC, id DESC LIMIT 1`, ticketID).Scan(&runID, &status)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -948,7 +948,7 @@ func latestCheckpoint(ctx context.Context, q querier, ticketID string) (string, 
 
 // LatestCheckpoint returns the run ID and saved checkpoint of a ticket's
 // latest run when that run failed or timed out and saved a checkpoint.
-func (s *Store) LatestCheckpoint(ctx context.Context, ticketID string) (string, *protocol.Checkpoint, error) {
+func (s *Store) LatestCheckpoint(ctx context.Context, ticketID string) (string, *runnerv1.Checkpoint, error) {
 	return latestCheckpoint(ctx, s.q(), ticketID)
 }
 
@@ -976,10 +976,10 @@ func (s *Store) Runs(ctx context.Context, ticketID string) ([]Run, error) {
 		return nil, err
 	}
 	defer stages.Close()
-	byRun := map[string][]protocol.StageResult{}
+	byRun := map[string][]runnerv1.StageResult{}
 	for stages.Next() {
 		var run string
-		var stage protocol.StageResult
+		var stage runnerv1.StageResult
 		var tokens sql.NullInt64
 		var cost sql.NullFloat64
 		var costUnknown int
@@ -1089,7 +1089,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 	if request.Source == "" || request.Repo == "" || request.Body == "" || request.Agent == "" || request.SourceKey == "" {
 		return Ticket{}, false, errors.New("source, repo, body, agent and source key are required")
 	}
-	if err := protocol.ValidateBaseBranch(request.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return Ticket{}, false, err
 	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
@@ -2473,7 +2473,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, decid
 // IngestRunEvents stores a run's activity in order and returns the highest
 // stored sequence. Repeats of stored events are accepted.
 func (s *Store) IngestRunEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
-	if len(events) > protocol.MaxRunEventBatch {
+	if len(events) > runnerv1.MaxRunEventBatch {
 		return 0, errors.New("event batch too large")
 	}
 	var cursor int64
@@ -2493,7 +2493,7 @@ func (s *Store) IngestRunEvents(ctx context.Context, runID string, events []json
 			return err
 		}
 		for _, raw := range events {
-			var event protocol.RunEvent
+			var event runnerv1.RunEvent
 			if len(raw) > 128<<10 || json.Unmarshal(raw, &event) != nil || event.Sequence < 1 || event.Type == "" {
 				return errors.New("invalid run event")
 			}
@@ -2527,8 +2527,8 @@ func (s *Store) IngestRunEvents(ctx context.Context, runID string, events []json
 }
 
 // RunEvents returns one page of a run's activity after a cursor.
-func (s *Store) RunEvents(ctx context.Context, runID string, after int64) (protocol.RunEventPage, error) {
-	page := protocol.RunEventPage{Cursor: after, Events: []json.RawMessage{}}
+func (s *Store) RunEvents(ctx context.Context, runID string, after int64) (runnerv1.RunEventPage, error) {
+	page := runnerv1.RunEventPage{Cursor: after, Events: []json.RawMessage{}}
 	rows, err := s.q().QueryContext(ctx, `SELECT sequence,body FROM run_activity_events WHERE run=? AND sequence>? ORDER BY sequence LIMIT 128`, runID, after)
 	if err != nil {
 		return page, err

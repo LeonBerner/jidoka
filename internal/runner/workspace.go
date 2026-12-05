@@ -15,28 +15,24 @@ import (
 	"sync"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 const (
-	maxControlFile = protocol.MaxControlFileBytes
+	maxControlFile = runnerv1.MaxControlFileBytes
 	defaultSummary = "Every step passed."
 )
 
-var (
-	varName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	// FilePath is the form of a factory file a run carries.
-	FilePath = regexp.MustCompile(`^(agents|prompts|scripts)/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
-)
+var varName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 const defaultPath = "/usr/local/bin:/usr/bin:/bin"
 
 // WorkspaceOptions describes the private directory and credentials of one run.
 type WorkspaceOptions struct {
-	Request     RunRequest
+	Request     runnerv1.RunRequest
 	Root        string
 	GitHubToken string
 	// Environment is the base environment: the allowlist and the runner's env.
@@ -64,6 +60,10 @@ type Workspace struct {
 	ReadOnly []string
 	// Sandbox, when set, confines every step.
 	Sandbox Sandbox
+	// RefreshToken, when set, asks the control plane for a new token for the
+	// run's repository. Each step starts with a fresh one, so no step outlives
+	// the hour a GitHub App token lasts.
+	RefreshToken func(ctx context.Context) (string, error)
 }
 
 // PrepareWorkspace makes an empty workspace and writes the prompt beside it.
@@ -109,7 +109,7 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 // writeFiles writes the factory's agents, prompts and scripts. Scripts are executable.
 func writeFiles(control string, files map[string]string) error {
 	for path, body := range files {
-		if !FilePath.MatchString(path) || strings.Contains(path, "..") {
+		if !runnerv1.FilePath.MatchString(path) || strings.Contains(path, "..") {
 			return fmt.Errorf("invalid factory file %q", path)
 		}
 		mode := os.FileMode(0o600)
@@ -162,7 +162,7 @@ func withScriptsOnPath(environment []string, control string) []string {
 
 func stepEnvironment(options WorkspaceOptions, control string) ([]string, error) {
 	request := options.Request
-	if err := protocol.ValidateBaseBranch(request.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return nil, err
 	}
 	environment := append([]string(nil), options.Environment...)
@@ -176,7 +176,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"JIDOKA_PRESET="+request.Preset,
 		"JIDOKA_BRANCH="+request.Branch,
 		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
-		"JIDOKA_BASE_REF="+protocol.BaseRef(request.BaseBranch),
+		"JIDOKA_BASE_REF="+runnerv1.BaseRef(request.BaseBranch),
 		"JIDOKA_DIR="+control,
 	)
 	if request.ParentTicketID != "" {
@@ -207,7 +207,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		if err != nil {
 			return nil, err
 		}
-		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo, request.ForgeEndpoint(repo))
+		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo, ForgeEndpoint(request, repo))
 		if err != nil {
 			return nil, err
 		}
@@ -220,8 +220,8 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 // step is a new process, and only the workspace carries over. The run ends at
 // the first step that exits non-zero or times out. No step can wait for a
 // person. The run timeout covers all steps together.
-func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, dataDirectory string) RunResult {
-	if !ValidRunID(request.RunID) {
+func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Workspace, dataDirectory string) RunResult {
+	if !runnerv1.ValidRunID(request.RunID) {
 		return RunResult{State: StateFailed, Error: fmt.Sprintf("invalid run ID %q", request.RunID)}
 	}
 	if len(request.Steps) == 0 {
@@ -239,7 +239,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 	}
 
 	output := RunResult{State: StateSucceeded}
-	results := make([]protocol.StageResult, len(request.Steps))
+	results := make([]runnerv1.StageResult, len(request.Steps))
 	for index, step := range request.Steps {
 		kind := "step"
 		switch {
@@ -248,7 +248,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 		case step.Trigger != nil:
 			kind = "trigger"
 		}
-		results[index] = protocol.StageResult{Name: step.Name, Kind: kind, State: protocol.StageSkipped}
+		results[index] = runnerv1.StageResult{Name: step.Name, Kind: kind, State: runnerv1.StageSkipped}
 	}
 	resumeIdx := -1
 	checkoutIdx := -1
@@ -262,11 +262,11 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 	}
 	restored := false
 	// handedOver is what the last merge step handed to the control plane.
-	var handedOver *protocol.Ship
+	var handedOver *runnerv1.Ship
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index, step := range request.Steps {
 		if resumeIdx >= 0 && index < resumeIdx && index != checkoutIdx {
-			results[index].Outcome = protocol.StageOutcomeResumed
+			results[index].Outcome = runnerv1.StageOutcomeResumed
 			continue
 		}
 		if resumeIdx >= 0 && index == resumeIdx && !restored {
@@ -292,7 +292,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			var details string
 			var extraFiles []string
 			if step.Gate.Details != "" {
-				if !protocol.ValidControlFileName(step.Gate.Details) {
+				if !runnerv1.ValidControlFileName(step.Gate.Details) {
 					entry.State = string(StateFailed)
 					entry.Error = fmt.Sprintf("invalid gate details filename %q", step.Gate.Details)
 					output.State = StateFailed
@@ -316,7 +316,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			if cpErr != nil {
 				entry.State = string(StateFailed)
 				if errors.Is(cpErr, errCheckpointTooLarge) {
-					entry.Error = fmt.Sprintf("cannot pause at gate %s: workspace checkpoint exceeds the %d MiB limit (%v)", step.Name, protocol.MaxPatchBytes>>20, cpErr)
+					entry.Error = fmt.Sprintf("cannot pause at gate %s: workspace checkpoint exceeds the %d MiB limit (%v)", step.Name, runnerv1.MaxPatchBytes>>20, cpErr)
 				} else {
 					entry.Error = fmt.Sprintf("cannot pause at gate %s: capture workspace checkpoint: %v", step.Name, cpErr)
 				}
@@ -325,7 +325,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 				output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 				break
 			}
-			entry.State = protocol.StageWaiting
+			entry.State = runnerv1.StageWaiting
 			output.State = StateWaiting
 			output.GateStep = step.Name
 			output.GateDetails = details
@@ -357,7 +357,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			if len(step.Trigger.Vars) > 0 {
 				vars = maps.Clone(step.Trigger.Vars)
 			}
-			output.Triggers = append(output.Triggers, protocol.TriggerRequest{
+			output.Triggers = append(output.Triggers, runnerv1.TriggerRequest{
 				Step:   step.Name,
 				Preset: step.Trigger.Preset,
 				Vars:   vars,
@@ -365,10 +365,10 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			entry.State = string(StateSucceeded)
 			continue
 		}
-		workspace.Environment = freshToken(ctx, request, workspace.Environment)
+		workspace.Environment = freshToken(ctx, workspace.RefreshToken, workspace.Environment)
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
 		stderr := &lastLine{}
-		_, merges := protocol.ParseMergeStep(step.Run)
+		_, merges := runnerv1.ParseMergeStep(step.Run)
 		result, shipped, err := runStep(ctx, request, step, merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
 		if result.State == "" {
 			result.State = StateFailed
@@ -390,7 +390,7 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 			// Keep an explanation the failing step left in result.md.
 			if result.State == StateFailed || result.State == StateTimedOut {
 				if summary, readErr := readControlFile(workspace.Control, "result.md"); readErr == nil && summary != "" && summary != beforeResult {
-					output.Report = &protocol.Report{Outcome: protocol.OutcomeFailed, Summary: summary, FailedStep: step.Name}
+					output.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary, FailedStep: step.Name}
 				}
 				if canCheckpointStep(request.Steps, index) {
 					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name)
@@ -437,10 +437,10 @@ func RunSteps(ctx context.Context, request RunRequest, workspace Workspace, data
 
 // savedPatch is the change a step saved in the control directory because it
 // could not push it, or nil. The workspace is removed after the run, so this is
-// the only copy. A patch over protocol.MaxPatchBytes, or one that is not a
+// the only copy. A patch over runnerv1.MaxPatchBytes, or one that is not a
 // regular file, is not kept.
 func savedPatch(control string) []byte {
-	body, err := readControlBytes(control, protocol.PatchFile, protocol.MaxPatchBytes)
+	body, err := readControlBytes(control, runnerv1.PatchFile, runnerv1.MaxPatchBytes)
 	if err != nil || len(body) == 0 {
 		return nil
 	}
@@ -451,7 +451,7 @@ func savedPatch(control string) []byte {
 // leaves in the control directory: its tokens and cost, and the agent,
 // harness and model that ran. It removes the file so the next step starts
 // without it. A missing or unreadable file reports none.
-func stepUsage(control string, entry *protocol.StageResult) {
+func stepUsage(control string, entry *runnerv1.StageResult) {
 	body, err := readControlFile(control, harness.UsageFile)
 	_ = os.Remove(filepath.Join(control, harness.UsageFile))
 	if err != nil || body == "" {
@@ -473,7 +473,7 @@ func stepUsage(control string, entry *protocol.StageResult) {
 }
 
 // finalReport is the run's result: result.md, or a plain summary.
-func finalReport(directory string) (*protocol.Report, error) {
+func finalReport(directory string) (*runnerv1.Report, error) {
 	summary, err := readControlFile(directory, "result.md")
 	if err != nil {
 		return nil, err
@@ -481,7 +481,7 @@ func finalReport(directory string) (*protocol.Report, error) {
 	if summary == "" {
 		summary = defaultSummary
 	}
-	return &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: summary}, nil
+	return &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}, nil
 }
 
 // readControlFile reads a file a step left for Jidoka. A missing file is empty.
@@ -493,16 +493,14 @@ func readControlFile(directory, name string) (string, error) {
 	return strings.TrimSpace(string(body)), nil
 }
 
-// runStep starts one step with sh -c and waits for it. The step gets the
-// prompt on stdin too, so a command such as claude -p can read it there.
 // freshToken swaps a new forge token into the step environment, when the
-// run's token came from the control plane and it can make another. If it
-// cannot, the step keeps the token it had, which may still be valid.
-func freshToken(ctx context.Context, request RunRequest, environment []string) []string {
-	if request.GitHubToken == "" || request.RefreshToken == nil {
+// run's token came from the control plane and refresh can make another. If
+// it cannot, the step keeps the token it had, which may still be valid.
+func freshToken(ctx context.Context, refresh func(context.Context) (string, error), environment []string) []string {
+	if refresh == nil {
 		return environment
 	}
-	token, err := request.RefreshToken(ctx)
+	token, err := refresh(ctx)
 	if err != nil || token == "" || strings.ContainsAny(token, "\r\n\x00") {
 		return environment
 	}
@@ -520,7 +518,7 @@ func freshToken(ctx context.Context, request RunRequest, environment []string) [
 // stepOverrideEnvironment builds a step's environment from the workspace base,
 // replacing any inherited JIDOKA_HARNESS or JIDOKA_MODEL with the step's
 // own overrides (or omitting them when unset).
-func stepOverrideEnvironment(base []string, step Step) []string {
+func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	env := make([]string, 0, len(base)+2)
 	for _, entry := range base {
 		if strings.HasPrefix(entry, "JIDOKA_HARNESS=") || strings.HasPrefix(entry, "JIDOKA_MODEL=") {
@@ -539,7 +537,7 @@ func stepOverrideEnvironment(base []string, step Step) []string {
 
 // runStep runs one command step. A merge step, whose whole command is jidoka
 // merge, also returns the pull request it handed over, if any.
-func runStep(ctx context.Context, request RunRequest, step Step, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *protocol.Ship, error) {
+func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Step, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *runnerv1.Ship, error) {
 	if remaining <= 0 {
 		return Result{State: StateTimedOut}, nil, errors.New("the run timed out before this step started")
 	}
@@ -547,7 +545,7 @@ func runStep(ctx context.Context, request RunRequest, step Step, merges bool, wo
 	if step.TimeoutMillis > 0 {
 		timeout = min(timeout, time.Duration(step.TimeoutMillis)*time.Millisecond)
 	}
-	idle := DefaultIdleTimeout
+	idle := runnerv1.DefaultIdleTimeout
 	if step.IdleTimeoutMillis > 0 {
 		idle = time.Duration(step.IdleTimeoutMillis) * time.Millisecond
 	}
@@ -581,7 +579,7 @@ func runStep(ctx context.Context, request RunRequest, step Step, merges bool, wo
 		ExtraFiles:    extraFiles,
 		log:           log,
 	})
-	var shipped *protocol.Ship
+	var shipped *runnerv1.Ship
 	if handover != nil {
 		shipped = handover.ship()
 	}

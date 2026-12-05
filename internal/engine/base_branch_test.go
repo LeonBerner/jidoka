@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -70,8 +70,8 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			if firstRun.BaseBranch != "release/1.2" {
 				t.Fatalf("firstRun.BaseBranch = %q, want release/1.2", firstRun.BaseBranch)
 			}
-			completion := succeed(protocol.OutcomeNoChange, "Opened PR")
-			completion.Ship = &protocol.Ship{Verdict: ship.Accepted, Head: "sha1"}
+			completion := succeed(runnerv1.OutcomeNoChange, "Opened PR")
+			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 			if err := e.Complete(t.Context(), firstRun.RunID, completion); err != nil {
 				t.Fatal(err)
 			}

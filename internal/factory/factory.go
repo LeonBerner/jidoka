@@ -12,10 +12,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 	"go.yaml.in/yaml/v3"
 )
@@ -135,7 +134,7 @@ type Preset struct {
 	// OnMerge lists downstream presets started automatically once a job's pull
 	// request merges.
 	OnMerge []TriggerSpec
-	Steps   []runner.Step
+	Steps   []runnerv1.Step
 
 	// inheritedNonEmpty records optional inputs on this preset that are
 	// inherited (directly or across a chained trigger/on_merge graph) to
@@ -244,7 +243,7 @@ func (p Preset) ResolveVars(provided map[string]string) (map[string]string, erro
 	return resolved, nil
 }
 
-func cloneGate(gate *runner.Gate) *runner.Gate {
+func cloneGate(gate *runnerv1.Gate) *runnerv1.Gate {
 	if gate == nil {
 		return nil
 	}
@@ -252,11 +251,11 @@ func cloneGate(gate *runner.Gate) *runner.Gate {
 	return &copied
 }
 
-func cloneTrigger(trigger *runner.Trigger) *runner.Trigger {
+func cloneTrigger(trigger *runnerv1.Trigger) *runnerv1.Trigger {
 	if trigger == nil {
 		return nil
 	}
-	copied := runner.Trigger{Preset: trigger.Preset}
+	copied := runnerv1.Trigger{Preset: trigger.Preset}
 	if len(trigger.Vars) > 0 {
 		copied.Vars = maps.Clone(trigger.Vars)
 	}
@@ -289,7 +288,7 @@ func (p Preset) FitsInAToken(name string, runDeadline, lifetime time.Duration) e
 
 // EffectiveStep returns step with preset-level harness and model overrides
 // applied when the step does not override them itself.
-func (p Preset) EffectiveStep(step runner.Step) runner.Step {
+func (p Preset) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	step.Gate = cloneGate(step.Gate)
 	step.Trigger = cloneTrigger(step.Trigger)
 	if step.Gate != nil || step.Trigger != nil {
@@ -314,7 +313,7 @@ func (p Preset) WithOverride(harnessName, model string) Preset {
 	if len(p.inheritedNonEmpty) > 0 {
 		overridden.inheritedNonEmpty = maps.Clone(p.inheritedNonEmpty)
 	}
-	overridden.Steps = make([]runner.Step, len(p.Steps))
+	overridden.Steps = make([]runnerv1.Step, len(p.Steps))
 	for index, step := range p.Steps {
 		effective := p.EffectiveStep(step)
 		if effective.Gate == nil && effective.Trigger == nil {
@@ -1202,7 +1201,7 @@ func resolvePresets(raw map[string]rawPreset) (map[string]Preset, error) {
 				break
 			}
 		}
-		steps := make([]runner.Step, len(done.steps))
+		steps := make([]runnerv1.Step, len(done.steps))
 		for i, step := range done.steps {
 			if step.gate != nil {
 				msg := strings.TrimSpace(step.gate.message)
@@ -1215,7 +1214,7 @@ func resolvePresets(raw map[string]rawPreset) (map[string]Preset, error) {
 				if len(msg) > MaxGateMessageBytes {
 					return nil, fmt.Errorf("%s: step %s: gate message must be at most %d bytes", name, step.name, MaxGateMessageBytes)
 				}
-				if step.gate.details != "" && !protocol.ValidControlFileName(step.gate.details) {
+				if step.gate.details != "" && !runnerv1.ValidControlFileName(step.gate.details) {
 					return nil, fmt.Errorf("%s: step %s: invalid gate details filename %q (must match ^[A-Za-z0-9][A-Za-z0-9_.-]*$)", name, step.name, step.gate.details)
 				}
 				if i == 0 {
@@ -1227,9 +1226,9 @@ func resolvePresets(raw map[string]rawPreset) (map[string]Preset, error) {
 				if checkoutIdx >= 0 && i <= checkoutIdx {
 					return nil, fmt.Errorf("%s: step %s: gate must appear after checkout", name, step.name)
 				}
-				steps[i] = runner.Step{
+				steps[i] = runnerv1.Step{
 					Name: step.name,
-					Gate: &runner.Gate{
+					Gate: &runnerv1.Gate{
 						Message:       msg,
 						TimeoutMillis: step.gate.timeoutMillis,
 						Details:       step.gate.details,
@@ -1246,9 +1245,9 @@ func resolvePresets(raw map[string]rawPreset) (map[string]Preset, error) {
 				if len(step.trigger.vars) > 0 {
 					triggerVars = maps.Clone(step.trigger.vars)
 				}
-				steps[i] = runner.Step{
+				steps[i] = runnerv1.Step{
 					Name: step.name,
-					Trigger: &runner.Trigger{
+					Trigger: &runnerv1.Trigger{
 						Preset: targetPreset,
 						Vars:   triggerVars,
 					},
@@ -1256,7 +1255,7 @@ func resolvePresets(raw map[string]rawPreset) (map[string]Preset, error) {
 				continue
 			}
 			effHarness, effModel := harness.MergeOverride(done.harness, done.model, step.harness, step.model)
-			steps[i] = runner.Step{
+			steps[i] = runnerv1.Step{
 				Name:              step.name,
 				Run:               step.run,
 				TimeoutMillis:     step.timeoutMillis,
@@ -1522,7 +1521,7 @@ func parseAutomation(name, body string) (Automation, error) {
 	if settings.Repo == "" || pipeline == "" {
 		return Automation{}, errors.New("repo and pipeline are required")
 	}
-	if err := protocol.ValidateBaseBranch(settings.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(settings.BaseBranch); err != nil {
 		return Automation{}, err
 	}
 	if err := ValidateHarnessOverride(strings.TrimSpace(settings.Harness)); err != nil {

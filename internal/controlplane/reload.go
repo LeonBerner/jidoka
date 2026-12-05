@@ -14,10 +14,11 @@ import (
 	"strconv"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -649,14 +650,14 @@ func inputsEqual(a, b factory.Input) bool {
 	return a.Default == nil || *a.Default == *b.Default
 }
 
-func gatesEqual(a, b *runner.Gate) bool {
+func gatesEqual(a, b *runnerv1.Gate) bool {
 	if (a == nil) != (b == nil) {
 		return false
 	}
 	return a == nil || *a == *b
 }
 
-func triggersEqual(a, b *runner.Trigger) bool {
+func triggersEqual(a, b *runnerv1.Trigger) bool {
 	if (a == nil) != (b == nil) {
 		return false
 	}
@@ -667,7 +668,7 @@ func triggerSpecsEqual(a, b factory.TriggerSpec) bool {
 	return a.Preset == b.Preset && maps.Equal(a.Vars, b.Vars)
 }
 
-func stepsEqual(a, b runner.Step) bool {
+func stepsEqual(a, b runnerv1.Step) bool {
 	return a.Name == b.Name &&
 		a.Run == b.Run &&
 		gatesEqual(a.Gate, b.Gate) &&

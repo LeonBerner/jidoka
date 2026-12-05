@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
@@ -26,7 +26,7 @@ var (
 // canCheckpointStep reports whether a failure at failedIndex can save a
 // resumable checkpoint: at least one earlier step must have succeeded, and if
 // the preset has a checkout step, the failed step must come after checkout.
-func canCheckpointStep(steps []Step, failedIndex int) bool {
+func canCheckpointStep(steps []runnerv1.Step, failedIndex int) bool {
 	if failedIndex <= 0 || failedIndex >= len(steps) {
 		return false
 	}
@@ -38,7 +38,7 @@ func canCheckpointStep(steps []Step, failedIndex int) bool {
 	return true
 }
 
-func stepIndex(steps []Step, name string) int {
+func stepIndex(steps []runnerv1.Step, name string) int {
 	for index, step := range steps {
 		if step.Name == name {
 			return index
@@ -51,12 +51,12 @@ func stepIndex(steps []Step, name string) int {
 // working tree changes, and $JIDOKA_DIR control files (plus any extra
 // filenames such as a gate's details file). Returns an error if any required
 // file or git snapshot fails, or if the total checkpoint exceeds
-// protocol.MaxPatchBytes.
-func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep string, extraControlFiles ...string) (*protocol.Checkpoint, error) {
+// runnerv1.MaxPatchBytes.
+func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep string, extraControlFiles ...string) (*runnerv1.Checkpoint, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), checkpointCommandTimeout)
 	defer cancel()
 
-	cp := &protocol.Checkpoint{FailedStep: failedStep}
+	cp := &runnerv1.Checkpoint{FailedStep: failedStep}
 	files, err := readCheckpointControlFiles(workspace.Control, extraControlFiles...)
 	if err != nil {
 		return nil, err
@@ -95,21 +95,21 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 		}
 	}
 
-	if cp.SizeBytes() > protocol.MaxPatchBytes {
-		return nil, fmt.Errorf("%w (%d bytes; limit is %d bytes)", errCheckpointTooLarge, cp.SizeBytes(), protocol.MaxPatchBytes)
+	if cp.SizeBytes() > runnerv1.MaxPatchBytes {
+		return nil, fmt.Errorf("%w (%d bytes; limit is %d bytes)", errCheckpointTooLarge, cp.SizeBytes(), runnerv1.MaxPatchBytes)
 	}
 	return cp, nil
 }
 
 // restoreCheckpoint restores control files and applies any saved git commit
 // patch and uncommitted worktree diff into workspace.
-func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *protocol.Checkpoint, log *eventLog) error {
+func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *runnerv1.Checkpoint, log *eventLog) error {
 	if checkpoint == nil {
 		return nil
 	}
 	restoredFiles := 0
 	for _, name := range slices.Sorted(maps.Keys(checkpoint.ControlFiles)) {
-		if !slices.Contains(protocol.CheckpointControlFiles, name) && !protocol.ValidControlFileName(name) {
+		if !slices.Contains(runnerv1.CheckpointControlFiles, name) && !runnerv1.ValidControlFileName(name) {
 			continue
 		}
 		target := filepath.Join(workspace.Control, name)
@@ -188,7 +188,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *pro
 
 func readCheckpointControlFiles(control string, extraFiles ...string) (map[string]string, error) {
 	files := map[string]string{}
-	for _, name := range protocol.CheckpointControlFiles {
+	for _, name := range runnerv1.CheckpointControlFiles {
 		body, err := readControlBytes(control, name, maxControlFile)
 		if err != nil || len(body) == 0 {
 			continue
@@ -199,7 +199,7 @@ func readCheckpointControlFiles(control string, extraFiles ...string) (map[strin
 		if name == "" {
 			continue
 		}
-		if !protocol.ValidControlFileName(name) {
+		if !runnerv1.ValidControlFileName(name) {
 			return nil, fmt.Errorf("invalid control file name %q", name)
 		}
 		if _, exists := files[name]; exists {
@@ -280,7 +280,7 @@ func resolveCheckpointBase(ctx context.Context, git workspaceGit, branch, baseBr
 		}
 	}
 	if baseBranch != "" {
-		for _, candidate := range []string{protocol.BaseRef(baseBranch), "refs/remotes/origin/" + baseBranch} {
+		for _, candidate := range []string{runnerv1.BaseRef(baseBranch), "refs/remotes/origin/" + baseBranch} {
 			if _, err := git.output(ctx, "rev-parse", "--verify", candidate); err == nil {
 				return candidate, nil
 			}
@@ -370,7 +370,7 @@ func captureCommitPatch(ctx context.Context, workspace Workspace, git workspaceG
 	if ahead == "" || ahead == "0" {
 		return base, baseSHA, nil, nil
 	}
-	if base == protocol.BaseRef(baseBranch) {
+	if base == runnerv1.BaseRef(baseBranch) {
 		if saved := savedPatch(workspace.Control); len(saved) > 0 {
 			return base, baseSHA, saved, nil
 		}
@@ -386,7 +386,7 @@ func captureCommitPatch(ctx context.Context, workspace Workspace, git workspaceG
 			return "", "", nil, err
 		}
 	}
-	patch, err := git.outputLimited(ctx, protocol.MaxPatchBytes, "format-patch", "--stdout", "--binary", "--no-ext-diff", "--no-textconv", commitRange)
+	patch, err := git.outputLimited(ctx, runnerv1.MaxPatchBytes, "format-patch", "--stdout", "--binary", "--no-ext-diff", "--no-textconv", commitRange)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -453,5 +453,5 @@ func captureWorktreePatch(ctx context.Context, git workspaceGit) ([]byte, error)
 	if _, err := git.output(ctx, add...); err != nil {
 		return nil, err
 	}
-	return git.outputLimited(ctx, protocol.MaxPatchBytes, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "HEAD")
+	return git.outputLimited(ctx, runnerv1.MaxPatchBytes, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "HEAD")
 }

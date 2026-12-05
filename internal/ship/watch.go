@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // StartGrace is how long checks have to appear, on a new pull request or on
@@ -63,7 +63,7 @@ var ErrNoHead = errors.New("the merge step named no head commit")
 
 // NewWatch starts watching a pull request a run handed over. autoMerge is
 // the control plane's github.auto_merge.
-func NewWatch(autoMerge bool, request protocol.Ship, now time.Time) Watch {
+func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 	hold := Blocker(autoMerge, request)
 	if hold == "" && request.Head == "" {
 		hold = ErrNoHead.Error()

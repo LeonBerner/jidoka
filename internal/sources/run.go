@@ -7,9 +7,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -55,7 +55,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (ticket
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
 		return tickets.Ticket{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
 	}
-	if err := protocol.ValidateBaseBranch(request.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return tickets.Ticket{}, false, invalid("%v", err)
 	}
 	pipeline, err := ResolvePipelineAlias(request.Pipeline, request.Preset)

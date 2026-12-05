@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 func spoolDaemon(t *testing.T, url string) *Daemon {
@@ -26,13 +26,13 @@ func TestSpoolLostAckReplayAndPartialLine(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
 		calls++
-		var batch protocol.RunEventBatch
+		var batch runnerv1.RunEventBatch
 		if e := json.NewDecoder(r.Body).Decode(&batch); e != nil {
 			t.Error(e)
 		}
 		var cursor int64
 		for _, raw := range batch.Events {
-			var event protocol.RunEvent
+			var event runnerv1.RunEvent
 			_ = json.Unmarshal(raw, &event)
 			events[event.Sequence] = true
 			cursor = event.Sequence
@@ -41,7 +41,7 @@ func TestSpoolLostAckReplayAndPartialLine(t *testing.T) {
 			http.Error(out, "ack lost", http.StatusServiceUnavailable)
 			return
 		}
-		_ = json.NewEncoder(out).Encode(protocol.RunEventPage{Cursor: cursor})
+		_ = json.NewEncoder(out).Encode(runnerv1.RunEventPage{Cursor: cursor})
 	}))
 	defer server.Close()
 	daemon := spoolDaemon(t, server.URL)
@@ -78,11 +78,11 @@ func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
 		calls++
-		var batch protocol.RunEventBatch
+		var batch runnerv1.RunEventBatch
 		_ = json.NewDecoder(r.Body).Decode(&batch)
-		var event protocol.RunEvent
+		var event runnerv1.RunEvent
 		_ = json.Unmarshal(batch.Events[len(batch.Events)-1], &event)
-		_ = json.NewEncoder(out).Encode(protocol.RunEventPage{Cursor: event.Sequence})
+		_ = json.NewEncoder(out).Encode(runnerv1.RunEventPage{Cursor: event.Sequence})
 	}))
 	defer server.Close()
 	daemon := spoolDaemon(t, server.URL)
@@ -126,7 +126,7 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 	release := make(chan struct{})
 
 	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
-		var batch protocol.RunEventBatch
+		var batch runnerv1.RunEventBatch
 		if err := json.NewDecoder(r.Body).Decode(&batch); err != nil {
 			http.Error(out, err.Error(), http.StatusBadRequest)
 			return
@@ -136,7 +136,7 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 		callNum := calls
 		var cursor int64
 		for _, raw := range batch.Events {
-			var event protocol.RunEvent
+			var event runnerv1.RunEvent
 			_ = json.Unmarshal(raw, &event)
 			received = append(received, event.Sequence)
 			cursor = event.Sequence
@@ -150,7 +150,7 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 				return
 			}
 		}
-		_ = json.NewEncoder(out).Encode(protocol.RunEventPage{Cursor: cursor})
+		_ = json.NewEncoder(out).Encode(runnerv1.RunEventPage{Cursor: cursor})
 	}))
 	defer server.Close()
 

@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // The merge step runs git in a workspace an agent prepared, so nothing it
@@ -25,7 +25,7 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(protocol.HandoffFDEnv, strconv.Itoa(fd))
+	t.Setenv(runnerv1.HandoffFDEnv, strconv.Itoa(fd))
 	opened, ok := handoff().(*os.File)
 	if !ok {
 		t.Fatal("no hand-off")

@@ -1,4 +1,4 @@
-package protocol
+package runnerv1
 
 import "regexp"
 
@@ -137,9 +137,9 @@ const (
 	MaxControlFileBytes = 64 << 10
 )
 
-// GitHubToken is a new token for a run's repository, for a runner whose run
-// outlasts the one it started with.
-type GitHubToken struct {
+// RefreshedToken is a new forge token for a run's repository, for a runner whose
+// run outlasts the one it started with.
+type RefreshedToken struct {
 	Token string `json:"token"`
 }
 

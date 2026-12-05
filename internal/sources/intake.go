@@ -8,9 +8,9 @@ import (
 	"strings"
 	"sync"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -124,7 +124,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if request.RequestID == "" || len(request.RequestID) > maxRequestIDBytes {
 		return tickets.Ticket{}, false, invalid("request_id is required and at most %d bytes", maxRequestIDBytes)
 	}
-	if err := protocol.ValidateBaseBranch(request.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return tickets.Ticket{}, false, invalid("%v", err)
 	}
 	repository, connected, err := i.repository(ctx, request.Repo)

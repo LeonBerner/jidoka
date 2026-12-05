@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -26,8 +26,8 @@ func configuration() config.Kubernetes {
 	return config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}
 }
 
-func fixtureRequest() runner.RunRequest {
-	return runner.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "jidoka/t_1", TimeoutMillis: time.Minute.Milliseconds()}
+func fixtureRequest() runnerv1.RunRequest {
+	return runnerv1.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "jidoka/t_1", TimeoutMillis: time.Minute.Milliseconds()}
 }
 
 func TestReceiveAcceptsOneBoundedJSONRequest(t *testing.T) {
@@ -62,7 +62,7 @@ func TestReceiveAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 			"prompts/large.md": strings.Repeat("f", 4<<20),
 		}
 		req.ResumeFromStep = "verify"
-		req.Checkpoint = &protocol.Checkpoint{
+		req.Checkpoint = &runnerv1.Checkpoint{
 			FailedStep: "verify",
 			HeadSHA:    strings.Repeat("a", 40),
 			BaseRef:    "origin/HEAD",
@@ -360,7 +360,7 @@ func TestTheRunsGitHubTokenReachesOnlyTheAgentContainer(t *testing.T) {
 		return base(ctx, input, limit, args...)
 	}
 	request := fixtureRequest()
-	request.GitHubToken = "ghs_run_token"
+	request.ForgeToken = "ghs_run_token"
 	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
@@ -407,7 +407,7 @@ func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 		return base(ctx, input, limit, args...)
 	}
 	request := fixtureRequest()
-	request.GitHubToken = "ghs_run_token"
+	request.ForgeToken = "ghs_run_token"
 	request.TimeoutMillis = (90 * time.Minute).Milliseconds()
 	result := c.Execute(t.Context(), request, t.TempDir())
 	if result.State != runner.StateFailed || !strings.Contains(result.Error, "run timeout of 1h30m0s") || !strings.Contains(result.Error, "1h0m0s") {
@@ -417,7 +417,7 @@ func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 		t.Fatal("a Job was created")
 	}
 	// Without a run token the Secret's GH_TOKEN applies, and it has no such limit.
-	request.GitHubToken = ""
+	request.ForgeToken = ""
 	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded {
 		t.Fatalf("without a run token: result = %+v", result)
 	}
@@ -686,12 +686,12 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 }
 
 func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
-	wantGate := &runner.Gate{
+	wantGate := &runnerv1.Gate{
 		Message:       "Promote to production?",
 		TimeoutMillis: (24 * time.Hour).Milliseconds(),
 		Details:       "smoke.md",
 	}
-	wantCP := &protocol.Checkpoint{
+	wantCP := &runnerv1.Checkpoint{
 		FailedStep:   "approve-prod",
 		HeadSHA:      "1111111111111111111111111111111111111111",
 		BaseRef:      "origin/HEAD",
@@ -705,14 +705,14 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 		GateStep:    "approve-prod",
 		GateDetails: "all smoke tests passed",
 		Checkpoint:  wantCP,
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "notify", Preset: "audit", Vars: map[string]string{"env": "staging"}},
 		},
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "staging", Kind: "step", State: string(runner.StateSucceeded)},
 			{Name: "notify", Kind: "trigger", State: string(runner.StateSucceeded)},
-			{Name: "approve-prod", Kind: "gate", State: protocol.StageWaiting},
-			{Name: "prod", Kind: "step", State: protocol.StageSkipped},
+			{Name: "approve-prod", Kind: "gate", State: runnerv1.StageWaiting},
+			{Name: "prod", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
 
@@ -720,7 +720,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	deleted := false
 	fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
 	base := c.run
-	var gotRequest runner.RunRequest
+	var gotRequest runnerv1.RunRequest
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
@@ -742,9 +742,9 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 
 	req := fixtureRequest()
 	req.ParentTicketID = "t_parent_kube"
-	req.Steps = []runner.Step{
+	req.Steps = []runnerv1.Step{
 		{Name: "staging", Run: "deploy.sh staging"},
-		{Name: "notify", Trigger: &runner.Trigger{Preset: "audit", Vars: map[string]string{"env": "staging"}}},
+		{Name: "notify", Trigger: &runnerv1.Trigger{Preset: "audit", Vars: map[string]string{"env": "staging"}}},
 		{Name: "approve-prod", Gate: wantGate},
 		{Name: "prod", Run: "deploy.sh prod"},
 	}

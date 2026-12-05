@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/spf13/cobra"
 )
@@ -35,7 +35,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			}
 			argv, stdin := agent.Command(system, task)
 			usagePath := filepath.Join(control, harness.UsageFile)
-			harness.RecordAgent(usagePath, protocol.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
+			harness.RecordAgent(usagePath, runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
 			code, err := harness.Run(command.Context(), agent.Format(), argv, strings.NewReader(stdin), options.stdout, options.stderr, usagePath)
 			if err != nil {
 				return fmt.Errorf("agent %s: %w", agent.Name, err)
@@ -67,7 +67,7 @@ func agentTurn(control, name string) (system, task string, agent harness.Agent, 
 	if baseBranch := os.Getenv("JIDOKA_BASE_BRANCH"); baseBranch != "" {
 		baseRef := os.Getenv("JIDOKA_BASE_REF")
 		if baseRef == "" {
-			baseRef = protocol.BaseRef(baseBranch)
+			baseRef = runnerv1.BaseRef(baseBranch)
 		}
 		header += fmt.Sprintf("\nThe target base branch is %s (base ref: %s).", baseBranch, baseRef)
 	}

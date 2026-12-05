@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -37,7 +37,7 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodPost, "/mcp"},
 	} {
 		for _, token := range []string{"", "wrong"} {
-			response, body := f.call(t, route.method, route.path, token, protocol.PollRequest{})
+			response, body := f.call(t, route.method, route.path, token, runnerv1.PollRequest{})
 			if response.StatusCode != http.StatusUnauthorized {
 				t.Fatalf("%s %s with %q = %d: %s", route.method, route.path, token, response.StatusCode, body)
 			}

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -389,8 +389,8 @@ func TestAgentsListTheirFrontMatterPromptAndUses(t *testing.T) {
 	f := newFixture(t)
 	loaded := &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
-			"quick":   {Name: "quick", Harness: "agy", Model: "gemini-4-neon-high", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
+			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
+			"quick":   {Name: "quick", Harness: "agy", Model: "gemini-4-neon-high", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude", Model: "opus", Prompt: "Implement the request."},

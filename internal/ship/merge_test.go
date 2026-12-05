@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 var testRepo = forge.RepoRef{Host: forge.GitHubHost, Owner: "o", Name: "r"}
@@ -63,13 +63,13 @@ func handoffIn(t *testing.T, directory string) io.Writer {
 	return file
 }
 
-func handedOver(t *testing.T, directory string) *protocol.Ship {
+func handedOver(t *testing.T, directory string) *runnerv1.Ship {
 	t.Helper()
 	body := readFile(t, directory, handedOverFile)
 	if body == "" {
 		return nil
 	}
-	var request protocol.Ship
+	var request runnerv1.Ship
 	if err := json.Unmarshal([]byte(body), &request); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/t_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if request := handedOver(t, directory); request == nil || *request != (protocol.Ship{Verdict: Accepted, Head: "sha1"}) {
+	if request := handedOver(t, directory); request == nil || *request != (runnerv1.Ship{Verdict: Accepted, Head: "sha1"}) {
 		t.Fatalf("handed over %+v", request)
 	}
 	if result := readFile(t, directory, "result.md"); result != "Merges once its checks pass: https://github.com/o/r/pull/7" {
@@ -118,14 +118,14 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 	for _, test := range []struct {
 		name, review string
 		autoMerge    bool
-		want         protocol.Ship
+		want         runnerv1.Ship
 		result       string
 	}{
-		{"auto-merge off", accepted, false, protocol.Ship{Verdict: Accepted, Hold: "auto-merge is off"}, "Left open: auto-merge is off."},
-		{"revision needed", `{"verdict":"revision_needed","summary":"x"}`, true, protocol.Ship{Verdict: RevisionNeeded, Hold: "the review still asks for changes"}, "Left open: the review still asks for changes."},
-		{"needs a person", `{"verdict":"human_decision_needed","summary":"Pick a database"}`, true, protocol.Ship{Verdict: HumanDecisionNeeded, Hold: "the review needs a person's decision: Pick a database"}, "Left open: the review needs a person's decision: Pick a database."},
-		{"no review", "", true, protocol.Ship{Hold: ErrNoReview.Error()}, "Left open: the review step wrote no review.json."},
-		{"invalid review", `{"verdict":"maybe"}`, true, protocol.Ship{Hold: `review.json has an unknown verdict "maybe"`}, `Left open: review.json has an unknown verdict "maybe".`},
+		{"auto-merge off", accepted, false, runnerv1.Ship{Verdict: Accepted, Hold: "auto-merge is off"}, "Left open: auto-merge is off."},
+		{"revision needed", `{"verdict":"revision_needed","summary":"x"}`, true, runnerv1.Ship{Verdict: RevisionNeeded, Hold: "the review still asks for changes"}, "Left open: the review still asks for changes."},
+		{"needs a person", `{"verdict":"human_decision_needed","summary":"Pick a database"}`, true, runnerv1.Ship{Verdict: HumanDecisionNeeded, Hold: "the review needs a person's decision: Pick a database"}, "Left open: the review needs a person's decision: Pick a database."},
+		{"no review", "", true, runnerv1.Ship{Hold: ErrNoReview.Error()}, "Left open: the review step wrote no review.json."},
+		{"invalid review", `{"verdict":"maybe"}`, true, runnerv1.Ship{Hold: `review.json has an unknown verdict "maybe"`}, `Left open: review.json has an unknown verdict "maybe".`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := control(t, test.review)
@@ -152,7 +152,7 @@ func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
-	if request == nil || *request != (protocol.Ship{WithoutReview: true, Head: "sha1"}) || Blocker(true, *request) != "" {
+	if request == nil || *request != (runnerv1.Ship{WithoutReview: true, Head: "sha1"}) || Blocker(true, *request) != "" {
 		t.Fatalf("handed over %+v", request)
 	}
 }
@@ -203,17 +203,17 @@ func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 	for _, test := range []struct {
 		autoMerge bool
-		request   protocol.Ship
+		request   runnerv1.Ship
 		want      string
 	}{
-		{true, protocol.Ship{Verdict: Accepted}, ""},
-		{false, protocol.Ship{Verdict: Accepted}, "auto-merge is off"},
-		{true, protocol.Ship{Verdict: Accepted, Hold: "held"}, "held"},
-		{true, protocol.Ship{WithoutReview: true}, ""},
-		{true, protocol.Ship{}, ErrNoReview.Error()},
-		{true, protocol.Ship{Verdict: RevisionNeeded}, "the review still asks for changes"},
-		{true, protocol.Ship{Verdict: HumanDecisionNeeded}, "the review needs a person's decision"},
-		{true, protocol.Ship{Verdict: "maybe"}, "the review needs a person's decision"},
+		{true, runnerv1.Ship{Verdict: Accepted}, ""},
+		{false, runnerv1.Ship{Verdict: Accepted}, "auto-merge is off"},
+		{true, runnerv1.Ship{Verdict: Accepted, Hold: "held"}, "held"},
+		{true, runnerv1.Ship{WithoutReview: true}, ""},
+		{true, runnerv1.Ship{}, ErrNoReview.Error()},
+		{true, runnerv1.Ship{Verdict: RevisionNeeded}, "the review still asks for changes"},
+		{true, runnerv1.Ship{Verdict: HumanDecisionNeeded}, "the review needs a person's decision"},
+		{true, runnerv1.Ship{Verdict: "maybe"}, "the review needs a person's decision"},
 	} {
 		if got := Blocker(test.autoMerge, test.request); got != test.want {
 			t.Errorf("Blocker(%v, %+v) = %q, want %q", test.autoMerge, test.request, got, test.want)

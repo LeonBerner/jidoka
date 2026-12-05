@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func writeFiles(t *testing.T, files map[string]string) string {
@@ -61,7 +61,7 @@ func TestLoadReadsPresetsAndAutomations(t *testing.T) {
 	if !ok || preset.Name != "default" || preset.Description != "Clone the repository and run the tests." || preset.Timeout != 30*time.Minute || len(preset.Steps) != 2 {
 		t.Fatalf("preset = %+v", preset)
 	}
-	if preset.Steps[0] != (runner.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || preset.Steps[1] != (runner.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
+	if preset.Steps[0] != (runnerv1.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || preset.Steps[1] != (runnerv1.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
 		t.Fatalf("steps = %+v", preset.Steps)
 	}
 	if _, ok := factory.Preset("missing"); ok {
@@ -488,7 +488,7 @@ func TestPresetWithOverridePreservesClearedStepModel(t *testing.T) {
 		Name:    "mixed",
 		Harness: "codex",
 		Model:   "gpt-5-codex",
-		Steps: []runner.Step{
+		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "jidoka agent review", Harness: "claude", Model: "opus"},
 		},

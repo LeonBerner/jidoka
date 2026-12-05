@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestNeedsListsTheHarnessesAPresetsAgentsRun(t *testing.T) {
@@ -17,7 +17,7 @@ func TestNeedsListsTheHarnessesAPresetsAgentsRun(t *testing.T) {
 			"custom":    {Name: "custom", Harness: "codex", Program: "/opt/codex"},
 		},
 	}
-	preset := Preset{Steps: []runner.Step{
+	preset := Preset{Steps: []runnerv1.Step{
 		{Name: "checkout", Run: "gh repo clone"},
 		{Name: "implement", Run: "jidoka agent implement"},
 		{Name: "review", Run: "review.sh"},
@@ -27,7 +27,7 @@ func TestNeedsListsTheHarnessesAPresetsAgentsRun(t *testing.T) {
 	if got := factory.Needs(preset); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
-	if got := factory.Needs(Preset{Steps: []runner.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
+	if got := factory.Needs(Preset{Steps: []runnerv1.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
 		t.Fatalf("needs = %v", got)
 	}
 }
@@ -43,7 +43,7 @@ func TestStepAgentsIgnoresShellComments(t *testing.T) {
 	}
 	names := func(step string) []string {
 		var names []string
-		for _, agent := range factory.StepAgents(runner.Step{Run: step}) {
+		for _, agent := range factory.StepAgents(runnerv1.Step{Run: step}) {
 			names = append(names, agent.Name)
 		}
 		return names
@@ -60,7 +60,7 @@ func TestStepAgentsIgnoresShellComments(t *testing.T) {
 	if got := names("jidoka agent implement # then review.sh"); !slices.Equal(got, []string{"implement"}) {
 		t.Fatalf("a script named only in a comment is not read: agents = %v", got)
 	}
-	preset := Preset{Steps: []runner.Step{{Name: "review", Run: "review.sh"}, {Name: "later", Run: "# jidoka agent codex"}}}
+	preset := Preset{Steps: []runnerv1.Step{{Name: "review", Run: "review.sh"}, {Name: "later", Run: "# jidoka agent codex"}}}
 	if got := factory.Needs(preset); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
@@ -83,7 +83,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	neon := Preset{
 		Harness: "agy",
 		Model:   "gemini-4-neon-high",
-		Steps: []runner.Step{
+		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "review.sh"},
 			{Name: "revise", Run: "revise.sh"},
@@ -106,7 +106,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	cross := Preset{
 		Harness: "agy",
 		Model:   "gemini-4-neon-high",
-		Steps: []runner.Step{
+		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
 			{Name: "default-claude", Run: "review.sh", Harness: "claude"},
@@ -137,7 +137,7 @@ func TestStepScriptsReturnsReferencedScriptsInOrderWithoutCommentsOrDuplicates(t
 			"scripts/unused.sh":   "#!/bin/sh\necho unused\n",
 		},
 	}
-	got := loaded.StepScripts(runner.Step{Run: "./checkout.sh && review.sh && checkout.sh # unused.sh"})
+	got := loaded.StepScripts(runnerv1.Step{Run: "./checkout.sh && review.sh && checkout.sh # unused.sh"})
 	want := []StepScript{
 		{Path: "scripts/checkout.sh", Content: "#!/bin/sh\ngit clone repo\n"},
 		{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"},
@@ -145,7 +145,7 @@ func TestStepScriptsReturnsReferencedScriptsInOrderWithoutCommentsOrDuplicates(t
 	if !slices.Equal(got, want) {
 		t.Fatalf("scripts = %+v, want %+v", got, want)
 	}
-	if none := loaded.StepScripts(runner.Step{Run: "jidoka merge"}); len(none) != 0 {
+	if none := loaded.StepScripts(runnerv1.Step{Run: "jidoka merge"}); len(none) != 0 {
 		t.Fatalf("none = %+v", none)
 	}
 }

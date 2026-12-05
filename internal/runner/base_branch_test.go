@@ -5,11 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 	t.Run("default base branch", func(t *testing.T) {
-		req := stepsRequest(Step{
+		req := stepsRequest(runnerv1.Step{
 			Name: "env",
 			Run:  `printf '%s|%s' "$JIDOKA_BASE_BRANCH" "$JIDOKA_BASE_REF" > out`,
 		})
@@ -27,7 +29,7 @@ func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 	})
 
 	t.Run("custom base branch", func(t *testing.T) {
-		req := stepsRequest(Step{
+		req := stepsRequest(runnerv1.Step{
 			Name: "env",
 			Run:  `printf '%s|%s' "$JIDOKA_BASE_BRANCH" "$JIDOKA_BASE_REF" > out`,
 		})
@@ -46,7 +48,7 @@ func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 	})
 
 	t.Run("invalid base branch rejected", func(t *testing.T) {
-		req := stepsRequest(Step{Name: "env", Run: "true"})
+		req := stepsRequest(runnerv1.Step{Name: "env", Run: "true"})
 		req.BaseBranch = "-bad"
 		root := t.TempDir()
 		if _, err := PrepareWorkspace(WorkspaceOptions{
@@ -75,13 +77,13 @@ func TestCheckpointUsesCustomBaseBranch(t *testing.T) {
 
 	checkout := `git clone --quiet '` + bare + `' . && git fetch --quiet origin "+refs/heads/$JIDOKA_BASE_BRANCH:refs/remotes/origin/$JIDOKA_BASE_BRANCH" && git switch --no-track -c "$JIDOKA_BRANCH" "$JIDOKA_BASE_REF"`
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkout},
-		Step{Name: "implement", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkout},
+		runnerv1.Step{Name: "implement", Run: `
 echo "job change" > job.txt
 git add job.txt
 git commit -m "Job commit"
 `},
-		Step{Name: "review", Run: "exit 1"},
+		runnerv1.Step{Name: "review", Run: "exit 1"},
 	)
 	req1.BaseBranch = "release/1.2"
 	res1, _ := run(t, req1)
@@ -100,9 +102,9 @@ git commit -m "Job commit"
 
 	// Resume from review in a fresh workspace and verify 1 commit ahead of origin/release/1.2.
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkout},
-		Step{Name: "implement", Run: "exit 99"},
-		Step{Name: "review", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkout},
+		runnerv1.Step{Name: "implement", Run: "exit 99"},
+		runnerv1.Step{Name: "review", Run: `
 test "$(git rev-list --count "$JIDOKA_BASE_REF..HEAD")" = "1"
 test -f release-only.txt
 test -f job.txt

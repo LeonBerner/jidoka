@@ -11,9 +11,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -22,9 +21,9 @@ func TestStepsFitInATokenSkipsTriggers(t *testing.T) {
 	preset := factory.Preset{
 		Name:    "release",
 		Timeout: 2 * time.Hour,
-		Steps: []runner.Step{
+		Steps: []runnerv1.Step{
 			{Name: "build", Run: "build.sh", TimeoutMillis: (30 * time.Minute).Milliseconds()},
-			{Name: "trigger-deploy", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+			{Name: "trigger-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
 		},
 	}
 	if err := stepsFitInAToken("release", preset, 2*time.Hour); err != nil {
@@ -33,29 +32,29 @@ func TestStepsFitInATokenSkipsTriggers(t *testing.T) {
 }
 
 func TestPresetsEqualComparesTriggerValues(t *testing.T) {
-	makePreset := func(trigger *runner.Trigger) factory.Preset {
+	makePreset := func(trigger *runnerv1.Trigger) factory.Preset {
 		return factory.Preset{
 			Name:        "release",
 			Description: "Release.",
-			Steps: []runner.Step{
+			Steps: []runnerv1.Step{
 				{Name: "build", Run: "build.sh"},
 				{Name: "deploy", Trigger: trigger},
 			},
 		}
 	}
 
-	a := makePreset(&runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}})
-	b := makePreset(&runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}})
+	a := makePreset(&runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}})
+	b := makePreset(&runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}})
 	if !presetsEqual(a, b) {
-		t.Fatal("distinct *runner.Trigger pointers with equal values should compare equal")
+		t.Fatal("distinct *runnerv1.Trigger pointers with equal values should compare equal")
 	}
 
-	c := makePreset(&runner.Trigger{Preset: "deploy-v2", Vars: map[string]string{"environment": "staging"}})
+	c := makePreset(&runnerv1.Trigger{Preset: "deploy-v2", Vars: map[string]string{"environment": "staging"}})
 	if presetsEqual(a, c) {
 		t.Fatal("presetsEqual failed to detect trigger preset change")
 	}
 
-	d := makePreset(&runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "production"}})
+	d := makePreset(&runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "production"}})
 	if presetsEqual(a, d) {
 		t.Fatal("presetsEqual failed to detect trigger vars change")
 	}
@@ -71,7 +70,7 @@ func TestPresetsEqualComparesTriggerValues(t *testing.T) {
 		OnMerge: []factory.TriggerSpec{
 			{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
-		Steps: []runner.Step{{Name: "build", Run: "build.sh"}},
+		Steps: []runnerv1.Step{{Name: "build", Run: "build.sh"}},
 	}
 	omB := factory.Preset{
 		Name:        "feature",
@@ -79,7 +78,7 @@ func TestPresetsEqualComparesTriggerValues(t *testing.T) {
 		OnMerge: []factory.TriggerSpec{
 			{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
-		Steps: []runner.Step{{Name: "build", Run: "build.sh"}},
+		Steps: []runnerv1.Step{{Name: "build", Run: "build.sh"}},
 	}
 	if !presetsEqual(omA, omB) {
 		t.Fatal("equal OnMerge slices should compare equal")
@@ -110,9 +109,9 @@ func TestListPresetsIncludesTriggerOnStepView(t *testing.T) {
 				OnMerge: []factory.TriggerSpec{
 					{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "build", Run: "build.sh"},
-					{Name: "start-deploy", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
 				},
 			},
 		},
@@ -152,9 +151,9 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Env", Default: &defaultEnv},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "build", Run: "true"},
-					{Name: "start-deploy", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
 				},
 			},
 			"deploy": {
@@ -163,7 +162,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Target env"},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "deploy", Run: "true"},
 				},
 			},
@@ -192,17 +191,17 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	}
 
 	// Queue, assign, and complete parent run with trigger handoff.
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || runReq == nil {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Built."},
-		Triggers: []protocol.TriggerRequest{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
@@ -349,11 +348,11 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
 	}
-	var runReq runner.RunRequest
+	var runReq runnerv1.RunRequest
 	if err := json.Unmarshal(body, &runReq); err != nil {
 		t.Fatal(err)
 	}
@@ -365,10 +364,10 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	}
 
 	// Complete the in-flight run with its pre-reload trigger step.
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, protocol.Completion{
+	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Built."},
-		Triggers: []protocol.TriggerRequest{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"env": "staging"}},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
@@ -390,7 +389,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 				OnMerge: []factory.TriggerSpec{
 					{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "build", Run: "true"},
 					{Name: "merge", Run: "jidoka merge"},
 				},
@@ -401,7 +400,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Target env"},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "deploy", Run: "true"},
 				},
 			},
@@ -436,17 +435,17 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.github.SetBranchPR(parentTicket.Branch(), 7, "OPEN", false)
 	f.github.SetMergeSHA(7, "e2eautomerge1234567890")
 
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || runReq == nil {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #7."},
-		Ship:   &protocol.Ship{Verdict: ship.Accepted, Head: "fakehead"},
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #7."},
+		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "fakehead"},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}
@@ -491,18 +490,18 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 			"default": {
 				Name:        "default",
 				Description: "Parent preset.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "build", Run: "true"},
-					{Name: "start-deploy", Trigger: &runner.Trigger{Preset: "deploy"}},
+					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy"}},
 				},
 			},
 			"deploy": {
 				Name:        "deploy",
 				Description: "Gated deploy preset.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "stage", Run: "true"},
-					{Name: "approve-prod", Gate: &runner.Gate{Message: "Promote to production?"}},
+					{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote to production?"}},
 					{Name: "prod", Run: "true"},
 				},
 			},
@@ -538,17 +537,17 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if err := json.Unmarshal(body, &parentJob); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || parentReq == nil {
 		t.Fatalf("Assign parent = %+v, err = %v", parentReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:    tickets.RunSucceeded,
-		Report:   &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Built."},
-		Triggers: []protocol.TriggerRequest{{Step: "start-deploy", Preset: "deploy"}},
+		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
+		Triggers: []runnerv1.TriggerRequest{{Step: "start-deploy", Preset: "deploy"}},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
 	}
@@ -581,14 +580,14 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// 2. Running: runner is assigned and live started step events drive step states.
-	if _, err := f.store.QueueRun(t.Context(), child.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	childReq1, err := f.server.engine.Assign(t.Context(), "vm-deploy-1", []string{protocol.StepsHarness}, nil, false)
+	childReq1, err := f.server.engine.Assign(t.Context(), "vm-deploy-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || childReq1 == nil {
 		t.Fatalf("Assign child run 1 = %+v, err = %v", childReq1, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/events", deployToken1, protocol.RunEventBatch{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/events", deployToken1, runnerv1.RunEventBatch{
 		Events: []json.RawMessage{
 			json.RawMessage(`{"sequence":1,"time":"2026-11-29T10:00:00Z","type":"step.started","message":"name=checkout"}`),
 			json.RawMessage(`{"sequence":2,"time":"2026-11-29T10:00:02Z","type":"step.started","message":"name=stage"}`),
@@ -608,15 +607,15 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// 3. Waiting at gate: exposes gate_step, gate_message, pre-gate durations, and pending post-gate step.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/complete", deployToken1, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/complete", deployToken1, runnerv1.Completion{
 		State:      tickets.RunWaiting,
 		GateStep:   "approve-prod",
-		Checkpoint: &protocol.Checkpoint{Patch: []byte("stage-patch")},
-		Stages: []protocol.StageResult{
+		Checkpoint: &runnerv1.Checkpoint{Patch: []byte("stage-patch")},
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded", DurationMillis: 2000},
 			{Name: "stage", Kind: "step", State: "succeeded", DurationMillis: 5000},
-			{Name: "approve-prod", Kind: "gate", State: protocol.StageWaiting},
-			{Name: "prod", Kind: "step", State: protocol.StageSkipped},
+			{Name: "approve-prod", Kind: "gate", State: runnerv1.StageWaiting},
+			{Name: "prod", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete child waiting status = %d: %s", resp.StatusCode, body)
@@ -639,20 +638,20 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/tickets/"+child.ID+"/approve", f.token, map[string]string{"reason": "Ship it"}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("approve child gate status = %d: %s", resp.StatusCode, body)
 	}
-	if _, err := f.store.QueueRun(t.Context(), child.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	childReq2, err := f.server.engine.Assign(t.Context(), "vm-deploy-2", []string{protocol.StepsHarness}, nil, false)
+	childReq2, err := f.server.engine.Assign(t.Context(), "vm-deploy-2", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || childReq2 == nil {
 		t.Fatalf("Assign child run 2 = %+v, err = %v", childReq2, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq2.RunID+"/complete", deployToken2, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq2.RunID+"/complete", deployToken2, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Promoted to production."},
-		Stages: []protocol.StageResult{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Promoted to production."},
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded", DurationMillis: 1000},
-			{Name: "stage", Kind: "step", State: protocol.StageSkipped, Outcome: protocol.StageOutcomeResumed},
-			{Name: "approve-prod", Kind: "gate", State: protocol.StageSkipped, Outcome: protocol.StageOutcomeResumed},
+			{Name: "stage", Kind: "step", State: runnerv1.StageSkipped, Outcome: runnerv1.StageOutcomeResumed},
+			{Name: "approve-prod", Kind: "gate", State: runnerv1.StageSkipped, Outcome: runnerv1.StageOutcomeResumed},
 			{Name: "prod", Kind: "step", State: "succeeded", DurationMillis: 3000},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
@@ -679,24 +678,24 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 			"default": {
 				Name:        "default",
 				Description: "Parent preset.",
-				Steps: []runner.Step{
-					{Name: "trigger-a", Trigger: &runner.Trigger{Preset: "gated"}},
-					{Name: "trigger-b", Trigger: &runner.Trigger{Preset: "simple"}},
+				Steps: []runnerv1.Step{
+					{Name: "trigger-a", Trigger: &runnerv1.Trigger{Preset: "gated"}},
+					{Name: "trigger-b", Trigger: &runnerv1.Trigger{Preset: "simple"}},
 				},
 			},
 			"gated": {
 				Name:        "gated",
 				Description: "Gated child.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "plan", Run: "true"},
-					{Name: "approve", Gate: &runner.Gate{Message: "Proceed?"}},
+					{Name: "approve", Gate: &runnerv1.Gate{Message: "Proceed?"}},
 					{Name: "apply", Run: "true"},
 				},
 			},
 			"simple": {
 				Name:        "simple",
 				Description: "Simple child.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "check", Run: "true"},
 				},
 			},
@@ -722,17 +721,17 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	if err := json.Unmarshal(body, &parentJob); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || parentReq == nil {
 		t.Fatalf("Assign parent = %+v, err = %v", parentReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Triggered children."},
-		Triggers: []protocol.TriggerRequest{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Triggered children."},
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "trigger-a", Preset: "gated"},
 			{Step: "trigger-b", Preset: "simple"},
 		},
@@ -747,21 +746,21 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	gatedID, simpleID := children[0].ID, children[1].ID
 
 	// Pause gated child at gate, then deny it.
-	if _, err := f.store.QueueRun(t.Context(), gatedID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), gatedID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	gatedReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	gatedReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || gatedReq == nil {
 		t.Fatalf("Assign gated = %+v, err = %v", gatedReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+gatedReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+gatedReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:      tickets.RunWaiting,
 		GateStep:   "approve",
-		Checkpoint: &protocol.Checkpoint{Patch: []byte("p")},
-		Stages: []protocol.StageResult{
+		Checkpoint: &runnerv1.Checkpoint{Patch: []byte("p")},
+		Stages: []runnerv1.StageResult{
 			{Name: "plan", Kind: "step", State: "succeeded", DurationMillis: 1500},
-			{Name: "approve", Kind: "gate", State: protocol.StageWaiting},
-			{Name: "apply", Kind: "step", State: protocol.StageSkipped},
+			{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting},
+			{Name: "apply", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete gated waiting status = %d: %s", resp.StatusCode, body)
@@ -771,17 +770,17 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	}
 
 	// Fail simple child without a report so Summary falls back to LatestMessage.
-	if _, err := f.store.QueueRun(t.Context(), simpleID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), simpleID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	simpleReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	simpleReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || simpleReq == nil {
 		t.Fatalf("Assign simple = %+v, err = %v", simpleReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+simpleReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+simpleReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State: tickets.RunFailed,
 		Error: "step check: exit status 1",
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "check", Kind: "step", State: "failed", DurationMillis: 900, Error: "exit status 1"},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
@@ -834,10 +833,10 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		{
 			ID:     "run_1",
 			Status: tickets.RunWaiting,
-			Stages: []protocol.StageResult{
+			Stages: []runnerv1.StageResult{
 				{Name: "plan", Kind: "step", State: "succeeded", DurationMillis: 1200},
-				{Name: "approve", Kind: "gate", State: protocol.StageWaiting},
-				{Name: "apply", Kind: "step", State: protocol.StageSkipped},
+				{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting},
+				{Name: "apply", Kind: "step", State: runnerv1.StageSkipped},
 			},
 		},
 	}
@@ -1038,18 +1037,18 @@ steps:
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = (%d, %s)", resp.StatusCode, body)
 	}
-	var runReq runner.RunRequest
+	var runReq runnerv1.RunRequest
 	if err := json.Unmarshal(body, &runReq); err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, protocol.Completion{
+	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Done."},
-		Triggers: []protocol.TriggerRequest{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "kick-deploy", Preset: "deploy"},
 		},
 	}); resp.StatusCode != http.StatusNoContent {

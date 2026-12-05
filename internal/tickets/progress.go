@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // maxAction bounds the action a running job shows. maxPartial bounds the
@@ -31,7 +31,7 @@ type progress struct {
 
 // note moves progress on by one stored event. Only a step's start and its
 // stdout can change it.
-func (p *progress) note(event protocol.RunEvent) {
+func (p *progress) note(event runnerv1.RunEvent) {
 	switch {
 	case event.Type == "step.started":
 		p.step, _ = strings.CutPrefix(event.Message, "name=")
@@ -141,7 +141,7 @@ func (s *Store) RunProgress(ctx context.Context, runID string) (RunProgress, err
 
 // EventStepName extracts the step name from a step.started or legacy
 // stage.started run event.
-func EventStepName(event protocol.RunEvent) (string, bool) {
+func EventStepName(event runnerv1.RunEvent) (string, bool) {
 	switch event.Type {
 	case "step.started":
 		if name, ok := strings.CutPrefix(event.Message, "name="); ok && name != "" {
@@ -179,7 +179,7 @@ func (s *Store) RunStartedSteps(ctx context.Context, runID string) ([]string, er
 		if err := rows.Scan(&body); err != nil {
 			return nil, err
 		}
-		var event protocol.RunEvent
+		var event runnerv1.RunEvent
 		if json.Unmarshal([]byte(body), &event) != nil {
 			continue
 		}
@@ -206,7 +206,7 @@ func (s *Store) RunStepAt(ctx context.Context, runID string, atSeq int64) (strin
 		if err := rows.Scan(&body); err != nil {
 			return "", err
 		}
-		var event protocol.RunEvent
+		var event runnerv1.RunEvent
 		if json.Unmarshal([]byte(body), &event) != nil {
 			continue
 		}

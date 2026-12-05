@@ -1,0 +1,93 @@
+// Package runnerv1 is the runner protocol: every payload the control plane
+// and its runners send each other, and the rules both sides apply to them. It
+// imports nothing else from Jidoka, so the two sides share only this.
+package runnerv1
+
+import (
+	"encoding/hex"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Gate pauses a run between steps for human approval.
+type Gate struct {
+	Message       string `json:"message"`
+	TimeoutMillis int64  `json:"timeout_millis,omitempty"`
+	Details       string `json:"details,omitempty"`
+}
+
+// Trigger starts a downstream preset as a linked child job when this step runs.
+type Trigger struct {
+	Preset string            `json:"preset"`
+	Vars   map[string]string `json:"vars,omitempty"`
+}
+
+// Step is one shell command, approval gate, or downstream trigger of a preset.
+// A command step runs with sh -c in the job's workspace. TimeoutMillis of zero
+// means the rest of the run's time. IdleTimeoutMillis of zero means
+// DefaultIdleTimeout.
+type Step struct {
+	Name              string   `json:"name"`
+	Run               string   `json:"run,omitempty"`
+	Gate              *Gate    `json:"gate,omitempty"`
+	Trigger           *Trigger `json:"trigger,omitempty"`
+	TimeoutMillis     int64    `json:"timeout_millis,omitempty"`
+	IdleTimeoutMillis int64    `json:"idle_timeout_millis,omitempty"`
+	Harness           string   `json:"harness,omitempty"`
+	Model             string   `json:"model,omitempty"`
+}
+
+// DefaultIdleTimeout stops a step that has printed nothing for this long. An
+// agent prints a line for every message and action, so only a hung one, or a
+// single tool call this long, stays quiet for it.
+const DefaultIdleTimeout = 15 * time.Minute
+
+// RunRequest is everything a runner needs to start one run. It carries no
+// secrets beyond ForgeToken. The steps run in order in one empty workspace.
+type RunRequest struct {
+	RunID          string            `json:"run_id"`
+	TicketID       string            `json:"ticket_id"`
+	ParentTicketID string            `json:"parent_ticket_id,omitempty"`
+	MergeSHA       string            `json:"merge_sha,omitempty"`
+	Preset         string            `json:"preset"`
+	Repository     string            `json:"repository"`
+	Branch         string            `json:"branch"`
+	BaseBranch     string            `json:"base_branch,omitempty"`
+	Vars           map[string]string `json:"vars,omitempty"`
+	Inputs         map[string]string `json:"inputs,omitempty"`
+	Prompt         string            `json:"prompt"`
+	// Files are the factory's prompts and scripts, by a path FilePath
+	// matches, such as prompts/plan.md. They are written to the control
+	// directory.
+	Files         map[string]string `json:"files,omitempty"`
+	Steps         []Step            `json:"steps"`
+	TimeoutMillis int64             `json:"timeout_millis"`
+	GitName       string            `json:"git_name"`
+	GitEmail      string            `json:"git_email"`
+	// ForgeKind is the kind of forge Repository is on, and ForgeAPIURL its
+	// API root when the kind has no fixed one. An empty ForgeKind means the
+	// kind follows from Repository's host.
+	ForgeKind   string `json:"forge_kind,omitempty"`
+	ForgeAPIURL string `json:"forge_api_url,omitempty"`
+	// ForgeToken is the token for Repository: on GitHub, a short-lived one
+	// for Repository alone when the control plane has a GitHub App, and on
+	// Forgejo, the bot's token. Without it, the runner uses GH_TOKEN.
+	ForgeToken string `json:"forge_token,omitempty"`
+	// ResumeFromStep, when set, runs checkout (if present), restores
+	// Checkpoint, skips earlier steps, and executes from this step onward.
+	ResumeFromStep string      `json:"resume_from_step,omitempty"`
+	Checkpoint     *Checkpoint `json:"checkpoint,omitempty"`
+}
+
+// FilePath is the form of a factory file a run carries.
+var FilePath = regexp.MustCompile(`^(agents|prompts|scripts)/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
+// ValidRunID reports whether value has the form run_ and 24 hex characters.
+func ValidRunID(value string) bool {
+	if len(value) != len("run_")+24 || !strings.HasPrefix(value, "run_") {
+		return false
+	}
+	_, err := hex.DecodeString(strings.TrimPrefix(value, "run_"))
+	return err == nil
+}

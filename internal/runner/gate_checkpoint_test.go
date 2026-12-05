@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestGateSavesCheckpointWithDetailsAndResumesOnFreshWorkspace(t *testing.T) {
 	bare := initBareRemote(t)
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "spec", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "spec", Run: `
 echo "spec commit content" > spec-code.txt
 git add spec-code.txt
 git commit -m "Add spec scaffolding"
@@ -23,15 +23,15 @@ echo "uncommitted draft" > draft.txt
 printf 'Chose linear gates.\n' > "$JIDOKA_DIR/assumptions.md"
 printf '# Feature Spec\n\nBuild the widget.\n' > "$JIDOKA_DIR/spec.md"
 `},
-		Step{
+		runnerv1.Step{
 			Name: "approve-spec",
-			Gate: &Gate{
+			Gate: &runnerv1.Gate{
 				Message:       "Build this spec?",
 				TimeoutMillis: (72 * time.Hour).Milliseconds(),
 				Details:       "spec.md",
 			},
 		},
-		Step{Name: "implement", Run: `echo "must not run before approval" >&2; exit 99`},
+		runnerv1.Step{Name: "implement", Run: `echo "must not run before approval" >&2; exit 99`},
 	)
 
 	res1, _ := run(t, req1)
@@ -65,20 +65,20 @@ printf '# Feature Spec\n\nBuild the widget.\n' > "$JIDOKA_DIR/spec.md"
 	if len(res1.Stages) != 4 ||
 		res1.Stages[0].State != string(StateSucceeded) ||
 		res1.Stages[1].State != string(StateSucceeded) ||
-		res1.Stages[2].Kind != "gate" || res1.Stages[2].State != protocol.StageWaiting ||
-		res1.Stages[3].State != protocol.StageSkipped {
+		res1.Stages[2].Kind != "gate" || res1.Stages[2].State != runnerv1.StageWaiting ||
+		res1.Stages[3].State != runnerv1.StageSkipped {
 		t.Fatalf("stages = %+v", res1.Stages)
 	}
 
 	// Resume on a brand new workspace from implement (the step after the gate).
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "spec", Run: `echo "spec must be skipped on resume" >&2; exit 99`},
-		Step{
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "spec", Run: `echo "spec must be skipped on resume" >&2; exit 99`},
+		runnerv1.Step{
 			Name: "approve-spec",
-			Gate: &Gate{Message: "Build this spec?", Details: "spec.md"},
+			Gate: &runnerv1.Gate{Message: "Build this spec?", Details: "spec.md"},
 		},
-		Step{Name: "implement", Run: `
+		runnerv1.Step{Name: "implement", Run: `
 test "$(git rev-list --count origin/HEAD..HEAD)" = "1"
 grep -q "spec commit content" spec-code.txt
 grep -q "uncommitted draft" draft.txt
@@ -98,8 +98,8 @@ printf 'Implemented after approval.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("res2.Report = %+v", res2.Report)
 	}
 	if res2.Stages[0].State != string(StateSucceeded) ||
-		res2.Stages[1].State != protocol.StageSkipped || res2.Stages[1].Outcome != protocol.StageOutcomeResumed ||
-		res2.Stages[2].State != protocol.StageSkipped || res2.Stages[2].Outcome != protocol.StageOutcomeResumed ||
+		res2.Stages[1].State != runnerv1.StageSkipped || res2.Stages[1].Outcome != runnerv1.StageOutcomeResumed ||
+		res2.Stages[2].State != runnerv1.StageSkipped || res2.Stages[2].Outcome != runnerv1.StageOutcomeResumed ||
 		res2.Stages[3].State != string(StateSucceeded) {
 		t.Fatalf("res2.Stages = %+v", res2.Stages)
 	}
@@ -115,15 +115,15 @@ func TestGateCheckpointPinsBaseSHAWhenOriginAdvancesAndShallowCloned(t *testing.
 
 	// Run 1: modify README.md in a commit and pause at gate.
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "spec", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "spec", Run: `
 printf 'agent spec version\n' > README.md
 git add README.md
 git commit -m "Agent modifies README"
 printf 'Spec details\n' > "$JIDOKA_DIR/spec.md"
 `},
-		Step{Name: "approve", Gate: &Gate{Message: "Approve?", Details: "spec.md"}},
-		Step{Name: "implement", Run: `true`},
+		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Approve?", Details: "spec.md"}},
+		runnerv1.Step{Name: "implement", Run: `true`},
 	)
 	res1, _ := run(t, req1)
 	if res1.State != StateWaiting || res1.Checkpoint == nil {
@@ -148,10 +148,10 @@ printf 'Spec details\n' > "$JIDOKA_DIR/spec.md"
 	// Use file:// URL so git honours --depth=1 on a local bare repo.
 	shallowCheckout := `git clone --quiet --depth=1 'file://` + bare + `' . && git switch -c "$JIDOKA_BRANCH"`
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: shallowCheckout},
-		Step{Name: "spec", Run: `exit 99`},
-		Step{Name: "approve", Gate: &Gate{Message: "Approve?", Details: "spec.md"}},
-		Step{Name: "implement", Run: `
+		runnerv1.Step{Name: "checkout", Run: shallowCheckout},
+		runnerv1.Step{Name: "spec", Run: `exit 99`},
+		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Approve?", Details: "spec.md"}},
+		runnerv1.Step{Name: "implement", Run: `
 test "$(git rev-parse HEAD~1)" = "` + initialBaseSHA + `"
 grep -q "agent spec version" README.md
 grep -q "Spec details" "$JIDOKA_DIR/spec.md"
@@ -177,7 +177,7 @@ func TestGateMultiGateCheckpointPinsMergeBaseWhenOriginAdvancesWithConflict(t *t
 	runTestGit(t, probe, "clone", "--quiet", bare, ".")
 	initialBaseSHA := runTestGit(t, probe, "rev-parse", "HEAD")
 
-	steps := func(failSpec, failImpl bool) []Step {
+	steps := func(failSpec, failImpl bool) []runnerv1.Step {
 		specRun := `
 printf 'agent spec version\n' > README.md
 git add README.md
@@ -197,12 +197,12 @@ printf 'Impl details\n' > "$JIDOKA_DIR/impl.md"
 		if failImpl {
 			implRun = `exit 99`
 		}
-		return []Step{
+		return []runnerv1.Step{
 			{Name: "checkout", Run: checkoutScript(bare)},
 			{Name: "spec", Run: specRun},
-			{Name: "approve-spec", Gate: &Gate{Message: "Approve spec?", Details: "spec.md"}},
+			{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Approve spec?", Details: "spec.md"}},
 			{Name: "implement", Run: implRun},
-			{Name: "approve-prod", Gate: &Gate{Message: "Approve prod?", Details: "impl.md"}},
+			{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Approve prod?", Details: "impl.md"}},
 			{Name: "deploy", Run: `
 test "$(git rev-parse HEAD~2)" = "` + initialBaseSHA + `"
 test "$(git log -1 --format=%s)" = "Agent impl commit"
@@ -283,10 +283,10 @@ func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 	// Checkout detaches at olderSHA (like deploy.yaml with JIDOKA_MERGE_SHA),
 	// makes no commits (Patch is empty), writes an uncommitted marker, and pauses at gate.
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: `git clone --quiet '` + bare + `' . && git checkout --detach '` + olderSHA + `'`},
-		Step{Name: "staging", Run: `echo "staged" > marker.txt`},
-		Step{Name: "approve-prod", Gate: &Gate{Message: "Promote?"}},
-		Step{Name: "prod", Run: `true`},
+		runnerv1.Step{Name: "checkout", Run: `git clone --quiet '` + bare + `' . && git checkout --detach '` + olderSHA + `'`},
+		runnerv1.Step{Name: "staging", Run: `echo "staged" > marker.txt`},
+		runnerv1.Step{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote?"}},
+		runnerv1.Step{Name: "prod", Run: `true`},
 	)
 	res1, _ := run(t, req1)
 	if res1.State != StateWaiting || res1.Checkpoint == nil {
@@ -302,10 +302,10 @@ func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 	// Resume on fresh checkout starting at newer origin/main -> restoreCheckpoint must
 	// reset to olderSHA and restore marker.txt.
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "staging", Run: `exit 99`},
-		Step{Name: "approve-prod", Gate: &Gate{Message: "Promote?"}},
-		Step{Name: "prod", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "staging", Run: `exit 99`},
+		runnerv1.Step{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote?"}},
+		runnerv1.Step{Name: "prod", Run: `
 test "$(git rev-parse HEAD)" = "` + olderSHA + `"
 grep -q "^hello$" README.md
 grep -q "staged" marker.txt
@@ -324,14 +324,14 @@ printf 'Deployed pinned commit.\n' > "$JIDOKA_DIR/result.md"
 func TestRestoreCheckpointFallsBackToBaseRefForLegacyCheckpoints(t *testing.T) {
 	bare := initBareRemote(t)
 	req1 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "work", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "work", Run: `
 echo "legacy work" > legacy.txt
 git add legacy.txt
 git commit -m "Legacy commit"
 `},
-		Step{Name: "approve", Gate: &Gate{Message: "Go?"}},
-		Step{Name: "finish", Run: `true`},
+		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Go?"}},
+		runnerv1.Step{Name: "finish", Run: `true`},
 	)
 	res1, _ := run(t, req1)
 	if res1.State != StateWaiting || res1.Checkpoint == nil {
@@ -341,10 +341,10 @@ git commit -m "Legacy commit"
 	res1.Checkpoint.BaseSHA = ""
 
 	req2 := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "work", Run: `exit 99`},
-		Step{Name: "approve", Gate: &Gate{Message: "Go?"}},
-		Step{Name: "finish", Run: `
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "work", Run: `exit 99`},
+		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Go?"}},
+		runnerv1.Step{Name: "finish", Run: `
 grep -q "legacy work" legacy.txt
 printf 'Legacy restored.\n' > "$JIDOKA_DIR/result.md"
 `},
@@ -361,10 +361,10 @@ printf 'Legacy restored.\n' > "$JIDOKA_DIR/result.md"
 func TestGateFailsClosedWhenCheckpointExceedsMaxPatchBytes(t *testing.T) {
 	bare := initBareRemote(t)
 	req := stepsRequest(
-		Step{Name: "checkout", Run: checkoutScript(bare)},
-		Step{Name: "huge", Run: `dd if=/dev/urandom of=blob.bin bs=1048576 count=5 2>/dev/null`},
-		Step{Name: "approve", Gate: &Gate{Message: "Approve huge workspace?"}},
-		Step{Name: "finish", Run: `true`},
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "huge", Run: `dd if=/dev/urandom of=blob.bin bs=1048576 count=5 2>/dev/null`},
+		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Approve huge workspace?"}},
+		runnerv1.Step{Name: "finish", Run: `true`},
 	)
 
 	res, _ := run(t, req)
@@ -377,7 +377,7 @@ func TestGateFailsClosedWhenCheckpointExceedsMaxPatchBytes(t *testing.T) {
 	if res.Checkpoint != nil {
 		t.Fatalf("expected nil checkpoint on oversize failure, got %+v", res.Checkpoint)
 	}
-	if res.Stages[2].State != string(StateFailed) || res.Stages[3].State != protocol.StageSkipped {
+	if res.Stages[2].State != string(StateFailed) || res.Stages[3].State != runnerv1.StageSkipped {
 		t.Fatalf("stages = %+v", res.Stages)
 	}
 }
@@ -385,9 +385,9 @@ func TestGateFailsClosedWhenCheckpointExceedsMaxPatchBytes(t *testing.T) {
 func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 	t.Run("missing details file succeeds with empty details", func(t *testing.T) {
 		req := stepsRequest(
-			Step{Name: "prep", Run: `true`},
-			Step{Name: "approve", Gate: &Gate{Message: "Continue?", Details: "optional.md"}},
-			Step{Name: "finish", Run: `true`},
+			runnerv1.Step{Name: "prep", Run: `true`},
+			runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Continue?", Details: "optional.md"}},
+			runnerv1.Step{Name: "finish", Run: `true`},
 		)
 		res, _ := run(t, req)
 		if res.State != StateWaiting || res.GateStep != "approve" || res.GateDetails != "" {
@@ -397,9 +397,9 @@ func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 
 	t.Run("symlink details file fails closed", func(t *testing.T) {
 		req := stepsRequest(
-			Step{Name: "prep", Run: `ln -s /etc/hosts "$JIDOKA_DIR/spec.md"`},
-			Step{Name: "approve", Gate: &Gate{Message: "Continue?", Details: "spec.md"}},
-			Step{Name: "finish", Run: `true`},
+			runnerv1.Step{Name: "prep", Run: `ln -s /etc/hosts "$JIDOKA_DIR/spec.md"`},
+			runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Continue?", Details: "spec.md"}},
+			runnerv1.Step{Name: "finish", Run: `true`},
 		)
 		res, _ := run(t, req)
 		if res.State != StateFailed || res.FailedStep != "approve" || !strings.Contains(res.Error, "not a regular file") {
@@ -409,9 +409,9 @@ func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 
 	t.Run("oversize details file fails closed", func(t *testing.T) {
 		req := stepsRequest(
-			Step{Name: "prep", Run: `dd if=/dev/zero bs=1024 count=70 2>/dev/null | tr '\0' 'a' > "$JIDOKA_DIR/spec.md"`},
-			Step{Name: "approve", Gate: &Gate{Message: "Continue?", Details: "spec.md"}},
-			Step{Name: "finish", Run: `true`},
+			runnerv1.Step{Name: "prep", Run: `dd if=/dev/zero bs=1024 count=70 2>/dev/null | tr '\0' 'a' > "$JIDOKA_DIR/spec.md"`},
+			runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Continue?", Details: "spec.md"}},
+			runnerv1.Step{Name: "finish", Run: `true`},
 		)
 		res, _ := run(t, req)
 		if res.State != StateFailed || res.FailedStep != "approve" || !strings.Contains(res.Error, "larger than") {
@@ -422,14 +422,14 @@ func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 	t.Run("restoreCheckpoint ignores unsafe control filenames", func(t *testing.T) {
 		root := t.TempDir()
 		ws, err := PrepareWorkspace(WorkspaceOptions{
-			Request: RunRequest{RunID: testRunID, TicketID: "t_1", Preset: "p", Branch: "b", GitName: "bot", GitEmail: "bot@example.test"},
+			Request: runnerv1.RunRequest{RunID: testRunID, TicketID: "t_1", Preset: "p", Branch: "b", GitName: "bot", GitEmail: "bot@example.test"},
 			Root:    root,
 			Home:    filepath.Join(root, "home"),
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		cp := &protocol.Checkpoint{
+		cp := &runnerv1.Checkpoint{
 			FailedStep: "approve",
 			ControlFiles: map[string]string{
 				"spec.md":     "safe spec\n",

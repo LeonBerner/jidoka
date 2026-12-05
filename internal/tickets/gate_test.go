@@ -9,24 +9,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate Gate, remainingMS *int64, withCheckpoint bool) (Ticket, Run) {
 	t.Helper()
-	run, err := store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil)
+	run, err := store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatalf("QueueRun: %v", err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{protocol.StepsHarness}, store.now().Add(time.Hour), func(_ Run, cand Ticket) bool {
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ Run, cand Ticket) bool {
 		return cand.ID == ticket.ID
 	})
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("ClaimRun = (%+v, %v)", claim, err)
 	}
-	var cp *protocol.Checkpoint
+	var cp *runnerv1.Checkpoint
 	if withCheckpoint {
-		cp = &protocol.Checkpoint{
+		cp = &runnerv1.Checkpoint{
 			FailedStep:   gate.Step,
 			HeadSHA:      "deadbeef",
 			BaseRef:      "origin/main",
@@ -39,7 +39,7 @@ func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate Gate, remaining
 		RunID:      run.ID,
 		Status:     RunWaiting,
 		Checkpoint: cp,
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: RunSucceeded},
 			{Name: gate.Step, Kind: "gate", State: RunWaiting},
 		},
@@ -189,7 +189,7 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 	}
 
 	// Next queued run inherits resume_from_step and checkpoint_run_id.
-	nextRun, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+	nextRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,14 +559,14 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 
-		resumedRun, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+		resumedRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatalf("QueueRun resumed: %v", err)
 		}
 		if resumedRun.ResumeFromStep != "implement" || resumedRun.CheckpointRunID != gateRun.ID {
 			t.Fatalf("resumedRun = %+v, want resume implement/%s", resumedRun, gateRun.ID)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
 			return cand.ID == ticket.ID
 		})
 		if err != nil || claim == nil || claim.Run.ID != resumedRun.ID {
@@ -602,7 +602,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("gate decision history = %+v, want preserved approval", updated.Gate)
 		}
 
-		followUp, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+		followUp, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatalf("QueueRun follow-up: %v", err)
 		}
@@ -624,11 +624,11 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); err != nil {
 				t.Fatalf("ApproveGate: %v", err)
 			}
-			run, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 			if err != nil {
 				t.Fatalf("QueueRun: %v", err)
 			}
-			if _, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
+			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
 				return cand.ID == ticket.ID
 			}); err != nil {
 				t.Fatalf("ClaimRun: %v", err)
@@ -647,7 +647,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if updated.RemainingTimeoutMillis != nil {
 				t.Fatalf("RemainingTimeoutMillis = %d, want nil", *updated.RemainingTimeoutMillis)
 			}
-			nextRun, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+			nextRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 			if err != nil {
 				t.Fatalf("QueueRun next: %v", err)
 			}
@@ -670,14 +670,14 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		for i, reportStatus := range []string{RunInterrupted, RunCancelled} {
-			run, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 			if err != nil {
 				t.Fatalf("attempt %d QueueRun: %v", i, err)
 			}
 			if run.ResumeFromStep != "implement" || run.CheckpointRunID != gateRun.ID {
 				t.Fatalf("attempt %d run resume = (%q, %q), want (implement, %s)", i, run.ResumeFromStep, run.CheckpointRunID, gateRun.ID)
 			}
-			if _, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
+			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
 				return cand.ID == ticket.ID
 			}); err != nil {
 				t.Fatalf("attempt %d ClaimRun: %v", i, err)
@@ -696,7 +696,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 				t.Fatalf("attempt %d RemainingTimeoutMillis = %v, want %d", i, updated.RemainingTimeoutMillis, remaining)
 			}
 		}
-		replacement, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+		replacement, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatalf("replacement QueueRun: %v", err)
 		}

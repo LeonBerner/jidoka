@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -71,7 +71,7 @@ func TestAFailedStepEndsTheRun(t *testing.T) {
 	if err != nil || !strings.Contains(entries[len(entries)-1].Body, "step test: ") {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
-	if got := stepStates(run); got != "checkout=succeeded build=succeeded test=failed check="+protocol.StageSkipped {
+	if got := stepStates(run); got != "checkout=succeeded build=succeeded test=failed check="+runnerv1.StageSkipped {
 		t.Fatalf("steps = %s", got)
 	}
 }

@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -132,29 +131,29 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick: %v", err)
 	}
-	req1, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req1, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req1 == nil || req1.TicketID != parent.ID {
 		t.Fatalf("Assign run 1 = %+v, err = %v", req1, err)
 	}
 
 	// Complete run 1 at the gate after executing start-deploy trigger.
-	waitCompletion := protocol.Completion{
+	waitCompletion := runnerv1.Completion{
 		State:    tickets.RunWaiting,
 		GateStep: "approve",
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep: "approve",
 			HeadSHA:    "1111111",
 			BaseRef:    "origin/main",
 			BaseSHA:    "0000000",
 		},
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
-		Stages: []protocol.StageResult{
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded"},
 			{Name: "start-deploy", Kind: "trigger", State: "succeeded"},
-			{Name: "approve", Kind: "gate", State: protocol.StageWaiting},
-			{Name: "finish", Kind: "step", State: protocol.StageSkipped},
+			{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting},
+			{Name: "finish", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
 	if err := eng.Complete(ctx, req1.RunID, waitCompletion); err != nil {
@@ -212,7 +211,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick for child: %v", err)
 	}
-	childReq, err := eng.Assign(ctx, "runner-child", []string{protocol.StepsHarness}, nil, false)
+	childReq, err := eng.Assign(ctx, "runner-child", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || childReq == nil || childReq.TicketID != child1.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
@@ -227,13 +226,13 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick after approve: %v", err)
 	}
-	req2, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req2, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req2 == nil || req2.TicketID != parent.ID || req2.ResumeFromStep != "finish" {
 		t.Fatalf("Assign resumed run = %+v, err = %v", req2, err)
 	}
-	if err := eng.Complete(ctx, req2.RunID, protocol.Completion{
+	if err := eng.Complete(ctx, req2.RunID, runnerv1.Completion{
 		State:  tickets.RunSucceeded,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Finished."},
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished."},
 	}); err != nil {
 		t.Fatalf("Complete resumed run: %v", err)
 	}
@@ -249,20 +248,20 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick after rerun: %v", err)
 	}
-	req3, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req3, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req3 == nil || req3.TicketID != parent.ID || req3.RunID == req1.RunID {
 		t.Fatalf("Assign rerun = %+v, err = %v", req3, err)
 	}
-	if err := eng.Complete(ctx, req3.RunID, protocol.Completion{
+	if err := eng.Complete(ctx, req3.RunID, runnerv1.Completion{
 		State:    tickets.RunWaiting,
 		GateStep: "approve",
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep: "approve",
 			HeadSHA:    "2222222",
 			BaseRef:    "origin/main",
 			BaseSHA:    "0000000",
 		},
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
@@ -303,14 +302,14 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, %v", req, err)
 	}
-	if err := eng.Complete(ctx, req.RunID, protocol.Completion{
+	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State: tickets.RunFailed,
 		Error: "step failed",
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
@@ -334,7 +333,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			"unprivileged": {
 				Name:        "unprivileged",
 				Description: "Preset without triggers.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "work", Run: "true"},
 				},
 			},
@@ -345,7 +344,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Env", Default: strPtr("production")},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "deploy", Run: "true"},
 				},
 			},
@@ -355,23 +354,23 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				Inputs: map[string]factory.Input{
 					"region": {Description: "Region", Default: strPtr("us-east-1")},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
-					{Name: "pre-trigger", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
-					{Name: "approve", Gate: &runner.Gate{Message: "Promote?", TimeoutMillis: (time.Hour).Milliseconds()}},
-					{Name: "post-trigger", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "production"}}},
+					{Name: "pre-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "approve", Gate: &runnerv1.Gate{Message: "Promote?", TimeoutMillis: (time.Hour).Milliseconds()}},
+					{Name: "post-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "production"}}},
 					{Name: "finish", Run: "true"},
 				},
 			},
 			"two-gates": {
 				Name:        "two-gates",
 				Description: "Preset with two approval gates.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
-					{Name: "pre-trigger", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
-					{Name: "gate-1", Gate: &runner.Gate{Message: "Gate 1?", TimeoutMillis: (time.Hour).Milliseconds()}},
-					{Name: "mid-trigger", Trigger: &runner.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "qa"}}},
-					{Name: "gate-2", Gate: &runner.Gate{Message: "Gate 2?", TimeoutMillis: (time.Hour).Milliseconds()}},
+					{Name: "pre-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "gate-1", Gate: &runnerv1.Gate{Message: "Gate 1?", TimeoutMillis: (time.Hour).Milliseconds()}},
+					{Name: "mid-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "qa"}}},
+					{Name: "gate-2", Gate: &runnerv1.Gate{Message: "Gate 2?", TimeoutMillis: (time.Hour).Milliseconds()}},
 					{Name: "finish", Run: "true"},
 				},
 			},
@@ -382,7 +381,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 					"environment": {Description: "Target env"},
 					"region":      {Description: "Region", Default: strPtr("eu-west-1")},
 				},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "deploy", Run: "true"},
 				},
 			},
@@ -419,7 +418,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		},
 	})
 
-	startAndAssign := func(t *testing.T, key, preset string) (tickets.Ticket, *runner.RunRequest) {
+	startAndAssign := func(t *testing.T, key, preset string) (tickets.Ticket, *runnerv1.RunRequest) {
 		t.Helper()
 		ctx := t.Context()
 		parent, created, err := intake.Run(ctx, sources.RunRequest{
@@ -435,7 +434,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			t.Fatalf("Tick: %v", err)
 		}
 		for {
-			req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, []string{"deploy"}, false)
+			req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, []string{"deploy"}, false)
 			if err != nil {
 				t.Fatalf("Assign: %v", err)
 			}
@@ -450,10 +449,10 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("forged trigger from preset without triggers", func(t *testing.T) {
 		parent, req := startAndAssign(t, "forged-no-trigger", "unprivileged")
-		if err := eng.Complete(t.Context(), req.RunID, protocol.Completion{
+		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
 			State:  tickets.RunSucceeded,
-			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Done."},
-			Triggers: []protocol.TriggerRequest{
+			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "work", Preset: "privileged-deploy", Vars: map[string]string{"environment": "production"}},
 				{Step: "fabricated", Preset: "privileged-deploy"},
 			},
@@ -468,15 +467,15 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("unknown step and non-trigger step", func(t *testing.T) {
 		parent, req := startAndAssign(t, "unknown-step", "gated")
-		if err := eng.Complete(t.Context(), req.RunID, protocol.Completion{
+		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "approve",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "approve",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "nonexistent", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "checkout", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "approve", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
@@ -493,37 +492,37 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	t.Run("mismatched preset and mismatched vars", func(t *testing.T) {
 		cases := []struct {
 			name string
-			trig protocol.TriggerRequest
+			trig runnerv1.TriggerRequest
 		}{
 			{
 				name: "mismatched-preset",
-				trig: protocol.TriggerRequest{Step: "pre-trigger", Preset: "privileged-deploy", Vars: map[string]string{"environment": "staging"}},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "privileged-deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 			{
 				name: "mismatched-var-value",
-				trig: protocol.TriggerRequest{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
 			{
 				name: "extra-var",
-				trig: protocol.TriggerRequest{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging", "region": "ap-south-1"}},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging", "region": "ap-south-1"}},
 			},
 			{
 				name: "missing-vars",
-				trig: protocol.TriggerRequest{Step: "pre-trigger", Preset: "deploy"},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "deploy"},
 			},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				parent, req := startAndAssign(t, "mismatch-"+tc.name, "gated")
-				if err := eng.Complete(t.Context(), req.RunID, protocol.Completion{
+				if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
 					State:    tickets.RunWaiting,
 					GateStep: "approve",
-					Checkpoint: &protocol.Checkpoint{
+					Checkpoint: &runnerv1.Checkpoint{
 						FailedStep: "approve",
 						HeadSHA:    "1111111",
 						BaseRef:    "origin/main",
 					},
-					Triggers: []protocol.TriggerRequest{tc.trig},
+					Triggers: []runnerv1.TriggerRequest{tc.trig},
 				}); err != nil {
 					t.Fatalf("Complete: %v", err)
 				}
@@ -538,15 +537,15 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	t.Run("post-gate trigger blocked on RunWaiting and pre-resume trigger blocked after approval", func(t *testing.T) {
 		ctx := t.Context()
 		parent, req1 := startAndAssign(t, "post-gate-wait", "gated")
-		if err := eng.Complete(ctx, req1.RunID, protocol.Completion{
+		if err := eng.Complete(ctx, req1.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "approve",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "approve",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "post-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
@@ -569,9 +568,9 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		if err := eng.Tick(ctx); err != nil {
 			t.Fatalf("Tick: %v", err)
 		}
-		var req2 *runner.RunRequest
+		var req2 *runnerv1.RunRequest
 		for {
-			assigned, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, []string{"deploy"}, false)
+			assigned, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, []string{"deploy"}, false)
 			if err != nil || assigned == nil {
 				t.Fatalf("Assign resumed run = %+v, err = %v", assigned, err)
 			}
@@ -583,10 +582,10 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		if req2.ResumeFromStep != "post-trigger" {
 			t.Fatalf("ResumeFromStep = %q, want post-trigger", req2.ResumeFromStep)
 		}
-		if err := eng.Complete(ctx, req2.RunID, protocol.Completion{
+		if err := eng.Complete(ctx, req2.RunID, runnerv1.Completion{
 			State:  tickets.RunSucceeded,
-			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Promoted."},
-			Triggers: []protocol.TriggerRequest{
+			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Promoted."},
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "post-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
@@ -604,10 +603,10 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("post-gate trigger blocked when RunSucceeded skips unapproved gate", func(t *testing.T) {
 		parent, req := startAndAssign(t, "forged-skip-gate", "gated")
-		if err := eng.Complete(t.Context(), req.RunID, protocol.Completion{
+		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
 			State:  tickets.RunSucceeded,
-			Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Done."},
-			Triggers: []protocol.TriggerRequest{
+			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "post-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
 		}); err != nil {
@@ -621,15 +620,15 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("RunWaiting with forged later gate or non-gate step rejects triggers", func(t *testing.T) {
 		parent1, req1 := startAndAssign(t, "forged-later-gate", "two-gates")
-		if err := eng.Complete(t.Context(), req1.RunID, protocol.Completion{
+		if err := eng.Complete(t.Context(), req1.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "gate-2",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "gate-2",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "mid-trigger", Preset: "deploy", Vars: map[string]string{"environment": "qa"}},
 			},
@@ -642,15 +641,15 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}
 
 		parent2, req2 := startAndAssign(t, "forged-non-gate", "gated")
-		if err := eng.Complete(t.Context(), req2.RunID, protocol.Completion{
+		if err := eng.Complete(t.Context(), req2.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "finish",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "finish",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
@@ -665,15 +664,15 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	t.Run("deduplicates repeated trigger step in single completion", func(t *testing.T) {
 		parent, req := startAndAssign(t, "dedup-trigger", "gated")
 		callsBefore := triggerCalls
-		if err := eng.Complete(t.Context(), req.RunID, protocol.Completion{
+		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "approve",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "approve",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
@@ -693,7 +692,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 	cases := []struct {
 		name   string
-		report *protocol.Report
+		report *runnerv1.Report
 	}{
 		{
 			name:   "nil report",
@@ -701,15 +700,15 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 		},
 		{
 			name:   "invalid report",
-			report: &protocol.Report{Outcome: "invalid_outcome", Summary: "bad"},
+			report: &runnerv1.Report{Outcome: "invalid_outcome", Summary: "bad"},
 		},
 		{
 			name:   "failed outcome",
-			report: &protocol.Report{Outcome: protocol.OutcomeFailed, Summary: "Checks failed."},
+			report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Checks failed."},
 		},
 		{
 			name:   "pr_ready without open PR",
-			report: &protocol.Report{Outcome: protocol.OutcomePRReady, Summary: "Opened PR."},
+			report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR."},
 		},
 	}
 
@@ -730,14 +729,14 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 			if err := eng.Tick(ctx); err != nil {
 				t.Fatal(err)
 			}
-			req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+			req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 			if err != nil || req == nil {
 				t.Fatalf("Assign = %+v, %v", req, err)
 			}
-			if err := eng.Complete(ctx, req.RunID, protocol.Completion{
+			if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 				State:  tickets.RunSucceeded,
 				Report: tc.report,
-				Triggers: []protocol.TriggerRequest{
+				Triggers: []runnerv1.TriggerRequest{
 					{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
 			}); err != nil {
@@ -787,21 +786,21 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
 
 	// Complete succeeds even though immediate trigger delivery fails transiently.
-	if err := eng.Complete(ctx, req.RunID, protocol.Completion{
+	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    tickets.RunWaiting,
 		GateStep: "approve",
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep: "approve",
 			HeadSHA:    "1111111",
 			BaseRef:    "origin/main",
 		},
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
@@ -879,7 +878,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
@@ -891,7 +890,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 			"parent": {
 				Name:        "parent",
 				Description: "Updated parent preset without trigger.",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "finish", Run: "true"},
 				},
@@ -904,15 +903,15 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Preset)
 
 	// In-flight run completes with the trigger step from its pre-reload preset.
-	if err := eng.Complete(ctx, req.RunID, protocol.Completion{
+	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    tickets.RunWaiting,
 		GateStep: "approve",
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep: "approve",
 			HeadSHA:    "1111111",
 			BaseRef:    "origin/main",
 		},
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
@@ -956,19 +955,19 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
 		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Preset)
 
-		req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+		req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || req == nil || req.TicketID != parent.ID {
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
-		if err := eng.Complete(ctx, req.RunID, protocol.Completion{
+		if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "approve",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "approve",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
@@ -997,7 +996,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		if err := eng.Tick(ctx); err != nil {
 			t.Fatal(err)
 		}
-		req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+		req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || req == nil {
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
@@ -1017,15 +1016,15 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			PublicURL:  "https://jidoka.example.com",
 			Trigger:    eng.Trigger,
 		})
-		if err := restarted.Complete(ctx, req.RunID, protocol.Completion{
+		if err := restarted.Complete(ctx, req.RunID, runnerv1.Completion{
 			State:    tickets.RunWaiting,
 			GateStep: "approve",
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep: "approve",
 				HeadSHA:    "1111111",
 				BaseRef:    "origin/main",
 			},
-			Triggers: []protocol.TriggerRequest{
+			Triggers: []runnerv1.TriggerRequest{
 				{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
@@ -1054,7 +1053,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	req, err := eng.Assign(ctx, "runner-1", []string{protocol.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
@@ -1064,15 +1063,15 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 		calls++
 		return tickets.Ticket{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("preset removed"))
 	}
-	if err := eng.Complete(ctx, req.RunID, protocol.Completion{
+	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    tickets.RunWaiting,
 		GateStep: "approve",
-		Checkpoint: &protocol.Checkpoint{
+		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep: "approve",
 			HeadSHA:    "1111111",
 			BaseRef:    "origin/main",
 		},
-		Triggers: []protocol.TriggerRequest{
+		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {

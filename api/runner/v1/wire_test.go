@@ -1,0 +1,257 @@
+package runnerv1
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "rewrite testdata/*.json from the payloads")
+
+func ptr[T any](value T) *T { return &value }
+
+var checkpoint = &Checkpoint{
+	FailedStep:   "review",
+	HeadSHA:      "1111111111111111111111111111111111111111",
+	BaseRef:      "origin/main",
+	BaseSHA:      "2222222222222222222222222222222222222222",
+	Patch:        []byte("diff --git a/x b/x\n"),
+	Worktree:     []byte("diff --git a/y b/y\n"),
+	ControlFiles: map[string]string{"review.json": `{"verdict":"approve"}`},
+}
+
+var event = RunEvent{
+	Sequence: 7,
+	Time:     "2026-12-05T12:00:00Z",
+	Type:     "output",
+	Stream:   "stdout",
+	Message:  "building",
+	Encoding: "base64",
+	Data:     "aGVsbG8=",
+}
+
+// payloads is every message on the wire, by the testdata file that pins its
+// JSON. Each sets every field, so a field nobody pinned fails the test.
+var payloads = map[string]any{
+	"poll_request": PollRequest{
+		Harnesses: []string{StepsHarness, "claude"},
+		Labels:    []string{"macos"},
+		Probed:    true,
+		Kind:      "local",
+		Slots:     2,
+	},
+	"run_request": RunRequest{
+		RunID:          "run_0123456789abcdef01234567",
+		TicketID:       "t_0123456789abcdef",
+		ParentTicketID: "t_fedcba9876543210",
+		MergeSHA:       "3333333333333333333333333333333333333333",
+		Preset:         "default",
+		Repository:     "github.com/owner/repo",
+		Branch:         "jidoka/t_0123456789abcdef",
+		BaseBranch:     "main",
+		Vars:           map[string]string{"repo": "owner/repo"},
+		Inputs:         map[string]string{"issue": "42"},
+		Prompt:         "Fix the bug.",
+		Files:          map[string]string{"prompts/plan.md": "Plan it."},
+		Steps: []Step{{
+			Name:              "plan",
+			Run:               "claude -p",
+			Gate:              &Gate{Message: "Ship it?", TimeoutMillis: 60_000, Details: "plan.md"},
+			Trigger:           &Trigger{Preset: "docs", Vars: map[string]string{"topic": "api"}},
+			TimeoutMillis:     600_000,
+			IdleTimeoutMillis: 60_000,
+			Harness:           "claude",
+			Model:             "opus",
+		}},
+		TimeoutMillis:  3_600_000,
+		GitName:        "jidoka[bot]",
+		GitEmail:       "bot@example.test",
+		ForgeKind:      "github",
+		ForgeAPIURL:    "https://api.github.com",
+		ForgeToken:     "ghs_token",
+		ResumeFromStep: "review",
+		Checkpoint:     checkpoint,
+	},
+	"heartbeat_response": HeartbeatResponse{Cancel: true},
+	"run_event":          event,
+	"run_event_batch":    RunEventBatch{Events: []json.RawMessage{mustMarshal(event)}},
+	"run_event_page":     RunEventPage{Cursor: 7, Events: []json.RawMessage{mustMarshal(event)}},
+	"refreshed_token":    RefreshedToken{Token: "ghs_fresh"},
+	"completion": Completion{
+		State:  "waiting",
+		Report: &Report{Outcome: OutcomeFailed, Summary: "Review failed.", FailedStep: "review"},
+		Tokens: ptr(int64(1200)),
+		Cost:   ptr(0.42),
+		Error:  "step review exited 1",
+		Stages: []StageResult{{
+			Name:           "review",
+			Kind:           "agent",
+			State:          "failed",
+			Outcome:        OutcomeFailed,
+			Tokens:         ptr(int64(1200)),
+			Cost:           ptr(0.42),
+			CostUnknown:    true,
+			DurationMillis: 9000,
+			Error:          "exit 1",
+			Agents:         []Agent{{Name: "reviewer", Harness: "claude", Model: "opus"}},
+		}},
+		Patch: []byte("diff --git a/z b/z\n"),
+		Ship: &Ship{
+			Verdict:           "approve",
+			WithoutReview:     true,
+			Hold:              "review.json is invalid",
+			Head:              "4444444444444444444444444444444444444444",
+			MergeGateDecision: "merge",
+			MergeGateRisk:     "low",
+			MergeGateReason:   "Docs only.",
+		},
+		FailedStep:  "review",
+		GateStep:    "approve",
+		GateDetails: "Looks fine.",
+		Checkpoint:  checkpoint,
+		Triggers:    []TriggerRequest{{Step: "docs", Preset: "docs", Vars: map[string]string{"topic": "api"}}},
+	},
+}
+
+func mustMarshal(value any) json.RawMessage {
+	body, err := json.Marshal(value)
+	if err != nil {
+		panic(err)
+	}
+	return body
+}
+
+func TestEveryPayloadMatchesItsGoldenJSON(t *testing.T) {
+	for name, payload := range payloads {
+		t.Run(name, func(t *testing.T) {
+			if zero := zeroFields(reflect.ValueOf(payload), reflect.TypeOf(payload).Name()); len(zero) > 0 {
+				t.Fatalf("set every field of the sample so the golden file pins it: %s", strings.Join(zero, ", "))
+			}
+			got, err := json.MarshalIndent(payload, "", "  ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, '\n')
+			path := filepath.Join("testdata", name+".json")
+			if *update {
+				if err := os.WriteFile(path, got, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("%v (run go test -update to write it)", err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatalf("the wire shape of %s changed; if that is intended, run go test -update.\ngot:\n%s\nwant:\n%s", name, got, want)
+			}
+			back := reflect.New(reflect.TypeOf(payload))
+			if err := json.Unmarshal(want, back.Interface()); err != nil {
+				t.Fatal(err)
+			}
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, mustMarshal(back.Interface())); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(compact.Bytes(), mustMarshal(payload)) {
+				t.Fatalf("%s does not survive a round trip:\n%s", name, compact.Bytes())
+			}
+		})
+	}
+}
+
+// zeroFields names each field below value that holds its zero value, so a
+// sample payload cannot leave a field out of its golden file.
+func zeroFields(value reflect.Value, path string) []string {
+	switch value.Kind() {
+	case reflect.Pointer:
+		if value.IsNil() {
+			return []string{path}
+		}
+		return zeroFields(value.Elem(), path)
+	case reflect.Struct:
+		var zero []string
+		for i := range value.NumField() {
+			field := value.Type().Field(i)
+			if field.IsExported() {
+				zero = append(zero, zeroFields(value.Field(i), path+"."+field.Name)...)
+			}
+		}
+		return zero
+	case reflect.Slice, reflect.Map:
+		if value.Len() == 0 {
+			return []string{path}
+		}
+		if value.Kind() == reflect.Slice {
+			return zeroFields(value.Index(0), path+"[0]")
+		}
+		return nil
+	}
+	if value.IsZero() {
+		return []string{path}
+	}
+	return nil
+}
+
+// Every type in this package with a JSON tag goes on the wire, so each must
+// be reachable from a pinned payload.
+func TestEveryWireTypeIsPinned(t *testing.T) {
+	pinned := map[string]bool{}
+	for _, payload := range payloads {
+		collectTypes(reflect.TypeOf(payload), pinned)
+	}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileSet := token.NewFileSet()
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(fileSet, file, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(parsed, func(node ast.Node) bool {
+			spec, ok := node.(*ast.TypeSpec)
+			if !ok {
+				return true
+			}
+			fields, ok := spec.Type.(*ast.StructType)
+			if !ok || !spec.Name.IsExported() {
+				return false
+			}
+			for _, field := range fields.Fields.List {
+				if field.Tag != nil && strings.Contains(field.Tag.Value, `json:"`) && !pinned[spec.Name.Name] {
+					t.Errorf("%s goes on the wire but no payload in wire_test.go pins it", spec.Name.Name)
+					break
+				}
+			}
+			return false
+		})
+	}
+}
+
+func collectTypes(typ reflect.Type, seen map[string]bool) {
+	switch typ.Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Map:
+		collectTypes(typ.Elem(), seen)
+	case reflect.Struct:
+		if seen[typ.Name()] {
+			return
+		}
+		seen[typ.Name()] = true
+		for i := range typ.NumField() {
+			collectTypes(typ.Field(i).Type, seen)
+		}
+	}
+}

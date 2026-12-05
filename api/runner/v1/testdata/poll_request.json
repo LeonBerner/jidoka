@@ -1,0 +1,12 @@
+{
+  "harnesses": [
+    "steps",
+    "claude"
+  ],
+  "labels": [
+    "macos"
+  ],
+  "probed": true,
+  "kind": "local",
+  "slots": 2
+}

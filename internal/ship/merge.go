@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 )
 
 // ErrHeadMoved holds a pull request whose head is not the commit the review
@@ -29,7 +29,7 @@ type MergeOptions struct {
 	// and result.md live.
 	Control string
 	// Handoff is where the step hands the pull request to the runner, which
-	// passes it to the control plane: the descriptor protocol.HandoffFDEnv
+	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv
 	// names.
 	Handoff io.Writer
 	// Branch is the job's branch, whose pull request is merged.
@@ -119,8 +119,8 @@ func Merge(ctx context.Context, options MergeOptions) error {
 
 // shipRequest is what the step found: the review's verdict, the merge gate's
 // judgment when present, or why the pull request must stay open.
-func shipRequest(options MergeOptions) (protocol.Ship, Gate, bool) {
-	request := protocol.Ship{WithoutReview: options.WithoutReview}
+func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
+	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
 	if !options.AutoMerge {
 		request.Hold = "auto-merge is off"
 	}
@@ -161,7 +161,7 @@ func shipRequest(options MergeOptions) (protocol.Ship, Gate, bool) {
 // once its checks pass. It needs auto-merge on and an accepted review, or no
 // review at all in a preset without one. The control plane asks it again with
 // its own github.auto_merge, so no step can merge what the settings forbid.
-func Blocker(autoMerge bool, request protocol.Ship) string {
+func Blocker(autoMerge bool, request runnerv1.Ship) string {
 	if !autoMerge {
 		return "auto-merge is off"
 	}

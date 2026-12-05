@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -507,7 +507,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 func TestRunnerPollStillRequiresTypedTokenWithBearer(t *testing.T) {
 	f := newFixture(t)
 	runnerTok := f.newToken(t, "vm-2", tickets.RoleRunner)
-	resp, _ := f.call(t, http.MethodPost, "/api/v1/runners/poll", runnerTok, protocol.PollRequest{})
+	resp, _ := f.call(t, http.MethodPost, "/api/v1/runners/poll", runnerTok, runnerv1.PollRequest{})
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("runner poll = %d, want 204", resp.StatusCode)
 	}

@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -192,7 +192,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
+		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
 		Agents:  map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}},
 	}
 	if _, setup := f.setup(t, http.MethodGet, "/api/v1/setup", nil); check(setup, "Agents").Name != "" {
@@ -227,7 +227,7 @@ func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
 	}
 	// A preset with runs_on fails the check until an online runner advertises its labels,
 	// with a fix tailored to missing labels rather than missing harnesses.
-	f.server.factory.Presets["ios"] = factory.Preset{Name: "ios", RunsOn: []string{"macos"}, Steps: []runner.Step{{Name: "build", Run: "xcodebuild"}}}
+	f.server.factory.Presets["ios"] = factory.Preset{Name: "ios", RunsOn: []string{"macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}}
 	_, setup = f.setup(t, http.MethodGet, "/api/v1/setup", nil)
 	if agents := check(setup, "Agents"); agents.OK || !strings.Contains(agents.Detail, "ios needs label macos") || !strings.Contains(agents.Fix, "runner.yaml") || !strings.Contains(agents.Fix, "runs_on") || strings.Contains(agents.Fix, "harness") {
 		t.Fatalf("agents (missing label only) = %+v", agents)

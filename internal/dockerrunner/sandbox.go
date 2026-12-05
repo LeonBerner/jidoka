@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -44,27 +45,27 @@ func Sandbox(ctx context.Context, exchange, root, home string) error {
 	return writeResultAtomic(filepath.Join(exchange, "result.json"), body)
 }
 
-func readRequest(exchange string) (runner.RunRequest, error) {
+func readRequest(exchange string) (runnerv1.RunRequest, error) {
 	file, err := os.Open(filepath.Join(exchange, "request.json"))
 	if err != nil {
-		return runner.RunRequest{}, fmt.Errorf("read sandbox request: %w", err)
+		return runnerv1.RunRequest{}, fmt.Errorf("read sandbox request: %w", err)
 	}
 	defer file.Close()
 	body, err := io.ReadAll(io.LimitReader(file, maxRequestBytes+1))
 	if err != nil {
-		return runner.RunRequest{}, fmt.Errorf("read sandbox request: %w", err)
+		return runnerv1.RunRequest{}, fmt.Errorf("read sandbox request: %w", err)
 	}
 	if len(body) > maxRequestBytes {
-		return runner.RunRequest{}, errors.New("sandbox request exceeds size limit")
+		return runnerv1.RunRequest{}, errors.New("sandbox request exceeds size limit")
 	}
-	var request runner.RunRequest
+	var request runnerv1.RunRequest
 	if err := json.Unmarshal(body, &request); err != nil {
-		return runner.RunRequest{}, fmt.Errorf("decode sandbox request: %w", err)
+		return runnerv1.RunRequest{}, fmt.Errorf("decode sandbox request: %w", err)
 	}
 	return request, nil
 }
 
-func runRequest(ctx context.Context, request runner.RunRequest, exchange, root, home string) runner.RunResult {
+func runRequest(ctx context.Context, request runnerv1.RunRequest, exchange, root, home string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		state := runner.StateFailed
 		if ctx.Err() != nil {

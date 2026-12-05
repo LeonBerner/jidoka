@@ -14,10 +14,9 @@ import (
 	"sync"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -203,7 +202,7 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: missingPresetMessage(ticket.Agent)})
 	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, cfg.hash, cfg.body); errors.Is(err, tickets.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, cfg.hash, cfg.body); errors.Is(err, tickets.ErrNotWorking) {
 		return nil
 	}
 	return err
@@ -228,7 +227,7 @@ func EffectiveRunsOn(preset factory.Preset, ticketRunsOn []string) []string {
 // Every runner only claims jobs whose effective runs_on labels it advertises
 // (an empty runs_on matches any runner). A probed runner, one that said which
 // harnesses it has, also gets only jobs whose preset's agents it can run.
-func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, labels []string, probed bool) (*runner.RunRequest, error) {
+func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, labels []string, probed bool) (*runnerv1.RunRequest, error) {
 	// Many queued runs share a snapshot, so each is resolved once per call.
 	type resolved struct {
 		cfg      *runConfig
@@ -303,11 +302,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		})
 	}
 	preset = preset.WithOverride(claim.Ticket.Harness, claim.Ticket.Model)
-	steps := make([]runner.Step, len(preset.Steps))
+	steps := make([]runnerv1.Step, len(preset.Steps))
 	for index, step := range preset.Steps {
 		steps[index] = preset.EffectiveStep(step)
 	}
-	var checkpoint *protocol.Checkpoint
+	var checkpoint *runnerv1.Checkpoint
 	if claim.Run.ResumeFromStep != "" {
 		checkpoint, err = e.Store.RunCheckpoint(ctx, claim.Run.CheckpointRunID)
 		if err != nil {
@@ -330,7 +329,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 			inputs = nil
 		}
 	}
-	return &runner.RunRequest{
+	return &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
 		TicketID:       claim.Ticket.ID,
 		ParentTicketID: claim.Ticket.ParentTicketID,
@@ -349,7 +348,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		GitEmail:       access.identity.Email,
 		ForgeKind:      access.endpoint.Kind,
 		ForgeAPIURL:    access.endpoint.APIURL,
-		GitHubToken:    access.token,
+		ForgeToken:     access.token,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
 	}, nil
@@ -433,20 +432,20 @@ func (e *Engine) Heartbeat(ctx context.Context, runID string) (bool, error) {
 }
 
 // Complete records the end of a run and applies its row of the state table.
-func (e *Engine) Complete(ctx context.Context, runID string, completion protocol.Completion) error {
+func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1.Completion) error {
 	switch completion.State {
 	case tickets.RunSucceeded, tickets.RunFailed, tickets.RunCancelled, tickets.RunTimedOut, tickets.RunWaiting:
 	default:
 		return fmt.Errorf("%w: unknown state %q", ErrInvalidCompletion, completion.State)
 	}
-	if len(completion.Patch) > protocol.MaxPatchBytes {
-		return fmt.Errorf("%w: the patch is larger than %d bytes", ErrInvalidCompletion, protocol.MaxPatchBytes)
+	if len(completion.Patch) > runnerv1.MaxPatchBytes {
+		return fmt.Errorf("%w: the patch is larger than %d bytes", ErrInvalidCompletion, runnerv1.MaxPatchBytes)
 	}
-	if completion.Checkpoint != nil && completion.Checkpoint.SizeBytes() > protocol.MaxPatchBytes {
-		return fmt.Errorf("%w: the checkpoint is larger than %d bytes", ErrInvalidCompletion, protocol.MaxPatchBytes)
+	if completion.Checkpoint != nil && completion.Checkpoint.SizeBytes() > runnerv1.MaxPatchBytes {
+		return fmt.Errorf("%w: the checkpoint is larger than %d bytes", ErrInvalidCompletion, runnerv1.MaxPatchBytes)
 	}
-	if len(completion.GateDetails) > protocol.MaxControlFileBytes {
-		return fmt.Errorf("%w: gate details is larger than %d bytes", ErrInvalidCompletion, protocol.MaxControlFileBytes)
+	if len(completion.GateDetails) > runnerv1.MaxControlFileBytes {
+		return fmt.Errorf("%w: gate details is larger than %d bytes", ErrInvalidCompletion, runnerv1.MaxControlFileBytes)
 	}
 	for _, trig := range completion.Triggers {
 		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Preset) == "" {
@@ -472,7 +471,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 	checkpoint := completion.Checkpoint
 	var remainingTimeoutMillis *int64
 	var gateStepName string
-	var gate *runner.Gate
+	var gate *runnerv1.Gate
 	var automationNoTimeout bool
 	loadedRun, err := e.Store.Run(ctx, runID)
 	if err != nil {
@@ -500,7 +499,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 		}
 		if gateStepName == "" {
 			for _, stage := range completion.Stages {
-				if stage.State == protocol.StageWaiting {
+				if stage.State == runnerv1.StageWaiting {
 					gateStepName = stage.Name
 					break
 				}
@@ -632,7 +631,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion protocol
 	return nil
 }
 
-func presetStepIndex(steps []runner.Step, name string) int {
+func presetStepIndex(steps []runnerv1.Step, name string) int {
 	for i, step := range steps {
 		if step.Name == name {
 			return i
@@ -641,7 +640,7 @@ func presetStepIndex(steps []runner.Step, name string) int {
 	return -1
 }
 
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run tickets.Run, runStatus, gateStepName string, triggers []protocol.TriggerRequest) []tickets.PendingTrigger {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run tickets.Run, runStatus, gateStepName string, triggers []runnerv1.TriggerRequest) []tickets.PendingTrigger {
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -680,7 +679,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			return nil
 		}
 	}
-	allowed := make(map[string]*runner.Trigger)
+	allowed := make(map[string]*runnerv1.Trigger)
 	for _, step := range parentPreset.Steps[minStepIdx:maxStepIdx] {
 		if step.Trigger != nil {
 			allowed[step.Name] = step.Trigger
@@ -874,7 +873,7 @@ func buildChildVars(parentVars map[string]string, targetPreset factory.Preset, o
 	return childVars
 }
 
-func lookupGateIn(fac *factory.Factory, presetName, stepName string) *runner.Gate {
+func lookupGateIn(fac *factory.Factory, presetName, stepName string) *runnerv1.Gate {
 	if stepName == "" || fac == nil {
 		return nil
 	}
@@ -920,7 +919,7 @@ func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run tickets.Run, ticke
 // reported. It is nil when the run handed nothing over or the pipeline has no
 // merge step: a container runner reports its own result, so only the factory
 // says whether and how a pipeline merges.
-func handedOverShip(fac *factory.Factory, presetName string, reported *protocol.Ship) *protocol.Ship {
+func handedOverShip(fac *factory.Factory, presetName string, reported *runnerv1.Ship) *runnerv1.Ship {
 	if reported == nil || fac == nil {
 		return nil
 	}
@@ -944,7 +943,7 @@ func handedOverShip(fac *factory.Factory, presetName string, reported *protocol.
 	return &handed
 }
 
-func mergeGateOf(request protocol.Ship) *tickets.MergeGate {
+func mergeGateOf(request runnerv1.Ship) *tickets.MergeGate {
 	decision := strings.TrimSpace(request.MergeGateDecision)
 	risk := strings.TrimSpace(request.MergeGateRisk)
 	reason := strings.TrimSpace(request.MergeGateReason)
@@ -1015,16 +1014,16 @@ func sentence(text string) string {
 // reached labels a run's report with what its pull request reached when the
 // run ended. A step that opens or merges a pull request reports no change,
 // because only the control plane can see what became of it.
-func reached(report *protocol.Report, pr *forge.PR) *protocol.Report {
-	if report == nil || report.Outcome != protocol.OutcomeNoChange || pr == nil {
+func reached(report *runnerv1.Report, pr *forge.PR) *runnerv1.Report {
+	if report == nil || report.Outcome != runnerv1.OutcomeNoChange || pr == nil {
 		return report
 	}
 	labelled := *report
 	switch {
 	case pr.Merged:
-		labelled.Outcome = protocol.OutcomeMerged
+		labelled.Outcome = runnerv1.OutcomeMerged
 	case !pr.Closed:
-		labelled.Outcome = protocol.OutcomePRReady
+		labelled.Outcome = runnerv1.OutcomePRReady
 	}
 	return &labelled
 }
@@ -1090,7 +1089,7 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 
 // decide is the state table for the end of a run. A job ends done (with a pull
 // request or without one), waiting at a gate, or failed.
-func decide(status string, report *protocol.Report, reason string, pr *forge.PR) tickets.Transition {
+func decide(status string, report *runnerv1.Report, reason string, pr *forge.PR) tickets.Transition {
 	transition := tickets.Transition{}
 	if pr != nil {
 		transition.PRNumber = pr.Number
@@ -1134,14 +1133,14 @@ func decide(status string, report *protocol.Report, reason string, pr *forge.PR)
 	}
 	transition.Report = report.Outcome + ": " + report.Summary
 	switch report.Outcome {
-	case protocol.OutcomePRReady:
+	case runnerv1.OutcomePRReady:
 		if pr != nil && !pr.Closed {
 			transition.State = tickets.StatePRReady
 		} else {
 			transition.State = tickets.StateFailed
 			transition.Message = "Reported a PR but none is open for this branch."
 		}
-	case protocol.OutcomeNoChange:
+	case runnerv1.OutcomeNoChange:
 		// A step that opened a pull request and left it for a person reports
 		// nothing more: the open pull request is what makes the job pr_ready.
 		// The runner cannot tell what became of the pull request, so the
@@ -1149,7 +1148,7 @@ func decide(status string, report *protocol.Report, reason string, pr *forge.PR)
 		transition.State, transition.Message = tickets.StateDone, report.Summary
 		if pr != nil && !pr.Closed && !pr.Merged {
 			transition.State = tickets.StatePRReady
-			transition.Report = protocol.OutcomePRReady + ": " + report.Summary
+			transition.Report = runnerv1.OutcomePRReady + ": " + report.Summary
 		}
 		if pr != nil && pr.Merged {
 			transition.Report = "merged: " + report.Summary

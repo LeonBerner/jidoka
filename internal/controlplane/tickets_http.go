@@ -17,11 +17,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
@@ -281,7 +280,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 		going := run.Status == tickets.RunRunning || run.Status == tickets.RunQueued
 		if isContinuation {
 			for name, existing := range seen {
-				if existing.State == protocol.StageWaiting {
+				if existing.State == runnerv1.StageWaiting {
 					existing.State = tickets.GateDecisionApproved
 					seen[name] = existing
 				}
@@ -294,10 +293,10 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 					if stage.Name == "checkout" && seen["checkout"].State == "succeeded" {
 						continue
 					}
-					if stage.State == protocol.StageSkipped && stage.Outcome == protocol.StageOutcomeResumed {
+					if stage.State == runnerv1.StageSkipped && stage.Outcome == runnerv1.StageOutcomeResumed {
 						continue
 					}
-					if stage.State == protocol.StageSkipped {
+					if stage.State == runnerv1.StageSkipped {
 						if prev, ok := seen[stage.Name]; ok && (prev.State == "succeeded" || prev.State == tickets.GateDecisionApproved) {
 							continue
 						}
@@ -329,7 +328,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 
 		if isContinuation && isLast && going && len(run.Stages) == 0 {
 			for name, existing := range seen {
-				if existing.State == protocol.StageSkipped {
+				if existing.State == runnerv1.StageSkipped {
 					existing.State = "pending"
 					seen[name] = existing
 				}
@@ -344,7 +343,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 	gateResolved := false
 	for _, name := range order {
 		existing := seen[name]
-		if existing.State == protocol.StageWaiting {
+		if existing.State == runnerv1.StageWaiting {
 			if child.State == tickets.StateWaiting {
 				gateResolved = true
 				continue
@@ -363,7 +362,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 				existing.State = "cancelled"
 			}
 			seen[name] = existing
-		} else if gateResolved && existing.State == protocol.StageSkipped {
+		} else if gateResolved && existing.State == runnerv1.StageSkipped {
 			existing.State = "pending"
 			seen[name] = existing
 		}
@@ -396,7 +395,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 		return steps
 	}
 
-	unreached := protocol.StageSkipped
+	unreached := runnerv1.StageSkipped
 	if going || child.State == tickets.StateWaiting || resumingAfterGate {
 		unreached = "pending"
 	}
@@ -911,7 +910,7 @@ func (s *Server) validateAutomationInput(r *http.Request, name string, req autom
 	if err != nil {
 		return tickets.Automation{}, http.StatusBadRequest, err
 	}
-	if err := protocol.ValidateBaseBranch(req.BaseBranch); err != nil {
+	if err := runnerv1.ValidateBaseBranch(req.BaseBranch); err != nil {
 		return tickets.Automation{}, http.StatusBadRequest, err
 	}
 	preset, err := sources.ResolvePipelineAlias(req.Pipeline, req.Preset)
@@ -1093,7 +1092,7 @@ func (s *Server) runAutomation(w http.ResponseWriter, r *http.Request, tokenName
 		overrides.Repo = canonicalRepo
 	}
 	if request.BaseBranch != nil {
-		if err := protocol.ValidateBaseBranch(*request.BaseBranch); err != nil {
+		if err := runnerv1.ValidateBaseBranch(*request.BaseBranch); err != nil {
 			writeError(w, http.StatusBadRequest, err)
 			return
 		}
@@ -1198,18 +1197,18 @@ type presetView struct {
 type presetStepView struct {
 	Name              string               `json:"name"`
 	Run               string               `json:"run,omitempty"`
-	Gate              *runner.Gate         `json:"gate,omitempty"`
+	Gate              *runnerv1.Gate       `json:"gate,omitempty"`
 	Trigger           *triggerView         `json:"trigger,omitempty"`
 	Scripts           []factory.StepScript `json:"scripts,omitempty"`
 	TimeoutMillis     int64                `json:"timeout_millis,omitempty"`
 	IdleTimeoutMillis int64                `json:"idle_timeout_millis,omitempty"`
-	Agents            []protocol.Agent     `json:"agents"`
+	Agents            []runnerv1.Agent     `json:"agents"`
 }
 
 // stepView is one step and the agents it runs, with their harness and model.
 type stepView struct {
 	Name   string           `json:"name"`
-	Agents []protocol.Agent `json:"agents"`
+	Agents []runnerv1.Agent `json:"agents"`
 }
 
 func stepViews(loaded *factory.Factory, preset factory.Preset) []stepView {

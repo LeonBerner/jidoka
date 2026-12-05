@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func openStore(t *testing.T) *Store {
@@ -161,7 +161,7 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
 	tokens, cost := int64(12), 0.5
-	report := &protocol.Report{Outcome: protocol.OutcomeFailed, Summary: "Stuck"}
+	report := &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Stuck"}
 	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded, Report: report, Tokens: &tokens, Cost: &cost}, func(Ticket, string) Transition {
 		return Transition{State: StateFailed, Report: "failed: Stuck", Message: "Stuck"}
 	})
@@ -224,10 +224,10 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
 	tokens, cost := int64(12), 0.5
-	stages := []protocol.StageResult{
-		{Name: "build", Kind: "agent", State: "succeeded", Outcome: protocol.OutcomePRReady, Tokens: &tokens, Cost: &cost, DurationMillis: 1500},
+	stages := []runnerv1.StageResult{
+		{Name: "build", Kind: "agent", State: "succeeded", Outcome: runnerv1.OutcomePRReady, Tokens: &tokens, Cost: &cost, DurationMillis: 1500},
 		{Name: "test", Kind: "script", State: "failed", DurationMillis: 20, Error: "command exited with status 1"},
-		{Name: "review", Kind: "agent", State: protocol.StageSkipped, Tokens: &tokens, CostUnknown: true},
+		{Name: "review", Kind: "agent", State: runnerv1.StageSkipped, Tokens: &tokens, CostUnknown: true},
 	}
 	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunFailed, Stages: stages}, completeTo(StateFailed)); err != nil {
 		t.Fatal(err)
@@ -237,13 +237,13 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 	build, test, review := runs[0].Stages[0], runs[0].Stages[1], runs[0].Stages[2]
-	if build.Name != "build" || build.Outcome != protocol.OutcomePRReady || *build.Tokens != 12 || *build.Cost != 0.5 || build.DurationMillis != 1500 {
+	if build.Name != "build" || build.Outcome != runnerv1.OutcomePRReady || *build.Tokens != 12 || *build.Cost != 0.5 || build.DurationMillis != 1500 {
 		t.Fatalf("build = %+v", build)
 	}
 	if test.Kind != "script" || test.State != "failed" || test.Tokens != nil || test.Cost != nil || test.Error != "command exited with status 1" {
 		t.Fatalf("test = %+v", test)
 	}
-	if review.State != protocol.StageSkipped || review.Cost != nil || !review.CostUnknown || build.CostUnknown {
+	if review.State != runnerv1.StageSkipped || review.Cost != nil || !review.CostUnknown || build.CostUnknown {
 		t.Fatalf("review = %+v", review)
 	}
 }
@@ -538,7 +538,7 @@ func TestTicketsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 }
 
 func event(sequence int, kind string) json.RawMessage {
-	body, _ := json.Marshal(protocol.RunEvent{Sequence: int64(sequence), Type: kind})
+	body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: kind})
 	return body
 }
 
@@ -1405,9 +1405,9 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 			RunID:      claim.Run.ID,
 			Status:     RunFailed,
 			FailedStep: "work",
-			Stages:     []protocol.StageResult{{Name: "work", Kind: "step", State: RunFailed, DurationMillis: 100}},
+			Stages:     []runnerv1.StageResult{{Name: "work", Kind: "step", State: RunFailed, DurationMillis: 100}},
 			Patch:      []byte("diff --git a/a b/a\n"),
-			Checkpoint: &protocol.Checkpoint{
+			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep:   "work",
 				HeadSHA:      "abc123",
 				BaseRef:      "main",
@@ -1435,7 +1435,7 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 					RunID:      claim2.Run.ID,
 					Status:     RunFailed,
 					FailedStep: "work",
-					Checkpoint: &protocol.Checkpoint{
+					Checkpoint: &runnerv1.Checkpoint{
 						FailedStep: "work",
 						HeadSHA:    "def456",
 						BaseRef:    "main",

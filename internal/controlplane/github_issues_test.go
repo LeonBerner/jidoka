@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -293,7 +293,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 			"default": {
 				Name:   "default",
 				Inputs: map[string]factory.Input{"notes": {Default: &emptyDefault}},
-				Steps:  []runner.Step{{Name: "work", Run: "true"}},
+				Steps:  []runnerv1.Step{{Name: "work", Run: "true"}},
 			},
 			"optional": {
 				Name: "optional",
@@ -301,12 +301,12 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 					"notes":  {Default: &emptyDefault},
 					"region": {Default: &regionDefault},
 				},
-				Steps: []runner.Step{{Name: "work", Run: "true"}},
+				Steps: []runnerv1.Step{{Name: "work", Run: "true"}},
 			},
 			"deploy": {
 				Name:   "deploy",
 				Inputs: map[string]factory.Input{"environment": {Description: "Target env"}},
-				Steps:  []runner.Step{{Name: "deploy", Run: "true"}},
+				Steps:  []runnerv1.Step{{Name: "deploy", Run: "true"}},
 			},
 			"multi": {
 				Name: "multi",
@@ -315,7 +315,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 					"environment": {Description: "Target env"},
 					"notes":       {Default: &emptyDefault},
 				},
-				Steps: []runner.Step{{Name: "deploy", Run: "true"}},
+				Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 			},
 		},
 	}

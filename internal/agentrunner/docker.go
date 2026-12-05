@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -49,7 +50,7 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 	}, nil
 }
 
-func (d *Docker) Execute(ctx context.Context, request runner.RunRequest) runner.RunResult {
+func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return d.connector.Execute(ctx, request, d.dataDirectory)
 }
 

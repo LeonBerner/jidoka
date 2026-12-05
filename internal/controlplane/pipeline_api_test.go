@@ -6,10 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -21,20 +20,20 @@ func multiPipelineFactory() *factory.Factory {
 				Name:        "default",
 				Description: "Default pipeline.",
 				OnMerge:     []factory.TriggerSpec{{Preset: "deploy"}},
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "work", Run: "true"},
-					{Name: "trigger-deploy", Trigger: &runner.Trigger{Preset: "deploy"}},
+					{Name: "trigger-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy"}},
 				},
 			},
 			"fast": {
 				Name:        "fast",
 				Description: "Fast pipeline.",
-				Steps:       []runner.Step{{Name: "work", Run: "true"}},
+				Steps:       []runnerv1.Step{{Name: "work", Run: "true"}},
 			},
 			"deploy": {
 				Name:        "deploy",
 				Description: "Deploy pipeline.",
-				Steps:       []runner.Step{{Name: "deploy", Run: "true"}},
+				Steps:       []runnerv1.Step{{Name: "deploy", Run: "true"}},
 			},
 		},
 		Files: map[string]string{},
@@ -224,17 +223,17 @@ func TestTicketsEndpointPipelineAliasesConflictsAndChildPipeline(t *testing.T) {
 		t.Fatalf("parent run status = %d: %s", parentResp.StatusCode, parentBody)
 	}
 	parent := decodeJob(t, parentBody)
-	if _, err := f.store.QueueRun(t.Context(), parent.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parent.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{protocol.StepsHarness}, nil, false)
+	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || runReq == nil {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, protocol.Completion{
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:    tickets.RunSucceeded,
-		Report:   &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Done."},
-		Triggers: []protocol.TriggerRequest{{Step: "trigger-deploy", Preset: "deploy"}},
+		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
+		Triggers: []runnerv1.TriggerRequest{{Step: "trigger-deploy", Preset: "deploy"}},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}

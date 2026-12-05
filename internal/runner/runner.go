@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 const (
@@ -140,7 +142,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		if err != nil {
 			return Result{}, &RuntimeError{Cause: err}
 		}
-	} else if !ValidRunID(runID) {
+	} else if !runnerv1.ValidRunID(runID) {
 		return Result{}, fmt.Errorf("invalid run ID %q", runID)
 	}
 	runDirectory := filepath.Join(options.DataDirectory, "runs", runID)

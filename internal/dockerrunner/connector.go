@@ -23,10 +23,10 @@ import (
 	"syscall"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -37,7 +37,7 @@ const (
 	runtimeCheckTimeout   = 30 * time.Second
 	probeTimeout          = 30 * time.Second
 	defaultTailInterval   = 100 * time.Millisecond
-	maxResultBytes        = 1<<20 + 3*protocol.MaxPatchBytes
+	maxResultBytes        = 1<<20 + 3*runnerv1.MaxPatchBytes
 	maxEventLineBytes     = 1 << 20
 	maxDiagnosticBytes    = 4096
 	defaultNonRootUID     = 1000
@@ -410,11 +410,11 @@ func stateFor(ctx context.Context) runner.State {
 // Execute runs one request in an ephemeral, hardened Docker container, streams
 // live events from the mounted exchange directory to dataDirectory/runs/<id>,
 // and cleans up both the container and isolated per-run host directories.
-func (c Connector) Execute(ctx context.Context, request runner.RunRequest, dataDirectory string) runner.RunResult {
+func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
 	}
-	if !runner.ValidRunID(request.RunID) {
+	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
 	}
 	cfg := c.Config.WithDefaults()
@@ -427,7 +427,7 @@ func (c Connector) Execute(ctx context.Context, request runner.RunRequest, dataD
 	}
 	// A container cannot ask the control plane for a new GitHub App token
 	// between steps, so the token it starts with must last the whole run.
-	if request.ExpiringToken() && timeout > githubapp.TokenLifetime {
+	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
 		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Docker run keeps, which lasts %s; set the preset's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
 	}
 	token, err := runner.RunToken(request, c.getEnv("GH_TOKEN"))
@@ -451,9 +451,9 @@ func (c Connector) Execute(ctx context.Context, request runner.RunRequest, dataD
 	}
 	defer exchangeRoot.Close()
 
-	// Strip GitHubToken before writing request.json so tokens never touch disk.
+	// Strip ForgeToken before writing request.json so tokens never touch disk.
 	storedRequest := request
-	storedRequest.GitHubToken = ""
+	storedRequest.ForgeToken = ""
 	requestBody, err := json.Marshal(storedRequest)
 	if err != nil {
 		return failure(fmt.Errorf("encode run request: %w", err))

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func runGitCLI(t *testing.T, dir string, args ...string) string {
@@ -94,7 +94,7 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	if code := Execute(t.Context(), []string{"push"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
 		t.Fatalf("expected push to fail, stdout=%s stderr=%s", stdout.String(), stderr.String())
 	}
-	patchBytes, err := os.ReadFile(filepath.Join(control, protocol.PatchFile))
+	patchBytes, err := os.ReadFile(filepath.Join(control, runnerv1.PatchFile))
 	if err != nil {
 		t.Fatalf("read saved patch: %v", err)
 	}

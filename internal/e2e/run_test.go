@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -25,7 +26,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -441,7 +441,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 	run := runs[0]
-	if run.Status != tickets.RunSucceeded || run.Runner != "runner-1" || run.Harness != protocol.StepsHarness {
+	if run.Status != tickets.RunSucceeded || run.Runner != "runner-1" || run.Harness != runnerv1.StepsHarness {
 		t.Fatalf("run = %+v", run)
 	}
 	if got := stepStates(run); got != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
@@ -451,7 +451,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("default pipeline ran a separate review agent (reviews file err = %v)", err)
 	}
 	// Each agent step records the agent, harness and model that ran it.
-	if agents := run.Stages[1].Agents; len(agents) != 1 || agents[0] != (protocol.Agent{Name: "implement", Harness: "claude"}) {
+	if agents := run.Stages[1].Agents; len(agents) != 1 || agents[0] != (runnerv1.Agent{Name: "implement", Harness: "claude"}) {
 		t.Fatalf("implement step agents = %+v", agents)
 	}
 	if agents := run.Stages[0].Agents; len(agents) != 0 {
@@ -725,7 +725,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
-	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=failed merge-gate="+protocol.StageSkipped+" merge="+protocol.StageSkipped {
+	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=failed merge-gate="+runnerv1.StageSkipped+" merge="+runnerv1.StageSkipped {
 		t.Fatalf("steps = %s", got)
 	}
 	entries, err := s.store.Entries(t.Context(), ticket.ID)

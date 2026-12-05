@@ -9,9 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -66,7 +65,7 @@ func decodeMCPToolJSON[T any](t *testing.T, result mcpCallResult) T {
 }
 
 func outputEvent(seq int64, stream, text string) json.RawMessage {
-	raw, _ := json.Marshal(protocol.RunEvent{
+	raw, _ := json.Marshal(runnerv1.RunEvent{
 		Sequence: seq,
 		Time:     "2026-11-25T10:00:00Z",
 		Type:     "process.output",
@@ -78,7 +77,7 @@ func outputEvent(seq int64, stream, text string) json.RawMessage {
 }
 
 func stepEvent(seq int64, name string) json.RawMessage {
-	raw, _ := json.Marshal(protocol.RunEvent{
+	raw, _ := json.Marshal(runnerv1.RunEvent{
 		Sequence: seq,
 		Time:     "2026-11-25T10:00:00Z",
 		Type:     "step.started",
@@ -199,7 +198,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 		Presets: map[string]factory.Preset{
 			"default": {
 				Name: "default",
-				Steps: []runner.Step{
+				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "implement", Run: "true"},
 					{Name: "publish", Run: "true"},
@@ -244,16 +243,16 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if pollResp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = %d: %s", pollResp.StatusCode, pollBody)
 	}
-	var runReq runner.RunRequest
+	var runReq runnerv1.RunRequest
 	if err := json.Unmarshal(pollBody, &runReq); err != nil {
 		t.Fatal(err)
 	}
 
-	batch := protocol.RunEventBatch{Events: []json.RawMessage{
+	batch := runnerv1.RunEventBatch{Events: []json.RawMessage{
 		stepEvent(1, "checkout"),
 		outputEvent(2, "stdout", "Cloning owner/repo...\n"),
 		stepEvent(3, "implement"),
@@ -304,7 +303,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	}
 
 	// Incremental tailing using after=cursor sees only new output.
-	moreBatch := protocol.RunEventBatch{Events: []json.RawMessage{
+	moreBatch := runnerv1.RunEventBatch{Events: []json.RawMessage{
 		outputEvent(6, "stdout", "▸ Running go test ./...\nPASS\n"),
 	}}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/events", f.token, moreBatch); resp.StatusCode != http.StatusOK {
@@ -328,12 +327,12 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	// 6. Complete the run with a PR and verify get_job returns the PR link and recorded steps.
 	f.github.SetBranchPR("jidoka/"+created.ID, 42, "OPEN", false)
 	tok, cost := int64(5000), 0.75
-	completion := protocol.Completion{
+	completion := runnerv1.Completion{
 		State:  tickets.RunSucceeded,
 		Tokens: &tok,
 		Cost:   &cost,
-		Report: &protocol.Report{Outcome: protocol.OutcomeNoChange, Summary: "Opened PR #42"},
-		Stages: []protocol.StageResult{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42"},
+		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: tickets.RunSucceeded, DurationMillis: 1200},
 			{Name: "implement", Kind: "step", State: tickets.RunSucceeded, DurationMillis: 9000},
 			{Name: "publish", Kind: "step", State: tickets.RunSucceeded, DurationMillis: 800},
@@ -763,7 +762,7 @@ func TestMCPRunJobSupportsPresetVars(t *testing.T) {
 			"environment": {Description: "Target environment"},
 			"region":      {Description: "Region", Default: &regionDefault},
 		},
-		Steps: []runner.Step{{Name: "deploy", Run: "true"}},
+		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
 	f.server.schedule.Automations = []factory.Automation{
 		{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Check"},
@@ -897,7 +896,7 @@ func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
 	}
 	foundWaitingStep := false
 	for _, step := range detail.Steps {
-		if step.Name == "approve-spec" && step.State == protocol.StageWaiting {
+		if step.Name == "approve-spec" && step.State == runnerv1.StageWaiting {
 			foundWaitingStep = true
 		}
 	}

@@ -8,16 +8,15 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/protocol"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestPollReturnsNoContentWithoutWork(t *testing.T) {
 	f := newFixture(t)
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}})
+	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if response.StatusCode != http.StatusNoContent {
 		t.Fatalf("%d: %s", response.StatusCode, body)
 	}
@@ -39,7 +38,7 @@ func TestPollRecordsRunnerAndNamesRunAfterToken(t *testing.T) {
 func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	request := protocol.PollRequest{Harnesses: []string{protocol.StepsHarness}, Kind: "kubernetes", Slots: 4}
+	request := runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}, Kind: "kubernetes", Slots: 4}
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, request); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("%d: %s", response.StatusCode, body)
 	}
@@ -88,19 +87,19 @@ func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
 	path := "/api/v1/runs/" + run.RunID
 
 	response, body := f.call(t, http.MethodPost, path+"/heartbeat", f.token, struct{}{})
-	var beat protocol.HeartbeatResponse
+	var beat runnerv1.HeartbeatResponse
 	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || beat.Cancel {
 		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
 	}
 
-	event, _ := json.Marshal(protocol.RunEvent{Sequence: 1, Type: "agent.message"})
-	response, body = f.call(t, http.MethodPost, path+"/events", f.token, protocol.RunEventBatch{Events: []json.RawMessage{event}})
-	var page protocol.RunEventPage
+	event, _ := json.Marshal(runnerv1.RunEvent{Sequence: 1, Type: "agent.message"})
+	response, body = f.call(t, http.MethodPost, path+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}})
+	var page runnerv1.RunEventPage
 	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &page) != nil || page.Cursor != 1 {
 		t.Fatalf("events = %d: %s", response.StatusCode, body)
 	}
 
-	completion := protocol.Completion{State: tickets.RunSucceeded, Report: &protocol.Report{Outcome: "no_change", Summary: "Done"}}
+	completion := runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 	response, body = f.call(t, http.MethodPost, path+"/complete", f.token, completion)
 	if response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
@@ -113,13 +112,13 @@ func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
 			t.Fatalf("%s after end = %d: %s", suffix, response.StatusCode, body)
 		}
 	}
-	response, body = f.call(t, http.MethodPost, path+"/events", f.token, protocol.RunEventBatch{Events: []json.RawMessage{event}})
+	response, body = f.call(t, http.MethodPost, path+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}})
 	if response.StatusCode != http.StatusConflict {
 		t.Fatalf("events after end = %d: %s", response.StatusCode, body)
 	}
 }
 
-func assertTicketState(t *testing.T, f *fixture, run runner.RunRequest, want string) {
+func assertTicketState(t *testing.T, f *fixture, run runnerv1.RunRequest, want string) {
 	t.Helper()
 	ticket, err := f.store.Ticket(t.Context(), run.TicketID)
 	if err != nil || ticket.State != want {
@@ -134,11 +133,11 @@ func TestRunRouteErrors(t *testing.T) {
 	}
 	run := f.queueRun(t)
 	path := "/api/v1/runs/" + run.RunID
-	if response, body := f.call(t, http.MethodPost, path+"/complete", f.token, protocol.Completion{State: "exploded"}); response.StatusCode != http.StatusBadRequest {
+	if response, body := f.call(t, http.MethodPost, path+"/complete", f.token, runnerv1.Completion{State: "exploded"}); response.StatusCode != http.StatusBadRequest {
 		t.Fatalf("bad state = %d: %s", response.StatusCode, body)
 	}
-	bad, _ := json.Marshal(protocol.RunEvent{Sequence: 9, Type: "x"})
-	if response, body := f.call(t, http.MethodPost, path+"/events", f.token, protocol.RunEventBatch{Events: []json.RawMessage{bad}}); response.StatusCode != http.StatusBadRequest {
+	bad, _ := json.Marshal(runnerv1.RunEvent{Sequence: 9, Type: "x"})
+	if response, body := f.call(t, http.MethodPost, path+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{bad}}); response.StatusCode != http.StatusBadRequest {
 		t.Fatalf("gap = %d: %s", response.StatusCode, body)
 	}
 	if response, body := f.call(t, http.MethodPost, path+"/complete", f.token, "not an object"); response.StatusCode != http.StatusBadRequest {
@@ -153,7 +152,7 @@ func TestHeartbeatTellsRunnerToCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/heartbeat", f.token, struct{}{})
-	var beat protocol.HeartbeatResponse
+	var beat runnerv1.HeartbeatResponse
 	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || !beat.Cancel {
 		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
 	}
@@ -174,7 +173,7 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	lastWeek := time.Now().Add(-7 * 24 * time.Hour)
 	f.store.SetClock(func() time.Time { return lastWeek })
 	for _, name := range []string{"runner-1", "old-laptop"} {
-		if err := f.store.RecordRunner(t.Context(), name, "local", []string{protocol.StepsHarness}, nil, 1, true); err != nil {
+		if err := f.store.RecordRunner(t.Context(), name, "local", []string{runnerv1.StepsHarness}, nil, 1, true); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -203,8 +202,8 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "jidoka agent implement"}}},
-			"review":  {Name: "review", Steps: []runner.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
+			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent implement"}}},
+			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
@@ -253,7 +252,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("with no runner online the queue waits for any runner, not a harness: %+v", got)
 	}
-	if err := f.store.RecordRunner(t.Context(), "laptop", "local", []string{protocol.StepsHarness, "claude"}, nil, 1, true); err != nil {
+	if err := f.store.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 1 || !slices.Equal(got[0].Harnesses, []string{"codex"}) || got[0].Waiting != 2 {
@@ -265,7 +264,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if got := waitingFor(implement.ID); got != nil {
 		t.Fatalf("a job an online runner can take waits for no harness: %v", got)
 	}
-	if err := f.store.RecordRunner(t.Context(), "laptop", "local", []string{protocol.StepsHarness, "claude", "codex"}, nil, 1, true); err != nil {
+	if err := f.store.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude", "codex"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 0 {
@@ -277,8 +276,8 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"claude-preset": {Name: "claude-preset", Steps: []runner.Step{{Name: "implement", Run: "jidoka agent coder"}}},
-			"codex-preset":  {Name: "codex-preset", Steps: []runner.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
+			"claude-preset": {Name: "claude-preset", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
+			"codex-preset":  {Name: "codex-preset", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"coder":    {Name: "coder", Harness: "claude"},
@@ -306,7 +305,7 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.RecordRunner(t.Context(), "claude-only", "local", []string{protocol.StepsHarness, "claude"}, nil, 1, true); err != nil {
+	if err := f.store.RecordRunner(t.Context(), "claude-only", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -349,23 +348,23 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Presets: map[string]factory.Preset{
-			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runner.Step{{Name: "build", Run: "xcodebuild"}}},
-			"default": {Name: "default", Steps: []runner.Step{{Name: "work", Run: "echo hi"}}},
+			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}},
+			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
 	}
 	f.server.engine.Factory = f.server.factory
 
 	// Poll rejects invalid labels.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness},
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{"bad label"},
 	}); resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("bad labels poll = %d: %s", resp.StatusCode, body)
 	}
 
 	// Poll normalizes and records runner labels.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness},
+	if resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{" MacOS ", "macos"},
 		Kind:      "local",
 		Slots:     2,
@@ -414,14 +413,14 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 	}
 
 	// Once the runner advertises both labels, polling claims the job.
-	resp, body = f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, protocol.PollRequest{
-		Harnesses: []string{protocol.StepsHarness},
+	resp, body = f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
+		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{"macos", "arm64"},
 		Kind:      "local",
 		Slots:     2,
 		Probed:    true,
 	})
-	var claimed runner.RunRequest
+	var claimed runnerv1.RunRequest
 	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &claimed) != nil || claimed.TicketID != iosTicket.ID {
 		t.Fatalf("claim = %d: %s", resp.StatusCode, body)
 	}

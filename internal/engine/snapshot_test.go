@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/protocol"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -82,10 +82,10 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 
 	// Completing it, on yet another engine, still reads the pipeline it ran.
 	third := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules three")), time.Minute, "bot-three", false)
-	if err := third.Complete(t.Context(), request.RunID, protocol.Completion{
+	if err := third.Complete(t.Context(), request.RunID, runnerv1.Completion{
 		State:      tickets.RunWaiting,
 		GateStep:   "approve",
-		Checkpoint: &protocol.Checkpoint{FailedStep: "approve", HeadSHA: "abc123"},
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc123"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
 	// A run queued before snapshots existed has no hash.
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "", nil); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -144,7 +144,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, protocol.StepsHarness, "no-such-hash", []byte("not a snapshot")); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "no-such-hash", []byte("not a snapshot")); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder

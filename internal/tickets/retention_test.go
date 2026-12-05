@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/protocol"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-func testCheckpoint(step string) *protocol.Checkpoint {
-	return &protocol.Checkpoint{
+func testCheckpoint(step string) *runnerv1.Checkpoint {
+	return &runnerv1.Checkpoint{
 		FailedStep:   step,
 		HeadSHA:      "abc123",
 		BaseRef:      "origin/main",
@@ -75,7 +75,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				if _, _, err := store.CompleteRun(ctx, RunCompletion{
 					RunID:  run2.ID,
 					Status: RunSucceeded,
-					Report: &protocol.Report{Outcome: protocol.OutcomePRReady, Summary: "Done"},
+					Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Done"},
 				}, func(Ticket, string) Transition {
 					return Transition{State: tc.finalState, PRNumber: 12}
 				}); err != nil {
@@ -99,11 +99,11 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		// Checkpoint must still exist while resumed run is queued/running.
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		resumed, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+		resumed, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, store.now().Add(time.Hour), nil)
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil)
 		if err != nil || claim == nil || claim.Run.ID != resumed.ID {
 			t.Fatalf("ClaimRun = (%+v, %v)", claim, err)
 		}
@@ -118,14 +118,14 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		retryRun, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+		retryRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if retryRun.CheckpointRunID != gateRun.ID {
 			t.Fatalf("retryRun.CheckpointRunID = %q, want %q", retryRun.CheckpointRunID, gateRun.ID)
 		}
-		claim2, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, store.now().Add(time.Hour), nil)
+		claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil)
 		if err != nil || claim2 == nil || claim2.Run.ID != retryRun.ID {
 			t.Fatalf("ClaimRun retry = (%+v, %v)", claim2, err)
 		}
@@ -154,11 +154,11 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "deploy"); err != nil {
 			t.Fatal(err)
 		}
-		run3, err := store.QueueRun(ctx, ticket.ID, protocol.StepsHarness, "", nil)
+		run3, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.ClaimRun(ctx, "runner-1", []string{protocol.StepsHarness}, store.now().Add(time.Hour), nil); err != nil {
+		if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := store.CompleteRun(ctx, RunCompletion{
@@ -288,7 +288,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("IngestRunEvents: %v", err)
 		}
-		var cp *protocol.Checkpoint
+		var cp *runnerv1.Checkpoint
 		if withCheckpoint {
 			cp = testCheckpoint("work")
 		}
@@ -302,7 +302,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 			Cost:       &cost,
 			Patch:      []byte("diff --git a/x b/x\n"),
 			Checkpoint: cp,
-			Stages: []protocol.StageResult{
+			Stages: []runnerv1.StageResult{
 				{Name: "work", Kind: "step", State: runStatus, DurationMillis: 250, Tokens: &tokens, Cost: &cost},
 			},
 		}, func(Ticket, string) Transition {
