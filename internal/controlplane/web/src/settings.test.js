@@ -76,7 +76,7 @@ test("preset steps distinguish gate, trigger, direct agent, script+agent, and sh
   const scriptAgent = { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "jidoka agent review" }], agents: [{ name: "review", harness: "claude" }] };
   const gate = { name: "approve-prod", gate: { message: "Promote to production?\nSecond line", timeout_millis: 86400000, details: "smoke.md" }, agents: [] };
   const trigger = { name: "deploy-staging", trigger: { pipeline: "deploy", vars: { env: "staging", region: "us" } }, agents: [] };
-  
+
   assert.equal(stepKind(shell), "shell");
   assert.equal(stepShellPreview(shell), "checkout.sh");
   assert.equal(stepNodePreview(shell), "checkout.sh");

@@ -18,7 +18,7 @@ function RowSummary({ group }) {
   const multi = variants.length > 1;
   return <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
     <span className="flex shrink-0 items-center gap-1 text-text-primary">
-      {harnesses.map(harness => <HarnessMark key={harness} harness={harness} className="size-(--size-icon-md)" />)}
+      {harnesses.map(harness => <HarnessMark key={harness} harness={harness} />)}
     </span>
     <strong className="min-w-0 font-medium break-words text-text-primary">{primary.name}</strong>
     {multi && <Badge>{variants.length} variants</Badge>}
@@ -51,7 +51,7 @@ function Detail({ group, fileAgentsByName }) {
   const multi = variants.length > 1;
   return <div className="flex flex-col gap-4 pb-4 pl-6">
     {multi
-      ? <Block title="Variants sharing this prompt">
+      ? <Block heading="h4" title="Variants sharing this prompt">
         <ul className="m-0 flex list-none flex-col gap-3 p-0">{variants.map(variant => <Variant key={variant.name} variant={variant} />)}</ul>
       </Block>
       : <>
@@ -59,10 +59,10 @@ function Detail({ group, fileAgentsByName }) {
           <Code>factory/agents/{primary.name}.md</Code>
           <span className="text-text-secondary">{agentSummary(primary)}</span>
         </div>
-        <FrontMatter text={agentFrontMatter(primary)} />
-        {uses.length > 0 && <Block title="Used by"><AgentUses uses={uses} fileAgentFor={use => fileAgentsByName.get(use.agent) || primary} label={`Where ${primary.name} runs`} /></Block>}
+        <FrontMatter heading="h4" text={agentFrontMatter(primary)} />
+        {uses.length > 0 && <Block heading="h4" title="Used by"><AgentUses uses={uses} fileAgentFor={use => fileAgentsByName.get(use.agent) || primary} label={`Where ${primary.name} runs`} /></Block>}
       </>}
-    <Block title={multi ? "Shared prompt" : "Prompt"}>
+    <Block heading="h4" title={multi ? "Shared prompt" : "Prompt"}>
       {prompt ? <Lines>{prompt}</Lines> : <p className="text-sm text-text-secondary">This agent has no prompt.</p>}
     </Block>
   </div>;

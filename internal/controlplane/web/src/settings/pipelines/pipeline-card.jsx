@@ -27,7 +27,7 @@ function PipelineBadges({ pipeline, isDefault }) {
 
 export function PipelineCard({ pipeline, isDefault, agentsByName }) {
   const [openIndex, setOpenIndex] = useState(null);
-  const step = openIndex === null ? null : pipeline.steps[openIndex];
+  const step = openIndex === null ? null : pipeline.steps[openIndex] ?? null;
   return <Panel title={pipeline.name} actions={<PipelineBadges pipeline={pipeline} isDefault={isDefault} />} data-pipeline-card={pipeline.name}>
     <PanelSection>
       {pipeline.description && <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">{pipeline.description}</p>}
