@@ -230,7 +230,7 @@ Rules for pipeline inputs:
   - **Automations:** File automations (`factory/automations/*.md`) accept an optional `vars:` YAML
     map in front matter (validated at load/reload time). UI/database automations store `vars` on the
     automation and accept per-run `vars` overrides when triggered via the UI or
-    `POST /api/v1/automations/<name>/run`.
+    `jidoka.v1.AutomationService/RunAutomation`.
   - **Triggers:** `trigger:` steps and `on_merge:` pass matching parent inputs and explicit `vars:`
     to child pipelines.
 
@@ -713,4 +713,4 @@ The prompt goes here.
 
 Quote `schedule`, because a cron line can start with `*`. Omit `schedule` (and `timezone`) for a manual automation that runs only when triggered by hand or via API.
 
-`repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` (or its legacy alias `preset`) must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `POST /api/v1/automations/<name>/run` with a token and an optional JSON body (`prompt`, `repo`, `pipeline`, `harness`, `model`, `runs_on`, `vars`) to override fields for that run only. Every run appears as a normal job on the **Jobs** page.
+`repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` (or its legacy alias `preset`) must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `jidoka.v1.AutomationService/RunAutomation` with a token and the automation's `name`, plus any of `prompt`, `repository`, `baseBranch`, `pipeline`, `harness`, `model`, `runsOn` and `inputs` to override that field for that run only. Every run appears as a normal job on the **Jobs** page.
