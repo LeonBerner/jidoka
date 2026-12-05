@@ -1,0 +1,192 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/duration.proto";
+import "jidoka/v1/access.proto";
+import "jidoka/v1/runners.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// PipelineService is the factory's pipelines: the steps a job runs, in order,
+// and how they are set up. Pipelines come from files in factory/pipelines/, so
+// the service reads them and reloads them after an edit.
+service PipelineService {
+  // ListPipelines returns every pipeline in the factory, the one a job runs
+  // when it names none, and the shipped factory files that are out of date. The
+  // list is empty when the factory has no pipelines.
+  rpc ListPipelines(ListPipelinesRequest) returns (ListPipelinesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // Reload reads config.yaml and the factory directory again and applies what
+  // can change while the control plane runs: pipelines, agents, prompts,
+  // scripts and automations. It applies all of it or none, so a file that is
+  // not valid fails the call with INVALID_ARGUMENT and changes nothing.
+  // Settings that only take effect at a restart, such as the listen address,
+  // are named in the response and left as they were.
+  //
+  // It lives here because the factory is what a reload is for, and
+  // ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
+  // because it also applies config.yaml.
+  rpc Reload(ReloadRequest) returns (ReloadResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// ListPipelinesRequest has no fields.
+message ListPipelinesRequest {}
+
+// ListPipelinesResponse is the factory's pipelines.
+message ListPipelinesResponse {
+  // pipelines lists every pipeline by name.
+  repeated Pipeline pipelines = 1;
+  // default_pipeline is the name of the pipeline a job runs when it names none.
+  string default_pipeline = 2;
+  // factory_updates lists the shipped factory files that are out of date or
+  // missing. It is empty when every shipped file is as the binary ships it, or
+  // has only been customized on top of the current version.
+  repeated FactoryUpdate factory_updates = 3;
+}
+
+// Pipeline is one pipeline file: what it is for, what it inherits and
+// overrides, the inputs it asks for, and its steps in order.
+message Pipeline {
+  // name identifies the pipeline. It is the file's name.
+  string name = 1;
+  // description says what the pipeline is for.
+  string description = 2;
+  // extends names the pipeline this one inherits steps from. It is empty when it
+  // inherits none.
+  string extends = 3;
+  // harness is the agent harness every agent step runs on in place of its
+  // agent's own. It is empty when the agents choose.
+  string harness = 4;
+  // model is the model every agent step runs in place of its agent's own. It is
+  // empty when the agents choose.
+  string model = 5;
+  // runs_on names the host labels a runner needs to take the pipeline's runs.
+  repeated string runs_on = 6;
+  // timeout is how long a run of the pipeline may take. It is unset when the
+  // pipeline sets none.
+  google.protobuf.Duration timeout = 7;
+  // inputs are the inputs a job can give the pipeline, by name.
+  repeated PipelineInput inputs = 8;
+  // on_merge are the pipelines started as new jobs when a job of this pipeline
+  // merges its pull request.
+  repeated PipelineTrigger on_merge = 9;
+  // steps are the pipeline's steps in the order they run, with what they
+  // inherit already applied.
+  repeated StepDefinition steps = 10;
+}
+
+// PipelineInput is one input a pipeline asks a job for.
+message PipelineInput {
+  // name is the input's name.
+  string name = 1;
+  // description says what to put in it.
+  string description = 2;
+  // default_value is the value a job gets when it gives none. It is unset for an
+  // input a job must give, and an empty string for an optional input that
+  // defaults to nothing.
+  optional string default_value = 3;
+}
+
+// PipelineTrigger names a pipeline to start as a new job, and the values of its
+// inputs.
+message PipelineTrigger {
+  // pipeline is the pipeline to start.
+  string pipeline = 1;
+  // inputs are the values of that pipeline's inputs, by name.
+  map<string, string> inputs = 2;
+}
+
+// StepDefinition is a step as its pipeline file defines it: a command, an
+// approval gate or a trigger, with the agents it runs and the scripts it names.
+message StepDefinition {
+  // name is the step's name.
+  string name = 1;
+  // run is the shell command the step runs, without its trailing newline. It is
+  // empty for a gate or a trigger.
+  string run = 2;
+  // gate is the approval the step waits for. It is unset for a step that is not
+  // a gate.
+  StepGate gate = 3;
+  // trigger is the job the step starts. It is unset for a step that is not a
+  // trigger.
+  PipelineTrigger trigger = 4;
+  // scripts are the files from factory/scripts/ that run names, in the order it
+  // first names them.
+  repeated StepScript scripts = 5;
+  // timeout is how long the step may take. It is unset when the step sets none.
+  google.protobuf.Duration timeout = 6;
+  // idle_timeout is how long the step may print nothing before it is stopped. It
+  // is unset when the step sets none.
+  google.protobuf.Duration idle_timeout = 7;
+  // agents are the agents the step runs, from the factory as it is now.
+  repeated AgentRef agents = 8;
+}
+
+// StepGate is an approval gate in a pipeline: a step that waits for a person.
+message StepGate {
+  // message is what the approver is asked.
+  string message = 1;
+  // timeout is how long the gate waits before it times out. It is unset when it
+  // waits without limit.
+  google.protobuf.Duration timeout = 2;
+  // details is the path of a file in the run's workspace that the approver reads
+  // first. It is empty when there is none.
+  string details = 3;
+}
+
+// StepScript is a script file in the factory that a step runs.
+message StepScript {
+  // path is the file's path, relative to the factory directory.
+  string path = 1;
+  // content is the file's text.
+  string content = 2;
+}
+
+// FactoryFileStatus says how a shipped factory file compares to the one the
+// binary ships.
+enum FactoryFileStatus {
+  // FACTORY_FILE_STATUS_UNSPECIFIED is a status this version does not know.
+  FACTORY_FILE_STATUS_UNSPECIFIED = 0;
+  // FACTORY_FILE_STATUS_CURRENT is as the binary ships it.
+  FACTORY_FILE_STATUS_CURRENT = 1;
+  // FACTORY_FILE_STATUS_CUSTOMIZED was edited on top of the current shipped
+  // version.
+  FACTORY_FILE_STATUS_CUSTOMIZED = 2;
+  // FACTORY_FILE_STATUS_OUTDATED is an older shipped version, not edited.
+  FACTORY_FILE_STATUS_OUTDATED = 3;
+  // FACTORY_FILE_STATUS_EDITED was edited, so an upgrade would overwrite the
+  // edits.
+  FACTORY_FILE_STATUS_EDITED = 4;
+  // FACTORY_FILE_STATUS_MISSING is a shipped file the factory does not have.
+  FACTORY_FILE_STATUS_MISSING = 5;
+}
+
+// FactoryUpdate is a shipped factory file that needs attention.
+message FactoryUpdate {
+  // path is the file's path, relative to the factory directory.
+  string path = 1;
+  // status says what is wrong with it.
+  FactoryFileStatus status = 2;
+}
+
+// ReloadRequest has no fields.
+message ReloadRequest {}
+
+// ReloadResponse says what a reload applied and what it left.
+message ReloadResponse {
+  // changed describes each change the reload applied. It is empty when nothing
+  // changed.
+  repeated string changed = 1;
+  // restart_needed names the settings that differ from the running ones and only
+  // take effect when the control plane restarts.
+  repeated string restart_needed = 2;
+  // factory_warning says, when the factory is usable but has a problem worth
+  // fixing, what it is. It is empty otherwise.
+  string factory_warning = 3;
+}
