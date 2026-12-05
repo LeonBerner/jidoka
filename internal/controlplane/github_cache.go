@@ -10,8 +10,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
-// githubCacheTTL is how long GitHub lookups for /api/v1/setup and
-// /api/v1/settings/github are reused before asking GitHub again.
+// githubCacheTTL is how long GitHub lookups for GetSetup and GetGitHubSettings
+// are reused before asking GitHub again.
 const (
 	githubCacheTTL             = 30 * time.Second
 	maxConcurrentGitHubLookups = 4
