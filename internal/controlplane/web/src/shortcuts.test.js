@@ -95,7 +95,7 @@ async function eventually(check, attempts = 60) {
 async function mountApp(context, { url, fetchImpl }) {
   const dom = new JSDOM('<div id="root"></div>', { url });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "MutationObserver", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }

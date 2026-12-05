@@ -16,7 +16,7 @@ Review open pull requests and report any that are ready to merge.`;
 // formatNextDue describes a future run time relative to now.
 export function formatNextDue(value, now = Date.now()) {
   const time = Date.parse(value);
-  if (!Number.isFinite(time)) return "—";
+  if (!Number.isFinite(time)) return "Unknown";
   const diffSeconds = Math.floor((time - now) / 1000);
   if (diffSeconds <= 0) return "Due now";
   if (diffSeconds < 60) return "in <1m";

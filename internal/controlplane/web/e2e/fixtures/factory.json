@@ -1,5 +1,5 @@
 {
-  "description": "A working install seen by an admin: three runners (one offline), twelve jobs in every state, three automations.",
+  "description": "A working install seen by an admin: three runners (one offline), twelve jobs in every state, five automations, two from files and three saved in Jidoka.",
   "responses": {
     "GET /api/v1/auth/status": {
       "body": {
@@ -9844,6 +9844,43 @@
               "created_at": "2026-06-01T07:00:04Z",
               "updated_at": "2026-06-01T07:31:50Z",
               "outcome": "Merged: https://github.com/acme/web/pull/1291"
+            }
+          },
+          {
+            "name": "docs-sync",
+            "repo": "acme/docs",
+            "agent": "default",
+            "pipeline": "default",
+            "preset": "default",
+            "base_branch": "main",
+            "schedule": "0 9 * * 1-5",
+            "timezone": "Europe/Oslo",
+            "next_due": "2026-06-02T07:00:00Z",
+            "prompt": "Compare the API reference in acme/docs with the handlers in acme/api and fix any page that has drifted.",
+            "editable": true
+          },
+          {
+            "name": "stale-branches",
+            "repo": "acme/api",
+            "agent": "default",
+            "pipeline": "default",
+            "preset": "default",
+            "schedule": "15 */6 * * 1-5",
+            "timezone": "UTC",
+            "next_due": "2026-06-01T18:15:00Z",
+            "prompt": "List the branches in acme/api with no commit in 60 days and no open pull request. Delete the ones already merged, and list the rest in the report.",
+            "editable": true,
+            "last_ticket": {
+              "id": "t_queued",
+              "intake": "schedule:stale-branches",
+              "source": "schedule",
+              "repo": "acme/api",
+              "title": "stale-branches",
+              "state": "working",
+              "agent": "default",
+              "created_by": "schedule",
+              "created_at": "2026-06-01T11:54:10Z",
+              "updated_at": "2026-06-01T11:54:10Z"
             }
           }
         ]

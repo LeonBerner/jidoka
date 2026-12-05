@@ -23,7 +23,7 @@ const reply = (status, body) => ({ ok: status < 400, status, json: async () => b
 async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsView = "board" }) {
   const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
+  for (const name of ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "MouseEvent", "HTMLElement", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
@@ -401,51 +401,51 @@ test("Automations renders list skeleton and shows option loading + retryable err
     },
   });
 
-  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations-view.jsx");
+  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.jsx");
   await env.render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
 
   // Cold load renders layout-matched automations skeleton.
-  assert.ok(document.querySelector(".automations-skeleton[role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll(".automations-skeleton .skeleton-table-row").length, 4);
+  assert.ok(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']"));
+  assert.equal(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length, 4);
   assert.equal(document.querySelector("p.page-note[role='status']"), null);
 
   await act(async () => listDeferred.resolve(reply(200, { automations: [automation] })));
-  await eventually(() => assert.equal(document.querySelectorAll("table.automations tbody tr").length, 1));
-  assert.equal(document.querySelector(".automations-skeleton"), null);
+  await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 1));
+  assert.equal(document.querySelector("[data-automations-skeleton]"), null);
 
   // Open New automation dialog while options are pending -> shows skeletons + loading status.
   const newBtn = [...document.querySelectorAll("header button")].find(btn => btn.textContent.includes("New automation"));
   await act(async () => newBtn.click());
-  assert.ok(document.querySelector('[role="dialog"] .field-status[role="status"][aria-busy="true"]'));
-  assert.equal(document.querySelectorAll('[role="dialog"] .skeleton-control').length, 2);
+  assert.ok(document.querySelector('[role="dialog"] [role="status"]'));
+  assert.equal(document.querySelectorAll('[role="dialog"] [data-slot="skeleton"]').length, 2);
 
   // Reject options -> ErrorBanner with Retry renders inside AutomationEditorDialog.
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.match(document.querySelector('[role="dialog"] .page-error[role="alert"]')?.textContent || "", /repositories unavailable|pipelines unavailable/));
-  assert.equal(document.querySelector('[role="dialog"] .field-status'), null);
+  await eventually(() => assert.match(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /repositories unavailable|pipelines unavailable/));
+  assert.equal(document.querySelector('[role="dialog"] [role="status"]'), null);
 
   // Retry succeeds and populates selects.
   failOptions = false;
   editorOptionsDeferred = deferred();
-  await act(async () => document.querySelector('[role="dialog"] .page-error button').click());
+  await act(async () => document.querySelector('[role="dialog"] [data-slot="error-banner"] button').click());
   await act(async () => editorOptionsDeferred.resolve());
   await eventually(() => assert.ok(document.querySelector("#automation-edit-repo")));
-  assert.equal(document.querySelector('[role="dialog"] .page-error'), null);
+  assert.equal(document.querySelector('[role="dialog"] [data-slot="error-banner"]'), null);
   await act(async () => document.querySelector('[role="dialog"] button[aria-label="Close"]').click());
 
   // Open RunAutomationDialog -> shows loading status, surfaces loadError (not dropped), and retries cleanly.
   failOptions = true;
   editorOptionsDeferred = deferred();
   await act(async () => document.querySelector('button[aria-label="Run nightly-audit"]').click());
-  assert.ok(document.querySelector('[role="dialog"] .field-status[role="status"][aria-busy="true"]'));
+  assert.ok(document.querySelector('[role="dialog"] [role="status"]'));
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.match(document.querySelector('[role="dialog"] .page-error[role="alert"]')?.textContent || "", /repositories unavailable|pipelines unavailable/));
+  await eventually(() => assert.match(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /repositories unavailable|pipelines unavailable/));
 
   failOptions = false;
   editorOptionsDeferred = deferred();
-  await act(async () => document.querySelector('[role="dialog"] .page-error button').click());
+  await act(async () => document.querySelector('[role="dialog"] [data-slot="error-banner"] button').click());
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.equal(document.querySelector('[role="dialog"] .page-error'), null));
+  await eventually(() => assert.equal(document.querySelector('[role="dialog"] [data-slot="error-banner"]'), null));
   assert.equal(document.querySelectorAll("#automation-run-repo option").length, 2);
 });
 
