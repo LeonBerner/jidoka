@@ -19,6 +19,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
 import { Notice } from "@/components/ui/notice";
+import { PipelineNode, PipelineStrip } from "@/components/ui/pipeline-strip";
 import { Problem } from "@/components/ui/problem";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Progress } from "@/components/ui/progress";
@@ -33,7 +34,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
 import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
-import { AgentBadge } from "./agent-badge.jsx";
+import { AgentBadge, AgentBadges } from "./agent-badge.jsx";
 import { HarnessBadge } from "./harness-mark.jsx";
 import { PRChip } from "./pr-chip.jsx";
 import { RiskBadge } from "./risk-badge.jsx";
@@ -374,6 +375,27 @@ function Drawings() {
   </Section>;
 }
 
+function Pipelines() {
+  return <Section title="Pipeline strip">
+    <Row label="A run: each node says how far its step got">
+      <PipelineStrip label="Pipeline of t_8f2c41" className="w-full">
+        <PipelineNode glyph={<StatusIcon state="done" />} name="checkout" nameClassName="font-medium text-text-primary" meta="4s" metaClassName="text-text-secondary" label="checkout: Done" />
+        <PipelineNode glyph={<StatusIcon state="stopped" />} name="implement" nameClassName="font-medium text-text-primary" meta="Failed after 6m 12s" metaClassName="text-(--status-stopped-fg)" edge="stopped" label="implement: Failed"
+          footer={<AgentBadges agents={[{ name: "implement", harness: "claude", model: "claude-opus-5-5" }]} step="implement" compact className="mt-1 w-full flex-col items-start" />} />
+        <PipelineNode glyph={<StatusIcon state="queued" icon={CircleDashed} />} name="review" nameClassName="text-text-secondary" meta="Pending" metaClassName="text-text-secondary" dashed disabled label="review: Pending" />
+      </PipelineStrip>
+    </Row>
+    <Row label="A configured pipeline: numbered steps that open their details, one selected">
+      <PipelineStrip label="Pipeline for ship" className="w-full">
+        <PipelineNode glyph={<span className="size-(--size-icon-md) text-center text-xs text-text-tertiary tabular-nums">1</span>} name="checkout" meta="Shell" metaClassName="text-text-secondary" popup="dialog" label="Inspect step 1, checkout"
+          footer={<Code className="max-w-full truncate">git clone repo</Code>} />
+        <PipelineNode glyph={<span className="size-(--size-icon-md) text-center text-xs text-text-tertiary tabular-nums">2</span>} name="implement" meta="Agent" metaClassName="text-text-secondary" popup="dialog" selected label="Inspect step 2, implement"
+          footer={<AgentBadges agents={[{ name: "implement", harness: "codex", model: "gpt-5" }]} step="implement" compact />} />
+      </PipelineStrip>
+    </Row>
+  </Section>;
+}
+
 function Mono() {
   return <Section title="Code and disclosure">
     <p className="text-base">Job <Code>t_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
@@ -401,6 +423,7 @@ export default function Gallery() {
       <Forms />
       <Badges />
       <Containers />
+      <Pipelines />
       <Overlays />
       <Navigation />
       <Toolbars />

@@ -251,12 +251,12 @@ The shared components live in `internal/controlplane/web/src/components/ui/`, ea
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
 Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton,
 EmptyState, Figure, ErrorBanner, Notice, Banner, Problem, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton,
-TextLink, Progress, StatusIcon and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
+TextLink, Progress, StatusIcon, PipelineStrip and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
 to do: the line has stopped and a person must act, as when runs are queued and no runner is online. ConfirmInline takes
 the focus to its way back when it opens, and Escape cancels it. TextLink is a link inside text: ink and underlined,
 never a hue, with the external icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a
 few steps as segments, done ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same.
-StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a pipeline node).
+StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a pipeline node). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph, a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Job detail's step output, Settings' step dialog) and a plain tile when it does not.
 Notice is news that does not stop the page (“No runners are online”, a job no runner can take), in the tint and icon of
 the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
 that opens: with a `title` it is a section of the page, such as the Dashboard's detailed metrics; without one its
