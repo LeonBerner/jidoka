@@ -5,13 +5,24 @@ import { Code, ConnectError, createClient, type Transport } from "@connectrpc/co
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { AgentService } from "./gen/jidoka/v1/agents_pb";
 import { AutomationService } from "./gen/jidoka/v1/automations_pb";
+import { IdentityService } from "./gen/jidoka/v1/identity_pb";
+import { InsightsService } from "./gen/jidoka/v1/insights_pb";
 import { JobService } from "./gen/jidoka/v1/jobs_pb";
 import { PipelineService } from "./gen/jidoka/v1/pipelines_pb";
 import { RunnerService } from "./gen/jidoka/v1/runners_pb";
 import { RunService } from "./gen/jidoka/v1/runs_pb";
-import { SignedOutError } from "./signed-out.js";
+import { SetupService } from "./gen/jidoka/v1/setup_pb";
+import { TeamService } from "./gen/jidoka/v1/team_pb";
+import { TokenService } from "./gen/jidoka/v1/tokens_pb";
 
-export { SignedOutError };
+// SignedOutError says the control plane no longer knows the caller, so the app
+// shows the sign-in screen.
+export class SignedOutError extends Error {
+  constructor() {
+    super("Sign in to continue.");
+    this.name = "SignedOutError";
+  }
+}
 
 // Methods with no side effects are GETs, so a read can be cached and a fixture
 // can match it by URL.
@@ -31,10 +42,15 @@ const transport: Transport = {
 
 export const agents = createClient(AgentService, transport);
 export const automations = createClient(AutomationService, transport);
+export const identity = createClient(IdentityService, transport);
+export const insights = createClient(InsightsService, transport);
 export const jobs = createClient(JobService, transport);
 export const pipelines = createClient(PipelineService, transport);
 export const runners = createClient(RunnerService, transport);
 export const runs = createClient(RunService, transport);
+export const setup = createClient(SetupService, transport);
+export const team = createClient(TeamService, transport);
+export const tokens = createClient(TokenService, transport);
 
 // described waits for a call and, when it fails, throws an Error that holds the
 // server's own words, for a status loader that keeps only a message. A sign-out

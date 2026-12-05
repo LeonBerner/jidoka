@@ -5,7 +5,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Kbd } from "../app-shell.jsx";
+import { Kbd } from "../app-shell";
 import { describeError, jobs, SignedOutError } from "../client";
 import { onlineHarnessSet } from "../automations";
 import { canStart, createJobRequest, fieldErrors, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, pipelineInputs, supportedHarnesses, titleOf } from "../new-job";

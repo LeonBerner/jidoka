@@ -2,21 +2,19 @@
   "description": "Nobody is signed in, and the visitor opened an invite link for the member role. GitHub sign-in only.",
   "extends": "signed-out",
   "responses": {
-    "GET /api/v1/auth/status": {
+    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": false,
         "methods": [
-          "github"
-        ],
-        "token_signin_enabled": false
+          "AUTH_METHOD_GITHUB"
+        ]
       }
     },
-    "POST /api/v1/invites/prepare": {
+    "POST /api/jidoka.v1.IdentityService/PrepareInvite": {
       "body": {
-        "valid": true,
-        "role": "member",
-        "target_hint": "github:alice",
-        "start_url": "/auth/github/start"
+        "role": "USER_ROLE_MEMBER",
+        "targetHint": "github:alice",
+        "startUrl": "/auth/github/start"
       }
     }
   }

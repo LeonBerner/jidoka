@@ -7,7 +7,7 @@ import { cn, focusRing, pressable } from "@/lib/utils";
 // wraps rather than cut an option off, and each button's hit area reaches
 // the 44px a finger needs. An option marked mono, such as a step name, is
 // set in the code face.
-/** @param {{ label: string, options: { value: string, label: string, count?: number, icon?: any, mono?: boolean }[], value: string, onChange: (value: any) => void, className?: string }} props */
+/** @param {{ label: string, options: { value: string | number, label: string, count?: number, icon?: any, mono?: boolean }[], value: string | number, onChange: (value: any) => void, className?: string }} props */
 export function SegmentedControl({ label, options, value, onChange, className }) {
   return <div data-slot="segmented-control" role="group" aria-label={label} className={cn("inline-flex max-w-full min-w-0 flex-wrap gap-1 rounded-element bg-background-hover p-1", className)}>
     {options.map(option => {

@@ -9,7 +9,7 @@ import { durationMillis, timestampISO } from "@/lib/timestamp";
 import { relativeTime } from "../display";
 import { formatDuration, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "../jobs";
 import { PRChip } from "../pr-chip";
-import { jobHref } from "../routes.js";
+import { jobHref } from "../routes";
 import { Source } from "../source-mark";
 import { spend, spendTitle } from "../step-log";
 

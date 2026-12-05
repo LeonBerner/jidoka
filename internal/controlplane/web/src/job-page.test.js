@@ -27,7 +27,7 @@ async function loadPage() {
 
 const staticPage = async () => {
   const { JobView } = await loadPage();
-  return (detail, role = "admin") => renderToStaticMarkup(React.createElement(JobView, { detail, role }));
+  return (detail, role = api.UserRole.ADMIN) => renderToStaticMarkup(React.createElement(JobView, { detail, role }));
 };
 
 // serve answers the Connect calls the job page makes, and keeps each one: its
@@ -141,7 +141,7 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
     steps: pipelineOf("merge-gate", "merge"),
     runs: [run({ id: "run_1", state: RunState.SUCCEEDED, startedAt: now, endedAt: now, report: { summary: "Left open: merge gate requires human review." }, steps: mergeSteps })],
   });
-  const needsYou = page(needsYouDetail, "admin");
+  const needsYou = page(needsYouDetail, api.UserRole.ADMIN);
   assert.match(needsYou, /data-slot="status-badge"[^>]*data-andon="attention"[^>]*><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs you<\/span>/);
   assert.match(needsYou, /data-state="held"[^>]*>.*merge.*Held/);
   assert.match(needsYou, /<dt[^>]*>Pull request<\/dt><dd[^>]*><a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12"[^>]*aria-label="Pull request #12, open">.*?<\/a><span[^>]*><time/);
@@ -149,12 +149,12 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
   assert.match(needsYou, />Cancel job<\/button>/);
   assert.match(needsYou, />Delete job<\/button>/);
 
-  const needsYouMember = page(needsYouDetail, "member");
+  const needsYouMember = page(needsYouDetail, api.UserRole.MEMBER);
   assert.match(needsYouMember, />Run again<\/button>/);
   assert.match(needsYouMember, />Cancel job<\/button>/);
   assert.doesNotMatch(needsYouMember, />Delete job<\/button>/);
 
-  const needsYouViewer = page(needsYouDetail, "viewer");
+  const needsYouViewer = page(needsYouDetail, api.UserRole.VIEWER);
   assert.doesNotMatch(needsYouViewer, />Run again<\/button>/);
   assert.doesNotMatch(needsYouViewer, />Cancel job<\/button>/);
   assert.doesNotMatch(needsYouViewer, />Delete job<\/button>/);
@@ -184,17 +184,17 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
       steps: pipelineOf("merge"),
       runs: [run({ id: "run_1", state: runState, startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "merge", 1000)] })],
     });
-    const asAdmin = page(endedDetail, "admin");
+    const asAdmin = page(endedDetail, api.UserRole.ADMIN);
     assert.match(asAdmin, />Run again<\/button>/, `${name} admin shows Run again`);
     assert.doesNotMatch(asAdmin, />Cancel job<\/button>/, `${name} admin hides Cancel`);
     assert.match(asAdmin, />Delete job<\/button>/, `${name} admin shows Delete`);
 
-    const asMember = page(endedDetail, "member");
+    const asMember = page(endedDetail, api.UserRole.MEMBER);
     assert.match(asMember, />Run again<\/button>/, `${name} member shows Run again`);
     assert.doesNotMatch(asMember, />Cancel job<\/button>/, `${name} member hides Cancel`);
     assert.doesNotMatch(asMember, />Delete job<\/button>/, `${name} member hides Delete`);
 
-    const asViewer = page(endedDetail, "viewer");
+    const asViewer = page(endedDetail, api.UserRole.VIEWER);
     assert.doesNotMatch(asViewer, />Run again<\/button>/, `${name} viewer hides Run again`);
     assert.doesNotMatch(asViewer, />Cancel job<\/button>/, `${name} viewer hides Cancel`);
     assert.doesNotMatch(asViewer, />Delete job<\/button>/, `${name} viewer hides Delete`);
@@ -468,7 +468,7 @@ test("admin Delete job asks in place, then calls DeleteJob and navigates to #/jo
   });
   const { mod, render, click } = await mount(context, { fetch: server.fetch });
   const view = detail({ state: JobState.PR_READY, pullRequest: pullRequest(12) }, { runs: [run({ id: "run_1", state: RunState.SUCCEEDED, startedAt: now, endedAt: now })] });
-  await render(React.createElement(mod.JobView, { detail: view, role: "admin" }));
+  await render(React.createElement(mod.JobView, { detail: view, role: api.UserRole.ADMIN }));
 
   const question = '[data-job-actions] [role="group"][aria-label="Delete this job?"]';
   const deleteButton = () => [...document.querySelectorAll("[data-job-actions] > button")].find(element => element.textContent.trim() === "Delete job");
@@ -508,7 +508,7 @@ test("admin Delete job asks in place, then calls DeleteJob and navigates to #/jo
 
 test("waiting job renders Gate panel with escaped <pre> details, timing, waiting pipeline step, totals, and viewer hiding", { timeout: 30000 }, async () => {
   const { JobView, formatCountdown } = await loadPage();
-  const page = (view, role = "admin") => renderToStaticMarkup(React.createElement(JobView, { detail: view, role }));
+  const page = (view, role = api.UserRole.ADMIN) => renderToStaticMarkup(React.createElement(JobView, { detail: view, role }));
 
   const baseNow = Date.parse("2026-11-28T12:00:00Z");
   assert.equal(formatCountdown(api.at("2026-11-28T12:00:45Z"), baseNow), "45s");
@@ -546,7 +546,7 @@ test("waiting job renders Gate panel with escaped <pre> details, timing, waiting
     })],
   });
 
-  const asAdmin = page(view, "admin");
+  const asAdmin = page(view, api.UserRole.ADMIN);
   assert.match(asAdmin, /data-slot="status-badge"[^>]*data-andon="attention"><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs approval<\/span>/);
   assert.match(asAdmin, /<section data-gate="true" aria-labelledby="job-gate" class="[^"]*border-\(--status-attention\)/, "the gate is edged in the attention colour");
   assert.match(asAdmin, /<h2 id="job-gate"[^>]*>Gate<\/h2>/);
@@ -575,11 +575,11 @@ test("waiting job renders Gate panel with escaped <pre> details, timing, waiting
   assert.match(asAdmin, /<dt[^>]*>Spend<\/dt><dd[^>]*><span>42k tokens · \$0\.35<\/span><\/dd>/);
 
   // Member sees Approve/Deny controls; viewer hides Approve/Deny controls and reason input.
-  const asMember = page(view, "member");
+  const asMember = page(view, api.UserRole.MEMBER);
   assert.match(asMember, />Approve<\/button>/);
   assert.match(asMember, />Deny<\/button>/);
 
-  const asViewer = page(view, "viewer");
+  const asViewer = page(view, api.UserRole.VIEWER);
   assert.match(asViewer, /<section data-gate="true"/, "viewer still sees gate message and details");
   assert.match(asViewer, /Build this spec\?/);
   assert.doesNotMatch(asViewer, />Approve<\/button>/, "viewer must not see Approve");
@@ -599,7 +599,7 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
   const view = detail({ state: JobState.WAITING, gate: { step: "approve-prod", message: "Promote to production?", details: "All smoke tests passed.", waitingSince: now } }, {
     runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve-prod", undefined, { kind: StepKind.GATE })] })],
   });
-  await render(React.createElement(mod.JobView, { detail: view, role: "member", onChange: () => { refreshed++; } }));
+  await render(React.createElement(mod.JobView, { detail: view, role: api.UserRole.MEMBER, onChange: () => { refreshed++; } }));
 
   const reasonInput = () => document.querySelector('[data-gate] input[aria-label="Reason"]');
   const approveButton = () => button("[data-gate]", "Approve");
@@ -1029,7 +1029,7 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
   const view = detail({ id: "t_copy123", title: "Ship copy button", state: JobState.DONE }, { runs: [] });
 
   // Render as viewer too to verify read-only users still get the copy control.
-  await render(React.createElement(mod.JobView, { detail: view, role: "viewer" }));
+  await render(React.createElement(mod.JobView, { detail: view, role: api.UserRole.VIEWER }));
 
   const idValue = document.querySelector("[data-job-head] [data-job-id] code");
   assert.equal(idValue?.textContent, "t_copy123");
@@ -1068,7 +1068,7 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
       return false;
     };
     const withID = id => detail({ id, title: "Ship copy button", state: JobState.DONE }, { runs: [] });
-    await render(React.createElement(mod.JobView, { detail: withID("t_fallback9"), role: "admin" }));
+    await render(React.createElement(mod.JobView, { detail: withID("t_fallback9"), role: api.UserRole.ADMIN }));
     const fallbackBtn = document.querySelector('[data-job-head] button[aria-label="Copy job ID t_fallback9"]');
     assert.ok(fallbackBtn, "switching job ID resets copy button state");
     await act(async () => fallbackBtn.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
@@ -1078,7 +1078,7 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
 
     // 3. When clipboard is completely unavailable, fails gracefully with an alert and no crash.
     dom.window.document.execCommand = () => false;
-    await render(React.createElement(mod.JobView, { detail: withID("t_nocopy"), role: "admin" }));
+    await render(React.createElement(mod.JobView, { detail: withID("t_nocopy"), role: api.UserRole.ADMIN }));
     const failBtn = document.querySelector('[data-job-head] button[aria-label="Copy job ID t_nocopy"]');
     assert.ok(failBtn);
     await act(async () => failBtn.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));

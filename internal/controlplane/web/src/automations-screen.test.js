@@ -8,7 +8,7 @@ import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
-import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isPipelinesCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isPipelinesCall, isSetupCall } from "./test-fixtures.js";
 
 const now = Date.UTC(2026, 5, 1, 12, 0, 0);
 const ago = seconds => new Date(now - seconds * 1000).toISOString();
@@ -138,7 +138,7 @@ async function mount(context, automations, { onRequest } = {}) {
     if (method === "POST") requests.push({ procedure, message: connectRequest(url, options) });
     const held = onRequest?.(procedure);
     if (held) return held;
-    if (url === "/api/v1/repositories") return { ok: true, status: 200, json: async () => ({ repositories: ["acme/web", "acme/api"] }) };
+    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["acme/web", "acme/api"] });
     if (isPipelinesCall(url, "ListPipelines")) return reply(ListPipelinesResponseSchema, listPipelines({ pipelines: [pipelineSpec({ name: "default" })], defaultPipeline: "default" }));
     if (isAutomationsCall(url, "ListAutomations")) return reply(ListAutomationsResponseSchema, listAutomations(list));
     if (isAutomationsCall(url, "DeleteAutomation")) {

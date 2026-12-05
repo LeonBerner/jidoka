@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { contract } from "./test-fixtures.js";
 import { testVite } from "./test-vite.js";
 
-const { JobState, PullRequestState, job, getJob } = await contract();
+const { GetStatsResponseSchema, JobState, PullRequestState, job, getJob, reply, stats: statsMessage } = await contract();
 
 const now = new Date().toISOString();
 const fromLinear = job({ id: "t_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
@@ -107,13 +107,12 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   const jobs = (total, done, failed) => ({ total, active: 0, done, failed, cancelled: 0 });
-  const stats = {
-    days: 14, jobs: jobs(5, 4, 1), runs: { total: 5, succeeded: 4, failed: 1, cancelled: 0 }, success_rate: 0.8,
-    run_millis: { median: 60000, p90: 90000 }, wait_millis: { median: 1000, p90: 2000 }, tokens: 10, cost: 0, daily: [],
-    presets: [], repos: [],
-    sources: [{ name: "linear", jobs: jobs(3, 3, 0), run_millis: 60000 }, { name: "api", jobs: jobs(2, 1, 1), run_millis: null }],
-  };
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => stats });
+  const stats = statsMessage({
+    jobs: jobs(5, 4, 1), runs: { total: 5, succeeded: 4, failed: 1 }, successRate: 0.8,
+    runTime: { median: 60000, p90: 90000 }, waitTime: { median: 1000, p90: 2000 }, tokens: 10,
+    bySource: [{ name: "linear", jobs: jobs(3, 3, 0), runTime: 60000 }, { name: "api", jobs: jobs(2, 1, 1) }],
+  });
+  globalThis.fetch = async () => reply(GetStatsResponseSchema, stats);
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const server = await testVite();
   const { createRoot } = await import("react-dom/client");
@@ -126,7 +125,7 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
       else delete globalThis[name];
     }
   });
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut() {} })));
   for (let i = 0; i < 50 && !document.querySelector('[aria-labelledby="sources-table"] tbody'); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));

@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
 import { HistoryKind, JobState, PullRequestState, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { harnessList, labelList } from "../agents.js";
 import { describeError, jobs, SignedOutError } from "../client";
 import { childState, failureReason, isFinished, jobState, type JobStateName } from "../jobs";
@@ -57,7 +58,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 type JobViewProps = {
   detail: GetJobResponse;
-  role?: string;
+  role?: UserRole;
   error?: string;
   onRetry?: () => Promise<void> | void;
   retrying?: boolean;
@@ -68,11 +69,11 @@ type JobViewProps = {
 // JobView is one job: its title and actions, the facts about it, the gate it
 // waits at or why it failed, then each attempt, newest first, the jobs it
 // chained, and its history.
-export function JobView({ detail, role = "admin", error = "", onRetry, retrying = false, onChange, onSignedOut }: JobViewProps) {
+export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false, onChange, onSignedOut }: JobViewProps) {
   const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, children } = detail;
   if (!job) return <Frame><ErrorBanner message="The control plane sent no job." /></Frame>;
-  const canRun = role !== "viewer";
-  const isAdmin = role === "admin";
+  const canRun = role !== UserRole.VIEWER;
+  const isAdmin = role === UserRole.ADMIN;
   const state = jobState(job);
   const finished = isFinished(state);
   const canCancel = !finished || state === "needs_you";
@@ -141,7 +142,7 @@ export function pollJob(detail: GetJobResponse | null | undefined): boolean {
 
 // JobPage loads one job and polls it while it can still change. The app keys
 // it by job, so a reply for a job someone has left never shows under another.
-export function JobPage({ jobID, role = "admin", onSignedOut }: { jobID: string; role?: string; onSignedOut?: () => void }) {
+export function JobPage({ jobID, role = UserRole.ADMIN, onSignedOut }: { jobID: string; role?: UserRole; onSignedOut?: () => void }) {
   const [detail, setDetail] = useState<GetJobResponse | null>(null);
   const [error, setError] = useState("");
   const [retrying, setRetrying] = useState(false);

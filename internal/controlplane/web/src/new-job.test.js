@@ -3,7 +3,9 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, isJobsCall, isListRunners, isPipelinesCall, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, contract, runner } from "./test-fixtures.js";
+
+const { UserRole } = await contract();
 
 // new-job.ts is TypeScript, so it loads through Vite.
 const { canStart, createJobRequest, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, titleOf } = await (await testVite()).ssrLoadModule("/src/new-job.ts");
@@ -186,9 +188,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
         ],
       });
     }
-    if (url === "/api/v1/repositories") {
-      return { ok: true, status: 200, json: async () => ({ repositories: ["owner/repo"] }) };
-    }
+    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["owner/repo"] });
     if (isListRunners(url)) return connectReply({ runners: [] });
     if (isJobsCall(url, "CreateJob") && options.method === "POST") {
       posted.push(connectRequest(url, options));
@@ -253,7 +253,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async (url, options = {}) => {
     if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
+    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["owner/repo"] });
     if (isListRunners(url)) return connectReply({
       runners: [
         { name: "r1", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] },
@@ -315,7 +315,7 @@ test("NewJobPage still loads when listing the runners fails", { timeout: 30000 }
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async url => {
     if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"] });
+    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["owner/repo"] });
     if (isListRunners(url)) return connectFailure("internal", "runners unavailable");
     throw new Error(`unexpected ${url}`);
   };
@@ -342,7 +342,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   let runners = [];
   globalThis.fetch = async url => {
     if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] });
-    if (url === "/api/v1/repositories") return reply(200, { repositories });
+    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories });
     if (isListRunners(url)) return connectReply({ runners, queue: { waiting: 0 } });
     throw new Error(`unexpected ${url}`);
   };
@@ -356,7 +356,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   const { NewJobPage } = await server.ssrLoadModule("/src/new-job/new-job-page.tsx");
 
   // 1. 0 repositories + admin: replaces form with empty state linking to #/settings/projects.
-  await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-admin", role: "admin", onSignedOut: () => {} })));
+  await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-admin", role: UserRole.ADMIN, onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
   assert.equal(document.querySelector("form[data-new-job]"), null, "broken disabled form is replaced when 0 repos exist");
   assert.ok(document.querySelector('[data-slot="empty-state"] a[href="#/settings/projects"]'), "admin sees link to Projects");
@@ -364,7 +364,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   assert.equal(document.querySelector('[data-slot="notice"]'), null);
 
   // 2. 0 repositories + member: replaces form with member guidance and NO #/settings/projects dead-end link.
-  await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-member", role: "member", onSignedOut: () => {} })));
+  await act(async () => root.render(React.createElement(NewJobPage, { key: "empty-member", role: UserRole.MEMBER, onSignedOut: () => {} })));
   await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]')?.textContent || "", /Ask an admin/));
   assert.equal(document.querySelector("form[data-new-job]"), null);
   assert.equal(document.querySelector('a[href="#/settings/projects"]'), null, "member must not see admin-only Projects link");
@@ -372,7 +372,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   // 3. >=1 repository + 0 online runners (offline runner only): shows non-blocking warning linking to #/runners while keeping form usable.
   repositories = ["owner/app"];
   runners = [{ name: "stale-box", lastContact: "2026-01-01T00:00:00Z", harnesses: ["steps", "claude"] }];
-  await act(async () => root.render(React.createElement(NewJobPage, { key: "zero-runners", role: "member", onSignedOut: () => {} })));
+  await act(async () => root.render(React.createElement(NewJobPage, { key: "zero-runners", role: UserRole.MEMBER, onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector("form[data-new-job]")));
   const warning = document.querySelector('[data-slot="notice"][role="status"]');
   assert.ok(warning, "expected non-blocking 0-runner warning banner");
@@ -385,7 +385,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
 
   // 4. >=1 repository + online runner: hides 0-runner warning.
   runners = [{ name: "live-box", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] }];
-  await act(async () => root.render(React.createElement(NewJobPage, { key: "online-runner", role: "member", onSignedOut: () => {} })));
+  await act(async () => root.render(React.createElement(NewJobPage, { key: "online-runner", role: UserRole.MEMBER, onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector("form[data-new-job]")));
   assert.equal(document.querySelector('[data-slot="notice"]'), null, "online runner hides 0-runner warning");
 });

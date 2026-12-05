@@ -3,43 +3,46 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { contract } from "./test-fixtures.js";
+
+const c = await contract();
 
 function makeStats(overrides = {}) {
   const daily = [
-    { day: "2026-11-27", jobs: 2, succeeded: 2, failed: 0, cancelled: 0, opened: 1, merged: 1, cost: 1.2, has_cost: true, tokens: 12_000, cost_unknown: 0, touches: 1, steps: { implement: 2, review: 1 } },
-    { day: "2026-11-28", jobs: 3, succeeded: 2, failed: 1, cancelled: 0, opened: 2, merged: 1, cost: 2.0, has_cost: true, tokens: 18_000, cost_unknown: 0, touches: 0, steps: { implement: 3, review: 2 } },
-    { day: "2026-11-29", jobs: 4, succeeded: 3, failed: 0, cancelled: 1, opened: 2, merged: 2, cost: 2.8, has_cost: true, tokens: 24_000, cost_unknown: 0, touches: 1, steps: { implement: 4, review: 2 } },
+    { day: "2026-11-27", jobs: 2, succeeded: 2, failed: 0, cancelled: 0, opened: 1, merged: 1, costUsd: 1.2, hasCost: true, tokens: 12_000, costUnknown: 0, touches: 1, steps: { implement: 2, review: 1 } },
+    { day: "2026-11-28", jobs: 3, succeeded: 2, failed: 1, cancelled: 0, opened: 2, merged: 1, costUsd: 2.0, hasCost: true, tokens: 18_000, costUnknown: 0, touches: 0, steps: { implement: 3, review: 2 } },
+    { day: "2026-11-29", jobs: 4, succeeded: 3, failed: 0, cancelled: 1, opened: 2, merged: 2, costUsd: 2.8, hasCost: true, tokens: 24_000, costUnknown: 0, touches: 1, steps: { implement: 4, review: 2 } },
   ];
   return {
     days: 14,
     repositories: ["owner/app"],
     jobs: { total: 9, active: 1, waiting: 1, done: 6, failed: 1, cancelled: 0 },
     runs: { total: 9, succeeded: 7, failed: 1, cancelled: 1 },
-    success_rate: 7 / 8,
-    run_millis: { median: 75_000, p90: 190_000 },
-    wait_millis: { median: 2_500, p90: 8_000 },
+    successRate: 7 / 8,
+    runTime: { median: 75_000, p90: 190_000 },
+    waitTime: { median: 2_500, p90: 8_000 },
     tokens: 54_000,
-    cost: 6.0,
-    has_cost: true,
-    cost_unknown: 0,
-    cost_per_merged_pr: 1.5,
+    costUsd: 6.0,
+    hasCost: true,
+    costUnknown: 0,
+    costPerMergedPr: 1.5,
     daily,
-    presets: [{ name: "coding", jobs: { total: 9, active: 1, done: 6, failed: 1, cancelled: 0 }, run_millis: 75_000 }],
-    repos: [{ name: "owner/app", jobs: { total: 9, active: 1, done: 6, failed: 1, cancelled: 0 }, run_millis: 75_000 }],
-    sources: [{ name: "linear", jobs: { total: 9, active: 1, done: 6, failed: 1, cancelled: 0 }, run_millis: 75_000 }],
+    byPipeline: [{ name: "coding", jobs: { total: 9, active: 1, done: 6, failed: 1, cancelled: 0 }, runTime: 75_000 }],
+    byRepository: [{ name: "owner/app", jobs: { total: 9, active: 1, done: 6, failed: 1, cancelled: 0 }, runTime: 75_000 }],
+    bySource: [{ name: "linear", jobs: { total: 9, active: 1, done: 6, failed: 1, cancelled: 0 }, runTime: 75_000 }],
     models: [],
-    model_steps: [],
-    prs: { opened: 5, merged: 4, merge_rate: 0.8 },
-    merge_gate: { evaluated: 6, approved: 4, auto_merged: 3, held_policy: 1, held_tripwire: 1, low_risk: 4, medium_risk: 1, high_risk: 1 },
+    modelSteps: [],
+    pullRequests: { opened: 5, merged: 4, mergeRate: 0.8 },
+    mergeGate: { evaluated: 6, approved: 4, autoMerged: 3, heldPolicy: 1, heldTripwire: 1, lowRisk: 4, mediumRisk: 1, highRisk: 1 },
     cycle: {
       merged: 4,
       reviewed: 1,
-      to_merge: { median: 1_800_000, p90: 5_400_000 },
-      to_pr: { median: 420_000, p90: 900_000 },
-      to_review: { median: 600_000, p90: 1_200_000 },
-      review_to_merge: { median: 780_000, p90: 1_500_000 },
+      toMerge: { median: 1_800_000, p90: 5_400_000 },
+      toPullRequest: { median: 420_000, p90: 900_000 },
+      toReview: { median: 600_000, p90: 1_200_000 },
+      review_toMerge: { median: 780_000, p90: 1_500_000 },
     },
-    touches: { replies: 1, reruns: 0, reviews: 1, per_pr: 0.5 },
+    touches: { replies: 1, reruns: 0, reviews: 1, perPullRequest: 0.5 },
     steward: { retries: 2, rescued: 2 },
     steps: ["implement", "review"],
     ...overrides,
@@ -53,7 +56,7 @@ async function mountDashboard(context, stats) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => stats });
+  globalThis.fetch = async () => c.reply(c.GetStatsResponseSchema, c.stats(stats));
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const server = await testVite();
   const { createRoot } = await import("react-dom/client");
@@ -66,7 +69,7 @@ async function mountDashboard(context, stats) {
       else delete globalThis[name];
     }
   });
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
   for (let i = 0; i < 60 && !document.querySelector('[data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]'); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));
@@ -118,7 +121,7 @@ test("Dashboard Overview leads with 4 figures, then charts, then breakdown table
 
 test("Dashboard Overview omits merge gate from detailed metrics summary and body when none evaluated", { timeout: 30000 }, async context => {
   await mountDashboard(context, makeStats({
-    merge_gate: { evaluated: 0, approved: 0, auto_merged: 0, held_policy: 0, held_tripwire: 0, low_risk: 0, medium_risk: 0, high_risk: 0 },
+    mergeGate: { evaluated: 0, approved: 0, autoMerged: 0, heldPolicy: 0, heldTripwire: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 },
   }));
 
   const details = document.querySelector('[data-tab="overview"] > details[data-slot=disclosure]');
@@ -133,10 +136,10 @@ test("Dashboard Overview omits merge gate from detailed metrics summary and body
 test("every chart and table with nothing in range says one sentence of the same shape", { timeout: 30000 }, async context => {
   await mountDashboard(context, makeStats({
     daily: makeStats().daily.map(day => ({ ...day, opened: 0, merged: 0, steps: {} })),
-    prs: { opened: 0, merged: 0, merge_rate: null },
+    pullRequests: { opened: 0, merged: 0, mergeRate: undefined },
     steps: [],
-    presets: [],
-    sources: [],
+    byPipeline: [],
+    bySource: [],
   }));
   const empties = [...document.querySelectorAll('[data-tab="overview"] [data-chart-empty]')];
   assert.deepEqual(empties.map(empty => empty.textContent), [

@@ -1,7 +1,8 @@
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { InboxItem } from "./inbox";
-import { jobHref, navHref, navigation, settingsHref } from "./routes.js";
-import { visibleSettingsPages } from "./settings.js";
+import { jobHref, navHref, navigation, settingsHref } from "./routes";
+import { visibleSettingsPages } from "./settings";
 import { shortcutKeys } from "./shortcuts.js";
 
 // The command palette's commands, as data. A command either goes somewhere
@@ -27,7 +28,7 @@ const jobIDPattern = /^t_[\w-]+$/;
 
 // paletteCommands is every command the palette can run for this person, before
 // any search. inbox is the inbox's items; jobs, the jobs to search.
-export function paletteCommands({ role = "admin", inbox = [], jobs = [], apple }: { role?: string; inbox?: InboxItem[]; jobs?: Job[]; apple?: boolean } = {}): PaletteCommand[] {
+export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], apple }: { role?: UserRole; inbox?: InboxItem[]; jobs?: Job[]; apple?: boolean } = {}): PaletteCommand[] {
   const gates = inbox.filter(item => item.kind === "gate").map(({ job }): PaletteCommand => ({
     id: `approve:${job.id}`,
     group: "Waiting on you",
@@ -36,7 +37,7 @@ export function paletteCommands({ role = "admin", inbox = [], jobs = [], apple }
     keywords: `gate ${job.id}`,
     approve: job.id,
   }));
-  const actions: PaletteCommand[] = role === "viewer" ? [] : [{ id: "new-job", group: "Actions", label: "Start a new job", keywords: "create run", keys: shortcutKeys("new-job", apple), href: "#/new" }];
+  const actions: PaletteCommand[] = role === UserRole.VIEWER ? [] : [{ id: "new-job", group: "Actions", label: "Start a new job", keywords: "create run", keys: shortcutKeys("new-job", apple), href: "#/new" }];
   const pages = navigation.filter(item => item.page !== "settings").map(item => ({ id: `page:${item.page}`, group: "Pages", label: item.label, href: navHref(item.page, role) }));
   const settings = visibleSettingsPages(role).map(([page, label]) => ({ id: `settings:${page}`, group: "Settings", label, keywords: "settings", href: settingsHref(page) }));
   const found = jobs.map(job => ({ id: `job:${job.id}`, group: "Jobs", label: job.title || job.id, detail: `${job.id} in ${job.repository}`, href: jobHref(job.id), job: true }));

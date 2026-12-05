@@ -3,7 +3,9 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isJobsCall, isListRunners } from "./test-fixtures.js";
+import { connectFailure, connectReply, contract, isIdentityCall, isJobsCall, isListRunners, isSetupCall } from "./test-fixtures.js";
+
+const c = await contract();
 
 test("Runners: removing an offline runner asks first, then drops it from the fleet", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/runners" });
@@ -18,12 +20,10 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
     { name: "old-laptop", kind: "local", lastContact: "2026-01-01T00:00:00Z", jobs: [] },
   ];
   const removed = [];
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async (url, options = {}) => {
-    if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
-    if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
-    if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
+    if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus());
+    if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me());
+    if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
     if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
     if (isListRunners(url)) return connectReply({ runners, queue: { waiting: 0 } });
     if (url.startsWith("/api/jidoka.v1.RunnerService/RemoveRunner") && options.method === "POST") {
@@ -32,7 +32,7 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
       runners = runners.filter(runner => runner.name !== name);
       return connectReply({});
     }
-    return reply(404, { error: `no route ${url}` });
+    return connectFailure("not_found", `no route ${url}`);
   };
   const server = await testVite();
   let root;
@@ -46,7 +46,7 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   await eventually(() => assert.match(document.querySelector("[data-runners-sub]")?.textContent || "", /1 of 2 online/));
@@ -86,7 +86,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   });
 
   const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.tsx");
-  await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role: "admin" })));
+  await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role: c.UserRole.ADMIN })));
 
   const panel = document.querySelector('[data-slot="empty-state"]');
   assert.ok(panel, "expected structured runners-empty panel");
@@ -107,11 +107,11 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   assert.equal(copyStartBtn.getAttribute("aria-label"), "Copied");
 
   // Non-admin roles (member, viewer) must not see dead-end #/settings/tokens link.
-  for (const role of ["member", "viewer"]) {
+  for (const role of [c.UserRole.MEMBER, c.UserRole.VIEWER]) {
     await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role })));
     const nonAdminPanel = document.querySelector('[data-slot="empty-state"]');
     assert.ok(nonAdminPanel);
-    assert.equal(nonAdminPanel.querySelector('a[href="#/settings/tokens"]'), null, `${role} must not see admin-only Tokens link`);
+    assert.equal(nonAdminPanel.querySelector('a[href="#/settings/tokens"]'), null, `${c.UserRole[role]} must not see admin-only Tokens link`);
     assert.match(nonAdminPanel.textContent, /Ask an admin/);
   }
 });

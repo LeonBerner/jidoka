@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { onlineHarnessSet } from "../automations";
 import { automations as automationsClient, described, describeError, SignedOutError } from "../client";
 import { createStatusLoader } from "../status-loader.js";
@@ -62,15 +63,15 @@ function useAutomations(onSignedOut?: () => void) {
 // automation, for the page's New automation button.
 type AutomationsViewProps = {
   runners?: Runner[];
-  role?: string;
+  role?: UserRole;
   onSignedOut?: () => void;
   createOpen?: boolean;
   onCloseCreate?: () => void;
   onOpenCreate?: () => void;
 };
 
-export function AutomationsView({ runners = [], role = "admin", onSignedOut, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
-  const canRun = role !== "viewer";
+export function AutomationsView({ runners = [], role = UserRole.ADMIN, onSignedOut, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
+  const canRun = role !== UserRole.VIEWER;
   const onlineHarnesses = onlineHarnessSet(runners);
   const { automations, loaded, loadError, now, refresh } = useAutomations(onSignedOut);
   const [actionError, setActionError] = useState("");
@@ -136,8 +137,8 @@ export function AutomationsView({ runners = [], role = "admin", onSignedOut, cre
 // AutomationsPage is every automation the control plane runs, from files in
 // the repository and saved in Jidoka, and for anyone who may, the way to make
 // one.
-export function AutomationsPage({ runners = [], role = "admin", onSignedOut }: { runners?: Runner[]; role?: string; onSignedOut?: () => void }) {
-  const canRun = role !== "viewer";
+export function AutomationsPage({ runners = [], role = UserRole.ADMIN, onSignedOut }: { runners?: Runner[]; role?: UserRole; onSignedOut?: () => void }) {
+  const canRun = role !== UserRole.VIEWER;
   const [createOpen, setCreateOpen] = useState(false);
 
   return <div data-page="automations" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">

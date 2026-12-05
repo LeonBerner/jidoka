@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 // segments are the done state's solid; the rest are a strong rule, so the
 // whole length shows. valueText is what a screen reader hears instead of the
 // bare numbers.
-export function Progress({ value, max, label, valueText, className }) {
+export function Progress({ value, max, label, valueText, className = "" }) {
   const done = Math.max(0, Math.min(value, max));
   return <div
     data-slot="progress"

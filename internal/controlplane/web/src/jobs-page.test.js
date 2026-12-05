@@ -355,7 +355,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
 
   const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
 
-  for (const role of ["admin", "member"]) {
+  for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
     await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role })));
     const panel = document.querySelector('[data-slot="empty-state"]');
     assert.ok(panel, `${role} sees structured jobs-empty panel`);
@@ -365,7 +365,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
     assert.ok(panel.querySelector('a[href="#/automations"]'), `${role} sees Automations link`);
   }
 
-  await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role: "viewer" })));
+  await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role: c.UserRole.VIEWER })));
   const viewerPanel = document.querySelector('[data-slot="empty-state"]');
   assert.ok(viewerPanel, "viewer sees structured jobs-empty panel");
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");

@@ -1,6 +1,6 @@
 // The browser fixtures stand in for the control plane, so they must say what the
-// control plane's contract says. Every request key and response body for the job
-// and run services is read through the generated schemas, which refuse a field
+// control plane's contract says. Every request key and response body for the
+// services is read through the generated schemas, which refuse a field
 // the contract does not have: renaming a field in api/jidoka/v1 fails here, not
 // as a blank screen in the browser.
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ const schemas = await contract();
 const fixtureDir = new URL("../e2e/fixtures/", import.meta.url);
 const scenarios = readdirSync(fixtureDir).filter(name => name.endsWith(".json"));
 
-const procedureOf = pathname => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService)\/(\w+)$/)?.[1];
+const procedureOf = pathname => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService)\/(\w+)$/)?.[1];
 
 for (const file of scenarios) {
   const { responses } = JSON.parse(readFileSync(new URL(file, fixtureDir), "utf8"));

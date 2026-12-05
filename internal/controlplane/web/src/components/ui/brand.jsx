@@ -13,6 +13,7 @@ export function BrandMark({ className }) {
 
 // Brand is the lockup: the mark at 20px beside the word, 8px apart. It takes
 // the colour of the text around it, so it is ink on every ground.
+/** @param {{ className?: string }} props */
 export function Brand({ className }) {
   return (
     <div data-slot="brand" className={cn("flex items-center gap-2 font-sans text-base font-semibold", className)}>

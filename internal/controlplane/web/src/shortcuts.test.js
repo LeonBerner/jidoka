@@ -4,7 +4,9 @@ import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
 import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.js";
-import { connectReply, isAgentsCall, isAutomationsCall, isJobsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, contract, isAgentsCall, isAutomationsCall, isIdentityCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall } from "./test-fixtures.js";
+
+const c = await contract();
 
 test("isNewJobShortcut matches bare n outside form fields, contentEditable, and dialogs", () => {
   const dom = new JSDOM(`
@@ -113,29 +115,28 @@ async function mountApp(context, { url, fetchImpl }) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   return dom;
 }
 
-const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 test("global n shortcut navigates to #/new outside inputs/modals and ignores inputs, modifiers, modals, and viewers", { timeout: 30000 }, async context => {
   const now = new Date().toISOString();
   const dom = await mountApp(context, {
     url: "http://localhost/#/jobs",
     fetchImpl: async url => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-      if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus());
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me());
+      if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
       if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
-      if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
+      if (isSetupCall(url, "ListRepositories")) return c.reply(c.ListRepositoriesResponseSchema, c.listRepositories(["owner/repo"]));
       if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [{ name: "checkout", agents: [] }] }] });
       if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
       if (isAutomationsCall(url, "ListAutomations")) return connectReply({ automations: [] });
       if (isJobsCall(url, "GetJob")) return connectReply({ job: { id: "t_1", title: "Sample", state: "JOB_STATE_DONE", repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now } });
-      return reply(404, { error: `unexpected ${url}` });
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
@@ -196,10 +197,10 @@ test("global n shortcut does nothing for viewer role", { timeout: 30000 }, async
   const dom = await mountApp(context, {
     url: "http://localhost/#/runners",
     fetchImpl: async url => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "viewer", version: "v1.0.0", token_name: "obs" });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus());
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me({ role: c.UserRole.VIEWER, tokenName: "obs" }));
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      return reply(404, { error: `unexpected ${url}` });
+      return connectFailure("not_found", `unexpected ${url}`);
     },
   });
 
@@ -214,8 +215,8 @@ test("global n shortcut does nothing when signed out", { timeout: 30000 }, async
   const dom = await mountApp(context, {
     url: "http://localhost/#/jobs",
     fetchImpl: async url => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: false, methods: [], token_signin_enabled: true });
-      return reply(401, { error: "unauthorized" });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ authenticated: false }));
+      return connectFailure("unauthenticated", "a token is required");
     },
   });
 

@@ -3,14 +3,17 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-// dashboard.js imports TypeScript, so it loads through Vite.
+import { connectRequest, contract, isInsightsCall } from "./test-fixtures.js";
+
+const c = await contract();
+// dashboard.ts imports TypeScript, so it loads through Vite.
 const {
   autoMergeRate, availableRepos, dailyTouchTrend, dashboardEmptyState, dayLabel, detailParts, doneRate, emptyNote, formatCostPerPR,
   formatMedianCost, formatMillis, formatPercent, formatRatio, formatSpend, formatTokens, formatUSD,
   handsFreeDetail, handsFreeMerges, hasDashboardActivity, jobsDetail, linePoints, mergeGateRiskParts, mergedWindow, modelLabel, monthLabel, niceMax,
-  runsActiveDetail, runsOn, sortBySpend, sparkPoints, spendShare, statsPath, stepDays, stepSeries,
+  runsActiveDetail, runsOn, sortBySpend, sparkPoints, spendShare, statsView, stepDays, stepSeries,
   touchParts, unreportedNote,
-} = await (await testVite()).ssrLoadModule("/src/dashboard.js");
+} = await (await testVite()).ssrLoadModule("/src/dashboard.ts");
 
 test("chart tops are round numbers above the data", () => {
   assert.equal(niceMax(0), 1);
@@ -39,16 +42,16 @@ test("spend formatting never presents unknown-cost harnesses as $0.00", () => {
   assert.equal(formatUSD(1234.5), "$1,234.50");
   assert.equal(formatUSD(null), "None yet");
 
-  assert.equal(formatSpend({ cost: 12.5, has_cost: true, cost_unknown: 0 }), "$12.50");
-  assert.equal(formatSpend({ cost: 12.5, has_cost: true, cost_unknown: 2 }), "$12.50+");
-  assert.equal(formatSpend({ cost: 0, has_cost: false, cost_unknown: 3, tokens: 45_000 }), "Not reported");
-  assert.equal(formatSpend({ cost: 0, has_cost: false, cost_unknown: 0, tokens: 12_000 }), "Not reported");
-  assert.equal(formatSpend({ cost: 0, has_cost: false, cost_unknown: 0, tokens: 0 }), "None yet");
+  assert.equal(formatSpend({ costUsd: 12.5, hasCost: true, costUnknown: 0 }), "$12.50");
+  assert.equal(formatSpend({ costUsd: 12.5, hasCost: true, costUnknown: 2 }), "$12.50+");
+  assert.equal(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 3, tokens: 45_000 }), "Not reported");
+  assert.equal(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 0, tokens: 12_000 }), "Not reported");
+  assert.equal(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 0, tokens: 0 }), "None yet");
 
-  assert.equal(formatMedianCost({ median_cost: 0.25, has_cost: true, cost_unknown: 0 }), "$0.25");
-  assert.equal(formatMedianCost({ median_cost: 0.25, has_cost: true, cost_unknown: 1 }), "$0.25+");
-  assert.equal(formatMedianCost({ median_cost: null, has_cost: false, cost_unknown: 2 }), "Not reported");
-  assert.equal(formatMedianCost({ median_cost: null, has_cost: false, cost_unknown: 0 }), "None yet");
+  assert.equal(formatMedianCost({ medianCostUsd: 0.25, hasCost: true, costUnknown: 0 }), "$0.25");
+  assert.equal(formatMedianCost({ medianCostUsd: 0.25, hasCost: true, costUnknown: 1 }), "$0.25+");
+  assert.equal(formatMedianCost({ hasCost: false, costUnknown: 2 }), "Not reported");
+  assert.equal(formatMedianCost({ hasCost: false, costUnknown: 0 }), "None yet");
 
   assert.equal(formatCostPerPR(1.5, { mergedPRs: 2, costUnknown: 0 }), "$1.50");
   assert.equal(formatCostPerPR(1.5, { mergedPRs: 2, costUnknown: 1 }), "$1.50+");
@@ -86,12 +89,12 @@ test("overview factory output helpers compute today/7d merges, hands-free detail
   assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 1 }), "No merged PRs, 1 PR Steward save");
   assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 0 }), "No merged PRs");
 
-  assert.equal(hasDashboardActivity({ jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 } }), false);
-  assert.equal(hasDashboardActivity({ jobs: { total: 1 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 } }), true);
-  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 }, repositories: [] }), "workspace");
-  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 }, repositories: ["owner/app"] }), "filtered");
-  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 }, repositories: [] }, { repo: "owner/app" }), "filtered");
-  assert.equal(dashboardEmptyState({ jobs: { total: 2 }, runs: { total: 2 }, prs: { opened: 1, merged: 1 }, repositories: ["owner/app"] }), null);
+  assert.equal(hasDashboardActivity({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 } }), false);
+  assert.equal(hasDashboardActivity({ jobs: { total: 1 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 } }), true);
+  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: [] }), "workspace");
+  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: ["owner/app"] }), "filtered");
+  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: [] }, { repo: "owner/app" }), "filtered");
+  assert.equal(dashboardEmptyState({ jobs: { total: 2 }, runs: { total: 2 }, pullRequests: { opened: 1, merged: 1 }, repositories: ["owner/app"] }), null);
 });
 
 test("model, month, repo and spend helpers handle defaults cleanly", () => {
@@ -102,14 +105,12 @@ test("model, month, repo and spend helpers handle defaults cleanly", () => {
   assert.equal(spendShare(2, 8), 0.25);
   assert.ok(Number.isNaN(spendShare(0, 0)));
   assert.deepEqual(
-    sortBySpend([{ name: "a", cost: 1, tokens: 50 }, { name: "b", cost: 4, tokens: 10 }, { name: "c", cost: 0, tokens: 90 }]).map(x => x.name),
+    sortBySpend([{ name: "a", costUsd: 1, tokens: 50 }, { name: "b", costUsd: 4, tokens: 10 }, { name: "c", costUsd: 0, tokens: 90 }]).map(x => x.name),
     ["b", "a", "c"],
   );
   assert.deepEqual(dailyTouchTrend([{ merged: 2, touches: 3 }, { merged: 0, touches: 0 }, { merged: 1, touches: 2 }]), [1.5, 0, 2]);
-  assert.equal(statsPath(14), "/api/v1/stats?days=14");
-  assert.equal(statsPath(7, "owner/app"), "/api/v1/stats?days=7&repo=owner%2Fapp");
   assert.deepEqual(availableRepos({ repositories: ["owner/b", "owner/a"] }, ""), ["owner/a", "owner/b"]);
-  assert.deepEqual(availableRepos({ repos: [{ name: "owner/only" }] }, "owner/selected"), ["owner/only", "owner/selected"]);
+  assert.deepEqual(availableRepos({ repositories: ["owner/only"] }, "owner/selected"), ["owner/only", "owner/selected"]);
 });
 
 test("a day's runs add up its outcomes", () => {
@@ -184,17 +185,17 @@ test("a line chart's points sit mid-column, with the top at the chart's top", ()
 });
 
 test("merge gate helpers compute auto-merge rate and risk summary", () => {
-  assert.equal(autoMergeRate({ evaluated: 8, auto_merged: 4 }), 0.5);
-  assert.equal(autoMergeRate({ evaluated: 4, auto_merged: 0 }), 0);
-  assert.ok(Number.isNaN(autoMergeRate({ evaluated: 0, auto_merged: 0 })));
+  assert.equal(autoMergeRate({ evaluated: 8, autoMerged: 4 }), 0.5);
+  assert.equal(autoMergeRate({ evaluated: 4, autoMerged: 0 }), 0);
+  assert.ok(Number.isNaN(autoMergeRate({ evaluated: 0, autoMerged: 0 })));
   assert.ok(Number.isNaN(autoMergeRate(null)));
 
-  assert.equal(mergeGateRiskParts({ evaluated: 8, low_risk: 5, medium_risk: 2, high_risk: 1 }), "5 low, 2 medium, 1 high risk");
-  assert.equal(mergeGateRiskParts({ evaluated: 0, low_risk: 0, medium_risk: 0, high_risk: 0 }), "");
+  assert.equal(mergeGateRiskParts({ evaluated: 8, lowRisk: 5, mediumRisk: 2, highRisk: 1 }), "5 low, 2 medium, 1 high risk");
+  assert.equal(mergeGateRiskParts({ evaluated: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 }), "");
   assert.equal(mergeGateRiskParts(null), "");
 });
 
-test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spending, and filter by repo", { timeout: 30000 }, async context => {
+test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spending, and filter by repo", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
   const previous = new Map();
   for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
@@ -212,27 +213,27 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
       cancelled: 0,
       opened: 1,
       merged: index === days - 1 ? 1 : (index === days - 3 ? 2 : 0),
-      cost: onlyUnmetered ? 0 : (index === days - 1 ? 3.5 : 0.5),
-      has_cost: !onlyUnmetered,
+      costUsd: onlyUnmetered ? 0 : (index === days - 1 ? 3.5 : 0.5),
+      hasCost: !onlyUnmetered,
       tokens: 20_000,
-      cost_unknown: index === days - 1 ? 1 : 0,
+      costUnknown: index === days - 1 ? 1 : 0,
       touches: index === days - 1 ? 2 : 0,
       steps: { implement: 1, review: 1 },
     }));
     const claudeModel = {
       harness: "claude", model: "claude-opus-5-5", runs: 5, steps: 6, passed: 5, failed: 1, cancelled: 0,
-      pass_rate: 5 / 6, opened_prs: 4, merged_prs: 3, merge_rate: 0.75,
-      duration_millis: { median: 90_000, p90: 180_000 }, tokens: 120_000, cost: 6.0, has_cost: true,
-      median_cost: 0.95, cost_unknown: 0, touches_per_pr: 1.5, rework_rate: 0.25,
+      passRate: 5 / 6, openedPullRequests: 4, mergedPullRequests: 3, mergeRate: 0.75,
+      stepTime: { median: 90_000, p90: 180_000 }, tokens: 120_000, costUsd: 6.0, hasCost: true,
+      medianCostUsd: 0.95, costUnknown: 0, touchesPerPullRequest: 1.5, reworkRate: 0.25,
     };
     const agyModel = {
       harness: "agy", model: "gemini-4-neon-high", runs: 3, steps: 4, passed: 4, failed: 0, cancelled: 0,
-      pass_rate: 1, opened_prs: 3, merged_prs: 3, merge_rate: 1,
-      duration_millis: { median: 45_000, p90: 60_000 }, tokens: 240_000, cost: 0, has_cost: false,
-      median_cost: null, cost_unknown: 4, touches_per_pr: 0.5, rework_rate: 0,
+      passRate: 1, openedPullRequests: 3, mergedPullRequests: 3, mergeRate: 1,
+      stepTime: { median: 45_000, p90: 60_000 }, tokens: 240_000, costUsd: 0, hasCost: false,
+      medianCostUsd: undefined, costUnknown: 4, touchesPerPullRequest: 0.5, reworkRate: 0,
     };
     const models = onlyUnmetered ? [agyModel] : [claudeModel, agyModel];
-    const model_steps = onlyUnmetered
+    const modelSteps = onlyUnmetered
       ? [{ ...agyModel, step: "implement" }]
       : [
           { ...claudeModel, step: "implement", steps: 4, runs: 4 },
@@ -241,56 +242,55 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
         ];
     return {
       days,
-      ...(repo ? { repo } : {}),
+      ...(repo ? { repository: repo } : {}),
       repositories: ["owner/app", "owner/unmetered"],
       jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 },
       runs: { total: 8, succeeded: 7, failed: 1, cancelled: 0 },
-      success_rate: 7 / 8,
-      run_millis: { median: 80_000, p90: 200_000 },
-      wait_millis: { median: 3_000, p90: 10_000 },
+      successRate: 7 / 8,
+      runTime: { median: 80_000, p90: 200_000 },
+      waitTime: { median: 3_000, p90: 10_000 },
       tokens: onlyUnmetered ? 240_000 : 360_000,
-      cost: onlyUnmetered ? 0 : 6.0,
-      has_cost: !onlyUnmetered,
-      cost_unknown: onlyUnmetered ? 3 : 2,
-      cost_per_merged_pr: onlyUnmetered ? null : 2.0,
-      month_spend: {
+      costUsd: onlyUnmetered ? 0 : 6.0,
+      hasCost: !onlyUnmetered,
+      costUnknown: onlyUnmetered ? 3 : 2,
+      costPerMergedPr: onlyUnmetered ? undefined : 2.0,
+      monthSpend: {
         month: "2026-11",
-        cost: onlyUnmetered ? 0 : 18.5,
-        has_cost: !onlyUnmetered,
+        costUsd: onlyUnmetered ? 0 : 18.5,
+        hasCost: !onlyUnmetered,
         tokens: onlyUnmetered ? 240_000 : 850_000,
         runs: onlyUnmetered ? 3 : 14,
-        cost_unknown: onlyUnmetered ? 3 : 2,
-        merged_prs: 3,
-        cost_per_merged_pr: onlyUnmetered ? null : 6.17,
+        costUnknown: onlyUnmetered ? 3 : 2,
+        mergedPullRequests: 3,
+        costPerMergedPullRequest: onlyUnmetered ? undefined : 6.17,
       },
       daily,
-      presets: [{ name: "coding", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, run_millis: 80_000, runs: 8, tokens: onlyUnmetered ? 240_000 : 360_000, cost: onlyUnmetered ? 0 : 6.0, has_cost: !onlyUnmetered, cost_unknown: onlyUnmetered ? 3 : 2, merged_prs: 3 }],
-      repos: onlyUnmetered
-        ? [{ name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, run_millis: 45_000, runs: 3, tokens: 240_000, cost: 0, has_cost: false, cost_unknown: 3, merged_prs: 3 }]
+      byPipeline: [{ name: "coding", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, runTime: 80_000, runs: 8, tokens: onlyUnmetered ? 240_000 : 360_000, costUsd: onlyUnmetered ? 0 : 6.0, hasCost: !onlyUnmetered, costUnknown: onlyUnmetered ? 3 : 2, mergedPullRequests: 3 }],
+      byRepository: onlyUnmetered
+        ? [{ name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, runTime: 45_000, runs: 3, tokens: 240_000, costUsd: 0, hasCost: false, costUnknown: 3, mergedPullRequests: 3 }]
         : [
-            { name: "owner/app", jobs: { total: 3, active: 0, done: 2, failed: 1, cancelled: 0 }, run_millis: 90_000, runs: 5, tokens: 120_000, cost: 6.0, has_cost: true, cost_unknown: 0, merged_prs: 2 },
-            { name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, run_millis: 45_000, runs: 3, tokens: 240_000, cost: 0, has_cost: false, cost_unknown: 3, merged_prs: 1 },
+            { name: "owner/app", jobs: { total: 3, active: 0, done: 2, failed: 1, cancelled: 0 }, runTime: 90_000, runs: 5, tokens: 120_000, costUsd: 6.0, hasCost: true, costUnknown: 0, mergedPullRequests: 2 },
+            { name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, runTime: 45_000, runs: 3, tokens: 240_000, costUsd: 0, hasCost: false, costUnknown: 3, mergedPullRequests: 1 },
           ],
-      sources: [{ name: "linear", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, run_millis: 80_000 }],
+      bySource: [{ name: "linear", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, runTime: 80_000 }],
       models,
-      model_steps,
-      prs: { opened: 4, merged: 3, merge_rate: 0.75 },
-      merge_gate: onlyUnmetered
-        ? { evaluated: 0, approved: 0, auto_merged: 0, held_policy: 0, held_tripwire: 0, low_risk: 0, medium_risk: 0, high_risk: 0 }
-        : { evaluated: 8, approved: 5, auto_merged: 4, held_policy: 2, held_tripwire: 1, low_risk: 5, medium_risk: 2, high_risk: 1 },
-      cycle: { merged: 3, reviewed: 2, to_merge: { median: 3_600_000, p90: 7_200_000 }, to_pr: { median: 600_000, p90: 1_200_000 }, to_review: { median: 1_800_000, p90: 2_400_000 }, review_to_merge: { median: 1_200_000, p90: 1_800_000 } },
-      touches: { replies: 2, reruns: 1, reviews: 3, per_pr: 2 },
+      modelSteps,
+      pullRequests: { opened: 4, merged: 3, mergeRate: 0.75 },
+      mergeGate: onlyUnmetered
+        ? { evaluated: 0, approved: 0, autoMerged: 0, heldPolicy: 0, heldTripwire: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 }
+        : { evaluated: 8, approved: 5, autoMerged: 4, heldPolicy: 2, heldTripwire: 1, lowRisk: 5, mediumRisk: 2, highRisk: 1 },
+      cycle: { merged: 3, reviewed: 2, toMerge: { median: 3_600_000, p90: 7_200_000 }, toPullRequest: { median: 600_000, p90: 1_200_000 }, toReview: { median: 1_800_000, p90: 2_400_000 }, review_toMerge: { median: 1_200_000, p90: 1_800_000 } },
+      touches: { replies: 2, reruns: 1, reviews: 3, perPullRequest: 2 },
       steward: { retries: 3, rescued: 2 },
       steps: ["implement", "review"],
     };
   };
 
-  globalThis.fetch = async url => {
-    asked.push(url);
-    const parsed = new URL(url, "http://localhost");
-    const days = Number(parsed.searchParams.get("days") || "14");
-    const repo = parsed.searchParams.get("repo") || "";
-    return { ok: true, status: 200, json: async () => makeStats(days, repo) };
+  globalThis.fetch = async (url, options = {}) => {
+    assert.ok(isInsightsCall(url, "GetStats"), `unexpected ${url}`);
+    const { days = 14, repository = "" } = connectRequest(url, options);
+    asked.push({ days, repository });
+    return c.reply(c.GetStatsResponseSchema, c.stats(makeStats(days, repository)));
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -306,7 +306,7 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
 
   // 1. Overview tab: 4 KPI tiles, charts immediately below, breakdown tables, and collapsible detailed telemetry.
@@ -360,7 +360,7 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
   assert.match(execText, /Median run.*1m 20s/);
   assert.match(execText, /Median wait.*3s/);
 
-  // 2. Models tab: compares claude-opus-5-5 vs gemini-4-neon-high, cost_unknown never shows $0.00.
+  // 2. Models tab: compares claude-opus-5-5 vs gemini-4-neon-high, costUnknown never shows $0.00.
   await selectTab("Models");
   await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="models"]')));
   const modelRows = [...document.querySelectorAll('[data-tab="models"] tbody tr')];
@@ -402,7 +402,7 @@ test("Dashboard tabs show Overview, Models (with By step & cost_unknown), Spendi
     repoSelect.value = "owner/unmetered";
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await eventually(() => assert.ok(asked.includes("/api/v1/stats?days=14&repo=owner%2Funmetered")));
+  await eventually(() => assert.ok(asked.some(request => request.days === 14 && request.repository === "owner/unmetered")));
   await eventually(() => assert.match(document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent, /Tokens per merged PR.*80k \/ PR.*Token-only harnesses: USD not reported/));
   const unmeteredSpendTiles = document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent;
   assert.match(unmeteredSpendTiles, /Not reported/);
@@ -428,22 +428,22 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
     repositories: ["owner/app"],
     jobs: { total: 9, active: 1, waiting: 2, done: 5, failed: 1, cancelled: 0 },
     runs: { total: 10, succeeded: 8, failed: 1, cancelled: 0 },
-    success_rate: 8 / 9,
-    run_millis: { median: 60_000, p90: 120_000 },
-    wait_millis: { median: 2_000, p90: 5_000 },
-    daily: [{ day: "2026-11-28", jobs: 3, succeeded: 2, failed: 0, cancelled: 0, opened: 1, merged: 1, cost: 1.0, has_cost: true, tokens: 10_000, cost_unknown: 0, touches: 0, steps: {} }],
-    presets: [],
-    repos: [],
-    sources: [],
+    successRate: 8 / 9,
+    runTime: { median: 60_000, p90: 120_000 },
+    waitTime: { median: 2_000, p90: 5_000 },
+    daily: [{ day: "2026-11-28", jobs: 3, succeeded: 2, failed: 0, cancelled: 0, opened: 1, merged: 1, costUsd: 1.0, hasCost: true, tokens: 10_000, costUnknown: 0, touches: 0, steps: {} }],
+    byPipeline: [],
+    byRepository: [],
+    bySource: [],
     models: [],
-    model_steps: [],
-    prs: { opened: 1, merged: 1, merge_rate: 1 },
+    modelSteps: [],
+    pullRequests: { opened: 1, merged: 1, mergeRate: 1 },
     cycle: { merged: 1, reviewed: 0 },
-    touches: { replies: 0, reruns: 0, reviews: 0, per_pr: 0 },
+    touches: { replies: 0, reruns: 0, reviews: 0, perPullRequest: 0 },
     steward: { retries: 0, rescued: 0 },
     steps: [],
   };
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => stats });
+  globalThis.fetch = async () => c.reply(c.GetStatsResponseSchema, c.stats(stats));
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   const server = await testVite();
@@ -458,7 +458,7 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
 
@@ -482,14 +482,14 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     jobs: { total: 0, active: 0, waiting: 0, done: 0, failed: 0, cancelled: 0 },
     runs: { total: 0, succeeded: 0, failed: 0, cancelled: 0 },
     daily: [],
-    presets: [],
-    repos: [],
-    sources: [],
+    byPipeline: [],
+    byRepository: [],
+    bySource: [],
     models: [],
-    model_steps: [],
-    prs: { opened: 0, merged: 0, merge_rate: null },
+    modelSteps: [],
+    pullRequests: { opened: 0, merged: 0, mergeRate: undefined },
     cycle: { merged: 0, reviewed: 0 },
-    touches: { replies: 0, reruns: 0, reviews: 0, per_pr: null },
+    touches: { replies: 0, reruns: 0, reviews: 0, perPullRequest: undefined },
     steward: { retries: 0, rescued: 0 },
     steps: [],
   };
@@ -499,20 +499,17 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     repositories: ["owner/app", "owner/quiet"],
     jobs: { total: 2, active: 1, waiting: 0, done: 0, failed: 1, cancelled: 0 },
     runs: { total: 1, succeeded: 0, failed: 1, cancelled: 0 },
-    daily: [{ day: "2026-11-28", jobs: 2, succeeded: 0, failed: 1, cancelled: 0, opened: 0, merged: 0, cost: 0, has_cost: false, tokens: 0, cost_unknown: 0, touches: 0, steps: {} }],
+    daily: [{ day: "2026-11-28", jobs: 2, succeeded: 0, failed: 1, cancelled: 0, opened: 0, merged: 0, costUsd: 0, hasCost: false, tokens: 0, costUnknown: 0, touches: 0, steps: {} }],
   };
   const asked = [];
   let mode = "workspace";
-  globalThis.fetch = async url => {
-    asked.push(url);
-    const parsed = new URL(url, "http://localhost");
-    const repo = parsed.searchParams.get("repo") || "";
-    const days = Number(parsed.searchParams.get("days") || "14");
-    if (mode === "workspace") return { ok: true, status: 200, json: async () => ({ ...emptyWorkspaceStats, days }) };
-    if (repo === "owner/quiet" || days < 30) {
-      return { ok: true, status: 200, json: async () => ({ ...emptyWorkspaceStats, days, repo, repositories: ["owner/app", "owner/quiet"] }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ ...zeroPRStats, days }) };
+  const answer = stats => c.reply(c.GetStatsResponseSchema, c.stats(stats));
+  globalThis.fetch = async (url, options = {}) => {
+    const { days = 14, repository = "" } = connectRequest(url, options);
+    asked.push({ days, repository });
+    if (mode === "workspace") return answer({ ...emptyWorkspaceStats, days });
+    if (repository === "owner/quiet" || days < 30) return answer({ ...emptyWorkspaceStats, days, repository, repositories: ["owner/app", "owner/quiet"] });
+    return answer({ ...zeroPRStats, days });
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -528,31 +525,31 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.jsx");
+  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
 
   // 1. Brand-new workspace: admin and member see clean empty state with New job CTA and no empty tile wall.
-  for (const role of ["admin", "member"]) {
+  for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
     await act(async () => root.render(React.createElement(DashboardPage, { key: `ws-${role}`, role, onSignedOut: () => {} })));
     await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
-    assert.equal(document.querySelectorAll("[data-slot=stat]").length, 0, `${role} sees no empty stat tiles`);
+    assert.equal(document.querySelectorAll("[data-slot=stat]").length, 0, `${c.UserRole[role]} sees no empty stat tiles`);
     assert.equal(document.querySelector('[role="tablist"]'), null);
-    assert.ok(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), `${role} sees New job CTA`);
+    assert.ok(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), `${c.UserRole[role]} sees New job CTA`);
   }
 
   // 2. Brand-new workspace: viewer sees empty state without New job CTA.
-  await act(async () => root.render(React.createElement(DashboardPage, { key: "ws-viewer", role: "viewer", onSignedOut: () => {} })));
+  await act(async () => root.render(React.createElement(DashboardPage, { key: "ws-viewer", role: c.UserRole.VIEWER, onSignedOut: () => {} })));
   await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");
 
   // 3. Filtered empty state (jobs exist older than 14 days) offers one-click Reset filters -> switches to 30 days and shows zero-PR steward copy.
   mode = "active";
-  await act(async () => root.render(React.createElement(DashboardPage, { key: "filtered", role: "admin", onSignedOut: () => {} })));
+  await act(async () => root.render(React.createElement(DashboardPage, { key: "filtered", role: c.UserRole.ADMIN, onSignedOut: () => {} })));
   await eventually(() => assert.match(document.querySelector("[data-slot=empty-state]")?.textContent || "", /No jobs in the last 14 days/));
   const resetBtn = [...document.querySelectorAll("[data-slot=empty-state] button")].find(b => b.textContent.includes("Reset filters"));
   assert.ok(resetBtn, "expected Reset filters CTA");
   await act(async () => resetBtn.click());
   await eventually(() => assert.ok(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')));
-  assert.ok(asked.includes("/api/v1/stats?days=30"), "Reset filters requests 30-day all-repos view");
+  assert.ok(asked.some(request => request.days === 30 && request.repository === ""), "Reset filters requests 30-day all-repos view");
   const handsFreeTile = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')][2];
   assert.match(handsFreeTile.textContent, /Hands-free merges.*None yet.*No merged PRs/);
   assert.doesNotMatch(handsFreeTile.textContent, /No conflicts or CI fixes needed/);

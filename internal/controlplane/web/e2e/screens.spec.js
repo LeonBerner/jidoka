@@ -63,7 +63,7 @@ export const screens = [
   { name: "settings-tokens-secret", hash: "#/settings/tokens", click: ["Regenerate build-02", "Regenerate token"], shows: "[data-token-secret]", themes },
   { name: "settings-team", hash: "#/settings/team", themes },
   // A role change asked in place, under its member's row.
-  { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "admin"], themes },
+  { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "Admin"], themes },
   { name: "settings-pipelines", hash: "#/settings/pipelines", themes },
   // A default pipeline, one that extends another on a different harness, inputs,
   // on-merge, a trigger, agent variants, an unused agent and out-of-date files.
@@ -134,7 +134,7 @@ for (const theme of themes) {
           for (const name of [screen.click || []].flat()) await page.getByRole("button", { name }).click();
           if (screen.open) await page.locator(screen.open).click();
           if (screen.shows) await expect(page.locator(screen.shows)).toBeVisible();
-          if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption(screen.select[1]);
+          if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption({ label: screen.select[1] });
           if (screen.palette) {
             await page.keyboard.press("Control+K");
             await expect(page.getByRole("combobox", { name: "Search pages, jobs and commands" })).toBeFocused();

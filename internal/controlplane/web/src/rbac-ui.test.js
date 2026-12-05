@@ -3,7 +3,10 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isJobsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, isTeamCall } from "./test-fixtures.js";
+
+const c = await contract();
+const github = [c.AuthMethod.GITHUB];
 
 async function eventually(check, attempts = 60) {
   for (let i = 0; i < attempts; i++) {
@@ -32,23 +35,23 @@ async function mountApp(context, { url, fetchImpl }) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 }
 
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
-test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Account in Settings", { timeout: 30000 }, async context => {
+test("Viewer UI hides write/admin controls, skips the setup, and opens My Account in Settings", { timeout: 30000 }, async context => {
   let fetchedSetup = false;
   await mountApp(context, {
     url: "http://localhost/#/new",
     fetchImpl: async url => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: ["github"], token_signin_enabled: false });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "viewer", version: "v1.0.0", user: { id: "usr_1", github_login: "obs", name: "Observer", email: "obs@example.com", avatar_url: "" } });
-      if (url === "/api/v1/setup") { fetchedSetup = true; return reply(403, { error: "forbidden" }); }
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ methods: github }));
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me({ role: c.UserRole.VIEWER, user: { id: "usr_1", githubLogin: "obs", name: "Observer", email: "obs@example.com" } }));
+      if (isSetupCall(url, "GetSetup")) { fetchedSetup = true; return connectFailure("permission_denied", "forbidden"); }
       if (isListRunners(url)) return connectReply({ runners: [{ name: "old-runner", kind: "local", lastContact: "2026-01-01T00:00:00Z", jobs: [] }], queue: { waiting: 0 } });
       if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
-      if (url === "/api/v1/me/sessions") return reply(200, { sessions: [{ id: "ses_1", auth_method: "github", user_agent: "Chrome", ip_address: "127.0.0.1", created_at: "2026-11-26T12:00:00Z", last_seen_at: "2026-11-26T12:00:00Z", current: true }] });
+      if (isIdentityCall(url, "ListMySessions")) return c.reply(c.ListMySessionsResponseSchema, c.create(c.ListMySessionsResponseSchema, { sessions: [c.browserSession({ id: "ses_1", userAgent: "Chrome", ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true })] }));
       return reply(404, { error: `unexpected ${url}` });
     },
   });
@@ -56,7 +59,7 @@ test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Ac
   // Viewer visiting #/new is redirected to #/jobs and sees no "New job" button.
   await eventually(() => assert.equal(window.location.hash, "#/jobs"));
   await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
-  assert.equal(fetchedSetup, false, "viewer must not call /api/v1/setup");
+  assert.equal(fetchedSetup, false, "viewer must not ask for the setup");
   assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job or Start one link");
   assert.match(document.querySelector("[data-sidebar-user]")?.textContent || "", /@obs/);
 
@@ -80,25 +83,27 @@ test("Viewer UI hides write/admin controls, skips /api/v1/setup, and opens My Ac
 
 test("Admin Settings -> Team lists members, guards sole admin, and creates one-time fragment invite", { timeout: 30000 }, async context => {
   const members = [
-    { id: "usr_1", role: "admin", github_login: "boss", name: "Boss", email: "boss@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T12:00:00Z", created_at: "2026-11-01T00:00:00Z" },
-    { id: "usr_2", role: "member", github_login: "dev", name: "Dev", email: "dev@team.example", avatar_url: "", disabled_at: null, last_seen_at: "2026-11-26T11:00:00Z", created_at: "2026-11-02T00:00:00Z" },
+    c.teamMember({ id: "usr_1", role: c.UserRole.ADMIN, githubLogin: "boss", name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z", createdAt: "2026-11-01T00:00:00Z" }),
+    c.teamMember({ id: "usr_2", role: c.UserRole.MEMBER, githubLogin: "dev", name: "Dev", email: "dev@team.example", lastSeenAt: "2026-11-26T11:00:00Z", createdAt: "2026-11-02T00:00:00Z" }),
   ];
   let invites = [];
+  const answer = (schema, init) => c.reply(schema, c.create(schema, init));
 
   await mountApp(context, {
     url: "http://localhost/#/settings/team",
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: ["github"], token_signin_enabled: false });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "admin", version: "v1.0.0", user: { id: "usr_1", github_login: "boss", name: "Boss", email: "boss@team.example", avatar_url: "" } });
-      if (url === "/api/v1/setup") return reply(200, { ready: true, checks: [], projects: [] });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ methods: github }));
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me({ user: { id: "usr_1", githubLogin: "boss", name: "Boss", email: "boss@team.example" } }));
+      if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      if (url === "/api/v1/team/members") return reply(200, { members });
-      if (url === "/api/v1/team/invites" && (!options.method || options.method === "GET")) return reply(200, { invites });
-      if (url === "/api/v1/team/invites" && options.method === "POST") {
-        const body = JSON.parse(options.body);
-        const inv = { id: "inv_1", role: body.role, github_login: body.github_login, created_by: "usr_1", expires_at: "2026-12-03T00:00:00Z", created_at: "2026-11-26T12:00:00Z" };
+      if (isTeamCall(url, "ListMembers")) return answer(c.ListMembersResponseSchema, { members });
+      if (isTeamCall(url, "ListInvites")) return answer(c.ListInvitesResponseSchema, { invites });
+      if (isTeamCall(url, "CreateInvite")) {
+        const body = connectRequest(url, options);
+        assert.equal(body.githubLogin, "newdev");
+        const inv = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: body.githubLogin, createdBy: "usr_1", expiresAt: "2026-12-03T00:00:00Z", createdAt: "2026-11-26T12:00:00Z" });
         invites = [inv];
-        return reply(201, { invite: inv, invite_url: "https://jidoka.example.com/#/invite#minv_onetime" });
+        return answer(c.CreateInviteResponseSchema, { invite: inv, inviteUrl: "https://jidoka.example.com/#/invite#minv_onetime" });
       }
       return reply(404, { error: `unexpected ${url}` });
     },
@@ -130,13 +135,13 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
   await mountApp(context, {
     url: "http://localhost/#/dashboard",
     fetchImpl: async url => {
-      if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: ["github"], token_signin_enabled: false });
-      if (url === "/api/v1/me") return reply(200, { auth_method: "github", role: "member", version: "v1.0.0", user: { id: "usr_2", github_login: "dev", name: "Dev", email: "dev@example.com", avatar_url: "" } });
+      if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ methods: github }));
+      if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me({ role: c.UserRole.MEMBER, user: { id: "usr_2", githubLogin: "dev", name: "Dev", email: "dev@example.com" } }));
       if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-      if (url.startsWith("/api/v1/stats")) return reply(200, { days: 14, repositories: [], jobs: { total: 0 }, runs: { total: 0 }, prs: { opened: 0, merged: 0 }, daily: [], presets: [], repos: [], sources: [], models: [], model_steps: [] });
+      if (isInsightsCall(url, "GetStats")) return c.reply(c.GetStatsResponseSchema, c.stats());
       if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
       if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Code.", steps: [] }] });
-      if (url === "/api/v1/repositories") return reply(200, { repositories: [] });
+      if (isSetupCall(url, "ListRepositories")) return c.reply(c.ListRepositoriesResponseSchema, c.listRepositories());
       return reply(404, { error: `unexpected ${url}` });
     },
   });

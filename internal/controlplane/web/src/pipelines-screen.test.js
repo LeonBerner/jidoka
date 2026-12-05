@@ -302,7 +302,7 @@ test("with Pipelines the last screen on the tokens, the legacy layer is gone: it
   for (const gone of ["./components/legacy/button.jsx", "./components/legacy/error-banner.jsx", "./components/legacy/select.jsx", "./settings/legacy.jsx"]) {
     await assert.rejects(readFile(new URL(gone, import.meta.url)), gone);
   }
-  assert.doesNotMatch(await readFile(new URL("./main.jsx", import.meta.url), "utf8"), /fontsource-variable\/inter/, "the legacy face is no longer loaded");
-  assert.doesNotMatch(await readFile(new URL("./settings/shell.jsx", import.meta.url), "utf8"), /onTokens|settings-body/);
-  assert.doesNotMatch(await readFile(new URL("./settings.js", import.meta.url), "utf8"), /settingsPageOnTokens/);
+  assert.doesNotMatch(await readFile(new URL("./main.tsx", import.meta.url), "utf8"), /fontsource-variable\/inter/, "the legacy face is no longer loaded");
+  assert.doesNotMatch(await readFile(new URL("./settings/shell.tsx", import.meta.url), "utf8"), /onTokens|settings-body/);
+  assert.doesNotMatch(await readFile(new URL("./settings.ts", import.meta.url), "utf8"), /settingsPageOnTokens/);
 });

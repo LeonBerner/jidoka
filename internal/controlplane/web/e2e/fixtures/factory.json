@@ -1,114 +1,116 @@
 {
   "description": "A working install seen by an admin: three runners (one offline), twelve jobs in every state, five automations, two from files and three saved in Jidoka.",
   "responses": {
-    "GET /api/v1/auth/status": {
+    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": true,
         "methods": [
-          "github"
-        ],
-        "token_signin_enabled": true
+          "AUTH_METHOD_GITHUB",
+          "AUTH_METHOD_TOKEN"
+        ]
       }
     },
-    "GET /api/v1/me": {
+    "GET /api/jidoka.v1.IdentityService/GetMe": {
       "body": {
-        "auth_method": "github",
-        "role": "admin",
+        "authMethod": "AUTH_METHOD_GITHUB",
+        "role": "USER_ROLE_ADMIN",
         "version": "0.2.0",
         "user": {
           "id": "usr_4f2a9c1e7b3d",
-          "github_login": "mlindqvist",
+          "githubLogin": "mlindqvist",
           "name": "Maya Lindqvist",
           "email": "maya@acme.dev",
-          "avatar_url": ""
+          "avatarUrl": ""
         }
       }
     },
-    "GET /api/v1/me/sessions": {
+    "GET /api/jidoka.v1.IdentityService/ListMySessions": {
       "body": {
         "sessions": [
           {
             "id": "ses_8f3c1a7d",
-            "auth_method": "github",
-            "user_agent": "Firefox 139 on macOS",
-            "ip_address": "84.212.33.17",
-            "created_at": "2026-05-27T08:02:00Z",
-            "last_seen_at": "2026-06-01T11:58:40Z",
+            "authMethod": "AUTH_METHOD_GITHUB",
+            "userAgent": "Firefox 139 on macOS",
+            "ipAddress": "84.212.33.17",
+            "createdAt": "2026-05-27T08:02:00Z",
+            "lastSeenAt": "2026-06-01T11:58:40Z",
             "current": true
           },
           {
             "id": "ses_2b9e6d40",
-            "auth_method": "github",
-            "user_agent": "Safari on iPhone",
-            "ip_address": "84.212.33.17",
-            "created_at": "2026-05-22T19:44:00Z",
-            "last_seen_at": "2026-05-31T21:03:00Z",
+            "authMethod": "AUTH_METHOD_GITHUB",
+            "userAgent": "Safari on iPhone",
+            "ipAddress": "84.212.33.17",
+            "createdAt": "2026-05-22T19:44:00Z",
+            "lastSeenAt": "2026-05-31T21:03:00Z",
             "current": false
           }
         ]
       }
     },
-    "GET /api/v1/setup": {
+    "GET /api/jidoka.v1.SetupService/GetSetup": {
       "body": {
-        "ready": true,
-        "checks": [
-          {
-            "name": "GitHub",
-            "ok": true,
-            "required": true,
-            "detail": "Connected as acme-jidoka."
-          },
-          {
-            "name": "Runner",
-            "ok": true,
-            "required": true,
-            "detail": "build-02, mac-studio online."
-          },
-          {
-            "name": "Agents",
-            "ok": false,
-            "required": false,
-            "detail": "No online runner can run these pipelines, so their jobs wait: reviewed needs claude and codex.",
-            "fix": "Install the missing harness on a runner and restart it, or change the pipelines' agents.",
-            "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/runners.md"
-          },
-          {
-            "name": "Projects",
-            "ok": true,
-            "required": true,
-            "detail": "3 connected."
-          },
-          {
-            "name": "Linear",
-            "ok": true,
-            "required": false,
-            "detail": "On. Issues assigned to the Jidoka app start jobs."
-          },
-          {
-            "name": "GitHub Issues",
-            "ok": false,
-            "required": false,
-            "detail": "Off. This is optional.",
-            "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
-            "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
-          }
-        ],
-        "projects": [
-          {
-            "repo": "acme/api",
-            "source": "config"
-          },
-          {
-            "repo": "acme/web",
-            "source": "config"
-          },
-          {
-            "repo": "acme/docs",
-            "source": "app",
-            "added_by": "mlindqvist"
-          }
-        ],
-        "install_url": "https://github.com/apps/acme-jidoka/installations/new"
+        "setup": {
+          "ready": true,
+          "checks": [
+            {
+              "name": "GitHub",
+              "ok": true,
+              "required": true,
+              "detail": "Connected as acme-jidoka."
+            },
+            {
+              "name": "Runner",
+              "ok": true,
+              "required": true,
+              "detail": "build-02, mac-studio online."
+            },
+            {
+              "name": "Agents",
+              "ok": false,
+              "required": false,
+              "detail": "No online runner can run these pipelines, so their jobs wait: reviewed needs claude and codex.",
+              "fix": "Install the missing harness on a runner and restart it, or change the pipelines' agents.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/runners.md"
+            },
+            {
+              "name": "Projects",
+              "ok": true,
+              "required": true,
+              "detail": "3 connected."
+            },
+            {
+              "name": "Linear",
+              "ok": true,
+              "required": false,
+              "detail": "On. Issues assigned to the Jidoka app start jobs."
+            },
+            {
+              "name": "GitHub Issues",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
+            }
+          ],
+          "projects": [
+            {
+              "repository": "acme/api",
+              "source": "PROJECT_SOURCE_CONFIG"
+            },
+            {
+              "repository": "acme/web",
+              "source": "PROJECT_SOURCE_CONFIG"
+            },
+            {
+              "repository": "acme/docs",
+              "source": "PROJECT_SOURCE_APP",
+              "addedBy": "mlindqvist"
+            }
+          ],
+          "installUrl": "https://github.com/apps/acme-jidoka/installations/new"
+        }
       }
     },
     "GET /api/jidoka.v1.RunnerService/ListRunners": {
@@ -195,7 +197,7 @@
         }
       }
     },
-    "GET /api/v1/stats": {
+    "GET /api/jidoka.v1.InsightsService/GetStats": {
       "body": {
         "days": 14,
         "repositories": [
@@ -217,29 +219,29 @@
           "failed": 11,
           "cancelled": 1
         },
-        "success_rate": 0.87,
-        "run_millis": {
-          "median": 812000,
-          "p90": 1620000
+        "successRate": 0.87,
+        "runTime": {
+          "median": "812s",
+          "p90": "1620s"
         },
-        "wait_millis": {
-          "median": 4200,
-          "p90": 31000
+        "waitTime": {
+          "median": "4.2s",
+          "p90": "31s"
         },
-        "tokens": 33011100,
-        "cost": 260.78,
-        "has_cost": true,
-        "cost_unknown": 2,
-        "cost_per_merged_pr": 4.74,
-        "month_spend": {
+        "tokens": "33011100",
+        "costUsd": 260.78,
+        "hasCost": true,
+        "costUnknown": 2,
+        "costPerMergedPr": 4.74,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 36.42,
-          "has_cost": true,
-          "tokens": 4610100,
+          "costUsd": 36.42,
+          "hasCost": true,
+          "tokens": "4610100",
           "runs": 11,
-          "cost_unknown": 0,
-          "merged_prs": 10,
-          "cost_per_merged_pr": 3.64
+          "costUnknown": 0,
+          "mergedPullRequests": 10,
+          "costPerMergedPullRequest": 3.64
         },
         "daily": [
           {
@@ -250,10 +252,10 @@
             "cancelled": 0,
             "opened": 7,
             "merged": 6,
-            "cost": 28.48,
-            "has_cost": true,
-            "tokens": 3605600,
-            "cost_unknown": 0,
+            "costUsd": 28.48,
+            "hasCost": true,
+            "tokens": "3605600",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -272,10 +274,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 5,
-            "cost": 23.61,
-            "has_cost": true,
-            "tokens": 2988300,
-            "cost_unknown": 0,
+            "costUsd": 23.61,
+            "hasCost": true,
+            "tokens": "2988300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -294,10 +296,10 @@
             "cancelled": 0,
             "opened": 8,
             "merged": 7,
-            "cost": 29.87,
-            "has_cost": true,
-            "tokens": 3781000,
-            "cost_unknown": 1,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -318,10 +320,10 @@
             "cancelled": 1,
             "opened": 5,
             "merged": 4,
-            "cost": 19.94,
-            "has_cost": true,
-            "tokens": 2523700,
-            "cost_unknown": 0,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -340,10 +342,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 3.53,
-            "has_cost": true,
-            "tokens": 446400,
-            "cost_unknown": 0,
+            "costUsd": 3.53,
+            "hasCost": true,
+            "tokens": "446400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 1,
@@ -362,10 +364,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 0,
-            "cost": 6.55,
-            "has_cost": true,
-            "tokens": 829100,
-            "cost_unknown": 0,
+            "costUsd": 6.55,
+            "hasCost": true,
+            "tokens": "829100",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -384,10 +386,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.6,
-            "has_cost": true,
-            "tokens": 3366500,
-            "cost_unknown": 1,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -408,10 +410,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 13.42,
-            "has_cost": true,
-            "tokens": 1699200,
-            "cost_unknown": 0,
+            "costUsd": 13.42,
+            "hasCost": true,
+            "tokens": "1699200",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -430,10 +432,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.16,
-            "has_cost": true,
-            "tokens": 3311900,
-            "cost_unknown": 0,
+            "costUsd": 26.16,
+            "hasCost": true,
+            "tokens": "3311900",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -452,10 +454,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 12.99,
-            "has_cost": true,
-            "tokens": 1644600,
-            "cost_unknown": 0,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -474,10 +476,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 25.73,
-            "has_cost": true,
-            "tokens": 3257300,
-            "cost_unknown": 0,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -496,10 +498,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -511,10 +513,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 1,
-            "cost": 7.48,
-            "has_cost": true,
-            "tokens": 947400,
-            "cost_unknown": 0,
+            "costUsd": 7.48,
+            "hasCost": true,
+            "tokens": "947400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -533,10 +535,10 @@
             "cancelled": 0,
             "opened": 10,
             "merged": 10,
-            "cost": 36.42,
-            "has_cost": true,
-            "tokens": 4610100,
-            "cost_unknown": 0,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 11,
@@ -548,7 +550,7 @@
             }
           }
         ],
-        "presets": [
+        "byPipeline": [
           {
             "name": "default",
             "jobs": {
@@ -559,13 +561,13 @@
               "failed": 7,
               "cancelled": 1
             },
-            "run_millis": 744000,
+            "runTime": "744s",
             "runs": 53,
-            "tokens": 20466882,
-            "cost": 161.68,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 34
+            "tokens": "20466882",
+            "costUsd": 161.68,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 34
           },
           {
             "name": "web",
@@ -577,13 +579,13 @@
               "failed": 3,
               "cancelled": 0
             },
-            "run_millis": 1212000,
+            "runTime": "1212s",
             "runs": 23,
-            "tokens": 8912997,
-            "cost": 70.41,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 15
+            "tokens": "8912997",
+            "costUsd": 70.41,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 15
           },
           {
             "name": "reviewed",
@@ -595,13 +597,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 1880000,
+            "runTime": "1880s",
             "runs": 6,
-            "tokens": 2310777,
-            "cost": 18.25,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 4
+            "tokens": "2310777",
+            "costUsd": 18.25,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 4
           },
           {
             "name": "schema-change",
@@ -613,16 +615,16 @@
               "failed": 0,
               "cancelled": 0
             },
-            "run_millis": 1410000,
+            "runTime": "1410s",
             "runs": 3,
-            "tokens": 1320444,
-            "cost": 10.43,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 2
+            "tokens": "1320444",
+            "costUsd": 10.43,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 2
           }
         ],
-        "repos": [
+        "byRepository": [
           {
             "name": "acme/api",
             "jobs": {
@@ -633,13 +635,13 @@
               "failed": 6,
               "cancelled": 1
             },
-            "run_millis": 768000,
+            "runTime": "768s",
             "runs": 44,
-            "tokens": 17165772,
-            "cost": 135.61,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 29
+            "tokens": "17165772",
+            "costUsd": 135.61,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 29
           },
           {
             "name": "acme/web",
@@ -651,13 +653,13 @@
               "failed": 5,
               "cancelled": 0
             },
-            "run_millis": 1034000,
+            "runTime": "1034s",
             "runs": 38,
-            "tokens": 14854995,
-            "cost": 117.35,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 25
+            "tokens": "14854995",
+            "costUsd": 117.35,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 25
           },
           {
             "name": "acme/docs",
@@ -669,16 +671,16 @@
               "failed": 0,
               "cancelled": 0
             },
-            "run_millis": 402000,
+            "runTime": "402s",
             "runs": 3,
-            "tokens": 990333,
-            "cost": 7.82,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 2
+            "tokens": "990333",
+            "costUsd": 7.82,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 2
           }
         ],
-        "sources": [
+        "bySource": [
           {
             "name": "linear",
             "jobs": {
@@ -689,13 +691,13 @@
               "failed": 5,
               "cancelled": 0
             },
-            "run_millis": 901000,
+            "runTime": "901s",
             "runs": 41,
-            "tokens": 15845328,
-            "cost": 125.17,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 26
+            "tokens": "15845328",
+            "costUsd": 125.17,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 26
           },
           {
             "name": "web",
@@ -707,13 +709,13 @@
               "failed": 3,
               "cancelled": 0
             },
-            "run_millis": 812000,
+            "runTime": "812s",
             "runs": 20,
-            "tokens": 7922664,
-            "cost": 62.59,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 13
+            "tokens": "7922664",
+            "costUsd": 62.59,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 13
           },
           {
             "name": "schedule",
@@ -725,13 +727,13 @@
               "failed": 2,
               "cancelled": 0
             },
-            "run_millis": 520000,
+            "runTime": "520s",
             "runs": 14,
-            "tokens": 5611887,
-            "cost": 44.33,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 9
+            "tokens": "5611887",
+            "costUsd": 44.33,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 9
           },
           {
             "name": "api",
@@ -743,13 +745,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 690000,
+            "runTime": "690s",
             "runs": 9,
-            "tokens": 3631221,
-            "cost": 28.69,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 6
+            "tokens": "3631221",
+            "costUsd": 28.69,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 6
           }
         ],
         "models": [
@@ -761,21 +763,21 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 28389546,
-            "cost": 237.31,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "28389546",
+            "costUsd": 237.31,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "harness": "claude",
@@ -785,21 +787,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 1650555,
-            "cost": 13.04,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1650555",
+            "costUsd": 13.04,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "harness": "claude",
@@ -809,21 +809,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 990333,
-            "cost": 10.43,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "990333",
+            "costUsd": 10.43,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           },
           {
             "harness": "codex",
@@ -833,24 +831,21 @@
             "passed": 2,
             "failed": 0,
             "cancelled": 0,
-            "pass_rate": 1,
-            "opened_prs": 1,
-            "merged_prs": 1,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 288000,
-              "p90": 401000
+            "passRate": 1,
+            "openedPullRequests": 1,
+            "mergedPullRequests": 1,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
             },
-            "tokens": 1980666,
-            "cost": 0,
-            "has_cost": false,
-            "median_cost": null,
-            "cost_unknown": 2,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1980666",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 2
           }
         ],
-        "model_steps": [
+        "modelSteps": [
           {
             "step": "implement",
             "harness": "claude",
@@ -860,21 +855,21 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 28389546,
-            "cost": 237.31,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "28389546",
+            "costUsd": 237.31,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "step": "publish",
@@ -885,21 +880,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 1650555,
-            "cost": 13.04,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1650555",
+            "costUsd": 13.04,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "step": "merge-gate",
@@ -910,21 +903,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 990333,
-            "cost": 10.43,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "990333",
+            "costUsd": 10.43,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           },
           {
             "step": "review",
@@ -935,63 +926,60 @@
             "passed": 2,
             "failed": 0,
             "cancelled": 0,
-            "pass_rate": 1,
-            "opened_prs": 1,
-            "merged_prs": 1,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 288000,
-              "p90": 401000
+            "passRate": 1,
+            "openedPullRequests": 1,
+            "mergedPullRequests": 1,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
             },
-            "tokens": 1980666,
-            "cost": 0,
-            "has_cost": false,
-            "median_cost": null,
-            "cost_unknown": 2,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1980666",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 2
           }
         ],
-        "prs": {
+        "pullRequests": {
           "opened": 60,
           "merged": 55,
-          "merge_rate": 0.92
+          "mergeRate": 0.92
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 60,
           "approved": 49,
-          "auto_merged": 44,
-          "held_policy": 7,
-          "held_tripwire": 4,
-          "low_risk": 48,
-          "medium_risk": 10,
-          "high_risk": 2
+          "autoMerged": 44,
+          "heldPolicy": 7,
+          "heldTripwire": 4,
+          "lowRisk": 48,
+          "mediumRisk": 10,
+          "highRisk": 2
         },
         "cycle": {
           "merged": 55,
           "reviewed": 12,
-          "to_merge": {
-            "median": 2460000,
-            "p90": 7920000
+          "toMerge": {
+            "median": "2460s",
+            "p90": "7920s"
           },
-          "to_pr": {
-            "median": 930000,
-            "p90": 1740000
+          "toPullRequest": {
+            "median": "930s",
+            "p90": "1740s"
           },
-          "to_review": {
-            "median": 1380000,
-            "p90": 5100000
+          "toReview": {
+            "median": "1380s",
+            "p90": "5100s"
           },
-          "review_to_merge": {
-            "median": 660000,
-            "p90": 2880000
+          "reviewToMerge": {
+            "median": "660s",
+            "p90": "2880s"
           }
         },
         "touches": {
           "replies": 4,
           "reruns": 3,
           "reviews": 12,
-          "per_pr": 0.35
+          "perPullRequest": 0.35
         },
         "steward": {
           "retries": 5,
@@ -1009,7 +997,7 @@
         ]
       }
     },
-    "GET /api/v1/stats?days=7": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":7}": {
       "body": {
         "days": 7,
         "repositories": [
@@ -1031,29 +1019,29 @@
           "failed": 8,
           "cancelled": 0
         },
-        "success_rate": 0.8,
-        "run_millis": {
-          "median": 812000,
-          "p90": 1620000
+        "successRate": 0.8,
+        "runTime": {
+          "median": "812s",
+          "p90": "1620s"
         },
-        "wait_millis": {
-          "median": 4200,
-          "p90": 31000
+        "waitTime": {
+          "median": "4.2s",
+          "p90": "31s"
         },
-        "tokens": 15470500,
-        "cost": 122.2,
-        "has_cost": true,
-        "cost_unknown": 0,
-        "cost_per_merged_pr": 4.53,
-        "month_spend": {
+        "tokens": "15470500",
+        "costUsd": 122.2,
+        "hasCost": true,
+        "costUnknown": 0,
+        "costPerMergedPr": 4.53,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 36.42,
-          "has_cost": true,
-          "tokens": 4610100,
+          "costUsd": 36.42,
+          "hasCost": true,
+          "tokens": "4610100",
           "runs": 11,
-          "cost_unknown": 0,
-          "merged_prs": 10,
-          "cost_per_merged_pr": 3.64
+          "costUnknown": 0,
+          "mergedPullRequests": 10,
+          "costPerMergedPullRequest": 3.64
         },
         "daily": [
           {
@@ -1064,10 +1052,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 13.42,
-            "has_cost": true,
-            "tokens": 1699200,
-            "cost_unknown": 0,
+            "costUsd": 13.42,
+            "hasCost": true,
+            "tokens": "1699200",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -1086,10 +1074,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.16,
-            "has_cost": true,
-            "tokens": 3311900,
-            "cost_unknown": 0,
+            "costUsd": 26.16,
+            "hasCost": true,
+            "tokens": "3311900",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1108,10 +1096,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 12.99,
-            "has_cost": true,
-            "tokens": 1644600,
-            "cost_unknown": 0,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -1130,10 +1118,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 25.73,
-            "has_cost": true,
-            "tokens": 3257300,
-            "cost_unknown": 0,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1152,10 +1140,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1167,10 +1155,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 1,
-            "cost": 7.48,
-            "has_cost": true,
-            "tokens": 947400,
-            "cost_unknown": 0,
+            "costUsd": 7.48,
+            "hasCost": true,
+            "tokens": "947400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -1189,10 +1177,10 @@
             "cancelled": 0,
             "opened": 10,
             "merged": 10,
-            "cost": 36.42,
-            "has_cost": true,
-            "tokens": 4610100,
-            "cost_unknown": 0,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 11,
@@ -1204,7 +1192,7 @@
             }
           }
         ],
-        "presets": [
+        "byPipeline": [
           {
             "name": "default",
             "jobs": {
@@ -1215,13 +1203,13 @@
               "failed": 5,
               "cancelled": 0
             },
-            "run_millis": 744000,
+            "runTime": "744s",
             "runs": 25,
-            "tokens": 9591710,
-            "cost": 75.76,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 17
+            "tokens": "9591710",
+            "costUsd": 75.76,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 17
           },
           {
             "name": "web",
@@ -1233,13 +1221,13 @@
               "failed": 2,
               "cancelled": 0
             },
-            "run_millis": 1212000,
+            "runTime": "1212s",
             "runs": 11,
-            "tokens": 4177035,
-            "cost": 32.99,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 7
+            "tokens": "4177035",
+            "costUsd": 32.99,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 7
           },
           {
             "name": "reviewed",
@@ -1251,13 +1239,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 1880000,
+            "runTime": "1880s",
             "runs": 3,
-            "tokens": 1082935,
-            "cost": 8.55,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 2
+            "tokens": "1082935",
+            "costUsd": 8.55,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 2
           },
           {
             "name": "schema-change",
@@ -1269,16 +1257,16 @@
               "failed": 0,
               "cancelled": 0
             },
-            "run_millis": 1410000,
+            "runTime": "1410s",
             "runs": 2,
-            "tokens": 618820,
-            "cost": 4.89,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 1
+            "tokens": "618820",
+            "costUsd": 4.89,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 1
           }
         ],
-        "repos": [
+        "byRepository": [
           {
             "name": "acme/api",
             "jobs": {
@@ -1289,13 +1277,13 @@
               "failed": 4,
               "cancelled": 0
             },
-            "run_millis": 768000,
+            "runTime": "768s",
             "runs": 21,
-            "tokens": 8044660,
-            "cost": 63.54,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 14
+            "tokens": "8044660",
+            "costUsd": 63.54,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 14
           },
           {
             "name": "acme/web",
@@ -1307,13 +1295,13 @@
               "failed": 4,
               "cancelled": 0
             },
-            "run_millis": 1034000,
+            "runTime": "1034s",
             "runs": 18,
-            "tokens": 6961725,
-            "cost": 54.99,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 12
+            "tokens": "6961725",
+            "costUsd": 54.99,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 12
           },
           {
             "name": "acme/docs",
@@ -1325,16 +1313,16 @@
               "failed": 0,
               "cancelled": 0
             },
-            "run_millis": 402000,
+            "runTime": "402s",
             "runs": 1,
-            "tokens": 464115,
-            "cost": 3.67,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 1
+            "tokens": "464115",
+            "costUsd": 3.67,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 1
           }
         ],
-        "sources": [
+        "bySource": [
           {
             "name": "linear",
             "jobs": {
@@ -1345,13 +1333,13 @@
               "failed": 4,
               "cancelled": 0
             },
-            "run_millis": 901000,
+            "runTime": "901s",
             "runs": 20,
-            "tokens": 7425840,
-            "cost": 58.66,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 13
+            "tokens": "7425840",
+            "costUsd": 58.66,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 13
           },
           {
             "name": "web",
@@ -1363,13 +1351,13 @@
               "failed": 2,
               "cancelled": 0
             },
-            "run_millis": 812000,
+            "runTime": "812s",
             "runs": 10,
-            "tokens": 3712920,
-            "cost": 29.33,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 6
+            "tokens": "3712920",
+            "costUsd": 29.33,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 6
           },
           {
             "name": "schedule",
@@ -1381,13 +1369,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 520000,
+            "runTime": "520s",
             "runs": 7,
-            "tokens": 2629985,
-            "cost": 20.77,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 5
+            "tokens": "2629985",
+            "costUsd": 20.77,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 5
           },
           {
             "name": "api",
@@ -1399,13 +1387,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 690000,
+            "runTime": "690s",
             "runs": 5,
-            "tokens": 1701755,
-            "cost": 13.44,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 3
+            "tokens": "1701755",
+            "costUsd": 13.44,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 3
           }
         ],
         "models": [
@@ -1417,21 +1405,21 @@
             "passed": 33,
             "failed": 8,
             "cancelled": 0,
-            "pass_rate": 0.8,
-            "opened_prs": 27,
-            "merged_prs": 27,
-            "merge_rate": 1,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.8,
+            "openedPullRequests": 27,
+            "mergedPullRequests": 27,
+            "mergeRate": 1,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 13304630,
-            "cost": 111.2,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "13304630",
+            "costUsd": 111.2,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "harness": "claude",
@@ -1441,21 +1429,19 @@
             "passed": 33,
             "failed": 8,
             "cancelled": 0,
-            "pass_rate": 0.8,
-            "opened_prs": 27,
-            "merged_prs": 27,
-            "merge_rate": 1,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.8,
+            "openedPullRequests": 27,
+            "mergedPullRequests": 27,
+            "mergeRate": 1,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 773525,
-            "cost": 6.11,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "773525",
+            "costUsd": 6.11,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "harness": "claude",
@@ -1465,24 +1451,22 @@
             "passed": 33,
             "failed": 8,
             "cancelled": 0,
-            "pass_rate": 0.8,
-            "opened_prs": 27,
-            "merged_prs": 27,
-            "merge_rate": 1,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.8,
+            "openedPullRequests": 27,
+            "mergedPullRequests": 27,
+            "mergeRate": 1,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 464115,
-            "cost": 4.89,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "464115",
+            "costUsd": 4.89,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           }
         ],
-        "model_steps": [
+        "modelSteps": [
           {
             "step": "implement",
             "harness": "claude",
@@ -1492,21 +1476,21 @@
             "passed": 33,
             "failed": 8,
             "cancelled": 0,
-            "pass_rate": 0.8,
-            "opened_prs": 27,
-            "merged_prs": 27,
-            "merge_rate": 1,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.8,
+            "openedPullRequests": 27,
+            "mergedPullRequests": 27,
+            "mergeRate": 1,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 13304630,
-            "cost": 111.2,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "13304630",
+            "costUsd": 111.2,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "step": "publish",
@@ -1517,21 +1501,19 @@
             "passed": 33,
             "failed": 8,
             "cancelled": 0,
-            "pass_rate": 0.8,
-            "opened_prs": 27,
-            "merged_prs": 27,
-            "merge_rate": 1,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.8,
+            "openedPullRequests": 27,
+            "mergedPullRequests": 27,
+            "mergeRate": 1,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 773525,
-            "cost": 6.11,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "773525",
+            "costUsd": 6.11,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "step": "merge-gate",
@@ -1542,63 +1524,61 @@
             "passed": 33,
             "failed": 8,
             "cancelled": 0,
-            "pass_rate": 0.8,
-            "opened_prs": 27,
-            "merged_prs": 27,
-            "merge_rate": 1,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.8,
+            "openedPullRequests": 27,
+            "mergedPullRequests": 27,
+            "mergeRate": 1,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 464115,
-            "cost": 4.89,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "464115",
+            "costUsd": 4.89,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           }
         ],
-        "prs": {
+        "pullRequests": {
           "opened": 27,
           "merged": 27,
-          "merge_rate": 1
+          "mergeRate": 1
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 27,
           "approved": 22,
-          "auto_merged": 20,
-          "held_policy": 3,
-          "held_tripwire": 2,
-          "low_risk": 22,
-          "medium_risk": 4,
-          "high_risk": 1
+          "autoMerged": 20,
+          "heldPolicy": 3,
+          "heldTripwire": 2,
+          "lowRisk": 22,
+          "mediumRisk": 4,
+          "highRisk": 1
         },
         "cycle": {
           "merged": 27,
           "reviewed": 6,
-          "to_merge": {
-            "median": 2460000,
-            "p90": 7920000
+          "toMerge": {
+            "median": "2460s",
+            "p90": "7920s"
           },
-          "to_pr": {
-            "median": 930000,
-            "p90": 1740000
+          "toPullRequest": {
+            "median": "930s",
+            "p90": "1740s"
           },
-          "to_review": {
-            "median": 1380000,
-            "p90": 5100000
+          "toReview": {
+            "median": "1380s",
+            "p90": "5100s"
           },
-          "review_to_merge": {
-            "median": 660000,
-            "p90": 2880000
+          "reviewToMerge": {
+            "median": "660s",
+            "p90": "2880s"
           }
         },
         "touches": {
           "replies": 2,
           "reruns": 1,
           "reviews": 6,
-          "per_pr": 0.33
+          "perPullRequest": 0.33
         },
         "steward": {
           "retries": 2,
@@ -1614,7 +1594,7 @@
         ]
       }
     },
-    "GET /api/v1/stats?days=14": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":14}": {
       "body": {
         "days": 14,
         "repositories": [
@@ -1636,29 +1616,29 @@
           "failed": 11,
           "cancelled": 1
         },
-        "success_rate": 0.87,
-        "run_millis": {
-          "median": 812000,
-          "p90": 1620000
+        "successRate": 0.87,
+        "runTime": {
+          "median": "812s",
+          "p90": "1620s"
         },
-        "wait_millis": {
-          "median": 4200,
-          "p90": 31000
+        "waitTime": {
+          "median": "4.2s",
+          "p90": "31s"
         },
-        "tokens": 33011100,
-        "cost": 260.78,
-        "has_cost": true,
-        "cost_unknown": 2,
-        "cost_per_merged_pr": 4.74,
-        "month_spend": {
+        "tokens": "33011100",
+        "costUsd": 260.78,
+        "hasCost": true,
+        "costUnknown": 2,
+        "costPerMergedPr": 4.74,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 36.42,
-          "has_cost": true,
-          "tokens": 4610100,
+          "costUsd": 36.42,
+          "hasCost": true,
+          "tokens": "4610100",
           "runs": 11,
-          "cost_unknown": 0,
-          "merged_prs": 10,
-          "cost_per_merged_pr": 3.64
+          "costUnknown": 0,
+          "mergedPullRequests": 10,
+          "costPerMergedPullRequest": 3.64
         },
         "daily": [
           {
@@ -1669,10 +1649,10 @@
             "cancelled": 0,
             "opened": 7,
             "merged": 6,
-            "cost": 28.48,
-            "has_cost": true,
-            "tokens": 3605600,
-            "cost_unknown": 0,
+            "costUsd": 28.48,
+            "hasCost": true,
+            "tokens": "3605600",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1691,10 +1671,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 5,
-            "cost": 23.61,
-            "has_cost": true,
-            "tokens": 2988300,
-            "cost_unknown": 0,
+            "costUsd": 23.61,
+            "hasCost": true,
+            "tokens": "2988300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -1713,10 +1693,10 @@
             "cancelled": 0,
             "opened": 8,
             "merged": 7,
-            "cost": 29.87,
-            "has_cost": true,
-            "tokens": 3781000,
-            "cost_unknown": 1,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1737,10 +1717,10 @@
             "cancelled": 1,
             "opened": 5,
             "merged": 4,
-            "cost": 19.94,
-            "has_cost": true,
-            "tokens": 2523700,
-            "cost_unknown": 0,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -1759,10 +1739,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 3.53,
-            "has_cost": true,
-            "tokens": 446400,
-            "cost_unknown": 0,
+            "costUsd": 3.53,
+            "hasCost": true,
+            "tokens": "446400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 1,
@@ -1781,10 +1761,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 0,
-            "cost": 6.55,
-            "has_cost": true,
-            "tokens": 829100,
-            "cost_unknown": 0,
+            "costUsd": 6.55,
+            "hasCost": true,
+            "tokens": "829100",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -1803,10 +1783,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.6,
-            "has_cost": true,
-            "tokens": 3366500,
-            "cost_unknown": 1,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1827,10 +1807,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 13.42,
-            "has_cost": true,
-            "tokens": 1699200,
-            "cost_unknown": 0,
+            "costUsd": 13.42,
+            "hasCost": true,
+            "tokens": "1699200",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -1849,10 +1829,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.16,
-            "has_cost": true,
-            "tokens": 3311900,
-            "cost_unknown": 0,
+            "costUsd": 26.16,
+            "hasCost": true,
+            "tokens": "3311900",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1871,10 +1851,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 12.99,
-            "has_cost": true,
-            "tokens": 1644600,
-            "cost_unknown": 0,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -1893,10 +1873,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 25.73,
-            "has_cost": true,
-            "tokens": 3257300,
-            "cost_unknown": 0,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -1915,10 +1895,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -1930,10 +1910,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 1,
-            "cost": 7.48,
-            "has_cost": true,
-            "tokens": 947400,
-            "cost_unknown": 0,
+            "costUsd": 7.48,
+            "hasCost": true,
+            "tokens": "947400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -1952,10 +1932,10 @@
             "cancelled": 0,
             "opened": 10,
             "merged": 10,
-            "cost": 36.42,
-            "has_cost": true,
-            "tokens": 4610100,
-            "cost_unknown": 0,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 11,
@@ -1967,7 +1947,7 @@
             }
           }
         ],
-        "presets": [
+        "byPipeline": [
           {
             "name": "default",
             "jobs": {
@@ -1978,13 +1958,13 @@
               "failed": 7,
               "cancelled": 1
             },
-            "run_millis": 744000,
+            "runTime": "744s",
             "runs": 53,
-            "tokens": 20466882,
-            "cost": 161.68,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 34
+            "tokens": "20466882",
+            "costUsd": 161.68,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 34
           },
           {
             "name": "web",
@@ -1996,13 +1976,13 @@
               "failed": 3,
               "cancelled": 0
             },
-            "run_millis": 1212000,
+            "runTime": "1212s",
             "runs": 23,
-            "tokens": 8912997,
-            "cost": 70.41,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 15
+            "tokens": "8912997",
+            "costUsd": 70.41,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 15
           },
           {
             "name": "reviewed",
@@ -2014,13 +1994,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 1880000,
+            "runTime": "1880s",
             "runs": 6,
-            "tokens": 2310777,
-            "cost": 18.25,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 4
+            "tokens": "2310777",
+            "costUsd": 18.25,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 4
           },
           {
             "name": "schema-change",
@@ -2032,16 +2012,16 @@
               "failed": 0,
               "cancelled": 0
             },
-            "run_millis": 1410000,
+            "runTime": "1410s",
             "runs": 3,
-            "tokens": 1320444,
-            "cost": 10.43,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 2
+            "tokens": "1320444",
+            "costUsd": 10.43,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 2
           }
         ],
-        "repos": [
+        "byRepository": [
           {
             "name": "acme/api",
             "jobs": {
@@ -2052,13 +2032,13 @@
               "failed": 6,
               "cancelled": 1
             },
-            "run_millis": 768000,
+            "runTime": "768s",
             "runs": 44,
-            "tokens": 17165772,
-            "cost": 135.61,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 29
+            "tokens": "17165772",
+            "costUsd": 135.61,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 29
           },
           {
             "name": "acme/web",
@@ -2070,13 +2050,13 @@
               "failed": 5,
               "cancelled": 0
             },
-            "run_millis": 1034000,
+            "runTime": "1034s",
             "runs": 38,
-            "tokens": 14854995,
-            "cost": 117.35,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 25
+            "tokens": "14854995",
+            "costUsd": 117.35,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 25
           },
           {
             "name": "acme/docs",
@@ -2088,16 +2068,16 @@
               "failed": 0,
               "cancelled": 0
             },
-            "run_millis": 402000,
+            "runTime": "402s",
             "runs": 3,
-            "tokens": 990333,
-            "cost": 7.82,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 2
+            "tokens": "990333",
+            "costUsd": 7.82,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 2
           }
         ],
-        "sources": [
+        "bySource": [
           {
             "name": "linear",
             "jobs": {
@@ -2108,13 +2088,13 @@
               "failed": 5,
               "cancelled": 0
             },
-            "run_millis": 901000,
+            "runTime": "901s",
             "runs": 41,
-            "tokens": 15845328,
-            "cost": 125.17,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 26
+            "tokens": "15845328",
+            "costUsd": 125.17,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 26
           },
           {
             "name": "web",
@@ -2126,13 +2106,13 @@
               "failed": 3,
               "cancelled": 0
             },
-            "run_millis": 812000,
+            "runTime": "812s",
             "runs": 20,
-            "tokens": 7922664,
-            "cost": 62.59,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 13
+            "tokens": "7922664",
+            "costUsd": 62.59,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 13
           },
           {
             "name": "schedule",
@@ -2144,13 +2124,13 @@
               "failed": 2,
               "cancelled": 0
             },
-            "run_millis": 520000,
+            "runTime": "520s",
             "runs": 14,
-            "tokens": 5611887,
-            "cost": 44.33,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 9
+            "tokens": "5611887",
+            "costUsd": 44.33,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 9
           },
           {
             "name": "api",
@@ -2162,13 +2142,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 690000,
+            "runTime": "690s",
             "runs": 9,
-            "tokens": 3631221,
-            "cost": 28.69,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 6
+            "tokens": "3631221",
+            "costUsd": 28.69,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 6
           }
         ],
         "models": [
@@ -2180,21 +2160,21 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 28389546,
-            "cost": 237.31,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "28389546",
+            "costUsd": 237.31,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "harness": "claude",
@@ -2204,21 +2184,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 1650555,
-            "cost": 13.04,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1650555",
+            "costUsd": 13.04,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "harness": "claude",
@@ -2228,21 +2206,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 990333,
-            "cost": 10.43,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "990333",
+            "costUsd": 10.43,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           },
           {
             "harness": "codex",
@@ -2252,24 +2228,21 @@
             "passed": 2,
             "failed": 0,
             "cancelled": 0,
-            "pass_rate": 1,
-            "opened_prs": 1,
-            "merged_prs": 1,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 288000,
-              "p90": 401000
+            "passRate": 1,
+            "openedPullRequests": 1,
+            "mergedPullRequests": 1,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
             },
-            "tokens": 1980666,
-            "cost": 0,
-            "has_cost": false,
-            "median_cost": null,
-            "cost_unknown": 2,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1980666",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 2
           }
         ],
-        "model_steps": [
+        "modelSteps": [
           {
             "step": "implement",
             "harness": "claude",
@@ -2279,21 +2252,21 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 28389546,
-            "cost": 237.31,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "28389546",
+            "costUsd": 237.31,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "step": "publish",
@@ -2304,21 +2277,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 1650555,
-            "cost": 13.04,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1650555",
+            "costUsd": 13.04,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "step": "merge-gate",
@@ -2329,21 +2300,19 @@
             "passed": 73,
             "failed": 11,
             "cancelled": 1,
-            "pass_rate": 0.87,
-            "opened_prs": 60,
-            "merged_prs": 55,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.87,
+            "openedPullRequests": 60,
+            "mergedPullRequests": 55,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 990333,
-            "cost": 10.43,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "990333",
+            "costUsd": 10.43,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           },
           {
             "step": "review",
@@ -2354,63 +2323,60 @@
             "passed": 2,
             "failed": 0,
             "cancelled": 0,
-            "pass_rate": 1,
-            "opened_prs": 1,
-            "merged_prs": 1,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 288000,
-              "p90": 401000
+            "passRate": 1,
+            "openedPullRequests": 1,
+            "mergedPullRequests": 1,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
             },
-            "tokens": 1980666,
-            "cost": 0,
-            "has_cost": false,
-            "median_cost": null,
-            "cost_unknown": 2,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "1980666",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 2
           }
         ],
-        "prs": {
+        "pullRequests": {
           "opened": 60,
           "merged": 55,
-          "merge_rate": 0.92
+          "mergeRate": 0.92
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 60,
           "approved": 49,
-          "auto_merged": 44,
-          "held_policy": 7,
-          "held_tripwire": 4,
-          "low_risk": 48,
-          "medium_risk": 10,
-          "high_risk": 2
+          "autoMerged": 44,
+          "heldPolicy": 7,
+          "heldTripwire": 4,
+          "lowRisk": 48,
+          "mediumRisk": 10,
+          "highRisk": 2
         },
         "cycle": {
           "merged": 55,
           "reviewed": 12,
-          "to_merge": {
-            "median": 2460000,
-            "p90": 7920000
+          "toMerge": {
+            "median": "2460s",
+            "p90": "7920s"
           },
-          "to_pr": {
-            "median": 930000,
-            "p90": 1740000
+          "toPullRequest": {
+            "median": "930s",
+            "p90": "1740s"
           },
-          "to_review": {
-            "median": 1380000,
-            "p90": 5100000
+          "toReview": {
+            "median": "1380s",
+            "p90": "5100s"
           },
-          "review_to_merge": {
-            "median": 660000,
-            "p90": 2880000
+          "reviewToMerge": {
+            "median": "660s",
+            "p90": "2880s"
           }
         },
         "touches": {
           "replies": 4,
           "reruns": 3,
           "reviews": 12,
-          "per_pr": 0.35
+          "perPullRequest": 0.35
         },
         "steward": {
           "retries": 5,
@@ -2428,7 +2394,7 @@
         ]
       }
     },
-    "GET /api/v1/stats?days=30": {
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":30}": {
       "body": {
         "days": 30,
         "repositories": [
@@ -2450,29 +2416,29 @@
           "failed": 20,
           "cancelled": 4
         },
-        "success_rate": 0.89,
-        "run_millis": {
-          "median": 812000,
-          "p90": 1620000
+        "successRate": 0.89,
+        "runTime": {
+          "median": "812s",
+          "p90": "1620s"
         },
-        "wait_millis": {
-          "median": 4200,
-          "p90": 31000
+        "waitTime": {
+          "median": "4.2s",
+          "p90": "31s"
         },
-        "tokens": 68933100,
-        "cost": 544.56,
-        "has_cost": true,
-        "cost_unknown": 5,
-        "cost_per_merged_pr": 4.69,
-        "month_spend": {
+        "tokens": "68933100",
+        "costUsd": 544.56,
+        "hasCost": true,
+        "costUnknown": 5,
+        "costPerMergedPr": 4.69,
+        "monthSpend": {
           "month": "2026-06",
-          "cost": 36.42,
-          "has_cost": true,
-          "tokens": 4610100,
+          "costUsd": 36.42,
+          "hasCost": true,
+          "tokens": "4610100",
           "runs": 11,
-          "cost_unknown": 0,
-          "merged_prs": 10,
-          "cost_per_merged_pr": 3.64
+          "costUnknown": 0,
+          "mergedPullRequests": 10,
+          "costPerMergedPullRequest": 3.64
         },
         "daily": [
           {
@@ -2483,10 +2449,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 0,
-            "cost": 7.41,
-            "has_cost": true,
-            "tokens": 938300,
-            "cost_unknown": 0,
+            "costUsd": 7.41,
+            "hasCost": true,
+            "tokens": "938300",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -2505,10 +2471,10 @@
             "cancelled": 0,
             "opened": 8,
             "merged": 7,
-            "cost": 29.87,
-            "has_cost": true,
-            "tokens": 3781000,
-            "cost_unknown": 1,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2529,10 +2495,10 @@
             "cancelled": 1,
             "opened": 5,
             "merged": 4,
-            "cost": 19.94,
-            "has_cost": true,
-            "tokens": 2523700,
-            "cost_unknown": 0,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -2551,10 +2517,10 @@
             "cancelled": 0,
             "opened": 7,
             "merged": 6,
-            "cost": 27.62,
-            "has_cost": true,
-            "tokens": 3496400,
-            "cost_unknown": 0,
+            "costUsd": 27.62,
+            "hasCost": true,
+            "tokens": "3496400",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2573,10 +2539,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 5,
-            "cost": 22.74,
-            "has_cost": true,
-            "tokens": 2879100,
-            "cost_unknown": 0,
+            "costUsd": 22.74,
+            "hasCost": true,
+            "tokens": "2879100",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -2595,10 +2561,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.6,
-            "has_cost": true,
-            "tokens": 3366500,
-            "cost_unknown": 1,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2619,10 +2585,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0.86,
-            "has_cost": false,
-            "tokens": 109200,
-            "cost_unknown": 0,
+            "costUsd": 0.86,
+            "hasCost": false,
+            "tokens": "109200",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -2634,10 +2600,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 3.89,
-            "has_cost": true,
-            "tokens": 491900,
-            "cost_unknown": 0,
+            "costUsd": 3.89,
+            "hasCost": true,
+            "tokens": "491900",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 1,
@@ -2656,10 +2622,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 12.99,
-            "has_cost": true,
-            "tokens": 1644600,
-            "cost_unknown": 0,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -2678,10 +2644,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 25.73,
-            "has_cost": true,
-            "tokens": 3257300,
-            "cost_unknown": 0,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2700,10 +2666,10 @@
             "cancelled": 1,
             "opened": 1,
             "merged": 1,
-            "cost": 9.32,
-            "has_cost": true,
-            "tokens": 1180000,
-            "cost_unknown": 1,
+            "costUsd": 9.32,
+            "hasCost": true,
+            "tokens": "1180000",
+            "costUnknown": 1,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -2724,10 +2690,10 @@
             "cancelled": 1,
             "opened": 5,
             "merged": 5,
-            "cost": 20.44,
-            "has_cost": true,
-            "tokens": 2587400,
-            "cost_unknown": 0,
+            "costUsd": 20.44,
+            "hasCost": true,
+            "tokens": "2587400",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -2746,10 +2712,10 @@
             "cancelled": 0,
             "opened": 10,
             "merged": 10,
-            "cost": 36.42,
-            "has_cost": true,
-            "tokens": 4610100,
-            "cost_unknown": 0,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 11,
@@ -2768,10 +2734,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 1,
-            "cost": 7.05,
-            "has_cost": true,
-            "tokens": 892800,
-            "cost_unknown": 0,
+            "costUsd": 7.05,
+            "hasCost": true,
+            "tokens": "892800",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -2790,10 +2756,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 10.08,
-            "has_cost": true,
-            "tokens": 1275500,
-            "cost_unknown": 0,
+            "costUsd": 10.08,
+            "hasCost": true,
+            "tokens": "1275500",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 3,
@@ -2812,10 +2778,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 22.82,
-            "has_cost": true,
-            "tokens": 2888200,
-            "cost_unknown": 0,
+            "costUsd": 22.82,
+            "hasCost": true,
+            "tokens": "2888200",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -2834,10 +2800,10 @@
             "cancelled": 0,
             "opened": 7,
             "merged": 6,
-            "cost": 28.48,
-            "has_cost": true,
-            "tokens": 3605600,
-            "cost_unknown": 0,
+            "costUsd": 28.48,
+            "hasCost": true,
+            "tokens": "3605600",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2856,10 +2822,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 5,
-            "cost": 23.61,
-            "has_cost": true,
-            "tokens": 2988300,
-            "cost_unknown": 0,
+            "costUsd": 23.61,
+            "hasCost": true,
+            "tokens": "2988300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -2878,10 +2844,10 @@
             "cancelled": 0,
             "opened": 8,
             "merged": 7,
-            "cost": 29.87,
-            "has_cost": true,
-            "tokens": 3781000,
-            "cost_unknown": 1,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2902,10 +2868,10 @@
             "cancelled": 1,
             "opened": 5,
             "merged": 4,
-            "cost": 19.94,
-            "has_cost": true,
-            "tokens": 2523700,
-            "cost_unknown": 0,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 7,
@@ -2924,10 +2890,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 3.53,
-            "has_cost": true,
-            "tokens": 446400,
-            "cost_unknown": 0,
+            "costUsd": 3.53,
+            "hasCost": true,
+            "tokens": "446400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 1,
@@ -2946,10 +2912,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 0,
-            "cost": 6.55,
-            "has_cost": true,
-            "tokens": 829100,
-            "cost_unknown": 0,
+            "costUsd": 6.55,
+            "hasCost": true,
+            "tokens": "829100",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -2968,10 +2934,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.6,
-            "has_cost": true,
-            "tokens": 3366500,
-            "cost_unknown": 1,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -2992,10 +2958,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 13.42,
-            "has_cost": true,
-            "tokens": 1699200,
-            "cost_unknown": 0,
+            "costUsd": 13.42,
+            "hasCost": true,
+            "tokens": "1699200",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -3014,10 +2980,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 26.16,
-            "has_cost": true,
-            "tokens": 3311900,
-            "cost_unknown": 0,
+            "costUsd": 26.16,
+            "hasCost": true,
+            "tokens": "3311900",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -3036,10 +3002,10 @@
             "cancelled": 0,
             "opened": 2,
             "merged": 2,
-            "cost": 12.99,
-            "has_cost": true,
-            "tokens": 1644600,
-            "cost_unknown": 0,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 5,
@@ -3058,10 +3024,10 @@
             "cancelled": 0,
             "opened": 6,
             "merged": 6,
-            "cost": 25.73,
-            "has_cost": true,
-            "tokens": 3257300,
-            "cost_unknown": 0,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 9,
@@ -3080,10 +3046,10 @@
             "cancelled": 0,
             "opened": 0,
             "merged": 0,
-            "cost": 0,
-            "has_cost": false,
-            "tokens": 0,
-            "cost_unknown": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {}
           },
@@ -3095,10 +3061,10 @@
             "cancelled": 0,
             "opened": 1,
             "merged": 1,
-            "cost": 7.48,
-            "has_cost": true,
-            "tokens": 947400,
-            "cost_unknown": 0,
+            "costUsd": 7.48,
+            "hasCost": true,
+            "tokens": "947400",
+            "costUnknown": 0,
             "touches": 0,
             "steps": {
               "checkout": 2,
@@ -3117,10 +3083,10 @@
             "cancelled": 0,
             "opened": 10,
             "merged": 10,
-            "cost": 36.42,
-            "has_cost": true,
-            "tokens": 4610100,
-            "cost_unknown": 0,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
             "touches": 1,
             "steps": {
               "checkout": 11,
@@ -3132,7 +3098,7 @@
             }
           }
         ],
-        "presets": [
+        "byPipeline": [
           {
             "name": "default",
             "jobs": {
@@ -3143,13 +3109,13 @@
               "failed": 12,
               "cancelled": 2
             },
-            "run_millis": 744000,
+            "runTime": "744s",
             "runs": 110,
-            "tokens": 42738522,
-            "cost": 337.63,
-            "has_cost": true,
-            "cost_unknown": 3,
-            "merged_prs": 72
+            "tokens": "42738522",
+            "costUsd": 337.63,
+            "hasCost": true,
+            "costUnknown": 3,
+            "mergedPullRequests": 72
           },
           {
             "name": "web",
@@ -3161,13 +3127,13 @@
               "failed": 5,
               "cancelled": 1
             },
-            "run_millis": 1212000,
+            "runTime": "1212s",
             "runs": 48,
-            "tokens": 18611937,
-            "cost": 147.03,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 31
+            "tokens": "18611937",
+            "costUsd": 147.03,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 31
           },
           {
             "name": "reviewed",
@@ -3179,13 +3145,13 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 1880000,
+            "runTime": "1880s",
             "runs": 12,
-            "tokens": 4825317,
-            "cost": 38.12,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 8
+            "tokens": "4825317",
+            "costUsd": 38.12,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 8
           },
           {
             "name": "schema-change",
@@ -3197,16 +3163,16 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 1410000,
+            "runTime": "1410s",
             "runs": 7,
-            "tokens": 2757324,
-            "cost": 21.78,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 5
+            "tokens": "2757324",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 5
           }
         ],
-        "repos": [
+        "byRepository": [
           {
             "name": "acme/api",
             "jobs": {
@@ -3217,13 +3183,13 @@
               "failed": 10,
               "cancelled": 2
             },
-            "run_millis": 768000,
+            "runTime": "768s",
             "runs": 93,
-            "tokens": 35845212,
-            "cost": 283.17,
-            "has_cost": true,
-            "cost_unknown": 3,
-            "merged_prs": 60
+            "tokens": "35845212",
+            "costUsd": 283.17,
+            "hasCost": true,
+            "costUnknown": 3,
+            "mergedPullRequests": 60
           },
           {
             "name": "acme/web",
@@ -3235,13 +3201,13 @@
               "failed": 9,
               "cancelled": 2
             },
-            "run_millis": 1034000,
+            "runTime": "1034s",
             "runs": 80,
-            "tokens": 31019895,
-            "cost": 245.05,
-            "has_cost": true,
-            "cost_unknown": 2,
-            "merged_prs": 52
+            "tokens": "31019895",
+            "costUsd": 245.05,
+            "hasCost": true,
+            "costUnknown": 2,
+            "mergedPullRequests": 52
           },
           {
             "name": "acme/docs",
@@ -3253,16 +3219,16 @@
               "failed": 1,
               "cancelled": 0
             },
-            "run_millis": 402000,
+            "runTime": "402s",
             "runs": 5,
-            "tokens": 2067993,
-            "cost": 16.34,
-            "has_cost": true,
-            "cost_unknown": 0,
-            "merged_prs": 3
+            "tokens": "2067993",
+            "costUsd": 16.34,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 3
           }
         ],
-        "sources": [
+        "bySource": [
           {
             "name": "linear",
             "jobs": {
@@ -3273,13 +3239,13 @@
               "failed": 10,
               "cancelled": 2
             },
-            "run_millis": 901000,
+            "runTime": "901s",
             "runs": 85,
-            "tokens": 33087888,
-            "cost": 261.39,
-            "has_cost": true,
-            "cost_unknown": 2,
-            "merged_prs": 56
+            "tokens": "33087888",
+            "costUsd": 261.39,
+            "hasCost": true,
+            "costUnknown": 2,
+            "mergedPullRequests": 56
           },
           {
             "name": "web",
@@ -3291,13 +3257,13 @@
               "failed": 5,
               "cancelled": 1
             },
-            "run_millis": 812000,
+            "runTime": "812s",
             "runs": 43,
-            "tokens": 16543944,
-            "cost": 130.69,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 28
+            "tokens": "16543944",
+            "costUsd": 130.69,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 28
           },
           {
             "name": "schedule",
@@ -3309,13 +3275,13 @@
               "failed": 3,
               "cancelled": 1
             },
-            "run_millis": 520000,
+            "runTime": "520s",
             "runs": 30,
-            "tokens": 11718627,
-            "cost": 92.58,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 20
+            "tokens": "11718627",
+            "costUsd": 92.58,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 20
           },
           {
             "name": "api",
@@ -3327,13 +3293,13 @@
               "failed": 2,
               "cancelled": 0
             },
-            "run_millis": 690000,
+            "runTime": "690s",
             "runs": 20,
-            "tokens": 7582641,
-            "cost": 59.9,
-            "has_cost": true,
-            "cost_unknown": 1,
-            "merged_prs": 13
+            "tokens": "7582641",
+            "costUsd": 59.9,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 13
           }
         ],
         "models": [
@@ -3345,21 +3311,21 @@
             "passed": 154,
             "failed": 20,
             "cancelled": 4,
-            "pass_rate": 0.89,
-            "opened_prs": 126,
-            "merged_prs": 116,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 59282466,
-            "cost": 495.55,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "59282466",
+            "costUsd": 495.55,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "harness": "claude",
@@ -3369,21 +3335,19 @@
             "passed": 154,
             "failed": 20,
             "cancelled": 4,
-            "pass_rate": 0.89,
-            "opened_prs": 126,
-            "merged_prs": 116,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 3446655,
-            "cost": 27.23,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "3446655",
+            "costUsd": 27.23,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "harness": "claude",
@@ -3393,21 +3357,19 @@
             "passed": 154,
             "failed": 20,
             "cancelled": 4,
-            "pass_rate": 0.89,
-            "opened_prs": 126,
-            "merged_prs": 116,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 2067993,
-            "cost": 21.78,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "2067993",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           },
           {
             "harness": "codex",
@@ -3417,24 +3379,21 @@
             "passed": 5,
             "failed": 0,
             "cancelled": 0,
-            "pass_rate": 1,
-            "opened_prs": 4,
-            "merged_prs": 3,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 288000,
-              "p90": 401000
+            "passRate": 1,
+            "openedPullRequests": 4,
+            "mergedPullRequests": 3,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
             },
-            "tokens": 4135986,
-            "cost": 0,
-            "has_cost": false,
-            "median_cost": null,
-            "cost_unknown": 5,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "4135986",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 5
           }
         ],
-        "model_steps": [
+        "modelSteps": [
           {
             "step": "implement",
             "harness": "claude",
@@ -3444,21 +3403,21 @@
             "passed": 154,
             "failed": 20,
             "cancelled": 4,
-            "pass_rate": 0.89,
-            "opened_prs": 126,
-            "merged_prs": 116,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 742000,
-              "p90": 1390000
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
             },
-            "tokens": 59282466,
-            "cost": 495.55,
-            "has_cost": true,
-            "median_cost": 2.84,
-            "cost_unknown": 0,
-            "touches_per_pr": 0.3,
-            "rework_rate": 0.12
+            "tokens": "59282466",
+            "costUsd": 495.55,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
           },
           {
             "step": "publish",
@@ -3469,21 +3428,19 @@
             "passed": 154,
             "failed": 20,
             "cancelled": 4,
-            "pass_rate": 0.89,
-            "opened_prs": 126,
-            "merged_prs": 116,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 41000,
-              "p90": 58000
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
             },
-            "tokens": 3446655,
-            "cost": 27.23,
-            "has_cost": true,
-            "median_cost": 0.05,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "3446655",
+            "costUsd": 27.23,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
           },
           {
             "step": "merge-gate",
@@ -3494,21 +3451,19 @@
             "passed": 154,
             "failed": 20,
             "cancelled": 4,
-            "pass_rate": 0.89,
-            "opened_prs": 126,
-            "merged_prs": 116,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 38000,
-              "p90": 61000
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
             },
-            "tokens": 2067993,
-            "cost": 21.78,
-            "has_cost": true,
-            "median_cost": 0.03,
-            "cost_unknown": 0,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "2067993",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
           },
           {
             "step": "review",
@@ -3519,63 +3474,60 @@
             "passed": 5,
             "failed": 0,
             "cancelled": 0,
-            "pass_rate": 1,
-            "opened_prs": 4,
-            "merged_prs": 3,
-            "merge_rate": 0.92,
-            "duration_millis": {
-              "median": 288000,
-              "p90": 401000
+            "passRate": 1,
+            "openedPullRequests": 4,
+            "mergedPullRequests": 3,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
             },
-            "tokens": 4135986,
-            "cost": 0,
-            "has_cost": false,
-            "median_cost": null,
-            "cost_unknown": 5,
-            "touches_per_pr": null,
-            "rework_rate": null
+            "tokens": "4135986",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 5
           }
         ],
-        "prs": {
+        "pullRequests": {
           "opened": 126,
           "merged": 116,
-          "merge_rate": 0.92
+          "mergeRate": 0.92
         },
-        "merge_gate": {
+        "mergeGate": {
           "evaluated": 126,
           "approved": 103,
-          "auto_merged": 93,
-          "held_policy": 15,
-          "held_tripwire": 8,
-          "low_risk": 101,
-          "medium_risk": 20,
-          "high_risk": 5
+          "autoMerged": 93,
+          "heldPolicy": 15,
+          "heldTripwire": 8,
+          "lowRisk": 101,
+          "mediumRisk": 20,
+          "highRisk": 5
         },
         "cycle": {
           "merged": 116,
           "reviewed": 26,
-          "to_merge": {
-            "median": 2460000,
-            "p90": 7920000
+          "toMerge": {
+            "median": "2460s",
+            "p90": "7920s"
           },
-          "to_pr": {
-            "median": 930000,
-            "p90": 1740000
+          "toPullRequest": {
+            "median": "930s",
+            "p90": "1740s"
           },
-          "to_review": {
-            "median": 1380000,
-            "p90": 5100000
+          "toReview": {
+            "median": "1380s",
+            "p90": "5100s"
           },
-          "review_to_merge": {
-            "median": 660000,
-            "p90": 2880000
+          "reviewToMerge": {
+            "median": "660s",
+            "p90": "2880s"
           }
         },
         "touches": {
           "replies": 9,
           "reruns": 6,
           "reviews": 26,
-          "per_pr": 0.35
+          "perPullRequest": 0.35
         },
         "steward": {
           "retries": 10,
@@ -9517,14 +9469,13 @@
         ]
       }
     },
-    "GET /api/v1/repositories": {
+    "GET /api/jidoka.v1.SetupService/ListRepositories": {
       "body": {
         "repositories": [
           "acme/api",
           "acme/docs",
           "acme/web"
-        ],
-        "name": "mlindqvist"
+        ]
       }
     },
     "GET /api/jidoka.v1.PipelineService/ListPipelines": {
@@ -10009,39 +9960,39 @@
         ]
       }
     },
-    "GET /api/v1/settings/github": {
+    "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
       "body": {
         "handle": "acme-jidoka",
         "app": {
-          "id": 918273,
+          "id": "918273",
           "name": "acme-jidoka",
-          "install_url": "https://github.com/apps/acme-jidoka/installations/new"
+          "installUrl": "https://github.com/apps/acme-jidoka/installations/new"
         },
-        "auto_merge": true,
-        "github_issues": {
+        "autoMerge": true,
+        "issues": {
           "enabled": false,
-          "allowed_users": [],
+          "allowedUsers": [],
           "repositories": [],
           "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
         },
         "repositories": [
           {
-            "repo": "acme/api",
-            "default_branch": "main",
+            "repository": "acme/api",
+            "defaultBranch": "main",
             "protected": true,
             "admin": false,
             "warnings": []
           },
           {
-            "repo": "acme/web",
-            "default_branch": "main",
+            "repository": "acme/web",
+            "defaultBranch": "main",
             "protected": true,
             "admin": false,
             "warnings": []
           },
           {
-            "repo": "acme/docs",
-            "default_branch": "main",
+            "repository": "acme/docs",
+            "defaultBranch": "main",
             "protected": false,
             "admin": false,
             "warnings": [
@@ -10051,32 +10002,31 @@
         ]
       }
     },
-    "GET /api/v1/settings/linear": {
+    "GET /api/jidoka.v1.SetupService/GetLinearSettings": {
       "body": {
         "enabled": true,
-        "app_user_id": "5b0f3c6e-2d8a-4e71-9c14-7a3e5d9b1f02",
-        "allowed_users": [
+        "appUserId": "5b0f3c6e-2d8a-4e71-9c14-7a3e5d9b1f02",
+        "allowedUsers": [
           "maya@acme.dev",
           "omar@acme.dev",
           "priya@acme.dev"
         ],
         "pipeline": "default",
-        "preset": "default",
         "projects": [
           {
             "project": "API Platform",
-            "repo": "acme/api"
+            "repository": "acme/api"
           }
         ],
         "teams": [
           {
             "team": "WEB",
-            "repo": "acme/web"
+            "repository": "acme/web"
           }
         ],
-        "poll_seconds": 60,
-        "max_jobs_per_hour": 20,
-        "credential_env": [
+        "pollInterval": "60s",
+        "maxJobsPerHour": 20,
+        "credentialEnv": [
           "LINEAR_CLIENT_ID",
           "LINEAR_CLIENT_SECRET"
         ],
@@ -10084,199 +10034,193 @@
         "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/linear.md#set-it-up"
       }
     },
-    "GET /api/v1/tokens": {
+    "GET /api/jidoka.v1.TokenService/ListTokens": {
       "body": {
         "tokens": [
           {
             "name": "build-02",
-            "role": "runner",
+            "role": "TOKEN_ROLE_RUNNER",
             "prefix": "mch_8d3f",
-            "created_at": "2026-04-02T09:14:00Z",
-            "last_used_at": "2026-06-01T11:59:53Z"
+            "createdAt": "2026-04-02T09:14:00Z",
+            "lastUsedAt": "2026-06-01T11:59:53Z"
           },
           {
             "name": "ci-runner-old",
-            "role": "runner",
+            "role": "TOKEN_ROLE_RUNNER",
             "prefix": "mch_1b7e",
-            "created_at": "2026-01-19T13:40:00Z",
-            "last_used_at": "2026-05-30T17:48:12Z"
+            "createdAt": "2026-01-19T13:40:00Z",
+            "lastUsedAt": "2026-05-30T17:48:12Z"
           },
           {
             "name": "deploy-bot",
-            "role": "operator",
-            "scope": "run",
+            "role": "TOKEN_ROLE_OPERATOR",
+            "scope": "TOKEN_SCOPE_RUN",
             "prefix": "mch_c52a",
-            "created_at": "2026-03-11T16:02:00Z",
-            "last_used_at": "2026-06-01T11:09:27Z"
+            "createdAt": "2026-03-11T16:02:00Z",
+            "lastUsedAt": "2026-06-01T11:09:27Z"
           },
           {
             "name": "grafana",
-            "role": "operator",
-            "scope": "read",
+            "role": "TOKEN_ROLE_OPERATOR",
+            "scope": "TOKEN_SCOPE_READ",
             "prefix": "mch_47d0",
-            "created_at": "2026-05-04T08:30:00Z",
-            "last_used_at": "2026-06-01T11:55:00Z"
+            "createdAt": "2026-05-04T08:30:00Z",
+            "lastUsedAt": "2026-06-01T11:55:00Z"
           },
           {
             "name": "mac-studio",
-            "role": "runner",
+            "role": "TOKEN_ROLE_RUNNER",
             "prefix": "mch_e910",
-            "created_at": "2026-02-27T10:21:00Z",
-            "last_used_at": "2026-06-01T11:59:57Z"
+            "createdAt": "2026-02-27T10:21:00Z",
+            "lastUsedAt": "2026-06-01T11:59:57Z"
           },
           {
             "name": "old-ci",
-            "role": "all",
+            "role": "TOKEN_ROLE_ANY",
             "prefix": "mch_0a1c",
-            "created_at": "2025-11-03T12:00:00Z",
-            "last_used_at": "2026-02-14T09:00:00Z",
-            "revoked_at": "2026-02-20T10:15:00Z"
+            "createdAt": "2025-11-03T12:00:00Z",
+            "lastUsedAt": "2026-02-14T09:00:00Z",
+            "revokedAt": "2026-02-20T10:15:00Z"
           }
         ]
       }
     },
-    "POST /api/v1/tokens/build-02/regenerate": {
+    "POST /api/jidoka.v1.TokenService/RegenerateToken {\"name\":\"build-02\"}": {
       "body": {
-        "token": "mch_9b41f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0",
-        "name": "build-02",
-        "role": "runner",
-        "prefix": "mch_9b41",
+        "secret": "mch_9b41f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0f1x7ure0",
+        "token": {
+          "name": "build-02",
+          "role": "TOKEN_ROLE_RUNNER",
+          "prefix": "mch_9b41",
+          "createdAt": "2026-06-01T12:00:00Z"
+        },
         "tokens": [
           {
             "name": "build-02",
-            "role": "runner",
+            "role": "TOKEN_ROLE_RUNNER",
             "prefix": "mch_9b41",
-            "created_at": "2026-06-01T12:00:00Z"
+            "createdAt": "2026-06-01T12:00:00Z"
           },
           {
             "name": "ci-runner-old",
-            "role": "runner",
+            "role": "TOKEN_ROLE_RUNNER",
             "prefix": "mch_1b7e",
-            "created_at": "2026-01-19T13:40:00Z",
-            "last_used_at": "2026-05-30T17:48:12Z"
+            "createdAt": "2026-01-19T13:40:00Z",
+            "lastUsedAt": "2026-05-30T17:48:12Z"
           },
           {
             "name": "deploy-bot",
-            "role": "operator",
-            "scope": "run",
+            "role": "TOKEN_ROLE_OPERATOR",
+            "scope": "TOKEN_SCOPE_RUN",
             "prefix": "mch_c52a",
-            "created_at": "2026-03-11T16:02:00Z",
-            "last_used_at": "2026-06-01T11:09:27Z"
+            "createdAt": "2026-03-11T16:02:00Z",
+            "lastUsedAt": "2026-06-01T11:09:27Z"
           },
           {
             "name": "grafana",
-            "role": "operator",
-            "scope": "read",
+            "role": "TOKEN_ROLE_OPERATOR",
+            "scope": "TOKEN_SCOPE_READ",
             "prefix": "mch_47d0",
-            "created_at": "2026-05-04T08:30:00Z",
-            "last_used_at": "2026-06-01T11:55:00Z"
+            "createdAt": "2026-05-04T08:30:00Z",
+            "lastUsedAt": "2026-06-01T11:55:00Z"
           },
           {
             "name": "mac-studio",
-            "role": "runner",
+            "role": "TOKEN_ROLE_RUNNER",
             "prefix": "mch_e910",
-            "created_at": "2026-02-27T10:21:00Z",
-            "last_used_at": "2026-06-01T11:59:57Z"
+            "createdAt": "2026-02-27T10:21:00Z",
+            "lastUsedAt": "2026-06-01T11:59:57Z"
           },
           {
             "name": "old-ci",
-            "role": "all",
+            "role": "TOKEN_ROLE_ANY",
             "prefix": "mch_0a1c",
-            "created_at": "2025-11-03T12:00:00Z",
-            "last_used_at": "2026-02-14T09:00:00Z",
-            "revoked_at": "2026-02-20T10:15:00Z"
+            "createdAt": "2025-11-03T12:00:00Z",
+            "lastUsedAt": "2026-02-14T09:00:00Z",
+            "revokedAt": "2026-02-20T10:15:00Z"
           }
         ]
       }
     },
-    "GET /api/v1/team/members": {
+    "GET /api/jidoka.v1.TeamService/ListMembers": {
       "body": {
         "members": [
           {
             "id": "usr_9e1d7c4b2a08",
-            "role": "member",
-            "github_login": "jchen",
+            "role": "USER_ROLE_MEMBER",
+            "githubLogin": "jchen",
             "email": "jin@acme.dev",
             "name": "Jin Chen",
-            "avatar_url": "",
-            "invited_by": "usr_4f2a9c1e7b3d",
-            "disabled_at": null,
-            "last_seen_at": "2026-05-31T17:42:00Z",
-            "created_at": "2026-02-03T10:00:00Z",
-            "updated_at": "2026-02-03T10:00:00Z"
+            "invitedBy": "usr_4f2a9c1e7b3d",
+            "lastSeenAt": "2026-05-31T17:42:00Z",
+            "createdAt": "2026-02-03T10:00:00Z",
+            "updatedAt": "2026-02-03T10:00:00Z"
           },
           {
             "id": "usr_4f2a9c1e7b3d",
-            "role": "admin",
-            "github_login": "mlindqvist",
+            "role": "USER_ROLE_ADMIN",
+            "githubLogin": "mlindqvist",
             "email": "maya@acme.dev",
             "name": "Maya Lindqvist",
-            "avatar_url": "",
-            "disabled_at": null,
-            "last_seen_at": "2026-06-01T11:58:40Z",
-            "created_at": "2025-11-03T11:52:00Z",
-            "updated_at": "2025-11-03T11:52:00Z"
+            "lastSeenAt": "2026-06-01T11:58:40Z",
+            "createdAt": "2025-11-03T11:52:00Z",
+            "updatedAt": "2025-11-03T11:52:00Z"
           },
           {
             "id": "usr_2c8b5e0f9a17",
-            "role": "member",
-            "github_login": "omarh",
+            "role": "USER_ROLE_MEMBER",
+            "githubLogin": "omarh",
             "email": "omar@acme.dev",
             "name": "Omar Haddad",
-            "avatar_url": "",
-            "invited_by": "usr_4f2a9c1e7b3d",
-            "disabled_at": null,
-            "last_seen_at": "2026-06-01T11:21:00Z",
-            "created_at": "2026-01-12T09:30:00Z",
-            "updated_at": "2026-01-12T09:30:00Z"
+            "invitedBy": "usr_4f2a9c1e7b3d",
+            "lastSeenAt": "2026-06-01T11:21:00Z",
+            "createdAt": "2026-01-12T09:30:00Z",
+            "updatedAt": "2026-01-12T09:30:00Z"
           },
           {
             "id": "usr_7a3f1d6c8e25",
-            "role": "viewer",
-            "github_login": "praman",
+            "role": "USER_ROLE_VIEWER",
+            "githubLogin": "praman",
             "email": "priya@acme.dev",
             "name": "Priya Raman",
-            "avatar_url": "",
-            "invited_by": "usr_4f2a9c1e7b3d",
-            "disabled_at": null,
-            "last_seen_at": "2026-05-29T14:05:00Z",
-            "created_at": "2026-03-20T15:10:00Z",
-            "updated_at": "2026-04-01T08:00:00Z"
+            "invitedBy": "usr_4f2a9c1e7b3d",
+            "lastSeenAt": "2026-05-29T14:05:00Z",
+            "createdAt": "2026-03-20T15:10:00Z",
+            "updatedAt": "2026-04-01T08:00:00Z"
           },
           {
             "id": "usr_0b6e2f9d4c31",
-            "role": "member",
-            "github_login": "tvoss",
+            "role": "USER_ROLE_MEMBER",
+            "githubLogin": "tvoss",
             "email": "tobias@acme.dev",
             "name": "Tobias Voss",
-            "avatar_url": "",
-            "invited_by": "usr_4f2a9c1e7b3d",
-            "disabled_at": "2026-05-02T09:00:00Z",
-            "last_seen_at": "2026-04-28T16:30:00Z",
-            "created_at": "2025-12-01T10:00:00Z",
-            "updated_at": "2026-05-02T09:00:00Z"
+            "invitedBy": "usr_4f2a9c1e7b3d",
+            "disabledAt": "2026-05-02T09:00:00Z",
+            "lastSeenAt": "2026-04-28T16:30:00Z",
+            "createdAt": "2025-12-01T10:00:00Z",
+            "updatedAt": "2026-05-02T09:00:00Z"
           }
         ]
       }
     },
-    "GET /api/v1/team/invites": {
+    "GET /api/jidoka.v1.TeamService/ListInvites": {
       "body": {
         "invites": [
           {
             "id": "inv_5d1a8e3f7c92",
-            "role": "member",
-            "github_login": "sofiak",
-            "created_by": "usr_4f2a9c1e7b3d",
-            "expires_at": "2026-06-07T09:12:00Z",
-            "created_at": "2026-05-31T09:12:00Z"
+            "role": "USER_ROLE_MEMBER",
+            "githubLogin": "sofiak",
+            "createdBy": "usr_4f2a9c1e7b3d",
+            "expiresAt": "2026-06-07T09:12:00Z",
+            "createdAt": "2026-05-31T09:12:00Z"
           },
           {
             "id": "inv_a04c9b7e2f16",
-            "role": "viewer",
+            "role": "USER_ROLE_VIEWER",
             "email": "finance@acme.dev",
-            "created_by": "usr_4f2a9c1e7b3d",
-            "expires_at": "2026-06-04T15:40:00Z",
-            "created_at": "2026-05-28T15:40:00Z"
+            "createdBy": "usr_4f2a9c1e7b3d",
+            "expiresAt": "2026-06-04T15:40:00Z",
+            "createdAt": "2026-05-28T15:40:00Z"
           }
         ]
       }

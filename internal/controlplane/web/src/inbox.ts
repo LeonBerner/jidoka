@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
 import { described, jobs } from "./client";
@@ -24,17 +25,20 @@ export const failedWindowMillis = 7 * 24 * 60 * 60 * 1000;
 
 // canDecideGates reports whether a role may approve or deny a gate. The API
 // lets anyone with run access decide; a viewer reads only.
-export function canDecideGates(role: string | undefined): boolean {
-  return role !== "viewer";
+export function canDecideGates(role: UserRole | undefined): boolean {
+  return role !== UserRole.VIEWER;
 }
 
-// Who is signed in, as /api/v1/me says.
-type Me = { user?: { github_login?: string }; token_name?: string } | null | undefined;
+// Who is signed in, as IdentityService.GetMe says. Only the identity matters here.
+type Me = Pick<GetMeResponse, "identity"> | null | undefined;
 
 // viewerHandle is the name the API records in a job's createdBy for the person
 // signed in: the GitHub login, or the token's name.
 export function viewerHandle(me: Me): string {
-  return me?.user?.github_login || me?.token_name || "";
+  const identity = me?.identity;
+  if (identity?.case === "user") return identity.value.githubLogin;
+  if (identity?.case === "tokenName") return identity.value;
+  return "";
 }
 
 // InboxItem is one thing that waits on the person: a gate to decide, or a job
@@ -43,7 +47,7 @@ export type InboxItem = { kind: "gate" | "failed"; job: Job; since: Timestamp | 
 
 // inboxItems turns the inbox request's jobs into the inbox. Gates come first,
 // the longest waiting on top; then failures, the newest on top.
-export function inboxItems(list: Job[] = [], { me, role, now = Date.now() }: { me?: Me; role?: string; now?: number } = {}): InboxItem[] {
+export function inboxItems(list: Job[] = [], { me, role, now = Date.now() }: { me?: Me; role?: UserRole; now?: number } = {}): InboxItem[] {
   const handle = viewerHandle(me);
   const gates: InboxItem[] = canDecideGates(role)
     ? list.filter(job => job.state === JobState.WAITING).map(job => ({ kind: "gate", job, since: job.gate?.waitingSince ?? job.updatedAt }))

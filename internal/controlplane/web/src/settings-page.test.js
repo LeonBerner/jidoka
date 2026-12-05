@@ -3,34 +3,79 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectReply, isAgentsCall, isJobsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAgentsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
+
+const c = await contract();
 
 // The factory's files as the API names their state, for the ones a test marks.
 const fileStatuses = { edited: "FACTORY_FILE_STATUS_EDITED", outdated: "FACTORY_FILE_STATUS_OUTDATED", missing: "FACTORY_FILE_STATUS_MISSING" };
 
 const check = (name, ok, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
-test("Settings: a new install opens on the overview, each page has a route, and projects and tokens change", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/", pretendToBeVisual: true });
+// procedureOf names the method a request calls, such as "SetupService/GetSetup".
+// A Connect read carries its request in the query, so the path alone names it.
+const procedureOf = url => String(url).split("?")[0].replace("/api/jidoka.v1.", "");
+
+// shell answers what the app asks outside Settings: who is signed in, and the
+// pages the shell polls. It returns nothing for any other call. A session that
+// is not signed in is refused every call but the ones that sign in.
+function shell(url, session) {
+  const name = procedureOf(url);
+  if (name === "IdentityService/GetAuthStatus") return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ authenticated: session.signedIn }));
+  if (name === "IdentityService/SignIn") { session.signedIn = true; return connectReply({ tokenName: "alice" }); }
+  if (name === "IdentityService/SignOut") { session.signedIn = false; return connectReply({}); }
+  if (!session.signedIn) return connectFailure("unauthenticated", "a token is required");
+  if (name === "IdentityService/GetMe") return c.reply(c.GetMeResponseSchema, c.me());
+  if (name === "SetupService/ListRepositories") return connectReply({ repositories: [] });
+  if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
+  if (name === "JobService/ListJobs") return connectReply({ doneTotal: 0 });
+  return undefined;
+}
+
+// mountApp starts the app in a fresh DOM at url, every request answered by
+// fetchImpl, and unmounts it when the test ends.
+async function mountApp(context, { url, fetchImpl, copied }) {
+  const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const previous = new Map();
   for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
+  if (copied) Object.defineProperty(dom.window.navigator, "clipboard", { configurable: true, value: { writeText: async value => { copied.text = value; } } });
+  globalThis.fetch = fetchImpl;
+  const server = await testVite();
+  let root;
+  context.after(async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    await act(async () => root?.unmount());
+    dom.window.close();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+}
+
+const heading = () => document.querySelector("h1")?.textContent;
+const go = async hash => act(async () => {
+  window.location.hash = hash;
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+});
+
+test("Settings: a new install opens on the overview, each page has a route, and projects and tokens change", { timeout: 30000 }, async context => {
+  const session = { signedIn: true };
   let projects = [];
   let runner = false;
   let linear = false;
-  let signedIn = true;
   let factoryUpdates = [];
   const added = [];
   const created = [];
   const regenerated = [];
   const revoked = [];
-  let copiedText = "";
-  Object.defineProperty(dom.window.navigator, "clipboard", {
-    configurable: true,
-    value: { writeText: async value => { copiedText = value; } },
-  });
+  const copied = { text: "" };
   const setup = () => ({
     ready: projects.length > 0,
     checks: [
@@ -48,171 +93,148 @@ test("Settings: a new install opens on the overview, each page has a route, and 
       }] : []),
     ],
     projects,
-    install_url: "https://github.com/apps/jidokaagent/installations/new",
-    ...(factoryUpdates.length ? { factory_updates: factoryUpdates } : {}),
+    installUrl: "https://github.com/apps/jidokaagent/installations/new",
+    ...(factoryUpdates.length ? { factoryUpdates: factoryUpdates.map(file => ({ path: file.path, status: fileStatuses[file.status] })) } : {}),
   });
   const now = new Date().toISOString();
   let tokens = [
-    { name: "alice", role: "operator", prefix: "mch_1a2b", created_at: "2026-11-01T12:00:00Z", last_used_at: now, current: true },
-    { name: "vm-runner", role: "runner", created_at: "2026-11-02T12:00:00Z" },
-    { name: "old", role: "all", created_at: "2026-10-01T12:00:00Z", revoked_at: "2026-10-05T12:00:00Z" },
+    { name: "alice", role: "TOKEN_ROLE_OPERATOR", prefix: "mch_1a2b", createdAt: "2026-11-01T12:00:00Z", lastUsedAt: now, current: true },
+    { name: "vm-runner", role: "TOKEN_ROLE_RUNNER", createdAt: "2026-11-02T12:00:00Z" },
+    { name: "old", role: "TOKEN_ROLE_ANY", createdAt: "2026-10-01T12:00:00Z", revokedAt: "2026-10-05T12:00:00Z" },
   ];
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
-  globalThis.fetch = async (url, options = {}) => {
-    if (url === "/api/v1/auth/status") return reply(200, { authenticated: signedIn, methods: [], token_signin_enabled: true });
-    if (!signedIn) return reply(401, { error: "a token is required" });
-    if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
-    if (url === "/api/v1/setup") return reply(200, setup());
-    if (url === "/api/v1/projects" && options.method === "POST") {
-      const { repo } = JSON.parse(options.body);
-      added.push(repo);
-      if (repo === "owner/missing") return reply(400, { error: "the GitHub App is not installed on owner/missing" });
-      projects = [{ repo, source: "app", added_by: "alice" }];
-      return reply(200, setup());
-    }
-    if (url === "/api/v1/projects/owner/web" && options.method === "DELETE") { projects = []; return reply(200, setup()); }
-    if (url === "/api/v1/settings/github") return reply(200, {
-      handle: "jidoka-bot", auto_merge: true, app: { id: 42, name: "jidokaagent[bot]", install_url: "https://github.com/apps/jidokaagent/installations/new" },
-      repositories: [
-        { repo: "owner/web", default_branch: "main", protected: true, admin: false, warnings: [] },
-        { repo: "owner/api", default_branch: "trunk", protected: false, admin: true, warnings: ["trunk has no branch protection, and auto-merge is on.", "The login is an admin here."] },
-      ],
-    });
-    if (url === "/api/v1/settings/linear") return reply(200, linear
-      ? { enabled: true, app_user_id: "app-1", allowed_users: ["alice@example.com"], preset: "default", teams: [], poll_seconds: 60, max_jobs_per_hour: 10, credential_env: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"], renews: true, docs: "https://example.com/linear.md#set-it-up" }
-      : { enabled: false, allowed_users: [], teams: [], credential_env: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"], renews: true, docs: "https://example.com/linear.md#set-it-up" });
-    if (url === "/api/v1/tokens" && (!options.method || options.method === "GET")) return reply(200, { tokens });
-    if (url === "/api/v1/tokens" && options.method === "POST") {
-      const { name, role, scope } = JSON.parse(options.body);
-      created.push(scope ? { name, role, scope } : { name, role });
-      if (tokens.some(token => token.name === name && !token.revoked_at)) return reply(409, { error: "an active token with this name exists" });
-      const secret = `mch_abcd${"0".repeat(60)}`;
-      const prefix = secret.slice(0, 8);
-      const entry = { name, role, ...(scope ? { scope } : {}), prefix, created_at: now };
-      tokens = [...tokens, entry];
-      return reply(201, { token: secret, name, role, ...(scope ? { scope } : {}), prefix, tokens });
-    }
-    if (url.startsWith("/api/v1/tokens/") && url.endsWith("/regenerate") && options.method === "POST") {
-      const name = decodeURIComponent(url.slice("/api/v1/tokens/".length, -"/regenerate".length));
-      regenerated.push(name);
-      const existing = tokens.find(token => token.name === name && !token.revoked_at);
-      if (!existing) return reply(404, { error: `no active token is named ${name}` });
-      const secret = `mch_ef99${"1".repeat(60)}`;
-      const prefix = secret.slice(0, 8);
-      tokens = [
-        ...tokens.map(token => token === existing ? { ...token, revoked_at: now, current: false } : token),
-        { name, role: existing.role, ...(existing.scope ? { scope: existing.scope } : {}), prefix, created_at: now, current: existing.current },
-      ];
-      return reply(200, { token: secret, name, role: existing.role, ...(existing.scope ? { scope: existing.scope } : {}), prefix, tokens });
-    }
-    if (url.startsWith("/api/v1/tokens/") && options.method === "DELETE") {
-      const name = decodeURIComponent(url.slice("/api/v1/tokens/".length));
-      revoked.push(name);
-      if (name === "alice") { signedIn = false; return { ok: true, status: 204, json: async () => null }; }
-      tokens = tokens.map(token => token.name === name && !token.revoked_at ? { ...token, revoked_at: now } : token);
-      return reply(200, { tokens });
-    }
-    if (isPipelinesCall(url, "ListPipelines")) return connectReply({
-      defaultPipeline: "default",
-      pipelines: [
-        {
-          name: "default",
-          description: "Implement and open a pull request.",
-          timeout: "3600s",
-          steps: [
-            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: "300s" },
-            { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude", model: "opus" }] },
-            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "sonnet" }] },
+  await mountApp(context, {
+    url: "http://localhost/#/",
+    copied,
+    fetchImpl: async (url, options = {}) => {
+      const answered = shell(url, session);
+      if (answered) return answered;
+      switch (procedureOf(url)) {
+        case "SetupService/GetSetup": return connectReply({ setup: setup() });
+        case "SetupService/AddProject": {
+          const { repository } = connectRequest(url, options);
+          added.push(repository);
+          if (repository === "owner/missing") return connectFailure("invalid_argument", "the GitHub App is not installed on owner/missing");
+          projects = [{ repository, source: "PROJECT_SOURCE_APP", addedBy: "alice" }];
+          return connectReply({ setup: setup() });
+        }
+        case "SetupService/RemoveProject":
+          projects = [];
+          return connectReply({ setup: setup() });
+        case "SetupService/GetGitHubSettings": return connectReply({
+          handle: "jidoka-bot", autoMerge: true, app: { id: "42", name: "jidokaagent[bot]", installUrl: "https://github.com/apps/jidokaagent/installations/new" },
+          repositories: [
+            { repository: "owner/web", defaultBranch: "main", protected: true, admin: false, warnings: [] },
+            { repository: "owner/api", defaultBranch: "trunk", protected: false, admin: true, warnings: ["trunk has no branch protection, and auto-merge is on.", "The login is an admin here."] },
           ],
-        },
-        {
-          name: "neon",
-          description: "Default pipeline on Antigravity.",
-          extends: "default",
-          harness: "agy",
-          model: "gemini-4-neon-high",
-          timeout: "3600s",
-          steps: [
-            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: "300s" },
-            { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "agy", model: "gemini-4-neon-high" }] },
-            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "opus" }] },
-          ],
-        },
-      ],
-      factoryUpdates: factoryUpdates.map(file => ({ path: file.path, status: fileStatuses[file.status] })),
-    });
-    if (isAgentsCall(url, "ListAgents")) return connectReply({
-      agents: [
-        {
-          name: "implement",
-          harness: "claude",
-          model: "opus",
-          prompt: "Implement the requested change with tests.",
-          uses: [
-            { pipeline: "default", step: "implement", harness: "claude", model: "opus" },
-            { pipeline: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
-          ],
-        },
-        {
-          name: "review",
-          harness: "claude",
-          model: "sonnet",
-          prompt: "Review the diff carefully.",
-          uses: [
-            { pipeline: "default", step: "review", harness: "claude", model: "sonnet" },
-            { pipeline: "neon", step: "review", harness: "claude", model: "opus" },
-          ],
-        },
-        {
-          name: "implement-legacy",
-          harness: "codex",
-          model: "gpt-5",
-          prompt: "Implement the requested change with tests.",
-          uses: [
-            { pipeline: "legacy", step: "implement", harness: "codex", model: "gpt-5" },
-          ],
-        },
-        {
-          name: "spec-writer",
-          harness: "agy",
-          prompt: "Write a detailed specification.",
-          uses: [
-            { pipeline: "spec", step: "write", harness: "agy" },
-          ],
-        },
-        {
-          name: "unused-codex",
-          harness: "codex",
-          prompt: "Legacy unused instructions.",
-        },
-      ],
-    });
-    if (isJobsCall(url, "ListJobs")) return connectReply({ doneTotal: 0 });
-    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-    return reply(404, { error: `no route ${url}` });
-  };
-  const server = await testVite();
-  let root;
-  context.after(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    await act(async () => root?.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else delete globalThis[name];
-    }
+        });
+        case "SetupService/GetLinearSettings": return connectReply(linear
+          ? { enabled: true, appUserId: "app-1", allowedUsers: ["alice@example.com"], pipeline: "default", pollInterval: "60s", maxJobsPerHour: 10, credentialEnv: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"], renews: true, docs: "https://example.com/linear.md#set-it-up" }
+          : { enabled: false, credentialEnv: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"], renews: true, docs: "https://example.com/linear.md#set-it-up" });
+        case "TokenService/ListTokens": return connectReply({ tokens });
+        case "TokenService/CreateToken": {
+          const { name, role, scope } = connectRequest(url, options);
+          created.push(scope ? { name, role, scope } : { name, role });
+          if (tokens.some(token => token.name === name && !token.revokedAt)) return connectFailure("already_exists", "an active token with this name exists");
+          const secret = `mch_abcd${"0".repeat(60)}`;
+          const entry = { name, role, ...(scope ? { scope } : {}), prefix: secret.slice(0, 8), createdAt: now };
+          tokens = [...tokens, entry];
+          return connectReply({ secret, token: entry, tokens });
+        }
+        case "TokenService/RegenerateToken": {
+          const { name } = connectRequest(url, options);
+          regenerated.push(name);
+          const existing = tokens.find(token => token.name === name && !token.revokedAt);
+          if (!existing) return connectFailure("not_found", `no active token is named ${name}`);
+          const secret = `mch_ef99${"1".repeat(60)}`;
+          const entry = { name, role: existing.role, ...(existing.scope ? { scope: existing.scope } : {}), prefix: secret.slice(0, 8), createdAt: now, ...(existing.current ? { current: true } : {}) };
+          tokens = [...tokens.map(token => token === existing ? { ...token, revokedAt: now, current: false } : token), entry];
+          return connectReply({ secret, token: entry, tokens });
+        }
+        case "TokenService/RevokeToken": {
+          const { name } = connectRequest(url, options);
+          revoked.push(name);
+          tokens = tokens.map(token => token.name === name && !token.revokedAt ? { ...token, revokedAt: now } : token);
+          if (name === "alice") session.signedIn = false;
+          return connectReply({ tokens });
+        }
+        default:
+      }
+      if (isPipelinesCall(url, "ListPipelines")) return connectReply({
+        defaultPipeline: "default",
+        pipelines: [
+          {
+            name: "default",
+            description: "Implement and open a pull request.",
+            timeout: "3600s",
+            steps: [
+              { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: "300s" },
+              { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude", model: "opus" }] },
+              { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "sonnet" }] },
+            ],
+          },
+          {
+            name: "neon",
+            description: "Default pipeline on Antigravity.",
+            extends: "default",
+            harness: "agy",
+            model: "gemini-4-neon-high",
+            timeout: "3600s",
+            steps: [
+              { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: "300s" },
+              { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "agy", model: "gemini-4-neon-high" }] },
+              { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "opus" }] },
+            ],
+          },
+        ],
+        factoryUpdates: factoryUpdates.map(file => ({ path: file.path, status: fileStatuses[file.status] })),
+      });
+      if (isAgentsCall(url, "ListAgents")) return connectReply({
+        agents: [
+          {
+            name: "implement",
+            harness: "claude",
+            model: "opus",
+            prompt: "Implement the requested change with tests.",
+            uses: [
+              { pipeline: "default", step: "implement", harness: "claude", model: "opus" },
+              { pipeline: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
+            ],
+          },
+          {
+            name: "review",
+            harness: "claude",
+            model: "sonnet",
+            prompt: "Review the diff carefully.",
+            uses: [
+              { pipeline: "default", step: "review", harness: "claude", model: "sonnet" },
+              { pipeline: "neon", step: "review", harness: "claude", model: "opus" },
+            ],
+          },
+          {
+            name: "implement-legacy",
+            harness: "codex",
+            model: "gpt-5",
+            prompt: "Implement the requested change with tests.",
+            uses: [{ pipeline: "legacy", step: "implement", harness: "codex", model: "gpt-5" }],
+          },
+          {
+            name: "spec-writer",
+            harness: "agy",
+            prompt: "Write a detailed specification.",
+            uses: [{ pipeline: "spec", step: "write", harness: "agy" }],
+          },
+          {
+            name: "unused-codex",
+            harness: "codex",
+            prompt: "Legacy unused instructions.",
+          },
+        ],
+      });
+      return connectFailure("not_found", `no route ${url}`);
+    },
   });
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const heading = () => document.querySelector("h1")?.textContent;
   const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
-  const go = async hash => act(async () => {
-    window.location.hash = hash;
-    window.dispatchEvent(new window.HashChangeEvent("hashchange"));
-  });
 
   // A new install opens on the overview until every required step is done.
   await eventually(() => assert.equal(window.location.hash, "#/settings/overview"));
@@ -379,7 +401,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.match(document.querySelector("#token-role-note").textContent, /Polls for runs/);
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
   await eventually(() => assert.ok(document.querySelector('[aria-label="New token value"]')));
-  assert.deepEqual(created, [{ name: "mac-mini", role: "runner" }]);
+  assert.deepEqual(created, [{ name: "mac-mini", role: "TOKEN_ROLE_RUNNER" }]);
   assert.equal(document.querySelector("[data-token-form]"), null, "the form closes once the token is made");
   const reveal = document.querySelector('[aria-label="New token value"]');
   assert.match(reveal.textContent, /Copy the token for mac-mini now/);
@@ -390,7 +412,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.equal(secretField.readOnly, true);
   assert.equal(document.activeElement, secretField, "the secret takes the focus");
   await act(async () => reveal.querySelector('button[aria-label="Copy token"]').click());
-  assert.equal(copiedText, `mch_abcd${"0".repeat(60)}`);
+  assert.equal(copied.text, `mch_abcd${"0".repeat(60)}`);
   await eventually(() => assert.match(reveal.querySelector('[data-slot="copy-status"]').textContent, /Copied/));
   assert.equal(activeRows().length, 3);
   assert.match(activeRows()[2].textContent, /mac-mini.*Runner.*mch_abcd…/);
@@ -407,7 +429,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   assert.equal(document.querySelector("[data-token-form]"), null);
   assert.equal(document.activeElement, newToken());
 
-  // Creating scoped bot tokens sends role=operator with scope=run/read and shows scope badges on each row.
+  // Creating scoped bot tokens sends the operator role with the run or read scope and shows scope badges on each row.
   await act(async () => newToken().click());
   await type("#token-name", "grokbot");
   await act(async () => {
@@ -417,7 +439,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   });
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
   await eventually(() => assert.equal(activeRows().length, 4));
-  assert.deepEqual(created[1], { name: "grokbot", role: "operator", scope: "run" });
+  assert.deepEqual(created[1], { name: "grokbot", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_RUN" });
   assert.match(activeRows()[3].textContent, /grokbot.*Bot.*Runs jobs.*mch_abcd…/);
   await act(async () => done().click());
 
@@ -430,7 +452,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   });
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
   await eventually(() => assert.equal(activeRows().length, 5));
-  assert.deepEqual(created[2], { name: "watcher", role: "operator", scope: "read" });
+  assert.deepEqual(created[2], { name: "watcher", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_READ" });
   assert.match(activeRows()[4].textContent, /watcher.*Bot.*Read only.*mch_abcd…/);
   await act(async () => done().click());
 
@@ -491,47 +513,35 @@ test("Settings: a new install opens on the overview, each page has a route, and 
 });
 
 test("Settings: cold loads show layout-matched skeletons, cached tab switches render immediately while revalidating, errors show cleanly, and sign-out clears the cache", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview", pretendToBeVisual: true });
-  const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
-
-  let signedIn = true;
+  const session = { signedIn: true };
   let githubHandle = "jidoka-bot";
   let setupVersion = 1;
-  let holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/jidoka.v1.PipelineService/ListPipelines", "/api/jidoka.v1.AgentService/ListAgents"]);
-  let failRoutes = new Map();
+  const allHeld = ["SetupService/GetSetup", "SetupService/GetGitHubSettings", "SetupService/GetLinearSettings", "TokenService/ListTokens", "PipelineService/ListPipelines", "AgentService/ListAgents"];
+  let holdRoutes = new Set(allHeld);
+  const failRoutes = new Map();
   const pending = new Map();
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
   const makeSetup = () => ({
-    ready: true,
-    checks: [
-      check("GitHub", true),
-      check("Runner", true),
-      check("Projects", true),
-    ],
-    projects: [{ repo: `owner/web-v${setupVersion}`, source: "app", added_by: "alice" }],
-    install_url: "https://github.com/apps/jidokaagent/installations/new",
+    setup: {
+      ready: true,
+      checks: [check("GitHub", true), check("Runner", true), check("Projects", true)],
+      projects: [{ repository: `owner/web-v${setupVersion}`, source: "PROJECT_SOURCE_APP", addedBy: "alice" }],
+      installUrl: "https://github.com/apps/jidokaagent/installations/new",
+    },
   });
   const makeGitHub = () => ({
     handle: githubHandle,
-    auto_merge: false,
-    app: { id: 42, name: "jidokaagent[bot]", install_url: "https://github.com/apps/jidokaagent/installations/new" },
-    repositories: [{ repo: "owner/web", default_branch: "main", protected: true, admin: false, warnings: [] }],
+    app: { id: "42", name: "jidokaagent[bot]", installUrl: "https://github.com/apps/jidokaagent/installations/new" },
+    repositories: [{ repository: "owner/web", defaultBranch: "main", protected: true, admin: false, warnings: [] }],
   });
   const makeLinear = () => ({
     enabled: false,
-    allowed_users: [],
-    teams: [],
-    credential_env: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"],
+    credentialEnv: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"],
     renews: true,
     docs: "https://example.com/linear.md",
   });
   const makeTokens = () => ({
-    tokens: [{ name: "alice", role: "operator", prefix: "mch_1a2b", created_at: "2026-11-01T12:00:00Z", current: true }],
+    tokens: [{ name: "alice", role: "TOKEN_ROLE_OPERATOR", prefix: "mch_1a2b", createdAt: "2026-11-01T12:00:00Z", current: true }],
   });
   const makePipelines = () => ({
     defaultPipeline: "default",
@@ -541,70 +551,40 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     agents: [{ name: "implement", harness: "claude", model: "opus", prompt: "Implement.", uses: [{ pipeline: "default", step: "checkout", harness: "claude", model: "opus" }] }],
   });
 
-  const respond = url => {
-    if (failRoutes.has(url)) return reply(500, { error: failRoutes.get(url) });
-    if (url === "/api/v1/setup") return reply(200, makeSetup());
-    if (url === "/api/v1/settings/github") return reply(200, makeGitHub());
-    if (url === "/api/v1/settings/linear") return reply(200, makeLinear());
-    if (url === "/api/v1/tokens") return reply(200, makeTokens());
-    if (url === "/api/jidoka.v1.PipelineService/ListPipelines") return connectReply(makePipelines());
-    if (url === "/api/jidoka.v1.AgentService/ListAgents") return connectReply(makeAgents());
-    return reply(404, { error: `no route ${url}` });
+  const respond = route => {
+    if (failRoutes.has(route)) return connectFailure("internal", failRoutes.get(route));
+    switch (route) {
+      case "SetupService/GetSetup": return connectReply(makeSetup());
+      case "SetupService/GetGitHubSettings": return connectReply(makeGitHub());
+      case "SetupService/GetLinearSettings": return connectReply(makeLinear());
+      case "TokenService/ListTokens": return connectReply(makeTokens());
+      case "PipelineService/ListPipelines": return connectReply(makePipelines());
+      case "AgentService/ListAgents": return connectReply(makeAgents());
+      default: return connectFailure("not_found", `no route ${route}`);
+    }
   };
 
-  globalThis.fetch = async (url, options = {}) => {
-    if (url === "/api/v1/auth/status") {
-      return reply(200, { authenticated: signedIn, methods: [], token_signin_enabled: true });
-    }
-    if (url === "/api/v1/session" && options.method === "POST") {
-      signedIn = true;
-      return reply(200, { name: "alice" });
-    }
-    if (url === "/api/v1/session" && options.method === "DELETE") {
-      signedIn = false;
-      return { ok: true, status: 204, json: async () => null };
-    }
-    if (!signedIn) return reply(401, { error: "a token is required" });
-    if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
-    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-    // A Connect read carries its request in the query, so a route is its path.
-    const route = String(url).split("?")[0];
-    if (holdRoutes.has(route)) {
-      return new Promise(resolve => {
-        if (!pending.has(route)) pending.set(route, []);
-        pending.get(route).push(() => resolve(respond(route)));
-      });
-    }
-    return respond(route);
-  };
-
-  const release = async url => {
-    await eventually(() => assert.ok((pending.get(url) || []).length > 0, `expected pending request for ${url}`));
-    const resolvers = pending.get(url).splice(0);
-    await act(async () => { for (const done of resolvers) done(); });
-  };
-
-  const server = await testVite();
-  let root;
-  context.after(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    await act(async () => root?.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else delete globalThis[name];
-    }
+  await mountApp(context, {
+    url: "http://localhost/#/settings/overview",
+    fetchImpl: async url => {
+      const answered = shell(url, session);
+      if (answered) return answered;
+      const route = procedureOf(url);
+      if (holdRoutes.has(route)) {
+        return new Promise(resolve => {
+          if (!pending.has(route)) pending.set(route, []);
+          pending.get(route).push(() => resolve(respond(route)));
+        });
+      }
+      return respond(route);
+    },
   });
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const heading = () => document.querySelector("h1")?.textContent;
-  const go = async hash => act(async () => {
-    window.location.hash = hash;
-    window.dispatchEvent(new window.HashChangeEvent("hashchange"));
-  });
+  const release = async route => {
+    await eventually(() => assert.ok((pending.get(route) || []).length > 0, `expected pending request for ${route}`));
+    const resolvers = pending.get(route).splice(0);
+    await act(async () => { for (const resolve of resolvers) resolve(); });
+  };
 
   // Cold load on Overview: shows layout-matched skeleton with subtitle skeleton and role="status", no bare page-note.
   await eventually(() => assert.equal(heading(), "Overview"));
@@ -651,18 +631,18 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 3, "and three agent rows");
 
   // Cold error state replaces the skeleton with role="alert" without leaving a loading status behind.
-  failRoutes.set("/api/v1/settings/github", "github rate limit exceeded");
-  holdRoutes.delete("/api/v1/settings/github");
+  failRoutes.set("SetupService/GetGitHubSettings", "github rate limit exceeded");
+  holdRoutes.delete("SetupService/GetGitHubSettings");
   await go("#/settings/github");
   await eventually(() => assert.match(document.querySelector('[role="alert"]')?.textContent || "", /Github rate limit exceeded\./));
   assert.equal(document.querySelector("[data-settings-skeleton]"), null);
   assert.ok(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error");
-  failRoutes.delete("/api/v1/settings/github");
+  failRoutes.delete("SetupService/GetGitHubSettings");
 
   // Populate caches for all tabs by releasing requests cleanly.
   holdRoutes = new Set();
   for (const resolvers of pending.values()) {
-    await act(async () => { for (const done of resolvers.splice(0)) done(); });
+    await act(async () => { for (const resolve of resolvers.splice(0)) resolve(); });
   }
   await go("#/settings/overview");
   await eventually(() => assert.match(document.querySelector("[data-settings-sub]")?.textContent || "", /^Jidoka is ready to take jobs$/));
@@ -677,7 +657,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1));
 
   // Now hold requests again and switch between cached tabs: cached data renders immediately with no skeleton flash.
-  holdRoutes = new Set(["/api/v1/setup", "/api/v1/settings/github", "/api/v1/settings/linear", "/api/v1/tokens", "/api/jidoka.v1.PipelineService/ListPipelines", "/api/jidoka.v1.AgentService/ListAgents"]);
+  holdRoutes = new Set(allHeld);
   setupVersion = 2;
   await go("#/settings/projects");
   assert.equal(heading(), "Projects");
@@ -685,7 +665,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/web-v1/);
   assert.equal(document.querySelector('[aria-label="Remove owner/web-v1"]').disabled, false, "background refresh does not disable actions");
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Projects"]'), "shows subtle refresh indicator");
-  await release("/api/v1/setup");
+  await release("SetupService/GetSetup");
   await eventually(() => assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/web-v2/));
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
@@ -695,34 +675,34 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   assert.equal(document.querySelector("[data-settings-skeleton]"), null, "GitHub renders cached data immediately");
   assert.match(document.querySelector("[data-github-connection]").textContent, /jidoka-bot/);
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing GitHub"]'));
-  await release("/api/v1/settings/github");
+  await release("SetupService/GetGitHubSettings");
   await eventually(() => assert.match(document.querySelector("[data-github-connection]").textContent, /jidoka-bot-v2/));
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   // Background revalidation error on a cached tab shows an alert while keeping cached content visible.
-  failRoutes.set("/api/v1/settings/linear", "linear api unavailable");
+  failRoutes.set("SetupService/GetLinearSettings", "linear api unavailable");
   await go("#/settings/linear");
   assert.equal(document.querySelector("[data-settings-skeleton]"), null);
   assert.match(document.querySelector("[data-linear-howto]").textContent, /LINEAR_CLIENT_ID/);
-  await release("/api/v1/settings/linear");
+  await release("SetupService/GetLinearSettings");
   await eventually(() => assert.match(document.querySelector('[role="alert"]')?.textContent || "", /Linear api unavailable\./));
   assert.match(document.querySelector("[data-linear-howto]").textContent, /LINEAR_CLIENT_ID/, "cached Linear view stays visible on refresh failure");
-  failRoutes.delete("/api/v1/settings/linear");
+  failRoutes.delete("SetupService/GetLinearSettings");
 
   // Tokens and Presets also render immediately from SWR cache while background refresh is pending.
   await go("#/settings/tokens");
   assert.equal(document.querySelector("[data-settings-skeleton]"), null);
   assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1);
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Tokens"]'));
-  await release("/api/v1/tokens");
+  await release("TokenService/ListTokens");
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   await go("#/settings/pipelines");
   assert.equal(document.querySelector("[data-settings-skeleton]"), null);
   assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1);
   assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Pipelines and agents"]'));
-  await release("/api/jidoka.v1.PipelineService/ListPipelines");
-  await release("/api/jidoka.v1.AgentService/ListAgents");
+  await release("PipelineService/ListPipelines");
+  await release("AgentService/ListAgents");
   await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
 
   // Signing out clears both the SWR resource cache and setup state so the next session cold-loads with skeletons.
@@ -740,113 +720,67 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 });
 
 test("Settings: mutations on cached Projects and Tokens tabs are not overwritten by stale in-flight background GETs", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/tokens", pretendToBeVisual: true });
-  const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
-
+  const session = { signedIn: true };
   const now = new Date().toISOString();
-  let projects = [{ repo: "owner/web", source: "app", added_by: "alice" }];
-  let tokens = [
-    { name: "alice", role: "operator", prefix: "mch_1a2b", created_at: "2026-11-01T12:00:00Z", current: true },
-  ];
+  let projects = [{ repository: "owner/web", source: "PROJECT_SOURCE_APP", addedBy: "alice" }];
+  let tokens = [{ name: "alice", role: "TOKEN_ROLE_OPERATOR", prefix: "mch_1a2b", createdAt: "2026-11-01T12:00:00Z", current: true }];
   let holdRoutes = new Set();
   const pending = new Map();
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
   const makeSetup = () => ({
-    ready: projects.length > 0,
-    checks: [
-      check("GitHub", true),
-      check("Runner", true),
-      check("Projects", projects.length > 0),
-    ],
-    projects: projects.map(project => ({ ...project })),
-    install_url: "https://github.com/apps/jidokaagent/installations/new",
+    setup: {
+      ready: projects.length > 0,
+      checks: [check("GitHub", true), check("Runner", true), check("Projects", projects.length > 0)],
+      projects: projects.map(project => ({ ...project })),
+      installUrl: "https://github.com/apps/jidokaagent/installations/new",
+    },
   });
-
-  globalThis.fetch = async (url, options = {}) => {
-    const method = options.method || "GET";
-    if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
-    if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: [], name: "alice" });
-    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-    if (url === "/api/v1/settings/github") return reply(200, {
-      handle: "jidoka-bot",
-      auto_merge: false,
-      app: { id: 42, name: "jidokaagent[bot]" },
-      repositories: [],
+  // holdOrReply snapshots the pre-mutation response when a read starts, and
+  // holds it back while its route is held.
+  const holdOrReply = (route, snapshot) => {
+    if (!holdRoutes.has(route)) return connectReply(snapshot);
+    return new Promise(resolve => {
+      if (!pending.has(route)) pending.set(route, []);
+      pending.get(route).push(() => resolve(connectReply(snapshot)));
     });
-    if (url === "/api/v1/setup" && method === "GET") {
-      // Snapshot the pre-mutation response when the request starts.
-      const snapshot = makeSetup();
-      if (holdRoutes.has(url)) {
-        return new Promise(resolve => {
-          if (!pending.has(url)) pending.set(url, []);
-          pending.get(url).push(() => resolve(reply(200, snapshot)));
-        });
-      }
-      return reply(200, snapshot);
-    }
-    if (url === "/api/v1/projects" && method === "POST") {
-      const { repo } = JSON.parse(options.body);
-      projects = [...projects, { repo, source: "app", added_by: "alice" }];
-      return reply(200, makeSetup());
-    }
-    if (url.startsWith("/api/v1/projects/") && method === "DELETE") {
-      const repo = url.slice("/api/v1/projects/".length).split("/").map(decodeURIComponent).join("/");
-      projects = projects.filter(project => project.repo !== repo);
-      return reply(200, makeSetup());
-    }
-    if (url === "/api/v1/tokens" && method === "GET") {
-      // Snapshot the pre-mutation token list when the request starts.
-      const snapshot = { tokens: tokens.map(token => ({ ...token })) };
-      if (holdRoutes.has(url)) {
-        return new Promise(resolve => {
-          if (!pending.has(url)) pending.set(url, []);
-          pending.get(url).push(() => resolve(reply(200, snapshot)));
-        });
-      }
-      return reply(200, snapshot);
-    }
-    if (url === "/api/v1/tokens" && method === "POST") {
-      const { name, role } = JSON.parse(options.body);
-      const secret = `mch_abcd${"0".repeat(60)}`;
-      const prefix = secret.slice(0, 8);
-      tokens = [...tokens, { name, role, prefix, created_at: now }];
-      return reply(201, { token: secret, name, role, prefix, tokens: tokens.map(token => ({ ...token })) });
-    }
-    return reply(404, { error: `no route ${url}` });
   };
 
-  const releaseAll = async url => {
-    await eventually(() => assert.ok((pending.get(url) || []).length > 0, `expected pending request for ${url}`));
-    const resolvers = pending.get(url).splice(0);
-    await act(async () => { for (const done of resolvers) done(); });
+  await mountApp(context, {
+    url: "http://localhost/#/settings/tokens",
+    fetchImpl: async (url, options = {}) => {
+      const answered = shell(url, session);
+      if (answered) return answered;
+      switch (procedureOf(url)) {
+        case "SetupService/GetGitHubSettings": return connectReply({ handle: "jidoka-bot", app: { id: "42", name: "jidokaagent[bot]" }, repositories: [] });
+        case "SetupService/GetSetup": return holdOrReply("SetupService/GetSetup", makeSetup());
+        case "SetupService/AddProject": {
+          const { repository } = connectRequest(url, options);
+          projects = [...projects, { repository, source: "PROJECT_SOURCE_APP", addedBy: "alice" }];
+          return connectReply(makeSetup());
+        }
+        case "SetupService/RemoveProject": {
+          const { repository } = connectRequest(url, options);
+          projects = projects.filter(project => project.repository !== repository);
+          return connectReply(makeSetup());
+        }
+        case "TokenService/ListTokens": return holdOrReply("TokenService/ListTokens", { tokens: tokens.map(token => ({ ...token })) });
+        case "TokenService/CreateToken": {
+          const { name, role } = connectRequest(url, options);
+          const secret = `mch_abcd${"0".repeat(60)}`;
+          const entry = { name, role, prefix: secret.slice(0, 8), createdAt: now };
+          tokens = [...tokens, entry];
+          return connectReply({ secret, token: entry, tokens: tokens.map(token => ({ ...token })) });
+        }
+        default: return connectFailure("not_found", `no route ${url}`);
+      }
+    },
+  });
+
+  const releaseAll = async route => {
+    await eventually(() => assert.ok((pending.get(route) || []).length > 0, `expected pending request for ${route}`));
+    const resolvers = pending.get(route).splice(0);
+    await act(async () => { for (const resolve of resolvers) resolve(); });
   };
-
-  const server = await testVite();
-  let root;
-  context.after(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    await act(async () => root?.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else delete globalThis[name];
-    }
-  });
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-  const heading = () => document.querySelector("h1")?.textContent;
-  const go = async hash => act(async () => {
-    window.location.hash = hash;
-    window.dispatchEvent(new window.HashChangeEvent("hashchange"));
-  });
 
   // Warm the Tokens cache and App's setup state.
   await eventually(() => assert.equal(heading(), "Tokens"));
@@ -855,11 +789,11 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => assert.equal(heading(), "GitHub"));
 
   // Tokens: return to cached tab with mount-time GET held, create a token before the GET resolves.
-  holdRoutes = new Set(["/api/v1/tokens", "/api/v1/setup"]);
+  holdRoutes = new Set(["TokenService/ListTokens", "SetupService/GetSetup"]);
   await go("#/settings/tokens");
   assert.equal(heading(), "Tokens");
   assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1);
-  await eventually(() => assert.equal((pending.get("/api/v1/tokens") || []).length, 1));
+  await eventually(() => assert.equal((pending.get("TokenService/ListTokens") || []).length, 1));
 
   await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent.includes("New token")).click());
   await type("#token-name", "mac-mini");
@@ -868,7 +802,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
 
   // Resolving the stale pre-mutation GET must not clobber component state or resourceCache.
-  await releaseAll("/api/v1/tokens");
+  await releaseAll("TokenService/ListTokens");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
   assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2);
   assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
@@ -879,13 +813,13 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   assert.equal(heading(), "Tokens");
   assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2, "resourceCache kept the created token");
   assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
-  await releaseAll("/api/v1/tokens");
+  await releaseAll("TokenService/ListTokens");
 
   // Projects: mount with cached setup while mount-time GET is held, add a project before the GET resolves.
   await go("#/settings/projects");
   assert.equal(heading(), "Projects");
   assert.equal(document.querySelectorAll("[data-project]").length, 1);
-  await eventually(() => assert.equal((pending.get("/api/v1/setup") || []).length, 1));
+  await eventually(() => assert.equal((pending.get("SetupService/GetSetup") || []).length, 1));
 
   await type("#project-repo", "owner/api");
   await act(async () => document.querySelector("form[data-project-add] button").click());
@@ -893,7 +827,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
   // Resolving the stale mount-time GET must not clobber local or App setup state.
-  await releaseAll("/api/v1/setup");
+  await releaseAll("SetupService/GetSetup");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
   assert.equal(document.querySelectorAll("[data-project]").length, 2);
   assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
@@ -905,159 +839,114 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   assert.equal(heading(), "Projects");
   assert.equal(document.querySelectorAll("[data-project]").length, 2, "App setup state kept the added project");
   assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
-  await releaseAll("/api/v1/setup");
+  await releaseAll("SetupService/GetSetup");
 
   // Projects: trigger a focus refresh() GET, remove a project before it resolves, then resolve the stale refresh().
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  await eventually(() => assert.equal((pending.get("/api/v1/setup") || []).length, 1));
+  await eventually(() => assert.equal((pending.get("SetupService/GetSetup") || []).length, 1));
 
   await act(async () => document.querySelector('[aria-label="Remove owner/api"]').click());
   await confirmIn("Remove owner/api?", "Remove repository");
   await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 1));
   assert.doesNotMatch(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
-  await releaseAll("/api/v1/setup");
+  await releaseAll("SetupService/GetSetup");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
   assert.equal(document.querySelectorAll("[data-project]").length, 1, "stale focus refresh did not re-add removed project");
   assert.doesNotMatch(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
 
   // A subsequent focus refresh started after the mutation still applies newer server state.
   holdRoutes = new Set();
-  projects = [...projects, { repo: "owner/mobile", source: "app", added_by: "alice" }];
+  projects = [...projects, { repository: "owner/mobile", source: "PROJECT_SOURCE_APP", addedBy: "alice" }];
   await act(async () => window.dispatchEvent(new window.Event("focus")));
   await eventually(() => assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/mobile/));
 });
 
 test("Settings surfaces linear.projects, github_issues and reload copy", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/overview", pretendToBeVisual: true });
-  const previous = new Map();
-  for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
-
+  const session = { signedIn: true };
   let linearMode = "projects_only";
   let githubIssuesEnabled = true;
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
-  globalThis.fetch = async url => {
-    if (url === "/api/v1/auth/status") return reply(200, { authenticated: true, methods: [], token_signin_enabled: true });
-    if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/app"], name: "alice" });
-    if (isListRunners(url)) return connectReply({ runners: [], queue: { waiting: 0 } });
-    if (url === "/api/v1/setup") return reply(200, {
-      ready: true,
-      checks: [
-        check("GitHub", true),
-        check("Runner", true),
-        check("Projects", true),
-        { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Jidoka app start jobs." },
-        githubIssuesEnabled
-          ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "jidoka" in 2 watched repositories start jobs.' }
-          : { name: "GitHub Issues", ok: false, required: false, detail: "Off. This is optional.", fix: "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.", link: "https://example.com/github-issues.md#set-it-up" },
-      ],
-      projects: [{ repo: "owner/app", source: "config" }],
-    });
-    if (url === "/api/v1/settings/github") return reply(200, {
-      handle: "jidoka-bot",
-      auto_merge: true,
-      github_issues: githubIssuesEnabled
-        ? {
-            enabled: true,
-            label: "jidoka",
-            in_progress_label: "in-progress",
-            allowed_users: ["alice", "bob"],
-            repositories: ["owner/app", "owner/docs"],
-            preset: "default",
-            poll_seconds: 60,
-            max_jobs_per_hour: 10,
-            docs: "https://example.com/github-issues.md#set-it-up",
-          }
-        : {
-            enabled: false,
-            allowed_users: [],
-            repositories: [],
-            docs: "https://example.com/github-issues.md#set-it-up",
+  await mountApp(context, {
+    url: "http://localhost/#/settings/overview",
+    fetchImpl: async url => {
+      const answered = shell(url, session);
+      if (answered) return answered;
+      switch (procedureOf(url)) {
+        case "SetupService/ListRepositories": return connectReply({ repositories: ["owner/app"] });
+        case "SetupService/GetSetup": return connectReply({
+          setup: {
+            ready: true,
+            checks: [
+              check("GitHub", true),
+              check("Runner", true),
+              check("Projects", true),
+              { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Jidoka app start jobs." },
+              githubIssuesEnabled
+                ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "jidoka" in 2 watched repositories start jobs.' }
+                : { name: "GitHub Issues", ok: false, required: false, detail: "Off. This is optional.", fix: "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.", link: "https://example.com/github-issues.md#set-it-up" },
+            ],
+            projects: [{ repository: "owner/app", source: "PROJECT_SOURCE_CONFIG" }],
           },
-      repositories: [{ repo: "owner/app", default_branch: "main", protected: true, admin: false, warnings: [] }],
-    });
-    if (url === "/api/v1/settings/linear") {
-      if (linearMode === "projects_only") {
-        return reply(200, {
+        });
+        case "SetupService/GetGitHubSettings": return connectReply({
+          handle: "jidoka-bot",
+          autoMerge: true,
+          issues: githubIssuesEnabled
+            ? {
+                enabled: true,
+                label: "jidoka",
+                inProgressLabel: "in-progress",
+                allowedUsers: ["alice", "bob"],
+                repositories: ["owner/app", "owner/docs"],
+                pipeline: "default",
+                pollInterval: "60s",
+                maxJobsPerHour: 10,
+                docs: "https://example.com/github-issues.md#set-it-up",
+              }
+            : { enabled: false, docs: "https://example.com/github-issues.md#set-it-up" },
+          repositories: [{ repository: "owner/app", defaultBranch: "main", protected: true, admin: false, warnings: [] }],
+        });
+        case "SetupService/GetLinearSettings": return connectReply({
           enabled: true,
-          app_user_id: "app-1",
-          allowed_users: ["alice-id"],
-          preset: "default",
-          projects: [{ project: "Jidoka", repo: "owner/app" }],
-          teams: [],
-          poll_seconds: 60,
-          max_jobs_per_hour: 20,
-          credential_env: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"],
+          appUserId: "app-1",
+          allowedUsers: ["alice-id"],
+          pipeline: "default",
+          projects: [{ project: "Jidoka", repository: "owner/app" }],
+          teams: linearMode === "projects_only" ? [] : [{ team: "ENG", repository: "owner/eng" }],
+          pollInterval: "60s",
+          maxJobsPerHour: 20,
+          credentialEnv: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"],
           renews: true,
           docs: "https://example.com/linear.md#set-it-up",
         });
+        default:
       }
-      return reply(200, {
-        enabled: true,
-        app_user_id: "app-1",
-        allowed_users: ["alice-id"],
-        preset: "default",
-        projects: [{ project: "Jidoka", repo: "owner/app" }],
-        teams: [{ team: "ENG", repo: "owner/eng" }],
-        poll_seconds: 60,
-        max_jobs_per_hour: 20,
-        credential_env: ["LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"],
-        renews: true,
-        docs: "https://example.com/linear.md#set-it-up",
+      if (isPipelinesCall(url, "ListPipelines")) return connectReply({
+        defaultPipeline: "release",
+        pipelines: [
+          {
+            name: "release",
+            description: "Build, pause for approval, and trigger deploy.",
+            runsOn: ["macos", "release"],
+            timeout: "3600s",
+            inputs: [
+              { name: "channel", description: "Target channel", defaultValue: "stable" },
+              { name: "notes", defaultValue: "" },
+              { name: "version", description: "Release tag to build" },
+            ],
+            onMerge: [{ pipeline: "notify", inputs: { env: "prod", channel: "releases" } }],
+            steps: [
+              { name: "build", run: "build.sh" },
+              { name: "approve-prod", gate: { message: "Promote to production?", timeout: "86400s", details: "smoke.md" } },
+              { name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { region: "us-east", env: "staging" } } },
+            ],
+          },
+        ],
       });
-    }
-    if (isPipelinesCall(url, "ListPipelines")) return connectReply({
-      defaultPipeline: "release",
-      pipelines: [
-        {
-          name: "release",
-          description: "Build, pause for approval, and trigger deploy.",
-          runsOn: ["macos", "release"],
-          timeout: "3600s",
-          inputs: [
-            { name: "channel", description: "Target channel", defaultValue: "stable" },
-            { name: "notes", defaultValue: "" },
-            { name: "version", description: "Release tag to build" },
-          ],
-          onMerge: [
-            { pipeline: "notify", inputs: { env: "prod", channel: "releases" } },
-          ],
-          steps: [
-            { name: "build", run: "build.sh" },
-            { name: "approve-prod", gate: { message: "Promote to production?", timeout: "86400s", details: "smoke.md" } },
-            { name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { region: "us-east", env: "staging" } } },
-          ],
-        },
-      ],
-    });
-    if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
-    return reply(404, { error: `no route ${url}` });
-  };
-
-  const server = await testVite();
-  let root;
-  context.after(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    await act(async () => root?.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else delete globalThis[name];
-    }
-  });
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-  const heading = () => document.querySelector("h1")?.textContent;
-  const go = async hash => act(async () => {
-    window.location.hash = hash;
-    window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+      if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
+      return connectFailure("not_found", `no route ${url}`);
+    },
   });
 
   // Overview shows the optional GitHub Issues check linking to GitHub settings.

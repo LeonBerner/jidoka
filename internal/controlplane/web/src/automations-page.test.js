@@ -3,7 +3,7 @@ import test from "node:test";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isJobsCall, isPipelinesCall, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isJobsCall, isPipelinesCall, isSetupCall, runner } from "./test-fixtures.js";
 
 function setupDOM(url = "http://localhost/#/automations") {
   const dom = new JSDOM('<div id="root"></div>', { url });
@@ -72,7 +72,7 @@ const { JobState, ListAutomationsResponseSchema, ListPipelinesResponseSchema, au
 // is answered by its handler in on, which gets the request's message.
 function serve({ automations = () => [], pipelines = [pipelineSpec({ name: "default" })], repositories = ["owner/app"], on = {} }) {
   return async (url, options = {}) => {
-    if (url === "/api/v1/repositories") return { ok: true, status: 200, json: async () => ({ repositories }) };
+    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories });
     if (isPipelinesCall(url, "ListPipelines")) return reply(ListPipelinesResponseSchema, listPipelines({ pipelines, defaultPipeline: "default" }));
     if (isAutomationsCall(url, "ListAutomations")) return reply(ListAutomationsResponseSchema, listAutomations(automations()));
     const procedure = String(url).split("?")[0].split("/").pop();

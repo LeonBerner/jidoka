@@ -16,7 +16,7 @@ function initials(name = "") {
 // Avatar is a person's picture, square like every panel, or their initials on
 // the neutral ground when they have none or it fails to load. It is beside
 // their name, so it says nothing to a screen reader.
-export function Avatar({ src, name, size = "sm", className }) {
+export function Avatar({ src, name, size = "sm", className = "" }) {
   const [failed, setFailed] = useState(false);
   const box = cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-element bg-background-hover", sizes[size], className);
   if (src && !failed) return <img data-slot="avatar" src={src} alt="" aria-hidden="true" onError={() => setFailed(true)} className={cn(box, "object-cover")} />;

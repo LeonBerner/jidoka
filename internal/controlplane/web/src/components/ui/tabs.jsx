@@ -5,10 +5,12 @@ import { cn, focusRing } from "@/lib/utils";
 // and the tab roles. The current tab is ink and medium weight over a 2px rule.
 export const Tabs = TabsPrimitive.Root;
 
+/** @param {{ className?: string, [attribute: string]: any }} props */
 export function TabsList({ className, ...props }) {
   return <TabsPrimitive.List data-slot="tabs-list" className={cn("flex min-w-0 gap-4 overflow-x-auto border-b border-border-subtle", className)} {...props} />;
 }
 
+/** @param {{ className?: string, [attribute: string]: any }} props */
 export function TabsTrigger({ className, ...props }) {
   return <TabsPrimitive.Trigger
     data-slot="tabs-trigger"
@@ -24,6 +26,7 @@ export function TabsTrigger({ className, ...props }) {
   />;
 }
 
+/** @param {{ className?: string, [attribute: string]: any }} props */
 export function TabsContent({ className, ...props }) {
   return <TabsPrimitive.Content data-slot="tabs-content" className={cn("pt-4", focusRing, className)} {...props} />;
 }

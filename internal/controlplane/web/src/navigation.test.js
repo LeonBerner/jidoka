@@ -3,7 +3,7 @@ import test from "node:test";
 import { act } from "react";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAgentsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, contract, isAgentsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isSetupCall, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
 
 const c = await contract();
 
@@ -28,34 +28,32 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
   let releaseOld, releaseRun, holdRun = false;
   let reruns = 0;
   const started = [];
-  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   globalThis.fetch = async (url, options = {}) => {
-    if (url === "/api/v1/auth/status") {
-      return reply(200, { authenticated: signedIn, methods: [], token_signin_enabled: true });
-    }
-    if (url === "/api/v1/session" && options.method === "POST") {
-      const { token } = JSON.parse(options.body);
-      if (token !== "good") return reply(401, { error: "invalid token" });
+    if (isIdentityCall(url, "GetAuthStatus")) return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ authenticated: signedIn }));
+    if (isIdentityCall(url, "SignIn")) {
+      if (connectRequest(url, options).token !== "good") return connectFailure("unauthenticated", "invalid token");
       signedIn = true;
-      return reply(200, { name: "alice" });
+      return c.reply(c.SignInResponseSchema, c.create(c.SignInResponseSchema, { tokenName: "alice" }));
     }
-    if (!signedIn) return isListRunners(url) ? connectFailure("unauthenticated", "a token is required") : reply(401, { error: "a token is required" });
-    if (url === "/api/v1/me") return reply(200, { auth_method: "token", role: "admin", version: "v1.0.0", token_name: "alice" });
-    if (url === "/api/v1/repositories") return reply(200, { repositories: ["owner/repo"], name: "alice" });
+    if (!signedIn) return connectFailure("unauthenticated", "a token is required");
+    if (isIdentityCall(url, "GetMe")) return c.reply(c.GetMeResponseSchema, c.me());
+    if (isSetupCall(url, "GetSetup")) return c.reply(c.GetSetupResponseSchema, c.getSetup());
+    if (isSetupCall(url, "ListRepositories")) return c.reply(c.ListRepositoriesResponseSchema, c.listRepositories(["owner/repo"]));
     if (isJobsCall(url, "ListJobs")) return listJobs(url, options);
     if (isJobsCall(url, "RerunJob") && options.method === "POST") {
       assert.equal(connectRequest(url, options).jobId, "t_new");
       reruns++;
       return c.reply(c.RerunJobResponseSchema, c.create(c.RerunJobResponseSchema, { job: c.job({ ...done, state: JobState.QUEUED }) }));
     }
-    if (url.startsWith("/api/v1/stats?days=")) {
-      const days = Number(url.split("=")[1]);
+    if (isInsightsCall(url, "GetStats")) {
+      const { days } = connectRequest(url, options);
       const daily = Array.from({ length: days }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, jobs: 1, succeeded: index % 2, failed: 1, cancelled: 0, opened: 2, merged: index % 2, steps: { implement: 2, review: 1, lint: index % 2 } }));
-      const group = { name: "coding", jobs: { total: 3, active: 1, done: 1, failed: 1, cancelled: 0 }, run_millis: 90000 };
-      return reply(200, { days, jobs: { total: 3, active: 1, done: 1, failed: 1, cancelled: 0 }, runs: { total: 4, succeeded: 3, failed: 1, cancelled: 0 }, success_rate: 0.75, run_millis: { median: 90000, p90: 300000 }, wait_millis: { median: 2000, p90: 9000 }, tokens: 12345, cost: 1.5, daily, presets: [group], repos: [{ ...group, name: "owner/repo" }],
-        prs: { opened: 6, merged: 3, merge_rate: 0.5 }, steps: ["implement", "review", "lint"],
-        cycle: { merged: 3, reviewed: 2, to_merge: { median: 7_200_000, p90: 10_800_000 }, to_pr: { median: 1_800_000, p90: 2_400_000 }, to_review: { median: 3_600_000, p90: 3_600_000 }, review_to_merge: { median: null, p90: null } },
-        touches: { replies: 2, reruns: 1, reviews: 1, per_pr: 4 / 3 } });
+      const jobs = { total: 3, active: 1, done: 1, failed: 1, cancelled: 0 };
+      const group = { name: "coding", jobs, runTime: 90000 };
+      return c.reply(c.GetStatsResponseSchema, c.stats({ days, jobs, runs: { total: 4, succeeded: 3, failed: 1, cancelled: 0 }, successRate: 0.75, runTime: { median: 90000, p90: 300000 }, waitTime: { median: 2000, p90: 9000 }, tokens: 12345, costUsd: 1.5, daily, byPipeline: [group], byRepository: [{ ...group, name: "owner/repo" }],
+        pullRequests: { opened: 6, merged: 3, mergeRate: 0.5 }, steps: ["implement", "review", "lint"],
+        cycle: { merged: 3, reviewed: 2, toMerge: { median: 7_200_000, p90: 10_800_000 }, toPullRequest: { median: 1_800_000, p90: 2_400_000 }, toReview: { median: 3_600_000, p90: 3_600_000 } },
+        touches: { replies: 2, reruns: 1, reviews: 1, perPullRequest: 4 / 3 } }));
     }
     if (isPipelinesCall(url, "ListPipelines")) return connectReply({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout", agents: [] }, { name: "implement", agents: [{ name: "implement", harness: "claude" }] }, { name: "publish", agents: [{ name: "publish", harness: "claude" }] }] }, { name: "spec", description: "Write a spec.", steps: [{ name: "checkout", agents: [] }, { name: "write", agents: [{ name: "writer", harness: "agy", model: "gemini-4-neon-high" }] }] }] });
     if (isAgentsCall(url, "ListAgents")) return connectReply({ agents: [] });
@@ -93,7 +91,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.jsx")).appRoot;
+  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   await eventually(() => assert.ok(document.querySelector("#token")));

@@ -5,6 +5,14 @@ import { createRoot } from "react-dom/client";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { testVite } from "./test-vite.js";
+import { connectFailure, connectReply, connectRequest, contract, isIdentityCall } from "./test-fixtures.js";
+
+const c = await contract();
+const { AuthMethod } = c;
+const githubOnly = { methods: [AuthMethod.GITHUB] };
+const tokenOnly = { methods: [AuthMethod.TOKEN] };
+const githubAndToken = { methods: [AuthMethod.GITHUB, AuthMethod.TOKEN] };
+const noMethods = { methods: [] };
 
 const githubLink = () => [...document.querySelectorAll("a")].find(link => link.textContent === "Continue with GitHub") || null;
 const retryButton = within => [...within.querySelectorAll("button")].find(button => button.textContent === "Retry") || null;
@@ -29,7 +37,7 @@ async function mountSignIn(context, { url, authStatus, fetchImpl, props = {} }) 
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  const { SignIn } = await server.ssrLoadModule("/src/sign-in.jsx");
+  const { SignIn } = await server.ssrLoadModule("/src/sign-in.tsx");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   root = createRoot(document.getElementById("root"));
   await act(async () => {
@@ -41,21 +49,21 @@ test("GitHub OAuth mode hides token input and prepares fragment invites", { time
   const preparedTokens = [];
   await mountSignIn(context, {
     url: "http://localhost/#/invite#minv_secret123",
-    authStatus: { methods: ["github"], token_signin_enabled: false },
+    authStatus: githubOnly,
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/invites/prepare" && options.method === "POST") {
-        preparedTokens.push(JSON.parse(options.body).token);
-        return { ok: true, status: 200, json: async () => ({ valid: true, role: "member", target_hint: "github:alice", start_url: "/auth/github/start" }) };
+      if (isIdentityCall(url, "PrepareInvite")) {
+        preparedTokens.push(connectRequest(url, options).token);
+        return connectReply({ role: "USER_ROLE_MEMBER", targetHint: "github:alice", startUrl: "/auth/github/start" });
       }
       throw new Error(`unexpected ${url}`);
     },
   });
 
-  // Fragment secret was cleared from URL and sent via POST.
+  // Fragment secret was cleared from URL and sent to the API.
   assert.deepEqual(preparedTokens, ["minv_secret123"]);
   assert.equal(window.location.hash, "#/sign-in");
-  assert.equal(document.querySelector("#token"), null, "token input hidden when token_signin_enabled is false");
-  assert.doesNotMatch(document.body.textContent, /jidoka token create/, "token helper hint hidden when token_signin_enabled is false");
+  assert.equal(document.querySelector("#token"), null, "token input hidden when token sign-in is off");
+  assert.doesNotMatch(document.body.textContent, /jidoka token create/, "token helper hint hidden when token sign-in is off");
   const oauthLink = githubLink();
   assert.ok(oauthLink);
   assert.equal(oauthLink.getAttribute("href"), "/auth/github/start");
@@ -65,7 +73,7 @@ test("GitHub OAuth mode hides token input and prepares fragment invites", { time
 test("SignIn shows friendly error banners for OAuth denial reasons", { timeout: 30000 }, async context => {
   await mountSignIn(context, {
     url: "http://localhost/#/sign-in?error=not_invited",
-    authStatus: { methods: ["github"], token_signin_enabled: false },
+    authStatus: githubOnly,
     fetchImpl: async () => { throw new Error("unexpected fetch"); },
   });
   assert.match(document.querySelector('[role="alert"]').textContent, /not invited/i);
@@ -74,7 +82,7 @@ test("SignIn shows friendly error banners for OAuth denial reasons", { timeout: 
 test("SignIn shows token creation helper hint immediately when token sign-in is enabled", { timeout: 30000 }, async context => {
   await mountSignIn(context, {
     url: "http://localhost/#/sign-in",
-    authStatus: { methods: [], token_signin_enabled: true },
+    authStatus: tokenOnly,
     fetchImpl: async () => { throw new Error("unexpected fetch"); },
   });
   const input = document.querySelector("#token");
@@ -90,12 +98,12 @@ test("SignIn replaces a boot error with a token error that has no Retry button",
   let retries = 0;
   await mountSignIn(context, {
     url: "http://localhost/#/sign-in",
-    authStatus: { methods: [], token_signin_enabled: true },
+    authStatus: tokenOnly,
     props: { error: "boot failed", onRetry: async () => { retries += 1; } },
     fetchImpl: async (url, options = {}) => {
-      if (url === "/api/v1/session" && options.method === "POST") {
+      if (isIdentityCall(url, "SignIn")) {
         await new Promise(resolve => { releaseSession = resolve; });
-        return { ok: false, status: 400, json: async () => ({ error: "invalid token" }) };
+        return connectFailure("unauthenticated", "invalid token");
       }
       throw new Error(`unexpected ${url}`);
     },
@@ -121,12 +129,12 @@ test("SignIn replaces a boot error with a token error that has no Retry button",
   }
   const tokenAlert = document.querySelector('[role="alert"]');
   assert.ok(tokenAlert, "expected token error banner");
-  assert.match(tokenAlert.textContent, /invalid token/);
+  assert.match(tokenAlert.textContent, /not valid/);
   assert.equal(retryButton(tokenAlert), null, "token error has no Retry button");
   assert.equal(retries, 0);
 });
 
-test("App passes boot /api/v1/auth/status fetch errors to SignIn and recovers on retry", { timeout: 30000 }, async context => {
+test("App passes boot sign-in status fetch errors to SignIn and recovers on retry", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/" });
   const previous = new Map();
   for (const name of ["window", "document", "navigator", "localStorage", "Event", "MouseEvent", "HTMLElement", "getComputedStyle", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
@@ -135,12 +143,10 @@ test("App passes boot /api/v1/auth/status fetch errors to SignIn and recovers on
   }
   let attempts = 0;
   globalThis.fetch = async url => {
-    if (url === "/api/v1/auth/status") {
+    if (isIdentityCall(url, "GetAuthStatus")) {
       attempts += 1;
-      if (attempts === 1) {
-        return { ok: false, status: 503, json: async () => ({ error: "control plane starting" }) };
-      }
-      return { ok: true, status: 200, json: async () => ({ authenticated: false, methods: ["github"], token_signin_enabled: true }) };
+      if (attempts === 1) return connectFailure("unavailable", "control plane starting");
+      return c.reply(c.GetAuthStatusResponseSchema, c.authStatus({ authenticated: false, methods: githubAndToken.methods }));
     }
     throw new Error(`unexpected ${url}`);
   };
@@ -156,7 +162,7 @@ test("App passes boot /api/v1/auth/status fetch errors to SignIn and recovers on
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const loaded = await server.ssrLoadModule("/src/main.jsx");
+  const loaded = await server.ssrLoadModule("/src/main.tsx");
   appRoot = loaded.appRoot;
 
   for (let i = 0; i < 40 && !document.querySelector("[data-sign-in]"); i++) {
@@ -181,7 +187,7 @@ test("App passes boot /api/v1/auth/status fetch errors to SignIn and recovers on
 const noFetch = async () => { throw new Error("unexpected fetch"); };
 
 test("SignIn carries the identity: the mark, what Jidoka is, the padlock on the page and the way in", { timeout: 30000 }, async context => {
-  await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: { methods: ["github"], token_signin_enabled: true }, fetchImpl: noFetch });
+  await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: githubAndToken, fetchImpl: noFetch });
   const main = document.querySelector("main[data-sign-in]");
   assert.equal(main.querySelector('[data-slot="brand"]').textContent, "Jidoka");
   assert.equal(main.querySelector("h1").textContent, "A job runner for coding agents");
@@ -195,7 +201,7 @@ test("SignIn carries the identity: the mark, what Jidoka is, the padlock on the 
 });
 
 test("SignIn makes the token button the primary action when it is the only way in", { timeout: 30000 }, async context => {
-  await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: { methods: [], token_signin_enabled: true }, fetchImpl: noFetch });
+  await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: tokenOnly, fetchImpl: noFetch });
   assert.equal(githubLink(), null);
   assert.doesNotMatch(document.body.textContent, /Or sign in with a token/);
   const tokenButton = document.querySelector('button[type="submit"]');
@@ -210,7 +216,7 @@ for (const [code, next] of [
   ["disabled", /Ask an admin to turn it back on/],
 ]) {
   test(`SignIn explains the ${code} OAuth failure and says what to do next`, { timeout: 30000 }, async context => {
-    await mountSignIn(context, { url: `http://localhost/#/sign-in?error=${code}`, authStatus: { methods: ["github"], token_signin_enabled: false }, fetchImpl: noFetch });
+    await mountSignIn(context, { url: `http://localhost/#/sign-in?error=${code}`, authStatus: githubOnly, fetchImpl: noFetch });
     const alert = document.querySelector('[role="alert"]');
     assert.match(alert.textContent, next);
     assert.equal(alert.dataset.slot, "error-banner");
@@ -220,7 +226,7 @@ for (const [code, next] of [
 }
 
 test("SignIn shows the empty state when the control plane has every way in turned off", { timeout: 30000 }, async context => {
-  await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: { methods: [], token_signin_enabled: false }, fetchImpl: noFetch });
+  await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: noMethods, fetchImpl: noFetch });
   assert.match(document.body.textContent, /No way to sign in is turned on/);
   assert.match(document.body.textContent, /auth\.github\.enabled/);
   assert.equal(githubLink(), null);
@@ -230,7 +236,7 @@ test("SignIn shows the empty state when the control plane has every way in turne
 test("SignIn does not claim no way in is on while a boot error hides the methods", { timeout: 30000 }, async context => {
   await mountSignIn(context, {
     url: "http://localhost/#/sign-in",
-    authStatus: { methods: [], token_signin_enabled: false },
+    authStatus: noMethods,
     props: { error: "control plane starting", onRetry: async () => {} },
     fetchImpl: noFetch,
   });
@@ -242,7 +248,7 @@ test("SignIn holds the GitHub action's place with a skeleton while it checks an 
   let answer;
   await mountSignIn(context, {
     url: "http://localhost/#/invite#minv_expired",
-    authStatus: { methods: ["github"], token_signin_enabled: false },
+    authStatus: githubOnly,
     fetchImpl: () => new Promise(resolve => { answer = resolve; }),
   });
   const busy = document.querySelector('[aria-busy="true"][role="status"]');
@@ -251,7 +257,7 @@ test("SignIn holds the GitHub action's place with a skeleton while it checks an 
   assert.ok(busy.querySelector('[data-slot="skeleton"]'), "drawn with the Skeleton primitive");
   assert.equal(githubLink(), null, "no button until the invite is known");
 
-  await act(async () => answer({ ok: false, status: 400, json: async () => ({}) }));
+  await act(async () => answer(connectFailure("not_found", "that invite link is invalid or has expired")));
   for (let i = 0; i < 20 && !document.querySelector('[role="alert"]'); i++) await act(() => new Promise(resolve => setTimeout(resolve, 10)));
   assert.equal(document.querySelector('[aria-busy="true"]'), null);
   assert.ok(document.querySelector('[role="alert"]'), "a failed invite says so");
@@ -262,11 +268,11 @@ test("SignIn holds the GitHub action's place with a skeleton while it checks an 
 // class names its old styles.css block defined may come back, and no colour or
 // length may be written into it by hand.
 test("the sign-in screen uses none of its old classes and no raw colour or size", async () => {
-  const source = await readFile(new URL("./sign-in.jsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("./sign-in.tsx", import.meta.url), "utf8");
   const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
   const retired = ["sign-in", "sign-in-figure", "sign-in-card", "sign-in-oauth-btn", "sign-in-invite", "sign-in-divider", "sign-in-hint", "field-label", "field-control", "field-hint", "form-error", "page-error", "state-working"];
   const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{[^}]*?"([^"]*)")/g)].flatMap(match => (match[1] ?? match[2]).split(/\s+/));
-  for (const name of retired) assert.ok(!classes.includes(name), `sign-in.jsx uses the retired class ${name}`);
+  for (const name of retired) assert.ok(!classes.includes(name), `sign-in.tsx uses the retired class ${name}`);
   assert.doesNotMatch(styles, /\.sign-in/, "styles.css has no sign-in block");
   assert.doesNotMatch(source, /components\/legacy/, "no legacy primitives");
   const code = source.replace(/\/\/.*$/gm, "");
@@ -275,5 +281,5 @@ test("the sign-in screen uses none of its old classes and no raw colour or size"
     [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],
     [/\d(?:px|rem)\b/, "a px or rem length"],
     [/\bstyle=\{/, "an inline style"],
-  ]) assert.doesNotMatch(code, pattern, `sign-in.jsx has ${what}`);
+  ]) assert.doesNotMatch(code, pattern, `sign-in.tsx has ${what}`);
 });

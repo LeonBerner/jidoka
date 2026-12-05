@@ -3,13 +3,16 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { testVite } from "./test-vite.js";
-import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } from "./setup.js";
+import { contract } from "./test-fixtures.js";
 
-const checks = (...states) => ({ checks: states.map(([name, ok, required = true]) => ({ name, ok, required })) });
+const { FactoryFileStatus, ProjectSource, setupPage } = await contract();
+const { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } = await (await testVite()).ssrLoadModule("/src/setup.ts");
+
+const checks = (...states) => setupPage({ checks: states.map(([name, ok, required = true]) => ({ name, ok, required })) });
 
 async function loadSetupPage(context) {
   const server = await testVite();
-  const [overview, projects] = await Promise.all([server.ssrLoadModule("/src/settings/overview.jsx"), server.ssrLoadModule("/src/settings/projects.jsx")]);
+  const [overview, projects] = await Promise.all([server.ssrLoadModule("/src/settings/overview.tsx"), server.ssrLoadModule("/src/settings/projects.tsx")]);
   return { ...overview, ...projects };
 }
 
@@ -39,7 +42,7 @@ test("a new install opens on setup, but a deep link stays where it points", () =
 });
 
 test("out-of-date factory files mark Settings as needing attention without hijacking the start page", () => {
-  const ready = { ...checks(["Runner", true]), factory_updates: [{ path: "scripts/publish.sh", status: "outdated" }] };
+  const ready = setupPage({ checks: [{ name: "Runner", ok: true, required: true }], factoryUpdates: [{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }] });
   assert.equal(factoryUpdates(ready).length, 1);
   assert.equal(settingsNeedAttention(ready), true);
   assert.equal(shouldOpenSetup(ready, "#/dashboard"), false);
@@ -48,15 +51,15 @@ test("out-of-date factory files mark Settings as needing attention without hijac
 
 test("OverviewPage and ProjectsPage render immediately from initial setup and show layout-matched skeletons on cold load", async context => {
   const { OverviewPage, ProjectsPage } = await loadSetupPage(context);
-  const initialSetup = {
+  const initialSetup = setupPage({
     ready: true,
     checks: [
       { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot" },
       { name: "Runner", ok: true, required: true, detail: "1 runner online" },
     ],
-    projects: [{ repo: "owner/web", source: "app", added_by: "alice" }],
-    install_url: "https://github.com/apps/jidokaagent/installations/new",
-  };
+    projects: [{ repository: "owner/web", source: ProjectSource.APP, addedBy: "alice" }],
+    installUrl: "https://github.com/apps/jidokaagent/installations/new",
+  });
 
   // Cold loads show skeletons in the page's shape, with a status for screen
   // readers, and hold the line under the title.
@@ -84,7 +87,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
 
   // Unready setup hides the Start your first job CTA and leads with the next step.
   const unreadyOverview = renderToStaticMarkup(React.createElement(OverviewPage, {
-    setup: {
+    setup: setupPage({
       ready: false,
       checks: [
         { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot." },
@@ -93,7 +96,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
         { name: "Projects", ok: false, required: true, detail: "No repository is connected yet" },
       ],
       projects: [],
-    },
+    }),
     onSignedOut: () => {},
   }));
   assert.doesNotMatch(unreadyOverview, /data-setup-ready/);
