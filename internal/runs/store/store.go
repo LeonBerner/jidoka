@@ -28,6 +28,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // KindAgent is the kind of the runs that carry out a job's steps.
@@ -45,17 +46,20 @@ var (
 
 // Store is the run data in one database.
 type Store struct {
-	db  *database.DB
-	now func() time.Time
+	db   *database.DB
+	bind func(conn) queries
+	pool queries
+	now  func() time.Time
 }
 
 // New returns the store of runs in db. The caller opened db and closes it.
-func New(db *database.DB) *Store { return &Store{db: db, now: time.Now} }
+func New(db *database.DB) *Store {
+	bind := bind(db.Engine())
+	return &Store{db: db, bind: bind, pool: bind(db.Pool()), now: time.Now}
+}
 
 // SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
-
-func (s *Store) q() database.Querier { return s.db.Q() }
 
 // Run is one run of a job. Stages is filled only by ForJob.
 type Run struct {
@@ -90,110 +94,107 @@ type Run struct {
 	EndedAt         *time.Time
 }
 
-const columns = `id,job_id,kind,reviewer,harness,runner,status,tokens,cost,report,started_at,ended_at,
-  EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run=runs.id),
-  EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run=runs.id),
-  COALESCE(failed_step,''),COALESCE(resume_from_step,''),COALESCE(checkpoint_run_id,''),
-  cancel_requested_at IS NOT NULL,COALESCE(factory_snapshot,'')`
-
-type scanner interface{ Scan(...any) error }
-
-func scan(row scanner) (Run, error) {
-	var run Run
-	var tokens sql.NullInt64
-	var cost sql.NullFloat64
-	var report, started, ended sql.NullString
-	if err := row.Scan(&run.ID, &run.JobID, &run.Kind, &run.Reviewer, &run.Harness, &run.Runner, &run.Status, &tokens, &cost, &report, &started, &ended, &run.Patch, &run.Checkpoint, &run.FailedStep, &run.ResumeFromStep, &run.CheckpointRunID, &run.CancelRequested, &run.FactorySnapshot); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Run{}, ErrNotFound
-		}
-		return Run{}, err
+// newRun reads a run from what the queries return. Every query that lists
+// runs returns the same columns, so each of its row types converts to
+// GetRunRow.
+func newRun(row sqlitedb.GetRunRow) (Run, error) {
+	run := Run{
+		ID:              row.ID,
+		JobID:           row.JobID,
+		Kind:            row.Kind,
+		Reviewer:        row.Reviewer,
+		Harness:         row.Harness,
+		Runner:          row.Runner,
+		Status:          runs.State(row.Status),
+		Patch:           row.HasPatch != 0,
+		Checkpoint:      row.HasCheckpoint != 0,
+		FailedStep:      row.FailedStep,
+		ResumeFromStep:  row.ResumeFromStep,
+		CheckpointRunID: row.CheckpointRunID,
+		CancelRequested: row.CancelRequestedAt.Valid,
+		FactorySnapshot: row.FactorySnapshot,
+		StartedAt:       database.ParseTime(row.StartedAt),
+		EndedAt:         database.ParseTime(row.EndedAt),
 	}
-	if tokens.Valid {
-		run.Tokens = &tokens.Int64
+	if row.Tokens.Valid {
+		run.Tokens = &row.Tokens.Int64
 	}
-	if cost.Valid {
-		run.Cost = &cost.Float64
+	if row.Cost.Valid {
+		run.Cost = &row.Cost.Float64
 	}
-	if report.Valid {
+	if row.Report.Valid {
 		run.Report = &runnerv1.Report{}
-		if err := json.Unmarshal([]byte(report.String), run.Report); err != nil {
+		if err := json.Unmarshal([]byte(row.Report.String), run.Report); err != nil {
 			return Run{}, fmt.Errorf("decode stored report: %w", err)
 		}
 	}
-	run.StartedAt, run.EndedAt = database.ParseTime(started), database.ParseTime(ended)
 	return run, nil
 }
 
-func scanAll(rows *sql.Rows) ([]Run, error) {
-	found := []Run{}
-	for rows.Next() {
-		run, err := scan(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		found = append(found, run)
+func get(ctx context.Context, q queries, id string) (Run, error) {
+	row, err := q.GetRun(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Run{}, ErrNotFound
 	}
-	return found, errors.Join(rows.Err(), rows.Close())
-}
-
-func get(ctx context.Context, q database.Querier, id string) (Run, error) {
-	return scan(q.QueryRowContext(ctx, `SELECT `+columns+` FROM runs WHERE id=?`, id))
+	if err != nil {
+		return Run{}, err
+	}
+	return newRun(row)
 }
 
 // Get returns a run, or ErrNotFound.
-func (s *Store) Get(ctx context.Context, id string) (Run, error) { return get(ctx, s.q(), id) }
+func (s *Store) Get(ctx context.Context, id string) (Run, error) { return get(ctx, s.pool, id) }
 
 // GetTx is Get inside the caller's transaction tx.
-func (s *Store) GetTx(ctx context.Context, tx database.Querier, id string) (Run, error) {
-	return get(ctx, tx, id)
+func (s *Store) GetTx(ctx context.Context, tx *sql.Tx, id string) (Run, error) {
+	return get(ctx, s.bind(tx), id)
 }
 
 // ForJob lists a job's runs with their stages, oldest first.
 func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+columns+` FROM runs WHERE job_id=? ORDER BY seq, id`, jobID)
+	rows, err := s.pool.ListJobRuns(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
-	found, err := scanAll(rows)
-	if err != nil {
-		return nil, err
-	}
-	stages, err := s.q().QueryContext(ctx, `SELECT run,name,kind,state,outcome,tokens,cost,cost_unknown,duration_millis,error,agents FROM run_stages
-	  WHERE run IN (SELECT id FROM runs WHERE job_id=?) ORDER BY run,position`, jobID)
-	if err != nil {
-		return nil, err
-	}
-	defer stages.Close()
-	byRun := map[string][]runnerv1.StageResult{}
-	for stages.Next() {
-		var run string
-		var stage runnerv1.StageResult
-		var tokens sql.NullInt64
-		var cost sql.NullFloat64
-		var costUnknown int
-		var agents string
-		if err := stages.Scan(&run, &stage.Name, &stage.Kind, &stage.State, &stage.Outcome, &tokens, &cost, &costUnknown, &stage.DurationMillis, &stage.Error, &agents); err != nil {
+	found := make([]Run, 0, len(rows))
+	for _, row := range rows {
+		run, err := newRun(sqlitedb.GetRunRow(row))
+		if err != nil {
 			return nil, err
 		}
-		stage.CostUnknown = costUnknown != 0
-		if agents != "" {
+		found = append(found, run)
+	}
+	stages, err := s.pool.ListJobRunStages(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	byRun := map[string][]runnerv1.StageResult{}
+	for _, row := range stages {
+		stage := runnerv1.StageResult{
+			Name:           row.Name,
+			Kind:           row.Kind,
+			State:          row.State,
+			Outcome:        row.Outcome,
+			CostUnknown:    row.CostUnknown != 0,
+			DurationMillis: row.DurationMillis,
+			Error:          row.Error,
+		}
+		if row.Agents != "" {
 			// A stage's agents are a display aid, so an unreadable list shows none.
-			_ = json.Unmarshal([]byte(agents), &stage.Agents)
+			_ = json.Unmarshal([]byte(row.Agents), &stage.Agents)
 		}
-		if tokens.Valid {
-			stage.Tokens = &tokens.Int64
+		if row.Tokens.Valid {
+			stage.Tokens = &row.Tokens.Int64
 		}
-		if cost.Valid {
-			stage.Cost = &cost.Float64
+		if row.Cost.Valid {
+			stage.Cost = &row.Cost.Float64
 		}
-		byRun[run] = append(byRun[run], stage)
+		byRun[row.Run] = append(byRun[row.Run], stage)
 	}
 	for index := range found {
 		found[index].Stages = byRun[found[index].ID]
 	}
-	return found, stages.Err()
+	return found, nil
 }
 
 func randomHex(bytes int) (string, error) {
@@ -204,7 +205,7 @@ func randomHex(bytes int) (string, error) {
 	return hex.EncodeToString(buffer), nil
 }
 
-func boolToInt(v bool) int {
+func boolToInt(v bool) int64 {
 	if v {
 		return 1
 	}

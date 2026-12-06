@@ -58,7 +58,7 @@ func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	go func() {
 		// RerunFromStep, held open once it has locked the job and found the
 		// checkpoint, before it commits.
-		_, err := store.applyLocked(ctx, ticket.ID, store.now(), func(querier, Ticket) (jobs.Event, error) {
+		_, err := store.applyLocked(ctx, ticket.ID, store.now(), func(transaction, Ticket) (jobs.Event, error) {
 			close(locked)
 			<-release
 			return jobs.RunAgain{By: "alice", Touch: jobs.TouchRerun, FromStep: "work", CheckpointRun: runID}, nil

@@ -14,9 +14,10 @@ shopt -s nullglob
 # sqlc makes one package per engine. sqlcshare then makes each postgresdb package
 # share its types with the sqlitedb one next to it, so one interface fits both.
 # Start from nothing, so a deleted query leaves no stale output behind.
-rm -rf internal/*/internal/sqlitedb internal/*/internal/postgresdb
+# A module is a folder of internal/, or a folder one level down, like internal/runs/store.
+rm -rf internal/*/internal/sqlitedb internal/*/internal/postgresdb internal/*/*/internal/sqlitedb internal/*/*/internal/postgresdb
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
-for sqlite in internal/*/internal/sqlitedb; do
+for sqlite in internal/*/internal/sqlitedb internal/*/*/internal/sqlitedb; do
   go run ./internal/tools/sqlcshare "$sqlite" "${sqlite%sqlitedb}postgresdb"
 done
 

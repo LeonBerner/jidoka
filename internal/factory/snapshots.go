@@ -80,8 +80,8 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 // way that matters.
 func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) {
 	var deleted int64
-	err := s.db.InTxNative(ctx, func(tx *sql.Tx, querier database.Querier) error {
-		inUse, err := s.runs.SnapshotsInUse(ctx, querier)
+	err := s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error {
+		inUse, err := s.runs.SnapshotsInUse(ctx, tx)
 		if err != nil {
 			return err
 		}

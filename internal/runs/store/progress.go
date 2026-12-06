@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // maxAction bounds the action a running job shows. maxPartial bounds the
@@ -71,39 +72,31 @@ func lastAction(text string) string {
 	return found
 }
 
-func loadProgress(ctx context.Context, tx database.Querier, runID string) (liveProgress, error) {
-	var p liveProgress
-	var started sql.NullString
-	err := tx.QueryRowContext(ctx, `SELECT step,step_started_at,action,partial FROM run_progress WHERE run=?`, runID).Scan(&p.step, &started, &p.action, &p.partial)
-	if err == sql.ErrNoRows {
+func loadProgress(ctx context.Context, q queries, runID string) (liveProgress, error) {
+	row, err := q.GetProgress(ctx, runID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return liveProgress{}, nil
 	}
-	p.stepStartedAt = started.String
-	return p, err
+	return liveProgress{step: row.Step, stepStartedAt: row.StepStartedAt.String, action: row.Action, partial: row.Partial}, err
 }
 
-func saveProgress(ctx context.Context, tx database.Querier, runID string, p liveProgress) error {
+func saveProgress(ctx context.Context, q queries, runID string, p liveProgress) error {
 	if !p.changed {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO run_progress(run,step,step_started_at,action,partial) VALUES(?,?,?,?,?)
-  ON CONFLICT(run) DO UPDATE SET step=excluded.step,step_started_at=excluded.step_started_at,action=excluded.action,partial=excluded.partial`,
-		runID, p.step, nullable(p.stepStartedAt), p.action, p.partial)
-	return err
-}
-
-func nullable(value string) any {
-	if value == "" {
-		return nil
-	}
-	return value
+	return q.UpsertProgress(ctx, sqlitedb.UpsertProgressParams{
+		Run:           runID,
+		Step:          p.step,
+		StepStartedAt: sql.NullString{String: p.stepStartedAt, Valid: p.stepStartedAt != ""},
+		Action:        p.action,
+		Partial:       p.partial,
+	})
 }
 
 // CurrentStep is the step a running run of the job is on, or empty when no
 // run is running or it has not started a step.
 func (s *Store) CurrentStep(ctx context.Context, jobID string) (string, error) {
-	var step string
-	err := s.q().QueryRowContext(ctx, `SELECT p.step FROM runs r JOIN run_progress p ON p.run=r.id WHERE r.job_id=? AND r.status=? ORDER BY r.seq DESC, r.id DESC LIMIT 1`, jobID, runs.Running).Scan(&step)
+	step, err := s.pool.GetCurrentStep(ctx, sqlitedb.GetCurrentStepParams{JobID: jobID, Status: string(runs.Running)})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -121,14 +114,11 @@ type Progress struct {
 // Progress returns the recorded progress of a run, or the zero value when
 // none has been recorded yet.
 func (s *Store) Progress(ctx context.Context, runID string) (Progress, error) {
-	var p Progress
-	var started sql.NullString
-	err := s.q().QueryRowContext(ctx, `SELECT step,step_started_at,action FROM run_progress WHERE run=?`, runID).Scan(&p.Step, &started, &p.Action)
+	row, err := s.pool.GetProgress(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Progress{}, nil
 	}
-	p.StepStartedAt = database.ParseTime(started)
-	return p, err
+	return Progress{Step: row.Step, StepStartedAt: database.ParseTime(row.StepStartedAt), Action: row.Action}, err
 }
 
 // EventStepName extracts the step name from a step.started or legacy
@@ -160,17 +150,12 @@ func EventStepName(event runnerv1.RunEvent) (string, bool) {
 // StartedSteps returns the names of the steps that have started in a run,
 // in order.
 func (s *Store) StartedSteps(ctx context.Context, runID string) ([]string, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT body FROM run_activity_events WHERE run=? AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%') ORDER BY sequence`, runID)
+	bodies, err := s.pool.ListStepEvents(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var steps []string
-	for rows.Next() {
-		var body string
-		if err := rows.Scan(&body); err != nil {
-			return nil, err
-		}
+	for _, body := range bodies {
 		var event runnerv1.RunEvent
 		if json.Unmarshal([]byte(body), &event) != nil {
 			continue
@@ -179,7 +164,7 @@ func (s *Store) StartedSteps(ctx context.Context, runID string) ([]string, error
 			steps = append(steps, name)
 		}
 	}
-	return steps, rows.Err()
+	return steps, nil
 }
 
 // StepAt returns the step name that was active at sequence atSeq (inclusive),
@@ -188,16 +173,11 @@ func (s *Store) StepAt(ctx context.Context, runID string, atSeq int64) (string, 
 	if atSeq <= 0 {
 		return "", nil
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT body FROM run_activity_events WHERE run=? AND sequence<=? AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%') ORDER BY sequence DESC`, runID, atSeq)
+	bodies, err := s.pool.ListStepEventsUpTo(ctx, sqlitedb.ListStepEventsUpToParams{Run: runID, UpTo: atSeq})
 	if err != nil {
 		return "", err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var body string
-		if err := rows.Scan(&body); err != nil {
-			return "", err
-		}
+	for _, body := range bodies {
 		var event runnerv1.RunEvent
 		if json.Unmarshal([]byte(body), &event) != nil {
 			continue
@@ -206,5 +186,5 @@ func (s *Store) StepAt(ctx context.Context, runID string, atSeq int64) (string, 
 			return name, nil
 		}
 	}
-	return "", rows.Err()
+	return "", nil
 }

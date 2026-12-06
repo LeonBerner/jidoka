@@ -8,8 +8,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // Completion is what a runner reported when a run ended, and what the store
@@ -32,56 +32,64 @@ type Completion struct {
 
 // JobOf returns the job a run belongs to, inside the caller's transaction tx,
 // or ErrNotFound. The caller needs it to lock the job's row before the run's.
-func (s *Store) JobOf(ctx context.Context, tx database.Querier, runID string) (string, error) {
-	var jobID string
-	err := tx.QueryRowContext(ctx, `SELECT job_id FROM runs WHERE id=?`, runID).Scan(&jobID)
+func (s *Store) JobOf(ctx context.Context, tx *sql.Tx, runID string) (string, error) {
+	jobID, err := s.bind(tx).GetRunJob(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	return jobID, err
 }
 
-// LockRunning reads a run and locks its row until the transaction tx ends. It
-// returns ErrNotFound when there is no such run and ErrNotActive when the run
-// is not running. The caller holds the row of the run's job first, and so
-// takes the locks in one order everywhere.
-func (s *Store) LockRunning(ctx context.Context, tx database.Querier, runID string) (Run, error) {
-	run, err := scan(tx.QueryRowContext(ctx, `SELECT `+columns+` FROM runs WHERE id=?`+s.db.ForUpdate(), runID))
+// LockRunning locks a run's row until the transaction tx ends, and returns what
+// the run lifecycle reads of it. It returns ErrNotFound when there is no such
+// run and ErrNotActive when the run is not running. The caller holds the row of
+// the run's job first, and so takes the locks in one order everywhere.
+func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs.Run, error) {
+	row, err := s.bind(tx).LockRun(ctx, runID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return runs.Run{}, ErrNotFound
+	}
 	if err != nil {
-		return Run{}, err
+		return runs.Run{}, err
 	}
-	if run.Status != runs.Running {
-		return Run{}, ErrNotActive
+	if runs.State(row.Status) != runs.Running {
+		return runs.Run{}, ErrNotActive
 	}
-	return run, nil
+	return runs.Run{State: runs.Running, CancelRequested: row.CancelRequestedAt.Valid}, nil
 }
 
 // Finish records a run's end inside the caller's transaction tx: its status
 // and result, then the patch, checkpoint and stages it saved. The caller holds
 // the run from LockRunning, and has decided the status the run ends in, which
 // is c.Status. It returns ErrNotActive when the run stopped running meanwhile.
-func (s *Store) Finish(ctx context.Context, tx database.Querier, c Completion, now time.Time) error {
-	var report any
+func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.Time) error {
+	var report sql.NullString
 	if c.Report != nil {
 		body, err := json.Marshal(c.Report)
 		if err != nil {
 			return err
 		}
-		report = string(body)
+		report = sql.NullString{String: string(body), Valid: true}
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,tokens=?,cost=?,report=?,failed_step=?,ended_at=? WHERE id=? AND status=?`, c.Status, c.Tokens, c.Cost, report, c.FailedStep, database.Stamp(now), c.RunID, runs.Running)
+	queries := s.bind(tx)
+	finished, err := queries.FinishRun(ctx, sqlitedb.FinishRunParams{
+		Status:     string(c.Status),
+		Tokens:     nullInt(c.Tokens),
+		Cost:       nullFloat(c.Cost),
+		Report:     report,
+		FailedStep: c.FailedStep,
+		EndedAt:    stamp(now),
+		ID:         c.RunID,
+		FromStatus: string(runs.Running),
+	})
 	if err != nil {
 		return err
 	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
+	if finished == 0 {
 		return ErrNotActive
 	}
 	if len(c.Patch) > 0 {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO run_patches(run,body) VALUES(?,?)`, c.RunID, c.Patch); err != nil {
+		if err = queries.InsertPatch(ctx, sqlitedb.InsertPatchParams{Run: c.RunID, Body: c.Patch}); err != nil {
 			return err
 		}
 	}
@@ -94,8 +102,16 @@ func (s *Store) Finish(ctx context.Context, tx database.Querier, c Completion, n
 			}
 			controlJSON = string(body)
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO run_checkpoints(run,failed_step,head_sha,base_ref,base_sha,patch,worktree,control_files) VALUES(?,?,?,?,?,?,?,?)`,
-			c.RunID, checkpoint.FailedStep, checkpoint.HeadSHA, checkpoint.BaseRef, checkpoint.BaseSHA, checkpoint.Patch, checkpoint.Worktree, controlJSON); err != nil {
+		if err = queries.InsertCheckpoint(ctx, sqlitedb.InsertCheckpointParams{
+			Run:          c.RunID,
+			FailedStep:   checkpoint.FailedStep,
+			HeadSha:      checkpoint.HeadSHA,
+			BaseRef:      checkpoint.BaseRef,
+			BaseSha:      checkpoint.BaseSHA,
+			Patch:        checkpoint.Patch,
+			Worktree:     checkpoint.Worktree,
+			ControlFiles: controlJSON,
+		}); err != nil {
 			return err
 		}
 	}
@@ -108,10 +124,38 @@ func (s *Store) Finish(ctx context.Context, tx database.Querier, c Completion, n
 			}
 			agents = string(body)
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO run_stages(run,position,name,kind,state,outcome,tokens,cost,cost_unknown,duration_millis,error,agents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-			c.RunID, position, stage.Name, stage.Kind, stage.State, stage.Outcome, stage.Tokens, stage.Cost, boolToInt(stage.CostUnknown), stage.DurationMillis, stage.Error, agents); err != nil {
+		if err = queries.InsertStage(ctx, sqlitedb.InsertStageParams{
+			Run:            c.RunID,
+			Position:       int64(position),
+			Name:           stage.Name,
+			Kind:           stage.Kind,
+			State:          stage.State,
+			Outcome:        stage.Outcome,
+			Tokens:         nullInt(stage.Tokens),
+			Cost:           nullFloat(stage.Cost),
+			CostUnknown:    boolToInt(stage.CostUnknown),
+			DurationMillis: stage.DurationMillis,
+			Error:          stage.Error,
+			Agents:         agents,
+		}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// nullInt is a nullable number as its column stores it.
+func nullInt(value *int64) sql.NullInt64 {
+	if value == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *value, Valid: true}
+}
+
+// nullFloat is a nullable number as its column stores it.
+func nullFloat(value *float64) sql.NullFloat64 {
+	if value == nil {
+		return sql.NullFloat64{}
+	}
+	return sql.NullFloat64{Float64: *value, Valid: true}
 }

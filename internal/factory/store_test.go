@@ -2,6 +2,7 @@ package factory
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -12,7 +13,7 @@ import (
 // would.
 type runs []string
 
-func (r runs) SnapshotsInUse(context.Context, database.Querier) ([]string, error) { return r, nil }
+func (r runs) SnapshotsInUse(context.Context, *sql.Tx) ([]string, error) { return r, nil }
 
 func openStore(t *testing.T, inUse runs) (*Store, *database.DB) {
 	t.Helper()

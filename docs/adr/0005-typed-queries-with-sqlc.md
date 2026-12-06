@@ -36,14 +36,17 @@ Write each query once, generate it for both engines, and share the generated typ
 - **One query file, plus a file per engine.** A module keeps `queries/shared.sql` with every
   query that reads the same on both engines. `queries/sqlite.sql` and `queries/postgres.sql`
   hold only the queries whose SQL must differ, under the same names and with the same Go
-  signatures. Today that is one query in identity, the read that locks a token row, and one
-  in fleet, the read that locks a runner row. Each ends in `FOR UPDATE` on PostgreSQL.
-  SQLite locks the whole database for a writing transaction, so it has no row locks. The
-  factory has none, so it has only `shared.sql`.
+  signatures. Today that is one query in identity, the read that locks a token row, one in
+  fleet, the read that locks a runner row, and one in the runs store, the read that locks a
+  run row. Each ends in `FOR UPDATE` on PostgreSQL. SQLite locks the whole database for a
+  writing transaction, so it has no row locks. The runs store has five more, which take a
+  list (see Dynamic queries). The factory has none, so it has only `shared.sql`.
 - **Two blocks per module in `sqlc.yaml`.** Both read their engine's migrations. Both write to
   `internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`, with
   `sql_package: database/sql`, `emit_interface` and `omit_unused_structs`. The packages are
-  inside the module, so only the module can import them.
+  inside the module, so only the module can import them. The runs store is the module
+  `internal/runs/store`, one level down so that `internal/runs` stays a pure lifecycle, and
+  its packages are `internal/runs/store/internal/{sqlitedb,postgresdb}`.
 - **One set of types.** After sqlc runs, `internal/tools/sqlcshare` rewrites each struct in
   the `postgresdb` package into an alias of the `sqlitedb` struct of the same name
   (`type User = sqlitedb.User`). It does that only after checking with `go/ast` that the two
@@ -58,10 +61,15 @@ Write each query once, generate it for both engines, and share the generated typ
 - **Transactions are not rebound.** `database.DB.Pool` and `InTxNative` hand the generated
   code the pool and the transaction itself. The placeholders sqlc wrote (`?1` or `$1`) reach
   the driver unchanged.
-- **Dynamic queries.** Identity has none. Where a later module needs an optional filter, it
-  uses `sqlc.narg` with `COALESCE` or `CASE`. A query that cannot be expressed that way, such
-  as the filters of `ticketWhere`, stays hand-written as a small, documented exception
-  in its module, and the module's ADR or issue says which.
+- **Dynamic queries.** Identity and fleet have none. Where a later module needs an optional
+  filter, it uses `sqlc.narg` with `COALESCE` or `CASE`. A list of any length is one JSON
+  array argument, which each engine unpacks with its own function in its engine file:
+  `json_each` on SQLite and `jsonb_array_elements_text` on PostgreSQL. The runs store takes
+  the harnesses a runner can run and the jobs and runs a prune keeps that way, so the
+  list's length meets no limit on bound parameters, and `sqlc.slice`, which PostgreSQL lacks,
+  is not needed. A query that cannot be expressed that way, such as the filters of
+  `ticketWhere`, stays hand-written as a small, documented exception in its module, and the
+  module's ADR or issue says which. The runs store has none.
 - **Generated code is committed and checked.** `scripts/generate.sh` deletes the generated
   directories, runs `sqlc generate` pinned to one version, then runs `sqlcshare`. CI runs the
   script and fails when `git diff` or untracked files show a difference under
@@ -85,11 +93,11 @@ Write each query once, generate it for both engines, and share the generated typ
   query without its twin fails the same way.
 - Each later module adds two blocks to `sqlc.yaml` and a `queries/` directory, and the same
   `scripts/generate.sh` and CI check cover it.
-- `dialect.go` and `database.Q` stay while `internal/tickets` still uses them. `dialect.go`
-  is deleted when the last module converts, and the `fleet.Runs` and `factory.Runs` ports,
-  which take a hand-written `database.Querier` today, change with it.
-  `identity.Runners` and `tickets.Snapshot` already take the raw `*sql.Tx`, which the
-  generated queries of fleet and the factory run on.
+- `dialect.go` and `database.Q` stay while `internal/tickets` still uses them, and
+  `dialect.go` is deleted when it converts. A store takes a transaction as a `*sql.Tx` when
+  its queries are generated: the `fleet.Runs` and `factory.Runs` ports, which the runs store
+  implements, `identity.Runners` and `tickets.Snapshot` all do. `internal/tickets` opens its
+  transactions with `InTxNative`, and hands the runs store the `*sql.Tx` inside.
 - A column that sqlc reads as nullable takes a `sql.NullString`, even when a query always
   sets it. Identity wraps those values in one helper, `orNull`.
 - A schema change needs `scripts/generate.sh` as well as the two migration files, and CI

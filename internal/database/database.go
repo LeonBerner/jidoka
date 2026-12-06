@@ -78,26 +78,22 @@ func (d *DB) ForUpdate() string {
 	return ""
 }
 
-// InTx runs work in a transaction and commits it unless work returns an error.
-func (d *DB) InTx(ctx context.Context, work func(Querier) error) error {
-	return d.inTx(ctx, nil, func(_ *sql.Tx, q Querier) error { return work(q) })
-}
-
-// InTxNative is InTx for generated queries. work gets the transaction itself,
-// whose placeholders nothing rebinds, and a Querier on the same transaction for
-// the hand-written SQL of a module that has not moved to generated queries.
+// InTxNative runs work in a transaction and commits it unless work returns an
+// error. work gets the transaction itself, whose placeholders nothing rebinds,
+// for generated queries, and a Querier on the same transaction for the
+// hand-written SQL of a module that has not moved to generated queries.
 func (d *DB) InTxNative(ctx context.Context, work func(*sql.Tx, Querier) error) error {
 	return d.inTx(ctx, nil, work)
 }
 
-// InTxReadOnly runs work in a transaction that sees one snapshot of the
+// InTxReadOnly is InTxNative for a transaction that sees one snapshot of the
 // database and cannot write. SQLite already gives each transaction a snapshot.
-func (d *DB) InTxReadOnly(ctx context.Context, work func(Querier) error) error {
+func (d *DB) InTxReadOnly(ctx context.Context, work func(*sql.Tx, Querier) error) error {
 	var options *sql.TxOptions
 	if d.engine == Postgres {
 		options = &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}
 	}
-	return d.inTx(ctx, options, func(_ *sql.Tx, q Querier) error { return work(q) })
+	return d.inTx(ctx, options, work)
 }
 
 func (d *DB) inTx(ctx context.Context, options *sql.TxOptions, work func(*sql.Tx, Querier) error) error {

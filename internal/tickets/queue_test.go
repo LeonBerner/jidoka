@@ -131,7 +131,11 @@ func TestRunningOnCountsOnlyTheRunsARunnerHolds(t *testing.T) {
 	store := openStore(t)
 	count := func(runner string) int {
 		t.Helper()
-		running, err := store.runs.RunningOn(t.Context(), store.q(), runner)
+		var running int
+		err := store.inTx(t.Context(), func(tx transaction) (err error) {
+			running, err = store.runs.RunningOn(t.Context(), tx.Tx, runner)
+			return err
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,6 +2,7 @@ package factory
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -21,7 +22,7 @@ var (
 type Runs interface {
 	// SnapshotsInUse lists the hashes of the snapshots that queued or running
 	// runs were queued with, inside the factory's transaction tx.
-	SnapshotsInUse(ctx context.Context, tx database.Querier) ([]string, error)
+	SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, error)
 }
 
 // Store keeps what a deployment saves about its factory in the database: the

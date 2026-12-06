@@ -121,18 +121,18 @@ func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runs
 	now := s.now().UTC()
 
 	var result runstore.PruneResult
-	err := s.inTx(ctx, func(tx querier) error {
+	err := s.inTx(ctx, func(tx transaction) error {
 		protected, err := protectedJobs(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if result, err = s.runs.PruneBlobs(ctx, tx, runstore.Pruning{
+		if result, err = s.runs.PruneBlobs(ctx, tx.Tx, runstore.Pruning{
 			BlobsBefore:   now.Add(-policy.BlobTTL),
 			ProtectedJobs: protected,
 		}); err != nil {
 			return err
 		}
-		expired, err := s.runs.ExpiredCheckpoints(ctx, tx, now.Add(-policy.CheckpointTTL))
+		expired, err := s.runs.ExpiredCheckpoints(ctx, tx.Tx, now.Add(-policy.CheckpointTTL))
 		if err != nil {
 			return err
 		}
@@ -140,7 +140,7 @@ func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runs
 		if err != nil {
 			return err
 		}
-		result.Checkpoints, err = s.runs.DeleteCheckpoints(ctx, tx, free)
+		result.Checkpoints, err = s.runs.DeleteCheckpoints(ctx, tx.Tx, free)
 		return err
 	})
 	if err != nil {

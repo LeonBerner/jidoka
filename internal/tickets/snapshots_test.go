@@ -136,8 +136,8 @@ func TestSnapshotsInUseAreTheOnesQueuedAndRunningRunsHold(t *testing.T) {
 	queueSnapshotRun(t, store, saved, "none", "", false, false)
 
 	var inUse []string
-	err := store.inTx(t.Context(), func(tx querier) (err error) {
-		inUse, err = store.runs.SnapshotsInUse(t.Context(), tx)
+	err := store.inTx(t.Context(), func(tx transaction) (err error) {
+		inUse, err = store.runs.SnapshotsInUse(t.Context(), tx.Tx)
 		return err
 	})
 	slices.Sort(inUse)

@@ -1,0 +1,174 @@
+-- name: InsertRun :exec
+INSERT INTO runs(id, job_id, kind, harness, status, resume_from_step, checkpoint_run_id, factory_snapshot, queued_at)
+VALUES(sqlc.arg(id), sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(harness), sqlc.arg(status), sqlc.arg(resume_from_step), sqlc.arg(checkpoint_run_id), sqlc.arg(factory_snapshot), sqlc.arg(queued_at));
+
+-- name: GetRun :one
+SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+FROM runs WHERE id = sqlc.arg(id);
+
+-- name: ListJobRuns :many
+SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+FROM runs WHERE job_id = sqlc.arg(job_id) ORDER BY seq, id;
+
+-- name: ListJobRunStages :many
+SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents
+FROM run_stages
+WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id))
+ORDER BY run, position;
+
+-- name: GetRunJob :one
+SELECT job_id FROM runs WHERE id = sqlc.arg(id);
+
+-- name: ClaimRun :execrows
+-- Takes a queued run, and takes none when another claim got there first.
+UPDATE runs SET status = sqlc.arg(status), runner = sqlc.arg(runner), lease_expires_at = sqlc.arg(lease_expires_at), started_at = sqlc.arg(started_at)
+WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
+
+-- name: RenewLease :exec
+UPDATE runs SET lease_expires_at = sqlc.arg(lease_expires_at) WHERE id = sqlc.arg(id);
+
+-- name: ExpireLeases :execrows
+UPDATE runs SET status = sqlc.arg(status), ended_at = sqlc.arg(ended_at)
+WHERE status = sqlc.arg(from_status) AND lease_expires_at <= sqlc.arg(now);
+
+-- name: CancelQueuedRuns :exec
+UPDATE runs SET status = sqlc.arg(status), ended_at = sqlc.arg(ended_at)
+WHERE job_id = sqlc.arg(job_id) AND status = sqlc.arg(from_status);
+
+-- name: RequestRunStop :exec
+UPDATE runs SET cancel_requested_at = sqlc.arg(cancel_requested_at)
+WHERE job_id = sqlc.arg(job_id) AND status = sqlc.arg(status) AND cancel_requested_at IS NULL;
+
+-- name: FinishRun :execrows
+-- Ends a running run, and ends none that stopped running meanwhile.
+UPDATE runs SET status = sqlc.arg(status), tokens = sqlc.arg(tokens), cost = sqlc.arg(cost), report = sqlc.arg(report), failed_step = sqlc.arg(failed_step), ended_at = sqlc.arg(ended_at)
+WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
+
+-- name: InsertPatch :exec
+INSERT INTO run_patches(run, body) VALUES(sqlc.arg(run), sqlc.arg(body));
+
+-- name: InsertCheckpoint :exec
+INSERT INTO run_checkpoints(run, failed_step, head_sha, base_ref, base_sha, patch, worktree, control_files)
+VALUES(sqlc.arg(run), sqlc.arg(failed_step), sqlc.arg(head_sha), sqlc.arg(base_ref), sqlc.arg(base_sha), sqlc.arg(patch), sqlc.arg(worktree), sqlc.arg(control_files));
+
+-- name: InsertStage :exec
+INSERT INTO run_stages(run, position, name, kind, state, outcome, tokens, cost, cost_unknown, duration_millis, error, agents)
+VALUES(sqlc.arg(run), CAST(sqlc.arg(position) AS BIGINT), sqlc.arg(name), sqlc.arg(kind), sqlc.arg(state), sqlc.arg(outcome), sqlc.arg(tokens), sqlc.arg(cost), CAST(sqlc.arg(cost_unknown) AS BIGINT), sqlc.arg(duration_millis), sqlc.arg(error), sqlc.arg(agents));
+
+-- name: GetPatch :one
+SELECT body FROM run_patches WHERE run = sqlc.arg(run);
+
+-- name: GetCheckpoint :one
+SELECT failed_step, head_sha, base_ref, base_sha, patch, worktree, control_files FROM run_checkpoints WHERE run = sqlc.arg(run);
+
+-- name: GetLatestRun :one
+SELECT id, status FROM runs WHERE job_id = sqlc.arg(job_id) ORDER BY seq DESC, id DESC LIMIT 1;
+
+-- name: DeleteJobCheckpoints :exec
+DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id));
+
+-- name: DeleteJobCheckpointsExcept :exec
+DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id) AND id <> sqlc.arg(keep));
+
+-- name: DeleteJobEvents :exec
+DELETE FROM run_activity_events WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id));
+
+-- name: DeleteJobProgress :exec
+DELETE FROM run_progress WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id));
+
+-- name: DeleteJobStages :exec
+DELETE FROM run_stages WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id));
+
+-- name: DeleteJobPatches :exec
+DELETE FROM run_patches WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id));
+
+-- name: DeleteJobRuns :exec
+DELETE FROM runs WHERE job_id = sqlc.arg(job_id);
+
+-- name: CountActiveRuns :one
+SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE job_id = sqlc.arg(job_id) AND status IN (sqlc.arg(queued), sqlc.arg(running));
+
+-- name: ListActiveAgentJobs :many
+SELECT DISTINCT job_id FROM runs WHERE kind = sqlc.arg(kind) AND status IN (sqlc.arg(queued), sqlc.arg(running));
+
+-- name: ListRunningJobs :many
+SELECT DISTINCT job_id FROM runs WHERE status = sqlc.arg(status);
+
+-- name: CountAgentRunsSince :one
+SELECT CAST(COUNT(*) AS BIGINT) FROM runs r WHERE r.job_id = sqlc.arg(job_id) AND r.kind = sqlc.arg(kind) AND r.seq >= (SELECT s.seq FROM runs s WHERE s.id = sqlc.arg(since));
+
+-- name: CountRunningOn :one
+SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE runner = sqlc.arg(runner) AND status = sqlc.arg(status);
+
+-- name: ListSnapshotsInUse :many
+SELECT DISTINCT factory_snapshot FROM runs WHERE factory_snapshot <> '' AND status IN (sqlc.arg(queued), sqlc.arg(running));
+
+-- name: GetQueueStats :one
+SELECT CAST(COUNT(*) AS BIGINT) AS waiting, CAST(COALESCE(MIN(queued_at), '') AS TEXT) AS oldest FROM runs WHERE status = sqlc.arg(status);
+
+-- name: ListRunning :many
+SELECT r.runner, r.id, r.job_id, r.kind, r.reviewer, r.started_at, p.step, p.step_started_at, p.action
+FROM runs r LEFT JOIN run_progress p ON p.run = r.id
+WHERE r.status = sqlc.arg(status) ORDER BY r.started_at;
+
+-- name: GetCurrentStep :one
+SELECT p.step FROM runs r JOIN run_progress p ON p.run = r.id
+WHERE r.job_id = sqlc.arg(job_id) AND r.status = sqlc.arg(status)
+ORDER BY r.seq DESC, r.id DESC LIMIT 1;
+
+-- name: GetProgress :one
+SELECT step, step_started_at, action, partial FROM run_progress WHERE run = sqlc.arg(run);
+
+-- name: UpsertProgress :exec
+INSERT INTO run_progress(run, step, step_started_at, action, partial)
+VALUES(sqlc.arg(run), sqlc.arg(step), sqlc.arg(step_started_at), sqlc.arg(action), sqlc.arg(partial))
+ON CONFLICT(run) DO UPDATE SET step = excluded.step, step_started_at = excluded.step_started_at, action = excluded.action, partial = excluded.partial;
+
+-- name: GetLastEventSequence :one
+SELECT CAST(COALESCE(MAX(sequence), 0) AS BIGINT) AS sequence FROM run_activity_events WHERE run = sqlc.arg(run);
+
+-- name: GetEventBody :one
+SELECT body FROM run_activity_events WHERE run = sqlc.arg(run) AND sequence = sqlc.arg(sequence);
+
+-- name: InsertEvent :exec
+INSERT INTO run_activity_events(run, sequence, body) VALUES(sqlc.arg(run), sqlc.arg(sequence), sqlc.arg(body));
+
+-- name: ListEvents :many
+SELECT sequence, body FROM run_activity_events WHERE run = sqlc.arg(run) AND sequence > sqlc.arg(after) ORDER BY sequence LIMIT 128;
+
+-- name: ListStepEvents :many
+SELECT body FROM run_activity_events
+WHERE run = sqlc.arg(run) AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')
+ORDER BY sequence;
+
+-- name: ListStepEventsUpTo :many
+SELECT body FROM run_activity_events
+WHERE run = sqlc.arg(run) AND sequence <= sqlc.arg(up_to) AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')
+ORDER BY sequence DESC;
+
+-- name: ListUsage :many
+-- One row per UTC day that has a run that ended since. A run that timed out or
+-- lost its runner counts as failed.
+SELECT CAST(substr(ended_at, 1, 10) AS TEXT) AS day,
+  CAST(COALESCE(SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END), 0) AS BIGINT) AS succeeded,
+  CAST(COALESCE(SUM(CASE WHEN status IN ('failed', 'timed_out', 'interrupted') THEN 1 ELSE 0 END), 0) AS BIGINT) AS failed,
+  CAST(COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS BIGINT) AS cancelled,
+  CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens,
+  CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost
+FROM runs WHERE ended_at >= sqlc.arg(since) GROUP BY 1;
+
+-- name: ListExpiredCheckpoints :many
+-- The checkpoints of the runs that ended before a time, whose job has no active
+-- run, with their jobs. A job's owner says which of them are still free.
+SELECT r.id, r.job_id FROM runs r
+JOIN run_checkpoints c ON c.run = r.id
+WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < sqlc.arg(before)
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)));

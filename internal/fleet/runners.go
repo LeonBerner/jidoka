@@ -53,7 +53,7 @@ func (s *Store) ForgetRunner(ctx context.Context, tx *sql.Tx, name string) error
 // and holds no running job, such as a machine that was taken out of service.
 // A runner that asks for work again comes back.
 func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.Time) error {
-	return s.db.InTxNative(ctx, func(tx *sql.Tx, querier database.Querier) error {
+	return s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error {
 		queries := s.bind(tx)
 		contact, err := queries.LockRunnerContact(ctx, name)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -64,7 +64,7 @@ func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.
 		if at := parseStamp(contact); at != nil && !at.Before(onlineSince) {
 			return ErrRunnerOnline
 		}
-		running, err := s.runs.RunningOn(ctx, querier, name)
+		running, err := s.runs.RunningOn(ctx, tx, name)
 		if err != nil {
 			return err
 		}

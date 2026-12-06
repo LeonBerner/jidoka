@@ -31,7 +31,7 @@ type TrackerJob struct {
 func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, error) {
 	unreported := `NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.ticket_id=t.id AND r.kind=?)`
 	var found []TrackerJob
-	err := s.inTxReadOnly(ctx, func(tx querier) error {
+	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		rows, err := tx.QueryContext(ctx, `SELECT t.id,t.repo,t.state,COALESCE(t.pr_number,0),COALESCE(t.pr_state,''),COALESCE(t.gate_message,''),e.source_key
   FROM tickets t JOIN ticket_entries e ON e.ticket_id=t.id AND e.kind=? AND e.source_key IS NOT NULL
   WHERE t.source=? AND (t.state IN (?,?)
