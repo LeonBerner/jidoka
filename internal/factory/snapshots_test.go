@@ -14,7 +14,7 @@ import (
 // useSnapshot is what a queue does in the transaction that inserts a run.
 func useSnapshot(t *testing.T, store *Store, db *database.DB, hash string, body []byte) {
 	t.Helper()
-	err := db.InTxNative(t.Context(), func(tx *sql.Tx, _ database.Querier) error {
+	err := db.InTx(t.Context(), func(tx *sql.Tx) error {
 		return store.UseSnapshot(t.Context(), tx, hash, body)
 	})
 	if err != nil {

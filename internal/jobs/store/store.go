@@ -179,11 +179,11 @@ type transaction struct {
 }
 
 func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
-	return s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error { return work(transaction{s.bind(tx), tx}) })
+	return s.db.InTx(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx}) })
 }
 
 func (s *Store) inTxReadOnly(ctx context.Context, work func(transaction) error) error {
-	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx, _ database.Querier) error { return work(transaction{s.bind(tx), tx}) })
+	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx}) })
 }
 
 func randomHex(bytes int) (string, error) {

@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
@@ -21,7 +20,7 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 		return 0, errors.New("event batch too large")
 	}
 	var cursor int64
-	err := s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error {
+	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.LockRunning(ctx, tx, runID); err != nil {
 			return err
 		}

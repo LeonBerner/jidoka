@@ -6,13 +6,24 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "modernc.org/sqlite"
+)
+
+// Engine is the database a DB talks to.
+type Engine int
+
+const (
+	SQLite Engine = iota
+	Postgres
 )
 
 // DB is the database, SQLite or PostgreSQL, with the schema migrated. The
@@ -68,33 +79,25 @@ func (d *DB) Close() error { return d.sql.Close() }
 // Engine says which database d talks to.
 func (d *DB) Engine() Engine { return d.engine }
 
-// Q runs queries on the pool, written with '?' placeholders.
+// Q runs hand-written queries on the pool, written with '?' placeholders that
+// it rebinds for the engine. Only the ledger and the stats of the jobs store
+// still use it, until #120 generates their queries and deletes dialect.go.
 func (d *DB) Q() Querier { return rebinding{on: d.sql, engine: d.engine} }
 
 // Pool is the connection pool itself, for generated queries that already carry
 // the placeholders of d's engine. Nothing rebinds them.
 func (d *DB) Pool() *sql.DB { return d.sql }
 
-// ForUpdate is the suffix that locks the rows a SELECT reads until the
-// transaction ends. SQLite locks the whole database, so it is empty there.
-func (d *DB) ForUpdate() string {
-	if d.engine == Postgres {
-		return " FOR UPDATE"
-	}
-	return ""
-}
-
-// InTxNative runs work in a transaction and commits it unless work returns an
-// error. work gets the transaction itself, whose placeholders nothing rebinds,
-// for generated queries, and a Querier on the same transaction for the
-// hand-written SQL of a module that has not moved to generated queries.
-func (d *DB) InTxNative(ctx context.Context, work func(*sql.Tx, Querier) error) error {
+// InTx runs work in a transaction and commits it unless work returns an error.
+// work gets the transaction itself, which generated queries run on. Nothing
+// rebinds its placeholders.
+func (d *DB) InTx(ctx context.Context, work func(*sql.Tx) error) error {
 	return d.inTx(ctx, nil, work)
 }
 
-// InTxReadOnly is InTxNative for a transaction that sees one snapshot of the
+// InTxReadOnly is InTx for a transaction that sees one snapshot of the
 // database and cannot write. SQLite already gives each transaction a snapshot.
-func (d *DB) InTxReadOnly(ctx context.Context, work func(*sql.Tx, Querier) error) error {
+func (d *DB) InTxReadOnly(ctx context.Context, work func(*sql.Tx) error) error {
 	var options *sql.TxOptions
 	if d.engine == Postgres {
 		options = &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}
@@ -102,13 +105,13 @@ func (d *DB) InTxReadOnly(ctx context.Context, work func(*sql.Tx, Querier) error
 	return d.inTx(ctx, options, work)
 }
 
-func (d *DB) inTx(ctx context.Context, options *sql.TxOptions, work func(*sql.Tx, Querier) error) error {
+func (d *DB) inTx(ctx context.Context, options *sql.TxOptions, work func(*sql.Tx) error) error {
 	tx, err := d.sql.BeginTx(ctx, options)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := work(tx, rebinding{on: tx, engine: d.engine}); err != nil {
+	if err := work(tx); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -129,4 +132,20 @@ func ParseTime(value sql.NullString) *time.Time {
 		return nil
 	}
 	return &parsed
+}
+
+// IsUniqueViolation reports whether err is a unique constraint failure on
+// SQLite or PostgreSQL.
+func IsUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "SQLSTATE 23505") ||
+		strings.Contains(msg, "UNIQUE constraint failed") ||
+		strings.Contains(msg, "constraint failed: UNIQUE")
 }

@@ -3,20 +3,13 @@ package database
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"strconv"
 	"strings"
-
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Engine is the database a DB talks to.
-type Engine int
-
-const (
-	SQLite Engine = iota
-	Postgres
-)
+// This file is the shim that rewrites '?' placeholders for PostgreSQL, for the
+// hand-written SQL that remains in the ledger and the stats of the jobs store.
+// #120 generates those queries and deletes this file.
 
 // Rebind converts SQLite-style '?' placeholders into PostgreSQL '$1, $2, ...'
 // placeholders when e is Postgres, skipping single-quoted string literals
@@ -114,20 +107,4 @@ func (q rebinding) QueryRowContext(ctx context.Context, query string, args ...an
 
 func (q rebinding) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	return q.on.ExecContext(ctx, q.engine.Rebind(query), args...)
-}
-
-// IsUniqueViolation reports whether err is a unique constraint failure on
-// SQLite or PostgreSQL.
-func IsUniqueViolation(err error) bool {
-	if err == nil {
-		return false
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return true
-	}
-	msg := err.Error()
-	return strings.Contains(msg, "SQLSTATE 23505") ||
-		strings.Contains(msg, "UNIQUE constraint failed") ||
-		strings.Contains(msg, "constraint failed: UNIQUE")
 }

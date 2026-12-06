@@ -131,7 +131,7 @@ func TestRemoveRunnerForgetsAnIdleOfflineRunner(t *testing.T) {
 
 func TestForgettingAMissingRunnerIsNotAnError(t *testing.T) {
 	store, db := openStore(t, nil)
-	err := db.InTxNative(t.Context(), func(tx *sql.Tx, _ database.Querier) error {
+	err := db.InTx(t.Context(), func(tx *sql.Tx) error {
 		return store.ForgetRunner(t.Context(), tx, "nobody")
 	})
 	if err != nil {

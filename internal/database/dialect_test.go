@@ -44,12 +44,6 @@ func TestEngineRebind(t *testing.T) {
 			}
 		})
 	}
-	if got := (&DB{engine: SQLite}).ForUpdate(); got != "" {
-		t.Fatalf("sqlite ForUpdate = %q, want empty", got)
-	}
-	if got := (&DB{engine: Postgres}).ForUpdate(); got != " FOR UPDATE" {
-		t.Fatalf("postgres ForUpdate = %q, want FOR UPDATE", got)
-	}
 }
 
 func TestIsUniqueViolation(t *testing.T) {
