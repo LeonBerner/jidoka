@@ -17,9 +17,10 @@ const { AutomationService, IdentityService, InsightsService, JobService, Pipelin
 test("App boot renders a layout-matched shell skeleton instead of a blank screen while checking session", async () => {
   localStorage.setItem("jidoka-jobs-view", "board");
   const authStatus = deferred<c.GetAuthStatusResponse>();
-  mockApi()
+  const who = deferred<c.GetMeResponse>();
+  const api = mockApi()
     .on(IdentityService.method.getAuthStatus, () => authStatus.promise)
-    .on(IdentityService.method.getMe, () => c.me())
+    .on(IdentityService.method.getMe, () => who.promise)
     .on(SetupService.method.getSetup, () => c.getSetup())
     .on(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }))
     .on(JobService.method.listJobs, () => c.listJobs({ doneTotal: 0 }));
@@ -33,7 +34,14 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
   expect(document.querySelector("#token")).toBe(null);
 
+  // Once the session is known but not yet who it is, the shell skeleton stays: a person who is signed in
+  // never sees the sign-in screen flash by.
   await act(async () => authStatus.resolve(c.authStatus()));
+  await eventually(() => expect(api.calls(IdentityService.method.getMe), "who it is is asked for").toHaveLength(1));
+  expect(booting()?.textContent || "").toMatch(/Loading Jidoka/);
+  expect(document.querySelector("[data-sign-in]"), "the sign-in screen does not flash by").toBe(null);
+
+  await act(async () => who.resolve(c.me()));
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
   expect(booting()).toBe(null);
 });
@@ -444,7 +452,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Sign out clears useResource cache so Team cold-loads with skeletons on next sign-in.
+  // Sign out clears the query cache so Team cold-loads with skeletons on next sign-in.
   await click(query('button[aria-label="Sign out"]'));
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await setValue(query<HTMLInputElement>("#token"), "good");

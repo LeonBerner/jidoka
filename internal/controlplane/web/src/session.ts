@@ -23,9 +23,11 @@ export function endSession(client: QueryClient) {
   client.removeQueries({ predicate: query => !matchQuery({ queryKey: authStatusKey }, query) });
 }
 
-// useSession asks who is signed in. checking is true until the first answer.
-// me is set once the person is known, and error says why asking failed. Retry
-// asks again, and a sign-in calls it too, to learn who it signed in.
+// useSession asks who is signed in. checking is true until the first answers,
+// about the session and then about the person, so a person who is signed in
+// never sees the sign-in screen flash by. me is set once the person is known,
+// and error says why asking failed, after which Retry asks again behind the
+// sign-in screen, which a sign-in calls too, to learn who it signed in.
 export function useSession() {
   // The session lasts until a sign-out says otherwise, so it is never stale.
   const status = useQuery(IdentityService.method.getAuthStatus, {}, { staleTime: Infinity });
@@ -36,8 +38,9 @@ export function useSession() {
   const retry = useCallback(async () => {
     await Promise.all([askStatus(), whoFailed ? askWho() : undefined]);
   }, [askStatus, askWho, whoFailed]);
+  const firstAsk = (query: { isPending: boolean; errorUpdateCount: number }) => query.isPending && query.errorUpdateCount === 0;
   return {
-    checking: status.isPending,
+    checking: firstAsk(status) || (authenticated && firstAsk(who)),
     me: authenticated ? who.data : undefined,
     methods: status.data?.methods ?? defaultMethods.methods,
     error: errorText(status.error) || errorText(who.error),
