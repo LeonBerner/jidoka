@@ -6,11 +6,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
-	"path/filepath"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -68,11 +68,7 @@ steps:
 
 func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 
 	fac, err := factory.FromSources(triggerFactorySources())
 	if err != nil {
@@ -324,11 +320,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 }
 
 func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t *testing.T) {
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 // AcquireOrRenewLease atomically acquires an unheld or expired leader lease,
@@ -21,8 +23,8 @@ func (s *Store) AcquireOrRenewLease(ctx context.Context, name, holderID string, 
 		return false, errors.New("lease TTL must be positive")
 	}
 	now := s.now().UTC()
-	nowStamp := stamp(now)
-	expStamp := stamp(now.Add(ttl))
+	nowStamp := database.Stamp(now)
+	expStamp := database.Stamp(now.Add(ttl))
 	res, err := s.q().ExecContext(ctx, `
 		INSERT INTO leader_leases(name, holder_id, lease_expires_at) VALUES(?, ?, ?)
 		ON CONFLICT(name) DO UPDATE

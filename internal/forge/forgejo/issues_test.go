@@ -2,13 +2,13 @@ package forgejo
 
 import (
 	"bytes"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -42,11 +42,7 @@ func newTracking(t *testing.T) *tracking {
 	server.Update(func() {
 		app.Labels = []fakeforgejo.Label{{ID: 1, Name: trigger}, {ID: 2, Name: inProgress}, {ID: 3, Name: "bug"}}
 	})
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
 	tracker := NewIssues(options, IssueOptions{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress})
 	log := &bytes.Buffer{}

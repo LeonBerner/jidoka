@@ -3,6 +3,8 @@ package tickets
 import (
 	"context"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 // UsageDay is the runs that ended on one UTC day and what they used.
@@ -31,7 +33,7 @@ func (s *Store) Usage(ctx context.Context, days int) (Usage, error) {
   SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END),
   CAST(COALESCE(SUM(tokens),0) AS BIGINT),
   COALESCE(SUM(cost),0)
-  FROM runs WHERE ended_at>=? GROUP BY 1`, stamp(first))
+  FROM runs WHERE ended_at>=? GROUP BY 1`, database.Stamp(first))
 	if err != nil {
 		return Usage{}, err
 	}

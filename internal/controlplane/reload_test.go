@@ -21,9 +21,11 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -80,17 +82,19 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(loadedCfg.Server.Database)
+	db, err := database.Open(loadedCfg.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(db)
+	stores := Stores{Tickets: store, Identity: identity.New(db, store)}
+	t.Cleanup(func() { _ = db.Close() })
 
-	server, err := New(loadedCfg, store, loadedFac, "v1.2.3", io.Discard)
+	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := store.CreateToken(t.Context(), "alice", tickets.RoleOperator)
+	token, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +102,7 @@ github:
 	t.Cleanup(web.Close)
 
 	return &reloadFixture{
-		fixture:    &fixture{server: server, store: store, http: web, token: token, github: github},
+		fixture:    &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token, github: github},
 		dir:        dir,
 		configPath: configPath,
 		factoryDir: factoryDir,
@@ -390,7 +394,7 @@ github:
 
 func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *testing.T) {
 	rf := newReloadFixture(t)
-	runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
+	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 	// Job 1: running before reload.
 	t1, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
@@ -534,9 +538,9 @@ github:
 
 func TestReloadRequiresFullOperatorToken(t *testing.T) {
 	rf := newReloadFixture(t)
-	runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
-	readToken := rf.newScopedToken(t, "watcher", tickets.ScopeRead)
-	runToken := rf.newScopedToken(t, "bot", tickets.ScopeRun)
+	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
+	readToken := rf.newScopedToken(t, "watcher", identity.ScopeRead)
+	runToken := rf.newScopedToken(t, "bot", identity.ScopeRun)
 
 	for _, tc := range []struct {
 		name  string
@@ -716,7 +720,7 @@ github:
 
 	t.Run("cancel and rerun via HTTP API", func(t *testing.T) {
 		rf := newReloadFixture(t)
-		runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
+		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 			Key: "rerun-http", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
@@ -766,7 +770,7 @@ github:
 
 	t.Run("direct store cancel and rerun runs the reloaded config", func(t *testing.T) {
 		rf := newReloadFixture(t)
-		runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
+		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 			Key: "rerun-store", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
@@ -811,7 +815,7 @@ github:
 
 	t.Run("claimed before the reload then replied to", func(t *testing.T) {
 		rf := newReloadFixture(t)
-		runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
+		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 			Key: "race-reply", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
@@ -868,7 +872,7 @@ github:
 
 func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T) {
 	rf := newReloadFixture(t)
-	runnerToken := rf.newToken(t, "claude-runner", tickets.RoleRunner)
+	runnerToken := rf.newToken(t, "claude-runner", identity.RoleRunner)
 
 	// Configure presets with distinct harness needs before reload:
 	// - default: claude

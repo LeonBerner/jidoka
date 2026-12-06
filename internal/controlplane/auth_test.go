@@ -12,7 +12,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func TestEveryRouteRequiresAValidToken(t *testing.T) {
@@ -98,7 +98,7 @@ func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 	if err != nil || response.Msg.TokenName != "runner-1" {
 		t.Fatalf("response = %v, err = %v", response, err)
 	}
-	if cookie == nil || cookie.Name != sessionCookie || !strings.HasPrefix(cookie.Value, tickets.SessionPrefix) || cookie.Value == f.token {
+	if cookie == nil || cookie.Name != sessionCookie || !strings.HasPrefix(cookie.Value, identity.SessionPrefix) || cookie.Value == f.token {
 		t.Fatalf("cookie = %+v", cookie)
 	}
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Secure || cookie.Path != "/" || cookie.Domain != "" || cookie.MaxAge != int(sessionMaxAge.Seconds()) {
@@ -136,7 +136,7 @@ func TestSignInCookieNameFollowsThePublicURL(t *testing.T) {
 	} {
 		f := newFixture(t)
 		f.server.config.Server.PublicURL = test.publicURL
-		_, cookie, err := f.signIn(t, f.newToken(t, "alice", tickets.RoleOperator))
+		_, cookie, err := f.signIn(t, f.newToken(t, "alice", identity.RoleOperator))
 		if err != nil || cookie == nil || cookie.Name != test.name || cookie.Secure != test.secure {
 			t.Errorf("public_url %q: cookie = %+v, err = %v, want %s secure=%v", test.publicURL, cookie, err, test.name, test.secure)
 		}
@@ -199,7 +199,7 @@ func TestSignOutClearsAndRevokesTheSession(t *testing.T) {
 func TestRevokingATokenEndsItsSignIn(t *testing.T) {
 	f := newFixture(t)
 	signedIn := f.signInCookie(t, f.token)
-	if err := f.store.RevokeToken(t.Context(), "runner-1"); err != nil {
+	if err := f.identity.RevokeToken(t.Context(), "runner-1"); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.withCookie(t, http.MethodGet, listJobsPath, signedIn.Value); got.StatusCode != http.StatusUnauthorized {

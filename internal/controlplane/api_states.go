@@ -4,6 +4,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -165,30 +166,30 @@ var factoryFileStatuses = names[string, jidokav1.FactoryFileStatus]{
 
 // authMethods are how a session signed in.
 var authMethods = names[string, jidokav1.AuthMethod]{
-	{tickets.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},
-	{tickets.AuthMethodGitHub, jidokav1.AuthMethod_AUTH_METHOD_GITHUB},
+	{identity.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},
+	{identity.AuthMethodGitHub, jidokav1.AuthMethod_AUTH_METHOD_GITHUB},
 }
 
 // userRoles are the roles a person has.
 var userRoles = names[string, jidokav1.UserRole]{
-	{tickets.UserRoleAdmin, jidokav1.UserRole_USER_ROLE_ADMIN},
-	{tickets.UserRoleMember, jidokav1.UserRole_USER_ROLE_MEMBER},
-	{tickets.UserRoleViewer, jidokav1.UserRole_USER_ROLE_VIEWER},
+	{identity.UserRoleAdmin, jidokav1.UserRole_USER_ROLE_ADMIN},
+	{identity.UserRoleMember, jidokav1.UserRole_USER_ROLE_MEMBER},
+	{identity.UserRoleViewer, jidokav1.UserRole_USER_ROLE_VIEWER},
 }
 
 // tokenRoles are what a token is for. A token from before roles, which has none,
 // is for both.
 var tokenRoles = names[string, jidokav1.TokenRole]{
-	{tickets.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
-	{tickets.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
-	{tickets.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
+	{identity.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
+	{identity.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
+	{identity.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
 }
 
 // tokenScopes are how much an operator token may do. The store keeps full as no
 // scope, which is also what a runner token has, so a runner token is told apart
 // by its role, in tokenMessage.
 var tokenScopes = names[string, jidokav1.TokenScope]{
-	{tickets.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
-	{tickets.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},
-	{tickets.ScopeAll, jidokav1.TokenScope_TOKEN_SCOPE_FULL},
+	{identity.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
+	{identity.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},
+	{identity.ScopeAll, jidokav1.TokenScope_TOKEN_SCOPE_FULL},
 }

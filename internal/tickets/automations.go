@@ -10,6 +10,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 // Automation is an automation created in the web app or API. Automations in
@@ -99,12 +100,12 @@ func (s *Store) CreateAutomation(ctx context.Context, a Automation) (Automation,
 	if err != nil {
 		return Automation{}, err
 	}
-	now := stamp(s.now())
+	now := database.Stamp(s.now())
 	_, err = s.q().ExecContext(ctx,
 		`INSERT INTO automations(name,repo,base_branch,preset,prompt,schedule,timezone,harness,model,runs_on,vars,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.Name, a.Repo, a.BaseBranch, pipeline, a.Prompt, a.Schedule, a.Timezone, a.Harness, a.Model, strings.Join(runsOn, ","), encodedVars, a.CreatedBy, now, now)
 	if err != nil {
-		if isUniqueViolation(err) {
+		if database.IsUniqueViolation(err) {
 			return Automation{}, ErrAutomationExists
 		}
 		return Automation{}, err
@@ -129,7 +130,7 @@ func (s *Store) UpdateAutomation(ctx context.Context, a Automation) (Automation,
 	if err != nil {
 		return Automation{}, err
 	}
-	now := stamp(s.now())
+	now := database.Stamp(s.now())
 	result, err := s.q().ExecContext(ctx,
 		`UPDATE automations SET repo=?,base_branch=?,preset=?,prompt=?,schedule=?,timezone=?,harness=?,model=?,runs_on=?,vars=?,updated_at=? WHERE name=?`,
 		a.Repo, a.BaseBranch, pipeline, a.Prompt, a.Schedule, a.Timezone, a.Harness, a.Model, strings.Join(runsOn, ","), encodedVars, now, a.Name)

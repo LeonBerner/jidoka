@@ -13,10 +13,10 @@ import (
 func handlerListeningOn(t *testing.T, listen string) http.Handler {
 	t.Helper()
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 	loaded := testConfig()
 	loaded.Server.Listen = listen
-	server, err := New(loaded, store, testFactory(), "v1.2.3", io.Discard)
+	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

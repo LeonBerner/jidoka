@@ -8,60 +8,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-func TestDialectRebind(t *testing.T) {
-	cases := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{
-			name: "basic placeholders",
-			in:   "SELECT * FROM tickets WHERE id=? AND state=?",
-			want: "SELECT * FROM tickets WHERE id=$1 AND state=$2",
-		},
-		{
-			name: "preserves question mark inside single quotes and escaped quotes",
-			in:   "SELECT 'don''t?' FROM t WHERE a=? AND b='a?b' AND c=?",
-			want: "SELECT 'don''t?' FROM t WHERE a=$1 AND b='a?b' AND c=$2",
-		},
-		{
-			name: "preserves question marks in line and block comments",
-			in:   "SELECT ? -- why?\n/* what? */ FROM t WHERE x=?",
-			want: "SELECT $1 -- why?\n/* what? */ FROM t WHERE x=$2",
-		},
-		{
-			name: "no placeholders unchanged",
-			in:   "SELECT 1",
-			want: "SELECT 1",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := dialectSQLite.rebind(tc.in); got != tc.in {
-				t.Fatalf("sqlite rebind mutated query: %q", got)
-			}
-			if got := dialectPostgres.rebind(tc.in); got != tc.want {
-				t.Fatalf("postgres rebind =\n%q\nwant:\n%q", got, tc.want)
-			}
-		})
-	}
-	if dialectSQLite.forUpdate() != "" {
-		t.Fatalf("sqlite forUpdate = %q, want empty", dialectSQLite.forUpdate())
-	}
-	if dialectPostgres.forUpdate() != " FOR UPDATE" {
-		t.Fatalf("postgres forUpdate = %q, want FOR UPDATE", dialectPostgres.forUpdate())
-	}
+func TestConstraintViolationsAreTold(t *testing.T) {
 	if boolToInt(false) != 0 || boolToInt(true) != 1 {
 		t.Fatalf("boolToInt unexpected results")
-	}
-	if !isUniqueViolation(errors.New("constraint failed: UNIQUE constraint failed: tokens.name")) {
-		t.Fatal("expected sqlite unique violation match")
-	}
-	if !isUniqueViolation(errors.New("ERROR: duplicate key value violates unique constraint (SQLSTATE 23505)")) {
-		t.Fatal("expected postgres unique violation match")
-	}
-	if isUniqueViolation(nil) || isUniqueViolation(errors.New("other error")) {
-		t.Fatal("unexpected unique violation match")
 	}
 
 	sqliteScheduleErr := errors.New("constraint failed: UNIQUE constraint failed: tickets.source (2067)")

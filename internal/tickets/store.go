@@ -1,25 +1,22 @@
-// Package tickets stores tickets, their log, their runs and API tokens.
+// Package tickets stores tickets, their log and their runs.
 package tickets
 
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	_ "modernc.org/sqlite"
 )
 
 const (
@@ -40,15 +37,13 @@ const (
 var (
 	ErrNotFound          = errors.New("not found")
 	ErrRunNotActive      = errors.New("run is not active")
-	ErrTokenExists       = errors.New("an active token with this name exists")
 	ErrAutomationExists  = errors.New("an automation with this name already exists")
 	ErrInvalidResumeStep = errors.New("invalid resume step")
 )
 
 type Store struct {
-	db      *sql.DB
-	dialect dbDialect
-	now     func() time.Time
+	db  *database.DB
+	now func() time.Time
 }
 
 type Ticket struct {
@@ -198,59 +193,25 @@ type Claim struct {
 	Entries []Entry
 }
 
-type querier interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}
+type querier = database.Querier
 
-func Open(path string) (*Store, error) {
-	if config.IsPostgresURL(path) {
-		return openPostgres(path)
-	}
-	return openSQLite(path)
-}
-
-func openSQLite(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
-	// The pragmas go in the DSN so that each connection sets them before any
-	// transaction: SQLite ignores foreign_keys inside one.
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxIdleTime(0)
-	db.SetConnMaxLifetime(0)
-	if err = migrate(context.Background(), db, dialectSQLite); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("migrate sqlite database: %w", err)
-	}
-	if err = os.Chmod(path, 0o600); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return &Store{db: db, dialect: dialectSQLite, now: time.Now}, nil
-}
-
-func (s *Store) Close() error { return s.db.Close() }
+// New returns the store of jobs, runs and the rest of what tickets owns, in db.
+// The caller opened db and closes it.
+func New(db *database.DB) *Store { return &Store{db: db, now: time.Now} }
 
 // SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
+func (s *Store) q() querier { return s.db.Q() }
+
+func (s *Store) forUpdate() string { return s.db.ForUpdate() }
+
 func (s *Store) inTx(ctx context.Context, work func(querier) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := work(txQuerier{tx: tx, dialect: s.dialect}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.db.InTx(ctx, work)
+}
+
+func (s *Store) inTxReadOnly(ctx context.Context, work func(querier) error) error {
+	return s.db.InTxReadOnly(ctx, work)
 }
 
 func randomHex(bytes int) (string, error) {
@@ -259,20 +220,6 @@ func randomHex(bytes int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(buffer), nil
-}
-
-// stamp has a fixed width, so stored times compare correctly as text.
-func stamp(value time.Time) string { return value.UTC().Format("2006-01-02T15:04:05.000000000Z") }
-
-func parseTime(value sql.NullString) *time.Time {
-	if !value.Valid {
-		return nil
-	}
-	parsed, err := time.Parse(time.RFC3339Nano, value.String)
-	if err != nil {
-		return nil
-	}
-	return &parsed
 }
 
 func nullableInt(value int) any {
@@ -348,17 +295,17 @@ func scanTicket(row scanner) (Ticket, error) {
 		count := int(commits.Int64)
 		ticket.HumanCommits = &count
 	}
-	ticket.MergedAt = parseTime(merged)
-	ticket.PRStateAt = parseTime(prStateAt)
-	ticket.PROpenedAt = parseTime(prOpenedAt)
+	ticket.MergedAt = database.ParseTime(merged)
+	ticket.PRStateAt = database.ParseTime(prStateAt)
+	ticket.PROpenedAt = database.ParseTime(prOpenedAt)
 	if reviews.Valid {
-		ticket.Reviews = &jobs.Reviews{Count: int(reviews.Int64), First: parseTime(firstReview)}
+		ticket.Reviews = &jobs.Reviews{Count: int(reviews.Int64), First: database.ParseTime(firstReview)}
 	}
-	ticket.CreatedAt = *parseTime(sql.NullString{String: created, Valid: true})
-	ticket.UpdatedAt = *parseTime(sql.NullString{String: updated, Valid: true})
-	gate.WaitingSince = parseTime(gateWaitingSince)
-	gate.TimeoutAt = parseTime(gateTimeoutAt)
-	gate.DecidedAt = parseTime(gateDecidedAt)
+	ticket.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
+	ticket.UpdatedAt = *database.ParseTime(sql.NullString{String: updated, Valid: true})
+	gate.WaitingSince = database.ParseTime(gateWaitingSince)
+	gate.TimeoutAt = database.ParseTime(gateTimeoutAt)
+	gate.DecidedAt = database.ParseTime(gateDecidedAt)
 	if gate != (jobs.Gate{}) {
 		ticket.Gate = &gate
 	}
@@ -390,7 +337,7 @@ func saveJob(ctx context.Context, q querier, id string, job jobs.Job) error {
 		job.State, nullableInt(job.PRNumber), job.PreviousPRNumber, nullableString(string(job.PRState)), nullableTime(job.PRStateAt), nullableTime(job.PROpenedAt), nullableTime(job.MergedAt), reviews, firstReview,
 		nullableString(job.Shipping), job.MergeGateDecision, job.MergeGateRisk, job.MergeGateReason, job.StewardRetries,
 		gate.Step, gate.Message, gate.Details, nullableTime(gate.WaitingSince), nullableTime(gate.TimeoutAt), gate.DecidedBy, nullableTime(gate.DecidedAt), gate.Decision, gate.Reason,
-		remaining, job.ResumeFromStep, job.ResumeCheckpointRun, stamp(job.UpdatedAt), id)
+		remaining, job.ResumeFromStep, job.ResumeCheckpointRun, database.Stamp(job.UpdatedAt), id)
 	return err
 }
 
@@ -398,7 +345,7 @@ func nullableTime(value *time.Time) any {
 	if value == nil {
 		return nil
 	}
-	return stamp(*value)
+	return database.Stamp(*value)
 }
 
 // linked is what a job's effects need besides the job: the run that just
@@ -457,7 +404,7 @@ func record(ctx context.Context, q querier, ticket Ticket, next jobs.Job, effect
 			}
 			err = insertPendingTriggers(ctx, q, triggers, now)
 		case jobs.RecordTouch:
-			_, err = q.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, ticket.ID, effect.Touch, effect.By, stamp(now))
+			_, err = q.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, ticket.ID, effect.Touch, effect.By, database.Stamp(now))
 		case jobs.ForgetTouches:
 			_, err = q.ExecContext(ctx, `DELETE FROM human_touches WHERE ticket_id=?`, ticket.ID)
 		case jobs.Retell:
@@ -534,7 +481,7 @@ func scanRun(row scanner) (Run, error) {
 			return Run{}, fmt.Errorf("decode stored report: %w", err)
 		}
 	}
-	run.StartedAt, run.EndedAt = parseTime(started), parseTime(ended)
+	run.StartedAt, run.EndedAt = database.ParseTime(started), database.ParseTime(ended)
 	return run, nil
 }
 
@@ -680,9 +627,9 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 		if err := rows.Scan(&entry.ID, &entry.TicketID, &entry.Kind, &entry.Author, &entry.Body, &created, &consumed, &posted); err != nil {
 			return nil, err
 		}
-		entry.CreatedAt = *parseTime(sql.NullString{String: created, Valid: true})
+		entry.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
 		entry.ConsumedByRun = consumed.String
-		entry.PostedAt = parseTime(posted)
+		entry.PostedAt = database.ParseTime(posted)
 		entries = append(entries, entry)
 	}
 	return entries, rows.Err()
@@ -712,7 +659,7 @@ func (s *Store) Entries(ctx context.Context, ticketID string) ([]Entry, error) {
 }
 
 func insertEntry(ctx context.Context, q querier, ticketID, kind, author, body string, sourceKey any, now time.Time) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, ticketID, kind, author, body, sourceKey, stamp(now))
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, ticketID, kind, author, body, sourceKey, database.Stamp(now))
 	return err
 }
 
@@ -722,9 +669,9 @@ func insertEntry(ctx context.Context, q querier, ticketID, kind, author, body st
 func insertMessage(ctx context.Context, q querier, ticket Ticket, body string, sourceKey any, now time.Time) error {
 	var posted any
 	if ticket.IssueNumber == 0 {
-		posted = stamp(now)
+		posted = database.Stamp(now)
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorJidoka, body, sourceKey, stamp(now), posted)
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorJidoka, body, sourceKey, database.Stamp(now), posted)
 	return err
 }
 
@@ -800,7 +747,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 			origin = originOf(request.Source, request.SourceKey)
 		}
 		insertQuery := `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentTicketID, request.MergeSHA, request.CreatedBy, stamp(now), stamp(now)); err != nil {
+		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentTicketID, request.MergeSHA, request.CreatedBy, database.Stamp(now), database.Stamp(now)); err != nil {
 			return err
 		}
 		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
@@ -815,7 +762,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 		ticket, err = loadTicket(ctx, tx, id)
 		return err
 	})
-	if err != nil && isUniqueViolation(err) {
+	if err != nil && database.IsUniqueViolation(err) {
 		if existing, lookupErr := s.findExistingTicket(ctx, s.q(), request); lookupErr == nil {
 			return existing, false, nil
 		}
@@ -1227,7 +1174,7 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Ticket, error
 	if now.IsZero() {
 		now = s.now()
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT id FROM tickets WHERE state=? AND gate_timeout_at IS NOT NULL AND gate_timeout_at<=? ORDER BY gate_timeout_at ASC, id ASC`, jobs.Waiting, stamp(now))
+	rows, err := s.q().QueryContext(ctx, `SELECT id FROM tickets WHERE state=? AND gate_timeout_at IS NOT NULL AND gate_timeout_at<=? ORDER BY gate_timeout_at ASC, id ASC`, jobs.Waiting, database.Stamp(now))
 	if err != nil {
 		return nil, err
 	}
@@ -1404,10 +1351,10 @@ func resumableRun(ctx context.Context, q querier, ticketID string) (string, erro
 
 // stopRuns cancels a ticket's queued runs and asks its running run to stop.
 func stopRuns(ctx context.Context, q querier, ticketID string, now time.Time) error {
-	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE ticket_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), stamp(now), ticketID, runs.Queued); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE ticket_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), database.Stamp(now), ticketID, runs.Queued); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE ticket_id=? AND status=? AND cancel_requested_at IS NULL`, stamp(now), ticketID, runs.Running)
+	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE ticket_id=? AND status=? AND cancel_requested_at IS NULL`, database.Stamp(now), ticketID, runs.Running)
 	return err
 }
 
@@ -1429,7 +1376,7 @@ func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewe
 	}
 	id = "run_" + id
 	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
-	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, stamp(now))
+	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, database.Stamp(now))
 	return id, err
 }
 
@@ -1607,7 +1554,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 				return err
 			}
 			now := s.now()
-			res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,runner=?,lease_expires_at=?,started_at=? WHERE id=? AND status=?`, runs.Next(runs.Queued, runs.Claimed{}), runner, stamp(leaseUntil), stamp(now), candidate.ID, runs.Queued)
+			res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,runner=?,lease_expires_at=?,started_at=? WHERE id=? AND status=?`, runs.Next(runs.Queued, runs.Claimed{}), runner, database.Stamp(leaseUntil), database.Stamp(now), candidate.ID, runs.Queued)
 			if err != nil {
 				return err
 			}
@@ -1619,7 +1566,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 				return errClaimContended
 			}
 			// The ticket moves from queued to running, so it has changed.
-			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, stamp(now), candidate.TicketID); err != nil {
+			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.TicketID); err != nil {
 				return err
 			}
 			if candidate.Kind == RunKindAgent {
@@ -1673,7 +1620,7 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 			return ErrRunNotActive
 		}
 		cancel = runs.Run{State: run.Status, CancelRequested: run.CancelRequested}.ShouldStop(ticket.State == jobs.Working)
-		_, err = tx.ExecContext(ctx, `UPDATE runs SET lease_expires_at=? WHERE id=?`, stamp(leaseUntil), runID)
+		_, err = tx.ExecContext(ctx, `UPDATE runs SET lease_expires_at=? WHERE id=?`, database.Stamp(leaseUntil), runID)
 		return err
 	})
 	return cancel, err
@@ -1681,7 +1628,7 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 
 // ExpireLeases marks running runs whose lease has passed as interrupted.
 func (s *Store) ExpireLeases(ctx context.Context) (int64, error) {
-	now := stamp(s.now())
+	now := database.Stamp(s.now())
 	result, err := s.q().ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE status=? AND lease_expires_at<=?`, runs.Next(runs.Running, runs.LeaseLost{}), now, runs.Running, now)
 	if err != nil {
 		return 0, err
@@ -1755,7 +1702,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended
 			}
 			report = string(body)
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,tokens=?,cost=?,report=?,failed_step=?,ended_at=? WHERE id=? AND status=?`, status, completion.Tokens, completion.Cost, report, failedStep, stamp(now), run.ID, runs.Running)
+		res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,tokens=?,cost=?,report=?,failed_step=?,ended_at=? WHERE id=? AND status=?`, status, completion.Tokens, completion.Cost, report, failedStep, database.Stamp(now), run.ID, runs.Running)
 		if err != nil {
 			return err
 		}
@@ -1910,7 +1857,7 @@ func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, boo
 
 // SetCursor stores a source's position.
 func (s *Store) SetCursor(ctx context.Context, source, repo string, value time.Time) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO source_cursors(source,repo,cursor) VALUES(?,?,?) ON CONFLICT(source,repo) DO UPDATE SET cursor=excluded.cursor`, source, repo, stamp(value))
+	_, err := s.q().ExecContext(ctx, `INSERT INTO source_cursors(source,repo,cursor) VALUES(?,?,?) ON CONFLICT(source,repo) DO UPDATE SET cursor=excluded.cursor`, source, repo, database.Stamp(value))
 	return err
 }
 
@@ -1943,295 +1890,6 @@ func (s *Store) UnpostedMessages(ctx context.Context) ([]Outbound, error) {
 
 // MarkPosted records that a message reached GitHub.
 func (s *Store) MarkPosted(ctx context.Context, entryID int64) error {
-	_, err := s.q().ExecContext(ctx, `UPDATE ticket_entries SET posted_at=? WHERE id=?`, stamp(s.now()), entryID)
+	_, err := s.q().ExecContext(ctx, `UPDATE ticket_entries SET posted_at=? WHERE id=?`, database.Stamp(s.now()), entryID)
 	return err
-}
-
-func hashToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
-}
-
-// The roles a token can have. A runner token polls for runs and reports on
-// its own. An operator token is for people: the web app, the API and the CLI.
-// A token from before roles has RoleAll and can do both.
-const (
-	RoleAll      = ""
-	RoleOperator = "operator"
-	RoleRunner   = "runner"
-)
-
-// The scopes an operator token can be limited to. ScopeAll (empty) keeps full
-// operator access, including sign-in, settings and token management. ScopeRead
-// can read jobs, automations and output. ScopeRun can also start and cancel
-// jobs.
-const (
-	ScopeAll  = ""
-	ScopeRead = "read"
-	ScopeRun  = "run"
-)
-
-// Allows reports whether a token with this role may act as want.
-func Allows(role, want string) bool { return role == RoleAll || role == want }
-
-// AllowsScope reports whether a token with role and scope may perform an
-// operator action requiring wantScope (ScopeAll, ScopeRun or ScopeRead).
-func AllowsScope(role, scope, wantScope string) bool {
-	if !Allows(role, RoleOperator) {
-		return false
-	}
-	if scope == ScopeAll {
-		return true
-	}
-	switch wantScope {
-	case ScopeRead:
-		return scope == ScopeRead || scope == ScopeRun
-	case ScopeRun:
-		return scope == ScopeRun
-	default:
-		return false
-	}
-}
-
-// TokenPrefix starts every new API token so a person can recognise it in a
-// config file or clipboard. tokenPrefixDisplayLength keeps TokenPrefix plus
-// four hex characters (16 bits of the 256-bit secret) so rows can be matched
-// to tokens without weakening them.
-const (
-	TokenPrefix              = "mch_"
-	tokenPrefixDisplayLength = len(TokenPrefix) + 4
-)
-
-func newToken() (token, prefix string, err error) {
-	secret, err := randomHex(32)
-	if err != nil {
-		return "", "", err
-	}
-	token = TokenPrefix + secret
-	return token, token[:tokenPrefixDisplayLength], nil
-}
-
-// CreateToken stores a new token with a role and full scope, returning its
-// only plaintext copy.
-func (s *Store) CreateToken(ctx context.Context, name, role string) (string, error) {
-	return s.CreateScopedToken(ctx, name, role, ScopeAll)
-}
-
-// CreateScopedToken stores a new token with a role and optional scope,
-// returning its only plaintext copy.
-func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return "", errors.New("token name is required")
-	}
-	if strings.Contains(name, "/") {
-		return "", errors.New("token name cannot contain /")
-	}
-	switch role {
-	case RoleAll, RoleOperator, RoleRunner:
-	default:
-		return "", fmt.Errorf("unknown token role %q", role)
-	}
-	switch scope {
-	case ScopeAll, ScopeRead, ScopeRun:
-	default:
-		return "", fmt.Errorf("unknown token scope %q; must be read or run", scope)
-	}
-	if scope != ScopeAll && role != RoleOperator {
-		return "", fmt.Errorf("scope %q can only be set on an operator token", scope)
-	}
-	id, err := randomHex(8)
-	if err != nil {
-		return "", err
-	}
-	token, prefix, err := newToken()
-	if err != nil {
-		return "", err
-	}
-	err = s.inTx(ctx, func(tx querier) error {
-		var taken int
-		err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tokens WHERE name=? AND revoked_at IS NULL`, name).Scan(&taken)
-		if err != nil {
-			return err
-		}
-		if taken > 0 {
-			return ErrTokenExists
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO tokens(id,name,token_hash,created_at,role,prefix,scope) VALUES(?,?,?,?,?,?,?)`, id, name, hashToken(token), stamp(s.now()), role, prefix, scope)
-		return err
-	})
-	if err != nil {
-		if isUniqueViolation(err) {
-			return "", ErrTokenExists
-		}
-		return "", err
-	}
-	return token, nil
-}
-
-// RegenerateToken atomically revokes an active token and creates a new one
-// with the same name, role and scope, returning its only plaintext copy.
-func (s *Store) RegenerateToken(ctx context.Context, name string) (string, error) {
-	token, _, err := s.RegenerateTokenWithID(ctx, name)
-	return token, err
-}
-
-// RegenerateTokenWithID atomically revokes an active token (and any browser
-// sessions backed by it) and creates a new one with the same name, role and
-// scope, returning its plaintext copy and new token ID.
-func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string, string, error) {
-	id, err := randomHex(8)
-	if err != nil {
-		return "", "", err
-	}
-	token, prefix, err := newToken()
-	if err != nil {
-		return "", "", err
-	}
-	err = s.inTx(ctx, func(tx querier) error {
-		var oldID, role, scope string
-		err := tx.QueryRowContext(ctx, `SELECT id,role,scope FROM tokens WHERE name=? AND revoked_at IS NULL`+s.forUpdate(), name).Scan(&oldID, &role, &scope)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		now := stamp(s.now())
-		if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, now, oldID); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE token_id=? AND revoked_at IS NULL`, now, oldID); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM runners WHERE name=?`, name); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO tokens(id,name,token_hash,created_at,role,prefix,scope) VALUES(?,?,?,?,?,?,?)`, id, name, hashToken(token), now, role, prefix, scope)
-		return err
-	})
-	if err != nil {
-		return "", "", err
-	}
-	return token, id, nil
-}
-
-// TokenInfo describes a token without revealing it.
-type TokenInfo struct {
-	Name       string
-	Role       string
-	Scope      string
-	Prefix     string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
-	RevokedAt  *time.Time
-}
-
-// ListTokens returns every token, oldest first.
-func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT name,role,scope,prefix,created_at,last_used_at,revoked_at FROM tokens ORDER BY created_at,id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	tokens := []TokenInfo{}
-	for rows.Next() {
-		var info TokenInfo
-		var created string
-		var used, revoked sql.NullString
-		if err := rows.Scan(&info.Name, &info.Role, &info.Scope, &info.Prefix, &created, &used, &revoked); err != nil {
-			return nil, err
-		}
-		info.CreatedAt = *parseTime(sql.NullString{String: created, Valid: true})
-		info.LastUsedAt, info.RevokedAt = parseTime(used), parseTime(revoked)
-		tokens = append(tokens, info)
-	}
-	return tokens, rows.Err()
-}
-
-// RevokeToken ends an active token. Its sign-ins end with it, and a runner
-// that used it leaves the fleet.
-func (s *Store) RevokeToken(ctx context.Context, name string) error {
-	return s.inTx(ctx, func(tx querier) error {
-		var id string
-		err := tx.QueryRowContext(ctx, `SELECT id FROM tokens WHERE name=? AND revoked_at IS NULL`+s.forUpdate(), name).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		now := stamp(s.now())
-		if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, now, id); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE token_id=? AND revoked_at IS NULL`, now, id); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM runners WHERE name=?`, name)
-		return err
-	})
-}
-
-// DeleteToken removes a token record completely. Short-lived CLI commands such
-// as jidoka reload use it to clean up one-shot tokens without cluttering
-// jidoka token list.
-func (s *Store) DeleteToken(ctx context.Context, name string) error {
-	return s.inTx(ctx, func(tx querier) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_id IN (SELECT id FROM tokens WHERE name=?)`, name); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM tokens WHERE name=?`, name)
-		return err
-	})
-}
-
-// HasActiveRoleAllToken reports whether any active pre-role (RoleAll) token exists.
-func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
-	var found bool
-	err := s.q().QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tokens WHERE role=? AND revoked_at IS NULL)`, RoleAll).Scan(&found)
-	return found, err
-}
-
-// tokenUseInterval is how stale last_used_at may get before a request
-// records a new use. Every authenticated request calls Authenticate, so writing
-// each time would turn the web UI's polling and runner heartbeats into
-// writes that compete with run event ingestion.
-const tokenUseInterval = time.Minute
-
-// TokenAuth is the identity and permissions of an authenticated token.
-type TokenAuth struct {
-	ID    string
-	Name  string
-	Role  string
-	Scope string
-}
-
-// Authenticate returns the ID, name, role and scope of a valid token and
-// records its use, at most once per tokenUseInterval.
-func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, error) {
-	now := s.now()
-	hash := hashToken(token)
-	// Stamps are fixed-width UTC, so they compare as strings.
-	cutoff := stamp(now.Add(-tokenUseInterval))
-	var auth TokenAuth
-	var stale bool
-	err := s.q().QueryRowContext(ctx, `SELECT id,name,role,scope,(last_used_at IS NULL OR last_used_at<?) FROM tokens WHERE token_hash=? AND revoked_at IS NULL`, cutoff, hash).Scan(&auth.ID, &auth.Name, &auth.Role, &auth.Scope, &stale)
-	if errors.Is(err, sql.ErrNoRows) {
-		return TokenAuth{}, ErrNotFound
-	}
-	if err != nil || !stale {
-		return auth, err
-	}
-	// The guard repeats the staleness check so that concurrent requests
-	// write once between them.
-	_, err = s.q().ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE token_hash=? AND revoked_at IS NULL AND (last_used_at IS NULL OR last_used_at<?)`, stamp(now), hash, cutoff)
-	return auth, err
-}
-
-// TokenName returns the name and role of a valid token and records its use,
-// at most once per tokenUseInterval.
-func (s *Store) TokenName(ctx context.Context, token string) (name, role string, err error) {
-	auth, err := s.Authenticate(ctx, token)
-	return auth.Name, auth.Role, err
 }

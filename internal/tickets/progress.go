@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -136,7 +137,7 @@ func (s *Store) RunProgress(ctx context.Context, runID string) (RunProgress, err
 	if err == sql.ErrNoRows {
 		return RunProgress{}, nil
 	}
-	p.StepStartedAt = parseTime(started)
+	p.StepStartedAt = database.ParseTime(started)
 	return p, err
 }
 

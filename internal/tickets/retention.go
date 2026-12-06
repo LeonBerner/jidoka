@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -76,8 +77,8 @@ func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (Prun
 	}
 
 	now := s.now().UTC()
-	blobCutoff := stamp(now.Add(-policy.BlobTTL))
-	checkpointCutoff := stamp(now.Add(-policy.CheckpointTTL))
+	blobCutoff := database.Stamp(now.Add(-policy.BlobTTL))
+	checkpointCutoff := database.Stamp(now.Add(-policy.CheckpointTTL))
 
 	blobArgs := []any{
 		runs.Queued, runs.Running,

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 func testCheckpoint(step string) *runnerv1.Checkpoint {
@@ -514,7 +515,7 @@ func TestRetentionQueriesRebindForPostgres(t *testing.T) {
 		`DELETE FROM run_activity_events WHERE run IN (` + expiredRunBlobSubquery + `)`,
 		`DELETE FROM run_checkpoints WHERE run IN (` + expiredCheckpointSubquery + `)`,
 	} {
-		rebound := dialectPostgres.rebind(query)
+		rebound := database.Postgres.Rebind(query)
 		if strings.Contains(rebound, "?") {
 			t.Fatalf("rebound query still contains '?': %s", rebound)
 		}

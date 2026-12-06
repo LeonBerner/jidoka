@@ -19,6 +19,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -870,10 +871,10 @@ func TestDeleteJob(t *testing.T) {
 	var logs bytes.Buffer
 	f.server.auditLog = newAuditLogger(&logs)
 
-	adminTok := f.newToken(t, "admin-op", tickets.RoleOperator)
-	runTok := f.newScopedToken(t, "run-op", tickets.ScopeRun)
-	readTok := f.newScopedToken(t, "read-op", tickets.ScopeRead)
-	runnerTok := f.newToken(t, "runner-op", tickets.RoleRunner)
+	adminTok := f.newToken(t, "admin-op", identity.RoleOperator)
+	runTok := f.newScopedToken(t, "run-op", identity.ScopeRun)
+	readTok := f.newScopedToken(t, "read-op", identity.ScopeRead)
+	runnerTok := f.newToken(t, "runner-op", identity.RoleRunner)
 
 	// A job that has not ended cannot be deleted.
 	active := f.assign(t, "del-active")

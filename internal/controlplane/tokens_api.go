@@ -10,7 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // tokenAPI serves jidoka.v1.TokenService.
@@ -18,7 +18,7 @@ type tokenAPI struct{ server *Server }
 
 // tokenMessage is a token as the API shows it. current is the name of the token
 // that made the call, or empty when a person did.
-func tokenMessage(token tickets.TokenInfo, current string) *jidokav1.Token {
+func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 	message := &jidokav1.Token{
 		Name:       token.Name,
 		Role:       tokenRoles.value(token.Role, jidokav1.TokenRole_TOKEN_ROLE_UNSPECIFIED),
@@ -28,7 +28,7 @@ func tokenMessage(token tickets.TokenInfo, current string) *jidokav1.Token {
 		RevokedAt:  timestampPointer(token.RevokedAt),
 		Current:    token.RevokedAt == nil && token.Name == current,
 	}
-	if token.Role != tickets.RoleRunner {
+	if token.Role != identity.RoleRunner {
 		message.Scope = tokenScopes.value(token.Scope, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
 	}
 	return message
@@ -36,7 +36,7 @@ func tokenMessage(token tickets.TokenInfo, current string) *jidokav1.Token {
 
 // tokenMessages is every token, and the active one with name among them.
 func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav1.Token, named *jidokav1.Token, err error) {
-	tokens, err := s.store.ListTokens(ctx)
+	tokens, err := s.identity.ListTokens(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -75,21 +75,21 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 	role := ""
 	switch msg.Role {
 	case jidokav1.TokenRole_TOKEN_ROLE_OPERATOR:
-		role = tickets.RoleOperator
+		role = identity.RoleOperator
 	case jidokav1.TokenRole_TOKEN_ROLE_RUNNER:
-		role = tickets.RoleRunner
+		role = identity.RoleRunner
 	default:
 		return nil, invalid("token role must be operator or runner")
 	}
 	scope, ok := tokenScopes.name(msg.Scope)
 	switch {
-	case role == tickets.RoleRunner && msg.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED:
+	case role == identity.RoleRunner && msg.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED:
 		return nil, invalid("runner tokens cannot have a scope")
-	case role == tickets.RoleOperator && !ok:
+	case role == identity.RoleOperator && !ok:
 		return nil, invalid("token scope must be read, run or full")
 	}
-	secret, err := s.store.CreateScopedToken(ctx, name, role, scope)
-	if errors.Is(err, tickets.ErrTokenExists) {
+	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope)
+	if errors.Is(err, identity.ErrTokenExists) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	if err != nil {
@@ -110,8 +110,8 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[jidokav1.RegenerateTokenRequest]) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
 	s := a.server
 	name := request.Msg.Name
-	secret, newTokenID, err := s.store.RegenerateTokenWithID(ctx, name)
-	if errors.Is(err, tickets.ErrNotFound) {
+	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name)
+	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
 	if err != nil {
@@ -125,7 +125,7 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	var cookie string
 	if caller.Kind == "token" && caller.ViaCookie && caller.Name == name {
 		r := callRequest(ctx, request)
-		session, _, err := s.store.CreateTokenSession(ctx, newTokenID, r.UserAgent(), clientIP(r, s.state().config.Server.TrustedProxyHops))
+		session, _, err := s.identity.CreateTokenSession(ctx, newTokenID, r.UserAgent(), clientIP(r, s.state().config.Server.TrustedProxyHops))
 		if err != nil {
 			return nil, apiError(err)
 		}
@@ -146,8 +146,8 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jidokav1.RevokeTokenRequest]) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
 	s := a.server
 	name := request.Msg.Name
-	err := s.store.RevokeToken(ctx, name)
-	if errors.Is(err, tickets.ErrNotFound) {
+	err := s.identity.RevokeToken(ctx, name)
+	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
 	if err != nil {

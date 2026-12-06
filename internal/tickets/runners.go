@@ -9,6 +9,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -75,14 +76,22 @@ func (s *Store) RecordRunner(ctx context.Context, name, kind string, harnesses, 
 	}
 	_, err = s.q().ExecContext(ctx, `INSERT INTO runners(name,kind,harnesses,labels,slots,last_contact,probed) VALUES(?,?,?,?,?,?,?)
   ON CONFLICT(name) DO UPDATE SET kind=excluded.kind,harnesses=excluded.harnesses,labels=excluded.labels,slots=excluded.slots,last_contact=excluded.last_contact,probed=excluded.probed`,
-		name, kind, strings.Join(harnesses, ","), strings.Join(normalizedLabels, ","), slots, stamp(s.now()), boolToInt(probed))
+		name, kind, strings.Join(harnesses, ","), strings.Join(normalizedLabels, ","), slots, database.Stamp(s.now()), boolToInt(probed))
 	return err
 }
 
 // TouchRunner notes that a runner made contact. A runner with every slot busy
 // stops asking for work, so its heartbeats are what keep it online.
 func (s *Store) TouchRunner(ctx context.Context, name string) error {
-	_, err := s.q().ExecContext(ctx, `UPDATE runners SET last_contact=? WHERE name=?`, stamp(s.now()), name)
+	_, err := s.q().ExecContext(ctx, `UPDATE runners SET last_contact=? WHERE name=?`, database.Stamp(s.now()), name)
+	return err
+}
+
+// ForgetRunner removes a runner from the fleet inside the caller's
+// transaction tx. It is no error when there is none: a runner that asks for
+// work again comes back.
+func (s *Store) ForgetRunner(ctx context.Context, tx database.Querier, name string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM runners WHERE name=?`, name)
 	return err
 }
 
@@ -104,7 +113,7 @@ func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.
 		} else if err != nil {
 			return err
 		}
-		if at := parseTime(contact); at != nil && !at.Before(onlineSince) {
+		if at := database.ParseTime(contact); at != nil && !at.Before(onlineSince) {
 			return ErrRunnerOnline
 		}
 		var running int
@@ -143,8 +152,8 @@ func (s *Store) Fleet(ctx context.Context) ([]Runner, Queue, error) {
 		if err := rows.Scan(&runner, &job.RunID, &job.TicketID, &job.Title, &job.Preset, &job.Harness, &job.Model, &job.Kind, &job.Reviewer, &started, &job.Step, &stepStarted, &job.Action); err != nil {
 			return nil, Queue{}, err
 		}
-		job.StepStartedAt = parseTime(stepStarted)
-		if at := parseTime(started); at != nil {
+		job.StepStartedAt = database.ParseTime(stepStarted)
+		if at := database.ParseTime(started); at != nil {
 			job.StartedAt = *at
 		}
 		if owner := byName[runner]; owner != nil {
@@ -159,7 +168,7 @@ func (s *Store) Fleet(ctx context.Context) ([]Runner, Queue, error) {
 	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*),MIN(queued_at) FROM runs WHERE status=?`, runs.Queued).Scan(&queue.Waiting, &oldest); err != nil {
 		return nil, Queue{}, err
 	}
-	queue.Oldest = parseTime(oldest)
+	queue.Oldest = database.ParseTime(oldest)
 	return runners, queue, nil
 }
 
@@ -216,7 +225,7 @@ func (s *Store) listRunners(ctx context.Context) ([]Runner, error) {
 		if labels != "" {
 			runner.Labels = strings.Split(labels, ",")
 		}
-		if at := parseTime(contact); at != nil {
+		if at := database.ParseTime(contact); at != nil {
 			runner.LastContact = *at
 		}
 		runners = append(runners, runner)

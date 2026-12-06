@@ -15,9 +15,10 @@ import (
 
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -340,15 +341,16 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	if err != nil {
 		return err
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		return err
 	}
-	defer store.Close()
-	token, err := store.CreateToken(ctx, localRunnerName, tickets.RoleRunner)
-	if errors.Is(err, tickets.ErrTokenExists) {
+	defer db.Close()
+	store := identityOn(db)
+	token, err := store.CreateToken(ctx, localRunnerName, identity.RoleRunner)
+	if errors.Is(err, identity.ErrTokenExists) {
 		if err = store.RevokeToken(ctx, localRunnerName); err == nil {
-			token, err = store.CreateToken(ctx, localRunnerName, tickets.RoleRunner)
+			token, err = store.CreateToken(ctx, localRunnerName, identity.RoleRunner)
 		}
 	}
 	if err != nil {

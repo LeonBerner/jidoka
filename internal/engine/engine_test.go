@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -40,11 +40,7 @@ func reviewsAt(times ...time.Time) []forge.Review {
 
 func newEngine(t *testing.T) *Engine {
 	t.Helper()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 	return New(Options{
 		Store:      store,
 		Factory:    &factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}},

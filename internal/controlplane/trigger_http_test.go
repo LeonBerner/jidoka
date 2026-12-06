@@ -15,6 +15,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -280,7 +281,7 @@ func TestReloadRejectsCombinedTriggerAndOnMergeCycle(t *testing.T) {
 
 func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	rf := newReloadFixture(t)
-	runnerToken := rf.newToken(t, "runner-1", tickets.RoleRunner)
+	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 	// Install parent preset with a trigger step and child deploy preset.
 	presetsDir := filepath.Join(rf.factoryDir, "presets")
@@ -441,11 +442,11 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
 
-	deployToken1, err := f.store.CreateToken(t.Context(), "vm-deploy-1", tickets.RoleAll)
+	deployToken1, err := f.identity.CreateToken(t.Context(), "vm-deploy-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deployToken2, err := f.store.CreateToken(t.Context(), "vm-deploy-2", tickets.RoleAll)
+	deployToken2, err := f.identity.CreateToken(t.Context(), "vm-deploy-2", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -881,7 +882,7 @@ steps:
 	}
 
 	// 8. Submitting default (without empty override) creates the parent job and delivers the child trigger.
-	runnerToken := rf.newToken(t, "runner-inherited", tickets.RoleRunner)
+	runnerToken := rf.newToken(t, "runner-inherited", identity.RoleRunner)
 	parent := rf.mustRunWith(t, "valid-default-inherited", "default", "owner/alpha", "Ship with inherited default", map[string]string{"notes": ""})
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)

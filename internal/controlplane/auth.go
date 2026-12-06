@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 const (
 	sessionCookie       = "jidoka_session"
 	secureSessionCookie = "__Host-jidoka_session"
-	sessionMaxAge       = tickets.SessionAbsoluteTTL
+	sessionMaxAge       = identity.SessionAbsoluteTTL
 )
 
 type authenticatedHandler func(w http.ResponseWriter, r *http.Request, tokenName string)
@@ -101,22 +101,22 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 		if token == "" {
 			return Principal{}, http.StatusUnauthorized, errors.New("a token is required")
 		}
-		auth, err := s.store.Authenticate(r.Context(), token)
-		if errors.Is(err, tickets.ErrNotFound) {
+		auth, err := s.identity.Authenticate(r.Context(), token)
+		if errors.Is(err, identity.ErrNotFound) {
 			return Principal{}, http.StatusUnauthorized, errors.New("invalid token")
 		}
 		if err != nil {
 			return Principal{}, http.StatusInternalServerError, err
 		}
-		if auth.Role == tickets.RoleAll && public {
+		if auth.Role == identity.RoleAll && public {
 			return Principal{}, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
 		}
 		return Principal{
 			Kind:       "token",
-			AuthMethod: tickets.AuthMethodToken,
+			AuthMethod: identity.AuthMethodToken,
 			TokenID:    auth.ID,
 			Name:       auth.Name,
-			Role:       tickets.ScopeToUserRole(auth.Scope),
+			Role:       identity.ScopeToUserRole(auth.Scope),
 			TokenRole:  auth.Role,
 			TokenScope: auth.Scope,
 			ViaCookie:  false,
@@ -127,20 +127,20 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	if !ok {
 		return Principal{}, http.StatusUnauthorized, errors.New("a token is required")
 	}
-	sess, err := s.store.AuthenticateSession(r.Context(), cookieVal)
-	if errors.Is(err, tickets.ErrNotFound) {
+	sess, err := s.identity.AuthenticateSession(r.Context(), cookieVal)
+	if errors.Is(err, identity.ErrNotFound) {
 		return Principal{}, http.StatusUnauthorized, errors.New("invalid token")
 	}
 	if err != nil {
 		return Principal{}, http.StatusInternalServerError, err
 	}
-	if sess.AuthMethod == tickets.AuthMethodToken {
-		if sess.TokenRole == tickets.RoleAll && public {
+	if sess.AuthMethod == identity.AuthMethodToken {
+		if sess.TokenRole == identity.RoleAll && public {
 			return Principal{}, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
 		}
 		return Principal{
 			Kind:       "token",
-			AuthMethod: tickets.AuthMethodToken,
+			AuthMethod: identity.AuthMethodToken,
 			TokenID:    sess.TokenID,
 			SessionID:  sess.SessionID,
 			Name:       sess.Name,
@@ -152,13 +152,13 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	}
 	return Principal{
 		Kind:        "user",
-		AuthMethod:  tickets.AuthMethodGitHub,
+		AuthMethod:  identity.AuthMethodGitHub,
 		UserID:      sess.UserID,
 		SessionID:   sess.SessionID,
 		Name:        sess.Name,
 		Role:        sess.Role,
-		TokenRole:   tickets.RoleOperator,
-		TokenScope:  tickets.RoleToScope(sess.Role),
+		TokenRole:   identity.RoleOperator,
+		TokenScope:  identity.RoleToScope(sess.Role),
 		GitHubLogin: sess.GitHubLogin,
 		Email:       sess.Email,
 		DisplayName: sess.DisplayName,
@@ -171,19 +171,19 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 // returns the HTTP status to refuse with and why when the caller does not.
 func authorize(p Principal, wantScope string) (int, error) {
 	if p.Kind == "token" {
-		if !tickets.Allows(p.TokenRole, tickets.RoleOperator) {
-			return http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", p.Name, p.TokenRole, tickets.RoleOperator)
+		if !identity.Allows(p.TokenRole, identity.RoleOperator) {
+			return http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", p.Name, p.TokenRole, identity.RoleOperator)
 		}
-		if !tickets.AllowsScope(p.TokenRole, p.TokenScope, wantScope) {
+		if !identity.AllowsScope(p.TokenRole, p.TokenScope, wantScope) {
 			need := wantScope
-			if need == tickets.ScopeAll {
+			if need == identity.ScopeAll {
 				need = "full"
 			}
 			return http.StatusForbidden, fmt.Errorf("token %q has scope %q and cannot do this; it needs %s access", p.Name, p.TokenScope, need)
 		}
 		return 0, nil
 	}
-	if !tickets.AllowsScope(tickets.RoleOperator, tickets.RoleToScope(p.Role), wantScope) {
+	if !identity.AllowsScope(identity.RoleOperator, identity.RoleToScope(p.Role), wantScope) {
 		return http.StatusForbidden, fmt.Errorf("role %q cannot perform this action", p.Role)
 	}
 	return 0, nil
@@ -198,8 +198,8 @@ func (s *Server) requireRunner(next authenticatedHandler) http.HandlerFunc {
 			writeError(w, http.StatusUnauthorized, errors.New("a bearer token is required"))
 			return
 		}
-		auth, err := s.store.Authenticate(r.Context(), token)
-		if errors.Is(err, tickets.ErrNotFound) {
+		auth, err := s.identity.Authenticate(r.Context(), token)
+		if errors.Is(err, identity.ErrNotFound) {
 			writeError(w, http.StatusUnauthorized, errors.New("invalid token"))
 			return
 		}
@@ -207,12 +207,12 @@ func (s *Server) requireRunner(next authenticatedHandler) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		if auth.Role == tickets.RoleAll && publicAuthActive(s.state().config) {
+		if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
 			writeError(w, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed runner token"))
 			return
 		}
-		if !tickets.Allows(auth.Role, tickets.RoleRunner) {
-			writeError(w, http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", auth.Name, auth.Role, tickets.RoleRunner))
+		if !identity.Allows(auth.Role, identity.RoleRunner) {
+			writeError(w, http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", auth.Name, auth.Role, identity.RoleRunner))
 			return
 		}
 		next(w, r, auth.Name)

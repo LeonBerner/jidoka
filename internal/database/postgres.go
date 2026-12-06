@@ -1,4 +1,4 @@
-package tickets
+package database
 
 import (
 	"context"
@@ -39,7 +39,7 @@ func postgresMaxOpenConns() (int, error) {
 	return n, nil
 }
 
-func openPostgres(dsn string) (*Store, error) {
+func openPostgres(dsn string) (*DB, error) {
 	redacted := config.RedactDatabaseURL(dsn)
 	maxOpen, err := postgresMaxOpenConns()
 	if err != nil {
@@ -51,7 +51,7 @@ func openPostgres(dsn string) (*Store, error) {
 	}
 	// QueryExecModeExec uses unnamed extended-protocol statements, avoiding
 	// prepared-statement collisions behind PgBouncer/Neon transaction poolers
-	// while preserving typed/binary BYTEA binding.
+	// while preserving typed BYTEA binding.
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)
@@ -70,11 +70,11 @@ func openPostgres(dsn string) (*Store, error) {
 
 	migrateCtx, cancelMigrate := context.WithTimeout(context.Background(), postgresMigrationTimeout)
 	defer cancelMigrate()
-	if err := migrate(migrateCtx, db, dialectPostgres); err != nil {
+	if err := migrate(migrateCtx, db, Postgres); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate postgres database (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
 	}
-	return &Store{db: db, dialect: dialectPostgres, now: time.Now}, nil
+	return &DB{sql: db, engine: Postgres}, nil
 }
 
 func sanitizeDSNError(err error, rawDSN, redacted string) error {

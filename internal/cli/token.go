@@ -8,18 +8,26 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
-// openTokenStore opens the database directly. That is how the first token is
+// openDatabase opens the database directly. That is how the first token is
 // made, because every API route needs one.
-func openTokenStore(options *commandOptions) (*tickets.Store, error) {
+func openDatabase(options *commandOptions) (*database.DB, error) {
 	jidokaConfig, err := config.LoadConfig(options.configPath)
 	if err != nil {
 		return nil, err
 	}
-	return tickets.Open(jidokaConfig.Server.Database)
+	return database.Open(jidokaConfig.Server.Database)
+}
+
+// identityOn is the identity store on db. A token that ends takes its runner
+// out of the fleet, which is why it needs the tickets store too.
+func identityOn(db *database.DB) *identity.Store {
+	return identity.New(db, tickets.New(db))
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {
@@ -38,14 +46,15 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			if runner && scope != "" {
 				return errors.New("--runner and --scope cannot be used together")
 			}
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
-			role := tickets.RoleOperator
+			defer db.Close()
+			store := identityOn(db)
+			role := identity.RoleOperator
 			if runner {
-				role = tickets.RoleRunner
+				role = identity.RoleRunner
 			}
 			token, err := store.CreateScopedToken(command.Context(), args[0], role, scope)
 			if err != nil {
@@ -63,11 +72,12 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Short: "List tokens",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := identityOn(db)
 			tokens, err := store.ListTokens(command.Context())
 			if err != nil {
 				return err
@@ -85,13 +95,14 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Short: "Revoke a token and end its sign-ins",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := identityOn(db)
 			err = store.RevokeToken(command.Context(), args[0])
-			if errors.Is(err, tickets.ErrNotFound) {
+			if errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("no active token named %q", args[0])
 			}
 			if err != nil {
@@ -106,7 +117,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 
 // displayRole names a token's role. A token from before roles can do both.
 func displayRole(role string) string {
-	if role == tickets.RoleAll {
+	if role == identity.RoleAll {
 		return "any"
 	}
 	return role
@@ -115,10 +126,10 @@ func displayRole(role string) string {
 // displayScope names a token's scope. Runner tokens have no scope; operator
 // tokens without a scope have full access.
 func displayScope(role, scope string) string {
-	if role == tickets.RoleRunner {
+	if role == identity.RoleRunner {
 		return "-"
 	}
-	if scope == tickets.ScopeAll {
+	if scope == identity.ScopeAll {
 		return "full"
 	}
 	return scope

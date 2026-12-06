@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -28,28 +29,30 @@ import (
 )
 
 type fixture struct {
-	server *Server
-	store  *tickets.Store
-	http   *httptest.Server
-	token  string
-	github *fakegh.GitHub
+	server   *Server
+	store    *tickets.Store
+	identity *identity.Store
+	http     *httptest.Server
+	token    string
+	github   *fakegh.GitHub
 }
 
 func newFixture(t *testing.T) *fixture {
 	github := fakegh.Install(t, testConfig().GitHub.Handle)
 	t.Helper()
-	store := openTestStore(t)
-	server, err := New(testConfig(), store, testFactory(), "v1.2.3", io.Discard)
+	stores := openTestStores(t)
+	store := stores.Tickets
+	server, err := New(testConfig(), stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := store.CreateToken(t.Context(), "runner-1", tickets.RoleAll)
+	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
 	web := httptest.NewServer(server.Handler())
 	t.Cleanup(web.Close)
-	return &fixture{server: server, store: store, http: web, token: token, github: github}
+	return &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token, github: github}
 }
 
 func testConfig() config.Config {
@@ -119,12 +122,12 @@ func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
 func TestNewRejectsMissingHandleAndUnknownDefaultPreset(t *testing.T) {
 	loaded := testConfig()
 	loaded.GitHub.Handle = ""
-	if _, err := New(loaded, nil, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "handle") {
+	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "handle") {
 		t.Fatalf("error = %v", err)
 	}
 	loaded = testConfig()
 	loaded.Server.DefaultPreset = "ghost"
-	if _, err := New(loaded, nil, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "default_pipeline") {
+	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "default_pipeline") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -175,8 +178,8 @@ func TestHeartbeatKeepsABusyRunnerInTheList(t *testing.T) {
 
 func TestServeStopsOnCancellation(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
-	server, err := New(testConfig(), store, testFactory(), "v", io.Discard)
+	stores := openTestStores(t)
+	server, err := New(testConfig(), stores, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +266,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 }
 
 func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	loaded := testFactory()
 	loaded.Updates = []factory.FileUpdate{
@@ -271,7 +274,7 @@ func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
 		{Path: "scripts/publish.sh", Status: factory.FileEdited},
 	}
 	var log bytes.Buffer
-	if _, err := New(testConfig(), store, loaded, "v1.2.3", &log); err != nil {
+	if _, err := New(testConfig(), stores, loaded, "v1.2.3", &log); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"jidoka: warning:", "presets/default.yaml", "scripts/publish.sh (edited)", "jidoka factory upgrade"} {
@@ -292,23 +295,24 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	}))
 	defer webhook.Close()
 
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 
 	loaded := testConfig()
 	loaded.Server.PublicURL = "https://jidoka.example.com"
 	loaded.Auth.AllowTokenOnlyPublic = true
 	loaded.Notify.Webhook = webhook.URL
-	server, err := New(loaded, store, testFactory(), "v1.2.3", io.Discard)
+	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := store.CreateToken(t.Context(), "runner-1", tickets.RoleRunner)
+	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	web := httptest.NewServer(server.Handler())
 	defer web.Close()
-	f := &fixture{server: server, store: store, http: web, token: token}
+	f := &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token}
 
 	run := f.queueRun(t)
 	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{
@@ -358,14 +362,15 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 		webhook.Close()
 	})
 
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	loaded := testConfig()
 	loaded.Notify.Webhook = webhook.URL
-	server, err := New(loaded, store, testFactory(), "v1.2.3", io.Discard)
+	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := store.CreateToken(t.Context(), "runner-1", tickets.RoleRunner)
+	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,17 +467,18 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 		webhook.Close()
 	})
 
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	loaded := testConfig()
 	loaded.Notify.Webhook = webhook.URL
 	var logBuf bytes.Buffer
-	server, err := New(loaded, store, testFactory(), "v1.2.3", &logBuf)
+	server, err := New(loaded, stores, testFactory(), "v1.2.3", &logBuf)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server.webhookShutdownTimeout = 100 * time.Millisecond
 
-	token, err := store.CreateToken(t.Context(), "runner-1", tickets.RoleRunner)
+	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}

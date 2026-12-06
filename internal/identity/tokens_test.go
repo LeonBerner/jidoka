@@ -1,0 +1,320 @@
+package identity
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
+)
+
+func TestTokensAuthenticateByHashOnly(t *testing.T) {
+	store := openStore(t)
+	token, err := store.CreateToken(t.Context(), "runner-1", RoleAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(token, TokenPrefix) || len(token) != len(TokenPrefix)+64 {
+		t.Fatalf("token = %q", token)
+	}
+	if name, role, err := store.TokenName(t.Context(), token); err != nil || name != "runner-1" || role != RoleAll {
+		t.Fatalf("name = %q, err = %v", name, err)
+	}
+	if _, _, err := store.TokenName(t.Context(), "wrong"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("wrong token: %v", err)
+	}
+	var stored, prefix string
+	if err := store.q().QueryRowContext(t.Context(), `SELECT token_hash, prefix FROM tokens`).Scan(&stored, &prefix); err != nil || stored == token || prefix != token[:tokenPrefixDisplayLength] {
+		t.Fatalf("stored = %q, prefix = %q, err = %v", stored, prefix, err)
+	}
+	if _, err := store.CreateToken(t.Context(), " ", RoleAll); err == nil {
+		t.Fatal("empty name accepted")
+	}
+	if _, err := store.CreateToken(t.Context(), "bad/name", RoleOperator); err == nil {
+		t.Fatal("slash in name accepted")
+	}
+}
+
+func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T) {
+	store, runners := openStoreWithRunners(t)
+	legacy := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('old1','legacy',?,?,?)`, hashToken(legacy), database.Stamp(time.Now().UTC()), RoleAll); err != nil {
+		t.Fatal(err)
+	}
+	if name, role, err := store.TokenName(t.Context(), legacy); err != nil || name != "legacy" || role != RoleAll {
+		t.Fatalf("legacy auth = (%q, %q, %v)", name, role, err)
+	}
+	tokens, err := store.ListTokens(t.Context())
+	if err != nil || len(tokens) != 1 || tokens[0].Prefix != "" {
+		t.Fatalf("tokens = %+v, err = %v", tokens, err)
+	}
+
+	fresh, err := store.RegenerateToken(t.Context(), "legacy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(fresh, TokenPrefix) || fresh == legacy {
+		t.Fatalf("fresh = %q", fresh)
+	}
+	if _, _, err := store.TokenName(t.Context(), legacy); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("old legacy token still works: %v", err)
+	}
+	if name, role, err := store.TokenName(t.Context(), fresh); err != nil || name != "legacy" || role != RoleAll {
+		t.Fatalf("fresh auth = (%q, %q, %v)", name, role, err)
+	}
+
+	oldRunner, err := store.CreateToken(t.Context(), "vm-1", RoleRunner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newRunner, err := store.RegenerateToken(t.Context(), "vm-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.TokenName(t.Context(), oldRunner); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("old runner token still works: %v", err)
+	}
+	if name, role, err := store.TokenName(t.Context(), newRunner); err != nil || name != "vm-1" || role != RoleRunner {
+		t.Fatalf("new runner auth = (%q, %q, %v)", name, role, err)
+	}
+	if !slices.Equal(runners.forgotten, []string{"legacy", "vm-1"}) {
+		t.Fatalf("runners forgotten after regenerates = %v, want [legacy vm-1]", runners.forgotten)
+	}
+
+	if _, err := store.RegenerateToken(t.Context(), "missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing regenerate = %v", err)
+	}
+	if err := store.RevokeToken(t.Context(), "vm-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegenerateToken(t.Context(), "vm-1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("revoked regenerate = %v", err)
+	}
+	if !slices.Equal(runners.forgotten, []string{"legacy", "vm-1", "vm-1"}) {
+		t.Fatalf("runners forgotten = %v, want the two regenerates and the revoke, and nothing for the missing token", runners.forgotten)
+	}
+}
+
+func TestTokenNamesAreUniqueWhileActive(t *testing.T) {
+	store := openStore(t)
+	token, err := store.CreateToken(t.Context(), "alice", RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateToken(t.Context(), "alice", RoleOperator); !errors.Is(err, ErrTokenExists) {
+		t.Fatalf("error = %v", err)
+	}
+	if err := store.RevokeToken(t.Context(), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.TokenName(t.Context(), token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("error = %v", err)
+	}
+	if err := store.RevokeToken(t.Context(), "alice"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("error = %v", err)
+	}
+	if _, err := store.CreateToken(t.Context(), "alice", RoleOperator); err != nil {
+		t.Fatal(err)
+	}
+	tokens, err := store.ListTokens(t.Context())
+	if err != nil || len(tokens) != 2 || tokens[0].RevokedAt == nil || tokens[1].RevokedAt != nil {
+		t.Fatalf("tokens = %+v, err = %v", tokens, err)
+	}
+}
+
+func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
+	store := openStore(t)
+	if store.db.Engine() == database.Postgres {
+		t.Skip("SQLite trigger syntax test")
+	}
+	token, err := store.CreateToken(t.Context(), "runner-1", RoleAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`CREATE TABLE token_writes (at TEXT)`,
+		`CREATE TRIGGER count_token_writes AFTER UPDATE OF last_used_at ON tokens BEGIN INSERT INTO token_writes VALUES (NEW.last_used_at); END`,
+	} {
+		if _, err := store.q().ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writes := func() int {
+		t.Helper()
+		var count int
+		if err := store.q().QueryRowContext(t.Context(), `SELECT count(*) FROM token_writes`).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	start := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	for _, step := range []struct {
+		at     time.Duration
+		writes int
+	}{
+		{0, 1},
+		{30 * time.Second, 1},
+		{59 * time.Second, 1},
+		{61 * time.Second, 2},
+		{90 * time.Second, 2},
+		{122 * time.Second, 3},
+	} {
+		now := start.Add(step.at)
+		store.SetClock(func() time.Time { return now })
+		if name, role, err := store.TokenName(t.Context(), token); err != nil || name != "runner-1" || role != RoleAll {
+			t.Fatalf("at %v: name = %q, role = %q, err = %v", step.at, name, role, err)
+		}
+		if got := writes(); got != step.writes {
+			t.Fatalf("at %v: writes = %d, want %d", step.at, got, step.writes)
+		}
+	}
+	tokens, err := store.ListTokens(t.Context())
+	if err != nil || len(tokens) != 1 || tokens[0].LastUsedAt == nil || !tokens[0].LastUsedAt.Equal(start.Add(122*time.Second)) {
+		t.Fatalf("tokens = %+v, err = %v", tokens, err)
+	}
+}
+
+func TestTokenScopesAndRevocation(t *testing.T) {
+	store := openStore(t)
+	readToken, err := store.CreateScopedToken(t.Context(), "watcher", RoleOperator, ScopeRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runToken, err := store.CreateScopedToken(t.Context(), "grokbot", RoleOperator, ScopeRun)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fullToken, err := store.CreateToken(t.Context(), "alice", RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runnerToken, err := store.CreateToken(t.Context(), "vm-1", RoleRunner)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.CreateScopedToken(t.Context(), "bad1", RoleOperator, "admin"); err == nil {
+		t.Fatal("unknown scope accepted")
+	}
+	if _, err := store.CreateScopedToken(t.Context(), "bad2", RoleRunner, ScopeRead); err == nil {
+		t.Fatal("runner token with scope accepted")
+	}
+
+	if auth, err := store.Authenticate(t.Context(), readToken); err != nil || auth.Name != "watcher" || auth.Role != RoleOperator || auth.Scope != ScopeRead {
+		t.Fatalf("read auth = %+v, err = %v", auth, err)
+	}
+	if auth, err := store.Authenticate(t.Context(), runToken); err != nil || auth.Name != "grokbot" || auth.Role != RoleOperator || auth.Scope != ScopeRun {
+		t.Fatalf("run auth = %+v, err = %v", auth, err)
+	}
+	if auth, err := store.Authenticate(t.Context(), fullToken); err != nil || auth.Name != "alice" || auth.Role != RoleOperator || auth.Scope != ScopeAll {
+		t.Fatalf("full auth = %+v, err = %v", auth, err)
+	}
+	if auth, err := store.Authenticate(t.Context(), runnerToken); err != nil || auth.Name != "vm-1" || auth.Role != RoleRunner || auth.Scope != ScopeAll {
+		t.Fatalf("runner auth = %+v, err = %v", auth, err)
+	}
+
+	for _, tc := range []struct {
+		role, scope, want string
+		ok                bool
+	}{
+		{RoleAll, ScopeAll, ScopeRead, true},
+		{RoleAll, ScopeAll, ScopeRun, true},
+		{RoleAll, ScopeAll, ScopeAll, true},
+		{RoleOperator, ScopeAll, ScopeRead, true},
+		{RoleOperator, ScopeAll, ScopeRun, true},
+		{RoleOperator, ScopeAll, ScopeAll, true},
+		{RoleOperator, ScopeRun, ScopeRead, true},
+		{RoleOperator, ScopeRun, ScopeRun, true},
+		{RoleOperator, ScopeRun, ScopeAll, false},
+		{RoleOperator, ScopeRead, ScopeRead, true},
+		{RoleOperator, ScopeRead, ScopeRun, false},
+		{RoleOperator, ScopeRead, ScopeAll, false},
+		{RoleRunner, ScopeAll, ScopeRead, false},
+		{RoleRunner, ScopeAll, ScopeRun, false},
+		{RoleRunner, ScopeAll, ScopeAll, false},
+	} {
+		if got := AllowsScope(tc.role, tc.scope, tc.want); got != tc.ok {
+			t.Fatalf("AllowsScope(%q, %q, %q) = %v, want %v", tc.role, tc.scope, tc.want, got, tc.ok)
+		}
+	}
+
+	freshRun, err := store.RegenerateToken(t.Context(), "grokbot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if auth, err := store.Authenticate(t.Context(), freshRun); err != nil || auth.Name != "grokbot" || auth.Scope != ScopeRun {
+		t.Fatalf("regenerated auth = %+v, err = %v", auth, err)
+	}
+
+	if err := store.RevokeToken(t.Context(), "grokbot"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Authenticate(t.Context(), freshRun); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("revoked token auth = %v", err)
+	}
+	if _, err := store.Authenticate(t.Context(), readToken); err != nil {
+		t.Fatalf("other token failed after revoking grokbot: %v", err)
+	}
+
+	listed, err := store.ListTokens(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes := map[string]string{}
+	for _, info := range listed {
+		if info.RevokedAt == nil {
+			scopes[info.Name] = info.Scope
+		}
+	}
+	if scopes["watcher"] != ScopeRead || scopes["alice"] != ScopeAll {
+		t.Fatalf("active scopes = %+v", scopes)
+	}
+}
+
+func TestDeleteToken(t *testing.T) {
+	store := openStore(t)
+
+	ctx := t.Context()
+
+	raw, err := store.CreateToken(ctx, "reload-temp", RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Authenticate(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DeleteToken(ctx, "reload-temp"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Authenticate(ctx, raw); err == nil {
+		t.Fatal("deleted token still authenticates")
+	}
+	listed, err := store.ListTokens(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 0 {
+		t.Fatalf("ListTokens = %+v, want empty", listed)
+	}
+}
+
+func TestATokenStaysValidWhenItsRunnerCannotBeForgotten(t *testing.T) {
+	store, runners := openStoreWithRunners(t)
+	token, err := store.CreateToken(t.Context(), "vm-1", RoleRunner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runners.err = errors.New("fleet unavailable")
+
+	if err := store.RevokeToken(t.Context(), "vm-1"); !errors.Is(err, runners.err) {
+		t.Fatalf("revoke err = %v, want %v", err, runners.err)
+	}
+	if _, _, err := store.RegenerateTokenWithID(t.Context(), "vm-1"); !errors.Is(err, runners.err) {
+		t.Fatalf("regenerate err = %v, want %v", err, runners.err)
+	}
+	if _, err := store.Authenticate(t.Context(), token); err != nil {
+		t.Fatalf("token after failed revoke and regenerate: %v", err)
+	}
+}

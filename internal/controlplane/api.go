@@ -16,6 +16,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -110,11 +111,11 @@ func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
 func accessScope(access jidokav1.Access) (string, bool) {
 	switch access {
 	case jidokav1.Access_ACCESS_READ:
-		return tickets.ScopeRead, true
+		return identity.ScopeRead, true
 	case jidokav1.Access_ACCESS_RUN:
-		return tickets.ScopeRun, true
+		return identity.ScopeRun, true
 	case jidokav1.Access_ACCESS_ADMIN:
-		return tickets.ScopeAll, true
+		return identity.ScopeAll, true
 	}
 	return "", false
 }
@@ -143,9 +144,9 @@ func apiError(err error) error {
 	switch {
 	case errors.As(err, &coded):
 		return err
-	case errors.Is(err, tickets.ErrNotFound):
+	case errors.Is(err, tickets.ErrNotFound), errors.Is(err, identity.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, tickets.ErrLastAdmin):
+	case errors.Is(err, identity.ErrLastAdmin):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, jobs.ErrNoCheckpoint), errors.Is(err, tickets.ErrInvalidResumeStep):
 		return connect.NewError(connect.CodeInvalidArgument, err)

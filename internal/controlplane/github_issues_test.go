@@ -103,7 +103,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	appCfg := appConfig(t, "")
 	appCfg.GitHub.Repositories = []string{"owner/alpha"}
 	appCfg.GitHubIssues = config.GitHubIssues{AllowedUsers: []string{"alice"}}
-	srv, err := New(appCfg, intake.Store, testFactory(), "v", io.Discard)
+	srv, err := New(appCfg, Stores{Tickets: intake.Store}, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatalf("New with GitHub App + github_issues: %v", err)
 	}
@@ -118,9 +118,10 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 
 func TestLeaderSupervisorRunsGitHubIssuesPoller(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	cfg := testConfig()
-	srv, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	srv, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +338,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 	// Explicit github_issues.preset with only optional inputs is accepted by New.
 	optCfg := base
 	optCfg.GitHubIssues.Preset = "optional"
-	srv, err := New(optCfg, intake.Store, loaded, "v1", io.Discard)
+	srv, err := New(optCfg, Stores{Tickets: intake.Store}, loaded, "v1", io.Discard)
 	if err != nil {
 		t.Fatalf("New with optional-input github_issues.preset failed: %v", err)
 	}
@@ -354,7 +355,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 		!strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("githubIssuesPoller explicit required input err = %v", err)
 	}
-	if srv, err := New(explicitCfg, intake.Store, loaded, "v1", io.Discard); err == nil ||
+	if srv, err := New(explicitCfg, Stores{Tickets: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
@@ -364,7 +365,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 	// Multiple required inputs are listed in sorted order.
 	multiCfg := base
 	multiCfg.GitHubIssues.Preset = "multi"
-	if _, err := New(multiCfg, intake.Store, loaded, "v1", io.Discard); err == nil ||
+	if _, err := New(multiCfg, Stores{Tickets: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"multi"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment, target)") {
@@ -380,7 +381,7 @@ func TestGitHubIssuesRejectsPresetWithRequiredInputs(t *testing.T) {
 		!strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("githubIssuesPoller fallback required input err = %v", err)
 	}
-	if srv, err := New(fallbackCfg, intake.Store, loaded, "v1", io.Discard); err == nil ||
+	if srv, err := New(fallbackCfg, Stores{Tickets: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("New fallback required input: srv=%v err=%v", srv != nil, err)
 	}

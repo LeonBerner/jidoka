@@ -12,9 +12,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
@@ -36,17 +38,18 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(jidokaConfig.Server.Database) {
 				return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
 			}
-			store, err := tickets.Open(jidokaConfig.Server.Database)
+			db, err := database.Open(jidokaConfig.Server.Database)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			people := identityOn(db)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, store, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: tickets.New(db), Identity: people}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}
-			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), store)
+			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
 			warnNoGitHubAuth := jidokaConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) == "" &&
 				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
@@ -71,13 +74,13 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-func hasActiveOperatorToken(ctx context.Context, store *tickets.Store) bool {
-	tokens, err := store.ListTokens(ctx)
+func hasActiveOperatorToken(ctx context.Context, people *identity.Store) bool {
+	tokens, err := people.ListTokens(ctx)
 	if err != nil {
 		return true
 	}
 	for _, token := range tokens {
-		if token.RevokedAt == nil && tickets.Allows(token.Role, tickets.RoleOperator) {
+		if token.RevokedAt == nil && identity.Allows(token.Role, identity.RoleOperator) {
 			return true
 		}
 	}

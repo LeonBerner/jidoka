@@ -7,12 +7,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	var activeCount atomic.Int32
 	var maxActive atomic.Int32
@@ -35,11 +37,11 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 	}
 
 	cfg := testConfig()
-	s1, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s1, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s2, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,15 +112,15 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 
 func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	// Simulate s1 stuck on shutdown: s1 must NOT release lease, so s2 waits until TTL expires.
 	cfg := testConfig()
-	s1, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s1, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s2, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,9 +192,9 @@ func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
 
 func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	db := databasetest.Open(t)
 
-	s, err := New(testConfig(), store, testFactory(), "v1", io.Discard)
+	s, err := New(testConfig(), Stores{Tickets: tickets.New(db)}, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +230,7 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	// Simulate DB unavailability by closing the store while leading.
 	// Leader must proactively step down before ttl - safetyMargin (~250ms),
 	// well before the 5s rpcTimeout or 400ms ttl.
-	_ = store.Close()
+	_ = db.Close()
 	stepDownStart := time.Now()
 	select {
 	case <-stopped:

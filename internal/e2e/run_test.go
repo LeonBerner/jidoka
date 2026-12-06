@@ -26,14 +26,17 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type system struct {
+	db     *database.DB
 	store  *tickets.Store
 	remote string
 	output string
@@ -235,12 +238,14 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := tickets.New(db)
+	people := identity.New(db, store)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, store, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Identity: people}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +258,7 @@ func startWith(t *testing.T, chosen options) *system {
 	go func() { serverDone <- server.Serve(serverContext, func(address net.Addr) { listening <- address }) }()
 	address := <-listening
 
-	token, err := store.CreateToken(t.Context(), "runner-1", tickets.RoleAll)
+	token, err := people.CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,25 +289,26 @@ func startWith(t *testing.T, chosen options) *system {
 		if err := <-serverDone; err != nil {
 			t.Error(err)
 		}
-		_ = s.store.Close()
+		_ = s.db.Close()
 	})
-	s.store, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = store, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
+	s.db, s.store, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
 	s.restart = func(t *testing.T) {
 		t.Helper()
 		stopServer()
 		if err := <-serverDone; err != nil {
 			t.Fatal(err)
 		}
-		if err := s.store.Close(); err != nil {
+		if err := s.db.Close(); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := tickets.Open(jidokaConfig.Server.Database)
+		reopenedDB, err := database.Open(jidokaConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.store = reopened
+		reopened := tickets.New(reopenedDB)
+		s.db, s.store = reopenedDB, reopened
 		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, reopened, loaded, "test", log)
+		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Identity: identity.New(reopenedDB, reopened)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}

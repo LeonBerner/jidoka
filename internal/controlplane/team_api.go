@@ -9,7 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // teamAPI serves jidoka.v1.TeamService.
@@ -32,7 +32,7 @@ func (s *Server) inviteURL(secret string) string {
 	return path
 }
 
-func memberMessage(user tickets.User) *jidokav1.Member {
+func memberMessage(user identity.User) *jidokav1.Member {
 	return &jidokav1.Member{
 		Id:          user.ID,
 		Role:        userRoles.value(user.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
@@ -48,7 +48,7 @@ func memberMessage(user tickets.User) *jidokav1.Member {
 	}
 }
 
-func inviteMessage(invite tickets.Invite) *jidokav1.Invite {
+func inviteMessage(invite identity.Invite) *jidokav1.Invite {
 	return &jidokav1.Invite{
 		Id:          invite.ID,
 		Role:        userRoles.value(invite.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
@@ -61,7 +61,7 @@ func inviteMessage(invite tickets.Invite) *jidokav1.Invite {
 }
 
 func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.ListMembersRequest]) (*connect.Response[jidokav1.ListMembersResponse], error) {
-	users, err := a.server.store.ListUsers(ctx)
+	users, err := a.server.identity.ListUsers(ctx)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -87,9 +87,9 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 		}
 		role = &name
 	}
-	updated, err := a.server.store.UpdateUser(ctx, msg.Id, role, msg.Disabled)
+	updated, err := a.server.identity.UpdateUser(ctx, msg.Id, role, msg.Disabled)
 	switch {
-	case errors.Is(err, tickets.ErrNotFound):
+	case errors.Is(err, identity.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("member not found"))
 	case err != nil:
 		return nil, apiError(err)
@@ -108,7 +108,7 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 }
 
 func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.ListInvitesRequest]) (*connect.Response[jidokav1.ListInvitesResponse], error) {
-	invites, err := a.server.store.ListPendingInvites(ctx)
+	invites, err := a.server.identity.ListPendingInvites(ctx)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -131,8 +131,8 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	if createdBy == "" {
 		createdBy = name
 	}
-	invite, secret, err := s.store.CreateInvite(ctx, role, msg.GithubLogin, msg.Email, createdBy)
-	if errors.Is(err, tickets.ErrInviteConflict) {
+	invite, secret, err := s.identity.CreateInvite(ctx, role, msg.GithubLogin, msg.Email, createdBy)
+	if errors.Is(err, identity.ErrInviteConflict) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("a member matching this target already exists; update or re-enable them in Settings → Team"))
 	}
 	if err != nil {
@@ -150,8 +150,8 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 
 func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[jidokav1.RegenerateInviteRequest]) (*connect.Response[jidokav1.RegenerateInviteResponse], error) {
 	s := a.server
-	invite, secret, err := s.store.RegenerateInvite(ctx, request.Msg.Id)
-	if errors.Is(err, tickets.ErrNotFound) {
+	invite, secret, err := s.identity.RegenerateInvite(ctx, request.Msg.Id)
+	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
 	}
 	if err != nil {
@@ -166,7 +166,7 @@ func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[
 func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jidokav1.RevokeInviteRequest]) (*connect.Response[jidokav1.RevokeInviteResponse], error) {
 	s := a.server
 	id := request.Msg.Id
-	if err := s.store.RevokeInvite(ctx, id); errors.Is(err, tickets.ErrNotFound) {
+	if err := s.identity.RevokeInvite(ctx, id); errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
 	} else if err != nil {
 		return nil, apiError(err)

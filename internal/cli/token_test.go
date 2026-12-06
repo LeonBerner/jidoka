@@ -12,7 +12,8 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	_ "modernc.org/sqlite"
 )
 
@@ -27,7 +28,7 @@ func TestTokenLifecycle(t *testing.T) {
 	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
 	code, stdout, stderr := runToken(t, path, "create", "alice")
 	token := strings.TrimSpace(stdout)
-	if code != 0 || !strings.HasPrefix(token, tickets.TokenPrefix) || len(token) != len(tickets.TokenPrefix)+64 {
+	if code != 0 || !strings.HasPrefix(token, identity.TokenPrefix) || len(token) != len(identity.TokenPrefix)+64 {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 	jidokaConfig, err := config.LoadConfig(path)
@@ -38,11 +39,12 @@ func TestTokenLifecycle(t *testing.T) {
 		t.Fatalf("database = %s", jidokaConfig.Server.Database)
 	}
 	valid := func() error {
-		store, err := tickets.Open(jidokaConfig.Server.Database)
+		db, err := database.Open(jidokaConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer store.Close()
+		store := identityOn(db)
+		defer db.Close()
 		_, _, err = store.TokenName(context.Background(), token)
 		return err
 	}
@@ -54,7 +56,7 @@ func TestTokenLifecycle(t *testing.T) {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
 	code, stdout, _ = runToken(t, path, "list")
-	wantPrefix := token[:len(tickets.TokenPrefix)+4] + "…"
+	wantPrefix := token[:len(identity.TokenPrefix)+4] + "…"
 	if code != 0 || !strings.Contains(stdout, "alice") || !strings.Contains(stdout, "PREFIX") || !strings.Contains(stdout, wantPrefix) || strings.Contains(stdout, token) {
 		t.Fatalf("code = %d, stdout = %q", code, stdout)
 	}
@@ -78,20 +80,20 @@ func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.Close()
+	db.Close()
 
 	legacy := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 	sum := sha256.Sum256([]byte(legacy))
-	db, err := sql.Open("sqlite", jidokaConfig.Server.Database)
+	raw, err := sql.Open("sqlite", jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-	if _, err := db.Exec(`INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('legacy1','old-token',?,'2026-10-01T12:00:00.000000000Z','')`, hex.EncodeToString(sum[:])); err != nil {
+	defer raw.Close()
+	if _, err := raw.Exec(`INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('legacy1','old-token',?,'2026-10-01T12:00:00.000000000Z','')`, hex.EncodeToString(sum[:])); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,7 +125,7 @@ func TestTokenCommandsRunWithoutLinearCredentials(t *testing.T) {
 	t.Setenv(config.LinearTokenEnv, "")
 	t.Setenv(config.LinearClientIDEnv, "")
 	t.Setenv(config.LinearClientSecretEnv, "")
-	if code, stdout, stderr := runToken(t, path, "create", "octo"); code != 0 || !strings.HasPrefix(strings.TrimSpace(stdout), tickets.TokenPrefix) || len(strings.TrimSpace(stdout)) != len(tickets.TokenPrefix)+64 {
+	if code, stdout, stderr := runToken(t, path, "create", "octo"); code != 0 || !strings.HasPrefix(strings.TrimSpace(stdout), identity.TokenPrefix) || len(strings.TrimSpace(stdout)) != len(identity.TokenPrefix)+64 {
 		t.Fatalf("create: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 	if code, stdout, stderr := runToken(t, path, "list"); code != 0 || !strings.Contains(stdout, "octo") {
@@ -167,15 +169,16 @@ func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	store := identityOn(db)
+	defer db.Close()
 	if _, err := store.Authenticate(context.Background(), strings.TrimSpace(outRun)); err == nil {
 		t.Fatal("revoked grokbot token still authenticates")
 	}
-	if auth, err := store.Authenticate(context.Background(), strings.TrimSpace(outRead)); err != nil || auth.Name != "watcher" || auth.Scope != tickets.ScopeRead {
+	if auth, err := store.Authenticate(context.Background(), strings.TrimSpace(outRead)); err != nil || auth.Name != "watcher" || auth.Scope != identity.ScopeRead {
 		t.Fatalf("watcher auth = %+v, err = %v", auth, err)
 	}
 }

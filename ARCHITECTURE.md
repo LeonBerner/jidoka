@@ -32,7 +32,7 @@ The control plane stores jobs, runs, automations, users, tokens, and pipelines i
 PostgreSQL (`DATABASE_URL`). It never runs a step. Runners dial out to the control plane, so a
 runner behind a firewall needs no inbound route. On Cloud Run, a database `leader_leases` table
 ensures only one control-plane revision runs periodic background loops during rolling deploys.
-Both engines take their schema from one migration history in `internal/tickets/migrations/`
+Both engines take their schema from one migration history in `internal/database/migrations/`
 ([ADR 0004](docs/adr/0004-schema-migrations.md)).
 
 The UI has five top-level sections:
@@ -316,7 +316,9 @@ internal/cli           CLI commands (init, start, reload, runner, token, invite,
 internal/config        YAML configuration loading and validation for control plane and runners
 internal/jobs          a job's lifecycle as one pure state machine, Decide, with its golden table
 internal/runs          a run's lifecycle as one pure state machine
-internal/tickets       stores jobs (tickets), runs, automations, users, sessions, invites, tokens and leases in SQLite or PostgreSQL, recording what Decide returns
+internal/database      opens SQLite or PostgreSQL, migrates the schema, and runs queries and transactions on either; it owns no module's tables
+internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
+internal/tickets       stores jobs (tickets), runs, automations and leases, recording what Decide returns
 internal/engine        run queue, leases, PR Steward, webhooks and posted messages; turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff

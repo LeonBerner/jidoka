@@ -13,12 +13,12 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, email, role string) (tickets.User, *http.Cookie) {
+func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, email, role string) (identity.User, *http.Cookie) {
 	t.Helper()
-	if _, _, err := of.store.CreateInvite(t.Context(), role, login, "", "cli"); err != nil {
+	if _, _, err := of.identity.CreateInvite(t.Context(), role, login, "", "cli"); err != nil {
 		t.Fatal(err)
 	}
 	of.gh.setIdentity(ghID, login, strings.ToUpper(login[:1])+login[1:], "https://avatars.githubusercontent.com/u/1", []map[string]any{
@@ -28,7 +28,7 @@ func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, e
 	if resp.StatusCode != http.StatusFound || cookie == nil {
 		t.Fatalf("login for %s failed: status=%d loc=%q", login, resp.StatusCode, resp.Header.Get("Location"))
 	}
-	user, err := of.store.FindUserByIDOrLogin(t.Context(), login)
+	user, err := of.identity.FindUserByIDOrLogin(t.Context(), login)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,18 +68,18 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 	// Bootstrap admin, invite member & viewer, create typed runner + scoped operator tokens.
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, adminCookie := of.doOAuthLogin(t, "/", nil)
-	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", tickets.UserRoleMember)
-	_, viewerCookie := of.createUserWithSession(t, 3, "obs", "obs@team.example", tickets.UserRoleViewer)
+	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleMember)
+	_, viewerCookie := of.createUserWithSession(t, 3, "obs", "obs@team.example", identity.UserRoleViewer)
 
-	runnerTok, err := of.store.CreateToken(t.Context(), "vm-runner", tickets.RoleRunner)
+	runnerTok, err := of.identity.CreateToken(t.Context(), "vm-runner", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
-	readTok, err := of.store.CreateScopedToken(t.Context(), "ci-read", tickets.RoleOperator, tickets.ScopeRead)
+	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runTok, err := of.store.CreateScopedToken(t.Context(), "ci-run", tickets.RoleOperator, tickets.ScopeRun)
+	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestTheSoleAdminCannotBeDemotedOrDisabled(t *testing.T) {
 	of := newOAuthFixture(t, "github:boss")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
-	boss, _ := of.store.FindUserByIDOrLogin(t.Context(), "boss")
+	boss, _ := of.identity.FindUserByIDOrLogin(t.Context(), "boss")
 	for _, change := range []map[string]any{{"id": boss.ID, "role": "USER_ROLE_MEMBER"}, {"id": boss.ID, "disabled": true}} {
 		rec := of.doReq(http.MethodPost, "/api/jidoka.v1.TeamService/UpdateMember", bossCookie, "", change)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"failed_precondition"`) {
@@ -247,7 +247,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
-	boss, _ := of.store.FindUserByIDOrLogin(t.Context(), "boss")
+	boss, _ := of.identity.FindUserByIDOrLogin(t.Context(), "boss")
 
 	// 2. Team invite create / regenerate / revoke + conflict on existing user.
 	createRec := of.doReq(http.MethodPost, createInvite, bossCookie, "", map[string]any{"role": "USER_ROLE_MEMBER", "githubLogin": "dev"})
@@ -257,7 +257,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 	var created jidokav1.CreateInviteResponse
 	decodeCall(t, createRec, &created)
 	oldSecret := strings.TrimPrefix(created.InviteUrl, "https://jidoka.example.com/#/invite#")
-	if !strings.HasPrefix(oldSecret, tickets.InvitePrefix) || created.Invite.Role != jidokav1.UserRole_USER_ROLE_MEMBER || created.Invite.GithubLogin != "dev" {
+	if !strings.HasPrefix(oldSecret, identity.InvitePrefix) || created.Invite.Role != jidokav1.UserRole_USER_ROLE_MEMBER || created.Invite.GithubLogin != "dev" {
 		t.Fatalf("unexpected invite = %v", &created)
 	}
 
@@ -289,7 +289,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 	// Dev accepts invite; immediate role downgrade takes effect on existing session.
 	of.gh.setIdentity(2, "dev", "Dev", "https://avatars.githubusercontent.com/u/2", []map[string]any{{"email": "dev@team.example", "primary": true, "verified": true}})
 	_, devCookie := of.doOAuthLogin(t, "/", nil)
-	dev, _ := of.store.FindUserByIDOrLogin(t.Context(), "dev")
+	dev, _ := of.identity.FindUserByIDOrLogin(t.Context(), "dev")
 
 	// Creating invite for existing user is already_exists.
 	if rec := of.doReq(http.MethodPost, createInvite, bossCookie, "", map[string]any{"role": "USER_ROLE_MEMBER", "githubLogin": "dev"}); rec.Code != http.StatusConflict {
@@ -347,13 +347,13 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		codes[1] = of.doReq(http.MethodPost, updateMember, bossCookie, "", map[string]any{"id": dev.ID, "disabled": true}).Code
 	}()
 	wg.Wait()
-	members, err := of.store.ListUsers(t.Context())
+	members, err := of.identity.ListUsers(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	activeAdmins := 0
 	for _, m := range members {
-		if m.Role == tickets.UserRoleAdmin && m.DisabledAt == nil {
+		if m.Role == identity.UserRoleAdmin && m.DisabledAt == nil {
 			activeAdmins++
 		}
 	}

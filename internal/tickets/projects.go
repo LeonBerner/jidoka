@@ -3,6 +3,8 @@ package tickets
 import (
 	"context"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 // Project is a repository someone added in the web app. Repositories in
@@ -37,7 +39,7 @@ func (s *Store) Projects(ctx context.Context) ([]Project, error) {
 
 // AddProject adds a repository. Adding one that is already there does nothing.
 func (s *Store) AddProject(ctx context.Context, repo, by string) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO projects(repo,added_by,added_at) VALUES(?,?,?) ON CONFLICT DO NOTHING`, repo, by, stamp(s.now()))
+	_, err := s.q().ExecContext(ctx, `INSERT INTO projects(repo,added_by,added_at) VALUES(?,?,?) ON CONFLICT DO NOTHING`, repo, by, database.Stamp(s.now()))
 	return err
 }
 

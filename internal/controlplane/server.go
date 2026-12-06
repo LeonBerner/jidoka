@@ -26,6 +26,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -51,6 +52,7 @@ type Server struct {
 	reloadMu sync.Mutex
 	config   config.Config
 	store    *tickets.Store
+	identity *identity.Store
 	engine   *engine.Engine
 	intake   *sources.Intake
 	schedule *sources.Schedule
@@ -173,7 +175,15 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 	s.runPollers(ctx, func() []*sources.Poller { return s.state().forgejoIssues }, s.forgejoIssuesChanged)
 }
 
-func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
+// Stores are the modules the control plane serves, all opened on one database.
+// A test that serves none of a module leaves it nil.
+type Stores struct {
+	Tickets  *tickets.Store
+	Identity *identity.Store
+}
+
+func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
+	store := stores.Tickets
 	if jidokaConfig.GitHub.Handle == "" {
 		return nil, errors.New("github.handle is required")
 	}
@@ -252,6 +262,7 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 		now:                  time.Now,
 		config:               jidokaConfig,
 		store:                store,
+		identity:             stores.Identity,
 		engine:               ticketEngine,
 		forges:               forges,
 		intake:               intake,
@@ -281,8 +292,8 @@ func New(jidokaConfig config.Config, store *tickets.Store, loaded *factory.Facto
 	if warning := factory.WarningLine(loaded.Updates); warning != "" {
 		fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
 	}
-	if store != nil && publicAuthActive(jidokaConfig) {
-		if hasLegacy, err := store.HasActiveRoleAllToken(context.Background()); err == nil && hasLegacy {
+	if stores.Identity != nil && publicAuthActive(jidokaConfig) {
+		if hasLegacy, err := stores.Identity.HasActiveRoleAllToken(context.Background()); err == nil && hasLegacy {
 			fmt.Fprintf(log, "jidoka: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")
 		}
 	}
@@ -681,10 +692,10 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 }
 
 func (s *Server) runAuthPrune(ctx context.Context) {
-	if s.store == nil {
+	if s.identity == nil {
 		return
 	}
-	_ = s.store.PruneExpiredAuth(ctx)
+	_ = s.identity.PruneExpiredAuth(ctx)
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {
@@ -692,7 +703,7 @@ func (s *Server) runAuthPrune(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			_ = s.store.PruneExpiredAuth(ctx)
+			_ = s.identity.PruneExpiredAuth(ctx)
 		}
 	}
 }
