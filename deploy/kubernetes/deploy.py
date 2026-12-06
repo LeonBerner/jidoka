@@ -8,24 +8,29 @@ import sys
 import time
 from pathlib import Path
 
+# The control plane runs with --config=/var/lib/jidoka/config.yaml, and its
+# default database sits in the state directory next to that file
+# (defaultDatabase in internal/config/config.go).
+DATABASE = '.jidoka/jobs.db'
+
 STATUS = r'''
 import json, pathlib, sqlite3, urllib.request
 try:
  version=json.load(urllib.request.urlopen('http://127.0.0.1:7341/healthz',timeout=10))['version']
 except Exception:
  version=None
-path=pathlib.Path('/var/lib/jidoka/jobs.db')
+path=pathlib.Path('/var/lib/jidoka/@DATABASE@')
 jobs,runs={},0
 if path.is_file():
  with sqlite3.connect('file:'+str(path)+'?mode=ro',uri=True) as db:
   jobs=dict(db.execute('select id,state from jobs'))
   runs=db.execute("select count(*) from runs where status in ('queued','running')").fetchone()[0]
 print(json.dumps({'version':version,'jobs':jobs,'active_runs':runs}))
-'''
+'''.replace('@DATABASE@', DATABASE)
 BACKUP = r'''
 import pathlib, sqlite3, sys, os
 root=pathlib.Path('/var/lib/jidoka')
-source_path=root/'jobs.db'
+source_path=root/'@DATABASE@'
 if not source_path.is_file(): raise RuntimeError('No authoritative SQLite database exists')
 target=root/'deployments'/sys.argv[1]
 target.mkdir(parents=True,exist_ok=False,mode=0o700)
@@ -36,7 +41,7 @@ with sqlite3.connect('file:'+str(source_path)+'?mode=ro',uri=True) as source, sq
 os.chmod(copy,0o600)
 (target/'release.json').write_text(sys.argv[2])
 print('Private SQLite backup completed; runtime will be captured by the disk snapshot.')
-'''
+'''.replace('@DATABASE@', DATABASE)
 
 
 def pinned(image):

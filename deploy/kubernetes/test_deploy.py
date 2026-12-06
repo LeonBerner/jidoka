@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import json
+import re
 import subprocess
 import sqlite3
 import contextlib
@@ -114,20 +115,35 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][:4],['gcloud','compute','disks','snapshot'])
         self.assertEqual(fake.calls,[])
 
+    def test_the_scripts_read_the_database_the_control_plane_writes(self):
+        repo=Path(__file__).resolve().parents[2]
+        dockerfile=(repo/'deploy/kubernetes/control-plane.Dockerfile').read_text()
+        config_dir=re.search(r'CMD \["start", "--config=(/[^"]*)/config\.yaml"\]',dockerfile).group(1)
+        source=(repo/'internal/config/config.go').read_text()
+        state_dir=re.search(r'StateDir\s*=\s*"([^"]+)"',source).group(1)
+        default=re.search(r'defaultDatabase\s*=\s*StateDir \+ "([^"]+)"',source).group(1)
+        self.assertEqual(deploy.DATABASE,state_dir+default)
+        self.assertEqual(config_dir,'/var/lib/jidoka')
+        self.assertIn("pathlib.Path('"+config_dir+'/'+deploy.DATABASE+"')",deploy.STATUS)
+        self.assertIn("root=pathlib.Path('"+config_dir+"')",deploy.BACKUP)
+        self.assertIn("source_path=root/'"+deploy.DATABASE+"'",deploy.BACKUP)
+
     def test_backup_copies_the_database_without_mutating_source(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
-            with sqlite3.connect(root/'jobs.db') as db:
+            (root/'.jidoka').mkdir()
+            with sqlite3.connect(root/deploy.DATABASE) as db:
                 db.execute('create table jobs(id text)');db.execute("insert into jobs values ('preserved')")
             result=subprocess.run(['python3','-c',deploy.BACKUP.replace('/var/lib/jidoka',temp),'release','{}'],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             with sqlite3.connect(root/'deployments/release/jobs.db') as backup:
                 self.assertEqual(backup.execute('select id from jobs').fetchone(),('preserved',))
-            self.assertEqual([p.name for p in root.glob('*.db')],['jobs.db'])
+            self.assertEqual([p.name for p in (root/'.jidoka').glob('*.db')],['jobs.db'])
 
     def test_status_reads_jobs_and_active_runs(self):
         with tempfile.TemporaryDirectory() as temp:
-            with sqlite3.connect(Path(temp)/'jobs.db') as db:
+            (Path(temp)/'.jidoka').mkdir()
+            with sqlite3.connect(Path(temp)/deploy.DATABASE) as db:
                 db.execute('create table jobs(id text,state text)');db.execute("insert into jobs values ('j_1','done')")
                 db.execute('create table runs(status text)');db.executemany('insert into runs values (?)',[('running',),('queued',),('succeeded',)])
             result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/jidoka',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
