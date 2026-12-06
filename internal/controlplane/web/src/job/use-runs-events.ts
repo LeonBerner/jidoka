@@ -24,15 +24,20 @@ function eventsKey(transport: Transport, runId: string) {
 // sent, so only the new ones are asked for, and with the cursor of the last
 // answer, not from the start: a log of thousands of lines is not fetched again
 // every two seconds. A page that came back full means more are waiting, so the
-// next page is asked for at once, and each page shows as it arrives.
+// next page is asked for at once, and each page shows as it arrives. When the
+// first page has nothing new, the answer held stays as it is. When an earlier
+// page did bring events, the empty page that ends the read must not discard
+// them.
 async function fetchEvents(transport: Transport, runId: string, { client, queryKey, signal }: QueryFunctionContext<ReturnType<typeof eventsKey>>): Promise<ListRunEventsResponse> {
   const held = client.getQueryData<ListRunEventsResponse>(queryKey);
   let events = held?.events ?? [];
   let cursor = held?.nextCursor ?? 0n;
+  let grew = false;
   for (;;) {
     const page = await callUnaryMethod(transport, RunService.method.listRunEvents, { runId, afterCursor: cursor }, { signal });
-    if (!page.events.length && held && page.nextCursor === cursor) return held;
+    if (!page.events.length && held && !grew && page.nextCursor === cursor) return held;
     events = [...events, ...page.events];
+    grew ||= page.events.length > 0;
     cursor = page.nextCursor;
     const grown = create(ListRunEventsResponseSchema, { events, nextCursor: cursor });
     if (page.events.length !== eventPage) return grown;
