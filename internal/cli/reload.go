@@ -21,6 +21,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
@@ -193,11 +194,12 @@ func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken 
 	targetURL = strings.TrimRight(targetURL, "/")
 
 	if authToken == "" {
-		store, err := tickets.Open(dbPath)
+		db, err := database.Open(dbPath)
 		if err != nil {
 			return err
 		}
-		defer store.Close()
+		defer db.Close()
+		store := tickets.New(db)
 		ephemeralName, err := newReloadTokenName()
 		if err != nil {
 			return err

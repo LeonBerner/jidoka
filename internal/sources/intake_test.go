@@ -2,11 +2,11 @@ package sources
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -18,11 +18,7 @@ import (
 func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
 }
 

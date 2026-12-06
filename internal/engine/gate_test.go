@@ -14,6 +14,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -677,10 +678,11 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	}}
 
 	dbPath := filepath.Join(t.TempDir(), "jidoka.db")
-	store1, err := tickets.Open(dbPath)
+	store1DB, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store1 := tickets.New(store1DB)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
 	e1 := New(Options{Store: store1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
@@ -733,16 +735,17 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	}
 
 	// Close the store completely (simulating control-plane restart).
-	if err := store1.Close(); err != nil {
+	if err := store1DB.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	// Reopen the store and construct a fresh Engine instance.
-	store2, err := tickets.Open(dbPath)
+	store2DB, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store2.Close() })
+	store2 := tickets.New(store2DB)
+	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
 	e2 := New(Options{Store: store2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})

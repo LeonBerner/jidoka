@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 func openAuthTestStore(t *testing.T) (*Store, *time.Time) {
@@ -223,7 +225,7 @@ func TestPruneExpiredAuthAndHasActiveRoleAllToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.q().ExecContext(ctx, `INSERT INTO oauth_transactions(id_hash,provider,state,pkce_verifier,return_to,expires_at,created_at) VALUES('h1','github','st','ver','/',?,?)`,
-		stamp(now.Add(10*time.Minute)), stamp(*now)); err != nil {
+		database.Stamp(now.Add(10*time.Minute)), database.Stamp(*now)); err != nil {
 		t.Fatal(err)
 	}
 

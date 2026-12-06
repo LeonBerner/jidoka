@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
@@ -29,11 +30,12 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			store, err := tickets.Open(cfg.Server.Database)
+			db, err := database.Open(cfg.Server.Database)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 
 			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), githubLogin, email, "cli")
 			if errors.Is(err, tickets.ErrInviteConflict) {
@@ -61,11 +63,12 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 		Short: "List pending invites",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			invites, err := store.ListPendingInvites(command.Context())
 			if err != nil {
 				return err
@@ -88,11 +91,12 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 		Short: "Revoke a pending invite",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			err = store.RevokeInvite(command.Context(), args[0])
 			if errors.Is(err, tickets.ErrNotFound) {
 				return fmt.Errorf("no pending invite %q", args[0])

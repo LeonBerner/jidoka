@@ -10,16 +10,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	_ "modernc.org/sqlite"
 )
 
 const (
@@ -46,9 +44,8 @@ var (
 )
 
 type Store struct {
-	db      *sql.DB
-	dialect dbDialect
-	now     func() time.Time
+	db  *database.DB
+	now func() time.Time
 }
 
 type Ticket struct {
@@ -198,59 +195,25 @@ type Claim struct {
 	Entries []Entry
 }
 
-type querier interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}
+type querier = database.Querier
 
-func Open(path string) (*Store, error) {
-	if config.IsPostgresURL(path) {
-		return openPostgres(path)
-	}
-	return openSQLite(path)
-}
-
-func openSQLite(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
-	// The pragmas go in the DSN so that each connection sets them before any
-	// transaction: SQLite ignores foreign_keys inside one.
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxIdleTime(0)
-	db.SetConnMaxLifetime(0)
-	if err = migrate(context.Background(), db, dialectSQLite); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("migrate sqlite database: %w", err)
-	}
-	if err = os.Chmod(path, 0o600); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return &Store{db: db, dialect: dialectSQLite, now: time.Now}, nil
-}
-
-func (s *Store) Close() error { return s.db.Close() }
+// New returns the store of jobs, runs and the rest of what tickets owns, in db.
+// The caller opened db and closes it.
+func New(db *database.DB) *Store { return &Store{db: db, now: time.Now} }
 
 // SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
+func (s *Store) q() querier { return s.db.Q() }
+
+func (s *Store) forUpdate() string { return s.db.ForUpdate() }
+
 func (s *Store) inTx(ctx context.Context, work func(querier) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := work(txQuerier{tx: tx, dialect: s.dialect}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.db.InTx(ctx, work)
+}
+
+func (s *Store) inTxReadOnly(ctx context.Context, work func(querier) error) error {
+	return s.db.InTxReadOnly(ctx, work)
 }
 
 func randomHex(bytes int) (string, error) {
@@ -259,20 +222,6 @@ func randomHex(bytes int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(buffer), nil
-}
-
-// stamp has a fixed width, so stored times compare correctly as text.
-func stamp(value time.Time) string { return value.UTC().Format("2006-01-02T15:04:05.000000000Z") }
-
-func parseTime(value sql.NullString) *time.Time {
-	if !value.Valid {
-		return nil
-	}
-	parsed, err := time.Parse(time.RFC3339Nano, value.String)
-	if err != nil {
-		return nil
-	}
-	return &parsed
 }
 
 func nullableInt(value int) any {
@@ -348,17 +297,17 @@ func scanTicket(row scanner) (Ticket, error) {
 		count := int(commits.Int64)
 		ticket.HumanCommits = &count
 	}
-	ticket.MergedAt = parseTime(merged)
-	ticket.PRStateAt = parseTime(prStateAt)
-	ticket.PROpenedAt = parseTime(prOpenedAt)
+	ticket.MergedAt = database.ParseTime(merged)
+	ticket.PRStateAt = database.ParseTime(prStateAt)
+	ticket.PROpenedAt = database.ParseTime(prOpenedAt)
 	if reviews.Valid {
-		ticket.Reviews = &jobs.Reviews{Count: int(reviews.Int64), First: parseTime(firstReview)}
+		ticket.Reviews = &jobs.Reviews{Count: int(reviews.Int64), First: database.ParseTime(firstReview)}
 	}
-	ticket.CreatedAt = *parseTime(sql.NullString{String: created, Valid: true})
-	ticket.UpdatedAt = *parseTime(sql.NullString{String: updated, Valid: true})
-	gate.WaitingSince = parseTime(gateWaitingSince)
-	gate.TimeoutAt = parseTime(gateTimeoutAt)
-	gate.DecidedAt = parseTime(gateDecidedAt)
+	ticket.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
+	ticket.UpdatedAt = *database.ParseTime(sql.NullString{String: updated, Valid: true})
+	gate.WaitingSince = database.ParseTime(gateWaitingSince)
+	gate.TimeoutAt = database.ParseTime(gateTimeoutAt)
+	gate.DecidedAt = database.ParseTime(gateDecidedAt)
 	if gate != (jobs.Gate{}) {
 		ticket.Gate = &gate
 	}
@@ -390,7 +339,7 @@ func saveJob(ctx context.Context, q querier, id string, job jobs.Job) error {
 		job.State, nullableInt(job.PRNumber), job.PreviousPRNumber, nullableString(string(job.PRState)), nullableTime(job.PRStateAt), nullableTime(job.PROpenedAt), nullableTime(job.MergedAt), reviews, firstReview,
 		nullableString(job.Shipping), job.MergeGateDecision, job.MergeGateRisk, job.MergeGateReason, job.StewardRetries,
 		gate.Step, gate.Message, gate.Details, nullableTime(gate.WaitingSince), nullableTime(gate.TimeoutAt), gate.DecidedBy, nullableTime(gate.DecidedAt), gate.Decision, gate.Reason,
-		remaining, job.ResumeFromStep, job.ResumeCheckpointRun, stamp(job.UpdatedAt), id)
+		remaining, job.ResumeFromStep, job.ResumeCheckpointRun, database.Stamp(job.UpdatedAt), id)
 	return err
 }
 
@@ -398,7 +347,7 @@ func nullableTime(value *time.Time) any {
 	if value == nil {
 		return nil
 	}
-	return stamp(*value)
+	return database.Stamp(*value)
 }
 
 // linked is what a job's effects need besides the job: the run that just
@@ -457,7 +406,7 @@ func record(ctx context.Context, q querier, ticket Ticket, next jobs.Job, effect
 			}
 			err = insertPendingTriggers(ctx, q, triggers, now)
 		case jobs.RecordTouch:
-			_, err = q.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, ticket.ID, effect.Touch, effect.By, stamp(now))
+			_, err = q.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, ticket.ID, effect.Touch, effect.By, database.Stamp(now))
 		case jobs.ForgetTouches:
 			_, err = q.ExecContext(ctx, `DELETE FROM human_touches WHERE ticket_id=?`, ticket.ID)
 		case jobs.Retell:
@@ -534,7 +483,7 @@ func scanRun(row scanner) (Run, error) {
 			return Run{}, fmt.Errorf("decode stored report: %w", err)
 		}
 	}
-	run.StartedAt, run.EndedAt = parseTime(started), parseTime(ended)
+	run.StartedAt, run.EndedAt = database.ParseTime(started), database.ParseTime(ended)
 	return run, nil
 }
 
@@ -680,9 +629,9 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 		if err := rows.Scan(&entry.ID, &entry.TicketID, &entry.Kind, &entry.Author, &entry.Body, &created, &consumed, &posted); err != nil {
 			return nil, err
 		}
-		entry.CreatedAt = *parseTime(sql.NullString{String: created, Valid: true})
+		entry.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
 		entry.ConsumedByRun = consumed.String
-		entry.PostedAt = parseTime(posted)
+		entry.PostedAt = database.ParseTime(posted)
 		entries = append(entries, entry)
 	}
 	return entries, rows.Err()
@@ -712,7 +661,7 @@ func (s *Store) Entries(ctx context.Context, ticketID string) ([]Entry, error) {
 }
 
 func insertEntry(ctx context.Context, q querier, ticketID, kind, author, body string, sourceKey any, now time.Time) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, ticketID, kind, author, body, sourceKey, stamp(now))
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, ticketID, kind, author, body, sourceKey, database.Stamp(now))
 	return err
 }
 
@@ -722,9 +671,9 @@ func insertEntry(ctx context.Context, q querier, ticketID, kind, author, body st
 func insertMessage(ctx context.Context, q querier, ticket Ticket, body string, sourceKey any, now time.Time) error {
 	var posted any
 	if ticket.IssueNumber == 0 {
-		posted = stamp(now)
+		posted = database.Stamp(now)
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorJidoka, body, sourceKey, stamp(now), posted)
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorJidoka, body, sourceKey, database.Stamp(now), posted)
 	return err
 }
 
@@ -800,7 +749,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 			origin = originOf(request.Source, request.SourceKey)
 		}
 		insertQuery := `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentTicketID, request.MergeSHA, request.CreatedBy, stamp(now), stamp(now)); err != nil {
+		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentTicketID, request.MergeSHA, request.CreatedBy, database.Stamp(now), database.Stamp(now)); err != nil {
 			return err
 		}
 		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
@@ -815,7 +764,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 		ticket, err = loadTicket(ctx, tx, id)
 		return err
 	})
-	if err != nil && isUniqueViolation(err) {
+	if err != nil && database.IsUniqueViolation(err) {
 		if existing, lookupErr := s.findExistingTicket(ctx, s.q(), request); lookupErr == nil {
 			return existing, false, nil
 		}
@@ -1227,7 +1176,7 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Ticket, error
 	if now.IsZero() {
 		now = s.now()
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT id FROM tickets WHERE state=? AND gate_timeout_at IS NOT NULL AND gate_timeout_at<=? ORDER BY gate_timeout_at ASC, id ASC`, jobs.Waiting, stamp(now))
+	rows, err := s.q().QueryContext(ctx, `SELECT id FROM tickets WHERE state=? AND gate_timeout_at IS NOT NULL AND gate_timeout_at<=? ORDER BY gate_timeout_at ASC, id ASC`, jobs.Waiting, database.Stamp(now))
 	if err != nil {
 		return nil, err
 	}
@@ -1404,10 +1353,10 @@ func resumableRun(ctx context.Context, q querier, ticketID string) (string, erro
 
 // stopRuns cancels a ticket's queued runs and asks its running run to stop.
 func stopRuns(ctx context.Context, q querier, ticketID string, now time.Time) error {
-	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE ticket_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), stamp(now), ticketID, runs.Queued); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE ticket_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), database.Stamp(now), ticketID, runs.Queued); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE ticket_id=? AND status=? AND cancel_requested_at IS NULL`, stamp(now), ticketID, runs.Running)
+	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE ticket_id=? AND status=? AND cancel_requested_at IS NULL`, database.Stamp(now), ticketID, runs.Running)
 	return err
 }
 
@@ -1429,7 +1378,7 @@ func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewe
 	}
 	id = "run_" + id
 	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
-	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, stamp(now))
+	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, database.Stamp(now))
 	return id, err
 }
 
@@ -1607,7 +1556,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 				return err
 			}
 			now := s.now()
-			res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,runner=?,lease_expires_at=?,started_at=? WHERE id=? AND status=?`, runs.Next(runs.Queued, runs.Claimed{}), runner, stamp(leaseUntil), stamp(now), candidate.ID, runs.Queued)
+			res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,runner=?,lease_expires_at=?,started_at=? WHERE id=? AND status=?`, runs.Next(runs.Queued, runs.Claimed{}), runner, database.Stamp(leaseUntil), database.Stamp(now), candidate.ID, runs.Queued)
 			if err != nil {
 				return err
 			}
@@ -1619,7 +1568,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 				return errClaimContended
 			}
 			// The ticket moves from queued to running, so it has changed.
-			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, stamp(now), candidate.TicketID); err != nil {
+			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.TicketID); err != nil {
 				return err
 			}
 			if candidate.Kind == RunKindAgent {
@@ -1673,7 +1622,7 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 			return ErrRunNotActive
 		}
 		cancel = runs.Run{State: run.Status, CancelRequested: run.CancelRequested}.ShouldStop(ticket.State == jobs.Working)
-		_, err = tx.ExecContext(ctx, `UPDATE runs SET lease_expires_at=? WHERE id=?`, stamp(leaseUntil), runID)
+		_, err = tx.ExecContext(ctx, `UPDATE runs SET lease_expires_at=? WHERE id=?`, database.Stamp(leaseUntil), runID)
 		return err
 	})
 	return cancel, err
@@ -1681,7 +1630,7 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 
 // ExpireLeases marks running runs whose lease has passed as interrupted.
 func (s *Store) ExpireLeases(ctx context.Context) (int64, error) {
-	now := stamp(s.now())
+	now := database.Stamp(s.now())
 	result, err := s.q().ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE status=? AND lease_expires_at<=?`, runs.Next(runs.Running, runs.LeaseLost{}), now, runs.Running, now)
 	if err != nil {
 		return 0, err
@@ -1755,7 +1704,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended
 			}
 			report = string(body)
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,tokens=?,cost=?,report=?,failed_step=?,ended_at=? WHERE id=? AND status=?`, status, completion.Tokens, completion.Cost, report, failedStep, stamp(now), run.ID, runs.Running)
+		res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,tokens=?,cost=?,report=?,failed_step=?,ended_at=? WHERE id=? AND status=?`, status, completion.Tokens, completion.Cost, report, failedStep, database.Stamp(now), run.ID, runs.Running)
 		if err != nil {
 			return err
 		}
@@ -1910,7 +1859,7 @@ func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, boo
 
 // SetCursor stores a source's position.
 func (s *Store) SetCursor(ctx context.Context, source, repo string, value time.Time) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO source_cursors(source,repo,cursor) VALUES(?,?,?) ON CONFLICT(source,repo) DO UPDATE SET cursor=excluded.cursor`, source, repo, stamp(value))
+	_, err := s.q().ExecContext(ctx, `INSERT INTO source_cursors(source,repo,cursor) VALUES(?,?,?) ON CONFLICT(source,repo) DO UPDATE SET cursor=excluded.cursor`, source, repo, database.Stamp(value))
 	return err
 }
 
@@ -1943,7 +1892,7 @@ func (s *Store) UnpostedMessages(ctx context.Context) ([]Outbound, error) {
 
 // MarkPosted records that a message reached GitHub.
 func (s *Store) MarkPosted(ctx context.Context, entryID int64) error {
-	_, err := s.q().ExecContext(ctx, `UPDATE ticket_entries SET posted_at=? WHERE id=?`, stamp(s.now()), entryID)
+	_, err := s.q().ExecContext(ctx, `UPDATE ticket_entries SET posted_at=? WHERE id=?`, database.Stamp(s.now()), entryID)
 	return err
 }
 
@@ -2057,11 +2006,11 @@ func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string)
 		if taken > 0 {
 			return ErrTokenExists
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO tokens(id,name,token_hash,created_at,role,prefix,scope) VALUES(?,?,?,?,?,?,?)`, id, name, hashToken(token), stamp(s.now()), role, prefix, scope)
+		_, err = tx.ExecContext(ctx, `INSERT INTO tokens(id,name,token_hash,created_at,role,prefix,scope) VALUES(?,?,?,?,?,?,?)`, id, name, hashToken(token), database.Stamp(s.now()), role, prefix, scope)
 		return err
 	})
 	if err != nil {
-		if isUniqueViolation(err) {
+		if database.IsUniqueViolation(err) {
 			return "", ErrTokenExists
 		}
 		return "", err
@@ -2097,7 +2046,7 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string,
 		if err != nil {
 			return err
 		}
-		now := stamp(s.now())
+		now := database.Stamp(s.now())
 		if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, now, oldID); err != nil {
 			return err
 		}
@@ -2142,8 +2091,8 @@ func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
 		if err := rows.Scan(&info.Name, &info.Role, &info.Scope, &info.Prefix, &created, &used, &revoked); err != nil {
 			return nil, err
 		}
-		info.CreatedAt = *parseTime(sql.NullString{String: created, Valid: true})
-		info.LastUsedAt, info.RevokedAt = parseTime(used), parseTime(revoked)
+		info.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
+		info.LastUsedAt, info.RevokedAt = database.ParseTime(used), database.ParseTime(revoked)
 		tokens = append(tokens, info)
 	}
 	return tokens, rows.Err()
@@ -2161,7 +2110,7 @@ func (s *Store) RevokeToken(ctx context.Context, name string) error {
 		if err != nil {
 			return err
 		}
-		now := stamp(s.now())
+		now := database.Stamp(s.now())
 		if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, now, id); err != nil {
 			return err
 		}
@@ -2213,7 +2162,7 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	now := s.now()
 	hash := hashToken(token)
 	// Stamps are fixed-width UTC, so they compare as strings.
-	cutoff := stamp(now.Add(-tokenUseInterval))
+	cutoff := database.Stamp(now.Add(-tokenUseInterval))
 	var auth TokenAuth
 	var stale bool
 	err := s.q().QueryRowContext(ctx, `SELECT id,name,role,scope,(last_used_at IS NULL OR last_used_at<?) FROM tokens WHERE token_hash=? AND revoked_at IS NULL`, cutoff, hash).Scan(&auth.ID, &auth.Name, &auth.Role, &auth.Scope, &stale)
@@ -2225,7 +2174,7 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	}
 	// The guard repeats the staleness check so that concurrent requests
 	// write once between them.
-	_, err = s.q().ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE token_hash=? AND revoked_at IS NULL AND (last_used_at IS NULL OR last_used_at<?)`, stamp(now), hash, cutoff)
+	_, err = s.q().ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE token_hash=? AND revoked_at IS NULL AND (last_used_at IS NULL OR last_used_at<?)`, database.Stamp(now), hash, cutoff)
 	return auth, err
 }
 

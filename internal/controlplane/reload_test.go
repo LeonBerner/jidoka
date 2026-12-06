@@ -21,6 +21,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -80,11 +81,12 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(loadedCfg.Server.Database)
+	db, err := database.Open(loadedCfg.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(db)
+	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, store, loadedFac, "v1.2.3", io.Discard)
 	if err != nil {

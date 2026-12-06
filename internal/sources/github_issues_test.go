@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -407,11 +407,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	tracker := &GitHubIssues{

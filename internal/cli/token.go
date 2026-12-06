@@ -8,18 +8,19 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
-// openTokenStore opens the database directly. That is how the first token is
+// openDatabase opens the database directly. That is how the first token is
 // made, because every API route needs one.
-func openTokenStore(options *commandOptions) (*tickets.Store, error) {
+func openDatabase(options *commandOptions) (*database.DB, error) {
 	jidokaConfig, err := config.LoadConfig(options.configPath)
 	if err != nil {
 		return nil, err
 	}
-	return tickets.Open(jidokaConfig.Server.Database)
+	return database.Open(jidokaConfig.Server.Database)
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {
@@ -38,11 +39,12 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			if runner && scope != "" {
 				return errors.New("--runner and --scope cannot be used together")
 			}
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			role := tickets.RoleOperator
 			if runner {
 				role = tickets.RoleRunner
@@ -63,11 +65,12 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Short: "List tokens",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			tokens, err := store.ListTokens(command.Context())
 			if err != nil {
 				return err
@@ -85,11 +88,12 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Short: "Revoke a token and end its sign-ins",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			err = store.RevokeToken(command.Context(), args[0])
 			if errors.Is(err, tickets.ErrNotFound) {
 				return fmt.Errorf("no active token named %q", args[0])

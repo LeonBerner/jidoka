@@ -2,6 +2,7 @@ package tickets
 
 import (
 	"context"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"path/filepath"
 	"testing"
@@ -205,10 +206,11 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	path := filepath.Join(t.TempDir(), "tickets.db")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-	store, err := Open(path)
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := New(db)
 	store.SetClock(func() time.Time { return now })
 
 	ticket := createTicket(t, store, "k-steward")
@@ -252,14 +254,15 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	}
 
 	// Simulate control-plane restart by closing and reopening the SQLite store.
-	if err := store.Close(); err != nil {
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store, err = Open(path)
+	db, err = database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	defer db.Close()
+	store = New(db)
 	store.SetClock(func() time.Time { return now })
 
 	reloaded, err := store.Ticket(ctx, ticket.ID)

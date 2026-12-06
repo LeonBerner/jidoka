@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -113,10 +114,11 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		configPath := writeStartConfig(t)
-		store, err := tickets.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
+		db, err := database.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		store := tickets.New(db)
 		if _, err := store.CreateToken(t.Context(), "local", tickets.RoleRunner); err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +128,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		if err := store.RevokeToken(t.Context(), "old-op"); err != nil {
 			t.Fatal(err)
 		}
-		store.Close()
+		db.Close()
 
 		logs := runStartUntilListening(t, configPath)
 		if !strings.Contains(logs, "jidoka token create <name>") {
@@ -141,14 +143,15 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		configPath := writeStartConfig(t)
-		store, err := tickets.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
+		db, err := database.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		store := tickets.New(db)
 		if _, err := store.CreateToken(t.Context(), "alice", tickets.RoleOperator); err != nil {
 			t.Fatal(err)
 		}
-		store.Close()
+		db.Close()
 
 		logs := runStartUntilListening(t, configPath)
 		if strings.Contains(logs, "jidoka token create") {

@@ -7,26 +7,19 @@ import (
 	"fmt"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
 func openStore(t *testing.T) *Store {
 	t.Helper()
-	if pgURL := strings.TrimSpace(os.Getenv("TEST_POSTGRES_URL")); pgURL != "" {
-		return openPostgresTestStore(t, pgURL)
-	}
-	store, err := Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	return store
+	return New(databasetest.Open(t))
 }
 
 func request(key string) NewTicket {
@@ -693,7 +686,7 @@ func TestTokensAuthenticateByHashOnly(t *testing.T) {
 func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T) {
 	store := openStore(t)
 	legacy := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('old1','legacy',?,?,?)`, hashToken(legacy), stamp(time.Now().UTC()), RoleAll); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('old1','legacy',?,?,?)`, hashToken(legacy), database.Stamp(time.Now().UTC()), RoleAll); err != nil {
 		t.Fatal(err)
 	}
 	if name, role, err := store.TokenName(t.Context(), legacy); err != nil || name != "legacy" || role != RoleAll {
@@ -755,21 +748,22 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 
 func TestOpenRestoresDataAfterRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tickets.db")
-	store, err := Open(path)
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := New(db)
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
-	if err := store.Close(); err != nil {
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(path)
+	reopenedDB, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reopened.Close()
-	if run, err := reopened.Run(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
+	defer reopenedDB.Close()
+	if run, err := New(reopenedDB).Run(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
 }
@@ -1136,7 +1130,7 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 
 func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
 	store := openStore(t)
-	if store.dialect == dialectPostgres {
+	if store.db.Engine() == database.Postgres {
 		t.Skip("SQLite trigger syntax test")
 	}
 	token, err := store.CreateToken(t.Context(), "runner-1", RoleAll)
@@ -1147,14 +1141,14 @@ func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
 		`CREATE TABLE token_writes (at TEXT)`,
 		`CREATE TRIGGER count_token_writes AFTER UPDATE OF last_used_at ON tokens BEGIN INSERT INTO token_writes VALUES (NEW.last_used_at); END`,
 	} {
-		if _, err := store.db.Exec(statement); err != nil {
+		if _, err := store.q().ExecContext(t.Context(), statement); err != nil {
 			t.Fatal(err)
 		}
 	}
 	writes := func() int {
 		t.Helper()
 		var count int
-		if err := store.db.QueryRow(`SELECT count(*) FROM token_writes`).Scan(&count); err != nil {
+		if err := store.q().QueryRowContext(t.Context(), `SELECT count(*) FROM token_writes`).Scan(&count); err != nil {
 			t.Fatal(err)
 		}
 		return count

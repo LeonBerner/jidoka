@@ -19,11 +19,12 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 		Short: "List team members",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			users, err := store.ListUsers(command.Context())
 			if err != nil {
 				return err
@@ -51,11 +52,12 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 			if !tickets.ValidUserRole(role) {
 				return fmt.Errorf("invalid role %q; must be admin, member, or viewer", role)
 			}
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			user, err := store.FindUserByIDOrLogin(command.Context(), args[0])
 			if errors.Is(err, tickets.ErrNotFound) {
 				return fmt.Errorf("no user matching %q", args[0])
@@ -77,11 +79,12 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 		Short: "Disable a team member and revoke all their sessions",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			user, err := store.FindUserByIDOrLogin(command.Context(), args[0])
 			if errors.Is(err, tickets.ErrNotFound) {
 				return fmt.Errorf("no user matching %q", args[0])
@@ -104,11 +107,12 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 		Short: "Re-enable a disabled team member",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			store, err := openTokenStore(options)
+			db, err := openDatabase(options)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			user, err := store.FindUserByIDOrLogin(command.Context(), args[0])
 			if errors.Is(err, tickets.ErrNotFound) {
 				return fmt.Errorf("no user matching %q", args[0])

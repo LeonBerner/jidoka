@@ -13,6 +13,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -740,10 +741,11 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 		return e
 	}
 
-	store1, err := tickets.Open(dbPath)
+	store1DB, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store1 := tickets.New(store1DB)
 	e1 := makeEngine(store1)
 	ticket := newTicket(t, e1, "api")
 	github.SetPR("owner/repo", ticket.Branch(), &forge.PR{Number: 42})
@@ -763,16 +765,17 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	if err := e1.Complete(t.Context(), run2.RunID, c2); err != nil {
 		t.Fatal(err)
 	}
-	if err := store1.Close(); err != nil {
+	if err := store1DB.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	// Control plane restarts with a fresh Store and Engine on the same SQLite DB.
-	store2, err := tickets.Open(dbPath)
+	store2DB, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store2.Close()
+	store2 := tickets.New(store2DB)
+	defer store2DB.Close()
 	e2 := makeEngine(store2)
 
 	// Steward attempt 2/2 after restart.

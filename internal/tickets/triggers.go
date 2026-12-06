@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 // PendingTrigger is a durable trigger or on_merge child-job intent recorded in
@@ -29,7 +31,7 @@ func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTri
 	if len(triggers) == 0 {
 		return nil
 	}
-	stamped := stamp(now)
+	stamped := database.Stamp(now)
 	for _, trigger := range triggers {
 		if trigger.SourceKey == "" || trigger.Preset == "" {
 			return fmt.Errorf("pending trigger requires source_key and preset")
@@ -63,7 +65,7 @@ func scanPendingTriggers(rows *sql.Rows) ([]PendingTrigger, error) {
 			return nil, err
 		}
 		item.Vars = vars
-		if parsed := parseTime(sql.NullString{String: created, Valid: true}); parsed != nil {
+		if parsed := database.ParseTime(sql.NullString{String: created, Valid: true}); parsed != nil {
 			item.CreatedAt = *parsed
 		}
 		items = append(items, item)
@@ -101,6 +103,6 @@ func (s *Store) MarkTriggerDelivered(ctx context.Context, sourceKey string) erro
 	if sourceKey == "" {
 		return errors.New("source key is required")
 	}
-	_, err := s.q().ExecContext(ctx, `UPDATE pending_triggers SET delivered_at=? WHERE source_key=? AND delivered_at IS NULL`, stamp(s.now()), sourceKey)
+	_, err := s.q().ExecContext(ctx, `UPDATE pending_triggers SET delivered_at=? WHERE source_key=? AND delivered_at IS NULL`, database.Stamp(s.now()), sourceKey)
 	return err
 }

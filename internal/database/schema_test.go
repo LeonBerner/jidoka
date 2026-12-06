@@ -1,15 +1,16 @@
-package tickets
+package database_test
 
 import (
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
 // schemaShape is what both engines must agree on: every column with its type,
@@ -33,7 +34,7 @@ type schemaColumn struct {
 
 func TestEnginesShareOneMigrationHistory(t *testing.T) {
 	names := func(dir string) []string {
-		entries, err := fs.ReadDir(migrations, dir)
+		entries, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,9 +50,9 @@ func TestEnginesShareOneMigrationHistory(t *testing.T) {
 	}
 }
 
-func TestStoreEnforcesForeignKeys(t *testing.T) {
-	store := openStore(t)
-	_, err := store.q().ExecContext(t.Context(), `INSERT INTO sessions(id,token_hash,auth_method,user_id,created_at,last_seen_at,idle_expires_at,expires_at)
+func TestDatabaseEnforcesForeignKeys(t *testing.T) {
+	db := databasetest.Open(t)
+	_, err := db.Q().ExecContext(t.Context(), `INSERT INTO sessions(id,token_hash,auth_method,user_id,created_at,last_seen_at,idle_expires_at,expires_at)
   VALUES('s','h','github','nobody','t','t','t','t')`)
 	if err == nil {
 		t.Fatal("a session for a user that does not exist was stored")
@@ -59,16 +60,13 @@ func TestStoreEnforcesForeignKeys(t *testing.T) {
 }
 
 func TestEnginesShareOneSchema(t *testing.T) {
-	pgURL := strings.TrimSpace(os.Getenv("TEST_POSTGRES_URL"))
-	if pgURL == "" {
-		t.Skip("TEST_POSTGRES_URL not set")
-	}
-	sqlite, err := Open(filepath.Join(t.TempDir(), "tickets.db"))
+	pgURL := databasetest.RequirePostgres(t)
+	sqlite := databasetest.OpenSQLite(t)
+	postgres, err := database.Open(databasetest.PostgresDSN(t, pgURL))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = sqlite.Close() })
-	postgres := openPostgresTestStore(t, pgURL)
+	t.Cleanup(func() { _ = postgres.Close() })
 
 	want, got := sqliteShape(t, sqlite), postgresShape(t, postgres)
 	if len(want.Columns) == 0 {
@@ -146,9 +144,9 @@ func newShape() schemaShape {
 	return schemaShape{Columns: map[string]schemaColumn{}, PrimaryKeys: map[string]string{}, Indexes: map[string]string{}, ForeignKeys: map[string]string{}}
 }
 
-func queryStrings(t *testing.T, store *Store, query string, args ...any) []string {
+func queryStrings(t *testing.T, db *database.DB, query string, args ...any) []string {
 	t.Helper()
-	rows, err := store.q().QueryContext(t.Context(), query, args...)
+	rows, err := db.Q().QueryContext(t.Context(), query, args...)
 	if err != nil {
 		t.Fatalf("%s: %v", query, err)
 	}
@@ -167,20 +165,20 @@ func queryStrings(t *testing.T, store *Store, query string, args ...any) []strin
 	return values
 }
 
-func sqliteShape(t *testing.T, store *Store) schemaShape {
+func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 	t.Helper()
 	shape := newShape()
 	numbered := map[string]bool{}
-	for _, trigger := range queryStrings(t, store, `SELECT name FROM sqlite_schema WHERE type='trigger'`) {
+	for _, trigger := range queryStrings(t, db, `SELECT name FROM sqlite_schema WHERE type='trigger'`) {
 		target, ok := strings.CutPrefix(trigger, "number_")
 		if !ok {
 			t.Fatalf("SQLite trigger %s has no Postgres counterpart", trigger)
 		}
 		numbered[target] = true
 	}
-	tables := queryStrings(t, store, `SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'goose_db_version'`)
+	tables := queryStrings(t, db, `SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'goose_db_version'`)
 	for _, table := range tables {
-		rows, err := store.q().QueryContext(t.Context(), `SELECT name,type,"notnull",COALESCE(dflt_value,''),pk FROM pragma_table_info(?) ORDER BY pk`, table)
+		rows, err := db.Q().QueryContext(t.Context(), `SELECT name,type,"notnull",COALESCE(dflt_value,''),pk FROM pragma_table_info(?) ORDER BY pk`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +202,7 @@ func sqliteShape(t *testing.T, store *Store) schemaShape {
 		rows.Close()
 		// An INTEGER PRIMARY KEY AUTOINCREMENT is the rowid, which SQLite
 		// numbers in 64 bits. One without AUTOINCREMENT is not numbered.
-		created := queryStrings(t, store, `SELECT sql FROM sqlite_schema WHERE type='table' AND name=?`, table)
+		created := queryStrings(t, db, `SELECT sql FROM sqlite_schema WHERE type='table' AND name=?`, table)
 		if len(key) == 1 && strings.Contains(created[0], key[0]+" INTEGER PRIMARY KEY AUTOINCREMENT") {
 			column := shape.Columns[table+"."+key[0]]
 			column.Type, column.Numbered = "bigint", true
@@ -214,7 +212,7 @@ func sqliteShape(t *testing.T, store *Store) schemaShape {
 			shape.PrimaryKeys[table] = strings.Join(key, ", ")
 		}
 
-		rows, err = store.q().QueryContext(t.Context(), `SELECT name,"unique",origin,partial FROM pragma_index_list(?) WHERE origin<>'pk'`, table)
+		rows, err = db.Q().QueryContext(t.Context(), `SELECT name,"unique",origin,partial FROM pragma_index_list(?) WHERE origin<>'pk'`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +231,7 @@ func sqliteShape(t *testing.T, store *Store) schemaShape {
 		rows.Close()
 		for _, found := range indexes {
 			var columns []string
-			rows, err := store.q().QueryContext(t.Context(), `SELECT cid,COALESCE(name,''),"desc" FROM pragma_index_xinfo(?) WHERE key=1 ORDER BY seqno`, found.name)
+			rows, err := db.Q().QueryContext(t.Context(), `SELECT cid,COALESCE(name,''),"desc" FROM pragma_index_xinfo(?) WHERE key=1 ORDER BY seqno`, found.name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -260,7 +258,7 @@ func sqliteShape(t *testing.T, store *Store) schemaShape {
 			shape.Indexes[name] = indexDefinition(table, found.unique, found.partial, columns)
 		}
 
-		rows, err = store.q().QueryContext(t.Context(), `SELECT "from","table","to" FROM pragma_foreign_key_list(?)`, table)
+		rows, err = db.Q().QueryContext(t.Context(), `SELECT "from","table","to" FROM pragma_foreign_key_list(?)`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -279,10 +277,10 @@ func sqliteShape(t *testing.T, store *Store) schemaShape {
 // postgresDefault drops the cast Postgres adds to a literal default: ”::text.
 var postgresDefault = regexp.MustCompile(`::[a-z ]+$`)
 
-func postgresShape(t *testing.T, store *Store) schemaShape {
+func postgresShape(t *testing.T, db *database.DB) schemaShape {
 	t.Helper()
 	shape := newShape()
-	rows, err := store.q().QueryContext(t.Context(), `SELECT table_name,column_name,data_type,is_nullable='NO',COALESCE(column_default,''),is_identity='YES'
+	rows, err := db.Q().QueryContext(t.Context(), `SELECT table_name,column_name,data_type,is_nullable='NO',COALESCE(column_default,''),is_identity='YES'
   FROM information_schema.columns c
   WHERE table_schema=current_schema() AND table_name<>'goose_db_version'`)
 	if err != nil {
@@ -303,7 +301,7 @@ func postgresShape(t *testing.T, store *Store) schemaShape {
 	}
 	rows.Close()
 
-	rows, err = store.q().QueryContext(t.Context(), `SELECT t.relname,string_agg(a.attname, ', ' ORDER BY array_position(i.indkey::int2[], a.attnum))
+	rows, err = db.Q().QueryContext(t.Context(), `SELECT t.relname,string_agg(a.attname, ', ' ORDER BY array_position(i.indkey::int2[], a.attnum))
   FROM pg_index i
   JOIN pg_class t ON t.oid=i.indrelid
   JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
@@ -321,7 +319,7 @@ func postgresShape(t *testing.T, store *Store) schemaShape {
 	}
 	rows.Close()
 
-	rows, err = store.q().QueryContext(t.Context(), `SELECT c.relname,t.relname,i.indisunique,i.indpred IS NOT NULL,con.contype IS NOT NULL,
+	rows, err = db.Q().QueryContext(t.Context(), `SELECT c.relname,t.relname,i.indisunique,i.indpred IS NOT NULL,con.contype IS NOT NULL,
     string_agg(CASE WHEN i.indkey[k-1]=0 THEN '<expression>' ELSE pg_get_indexdef(i.indexrelid, k, true) END
       || CASE WHEN i.indoption[k-1] & 1 = 1 THEN ' DESC' ELSE '' END, ', ' ORDER BY k)
   FROM pg_index i
@@ -347,7 +345,7 @@ func postgresShape(t *testing.T, store *Store) schemaShape {
 	}
 	rows.Close()
 
-	rows, err = store.q().QueryContext(t.Context(), `SELECT t.relname,a.attname,f.relname,fa.attname
+	rows, err = db.Q().QueryContext(t.Context(), `SELECT t.relname,a.attname,f.relname,fa.attname
   FROM pg_constraint con
   JOIN pg_class t ON t.oid=con.conrelid
   JOIN pg_attribute a ON a.attrelid=con.conrelid AND a.attnum=con.conkey[1]

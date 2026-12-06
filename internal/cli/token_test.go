@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	_ "modernc.org/sqlite"
 )
@@ -38,11 +39,12 @@ func TestTokenLifecycle(t *testing.T) {
 		t.Fatalf("database = %s", jidokaConfig.Server.Database)
 	}
 	valid := func() error {
-		store, err := tickets.Open(jidokaConfig.Server.Database)
+		db, err := database.Open(jidokaConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer store.Close()
+		store := tickets.New(db)
+		defer db.Close()
 		_, _, err = store.TokenName(context.Background(), token)
 		return err
 	}
@@ -78,20 +80,20 @@ func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.Close()
+	db.Close()
 
 	legacy := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 	sum := sha256.Sum256([]byte(legacy))
-	db, err := sql.Open("sqlite", jidokaConfig.Server.Database)
+	raw, err := sql.Open("sqlite", jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-	if _, err := db.Exec(`INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('legacy1','old-token',?,'2026-10-01T12:00:00.000000000Z','')`, hex.EncodeToString(sum[:])); err != nil {
+	defer raw.Close()
+	if _, err := raw.Exec(`INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('legacy1','old-token',?,'2026-10-01T12:00:00.000000000Z','')`, hex.EncodeToString(sum[:])); err != nil {
 		t.Fatal(err)
 	}
 
@@ -167,11 +169,12 @@ func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	store := tickets.New(db)
+	defer db.Close()
 	if _, err := store.Authenticate(context.Background(), strings.TrimSpace(outRun)); err == nil {
 		t.Fatal("revoked grokbot token still authenticates")
 	}

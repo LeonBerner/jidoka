@@ -8,6 +8,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -61,10 +62,11 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 
 func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tickets.db")
-	store, err := tickets.Open(path)
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := tickets.New(db)
 	presets := map[string]factory.Preset{"default": testPreset()}
 	options := Options{Store: store, Factory: &factory.Factory{Presets: presets}, RunTimeout: time.Hour, Handle: "bot"}
 	first := New(options)
@@ -78,15 +80,16 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if err != nil || request == nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
-	if err = store.Close(); err != nil {
+	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	reopened, err := tickets.Open(path)
+	reopenedDB, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reopened.Close()
+	reopened := tickets.New(reopenedDB)
+	defer reopenedDB.Close()
 	options.Store = reopened
 	second := New(options)
 	if err = second.Tick(t.Context()); err != nil {

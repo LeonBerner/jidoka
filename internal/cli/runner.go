@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -36,11 +37,12 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(jidokaConfig.Server.Database) {
 				return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
 			}
-			store, err := tickets.Open(jidokaConfig.Server.Database)
+			db, err := database.Open(jidokaConfig.Server.Database)
 			if err != nil {
 				return err
 			}
-			defer store.Close()
+			defer db.Close()
+			store := tickets.New(db)
 			log := newTimestampWriter(options.stderr, time.Now)
 			server, err := controlplane.New(jidokaConfig, store, loaded, options.version, log)
 			if err != nil {

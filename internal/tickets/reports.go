@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
@@ -93,6 +94,6 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 
 // MarkReported records that the tracker was told kind about a ticket.
 func (s *Store) MarkReported(ctx context.Context, ticketID string, kind jobs.Milestone) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(ticket_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(ticket_id,kind) DO NOTHING`, ticketID, kind, stamp(s.now()))
+	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(ticket_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(ticket_id,kind) DO NOTHING`, ticketID, kind, database.Stamp(s.now()))
 	return err
 }

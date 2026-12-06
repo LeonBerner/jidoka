@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"strings"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 // Figures is what one ticket cost and how much help it needed.
@@ -91,9 +93,9 @@ func (s *Store) elapsed(ctx context.Context, where string, arguments ...any) (ma
 		}
 		end := now
 		if ended.Valid {
-			end = *parseTime(ended)
+			end = *database.ParseTime(ended)
 		}
-		if ran := end.Sub(*parseTime(started)); ran > 0 {
+		if ran := end.Sub(*database.ParseTime(started)); ran > 0 {
 			elapsed[ticketID] += ran
 		}
 	}
@@ -123,7 +125,7 @@ func (s *Store) Ledger(ctx context.Context, repo string, since time.Time) (Ledge
 	}
 	if !since.IsZero() {
 		conditions = append(conditions, `t.merged_at>=?`)
-		arguments = append(arguments, stamp(since))
+		arguments = append(arguments, database.Stamp(since))
 	}
 	merged, err := s.figures(ctx, strings.Join(conditions, ` AND `), arguments...)
 	if err != nil {

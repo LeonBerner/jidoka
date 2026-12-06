@@ -48,6 +48,7 @@ var controlPlane = []string{
 	"internal/runs",
 	"internal/controlplane/...",
 	"internal/engine/...",
+	"internal/database/...",
 	"internal/tickets/...",
 	"internal/sources/...",
 	"internal/factory/...",
@@ -94,8 +95,13 @@ var rules = []rule{
 		why:     "a lifecycle is pure: it reads the contract and other lifecycles, and nothing that does I/O",
 	},
 	{
+		from:    []string{"internal/database/..."},
+		mayOnly: append([]string{"internal/database/..."}, shared...),
+		why:     "the database is plumbing: it opens and migrates, and knows no module",
+	},
+	{
 		from:    []string{"internal/tickets/..."},
-		mayOnly: append(append([]string{}, shared...), cores...),
+		mayOnly: append(append([]string{"internal/database/..."}, shared...), cores...),
 		why:     "storage records what the lifecycles decide and never decides itself",
 	},
 

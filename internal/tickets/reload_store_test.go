@@ -1,16 +1,13 @@
 package tickets
 
 import (
-	"path/filepath"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
 func TestDeleteToken(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
+	store := New(databasetest.OpenSQLite(t))
 
 	ctx := t.Context()
 

@@ -2,12 +2,12 @@ package sources
 
 import (
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -22,11 +22,7 @@ type clockedSchedule struct {
 
 func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	t.Helper()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "tickets.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 	cron, err := triggers.ParseCron(expression, "UTC")
 	if err != nil {
 		t.Fatal(err)

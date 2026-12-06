@@ -20,6 +20,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -499,11 +500,12 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(filepath.Join(dir, "tickets.db"))
+	db, err := database.Open(filepath.Join(dir, "tickets.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(db)
+	t.Cleanup(func() { _ = db.Close() })
 	srv, err := New(loadedCfg, store, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)

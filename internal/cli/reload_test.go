@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -168,15 +169,16 @@ github:
 	}
 
 	// 5. Explicit --url and --token also work without touching local config.
-	store, err := tickets.Open(filepath.Join(directory, ".jidoka", "tickets.db"))
+	db, err := database.Open(filepath.Join(directory, ".jidoka", "tickets.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := tickets.New(db)
 	opToken, err := store.CreateToken(ctx, "ops", tickets.RoleOperator)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.Close()
+	db.Close()
 
 	stdout.Reset()
 	stderr.Reset()

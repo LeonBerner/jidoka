@@ -26,6 +26,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -34,6 +35,7 @@ import (
 )
 
 type system struct {
+	db     *database.DB
 	store  *tickets.Store
 	remote string
 	output string
@@ -235,10 +237,11 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := tickets.New(db)
 	log := &lockedBuffer{}
 	server, err := controlplane.New(jidokaConfig, store, loaded, "test", log)
 	if err != nil {
@@ -284,23 +287,24 @@ func startWith(t *testing.T, chosen options) *system {
 		if err := <-serverDone; err != nil {
 			t.Error(err)
 		}
-		_ = s.store.Close()
+		_ = s.db.Close()
 	})
-	s.store, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = store, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
+	s.db, s.store, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
 	s.restart = func(t *testing.T) {
 		t.Helper()
 		stopServer()
 		if err := <-serverDone; err != nil {
 			t.Fatal(err)
 		}
-		if err := s.store.Close(); err != nil {
+		if err := s.db.Close(); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := tickets.Open(jidokaConfig.Server.Database)
+		reopenedDB, err := database.Open(jidokaConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.store = reopened
+		reopened := tickets.New(reopenedDB)
+		s.db, s.store = reopenedDB, reopened
 		jidokaConfig.Server.Listen = s.address
 		next, err := controlplane.New(jidokaConfig, reopened, loaded, "test", log)
 		if err != nil {

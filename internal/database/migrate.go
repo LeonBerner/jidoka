@@ -1,4 +1,4 @@
-package tickets
+package database
 
 import (
 	"context"
@@ -21,11 +21,11 @@ var migrations embed.FS
 // at a time.
 const migrationLockID = int64(73310202601)
 
-// migrate brings db up to the newest migration for d.
-func migrate(ctx context.Context, db *sql.DB, d dbDialect) error {
+// migrate brings db up to the newest migration for engine.
+func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
 	dir, dialect := "migrations/sqlite", goose.DialectSQLite3
 	options := []goose.ProviderOption{goose.WithDisableGlobalRegistry(true)}
-	if d == dialectPostgres {
+	if engine == Postgres {
 		dir, dialect = "migrations/postgres", goose.DialectPostgres
 		// Try the lock each second, as long as postgresMigrationTimeout allows.
 		locker, err := lock.NewPostgresSessionLocker(lock.WithLockID(migrationLockID), lock.WithLockTimeout(1, 30))

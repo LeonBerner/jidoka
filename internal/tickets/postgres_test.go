@@ -1,120 +1,16 @@
 package tickets
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"net/url"
-	"os"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
 )
-
-func openPostgresTestStore(t *testing.T, pgURL string) *Store {
-	t.Helper()
-	store, _ := openPostgresTestStoreWithDSN(t, pgURL)
-	return store
-}
-
-func openPostgresTestStoreWithDSN(t *testing.T, pgURL string) (*Store, string) {
-	t.Helper()
-	suffix, err := randomHex(8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	schemaName := "test_" + suffix
-
-	adminCfg, err := pgx.ParseConfig(strings.TrimSpace(pgURL))
-	if err != nil {
-		t.Fatalf("parse TEST_POSTGRES_URL: %v", err)
-	}
-	adminCfg.DefaultQueryExecMode = pgx.QueryExecModeExec
-	adminDB := stdlib.OpenDB(*adminCfg)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if _, err := adminDB.ExecContext(ctx, "CREATE SCHEMA "+schemaName); err != nil {
-		_ = adminDB.Close()
-		t.Fatalf("CREATE SCHEMA %s: %v", schemaName, err)
-	}
-
-	parsed, err := url.Parse(strings.TrimSpace(pgURL))
-	if err != nil {
-		_, _ = adminDB.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schemaName+" CASCADE")
-		_ = adminDB.Close()
-		t.Fatalf("url.Parse TEST_POSTGRES_URL: %v", err)
-	}
-	q := parsed.Query()
-	q.Set("search_path", schemaName)
-	parsed.RawQuery = q.Encode()
-	testDSN := parsed.String()
-
-	store, err := Open(testDSN)
-	if err != nil {
-		_, _ = adminDB.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schemaName+" CASCADE")
-		_ = adminDB.Close()
-		t.Fatalf("Open postgres schema %s: %v", schemaName, err)
-	}
-	t.Cleanup(func() {
-		_ = store.Close()
-		dropCtx, dropCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer dropCancel()
-		_, _ = adminDB.ExecContext(dropCtx, "DROP SCHEMA IF EXISTS "+schemaName+" CASCADE")
-		_ = adminDB.Close()
-	})
-	return store, testDSN
-}
-
-func TestPostgresMaxOpenConnsValidation(t *testing.T) {
-	t.Setenv(DatabaseMaxOpenConnsEnv, "")
-	if n, err := postgresMaxOpenConns(); err != nil || n != defaultPostgresMaxOpenConns {
-		t.Fatalf("default = (%d, %v), want (%d, nil)", n, err, defaultPostgresMaxOpenConns)
-	}
-	t.Setenv(DatabaseMaxOpenConnsEnv, "16")
-	if n, err := postgresMaxOpenConns(); err != nil || n != 16 {
-		t.Fatalf("valid = (%d, %v), want (16, nil)", n, err)
-	}
-	for _, bad := range []string{"0", "-5", "101", "abc"} {
-		t.Setenv(DatabaseMaxOpenConnsEnv, bad)
-		if _, err := postgresMaxOpenConns(); err == nil {
-			t.Fatalf("expected error for %s=%q", DatabaseMaxOpenConnsEnv, bad)
-		}
-	}
-}
-
-func TestPostgresMigrationsIdempotent(t *testing.T) {
-	pgURL := strings.TrimSpace(os.Getenv("TEST_POSTGRES_URL"))
-	if pgURL == "" {
-		t.Skip("TEST_POSTGRES_URL not set")
-	}
-	store1, testDSN := openPostgresTestStoreWithDSN(t, pgURL)
-	applied := func() int {
-		t.Helper()
-		var count int
-		if err := store1.q().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&count); err != nil {
-			t.Fatalf("count applied migrations: %v", err)
-		}
-		return count
-	}
-	before := applied()
-	store2, err := Open(testDSN)
-	if err != nil {
-		t.Fatalf("second Open on same schema: %v", err)
-	}
-	defer store2.Close()
-	if after := applied(); after != before {
-		t.Fatalf("second Open applied migrations again: %d rows, then %d", before, after)
-	}
-}
 
 func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 	store := openStore(t)

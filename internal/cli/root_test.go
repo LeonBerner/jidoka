@@ -10,6 +10,7 @@ import (
 
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -312,11 +313,12 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := tickets.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(jidokaConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	store := tickets.New(db)
+	defer db.Close()
 	token, err := os.ReadFile(filepath.Join(directory, ".jidoka", "runner.token"))
 	if err != nil {
 		t.Fatal(err)

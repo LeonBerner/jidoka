@@ -12,6 +12,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (Ticket, Run) {
@@ -58,10 +59,11 @@ func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate jobs.Gate, rema
 
 func TestGatePersistAcrossReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tickets.db")
-	store, err := Open(path)
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := New(db)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
 
@@ -78,15 +80,16 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 	if paused.State != jobs.Waiting || paused.Gate == nil {
 		t.Fatalf("paused = %+v", paused)
 	}
-	if err := store.Close(); err != nil {
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	reopened, err := Open(path)
+	reopenedDB, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reopened.Close()
+	defer reopenedDB.Close()
+	reopened := New(reopenedDB)
 
 	got, err := reopened.Ticket(t.Context(), ticket.ID)
 	if err != nil {

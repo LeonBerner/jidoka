@@ -6,12 +6,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -33,11 +33,7 @@ type onMergeTestEnv struct {
 
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -695,11 +691,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testing.T) {
 	ctx := t.Context()
-	store, err := tickets.Open(filepath.Join(t.TempDir(), "jidoka.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := tickets.New(databasetest.OpenSQLite(t))
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{

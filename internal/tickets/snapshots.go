@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -25,7 +26,7 @@ func useFactorySnapshot(ctx context.Context, q querier, hash string, body []byte
 	if hash == "" {
 		return nil
 	}
-	used := stamp(now)
+	used := database.Stamp(now)
 	res, err := q.ExecContext(ctx, `UPDATE factory_snapshots SET used_at=? WHERE hash=?`, used, hash)
 	if err != nil {
 		return err
@@ -62,7 +63,7 @@ func (s *Store) PruneFactorySnapshots(ctx context.Context, keep string) (int64, 
 	res, err := s.q().ExecContext(ctx, `DELETE FROM factory_snapshots
   WHERE hash<>? AND used_at<?
     AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.factory_snapshot=factory_snapshots.hash AND runs.status IN (?,?))`,
-		keep, stamp(s.now().Add(-SnapshotGrace)), runs.Queued, runs.Running)
+		keep, database.Stamp(s.now().Add(-SnapshotGrace)), runs.Queued, runs.Running)
 	if err != nil {
 		return 0, err
 	}
