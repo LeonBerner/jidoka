@@ -69,12 +69,15 @@ type Querier interface {
 	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)
+	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
+	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
 	ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdatedParams) ([]Job, error)
 	// The facts of the jobs that were created, changed, opened a pull request or merged at or
 	// after a time, in the order they were made. An empty repo matches all.
 	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
+	ListJobsWithEvents(ctx context.Context) ([]string, error)
 	// The facts of the jobs whose pull request merged at or after a time, in the order they were
 	// made. An empty repo matches all.
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
@@ -105,10 +108,12 @@ type Querier interface {
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
 	MarkPosted(ctx context.Context, arg MarkPostedParams) error
 	MarkTriggerDelivered(ctx context.Context, arg MarkTriggerDeliveredParams) error
+	// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
+	// has no row, and an update of every column but its seq otherwise.
+	RestoreJob(ctx context.Context, arg RestoreJobParams) error
 	// Writes the lifecycle of a job, which is every column jobs.Decide decides.
 	SaveJob(ctx context.Context, arg SaveJobParams) error
 	SetCursor(ctx context.Context, arg SetCursorParams) error
-	TouchJob(ctx context.Context, arg TouchJobParams) error
 }
 
 var _ Querier = (*Queries)(nil)

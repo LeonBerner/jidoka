@@ -17,6 +17,8 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 	actor := ""
 	var body eventsv1.Body
 	switch e := event.(type) {
+	case RunStarted:
+		body = eventsv1.Started{Move: move, Run: e.Run}
 	case RunEnded:
 		status := e.Status
 		for _, effect := range effects {

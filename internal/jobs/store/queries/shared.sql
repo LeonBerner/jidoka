@@ -15,9 +15,6 @@ UPDATE jobs SET state = sqlc.arg(state), pr_number = sqlc.arg(pr_number), previo
   updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id);
 
--- name: TouchJob :exec
-UPDATE jobs SET updated_at = sqlc.arg(updated_at) WHERE id = sqlc.arg(id);
-
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = sqlc.arg(id);
 
@@ -115,9 +112,9 @@ DELETE FROM job_entries WHERE job_id = sqlc.arg(job_id);
 -- name: AppendJobEvent :exec
 -- Numbers the event after the job's last one. The caller holds the job, so no other
 -- append to it runs at the same time, and the primary key fails any that does.
-INSERT INTO job_events(job_id, seq, type, version, body, actor, at)
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at, job)
 SELECT CAST(sqlc.arg(job_id) AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST(sqlc.arg(type) AS TEXT), CAST(sqlc.arg(version) AS INTEGER),
-  CAST(sqlc.arg(body) AS TEXT), CAST(sqlc.arg(actor) AS TEXT), CAST(sqlc.arg(at) AS TEXT)
+  CAST(sqlc.arg(body) AS TEXT), CAST(sqlc.arg(actor) AS TEXT), CAST(sqlc.arg(at) AS TEXT), CAST(sqlc.arg(snapshot) AS TEXT)
 FROM job_events WHERE job_id = sqlc.arg(job_id);
 
 -- name: ListJobEvents :many
@@ -206,3 +203,17 @@ FROM jobs
 WHERE merged_at >= CAST(sqlc.arg(since) AS TEXT)
   AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
 ORDER BY seq;
+
+-- name: RestoreJob :exec
+-- Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
+-- has no row, and an update of every column but its seq otherwise.
+INSERT INTO jobs(id, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha)
+VALUES(sqlc.arg(id), sqlc.arg(source), sqlc.arg(origin), sqlc.arg(source_url), sqlc.arg(repo), sqlc.arg(base_branch), sqlc.arg(issue_number), sqlc.arg(title), sqlc.arg(state), sqlc.arg(agent), sqlc.arg(harness), sqlc.arg(model), sqlc.arg(runs_on), sqlc.arg(vars), sqlc.arg(pr_number), sqlc.arg(previous_pr_number), sqlc.arg(created_by), sqlc.arg(human_commits), sqlc.arg(merged_at), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(pr_state), sqlc.arg(pr_state_at), sqlc.arg(shipping), sqlc.arg(pr_opened_at), sqlc.arg(first_review_at), sqlc.arg(human_reviews), sqlc.arg(merge_gate_decision), sqlc.arg(merge_gate_risk), sqlc.arg(merge_gate_reason), sqlc.arg(steward_retries), sqlc.arg(resume_from_step), sqlc.arg(resume_checkpoint_run), sqlc.arg(gate_step), sqlc.arg(gate_message), sqlc.arg(gate_details), sqlc.arg(gate_waiting_since), sqlc.arg(gate_timeout_at), sqlc.arg(gate_decided_by), sqlc.arg(gate_decided_at), sqlc.arg(gate_decision), sqlc.arg(gate_reason), sqlc.arg(remaining_timeout_ms), sqlc.arg(parent_job_id), sqlc.arg(merge_sha))
+ON CONFLICT(id) DO UPDATE SET source = excluded.source, origin = excluded.origin, source_url = excluded.source_url, repo = excluded.repo, base_branch = excluded.base_branch, issue_number = excluded.issue_number, title = excluded.title, state = excluded.state, agent = excluded.agent, harness = excluded.harness, model = excluded.model, runs_on = excluded.runs_on, vars = excluded.vars, pr_number = excluded.pr_number, previous_pr_number = excluded.previous_pr_number, created_by = excluded.created_by, human_commits = excluded.human_commits, merged_at = excluded.merged_at, created_at = excluded.created_at, updated_at = excluded.updated_at, pr_state = excluded.pr_state, pr_state_at = excluded.pr_state_at, shipping = excluded.shipping, pr_opened_at = excluded.pr_opened_at, first_review_at = excluded.first_review_at, human_reviews = excluded.human_reviews, merge_gate_decision = excluded.merge_gate_decision, merge_gate_risk = excluded.merge_gate_risk, merge_gate_reason = excluded.merge_gate_reason, steward_retries = excluded.steward_retries, resume_from_step = excluded.resume_from_step, resume_checkpoint_run = excluded.resume_checkpoint_run, gate_step = excluded.gate_step, gate_message = excluded.gate_message, gate_details = excluded.gate_details, gate_waiting_since = excluded.gate_waiting_since, gate_timeout_at = excluded.gate_timeout_at, gate_decided_by = excluded.gate_decided_by, gate_decided_at = excluded.gate_decided_at, gate_decision = excluded.gate_decision, gate_reason = excluded.gate_reason, remaining_timeout_ms = excluded.remaining_timeout_ms, parent_job_id = excluded.parent_job_id, merge_sha = excluded.merge_sha;
+
+-- name: ListJobTouches :many
+-- A job's human touches, in a fixed order so two readings of the same touches compare equal.
+SELECT * FROM human_touches WHERE job_id = sqlc.arg(job_id) ORDER BY at, kind, author;
+
+-- name: ListJobsWithEvents :many
+SELECT DISTINCT job_id FROM job_events ORDER BY job_id;

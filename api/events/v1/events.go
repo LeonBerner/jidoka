@@ -29,6 +29,7 @@ type Type string
 
 const (
 	JobCreated      Type = "job.created"
+	RunStarted      Type = "run.started"
 	RunEnded        Type = "run.ended"
 	JobCannotRun    Type = "job.cannot_run"
 	InputAdded      Type = "input.added"
@@ -78,6 +79,12 @@ type Created struct {
 	BaseBranch  string `json:"base_branch"`
 	IssueNumber int    `json:"issue_number,omitempty"`
 	ParentJobID string `json:"parent_job_id,omitempty"`
+}
+
+// Started is a runner taking one of the job's queued runs.
+type Started struct {
+	Move
+	Run string `json:"run"`
 }
 
 // Gate is the gate a run stopped at.
@@ -174,6 +181,7 @@ type Requeued struct {
 }
 
 func (Created) Type() Type     { return JobCreated }
+func (Started) Type() Type     { return RunStarted }
 func (Ended) Type() Type       { return RunEnded }
 func (CannotRun) Type() Type   { return JobCannotRun }
 func (Input) Type() Type       { return InputAdded }
@@ -187,6 +195,7 @@ func (Checks) Type() Type      { return ChecksSeen }
 func (Requeued) Type() Type    { return StewardRequeued }
 
 func (Created) Version() int     { return 1 }
+func (Started) Version() int     { return 1 }
 func (Ended) Version() int       { return 1 }
 func (CannotRun) Version() int   { return 1 }
 func (Input) Version() int       { return 1 }

@@ -2,6 +2,9 @@
 # now = 2026-01-02T12:00:00Z
 
 ## working
+working | run started | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
 working | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"working","status":"interrupted"}
@@ -138,6 +141,9 @@ working | steward requeue | illegal: the job changed since it was listed
 working | steward requeue, retries used up | illegal: the job changed since it was listed
 
 ## working (automation)
+working (automation) | run started | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
 working (automation) | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"working","status":"interrupted"}
@@ -275,6 +281,7 @@ working (automation) | steward requeue | illegal: the job changed since it was l
 working (automation) | steward requeue, retries used up | illegal: the job changed since it was listed
 
 ## waiting
+waiting | run started | illegal: the job is not working
 waiting | run ended: runner lost | illegal: the job is not working
 waiting | run ended: waiting at a gate with a timeout | illegal: the job is not working
 waiting | run ended: waiting at a gate without a timeout | illegal: the job is not working
@@ -347,6 +354,7 @@ waiting | steward requeue | illegal: the job changed since it was listed
 waiting | steward requeue, retries used up | illegal: the job changed since it was listed
 
 ## pr_ready
+pr_ready | run started | illegal: the job is not working
 pr_ready | run ended: runner lost | illegal: the job is not working
 pr_ready | run ended: waiting at a gate with a timeout | illegal: the job is not working
 pr_ready | run ended: waiting at a gate without a timeout | illegal: the job is not working
@@ -470,6 +478,7 @@ pr_ready | steward requeue | -> working
 pr_ready | steward requeue, retries used up | illegal: nothing changes
 
 ## done
+done | run started | illegal: the job is not working
 done | run ended: runner lost | illegal: the job is not working
 done | run ended: waiting at a gate with a timeout | illegal: the job is not working
 done | run ended: waiting at a gate without a timeout | illegal: the job is not working
@@ -536,6 +545,7 @@ done | steward requeue | illegal: the job changed since it was listed
 done | steward requeue, retries used up | illegal: the job changed since it was listed
 
 ## failed
+failed | run started | illegal: the job is not working
 failed | run ended: runner lost | illegal: the job is not working
 failed | run ended: waiting at a gate with a timeout | illegal: the job is not working
 failed | run ended: waiting at a gate without a timeout | illegal: the job is not working
@@ -607,6 +617,7 @@ failed | steward requeue | illegal: the job changed since it was listed
 failed | steward requeue, retries used up | illegal: the job changed since it was listed
 
 ## cancelled
+cancelled | run started | illegal: the job is not working
 cancelled | run ended: runner lost | illegal: the job is not working
 cancelled | run ended: waiting at a gate with a timeout | illegal: the job is not working
 cancelled | run ended: waiting at a gate without a timeout | illegal: the job is not working

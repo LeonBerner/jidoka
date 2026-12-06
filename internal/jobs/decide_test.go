@@ -71,6 +71,7 @@ var events = []struct {
 	name  string
 	event func(Job) Event
 }{
+	{"run started", func(Job) Event { return RunStarted{Run: "run_1"} }},
 	{"run ended: runner lost", func(Job) Event { return RunEnded{Status: runs.Interrupted} }},
 	{"run ended: waiting at a gate with a timeout", func(Job) Event {
 		return RunEnded{Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, Budget: millis(300_000)}

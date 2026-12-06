@@ -31,6 +31,14 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return job, nil, &IllegalError{From: job.State, Event: event, Reason: reason}
 	}
 	switch event := event.(type) {
+	case RunStarted:
+		if job.State != Working {
+			return illegal(ErrNotWorking)
+		}
+		next := job
+		next.UpdatedAt = now
+		return next, nil, nil
+
 	case RunEnded:
 		if job.State != Working {
 			return illegal(ErrNotWorking)

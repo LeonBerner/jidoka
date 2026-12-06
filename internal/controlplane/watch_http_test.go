@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -298,8 +299,12 @@ func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
 	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	if got := stream.next().message; got.RunId != queued.ID {
-		t.Fatalf("after claiming = %v, want run %s", got, queued.ID)
+	// A claim logs the run's start, then names the run.
+	if got := stream.next().message; got.Event.GetType() != string(eventsv1.RunStarted) || got.Seq != 2 {
+		t.Fatalf("after claiming = %v, want the run.started event at seq 2", got)
+	}
+	if got := stream.next().message; got.RunId != queued.ID || got.Event != nil || got.Seq != 2 {
+		t.Fatalf("after claiming = %v, want run %s at seq 2", got, queued.ID)
 	}
 
 	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"process.output","message":"hello"}`)

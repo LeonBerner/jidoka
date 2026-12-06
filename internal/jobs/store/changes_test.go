@@ -39,7 +39,8 @@ func TestOnChangeNamesEachCommittedChangeToAJobAndItsRuns(t *testing.T) {
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	if got, want := fmt.Sprint(*seen), fmt.Sprint([]string{job.ID + "/" + queued.ID}); got != want {
+	// The run changed, and the job's log gained the run's start.
+	if got, want := fmt.Sprint(*seen), fmt.Sprint([]string{job.ID + "/" + queued.ID, job.ID + "/"}); got != want {
 		t.Fatalf("after claim: %v, want %v", got, want)
 	}
 

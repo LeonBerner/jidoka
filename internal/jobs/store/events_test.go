@@ -42,7 +42,10 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []eventsv1.Type{eventsv1.JobCreated, eventsv1.RunEnded, eventsv1.GateApproved, eventsv1.RunEnded, eventsv1.JobCancelled, eventsv1.JobRunAgain}
+	want := []eventsv1.Type{
+		eventsv1.JobCreated, eventsv1.RunStarted, eventsv1.RunEnded, eventsv1.GateApproved,
+		eventsv1.RunStarted, eventsv1.RunEnded, eventsv1.JobCancelled, eventsv1.JobRunAgain,
+	}
 	if got := eventTypes(records); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("event types = %v, want %v", got, want)
 	}
@@ -51,7 +54,7 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 			t.Errorf("record %d = seq %d, version %d, at %v", i, record.Seq, record.Version, record.At)
 		}
 	}
-	actors := []string{"alice", "jidoka", "alice", "jidoka", "alice", "bob"}
+	actors := []string{"alice", "jidoka", "jidoka", "alice", "jidoka", "jidoka", "alice", "bob"}
 	for i, record := range records {
 		if record.Actor != actors[i] {
 			t.Errorf("record %d actor = %q, want %q", i, record.Actor, actors[i])
@@ -60,14 +63,14 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 
 	// The job columns hold only the last gate, but the log holds both.
 	var approved eventsv1.Approved
-	if err := json.Unmarshal(records[2].Body, &approved); err != nil {
+	if err := json.Unmarshal(records[3].Body, &approved); err != nil {
 		t.Fatal(err)
 	}
 	if approved.Step != "approve-spec" || approved.Reason != "looks right" || approved.NextStep != "implement" || approved.From != "waiting" || approved.To != "working" {
 		t.Errorf("gate.approved = %+v", approved)
 	}
 	var second eventsv1.Ended
-	if err := json.Unmarshal(records[3].Body, &second); err != nil {
+	if err := json.Unmarshal(records[5].Body, &second); err != nil {
 		t.Fatal(err)
 	}
 	if second.Gate == nil || second.Gate.Step != "review" || second.Status != "waiting" || second.Run == "" {

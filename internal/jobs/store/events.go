@@ -14,15 +14,20 @@ import (
 // appendEvent writes body to the job's event log, numbered after its last event.
 // The transaction must already hold the job, which is how two appends to one job
 // never run at once. A missed lock fails on the primary key, and never leaves a gap
-// or a duplicate. It marks the job changed, which OnChange reports once the
-// transaction commits.
+// or a duplicate. It stores the job as the transaction left it, so it comes after every
+// write to the job's row and touches. It marks the job changed, which OnChange reports
+// once the transaction commits.
 func appendEvent(ctx context.Context, tx transaction, jobID, actor string, body eventsv1.Body, now time.Time) error {
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("encode %s event: %w", body.Type(), err)
 	}
+	left, err := takeSnapshot(ctx, tx, jobID)
+	if err != nil {
+		return err
+	}
 	if err = tx.AppendJobEvent(ctx, sqlitedb.AppendJobEventParams{
-		JobID: jobID, Type: string(body.Type()), Version: int64(body.Version()), Body: string(encoded), Actor: actor, At: database.Stamp(now),
+		JobID: jobID, Type: string(body.Type()), Version: int64(body.Version()), Body: string(encoded), Actor: actor, At: database.Stamp(now), Snapshot: left,
 	}); err != nil {
 		return err
 	}

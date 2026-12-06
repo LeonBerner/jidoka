@@ -13,9 +13,9 @@ import (
 )
 
 const appendJobEvent = `-- name: AppendJobEvent :exec
-INSERT INTO job_events(job_id, seq, type, version, body, actor, at)
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at, job)
 SELECT CAST($1 AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST($2 AS TEXT), CAST($3 AS INTEGER),
-  CAST($4 AS TEXT), CAST($5 AS TEXT), CAST($6 AS TEXT)
+  CAST($4 AS TEXT), CAST($5 AS TEXT), CAST($6 AS TEXT), CAST($7 AS TEXT)
 FROM job_events WHERE job_id = $1
 `
 
@@ -31,6 +31,7 @@ func (q *Queries) AppendJobEvent(ctx context.Context, arg AppendJobEventParams) 
 		arg.Body,
 		arg.Actor,
 		arg.At,
+		arg.Snapshot,
 	)
 	return err
 }
@@ -736,7 +737,7 @@ func (q *Queries) ListJobEntries(ctx context.Context, jobID string) ([]ListJobEn
 }
 
 const listJobEvents = `-- name: ListJobEvents :many
-SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id = $1 ORDER BY seq
+SELECT job_id, seq, type, version, body, actor, at, job FROM job_events WHERE job_id = $1 ORDER BY seq
 `
 
 func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error) {
@@ -756,6 +757,7 @@ func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, 
 			&i.Body,
 			&i.Actor,
 			&i.At,
+			&i.Job,
 		); err != nil {
 			return nil, err
 		}
@@ -771,7 +773,7 @@ func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, 
 }
 
 const listJobEventsAfter = `-- name: ListJobEventsAfter :many
-SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id = $1 AND seq > $2 ORDER BY seq LIMIT CAST($3 AS BIGINT)
+SELECT job_id, seq, type, version, body, actor, at, job FROM job_events WHERE job_id = $1 AND seq > $2 ORDER BY seq LIMIT CAST($3 AS BIGINT)
 `
 
 type ListJobEventsAfterParams = sqlitedb.ListJobEventsAfterParams
@@ -794,6 +796,7 @@ func (q *Queries) ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfter
 			&i.Body,
 			&i.Actor,
 			&i.At,
+			&i.Job,
 		); err != nil {
 			return nil, err
 		}
@@ -825,6 +828,39 @@ func (q *Queries) ListJobOrigins(ctx context.Context, repo string) ([]string, er
 			return nil, err
 		}
 		items = append(items, origin)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobTouches = `-- name: ListJobTouches :many
+SELECT job_id, kind, author, at FROM human_touches WHERE job_id = $1 ORDER BY at, kind, author
+`
+
+// A job's human touches, in a fixed order so two readings of the same touches compare equal.
+func (q *Queries) ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error) {
+	rows, err := q.db.QueryContext(ctx, listJobTouches, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HumanTouch
+	for rows.Next() {
+		var i HumanTouch
+		if err := rows.Scan(
+			&i.JobID,
+			&i.Kind,
+			&i.Author,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -956,6 +992,33 @@ func (q *Queries) ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSince
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobsWithEvents = `-- name: ListJobsWithEvents :many
+SELECT DISTINCT job_id FROM job_events ORDER BY job_id
+`
+
+func (q *Queries) ListJobsWithEvents(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listJobsWithEvents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -1416,6 +1479,67 @@ func (q *Queries) MarkTriggerDelivered(ctx context.Context, arg MarkTriggerDeliv
 	return err
 }
 
+const restoreJob = `-- name: RestoreJob :exec
+INSERT INTO jobs(id, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45)
+ON CONFLICT(id) DO UPDATE SET source = excluded.source, origin = excluded.origin, source_url = excluded.source_url, repo = excluded.repo, base_branch = excluded.base_branch, issue_number = excluded.issue_number, title = excluded.title, state = excluded.state, agent = excluded.agent, harness = excluded.harness, model = excluded.model, runs_on = excluded.runs_on, vars = excluded.vars, pr_number = excluded.pr_number, previous_pr_number = excluded.previous_pr_number, created_by = excluded.created_by, human_commits = excluded.human_commits, merged_at = excluded.merged_at, created_at = excluded.created_at, updated_at = excluded.updated_at, pr_state = excluded.pr_state, pr_state_at = excluded.pr_state_at, shipping = excluded.shipping, pr_opened_at = excluded.pr_opened_at, first_review_at = excluded.first_review_at, human_reviews = excluded.human_reviews, merge_gate_decision = excluded.merge_gate_decision, merge_gate_risk = excluded.merge_gate_risk, merge_gate_reason = excluded.merge_gate_reason, steward_retries = excluded.steward_retries, resume_from_step = excluded.resume_from_step, resume_checkpoint_run = excluded.resume_checkpoint_run, gate_step = excluded.gate_step, gate_message = excluded.gate_message, gate_details = excluded.gate_details, gate_waiting_since = excluded.gate_waiting_since, gate_timeout_at = excluded.gate_timeout_at, gate_decided_by = excluded.gate_decided_by, gate_decided_at = excluded.gate_decided_at, gate_decision = excluded.gate_decision, gate_reason = excluded.gate_reason, remaining_timeout_ms = excluded.remaining_timeout_ms, parent_job_id = excluded.parent_job_id, merge_sha = excluded.merge_sha
+`
+
+type RestoreJobParams = sqlitedb.RestoreJobParams
+
+// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
+// has no row, and an update of every column but its seq otherwise.
+func (q *Queries) RestoreJob(ctx context.Context, arg RestoreJobParams) error {
+	_, err := q.db.ExecContext(ctx, restoreJob,
+		arg.ID,
+		arg.Source,
+		arg.Origin,
+		arg.SourceUrl,
+		arg.Repo,
+		arg.BaseBranch,
+		arg.IssueNumber,
+		arg.Title,
+		arg.State,
+		arg.Agent,
+		arg.Harness,
+		arg.Model,
+		arg.RunsOn,
+		arg.Vars,
+		arg.PrNumber,
+		arg.PreviousPrNumber,
+		arg.CreatedBy,
+		arg.HumanCommits,
+		arg.MergedAt,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.PrState,
+		arg.PrStateAt,
+		arg.Shipping,
+		arg.PrOpenedAt,
+		arg.FirstReviewAt,
+		arg.HumanReviews,
+		arg.MergeGateDecision,
+		arg.MergeGateRisk,
+		arg.MergeGateReason,
+		arg.StewardRetries,
+		arg.ResumeFromStep,
+		arg.ResumeCheckpointRun,
+		arg.GateStep,
+		arg.GateMessage,
+		arg.GateDetails,
+		arg.GateWaitingSince,
+		arg.GateTimeoutAt,
+		arg.GateDecidedBy,
+		arg.GateDecidedAt,
+		arg.GateDecision,
+		arg.GateReason,
+		arg.RemainingTimeoutMs,
+		arg.ParentJobID,
+		arg.MergeSha,
+	)
+	return err
+}
+
 const saveJob = `-- name: SaveJob :exec
 UPDATE jobs SET state = $1, pr_number = $2, previous_pr_number = $3,
   pr_state = $4, pr_state_at = $5, pr_opened_at = $6, merged_at = $7,
@@ -1475,16 +1599,5 @@ type SetCursorParams = sqlitedb.SetCursorParams
 
 func (q *Queries) SetCursor(ctx context.Context, arg SetCursorParams) error {
 	_, err := q.db.ExecContext(ctx, setCursor, arg.Source, arg.Repo, arg.Cursor)
-	return err
-}
-
-const touchJob = `-- name: TouchJob :exec
-UPDATE jobs SET updated_at = $1 WHERE id = $2
-`
-
-type TouchJobParams = sqlitedb.TouchJobParams
-
-func (q *Queries) TouchJob(ctx context.Context, arg TouchJobParams) error {
-	_, err := q.db.ExecContext(ctx, touchJob, arg.UpdatedAt, arg.ID)
 	return err
 }
