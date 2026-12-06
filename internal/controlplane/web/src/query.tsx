@@ -9,8 +9,9 @@ import { describeError, SignedOutError, transport } from "./client";
 
 // A read that was answered a moment ago is shown at once and asked again in the
 // background whenever a screen opens, because the control plane changes under
-// us: runs finish, runners come and go. So nothing is fresh (staleTime 0), and
-// the polled screens stay current through refetchInterval on their own query.
+// us: runs finish, runners come and go. So nothing is fresh (staleTime 0). Jobs
+// are kept current by the streams in live.ts, and the fleet, the automations and
+// the setup through refetchInterval on their own query.
 // Unused answers are kept for five minutes, long enough to go Jobs, a job and
 // back, or between Settings pages, and short enough that a screen opened after
 // a long absence starts from a skeleton and not from yesterday. A failed read
@@ -81,15 +82,12 @@ export function errorText(failure: unknown): string {
   return describeError(failure);
 }
 
-// pollEvery is a refetchInterval: ask again every millis, for as long as more
-// says the answer can still change. A query with no answer yet, or whose last
-// ask failed, keeps asking until it gets one, and one that was refused for lack
-// of a sign-in stops.
-export function pollEvery<T>(millis: number, more: (data: T) => boolean = () => true) {
-  return ({ state }: { state: { data: T | undefined; error: unknown } }): number | false => {
-    if (state.error instanceof SignedOutError) return false;
-    return state.data === undefined || state.error || more(state.data) ? millis : false;
-  };
+// pollEvery is a refetchInterval: ask again every millis. A query that was
+// refused for lack of a sign-in stops. Only what no stream announces is polled:
+// the fleet, the automations and the setup. Jobs are read when live.ts hears
+// that they changed.
+export function pollEvery(millis: number) {
+  return ({ state }: { state: { error: unknown } }): number | false => state.error instanceof SignedOutError ? false : millis;
 }
 
 // Reads is what a write may have changed: every read of a service, or every

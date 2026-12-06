@@ -22,6 +22,9 @@ The control plane's HTTP server, and the web app it embeds.
   in `docs/run-api.md` parses into its message (`TestRunAPIDocExamples`).
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
+  The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and
+  `WatchJob` say which reads of jobs went stale and the cache asks for them again, so job
+  screens do not poll. Fleet, automations and setup still poll with `refetchInterval`.
 - Screens follow [the design system](../../docs/design-system.md): only state has colour, and a
   state is an icon and a word. `src/design-tokens.test.ts` holds the colours to WCAG AA.
 - `web/dist` is committed. After a web change run `npm run build` and commit it; CI fails when it

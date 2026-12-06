@@ -188,11 +188,6 @@ export function latestAction(output = ""): string {
   return "";
 }
 
-// pollEvents says whether a run can still send events.
-export function pollEvents(run: Pick<Run, "state" | "endedAt"> | undefined): boolean {
-  return run?.state === RunState.QUEUED || run?.state === RunState.RUNNING || (run?.state === RunState.CANCELLED && !run.endedAt);
-}
-
 // pipeline is the job's steps as a graph shows them: every step of its
 // pipeline, in order, with what the latest run says about each. Steps the run
 // has not reached are pending while it goes, and skipped once it has ended. A

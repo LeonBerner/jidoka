@@ -1,21 +1,18 @@
-import { useEffect, useRef } from "react";
 import { create } from "@bufbuild/protobuf";
 import { callUnaryMethod, createConnectQueryKey, useTransport } from "@connectrpc/connect-query";
 import { useQueries, useQueryClient, type QueryFunctionContext } from "@tanstack/react-query";
 import type { Transport } from "@connectrpc/connect";
 import type { Run } from "@/gen/jidoka/v1/jobs_pb";
 import { ListRunEventsResponseSchema, RunService, type ListRunEventsResponse, type RunEvent } from "@/gen/jidoka/v1/runs_pb";
-import { errorText, pollEvery } from "../query";
-import { pollEvents } from "../step-log";
+import { errorText } from "../query";
 
-export const pollMillis = 2000;
 const eventPage = 128;
 
 // eventsKey is the key of a run's events, every one from its first. The
 // cached answer under it is a ListRunEvents reply asked from the start, grown
 // as the run goes on: all the events so far, and the cursor to ask for the next
-// from.
-function eventsKey(transport: Transport, runId: string) {
+// from. live.ts asks for it again when the run says it sent more.
+export function eventsKey(transport: Transport, runId: string) {
   return createConnectQueryKey({ schema: RunService.method.listRunEvents, input: { runId }, transport, cardinality: "finite" });
 }
 
@@ -23,7 +20,7 @@ function eventsKey(transport: Transport, runId: string) {
 // returns them after the ones already held. A run's events never change once
 // sent, so only the new ones are asked for, and with the cursor of the last
 // answer, not from the start: a log of thousands of lines is not fetched again
-// every two seconds. A page that came back full means more are waiting, so the
+// each time. A page that came back full means more are waiting, so the
 // next page is asked for at once, and each page shows as it arrives. When the
 // first page has nothing new, the answer held stays as it is. When an earlier
 // page did bring events, the empty page that ends the read must not discard
@@ -45,12 +42,12 @@ async function fetchEvents(transport: Transport, runId: string, { client, queryK
   }
 }
 
-// useRunsEvents reads events for every run in one logical execution. A live run
-// is asked again every two seconds, a run that has ended once more when it
-// ends, to catch what it sent last, and a read that failed every two seconds
-// until it works. The events of a run already read are kept, so coming back to
-// a job, or a continuation run starting after a gate, shows its earlier log at
-// once.
+// useRunsEvents reads events for every run in one logical execution. A run's
+// events are read when it is shown and again each time the job's stream says the
+// run sent more, so a run that ended has had its last events read by the notice
+// of its end. A read that failed is asked again by retry. The events of a run
+// already read are kept, so coming back to a job, or a continuation run starting
+// after a gate, shows its earlier log at once.
 export function useRunsEvents(runs: Run[] = []) {
   const client = useQueryClient();
   const transport = useTransport();
@@ -58,7 +55,6 @@ export function useRunsEvents(runs: Run[] = []) {
     queries: runs.map(run => ({
       queryKey: eventsKey(transport, run.id),
       queryFn: (context: QueryFunctionContext<ReturnType<typeof eventsKey>>) => fetchEvents(transport, run.id, context),
-      refetchInterval: pollEvery<ListRunEventsResponse>(pollMillis, () => pollEvents(run)),
       structuralSharing: false,
     })),
     combine: results => {
@@ -71,16 +67,7 @@ export function useRunsEvents(runs: Run[] = []) {
       return { eventsByRun, error, loaded: runs.length > 0 && results.every(result => result.data !== undefined) };
     },
   });
+  const retry = () => Promise.all(runs.map(run => client.refetchQueries({ queryKey: eventsKey(transport, run.id), exact: true, predicate: query => query.state.status === "error" })));
 
-  const wasLive = useRef(new Map<string, boolean>());
-  const runsKey = runs.map(run => `${run.id}:${pollEvents(run) ? 1 : 0}`).join("|");
-  useEffect(() => {
-    for (const run of runs) {
-      const live = pollEvents(run);
-      if (wasLive.current.get(run.id) && !live) client.invalidateQueries({ queryKey: eventsKey(transport, run.id), exact: true });
-      wasLive.current.set(run.id, live);
-    }
-  }, [runsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return { eventsByRun, error, loaded };
+  return { eventsByRun, error, loaded, retry };
 }

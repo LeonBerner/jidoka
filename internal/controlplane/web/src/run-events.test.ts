@@ -4,10 +4,11 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { useRunsEvents } from "@/job/use-runs-events";
+import { useLiveJob } from "@/live";
 import type { Run } from "@/gen/jidoka/v1/jobs_pb";
 import { mockApi } from "./test-api";
 import { eventually, query, render } from "./test-dom";
-import { RunService, RunState, processOutput, run, runEvents, type RunEvent } from "./test-fixtures";
+import { JobService, RunService, RunState, processOutput, run, runEvents, type RunEvent } from "./test-fixtures";
 
 const pageSize = 128;
 const started = new Date().toISOString();
@@ -29,14 +30,15 @@ function log() {
 }
 
 function Probe({ runs }: { runs: Run[] }) {
+  useLiveJob("j_1");
   const { eventsByRun } = useRunsEvents(runs);
   return React.createElement("p", { "data-count": "" }, String(eventsByRun.run_1?.length ?? 0));
 }
 
 const shown = () => Number(query("[data-count]").textContent);
 
-// A live run with its first events shown, and its poll held until the test
-// passes the time.
+// A live run with its first events shown, and the job's stream open. The run
+// says it sent more through that stream, and nothing else makes the page ask.
 async function watch(first: number) {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });
@@ -45,48 +47,56 @@ async function watch(first: number) {
   const api = mockApi().on(RunService.method.listRunEvents, ({ afterCursor }) => server.after(afterCursor));
   await render(React.createElement(Probe, { runs: [live] }));
   await eventually(() => expect(shown()).toBe(first));
+  await eventually(() => expect(api.streams(JobService.method.watchJob)).toHaveLength(1));
+  const asked = () => api.calls(RunService.method.listRunEvents).map(call => Number(call.request.afterCursor));
   return {
     server,
-    asked: () => api.calls(RunService.method.listRunEvents).map(call => Number(call.request.afterCursor)),
-    poll: () => act(async () => { await vi.advanceTimersByTimeAsync(2000); }),
+    asked,
+    // notice has the stream say the run sent output, and waits for the page to ask again.
+    notice: async () => {
+      const before = asked().length;
+      api.streams(JobService.method.watchJob)[0].push({ seq: 1n, runId: "run_1" });
+      await eventually(() => expect(asked().length).toBeGreaterThan(before));
+    },
+    quiet: () => act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); }),
   };
 }
 
-test("a poll that finds a full page of new events shows them all", async () => {
-  const { server, asked, poll } = await watch(3);
+test("a notice that finds a full page of new events shows them all", async () => {
+  const { server, asked, notice } = await watch(3);
   server.send(pageSize);
-  await poll();
+  await notice();
   await eventually(() => expect(shown()).toBe(3 + pageSize));
-  expect(asked(), "the poll asks after the last event, then after the full page, which is empty").toStrictEqual([0, 3, 131]);
+  expect(asked(), "it asks after the last event, then after the full page, which is empty").toStrictEqual([0, 3, 131]);
 
   server.send(5);
-  await poll();
-  await eventually(() => expect(shown(), "the next poll adds to them").toBe(3 + pageSize + 5));
+  await notice();
+  await eventually(() => expect(shown(), "the next notice adds to them").toBe(3 + pageSize + 5));
 });
 
-test("a poll that finds two full pages of new events shows them all", async () => {
-  const { server, asked, poll } = await watch(3);
+test("a notice that finds two full pages of new events shows them all", async () => {
+  const { server, asked, notice } = await watch(3);
   server.send(2 * pageSize);
-  await poll();
+  await notice();
   await eventually(() => expect(shown()).toBe(3 + 2 * pageSize));
   expect(asked()).toStrictEqual([0, 3, 131, 259]);
 });
 
-test("a poll that finds nothing new keeps what is shown and asks after the last event", async () => {
-  const { server, asked, poll } = await watch(pageSize);
-  await poll();
-  await poll();
+test("a notice that finds nothing new keeps what is shown and asks after the last event", async () => {
+  const { server, asked, notice } = await watch(pageSize);
+  await notice();
+  await notice();
   expect(shown()).toBe(pageSize);
   expect(asked().slice(-2), "again from where it left off, not from the start").toStrictEqual([pageSize, pageSize]);
   server.send(1);
-  await poll();
+  await notice();
   await eventually(() => expect(shown()).toBe(pageSize + 1));
 });
 
-test("the read when a run ends shows the events it sent last, even a full page of them", async () => {
-  const { server, asked } = await watch(3);
-  server.send(pageSize);
-  await render(React.createElement(Probe, { runs: [ended] }));
-  await eventually(() => expect(shown()).toBe(3 + pageSize));
-  expect(asked(), "one more read, after the last event").toStrictEqual([0, 3, 131]);
+test("a live run's events are not asked for again until the job's stream names the run", async () => {
+  const { server, asked, quiet } = await watch(3);
+  server.send(10);
+  await quiet();
+  expect(asked(), "no timer asks, however long the run goes quiet").toStrictEqual([0]);
+  expect(shown()).toBe(3);
 });
