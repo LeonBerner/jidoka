@@ -19,8 +19,8 @@ They had already drifted: SQLite had `seq` indexes that PostgreSQL lacked, and
 Use [goose](https://github.com/pressly/goose) as a library, with one migration
 history for both engines.
 
-- **Where migrations live.** `internal/tickets/migrations/sqlite/` and
-  `internal/tickets/migrations/postgres/`, embedded in the binary. Every version
+- **Where migrations live.** `internal/database/migrations/sqlite/` and
+  `internal/database/migrations/postgres/`, embedded in the binary. Every version
   has one file in each folder with the same name. The files differ only where the
   SQL must: an identity column is `BIGINT GENERATED ALWAYS AS IDENTITY` on
   PostgreSQL and `INTEGER PRIMARY KEY AUTOINCREMENT` or a `number_<table>_<column>`
@@ -29,7 +29,7 @@ history for both engines.
   version is missing for one engine. `TestEnginesShareOneSchema` migrates a fresh
   database on each engine and compares every column, primary key, index and
   foreign key. The CI PostgreSQL job runs it.
-- **When migrations run.** `tickets.Open` migrates before it returns. On PostgreSQL,
+- **When migrations run.** `database.Open` migrates before it returns. On PostgreSQL,
   goose holds a session advisory lock, so one replica migrates at a time.
 - **The baseline.** Version 1 is the whole schema as it stood, squashed. There is no
   upgrade path from a database created before it: delete it and start fresh

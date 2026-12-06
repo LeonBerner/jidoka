@@ -1,4 +1,4 @@
-// Package tickets stores tickets, their log, their runs and API tokens.
+// Package tickets stores tickets, their log and their runs.
 package tickets
 
 import (
