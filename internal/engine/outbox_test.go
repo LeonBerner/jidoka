@@ -42,10 +42,25 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 	if len(*posts) != 1 || (*posts)[0] != (post{"owner/repo", 3, "Working on this as job " + job.ID + "."}) {
 		t.Fatalf("posts = %+v", *posts)
 	}
-	entries, _ := e.Store.Entries(t.Context(), job.ID)
-	if entries[1].PostedAt == nil {
-		t.Fatalf("entries = %+v", entries)
+	if rows := messageRows(t, e, job.ID); len(rows) != 1 || rows[0].DeliveredAt == nil || rows[0].Attempts != 0 {
+		t.Fatalf("rows = %+v", rows)
 	}
+}
+
+// messageRows are the messages on a job's issue its outbox holds, oldest first.
+func messageRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
+	t.Helper()
+	rows, err := e.Store.Deliveries(t.Context(), jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var messages []jobstore.Delivery
+	for _, row := range rows {
+		if row.Kind == jobstore.DeliverMessage {
+			messages = append(messages, row)
+		}
+	}
+	return messages
 }
 
 func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
@@ -105,38 +120,68 @@ func TestDeliverContinuesPastAFailure(t *testing.T) {
 		posted = append(posted, number)
 		return nil
 	}
-	if err := e.Deliver(t.Context()); err == nil || !strings.Contains(err.Error(), "issue is locked") {
-		t.Fatalf("error = %v", err)
-	}
+	deliver(t, e)
 	if len(posted) != 1 || posted[0] != 4 {
 		t.Fatalf("posted = %v", posted)
 	}
-	failedEntries, _ := e.Store.Entries(t.Context(), first.ID)
-	sentEntries, _ := e.Store.Entries(t.Context(), second.ID)
-	if failedEntries[1].PostedAt != nil || sentEntries[1].PostedAt == nil {
-		t.Fatalf("failed = %+v, sent = %+v", failedEntries[1], sentEntries[1])
+	failed, sent := messageRows(t, e, first.ID)[0], messageRows(t, e, second.ID)[0]
+	if failed.DeliveredAt != nil || failed.Attempts != 1 || !strings.Contains(failed.LastError, "issue is locked") || sent.DeliveredAt == nil {
+		t.Fatalf("failed = %+v, sent = %+v", failed, sent)
 	}
 }
 
-func TestDeliverBacksOffAfterAFailure(t *testing.T) {
+func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 	e := newEngine(t)
-	newIssueJob(t, e)
-	attempts := 0
-	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
-		attempts++
-		return errors.New("down")
-	}
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	job := newIssueJob(t, e)
+	var attempts []time.Time
+	failures := []error{errors.New("down"), errors.New("still down"), nil}
+	now := time.Now().Add(time.Minute)
 	e.now = func() time.Time { return now }
-	e.deliverDue(t.Context())
-	e.deliverDue(t.Context())
-	if attempts != 1 {
-		t.Fatalf("attempts = %d", attempts)
+	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
+		attempts = append(attempts, now)
+		failure := failures[len(attempts)-1]
+		return failure
 	}
-	now = now.Add(deliverBackoff)
-	e.deliverDue(t.Context())
-	if attempts != 2 {
-		t.Fatalf("attempts = %d", attempts)
+
+	deliver(t, e)
+	row := messageRows(t, e, job.ID)[0]
+	if row.Attempts != 1 || row.LastError != "down" || !row.NextAttemptAt.Equal(now.Add(retryAfter(1))) || row.DeliveredAt != nil {
+		t.Fatalf("after the first failure: %+v", row)
+	}
+	deliver(t, e)
+	if len(attempts) != 1 {
+		t.Fatalf("attempts = %d, want 1: the retry is not due", len(attempts))
+	}
+
+	now = row.NextAttemptAt
+	deliver(t, e)
+	row = messageRows(t, e, job.ID)[0]
+	if row.Attempts != 2 || row.LastError != "still down" || !row.NextAttemptAt.Equal(now.Add(retryAfter(2))) || row.DeliveredAt != nil {
+		t.Fatalf("after the second failure: %+v", row)
+	}
+	if retryAfter(2) != 2*retryAfter(1) {
+		t.Fatalf("backoff did not double: %v then %v", retryAfter(1), retryAfter(2))
+	}
+
+	now = row.NextAttemptAt
+	deliver(t, e)
+	row = messageRows(t, e, job.ID)[0]
+	if len(attempts) != 3 || row.DeliveredAt == nil || row.Attempts != 2 || row.LastError != "" {
+		t.Fatalf("after the third attempt: attempts = %d, row = %+v", len(attempts), row)
+	}
+	now = now.Add(24 * time.Hour)
+	deliver(t, e)
+	if len(attempts) != 3 {
+		t.Fatalf("a delivered row was sent again: %d attempts", len(attempts))
+	}
+}
+
+func TestTheRetryBackoffDoublesFromASecondToAnHour(t *testing.T) {
+	want := map[int]time.Duration{1: time.Second, 2: 2 * time.Second, 3: 4 * time.Second, 11: 1024 * time.Second, 12: 2048 * time.Second, 13: time.Hour, 40: time.Hour}
+	for failures, wait := range want {
+		if got := retryAfter(failures); got != wait {
+			t.Errorf("retryAfter(%d) = %v, want %v", failures, got, wait)
+		}
 	}
 }
 
@@ -183,12 +228,12 @@ func TestDeliverDropsPermanent4xxErrorsAfterLoggingOnce(t *testing.T) {
 			if attempts != 1 {
 				t.Fatalf("attempts = %d, want 1 (must not retry permanent 4xx)", attempts)
 			}
-			entries, _ := e.Store.Entries(t.Context(), job.ID)
-			if entries[1].PostedAt == nil {
-				t.Fatalf("entry was not marked handled: %+v", entries[1])
+			row := messageRows(t, e, job.ID)[0]
+			if row.DeliveredAt == nil || row.LastError != postErr.Error() {
+				t.Fatalf("row = %+v, want it dropped with %q kept", row, postErr)
 			}
-			if !strings.Contains(log.String(), "owner/repo#3") || strings.Count(log.String(), "owner/repo#3") != 1 {
-				t.Fatalf("log = %q, want one log line for owner/repo#3", log.String())
+			if strings.Count(log.String(), "drop message") != 1 || !strings.Contains(log.String(), job.ID) {
+				t.Fatalf("log = %q, want one line that drops the message of %s", log.String(), job.ID)
 			}
 		})
 	}
@@ -206,22 +251,20 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 			e := newEngine(t)
 			job := newIssueJob(t, e)
 			attempts := 0
+			now := time.Now()
+			e.now = func() time.Time { return now }
 			fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 				attempts++
 				return postErr
 			}
-			if err := e.Deliver(t.Context()); err == nil {
-				t.Fatalf("expected transient error to be returned for retry")
-			}
-			if err := e.Deliver(t.Context()); err == nil {
-				t.Fatalf("expected second Deliver to retry")
-			}
+			deliver(t, e)
+			now = now.Add(retryAfter(1))
+			deliver(t, e)
 			if attempts != 2 {
 				t.Fatalf("attempts = %d, want 2", attempts)
 			}
-			entries, _ := e.Store.Entries(t.Context(), job.ID)
-			if entries[1].PostedAt != nil {
-				t.Fatalf("transient failure was wrongly marked handled: %+v", entries[1])
+			if row := messageRows(t, e, job.ID)[0]; row.DeliveredAt != nil || row.Attempts != 2 {
+				t.Fatalf("transient failure was wrongly ended: %+v", row)
 			}
 		})
 	}
@@ -236,13 +279,11 @@ func TestDeliverDropsMessagesForARepositoryNoForgeServes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Deliver(t.Context()); err != nil {
-		t.Fatalf("Deliver = %v, want the unpostable message dropped", err)
-	}
-	if len(*posts) != 0 || !strings.Contains(log.String(), "codeberg.org/owner/repo#3") {
+	deliver(t, e)
+	if len(*posts) != 0 || !strings.Contains(log.String(), "codeberg.org/owner/repo") {
 		t.Fatalf("posts = %+v, log = %q", *posts, log.String())
 	}
-	if entries, _ := e.Store.Entries(t.Context(), job.ID); entries[1].PostedAt == nil {
-		t.Fatalf("entry was not marked handled: %+v", entries[1])
+	if row := messageRows(t, e, job.ID)[0]; row.DeliveredAt == nil || !strings.Contains(row.LastError, "codeberg.org/owner/repo") {
+		t.Fatalf("row = %+v, want it dropped", row)
 	}
 }

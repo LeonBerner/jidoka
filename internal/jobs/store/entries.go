@@ -11,14 +11,13 @@ import (
 )
 
 type Entry struct {
-	ID            int64      `json:"id"`
-	JobID         string     `json:"job_id"`
-	Kind          string     `json:"kind"`
-	Author        string     `json:"author"`
-	Body          string     `json:"body"`
-	CreatedAt     time.Time  `json:"created_at"`
-	ConsumedByRun string     `json:"consumed_by_run,omitempty"`
-	PostedAt      *time.Time `json:"posted_at,omitempty"`
+	ID            int64     `json:"id"`
+	JobID         string    `json:"job_id"`
+	Kind          string    `json:"kind"`
+	Author        string    `json:"author"`
+	Body          string    `json:"body"`
+	CreatedAt     time.Time `json:"created_at"`
+	ConsumedByRun string    `json:"consumed_by_run,omitempty"`
 }
 
 // Input is new text for an existing job. SourceKey makes it idempotent.
@@ -44,7 +43,6 @@ func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) 
 			Body:          row.Body,
 			CreatedAt:     *database.ParseTime(some(row.CreatedAt)),
 			ConsumedByRun: row.ConsumedByRun.String,
-			PostedAt:      database.ParseTime(row.PostedAt),
 		})
 	}
 	return entries, nil
@@ -59,19 +57,6 @@ func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
 func insertEntry(ctx context.Context, q queries, jobID, kind, author, body, sourceKey string, now time.Time) error {
 	return q.InsertEntry(ctx, sqlitedb.InsertEntryParams{
 		JobID: jobID, Kind: kind, Author: author, Body: body, SourceKey: orNull(sourceKey), CreatedAt: database.Stamp(now),
-	})
-}
-
-// insertMessage adds an outbound message. Only jobs that came from an issue
-// post comments back to GitHub; for all other jobs, the message is marked
-// handled and shows only in Jidoka.
-func insertMessage(ctx context.Context, q queries, job Job, body string, now time.Time) error {
-	var posted sql.NullString
-	if job.IssueNumber == 0 {
-		posted = some(database.Stamp(now))
-	}
-	return q.InsertEntry(ctx, sqlitedb.InsertEntryParams{
-		JobID: job.ID, Kind: EntryMessage, Author: authorJidoka, Body: body, CreatedAt: database.Stamp(now), PostedAt: posted,
 	})
 }
 

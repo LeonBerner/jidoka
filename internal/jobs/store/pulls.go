@@ -32,7 +32,7 @@ type PRUpdate struct {
 	Reviews *jobs.Reviews
 	// Triggers, when set on a jobs.PRMerged update for a non-cancelled job, are
 	// persisted in the same transaction for durable child-job creation.
-	Triggers []PendingTrigger
+	Triggers []Trigger
 }
 
 // SetPRState records what GitHub says about a job's pull request. listed is
@@ -99,7 +99,7 @@ type Shipped struct {
 	Reviews *jobs.Reviews
 	// Triggers, when set on a Merged update, are persisted in the same
 	// transaction for durable child-job creation.
-	Triggers []PendingTrigger
+	Triggers []Trigger
 }
 
 // SetShipping records a look at the pull request of a job that waits for its

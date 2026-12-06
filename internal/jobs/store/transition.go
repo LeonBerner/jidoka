@@ -15,8 +15,8 @@ import (
 // ended, and the linked jobs it may start.
 type linked struct {
 	run     string
-	step    []PendingTrigger
-	onMerge []PendingTrigger
+	step    []Trigger
+	onMerge []Trigger
 }
 
 // decide asks jobs.Decide what event makes of job, records the answer,
@@ -34,18 +34,24 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 
 // record saves the job jobs.Decide returned and carries out its effects. It appends the
 // event last, whatever the order of the effects, so its snapshot holds what they wrote.
+// The messages the effects send outside Jidoka are outbox rows, written after the event
+// so that its seq is part of their keys.
 func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
 	if err := saveJob(ctx, tx, job.ID, next); err != nil {
 		return err
 	}
 	var logged *jobs.Append
-	for _, effect := range effects {
+	var owed []outbound
+	for i, effect := range effects {
 		var err error
 		switch effect := effect.(type) {
 		case jobs.Append:
 			logged = &effect
 		case jobs.Post:
-			err = insertMessage(ctx, tx, job, effect.Body, now)
+			err = insertEntry(ctx, tx, job.ID, EntryMessage, authorJidoka, effect.Body, "", now)
+			if job.IssueNumber != 0 {
+				owed = append(owed, outbound{effect: i, kind: DeliverMessage, payload: IssueMessage{Repo: job.Repo, Number: job.IssueNumber, Body: effect.Body}})
+			}
 		case jobs.Report:
 			err = insertEntry(ctx, tx, job.ID, EntryReport, job.Agent, effect.Body, "", now)
 		case jobs.Log:
@@ -69,7 +75,15 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			if effect.OnMerge {
 				triggers = with.onMerge
 			}
-			err = insertPendingTriggers(ctx, tx, triggers, now)
+			for _, trigger := range triggers {
+				if trigger.SourceKey == "" || trigger.Pipeline == "" {
+					err = errors.New("a trigger needs a source key and a pipeline")
+					break
+				}
+				owed = append(owed, outbound{effect: i, kind: DeliverTrigger, key: trigger.SourceKey, payload: trigger})
+			}
+		case jobs.Notify:
+			owed = append(owed, outbound{effect: i, kind: DeliverWebhook, payload: notice(job, next, effect.Reason)})
 		case jobs.RecordTouch:
 			err = tx.InsertTouch(ctx, sqlitedb.InsertTouchParams{JobID: job.ID, Kind: string(effect.Touch), Author: effect.By, At: database.Stamp(now)})
 		case jobs.ForgetTouches:
@@ -84,9 +98,15 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 		}
 	}
 	if logged == nil {
+		if len(owed) > 0 {
+			return fmt.Errorf("jobs: effects of job %s send messages without an event", job.ID)
+		}
 		return nil
 	}
-	return appendEvent(ctx, tx, job.ID, logged.Actor, logged.Body, now)
+	if err := appendEvent(ctx, tx, job.ID, logged.Actor, logged.Body, now); err != nil {
+		return err
+	}
+	return writeOutbox(ctx, tx, job.ID, owed, now)
 }
 
 // Cancel ends a job. A queued run stops here. A running run is marked, and

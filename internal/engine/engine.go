@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -79,9 +80,12 @@ type Options struct {
 	// tokens and git identity. Without them, no pull request is tracked or
 	// merged and runs use the runner's own credentials.
 	Forges forge.Forges
-	// Notify, when set, tells someone when a job pauses at an approval gate,
-	// opens a pull request that waits for a person, or fails.
-	Notify Notifier
+	// NotifyWebhook, when set, is the URL a job that pauses at an approval
+	// gate, opens a pull request that waits for a person, or fails is posted to.
+	NotifyWebhook string
+	// WebhookClient posts to NotifyWebhook. Without one, a client that gives
+	// up after ten seconds does.
+	WebhookClient *http.Client
 	// Trigger, when set, starts linked child jobs requested by trigger steps.
 	Trigger TriggerStarter
 	// PublicURL, when set, links triggered child jobs back to their parent job.
@@ -97,18 +101,19 @@ type Engine struct {
 	// current is the config new runs are queued with. It is derived from the
 	// factory and run settings in Options, so currentConfig rebuilds it when
 	// they change, and Reload only has to change them.
-	current     *runConfig
-	configs     configCache
-	now         func() time.Time
-	sleep       func(context.Context, time.Duration) bool
-	deliverNext time.Time
+	current *runConfig
+	configs configCache
+	now     func() time.Time
+	sleep   func(context.Context, time.Duration) bool
+	// wake asks the delivery loop to look for due rows now, instead of at its next tick.
+	wake chan struct{}
 }
 
 func New(options Options) *Engine {
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	return &Engine{Options: options, now: time.Now}
+	return &Engine{Options: options, now: time.Now, wake: make(chan struct{}, 1)}
 }
 
 func (e *Engine) autoMerge() bool {
@@ -147,7 +152,7 @@ func (e *Engine) Reload(loaded *factory.Factory, runTimeout time.Duration, handl
 	e.Forges = forges
 }
 
-// Run advances jobs and posts messages until ctx ends. Posting has its own
+// Run advances jobs and delivers the outbox until ctx ends. Delivery has its own
 // loop, so a slow GitHub cannot delay leases or new runs.
 func (e *Engine) Run(ctx context.Context) {
 	delivered := make(chan struct{})
@@ -170,8 +175,8 @@ func (e *Engine) Run(ctx context.Context) {
 	}
 }
 
-// Tick expires lost leases, times out expired gates, delivers pending triggers,
-// and queues a run for each job that needs one.
+// Tick expires lost leases, times out expired gates, and queues a run for each
+// job that needs one.
 func (e *Engine) Tick(ctx context.Context) error {
 	if err := e.expireLeases(ctx); err != nil {
 		return err
@@ -180,12 +185,9 @@ func (e *Engine) Tick(ctx context.Context) error {
 		return err
 	}
 	var failures []error
-	if err := e.DeliverTriggers(ctx); err != nil {
-		failures = append(failures, err)
-	}
 	waiting, err := e.Store.JobsAwaitingRun(ctx)
 	if err != nil {
-		return errors.Join(append(failures, err)...)
+		return err
 	}
 	for _, job := range waiting {
 		if err := e.advance(ctx, job); err != nil {
@@ -526,8 +528,8 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 		}
 	}
-	var stepTriggers []jobstore.PendingTrigger
-	var onMergeTriggers []jobstore.PendingTrigger
+	var stepTriggers []jobstore.Trigger
+	var onMergeTriggers []jobstore.Trigger
 	wantStepTriggers := len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting)
 	wantOnMerge := pr != nil && pr.Merged && runStatus == runs.Succeeded
 	if wantStepTriggers || wantOnMerge {
@@ -561,14 +563,8 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	job, transitioned, err := e.completeRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint}, ended, stepTriggers, onMergeTriggers)
-	if err != nil {
-		return err
-	}
-	if transitioned && (len(stepTriggers) > 0 || len(onMergeTriggers) > 0) {
-		e.deliverTriggersBestEffort(ctx, job.ID)
-	}
-	return nil
+	_, _, err = e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint}, ended, stepTriggers, onMergeTriggers)
+	return err
 }
 
 func pipelineStepIndex(steps []runnerv1.Step, name string) int {
@@ -580,7 +576,7 @@ func pipelineStepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []jobstore.PendingTrigger {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []jobstore.Trigger {
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -630,7 +626,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	prompt := parent.Title
 	parentURL := e.parentJobURL(parent.ID)
 	seen := make(map[string]struct{}, len(triggers))
-	var pending []jobstore.PendingTrigger
+	var pending []jobstore.Trigger
 	for _, trig := range triggers {
 		if _, dup := seen[trig.Step]; dup {
 			continue
@@ -655,7 +651,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			promptLoaded = true
 		}
 		childVars := buildChildVars(parent.Vars, targetPipeline, declared.Vars)
-		pending = append(pending, jobstore.PendingTrigger{
+		pending = append(pending, jobstore.Trigger{
 			SourceKey:   "trigger:" + run.ID + ":" + trig.Step,
 			ParentJobID: parent.ID,
 			Pipeline:    declared.Pipeline,
@@ -678,7 +674,7 @@ func (e *Engine) hasOnMerge(pipelineName string) bool {
 	return ok && len(pipeline.OnMerge) > 0
 }
 
-func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent jobstore.Job, mergeSHA string) []jobstore.PendingTrigger {
+func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent jobstore.Job, mergeSHA string) []jobstore.Trigger {
 	if parent.State == jobs.Cancelled || fac == nil {
 		return nil
 	}
@@ -689,7 +685,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	prompt := e.parentPrompt(ctx, parent)
 	parentURL := e.parentJobURL(parent.ID)
 	sha := strings.TrimSpace(mergeSHA)
-	var pending []jobstore.PendingTrigger
+	var pending []jobstore.Trigger
 	for idx, spec := range parentPipeline.OnMerge {
 		targetPipeline, ok := fac.Pipeline(spec.Pipeline)
 		if !ok {
@@ -697,7 +693,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 			continue
 		}
 		childVars := buildChildVars(parent.Vars, targetPipeline, spec.Vars)
-		pending = append(pending, jobstore.PendingTrigger{
+		pending = append(pending, jobstore.Trigger{
 			SourceKey:   fmt.Sprintf("on_merge:%s:%d:%s", parent.ID, idx, spec.Pipeline),
 			ParentJobID: parent.ID,
 			Pipeline:    spec.Pipeline,
@@ -710,74 +706,6 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 		})
 	}
 	return pending
-}
-
-// DeliverTriggers creates child jobs for every undelivered pending trigger or
-// on_merge intent. Transient failures leave rows pending for the next leader
-// tick; each trigger is delivered idempotently via its SourceKey.
-func (e *Engine) DeliverTriggers(ctx context.Context) error {
-	if e.Trigger == nil {
-		return nil
-	}
-	pending, err := e.Store.PendingTriggers(ctx)
-	if err != nil {
-		return err
-	}
-	return e.deliverPendingTriggers(ctx, pending)
-}
-
-func (e *Engine) deliverTriggersBestEffort(ctx context.Context, parentJobID string) {
-	if e.Trigger == nil || ctx.Err() != nil {
-		return
-	}
-	pending, err := e.Store.PendingTriggersForParent(ctx, parentJobID)
-	if err != nil {
-		if ctx.Err() == nil {
-			fmt.Fprintf(e.Log, "jidoka: load pending triggers for job %s: %v\n", parentJobID, err)
-		}
-		return
-	}
-	_ = e.deliverPendingTriggers(ctx, pending)
-}
-
-func (e *Engine) deliverPendingTriggers(ctx context.Context, pending []jobstore.PendingTrigger) error {
-	if e.Trigger == nil || len(pending) == 0 {
-		return nil
-	}
-	var failures []error
-	for _, item := range pending {
-		if ctx.Err() != nil {
-			failures = append(failures, ctx.Err())
-			break
-		}
-		_, _, err := e.Trigger(ctx, TriggerRequest{
-			Key:         item.SourceKey,
-			Pipeline:    item.Pipeline,
-			Repo:        item.Repo,
-			Prompt:      item.Prompt,
-			Vars:        item.Vars,
-			ParentJobID: item.ParentJobID,
-			MergeSHA:    item.MergeSHA,
-			SourceURL:   item.SourceURL,
-			By:          item.CreatedBy,
-		})
-		if err != nil {
-			if errors.Is(err, ErrPermanentTrigger) {
-				fmt.Fprintf(e.Log, "jidoka: drop invalid trigger %s -> pipeline %s for job %s: %v\n", item.SourceKey, item.Pipeline, item.ParentJobID, err)
-				if markErr := e.Store.MarkTriggerDelivered(ctx, item.SourceKey); markErr != nil {
-					failures = append(failures, fmt.Errorf("mark dropped trigger %s: %w", item.SourceKey, markErr))
-				}
-				continue
-			}
-			fmt.Fprintf(e.Log, "jidoka: trigger %s -> pipeline %s for job %s: %v\n", item.SourceKey, item.Pipeline, item.ParentJobID, err)
-			failures = append(failures, fmt.Errorf("trigger %s: %w", item.SourceKey, err))
-			continue
-		}
-		if err := e.Store.MarkTriggerDelivered(ctx, item.SourceKey); err != nil {
-			failures = append(failures, fmt.Errorf("mark trigger %s delivered: %w", item.SourceKey, err))
-		}
-	}
-	return errors.Join(failures...)
 }
 
 func (e *Engine) parentPrompt(ctx context.Context, parent jobstore.Job) string {
@@ -899,45 +827,19 @@ func mergeGateOf(request runnerv1.Ship) *jobs.MergeGate {
 
 // cannotRun fails a working job that the control plane cannot run at all.
 func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
-	job, applied, err := e.Store.Apply(ctx, jobID, jobs.CannotRun{Reason: reason})
-	if err == nil && applied {
-		e.notifyIfNeeded(job)
-	}
+	_, _, err := e.Store.Apply(ctx, jobID, jobs.CannotRun{Reason: reason})
 	return err
 }
 
 // refuse ends a claimed run before it starts, failing its job with reason.
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
-	_, _, err := e.completeRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
+	_, _, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
 	return err
-}
-
-func (e *Engine) completeRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []jobstore.PendingTrigger) (jobstore.Job, bool, error) {
-	job, transitioned, err := e.Store.CompleteRun(ctx, completion, ended, triggers, onMerge)
-	if err == nil && transitioned {
-		e.notifyIfNeeded(job)
-	}
-	return job, transitioned, err
 }
 
 func (e *Engine) setShipping(ctx context.Context, listed jobstore.Job, shipped jobstore.Shipped) error {
-	_, _, err := e.setShippingWithResult(ctx, listed, shipped)
+	_, _, err := e.Store.SetShipping(ctx, listed, shipped)
 	return err
-}
-
-func (e *Engine) setShippingWithResult(ctx context.Context, listed jobstore.Job, shipped jobstore.Shipped) (jobstore.Job, bool, error) {
-	job, changed, err := e.Store.SetShipping(ctx, listed, shipped)
-	if err == nil && changed {
-		e.notifyIfNeeded(job)
-	}
-	return job, changed, err
-}
-
-func (e *Engine) notifyIfNeeded(job jobstore.Job) {
-	if e.Notify == nil || !needsPerson(job) {
-		return
-	}
-	e.Notify.Notify(job)
 }
 
 // sentence ends text with a full stop, unless it has one, so another can follow.

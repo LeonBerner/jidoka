@@ -221,7 +221,7 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 // turn, ended says how the run went and jobs.Decide says what becomes of the
 // job; the store fills in the run's final status and whether input arrived
 // meanwhile. It returns the updated job and true when the job moved.
-func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []PendingTrigger) (Job, bool, error) {
+func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
 	var transitioned bool
 	err := s.inTx(ctx, func(tx transaction) error {

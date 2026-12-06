@@ -382,6 +382,9 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	if err := f.server.engine.CheckPRs(t.Context()); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}
+	if err := f.server.engine.Deliver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	children, err := f.store.ChildJobs(t.Context(), parentJob.Id)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)

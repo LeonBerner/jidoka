@@ -186,9 +186,6 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	}
 	if state != jobs.PROpen {
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
-		if state == jobs.PRMerged && job.State != jobs.Cancelled && len(update.Triggers) > 0 {
-			e.deliverTriggersBestEffort(ctx, job.ID)
-		}
 		return nil
 	}
 	// The job as it now stands, so a cancel or rerun is seen and a look
@@ -335,14 +332,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	case ship.CheckFailed:
 		shipped.Failed = true
 	}
-	updated, changed, err := e.setShippingWithResult(ctx, job, shipped)
-	if err != nil {
-		return err
-	}
-	if changed && shipped.Merged && updated.State != jobs.Cancelled && len(shipped.Triggers) > 0 {
-		e.deliverTriggersBestEffort(ctx, updated.ID)
-	}
-	return nil
+	return e.setShipping(ctx, job, shipped)
 }
 
 // lookUpPR finds the pull request on a job's branch, or nil when it has none.

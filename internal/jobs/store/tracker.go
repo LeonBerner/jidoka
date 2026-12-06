@@ -27,30 +27,3 @@ func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, boo
 func (s *Store) SetCursor(ctx context.Context, source, repo string, value time.Time) error {
 	return s.pool.SetCursor(ctx, sqlitedb.SetCursorParams{Source: source, Repo: repo, Cursor: database.Stamp(value)})
 }
-
-// Outbound is one message waiting to be posted.
-type Outbound struct {
-	EntryID int64
-	Repo    string
-	Number  int
-	Body    string
-}
-
-// UnpostedMessages lists messages to post on GitHub, oldest first. Only jobs
-// that came from an issue post comments to GitHub.
-func (s *Store) UnpostedMessages(ctx context.Context) ([]Outbound, error) {
-	rows, err := s.pool.ListUnpostedMessages(ctx, EntryMessage)
-	if err != nil {
-		return nil, err
-	}
-	messages := make([]Outbound, 0, len(rows))
-	for _, row := range rows {
-		messages = append(messages, Outbound{EntryID: row.ID, Repo: row.Repo, Number: int(row.IssueNumber.Int64), Body: row.Body})
-	}
-	return messages, nil
-}
-
-// MarkPosted records that a message reached GitHub.
-func (s *Store) MarkPosted(ctx context.Context, entryID int64) error {
-	return s.pool.MarkPosted(ctx, sqlitedb.MarkPostedParams{PostedAt: some(database.Stamp(s.now())), ID: entryID})
-}

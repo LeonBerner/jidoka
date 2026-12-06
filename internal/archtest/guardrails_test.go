@@ -10,9 +10,7 @@ import (
 // oversized lists the files that had more than maxLines lines when the limit
 // came in, with the lines each had. The list only shrinks: split a file, then
 // lower or remove its entry.
-var oversized = map[string]int{
-	"internal/engine/engine.go": 1028,
-}
+var oversized = map[string]int{}
 
 func TestNoHandWrittenGoFileIsTooLong(t *testing.T) {
 	for _, problem := range checkFileSizes(trackedFiles(t), oversized) {

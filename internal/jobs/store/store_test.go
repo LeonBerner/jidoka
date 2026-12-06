@@ -196,7 +196,7 @@ func TestOneActiveJobPerIssueAndAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, _ := store.Entries(t.Context(), first.ID)
-	if len(entries) != 2 || entries[1].Kind != EntryMessage || entries[1].PostedAt != nil {
+	if len(entries) != 2 || entries[1].Kind != EntryMessage {
 		t.Fatalf("no acknowledgement: %+v", entries)
 	}
 	withIssue.SourceKey = "api:2"
@@ -395,37 +395,6 @@ func TestAnAutomationJobWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) {
 	completeRun(t, store, claimRun(t, store, first).Run.ID, jobs.PRReady)
 	if next, created, err := store.CreateJob(t.Context(), scheduled("schedule:nightly:3")); err != nil || !created || next.ID == first.ID {
 		t.Fatalf("next = %+v, created = %v, err = %v", next, created, err)
-	}
-}
-
-func TestUnpostedMessagesOnlyIncludesIssueJobs(t *testing.T) {
-	store := openStore(t)
-	webJob := createJob(t, store, "run:web-1")
-	if _, _, err := store.Apply(t.Context(), webJob.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1", PR: &jobs.PR{Number: 42}}); err != nil {
-		t.Fatal(err)
-	}
-	// Even a legacy row with posted_at IS NULL on a non-issue job with a PR must not be posted.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE job_entries SET posted_at=NULL WHERE job_id=? AND kind=?`, webJob.ID, EntryMessage); err != nil {
-		t.Fatal(err)
-	}
-
-	issueReq := request("github:issue:9")
-	issueReq.Source = "github"
-	issueReq.IssueNumber = 9
-	issueJob, _, err := store.CreateJob(t.Context(), issueReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	messages, err := store.UnpostedMessages(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(messages) != 1 || messages[0].Number != 9 {
-		t.Fatalf("messages = %+v, want only issue #9", messages)
-	}
-	if entries, err := store.Entries(t.Context(), issueJob.ID); err != nil || len(entries) < 2 {
-		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 }
 

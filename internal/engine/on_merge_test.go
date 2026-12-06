@@ -201,6 +201,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}
 
 	// Open PR must not fire on_merge yet.
+	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("open PR fired on_merge early: %+v (err=%v)", children, err)
@@ -211,6 +212,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("CheckPRs auto-merge: %v", err)
 	}
 
+	deliverOutbox(t, env.eng)
 	children, err = env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after auto-merge = %+v (err=%v), want 1", children, err)
@@ -257,6 +259,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	if err != nil || created || dup.ID != child.ID {
 		t.Fatalf("idempotent Trigger = (%s, %v, %v), want (%s, false, nil)", dup.ID, created, err, child.ID)
 	}
+	deliverOutbox(t, env.eng)
 	children, err = env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after duplicate poll/retry = %d, want 1 (err=%v)", len(children), err)
@@ -319,6 +322,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}
+	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 || children[0].MergeSHA != "fallbacksha2222222222222222222222222222" {
 		t.Fatalf("children = %+v (err=%v)", children, err)
@@ -358,6 +362,7 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 		t.Fatalf("CheckPRs repeat: %v", err)
 	}
 
+	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
@@ -382,6 +387,7 @@ func TestOnMergeAlreadyMergedOnCompleteFiresOnce(t *testing.T) {
 		t.Fatalf("Complete: %v", err)
 	}
 
+	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
@@ -411,6 +417,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 		t.Fatalf("CheckPRs: %v", err)
 	}
 
+	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 3 {
 		t.Fatalf("children count = %d (err=%v), want 3", len(children), err)
@@ -588,18 +595,20 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		// Targets 1 and 2 were created immediately; target 0 is still pending.
+		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 2 {
 			t.Fatalf("children after partial failure = %d (err=%v), want 2", len(children), err)
 		}
 
-		// Leader Tick retries pending triggers and creates target 0 without duplicating 1 or 2.
-		if err := env.eng.Tick(ctx); err != nil {
-			t.Fatalf("Tick recovery: %v", err)
-		}
+		// The failed row is tried again once its backoff has passed, and creates target 0
+		// without duplicating 1 or 2.
+		env.eng.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		deliverOutbox(t, env.eng)
+		deliverOutbox(t, env.eng)
 		children, err = env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 3 {
-			t.Fatalf("children after Tick recovery = %d (err=%v), want 3", len(children), err)
+			t.Fatalf("children after the retry = %d (err=%v), want 3", len(children), err)
 		}
 		for _, child := range children {
 			if child.MergeSHA != env.pull.MergeSHA {
@@ -607,13 +616,12 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			}
 		}
 
-		// Another Tick must not re-fire anything.
-		if err := env.eng.Tick(ctx); err != nil {
-			t.Fatalf("second Tick: %v", err)
-		}
+		// Another pass must not re-fire anything.
+		deliverOutbox(t, env.eng)
+		deliverOutbox(t, env.eng)
 		children, err = env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 3 {
-			t.Fatalf("children after second Tick = %d (err=%v), want 3", len(children), err)
+			t.Fatalf("children after another pass = %d (err=%v), want 3", len(children), err)
 		}
 	})
 
@@ -644,7 +652,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after cancelled Trigger = %+v (err=%v), want 0", children, err)
 		}
 
-		// Restarted engine recovers via Tick.
+		// A restarted engine finds the row that failed, once its backoff has passed.
 		restarted := engine.New(engine.Options{
 			Store:      env.store,
 			Runs:       env.eng.Runs,
@@ -654,16 +662,16 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			PublicURL:  "https://jidoka.example.com",
 			Trigger:    baseTrigger,
 		})
-		if err := restarted.Tick(ctx); err != nil {
-			t.Fatalf("restarted Tick: %v", err)
-		}
+		restarted.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		deliverOutbox(t, restarted)
+		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].MergeSHA != sha {
 			t.Fatalf("children after restart = %+v (err=%v), want 1 with SHA %s", children, err, sha)
 		}
 	})
 
-	t.Run("CompleteRun already merged recovers via Tick", func(t *testing.T) {
+	t.Run("CompleteRun already merged recovers on the next attempt", func(t *testing.T) {
 		env := newOnMergeTestEnv(t)
 		ctx := t.Context()
 
@@ -686,12 +694,12 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		env.eng.Trigger = baseTrigger
-		if err := env.eng.Tick(ctx); err != nil {
-			t.Fatalf("Tick recovery: %v", err)
-		}
+		env.eng.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		deliverOutbox(t, env.eng)
+		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].MergeSHA != sha {
-			t.Fatalf("children after Tick = %+v (err=%v), want 1 with SHA %s", children, err, sha)
+			t.Fatalf("children after the retry = %+v (err=%v), want 1 with SHA %s", children, err, sha)
 		}
 	})
 }
@@ -799,6 +807,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
+	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" {
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)

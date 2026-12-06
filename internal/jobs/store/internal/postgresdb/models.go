@@ -14,4 +14,4 @@ type Job = sqlitedb.Job
 
 type JobEvent = sqlitedb.JobEvent
 
-type PendingTrigger = sqlitedb.PendingTrigger
+type Outbox = sqlitedb.Outbox

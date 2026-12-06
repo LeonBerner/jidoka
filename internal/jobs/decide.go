@@ -44,14 +44,14 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			return illegal(ErrNotWorking)
 		}
 		next, effects := runEnded(job, event, now)
-		return next, effects, nil
+		return next, withNotice(next, effects), nil
 
 	case CannotRun:
 		if job.State != Working {
 			return illegal(ErrNotWorking)
 		}
 		next, effects := move(job, change{state: Failed, message: event.Reason}, now, false)
-		return next, effects, nil
+		return next, withNotice(next, effects), nil
 
 	case InputAdded:
 		if !job.State.Active() {
@@ -137,7 +137,8 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {
 			return illegal(ErrStale)
 		}
-		return checksSeen(job, event, now)
+		next, effects, err := checksSeen(job, event, now)
+		return next, withNotice(next, effects), err
 
 	case StewardRequeue:
 		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {
@@ -154,6 +155,22 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return next, []Effect{Prompt{Body: event.Prompt}}, nil
 	}
 	return illegal(ErrNoChange)
+}
+
+// withNotice adds the webhook message a job that needs a person is owed. A job needs a
+// person when it waits at a gate, has failed, or has a pull request that no check watch
+// will merge. Only the events that end a run or a watch call it, so a cancelled job, a
+// merged one and a job a new comment sent back to work say nothing.
+func withNotice(next Job, effects []Effect) []Effect {
+	switch {
+	case next.State == Waiting:
+		return append(effects, Notify{NotifyGate})
+	case next.State == Failed:
+		return append(effects, Notify{NotifyFailed})
+	case next.State == PRReady && next.Shipping == "":
+		return append(effects, Notify{NotifyPR})
+	}
+	return effects
 }
 
 // change is a move to another state, and what comes with it.

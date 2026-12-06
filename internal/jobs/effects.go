@@ -63,6 +63,19 @@ type ForgetTouches struct{}
 // Retell makes the job's issue tracker hear these milestones again.
 type Retell struct{ Milestones []Milestone }
 
+// Notify asks for a webhook message: the job started waiting at a gate, needs a
+// person for its pull request, or failed.
+type Notify struct{ Reason NotifyReason }
+
+// NotifyReason is why a job needs a person.
+type NotifyReason string
+
+const (
+	NotifyGate   NotifyReason = "gate"
+	NotifyPR     NotifyReason = "pr_ready"
+	NotifyFailed NotifyReason = "failed"
+)
+
 // Milestone is one thing an issue tracker is told about a job, once.
 type Milestone string
 
@@ -84,6 +97,7 @@ func (e Append) String() string {
 	return fmt.Sprintf("append %s by %s %s", e.Body.Type(), e.Actor, body)
 }
 func (e Post) String() string   { return fmt.Sprintf("post %q", e.Body) }
+func (e Notify) String() string { return "notify " + string(e.Reason) }
 func (e Report) String() string { return fmt.Sprintf("report %q", e.Body) }
 func (e Log) String() string {
 	return fmt.Sprintf("log %s from %s %q", e.Input.Kind, e.Input.By, e.Input.Body)

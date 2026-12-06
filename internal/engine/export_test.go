@@ -1,0 +1,7 @@
+package engine
+
+import "time"
+
+// SetClock replaces the engine's clock, which the outbox worker reads to claim rows and to
+// schedule their next attempt. Tests of package engine_test use it.
+func (e *Engine) SetClock(now func() time.Time) { e.now = now }

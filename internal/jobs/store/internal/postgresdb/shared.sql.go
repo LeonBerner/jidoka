@@ -36,6 +36,60 @@ func (q *Queries) AppendJobEvent(ctx context.Context, arg AppendJobEventParams) 
 	return err
 }
 
+const claimOutbox = `-- name: ClaimOutbox :many
+UPDATE outbox SET next_attempt_at = $1
+WHERE id IN (
+    SELECT o.id FROM outbox o
+    WHERE o.kind = $2 AND o.delivered_at IS NULL AND o.next_attempt_at <= $3
+    ORDER BY o.id LIMIT CAST($4 AS BIGINT))
+  AND delivered_at IS NULL AND next_attempt_at <= $3
+RETURNING id, job_id, kind, key, payload, created_at, next_attempt_at, attempts, last_error, delivered_at
+`
+
+type ClaimOutboxParams = sqlitedb.ClaimOutboxParams
+
+// Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
+// conditions of the subquery are repeated on the update, so two workers that read the same rows
+// never both take one: the second finds it no longer due.
+func (q *Queries) ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error) {
+	rows, err := q.db.QueryContext(ctx, claimOutbox,
+		arg.ClaimedUntil,
+		arg.Kind,
+		arg.Now,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Kind,
+			&i.Key,
+			&i.Payload,
+			&i.CreatedAt,
+			&i.NextAttemptAt,
+			&i.Attempts,
+			&i.LastError,
+			&i.DeliveredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOtherScheduleJobs = `-- name: CountOtherScheduleJobs :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE source = $1 AND state IN ($2, $3) AND id <> $4
@@ -103,6 +157,15 @@ func (q *Queries) DeleteJobEvents(ctx context.Context, jobID string) error {
 	return err
 }
 
+const deleteJobOutbox = `-- name: DeleteJobOutbox :exec
+DELETE FROM outbox WHERE job_id = $1
+`
+
+func (q *Queries) DeleteJobOutbox(ctx context.Context, jobID string) error {
+	_, err := q.db.ExecContext(ctx, deleteJobOutbox, jobID)
+	return err
+}
+
 const deleteJobReports = `-- name: DeleteJobReports :exec
 DELETE FROM tracker_reports WHERE job_id = $1
 `
@@ -112,21 +175,25 @@ func (q *Queries) DeleteJobReports(ctx context.Context, jobID string) error {
 	return err
 }
 
-const deleteParentPendingTriggers = `-- name: DeleteParentPendingTriggers :exec
-DELETE FROM pending_triggers WHERE parent_job_id = $1
-`
-
-func (q *Queries) DeleteParentPendingTriggers(ctx context.Context, parentJobID string) error {
-	_, err := q.db.ExecContext(ctx, deleteParentPendingTriggers, parentJobID)
-	return err
-}
-
 const deleteTouches = `-- name: DeleteTouches :exec
 DELETE FROM human_touches WHERE job_id = $1
 `
 
 func (q *Queries) DeleteTouches(ctx context.Context, jobID string) error {
 	_, err := q.db.ExecContext(ctx, deleteTouches, jobID)
+	return err
+}
+
+const dropOutbox = `-- name: DropOutbox :exec
+UPDATE outbox SET delivered_at = $1, attempts = attempts + 1, last_error = $2
+WHERE id = $3 AND delivered_at IS NULL
+`
+
+type DropOutboxParams = sqlitedb.DropOutboxParams
+
+// Ends a row that can never be delivered. It keeps the error that says why.
+func (q *Queries) DropOutbox(ctx context.Context, arg DropOutboxParams) error {
+	_, err := q.db.ExecContext(ctx, dropOutbox, arg.DroppedAt, arg.LastError, arg.ID)
 	return err
 }
 
@@ -510,8 +577,8 @@ func (q *Queries) GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (s
 }
 
 const insertEntry = `-- name: InsertEntry :exec
-INSERT INTO job_entries(job_id, kind, author, body, source_key, created_at, posted_at)
-VALUES($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO job_entries(job_id, kind, author, body, source_key, created_at)
+VALUES($1, $2, $3, $4, $5, $6)
 `
 
 type InsertEntryParams = sqlitedb.InsertEntryParams
@@ -524,7 +591,6 @@ func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) error 
 		arg.Body,
 		arg.SourceKey,
 		arg.CreatedAt,
-		arg.PostedAt,
 	)
 	return err
 }
@@ -560,25 +626,21 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) error {
 	return err
 }
 
-const insertPendingTrigger = `-- name: InsertPendingTrigger :exec
-INSERT INTO pending_triggers(source_key, parent_job_id, pipeline, repo, prompt, vars, merge_sha, source_url, created_by, created_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-ON CONFLICT(source_key) DO NOTHING
+const insertOutbox = `-- name: InsertOutbox :exec
+INSERT INTO outbox(job_id, kind, key, payload, created_at, next_attempt_at)
+VALUES($1, $2, $3, $4, $5, $5)
+ON CONFLICT(key) DO NOTHING
 `
 
-type InsertPendingTriggerParams = sqlitedb.InsertPendingTriggerParams
+type InsertOutboxParams = sqlitedb.InsertOutboxParams
 
-func (q *Queries) InsertPendingTrigger(ctx context.Context, arg InsertPendingTriggerParams) error {
-	_, err := q.db.ExecContext(ctx, insertPendingTrigger,
-		arg.SourceKey,
-		arg.ParentJobID,
-		arg.Pipeline,
-		arg.Repo,
-		arg.Prompt,
-		arg.Vars,
-		arg.MergeSha,
-		arg.SourceUrl,
-		arg.CreatedBy,
+// A row whose key is there already is the same effect written again, so it adds none.
+func (q *Queries) InsertOutbox(ctx context.Context, arg InsertOutboxParams) error {
+	_, err := q.db.ExecContext(ctx, insertOutbox,
+		arg.JobID,
+		arg.Kind,
+		arg.Key,
+		arg.Payload,
 		arg.CreatedAt,
 	)
 	return err
@@ -699,7 +761,7 @@ func (q *Queries) ListChildJobs(ctx context.Context, parentJobID string) ([]Job,
 }
 
 const listJobEntries = `-- name: ListJobEntries :many
-SELECT id, job_id, kind, author, body, created_at, consumed_by_run, posted_at FROM job_entries WHERE job_id = $1 ORDER BY id
+SELECT id, job_id, kind, author, body, created_at, consumed_by_run FROM job_entries WHERE job_id = $1 ORDER BY id
 `
 
 type ListJobEntriesRow = sqlitedb.ListJobEntriesRow
@@ -721,7 +783,6 @@ func (q *Queries) ListJobEntries(ctx context.Context, jobID string) ([]ListJobEn
 			&i.Body,
 			&i.CreatedAt,
 			&i.ConsumedByRun,
-			&i.PostedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -828,6 +889,44 @@ func (q *Queries) ListJobOrigins(ctx context.Context, repo string) ([]string, er
 			return nil, err
 		}
 		items = append(items, origin)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobOutbox = `-- name: ListJobOutbox :many
+SELECT id, job_id, kind, key, payload, created_at, next_attempt_at, attempts, last_error, delivered_at FROM outbox WHERE job_id = $1 ORDER BY id
+`
+
+func (q *Queries) ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error) {
+	rows, err := q.db.QueryContext(ctx, listJobOutbox, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Kind,
+			&i.Key,
+			&i.Payload,
+			&i.CreatedAt,
+			&i.NextAttemptAt,
+			&i.Attempts,
+			&i.LastError,
+			&i.DeliveredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -1169,86 +1268,6 @@ func (q *Queries) ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) 
 	return items, nil
 }
 
-const listParentPendingTriggers = `-- name: ListParentPendingTriggers :many
-SELECT id, source_key, parent_job_id, pipeline, repo, prompt, vars, merge_sha, source_url, created_by, created_at, delivered_at FROM pending_triggers WHERE delivered_at IS NULL AND parent_job_id = $1 ORDER BY id ASC
-`
-
-func (q *Queries) ListParentPendingTriggers(ctx context.Context, parentJobID string) ([]PendingTrigger, error) {
-	rows, err := q.db.QueryContext(ctx, listParentPendingTriggers, parentJobID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []PendingTrigger
-	for rows.Next() {
-		var i PendingTrigger
-		if err := rows.Scan(
-			&i.ID,
-			&i.SourceKey,
-			&i.ParentJobID,
-			&i.Pipeline,
-			&i.Repo,
-			&i.Prompt,
-			&i.Vars,
-			&i.MergeSha,
-			&i.SourceUrl,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.DeliveredAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPendingTriggers = `-- name: ListPendingTriggers :many
-SELECT id, source_key, parent_job_id, pipeline, repo, prompt, vars, merge_sha, source_url, created_by, created_at, delivered_at FROM pending_triggers WHERE delivered_at IS NULL ORDER BY id ASC
-`
-
-func (q *Queries) ListPendingTriggers(ctx context.Context) ([]PendingTrigger, error) {
-	rows, err := q.db.QueryContext(ctx, listPendingTriggers)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []PendingTrigger
-	for rows.Next() {
-		var i PendingTrigger
-		if err := rows.Scan(
-			&i.ID,
-			&i.SourceKey,
-			&i.ParentJobID,
-			&i.Pipeline,
-			&i.Repo,
-			&i.Prompt,
-			&i.Vars,
-			&i.MergeSha,
-			&i.SourceUrl,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.DeliveredAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listProtectedJobs = `-- name: ListProtectedJobs :many
 SELECT id FROM jobs
 WHERE state IN ($1, $2, $3) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step, '') <> ''
@@ -1402,42 +1421,6 @@ func (q *Queries) ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams
 	return items, nil
 }
 
-const listUnpostedMessages = `-- name: ListUnpostedMessages :many
-SELECT e.id, j.repo, j.issue_number, e.body FROM job_entries e JOIN jobs j ON j.id = e.job_id
-WHERE e.kind = $1 AND e.posted_at IS NULL AND j.issue_number IS NOT NULL
-ORDER BY e.id
-`
-
-type ListUnpostedMessagesRow = sqlitedb.ListUnpostedMessagesRow
-
-func (q *Queries) ListUnpostedMessages(ctx context.Context, kind string) ([]ListUnpostedMessagesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUnpostedMessages, kind)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListUnpostedMessagesRow
-	for rows.Next() {
-		var i ListUnpostedMessagesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Repo,
-			&i.IssueNumber,
-			&i.Body,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markInputRead = `-- name: MarkInputRead :exec
 UPDATE job_entries SET consumed_by_run = $1
 WHERE job_id = $2 AND consumed_by_run IS NULL AND kind IN ($3, $4, $5, $6)
@@ -1457,25 +1440,14 @@ func (q *Queries) MarkInputRead(ctx context.Context, arg MarkInputReadParams) er
 	return err
 }
 
-const markPosted = `-- name: MarkPosted :exec
-UPDATE job_entries SET posted_at = $1 WHERE id = $2
+const markOutboxDelivered = `-- name: MarkOutboxDelivered :exec
+UPDATE outbox SET delivered_at = $1, last_error = '' WHERE id = $2 AND delivered_at IS NULL
 `
 
-type MarkPostedParams = sqlitedb.MarkPostedParams
+type MarkOutboxDeliveredParams = sqlitedb.MarkOutboxDeliveredParams
 
-func (q *Queries) MarkPosted(ctx context.Context, arg MarkPostedParams) error {
-	_, err := q.db.ExecContext(ctx, markPosted, arg.PostedAt, arg.ID)
-	return err
-}
-
-const markTriggerDelivered = `-- name: MarkTriggerDelivered :exec
-UPDATE pending_triggers SET delivered_at = $1 WHERE source_key = $2 AND delivered_at IS NULL
-`
-
-type MarkTriggerDeliveredParams = sqlitedb.MarkTriggerDeliveredParams
-
-func (q *Queries) MarkTriggerDelivered(ctx context.Context, arg MarkTriggerDeliveredParams) error {
-	_, err := q.db.ExecContext(ctx, markTriggerDelivered, arg.DeliveredAt, arg.SourceKey)
+func (q *Queries) MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxDelivered, arg.DeliveredAt, arg.ID)
 	return err
 }
 
@@ -1537,6 +1509,18 @@ func (q *Queries) RestoreJob(ctx context.Context, arg RestoreJobParams) error {
 		arg.ParentJobID,
 		arg.MergeSha,
 	)
+	return err
+}
+
+const retryOutbox = `-- name: RetryOutbox :exec
+UPDATE outbox SET attempts = attempts + 1, last_error = $1, next_attempt_at = $2
+WHERE id = $3 AND delivered_at IS NULL
+`
+
+type RetryOutboxParams = sqlitedb.RetryOutboxParams
+
+func (q *Queries) RetryOutbox(ctx context.Context, arg RetryOutboxParams) error {
+	_, err := q.db.ExecContext(ctx, retryOutbox, arg.LastError, arg.NextAttemptAt, arg.ID)
 	return err
 }
 

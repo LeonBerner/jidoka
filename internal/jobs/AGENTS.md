@@ -6,7 +6,7 @@ A job's lifecycle, and the store that records it.
 
 - `internal/jobs`: the job state machine. `Decide(job, event, now)` returns the next job and its
   effects, with no I/O.
-- `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `pending_triggers`,
+- `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `outbox`,
   `tracker_reports`, `human_touches` and `source_cursors`, and the transactions that change a
   job and its runs together.
 
@@ -26,13 +26,22 @@ A job's lifecycle, and the store that records it.
   the job page and the stats read tables that `jidoka admin rebuild-projections`
   (`Store.RebuildProjections`) can rebuild from the log alone. A migration that adds, renames or
   drops a column of either table must also rewrite the snapshots. `job_entries`,
-  `pending_triggers`, `tracker_reports`, `source_cursors` and the runs are not projections.
+  `outbox`, `tracker_reports`, `source_cursors` and the runs are not projections.
 - `Store.OnChange` is called once for each change a transaction made, only after it commits and
   never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
   run), and `DeleteJob` (job). A change that writes the job's log or a run's lifecycle marks the
   transaction in the same place, so a new write path cannot forget the stream
   ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). The hook only says "this committed". The
   store owns no fan-out, and a hook returns at once.
+- Every message Jidoka sends outside itself is an `outbox` row, written in the transaction that
+  appends the event that causes it, so a crash never loses one (`outbox.go`). `record` writes
+  them after `appendEvent`, because a key is built from the event's `seq`: a trigger's is the
+  child's source key, and any other is `job:seq:kind:effect`. A rolled-back event leaves no row,
+  and a second write of the same effect adds none. A job's `Post` effect writes a `message`
+  row only when the job has an issue, `StartLinked` a `trigger` row for each trigger, and
+  `Notify` a `webhook` row whose payload holds the job's metadata and the gate's static
+  message, never its prompt, details or output. The store only claims, marks and retries
+  rows; the engine delivers them ([engine](../engine/AGENTS.md)).
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff.

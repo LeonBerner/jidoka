@@ -42,7 +42,6 @@ const (
 	maxRequestBytes               = 1 << 20
 	httpShutdownTimeout           = 6 * time.Second
 	backgroundShutdownTimeout     = 2 * time.Second
-	webhookShutdownTimeout        = 2 * time.Second
 	httpReadHeaderTimeout         = 5 * time.Second
 	httpReadTimeout               = 30 * time.Second
 	httpWriteTimeout              = 120 * time.Second
@@ -99,7 +98,6 @@ type Server struct {
 	leaderCfg              leaderConfig
 	bgWorkers              func(context.Context)
 	retentionPruneInterval time.Duration
-	webhookShutdownTimeout time.Duration
 }
 
 type serverState struct {
@@ -217,10 +215,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		return nil, err
 	}
 	forges := newForges(app, jidokaConfig.Forges)
-	var notifier engine.Notifier
-	if jidokaConfig.Notify.Webhook != "" {
-		notifier = engine.NewWebhookNotifier(jidokaConfig.Notify.Webhook, jidokaConfig.Server.PublicURL, log)
-	}
 	intake := &sources.Intake{
 		Forges:          forges,
 		Store:           store,
@@ -239,7 +233,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		AutoMerge:      jidokaConfig.GitHub.AutoMerges(),
 		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
 		Forges:         forges,
-		Notify:         notifier,
+		NotifyWebhook:  jidokaConfig.Notify.Webhook,
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:         req.Key,
@@ -310,9 +304,13 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if app != nil {
 		server.app = app
 	}
-	// The stores say what they committed, and the feed tells the streams.
+	// The stores say what they committed. The feed tells the streams, and the engine
+	// looks for the rows the commit wrote to its outbox.
 	if store != nil {
-		store.OnChange(func(job, run string) { server.feed.publish(change{job: job, run: run}) })
+		store.OnChange(func(job, run string) {
+			server.feed.publish(change{job: job, run: run})
+			jobEngine.Wake()
+		})
 	}
 	if stores.Runs != nil {
 		stores.Runs.OnOutput(func(job, run string) { server.feed.publish(change{job: job, run: run, output: true}) })
@@ -711,17 +709,6 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 	drainTimer := time.AfterFunc(drainBudget, cancelDrain)
 	defer drainTimer.Stop()
 	<-bgDone
-	if s.engine != nil {
-		webhookBudget := s.webhookShutdownTimeout
-		if webhookBudget <= 0 {
-			webhookBudget = webhookShutdownTimeout
-		}
-		webhookCtx, cancelWebhook := context.WithTimeout(context.Background(), webhookBudget)
-		if waitErr := s.engine.WaitNotifications(webhookCtx); waitErr != nil && s.log != nil {
-			fmt.Fprintf(s.log, "jidoka: timed out waiting for in-flight webhook notifications: %v\n", waitErr)
-		}
-		cancelWebhook()
-	}
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
