@@ -10,8 +10,9 @@ import { create } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { GateSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO, timestampMillis } from "@/lib/timestamp";
-import { describeError, jobs, SignedOutError } from "../client";
 import { relativeTime, useNow } from "../display";
+import { errorText } from "../query";
+import { useGateDecision } from "./use-gate-decision";
 
 // formatCountdown formats the time left until a gate times out.
 export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now()): string {
@@ -37,26 +38,20 @@ const spinner = <LoaderCircle className="motion-safe:animate-spin-running" aria-
 // attention colour, with the question set larger than anything but the title.
 // Its details are text in a well, never markup. A viewer reads it and cannot
 // decide.
-export function GatePanel({ job, canRun, onDone, onSignedOut }: { job: Job; canRun: boolean; onDone?: () => Promise<void> | void; onSignedOut?: () => void }) {
+export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
   const gate = job.gate ?? create(GateSchema);
   const now = useNow(Boolean(gate.waitingSince || gate.timeoutAt));
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState<"approve" | "deny" | "">("");
   const [error, setError] = useState("");
+  const { decide: decideGate, busy } = useGateDecision();
 
   async function decide(action: "approve" | "deny") {
-    setBusy(action);
     setError("");
     try {
-      if (action === "approve") await jobs.approveGate({ jobId: job.id, reason });
-      else await jobs.denyGate({ jobId: job.id, reason });
+      await decideGate(job.id, action, reason);
       setReason("");
-      await onDone?.();
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(describeError(failure));
-    } finally {
-      setBusy("");
+      setError(errorText(failure));
     }
   }
 

@@ -127,7 +127,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     {route.view === "jobs" && <JobsPage runners={runners} role={role} />}
     {route.view === "automations" && <AutomationsPage runners={runners} role={role} />}
     {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage role={role} />}
-    {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} onSignedOut={signedOut} />}
+    {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}
     {route.view === "dashboard" && <DashboardPage role={role} />}
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}
     {route.view === "runners" && <RunnersPage runners={runners} queue={fleet.data?.queue} loaded={fleet.data !== undefined} error={errorText(fleet.error)} role={role} onRetry={() => fleet.refetch()} />}

@@ -18,6 +18,11 @@ import { describeError, SignedOutError, transport } from "./client";
 // again on its next turn.
 const gcTime = 5 * 60_000;
 
+// answersSignedOut is the meta of a mutation that is refused for lack of a
+// sign-in by design, such as signing in with a token that is no good: the
+// refusal is its answer, not a sign-out.
+export const answersSignedOut = { answersSignedOut: true };
+
 // createQueryClient makes the cache for one run of the app. onSignedOut is told,
 // once per failed call, that the control plane no longer knows the caller. A
 // sign-out is never a message for a screen to show, so it is routed here, and no
@@ -28,7 +33,7 @@ export function createQueryClient(onSignedOut: () => void): QueryClient {
   };
   const client = new QueryClient({
     queryCache: new QueryCache({ onError: routeSignedOut }),
-    mutationCache: new MutationCache({ onError: routeSignedOut }),
+    mutationCache: new MutationCache({ onError: (failure, _variables, _result, mutation) => { if (!mutation.meta?.answersSignedOut) routeSignedOut(failure); } }),
     defaultOptions: { queries: { retry: false, staleTime: 0, gcTime }, mutations: { retry: false } },
   });
   signOuts.set(client, onSignedOut);
@@ -76,12 +81,13 @@ export function errorText(failure: unknown): string {
 }
 
 // pollEvery is a refetchInterval: ask again every millis, for as long as more
-// says the answer can still change. A query with no answer yet or a failed one
-// keeps asking, and one that was refused for lack of a sign-in stops.
+// says the answer can still change. A query with no answer yet, or whose last
+// ask failed, keeps asking until it gets one, and one that was refused for lack
+// of a sign-in stops.
 export function pollEvery<T>(millis: number, more: (data: T) => boolean = () => true) {
   return ({ state }: { state: { data: T | undefined; error: unknown } }): number | false => {
     if (state.error instanceof SignedOutError) return false;
-    return state.data === undefined || more(state.data) ? millis : false;
+    return state.data === undefined || state.error || more(state.data) ? millis : false;
   };
 }
 

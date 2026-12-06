@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState, type ComponentType } from "react";
 import { Ban, LoaderCircle, Play, RotateCcw, Trash2 } from "lucide-react";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
-import { describeError, jobs, SignedOutError } from "../client";
-
-type Done = () => Promise<void> | void;
+import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { errorText, keyOf, useWrite } from "../query";
 
 // useAction runs one request at a time for a header action: it names what is
-// busy, keeps the error to show, and signs out on a 401 instead of showing it.
-function useAction(onSignedOut?: () => void) {
+// busy and keeps the error to show. A sign-out shows no error, since the app
+// is already on its way to the sign-in screen.
+function useAction() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   async function run(name: string, request: () => Promise<unknown>) {
@@ -18,8 +20,7 @@ function useAction(onSignedOut?: () => void) {
       await request();
       return true;
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(describeError(failure));
+      setError(errorText(failure));
       return false;
     } finally {
       setBusy("");
@@ -77,11 +78,13 @@ function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyL
 }
 
 // RunAgain starts the pipeline again from its first step, or, when the
-// failed attempt saved a checkpoint, from the step that failed.
-export function RunAgain({ jobId, fromStep = "", onDone, onSignedOut }: { jobId: string; fromStep?: string; onDone?: Done; onSignedOut?: () => void }) {
-  const { busy, error, run } = useAction(onSignedOut);
+// failed attempt saved a checkpoint, from the step that failed. Every screen
+// that shows the job reads it again once it has started.
+export function RunAgain({ jobId, fromStep = "" }: { jobId: string; fromStep?: string }) {
+  const { busy, error, run } = useAction();
+  const rerunJob = useWrite(JobService.method.rerunJob);
   async function rerun(step: string) {
-    if (await run(step ? "resume" : "full", () => jobs.rerunJob({ jobId, fromStep: step }))) await onDone?.();
+    await run(step ? "resume" : "full", () => rerunJob.mutateAsync({ jobId, fromStep: step }));
   }
   const spinner = <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />;
   return <>
@@ -99,12 +102,11 @@ export function RunAgain({ jobId, fromStep = "", onDone, onSignedOut }: { jobId:
 
 // CancelJob stops a job that is running, queued, at a gate or holding its
 // pull request for review.
-export function CancelJob({ jobId, onDone, onSignedOut }: { jobId: string; onDone?: Done; onSignedOut?: () => void }) {
-  const { busy, error, run } = useAction(onSignedOut);
+export function CancelJob({ jobId }: { jobId: string }) {
+  const { busy, error, run } = useAction();
+  const cancelJob = useWrite(JobService.method.cancelJob);
   async function cancel() {
-    const done = await run("cancel", () => jobs.cancelJob({ jobId }));
-    if (done) await onDone?.();
-    return done;
+    return run("cancel", () => cancelJob.mutateAsync({ jobId }));
   }
   return <>
     <Confirmable icon={Ban} label="Cancel job" question="Cancel this job?" message="Its runner stops the work" confirmLabel="Cancel job" busyLabel="Cancelling" busy={busy === "cancel"} onConfirm={cancel} />
@@ -113,11 +115,19 @@ export function CancelJob({ jobId, onDone, onSignedOut }: { jobId: string; onDon
 }
 
 // DeleteJob removes an ended job for good, then goes back to the jobs list.
-export function DeleteJob({ jobId, onSignedOut }: { jobId: string; onSignedOut?: () => void }) {
-  const { busy, error, run } = useAction(onSignedOut);
+// The job is forgotten, not read again, since there is nothing left to read,
+// and the lists that held it are asked again as the list opens.
+export function DeleteJob({ jobId }: { jobId: string }) {
+  const { busy, error, run } = useAction();
+  const client = useQueryClient();
+  const deleteJob = useWrite(JobService.method.deleteJob, { invalidates: [] });
   async function remove() {
-    const done = await run("delete", () => jobs.deleteJob({ jobId }));
-    if (done) window.location.hash = "#/jobs";
+    const done = await run("delete", () => deleteJob.mutateAsync({ jobId }));
+    if (done) {
+      client.removeQueries({ queryKey: createConnectQueryKey({ schema: JobService.method.getJob, input: { jobId }, cardinality: "finite" }) });
+      client.invalidateQueries({ queryKey: keyOf(JobService.method.listJobs) });
+      window.location.hash = "#/jobs";
+    }
     return done;
   }
   return <>
