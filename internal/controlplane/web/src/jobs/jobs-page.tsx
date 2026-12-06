@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { JobService, ListJobsResponseSchema, type Job, type JobCounts, type ListJobsResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { errorText, pollEvery, useRetry, useRevalidating } from "../query";
+import { errorText, useRetry, useRevalidating } from "../query";
 import {
   boardDoneLimit, filterJobs, listJobsRequest, listPageSize, newestFirst, paginationOf, quickCounts, quickFilters, runningJobs,
   sourcesOf, type QuickFilter,
@@ -22,7 +22,6 @@ import { JobsSkeleton } from "./jobs-skeleton";
 
 const viewKey = "jidoka-jobs-view";
 const filtersKey = "jidoka-jobs-filters";
-const pollMillis = 2000;
 
 type View = "board" | "list";
 type Filters = { source: string; quick: QuickFilter | "" };
@@ -118,7 +117,7 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
   const [quick, setQuick] = useState<QuickFilter | "">(() => savedFilters().quick);
   const [page, setPage] = useState(0);
   const request = listJobsRequest({ view, source, quick, page, pageSize, doneLimit: boardDoneLimit });
-  const answer = useQuery(JobService.method.listJobs, request, { enabled: !controlled, placeholderData: keepPreviousData, refetchInterval: pollEvery(pollMillis) });
+  const answer = useQuery(JobService.method.listJobs, request, { enabled: !controlled, placeholderData: keepPreviousData });
   const { retry, retrying } = useRetry(answer.refetch);
   const refreshing = useRevalidating(answer.isFetching, `${view}|${source}|${quick}|${page}|${pageSize}`);
 

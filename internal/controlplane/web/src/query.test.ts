@@ -3,7 +3,7 @@
 // every screen that shows what it changed, and an answer that was true before a
 // newer one never replaces it. Each is tried in the whole app, against the
 // control plane mockApi stands in for.
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import React, { act } from "react";
 import { JobPage } from "@/job/page";
 import { connectFailure, listJobsFrom, mockApi } from "./test-api";
@@ -107,16 +107,23 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(column("review")).toBe(0);
 });
 
+// changed has the job's stream say that one more event was written, and waits
+// for the page to ask for the job again.
+async function changed(api: ReturnType<typeof install>) {
+  const watching = () => api.streams(JobService.method.watchJob);
+  await eventually(() => expect(watching()).toHaveLength(1));
+  const before = api.calls(JobService.method.getJob).length;
+  watching()[0].push({ seq: 1n, event: { seq: 1n, type: "job.changed" } });
+  await eventually(() => expect(api.calls(JobService.method.getJob)).toHaveLength(before + 1));
+}
+
 test("an older answer cannot replace a newer one", async () => {
-  // Only the page's poll timer is faked, so the test chooses when a poll fires.
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  onTestFinished(() => { vi.useRealTimers(); });
   const waiting = c.getJob({ job: c.job({ id: "j_1", title: "Promote the release", state: JobState.WAITING, gate: { step: "approve-prod", waitingSince: now }, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.WAITING, startedAt: now })] });
   const running = c.getJob({ job: c.job({ id: "j_1", title: "Promote the release", state: JobState.RUNNING, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] });
   const slow = deferred<c.GetJobResponse>();
   let reads = 0;
   let approved = false;
-  mockApi()
+  const api = mockApi()
     .on(RunService.method.listRunEvents, () => c.runEvents())
     .on(JobService.method.approveGate, () => { approved = true; return {}; })
     .on(JobService.method.getJob, () => {
@@ -127,8 +134,8 @@ test("an older answer cannot replace a newer one", async () => {
   await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-gate]"));
 
-  // The poll asks again, and the control plane is slow to answer: it still says waiting.
-  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  // The job's stream says it changed, the page asks again, and the control plane is slow to answer: it still says waiting.
+  await changed(api);
   expect(reads).toBe(2);
 
   // The gate is approved meanwhile, and the answer to that ask, the newer one, says running.
@@ -142,12 +149,10 @@ test("an older answer cannot replace a newer one", async () => {
 });
 
 test("a read that failed shows its error, and an older answer arriving later does not hide it", async () => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  onTestFinished(() => { vi.useRealTimers(); });
   const view = c.getJob({ job: c.job({ id: "j_1", title: "Promote the release", state: JobState.RUNNING, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] });
   const slow = deferred<c.GetJobResponse>();
   let reads = 0;
-  mockApi()
+  const api = mockApi()
     .on(RunService.method.listRunEvents, () => c.runEvents())
     .on(JobService.method.cancelJob, () => ({}))
     .on(JobService.method.getJob, () => {
@@ -158,7 +163,7 @@ test("a read that failed shows its error, and an older answer arriving later doe
     });
   await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-job-actions]"));
-  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  await changed(api);
   expect(reads).toBe(2);
 
   // A change overtakes the slow read, and its read fails.

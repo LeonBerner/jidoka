@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadScenario, now, respond } from "./fixtures.js";
+import { isStream, loadScenario, now, respond } from "./fixtures.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 // heldClock runs before the app, so "9m ago" reads the same on every render.
@@ -25,6 +25,13 @@ export function serve({ port, scenario = "factory" }) {
   const fixtures = loadScenario(scenario);
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
+    if (isStream(url.pathname)) {
+      // A stream with nothing to say, ended at once by an end-stream frame (flag 2, message {}).
+      // Left open, it would keep the page from ever going network idle for sloplint.
+      response.writeHead(200, { "Content-Type": "application/connect+json" });
+      response.end(Buffer.from([2, 0, 0, 0, 2, 0x7b, 0x7d]));
+      return;
+    }
     if (url.pathname.startsWith("/api/")) {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);

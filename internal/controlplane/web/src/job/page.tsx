@@ -3,12 +3,13 @@ import { useQuery } from "@connectrpc/connect-query";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
-import { HistoryKind, JobService, JobState, PullRequestState, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, JobService, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { harnessList, labelList } from "../agents";
-import { errorText, pollEvery, useRetry } from "../query";
-import { childState, failureReason, isFinished, jobState, type JobStateName } from "../jobs";
-import { groupExecutions, pipeline, pollEvents } from "../step-log";
+import { useLiveJob } from "../live";
+import { errorText, useRetry } from "../query";
+import { failureReason, isFinished, jobState, type JobStateName } from "../jobs";
+import { groupExecutions, pipeline } from "../step-log";
 import { CancelJob, DeleteJob, RunAgain } from "./actions";
 import { Attempt } from "./attempt";
 import { ChainedPipelines } from "./chained";
@@ -20,7 +21,6 @@ import { MergeGatePanel } from "./merge-gate";
 import { FailurePanel, Prompt, ResultPanel } from "./outcome";
 import { Pipeline } from "./pipeline";
 import { JobSkeleton } from "./skeleton";
-import { pollMillis } from "./use-runs-events";
 
 export { formatCountdown } from "./gate-panel";
 
@@ -126,25 +126,13 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   </Frame>;
 }
 
-// pollJob says whether a job can still change on its own, so JobPage should
-// keep polling its detail. A job in done, failed or cancelled with no active
-// run and no pull request that is open or waiting for checks has reached a
-// terminal state.
-export function pollJob(detail: GetJobResponse | null | undefined): boolean {
-  if (!detail?.job) return true;
-  const { job, runs, children } = detail;
-  if (job.state !== JobState.DONE && job.state !== JobState.FAILED && job.state !== JobState.CANCELLED) return true;
-  if (runs.some(pollEvents)) return true;
-  if (job.pullRequest?.state === PullRequestState.OPEN || job.pullRequest?.waitsForChecks) return true;
-  return children.some(child => !isFinished(childState(child)));
-}
-
-// JobPage loads one job and polls it while it can still change. The job is
+// JobPage loads one job and keeps it current from the job's stream. The job is
 // cached under its ID, so a reply for a job someone has left never shows under
 // another, going back to one shows what it last said at once, and anything
 // that changes the job, here or on another screen, asks for it again.
 export function JobPage({ jobID, role = UserRole.ADMIN }: { jobID: string; role?: UserRole }) {
-  const answer = useQuery(JobService.method.getJob, { jobId: jobID }, { refetchInterval: pollEvery(pollMillis, pollJob) });
+  useLiveJob(jobID);
+  const answer = useQuery(JobService.method.getJob, { jobId: jobID });
   const { retry, retrying } = useRetry(answer.refetch);
   const error = errorText(answer.error);
   const detail = answer.data;
