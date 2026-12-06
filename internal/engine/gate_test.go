@@ -3,8 +3,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,11 +11,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -547,7 +549,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		if msg := lastMessage(t, e, tk.ID); msg != wantMsg {
 			t.Fatalf("message = %q, want %q", msg, wantMsg)
 		}
-		runList, err := e.Store.Runs(t.Context(), tk.ID)
+		runList, err := e.Runs.ForJob(t.Context(), tk.ID)
 		if err != nil || len(runList) != 1 || runList[0].Status != runs.Failed || runList[0].FailedStep != "approve-prod" {
 			t.Fatalf("runs = %+v, err = %v", runList, err)
 		}
@@ -682,10 +684,11 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	store1 := tickets.New(store1DB)
+	runs1 := runstore.New(store1DB)
+	store1 := tickets.New(store1DB, runs1)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
-	e1 := New(Options{Store: store1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
+	e1 := New(Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e1.now = func() time.Time { return now }
 
 	tk, _, err := store1.CreateTicket(t.Context(), tickets.NewTicket{
@@ -744,11 +747,12 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	store2 := tickets.New(store2DB)
+	runs2 := runstore.New(store2DB)
+	store2 := tickets.New(store2DB, runs2)
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
-	e2 := New(Options{Store: store2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
+	e2 := New(Options{Store: store2, Runs: runs2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e2.now = func() time.Time { return now }
 
 	reloaded, err := store2.Ticket(t.Context(), tk.ID)
@@ -847,8 +851,8 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 			State:    string(runs.Waiting),
 			GateStep: "approve-spec",
 		})
-		if !errors.Is(err, tickets.ErrNotFound) {
-			t.Fatalf("Complete(missing) = %v, want %v", err, tickets.ErrNotFound)
+		if !errors.Is(err, runstore.ErrNotFound) {
+			t.Fatalf("Complete(missing) = %v, want %v", err, runstore.ErrNotFound)
 		}
 	})
 
@@ -899,7 +903,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 		if got.State != jobs.Working {
 			t.Fatalf("state after transient error = %q, want %q", got.State, jobs.Working)
 		}
-		run, err := e.Store.Run(t.Context(), req.RunID)
+		run, err := e.Runs.Get(t.Context(), req.RunID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -938,7 +942,7 @@ func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 		if !ok {
 			t.Fatalf("run %s is for ticket %s, which has no gate", request.RunID, request.TicketID)
 		}
-		if _, _, err := e.Store.CompleteRun(t.Context(), tickets.RunCompletion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
+		if _, _, err := e.Store.CompleteRun(t.Context(), runstore.Completion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

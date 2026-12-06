@@ -20,6 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -408,7 +409,8 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 	t.Cleanup(server.Close)
 
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runs := runstore.New(db)
+	store := tickets.New(db, runs)
 
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	tracker := &GitHubIssues{
@@ -432,7 +434,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 		},
 		Intake: &Intake{
 			Store:         store,
-			FactoryStore:  factory.NewStore(db, store),
+			FactoryStore:  factory.NewStore(db, runs),
 			DefaultPreset: "default",
 			Repositories:  repos,
 			Presets: func(name string) (factory.Preset, bool) {

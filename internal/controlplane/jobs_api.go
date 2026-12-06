@@ -16,6 +16,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -125,7 +126,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	running, err := s.store.RunningTicketIDs(ctx)
+	running, err := s.runs.RunningJobIDs(ctx)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -169,7 +170,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
-	history, err := s.store.Runs(ctx, id)
+	history, err := s.runs.ForJob(ctx, id)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -342,14 +343,14 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (tickets
 
 // jobFor is the API's job for a ticket the caller just changed.
 func (s *Server) jobFor(ctx context.Context, ticket tickets.Ticket) (*jidokav1.Job, error) {
-	history, err := s.store.Runs(ctx, ticket.ID)
+	history, err := s.runs.ForJob(ctx, ticket.ID)
 	if err != nil {
 		return nil, err
 	}
 	return s.jobMessage(ticket, jobStateOf(ticket, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, ticket, history), ticket)), nil
 }
 
-func anyRunning(history []tickets.Run) bool {
+func anyRunning(history []runstore.Run) bool {
 	for _, run := range history {
 		if run.Status == runs.Running {
 			return true
@@ -409,7 +410,7 @@ func (s *Server) jobMessage(ticket tickets.Ticket, state jidokav1.JobState, runs
 	return job
 }
 
-func runMessage(run tickets.Run) *jidokav1.Run {
+func runMessage(run runstore.Run) *jidokav1.Run {
 	message := &jidokav1.Run{
 		Id:              run.ID,
 		State:           runStates.value(run.Status, jidokav1.RunState_RUN_STATE_UNSPECIFIED),

@@ -25,6 +25,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -32,6 +33,7 @@ import (
 type fixture struct {
 	server   *Server
 	store    *tickets.Store
+	runs     *runstore.Store
 	identity *identity.Store
 	fleet    *fleet.Store
 	http     *httptest.Server
@@ -54,7 +56,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	web := httptest.NewServer(server.Handler())
 	t.Cleanup(web.Close)
-	return &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
+	return &fixture{server: server, store: store, runs: stores.Runs, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
 }
 
 func testConfig() config.Config {

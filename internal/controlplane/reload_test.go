@@ -29,6 +29,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -87,9 +88,10 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
-	runners := fleet.New(db, store)
-	stores := Stores{Tickets: store, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
+	runners := fleet.New(db, runStore)
+	stores := Stores{Tickets: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runStore)}
 	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)

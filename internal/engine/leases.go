@@ -11,7 +11,7 @@ import (
 const LeaseDuration = 10 * time.Minute
 
 func (e *Engine) expireLeases(ctx context.Context) error {
-	expired, err := e.Store.ExpireLeases(ctx)
+	expired, err := e.Runs.ExpireLeases(ctx)
 	if err != nil {
 		return err
 	}

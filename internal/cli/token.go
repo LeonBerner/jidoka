@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +29,7 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 // out of the fleet, which is why it needs the fleet store, and that one the
 // run data.
 func identityOn(db *database.DB) *identity.Store {
-	return identity.New(db, fleet.New(db, tickets.New(db)))
+	return identity.New(db, fleet.New(db, runstore.New(db)))
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {

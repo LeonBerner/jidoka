@@ -29,6 +29,7 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -54,6 +55,7 @@ type Server struct {
 	reloadMu sync.Mutex
 	config   config.Config
 	store    *tickets.Store
+	runs     *runstore.Store
 	// leases elect the leader that runs the background workers.
 	leases   *database.Leases
 	identity *identity.Store
@@ -187,6 +189,7 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 // A test that serves none of a module leaves it nil.
 type Stores struct {
 	Tickets  *tickets.Store
+	Runs     *runstore.Store
 	Leases   *database.Leases
 	Identity *identity.Store
 	Fleet    *fleet.Store
@@ -223,6 +226,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	}
 	ticketEngine := engine.New(engine.Options{
 		Store:          store,
+		Runs:           stores.Runs,
 		Snapshots:      stores.Factory,
 		Factory:        loaded,
 		RunTimeout:     jidokaConfig.Server.RunDeadline(),
@@ -275,6 +279,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		now:                  time.Now,
 		config:               jidokaConfig,
 		store:                store,
+		runs:                 stores.Runs,
 		leases:               stores.Leases,
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,

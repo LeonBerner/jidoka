@@ -3,16 +3,18 @@ package engine_test
 import (
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -69,7 +71,8 @@ steps:
 func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
 
 	fac, err := factory.FromSources(triggerFactorySources())
 	if err != nil {
@@ -78,7 +81,7 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 
 	intake := &sources.Intake{
 		Store:         store,
-		FactoryStore:  factory.NewStore(db, store),
+		FactoryStore:  factory.NewStore(db, runStore),
 		DefaultPreset: "parent",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -86,6 +89,7 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 
 	eng := engine.New(engine.Options{
 		Store:      store,
+		Runs:       runStore,
 		Snapshots:  intake.FactoryStore,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
@@ -192,7 +196,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Duplicate completion retry returns ErrRunNotActive and does not duplicate child.
-	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, tickets.ErrRunNotActive) {
+	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("duplicate Complete err = %v, want ErrRunNotActive", err)
 	}
 	// Direct Intake.Trigger retry with same SourceKey is also idempotent.
@@ -324,7 +328,8 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 
 func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -389,7 +394,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	intake := &sources.Intake{
 		Store:         store,
-		FactoryStore:  factory.NewStore(db, store),
+		FactoryStore:  factory.NewStore(db, runStore),
 		DefaultPreset: "gated",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -398,6 +403,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	var triggerCalls int
 	eng := engine.New(engine.Options{
 		Store:      store,
+		Runs:       runStore,
 		Snapshots:  intake.FactoryStore,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
@@ -825,6 +831,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	// Simulate a control-plane restart: brand-new Engine on the same Store.
 	restarted := engine.New(engine.Options{
 		Store:      store,
+		Runs:       eng.Runs,
 		Snapshots:  eng.Snapshots,
 		Factory:    eng.Factory,
 		RunTimeout: 30 * time.Minute,
@@ -1011,6 +1018,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		}
 		restarted := engine.New(engine.Options{
 			Store:      store,
+			Runs:       eng.Runs,
 			Snapshots:  eng.Snapshots,
 			Factory:    changedFactory,
 			RunTimeout: 30 * time.Minute,

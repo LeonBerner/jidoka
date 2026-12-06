@@ -1,14 +1,16 @@
 package tickets
 
 import (
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"math"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // timedRun queues a run at start, starts it waitMinutes later and ends it
@@ -25,7 +27,7 @@ func timedRun(t *testing.T, store *Store, at *time.Time, ticket Ticket, status r
 	}
 	*at = at.Add(time.Duration(runMinutes) * time.Minute)
 	tokens := int64(10)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, endedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, endedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -101,7 +103,7 @@ func runWithStatus(t *testing.T, store *Store, ticket Ticket, status runs.State,
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	tokens, cost := runnerv1.Totals(stages)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: status, Tokens: tokens, Cost: cost, Stages: stages}, end.ended(), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: tokens, Cost: cost, Stages: stages}, end.ended(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }

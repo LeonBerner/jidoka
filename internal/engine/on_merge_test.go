@@ -3,12 +3,13 @@ package engine_test
 import (
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
@@ -17,6 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -34,7 +36,8 @@ type onMergeTestEnv struct {
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -95,7 +98,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 
 	intake := &sources.Intake{
 		Store:         store,
-		FactoryStore:  factory.NewStore(db, store),
+		FactoryStore:  factory.NewStore(db, runStore),
 		DefaultPreset: "feature",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -128,6 +131,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	env.forge.SetPull("owner/repo", env.pull)
 	env.eng = engine.New(engine.Options{
 		Store:      store,
+		Runs:       runStore,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
@@ -643,6 +647,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		// Restarted engine recovers via Tick.
 		restarted := engine.New(engine.Options{
 			Store:      env.store,
+			Runs:       env.eng.Runs,
 			Factory:    env.eng.Factory,
 			RunTimeout: 30 * time.Minute,
 			Handle:     "jidoka-bot",
@@ -694,7 +699,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testing.T) {
 	ctx := t.Context()
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -727,7 +733,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 
 	intake := &sources.Intake{
 		Store:         store,
-		FactoryStore:  factory.NewStore(db, store),
+		FactoryStore:  factory.NewStore(db, runStore),
 		DefaultPreset: "feature",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -760,6 +766,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	const sha = "def1111111111111111111111111111111111111"
 	eng := engine.New(engine.Options{
 		Store:      store,
+		Runs:       runStore,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",

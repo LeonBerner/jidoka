@@ -3,13 +3,15 @@ package tickets
 import (
 	"errors"
 	"fmt"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
@@ -157,14 +159,14 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, transitioned, err := store.CompleteRun(ctx, RunCompletion{
+			_, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
 				RunID:  claim.Run.ID,
 				Status: runs.Succeeded,
 			}, jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished"}}, nil, nil)
 			switch {
 			case err == nil && transitioned:
 				succeeded.Add(1)
-			case errors.Is(err, ErrRunNotActive):
+			case errors.Is(err, runstore.ErrNotActive):
 				notActive.Add(1)
 			default:
 				errCh <- fmt.Errorf("unexpected result: transitioned=%v err=%v", transitioned, err)

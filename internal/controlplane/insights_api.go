@@ -39,7 +39,7 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 }
 
 func (a insightsAPI) GetUsage(ctx context.Context, _ *connect.Request[jidokav1.GetUsageRequest]) (*connect.Response[jidokav1.GetUsageResponse], error) {
-	usage, err := a.server.store.Usage(ctx, usageDays)
+	usage, err := a.server.runs.Usage(ctx, usageDays)
 	if err != nil {
 		return nil, apiError(err)
 	}

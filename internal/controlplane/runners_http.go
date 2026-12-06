@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -52,7 +53,7 @@ type fleetView struct {
 	// Jobs are the running jobs by runner name, oldest first. Only the names in
 	// Runners are read, so the jobs of a runner removed meanwhile drop out.
 	Jobs  map[string][]tickets.RunnerJob
-	Queue tickets.Queue
+	Queue runstore.Queue
 }
 
 func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
@@ -69,7 +70,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 		job.Agents = s.currentAgents(job.Preset, job.Step, job.Harness, job.Model)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
-	queue, err := s.store.Queue(ctx)
+	queue, err := s.runs.QueueStats(ctx)
 	if err != nil {
 		return fleetView{}, err
 	}
@@ -86,9 +87,9 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 // blocked groups the queued runs that no online runner can take by the
 // harnesses and host labels they wait for. specs counts the queued runs by
 // preset and ticket-level overrides.
-func (s *Server) blocked(runners []fleet.Runner, specs []tickets.QueuedSpec) []tickets.HarnessWait {
+func (s *Server) blocked(runners []fleet.Runner, specs []tickets.QueuedSpec) []runstore.HarnessWait {
 	online := s.onlineRunners(runners)
-	byMissing := map[string]*tickets.HarnessWait{}
+	byMissing := map[string]*runstore.HarnessWait{}
 	for _, spec := range specs {
 		missingH, missingL := waitingForFrom(s.state().factory, online, spec.Preset, spec.Harness, spec.Model, spec.RunsOn)
 		if len(missingH) == 0 && len(missingL) == 0 {
@@ -96,7 +97,7 @@ func (s *Server) blocked(runners []fleet.Runner, specs []tickets.QueuedSpec) []t
 		}
 		key := strings.Join(missingH, ",") + "|" + strings.Join(missingL, ",")
 		if byMissing[key] == nil {
-			byMissing[key] = &tickets.HarnessWait{Harnesses: missingH, Labels: missingL}
+			byMissing[key] = &runstore.HarnessWait{Harnesses: missingH, Labels: missingL}
 		}
 		byMissing[key].Waiting += spec.Waiting
 	}
@@ -105,7 +106,7 @@ func (s *Server) blocked(runners []fleet.Runner, specs []tickets.QueuedSpec) []t
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	waits := make([]tickets.HarnessWait, 0, len(keys))
+	waits := make([]runstore.HarnessWait, 0, len(keys))
 	for _, key := range keys {
 		waits = append(waits, *byMissing[key])
 	}
@@ -186,7 +187,7 @@ func missingRequirements(online []fleet.Runner, needsHarnesses, needsLabels []st
 // ownsRun checks that the run was given to this runner, so one runner cannot
 // report on, or stop, another's work.
 func (s *Server) ownsRun(w http.ResponseWriter, r *http.Request, tokenName string) bool {
-	run, err := s.store.Run(r.Context(), r.PathValue("id"))
+	run, err := s.runs.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeRunError(w, err)
 		return false
@@ -239,9 +240,9 @@ func (s *Server) ingestEvents(w http.ResponseWriter, r *http.Request, tokenName 
 	if !decodeJSON(w, r, runnerv1.MaxRunEventBatchBytes, &batch) {
 		return
 	}
-	cursor, err := s.store.IngestRunEvents(r.Context(), r.PathValue("id"), batch.Events)
+	cursor, err := s.runs.IngestEvents(r.Context(), r.PathValue("id"), batch.Events)
 	if err != nil {
-		if errors.Is(err, tickets.ErrRunNotActive) || errors.Is(err, tickets.ErrNotFound) {
+		if errors.Is(err, runstore.ErrNotActive) || errors.Is(err, runstore.ErrNotFound) {
 			writeRunError(w, err)
 			return
 		}
@@ -297,9 +298,9 @@ func writeRunError(w http.ResponseWriter, err error) {
 
 func runErrorStatus(err error) int {
 	switch {
-	case errors.Is(err, tickets.ErrRunNotActive):
+	case errors.Is(err, runstore.ErrNotActive):
 		return http.StatusConflict
-	case errors.Is(err, tickets.ErrNotFound):
+	case errors.Is(err, runstore.ErrNotFound), errors.Is(err, tickets.ErrNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, engine.ErrInvalidCompletion):
 		return http.StatusBadRequest

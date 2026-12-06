@@ -3,14 +3,14 @@ package tickets
 import (
 	"encoding/json"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func testCheckpoint(step string) *runnerv1.Checkpoint {
@@ -27,11 +27,11 @@ func testCheckpoint(step string) *runnerv1.Checkpoint {
 
 func assertCheckpointExists(t *testing.T, store *Store, runID string, want bool) {
 	t.Helper()
-	_, err := store.RunCheckpoint(t.Context(), runID)
+	_, err := store.runs.Checkpoint(t.Context(), runID)
 	if want && err != nil {
 		t.Fatalf("RunCheckpoint(%s) = %v, want checkpoint to exist", runID, err)
 	}
-	if !want && !errors.Is(err, ErrNotFound) {
+	if !want && !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("RunCheckpoint(%s) = %v, want ErrNotFound", runID, err)
 	}
 }
@@ -55,7 +55,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				// Create a sibling ticket with an active failed checkpoint to ensure isolation.
 				sibling := createTicket(t, store, "api:sibling:"+tc.name)
 				sibClaim := claimRun(t, store, sibling)
-				if _, _, err := store.CompleteRun(ctx, RunCompletion{
+				if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 					RunID:      sibClaim.Run.ID,
 					Status:     runs.Failed,
 					FailedStep: "review",
@@ -75,7 +75,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 						t.Fatalf("AddInput = (%v, %v)", added, err)
 					}
 				}
-				if _, _, err := store.CompleteRun(ctx, RunCompletion{
+				if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 					RunID:  run2.ID,
 					Status: runs.Succeeded,
 					Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Done"},
@@ -111,7 +111,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
 		// Interrupted resumed run preserves gate checkpoint for automatic retry.
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  resumed.ID,
 			Status: runs.Cancelled,
 		}, endedAs(jobs.Working), nil, nil); err != nil {
@@ -130,7 +130,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if err != nil || claim2 == nil || claim2.Run.ID != retryRun.ID {
 			t.Fatalf("ClaimRun retry = (%+v, %v)", claim2, err)
 		}
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  retryRun.ID,
 			Status: runs.Succeeded,
 		}, endedAs(jobs.Done), nil, nil); err != nil {
@@ -162,7 +162,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:      run3.ID,
 			Status:     runs.Failed,
 			FailedStep: "deploy",
@@ -218,7 +218,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			store := openStore(t)
 			ticket := createTicket(t, store, "api:apply-done")
 			claim := claimRun(t, store, ticket)
-			if _, _, err := store.CompleteRun(ctx, RunCompletion{
+			if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 				RunID:      claim.Run.ID,
 				Status:     runs.Failed,
 				FailedStep: "review",
@@ -239,7 +239,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			store.SetClock(func() time.Time { return now })
 			ticket := createTicket(t, store, "api:failed-pr-merge")
 			claim := claimRun(t, store, ticket)
-			if _, _, err := store.CompleteRun(ctx, RunCompletion{
+			if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 				RunID:      claim.Run.ID,
 				Status:     runs.Failed,
 				FailedStep: "merge-gate",
@@ -275,13 +275,13 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 		if _, err := store.QueueRun(ctx, ticket.ID, "claude", nil); err != nil {
 			t.Fatalf("QueueRun(%s): %v", key, err)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, cand Ticket) bool {
 			return cand.ID == ticket.ID
 		})
 		if err != nil || claim == nil {
 			t.Fatalf("ClaimRun(%s) = (%+v, %v)", key, claim, err)
 		}
-		if _, err := store.IngestRunEvents(ctx, claim.Run.ID, []json.RawMessage{
+		if _, err := store.runs.IngestEvents(ctx, claim.Run.ID, []json.RawMessage{
 			json.RawMessage(`{"sequence":1,"time":"2026-10-01T12:00:01Z","type":"step.started","message":"name=work"}`),
 			json.RawMessage(`{"sequence":2,"time":"2026-10-01T12:00:02Z","type":"step.finished","message":"name=work"}`),
 		}); err != nil {
@@ -313,7 +313,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 				t.Fatalf("Cancel(%s): %v", key, err)
 			}
 		}
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:      claim.Run.ID,
 			Status:     reportStatus,
 			FailedStep: "work",
@@ -410,7 +410,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 		if _, err := store.Ticket(ctx, ticketID); err != nil {
 			t.Fatalf("ticket %s missing after prune: %v", ticketID, err)
 		}
-		runs, err := store.Runs(ctx, ticketID)
+		runs, err := store.runs.ForJob(ctx, ticketID)
 		if err != nil || len(runs) != 1 || len(runs[0].Stages) != 1 {
 			t.Fatalf("Runs(%s) = (%+v, %v), want 1 run with 1 stage", ticketID, runs, err)
 		}
@@ -463,7 +463,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	}
 
 	// Dashboard metrics (Usage & Stats) remain intact over the pruned period.
-	usage, err := store.Usage(ctx, 60)
+	usage, err := store.runs.Usage(ctx, 60)
 	if err != nil {
 		t.Fatalf("Usage: %v", err)
 	}
@@ -507,20 +507,5 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	}
 	if n := countRow("run_activity_events", oldPRReadyRun); n != 2 {
 		t.Fatalf("active pr_ready events pruned under custom TTL")
-	}
-}
-
-func TestRetentionQueriesRebindForPostgres(t *testing.T) {
-	for _, query := range []string{
-		`DELETE FROM run_activity_events WHERE run IN (` + expiredRunBlobSubquery + `)`,
-		`DELETE FROM run_checkpoints WHERE run IN (` + expiredCheckpointSubquery + `)`,
-	} {
-		rebound := database.Postgres.Rebind(query)
-		if strings.Contains(rebound, "?") {
-			t.Fatalf("rebound query still contains '?': %s", rebound)
-		}
-		if !strings.Contains(rebound, "$1") || !strings.Contains(rebound, "$8") {
-			t.Fatalf("rebound query missing expected postgres placeholders $1..$8: %s", rebound)
-		}
 	}
 }

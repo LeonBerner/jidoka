@@ -81,7 +81,7 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 			t.Fatalf("%s by another runner = %d: %s", path, response.StatusCode, data)
 		}
 	}
-	got, err := f.store.Run(t.Context(), run.RunID)
+	got, err := f.runs.Get(t.Context(), run.RunID)
 	if err != nil || got.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", got, err)
 	}

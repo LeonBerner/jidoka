@@ -46,6 +46,7 @@ var cores = []string{
 var controlPlane = []string{
 	"internal/jobs",
 	"internal/runs",
+	"internal/runs/store/...",
 	"internal/controlplane/...",
 	"internal/engine/...",
 	"internal/database/...",
@@ -117,9 +118,14 @@ var rules = []rule{
 		why:     "the factory owns the automations, projects and factory_snapshots tables and reaches run data only through an interface it defines",
 	},
 	{
+		from:    []string{"internal/runs/store/..."},
+		mayOnly: append(append([]string{"internal/database/...", "internal/runs/store/..."}, shared...), "internal/runs"),
+		why:     "the runs store owns the run tables and knows no job: it reads the run lifecycle, and the module that owns the jobs calls it",
+	},
+	{
 		from:    []string{"internal/tickets/..."},
-		mayOnly: append(append([]string{"internal/database/..."}, shared...), cores...),
-		why:     "storage records what the lifecycles decide and never decides itself",
+		mayOnly: append(append([]string{"internal/database/...", "internal/runs/store/..."}, shared...), cores...),
+		why:     "storage records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
 	},
 
 	{

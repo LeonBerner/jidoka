@@ -8,6 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -17,7 +18,8 @@ import (
 func openTestStores(t *testing.T) Stores {
 	t.Helper()
 	db := databasetest.Open(t)
-	store := tickets.New(db)
-	runners := fleet.New(db, store)
-	return Stores{Tickets: store, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	runs := runstore.New(db)
+	store := tickets.New(db, runs)
+	runners := fleet.New(db, runs)
+	return Stores{Tickets: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runs)}
 }

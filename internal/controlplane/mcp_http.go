@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -530,7 +531,7 @@ const (
 
 // jobState maps a ticket to an MCP job state. A ticket with an open pull
 // request and nothing running is done. Its pull request's own state is pr_state.
-func jobState(ticket tickets.Ticket, history []tickets.Run) string {
+func jobState(ticket tickets.Ticket, history []runstore.Run) string {
 	switch ticket.State {
 	case jobs.Working:
 		for _, run := range history {
@@ -553,7 +554,7 @@ func jobState(ticket tickets.Ticket, history []tickets.Run) string {
 // mcpJobState maps a ticket to its MCP job state, distinguishing pr_ready jobs
 // waiting on CI auto-merge ("waiting_for_ci") and held/unshipped PRs
 // ("needs_you") from merged/finished jobs ("done").
-func mcpJobState(ticket tickets.Ticket, history []tickets.Run) string {
+func mcpJobState(ticket tickets.Ticket, history []runstore.Run) string {
 	if ticket.State == jobs.PRReady {
 		if isWaitingForCI(ticket) {
 			return mcpJobWaitingForCI
@@ -750,14 +751,14 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 	forges := s.state().forges
 	jobs := make([]mcpJobSummary, 0, len(matched))
 	for _, ticket := range matched {
-		history, err := s.store.Runs(ctx, ticket.ID)
+		history, err := s.runs.ForJob(ctx, ticket.ID)
 		if err != nil {
 			return nil, err
 		}
 		state := mcpJobState(ticket, history)
 		var currentStep string
 		if state == JobRunning {
-			if currentStep, err = s.store.CurrentStep(ctx, ticket.ID); err != nil {
+			if currentStep, err = s.runs.CurrentStep(ctx, ticket.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -816,7 +817,7 @@ func (s *Server) mcpListAutomations(ctx context.Context, raw []byte) (any, error
 			NextDue:    status.NextDue,
 		}
 		if status.LastTicket != nil {
-			history, err := s.store.Runs(ctx, status.LastTicket.ID)
+			history, err := s.runs.ForJob(ctx, status.LastTicket.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -1091,7 +1092,7 @@ func (s *Server) mcpGetStats(ctx context.Context, raw []byte) (any, error) {
 }
 
 func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJobDetail, error) {
-	history, err := s.store.Runs(ctx, ticket.ID)
+	history, err := s.runs.ForJob(ctx, ticket.ID)
 	if err != nil {
 		return mcpJobDetail{}, err
 	}
@@ -1142,7 +1143,7 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 		}
 	}
 
-	var latestRun *tickets.Run
+	var latestRun *runstore.Run
 	var startedSteps []string
 	if len(history) > 0 {
 		latestRun = &history[len(history)-1]
@@ -1150,7 +1151,7 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 		if latestRun.Report != nil {
 			detail.Summary = latestRun.Report.Summary
 		}
-		progress, err := s.store.RunProgress(ctx, latestRun.ID)
+		progress, err := s.runs.Progress(ctx, latestRun.ID)
 		if err != nil {
 			return mcpJobDetail{}, err
 		}
@@ -1159,7 +1160,7 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 			detail.CurrentStep = progress.Step
 		}
 		if len(latestRun.Stages) == 0 {
-			startedSteps, err = s.store.RunStartedSteps(ctx, latestRun.ID)
+			startedSteps, err = s.runs.StartedSteps(ctx, latestRun.ID)
 			if err != nil {
 				return mcpJobDetail{}, err
 			}
@@ -1174,7 +1175,7 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 
 // buildMCPSteps merges the preset's planned steps with the latest run's
 // recorded stages (once finished) or started step events (while running).
-func buildMCPSteps(preset []stepView, latestRun *tickets.Run, started []string) []mcpJobStep {
+func buildMCPSteps(preset []stepView, latestRun *runstore.Run, started []string) []mcpJobStep {
 	if latestRun == nil {
 		steps := make([]mcpJobStep, 0, len(preset))
 		for _, step := range preset {
@@ -1272,7 +1273,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	history, err := s.store.Runs(ctx, id)
+	history, err := s.runs.ForJob(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1281,7 +1282,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 		return mcpJobOutput{JobID: ticket.ID, State: state, Cursor: args.After}, nil
 	}
 
-	var run *tickets.Run
+	var run *runstore.Run
 	if runID := strings.TrimSpace(args.RunID); runID != "" {
 		for index := range history {
 			if history[index].ID == runID {
@@ -1297,7 +1298,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 	}
 
 	stepFilter := strings.TrimSpace(args.Step)
-	currentStep, err := s.store.RunStepAt(ctx, run.ID, args.After)
+	currentStep, err := s.runs.StepAt(ctx, run.ID, args.After)
 	if err != nil {
 		return nil, err
 	}
@@ -1322,7 +1323,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 	}
 
 	for pageNum := 0; pageNum < mcpMaxOutputPages; pageNum++ {
-		page, err := s.store.RunEvents(ctx, run.ID, cursor)
+		page, err := s.runs.Events(ctx, run.ID, cursor)
 		if err != nil {
 			return nil, err
 		}
@@ -1335,7 +1336,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 			if json.Unmarshal(rawEvent, &event) != nil {
 				continue
 			}
-			if name, ok := tickets.EventStepName(event); ok {
+			if name, ok := runstore.EventStepName(event); ok {
 				currentStep = name
 				cursor = event.Sequence
 				continue

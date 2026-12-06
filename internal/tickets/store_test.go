@@ -5,22 +5,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func openStore(t *testing.T) *Store {
 	t.Helper()
-	return New(databasetest.Open(t))
+	db := databasetest.Open(t)
+	return New(db, runstore.New(db))
 }
 
 func request(key string) NewTicket {
@@ -150,7 +153,7 @@ func reported(state jobs.State) runs.State {
 
 func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
 	t.Helper()
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: runID, Status: reported(state)}, endedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: runID, Status: reported(state)}, endedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -254,14 +257,14 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	claim := claimRun(t, store, ticket)
 	tokens, cost := int64(12), 0.5
 	report := &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Stuck"}
-	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.RunEnded{Report: report}, nil, nil)
+	_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.RunEnded{Report: report}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := reload(t, store, ticket.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s", got.State)
 	}
-	run, _ := store.Run(t.Context(), claim.Run.ID)
+	run, _ := store.runs.Get(t.Context(), claim.Run.ID)
 	if run.Status != runs.Succeeded || *run.Tokens != 12 || *run.Cost != 0.5 || run.Report.Summary != "Stuck" || run.EndedAt == nil {
 		t.Fatalf("run = %+v", run)
 	}
@@ -269,7 +272,7 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	if entries[1].Kind != EntryReport || entries[2].Kind != EntryMessage || entries[2].Body != "Stuck" {
 		t.Fatalf("entries = %+v", entries)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); !errors.Is(err, ErrRunNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("second completion: %v", err)
 	}
 }
@@ -278,17 +281,17 @@ func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
-	if _, err := store.RunPatch(t.Context(), claim.Run.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := store.runs.Patch(t.Context(), claim.Run.ID); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("patch before completion: %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n\x00binary")
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, endedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if body, err := store.RunPatch(t.Context(), claim.Run.ID); err != nil || string(body) != string(patch) {
+	if body, err := store.runs.Patch(t.Context(), claim.Run.ID); err != nil || string(body) != string(patch) {
 		t.Fatalf("patch = %q, %v", body, err)
 	}
-	runs, err := store.Runs(t.Context(), ticket.ID)
+	runs, err := store.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 || !runs[0].Patch {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -298,13 +301,13 @@ func TestARunWithoutAPatchSaysSo(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Failed}, endedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Failed}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if run, err := store.Run(t.Context(), claim.Run.ID); err != nil || run.Patch {
+	if run, err := store.runs.Get(t.Context(), claim.Run.ID); err != nil || run.Patch {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
-	if _, err := store.RunPatch(t.Context(), claim.Run.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := store.runs.Patch(t.Context(), claim.Run.ID); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("patch: %v", err)
 	}
 }
@@ -319,10 +322,10 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 		{Name: "test", Kind: "script", State: "failed", DurationMillis: 20, Error: "command exited with status 1"},
 		{Name: "review", Kind: "agent", State: runnerv1.StageSkipped, Tokens: &tokens, CostUnknown: true},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, endedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	runs, err := store.Runs(t.Context(), ticket.ID)
+	runs, err := store.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 || len(runs[0].Stages) != 3 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -358,7 +361,7 @@ func TestAFailedRunIgnoresWaitingInput(t *testing.T) {
 	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryCI, Author: "github", Body: "CI failed on abc", SourceKey: "github:ci:abc"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := reload(t, store, ticket.ID); got.State != jobs.Failed {
@@ -373,14 +376,14 @@ func TestEndedTicketIgnoresWaitingInputAndCompletion(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil)
+	_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil)
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
 	if got := reload(t, store, ticket.ID); got.State != jobs.Cancelled {
 		t.Fatalf("state = %s", got.State)
 	}
-	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != runs.Cancelled {
+	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Cancelled {
 		t.Fatalf("status = %s", run.Status)
 	}
 	if _, added, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "bob", Body: "late"}); err != nil || added {
@@ -533,30 +536,30 @@ func TestTurnsSinceHumanRestartsOnHumanInput(t *testing.T) {
 func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	store := openStore(t)
 	now := time.Now()
-	store.now = func() time.Time { return now }
+	store.SetClock(func() time.Time { return now })
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
 	if cancel, err := store.RenewLease(t.Context(), claim.Run.ID, now.Add(10*time.Minute)); err != nil || cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
 	now = now.Add(9 * time.Minute)
-	if count, err := store.ExpireLeases(t.Context()); err != nil || count != 0 {
+	if count, err := store.runs.ExpireLeases(t.Context()); err != nil || count != 0 {
 		t.Fatalf("count = %d, err = %v", count, err)
 	}
 	now = now.Add(2 * time.Minute)
-	if count, err := store.ExpireLeases(t.Context()); err != nil || count != 1 {
+	if count, err := store.runs.ExpireLeases(t.Context()); err != nil || count != 1 {
 		t.Fatalf("count = %d, err = %v", count, err)
 	}
-	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
+	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}
-	if _, err := store.RenewLease(t.Context(), claim.Run.ID, now); !errors.Is(err, ErrRunNotActive) {
+	if _, err := store.RenewLease(t.Context(), claim.Run.ID, now); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("expired run renewed: %v", err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); !errors.Is(err, ErrRunNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("expired run completed: %v", err)
 	}
-	if _, err := store.RenewLease(t.Context(), "run_unknown", now); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RenewLease(t.Context(), "run_unknown", now); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("unknown run: %v", err)
 	}
 }
@@ -586,7 +589,7 @@ func TestCancelStopsQueuedRun(t *testing.T) {
 	if _, err = store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.Run(t.Context(), run.ID); got.Status != runs.Cancelled {
+	if got, _ := store.runs.Get(t.Context(), run.ID); got.Status != runs.Cancelled {
 		t.Fatalf("status = %s", got.Status)
 	}
 	if claim, _ := store.ClaimRun(context.Background(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -635,24 +638,24 @@ func TestIngestRunEventsIsOrderedAndIdempotent(t *testing.T) {
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
 	id := claim.Run.ID
-	if cursor, err := store.IngestRunEvents(t.Context(), id, []json.RawMessage{event(1, "a"), event(2, "b")}); err != nil || cursor != 2 {
+	if cursor, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(1, "a"), event(2, "b")}); err != nil || cursor != 2 {
 		t.Fatalf("cursor = %d, err = %v", cursor, err)
 	}
-	if cursor, err := store.IngestRunEvents(t.Context(), id, []json.RawMessage{event(2, "b"), event(3, "c")}); err != nil || cursor != 3 {
+	if cursor, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(2, "b"), event(3, "c")}); err != nil || cursor != 3 {
 		t.Fatalf("replay cursor = %d, err = %v", cursor, err)
 	}
-	if _, err := store.IngestRunEvents(t.Context(), id, []json.RawMessage{event(5, "e")}); err == nil {
+	if _, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(5, "e")}); err == nil {
 		t.Fatal("gap accepted")
 	}
-	if _, err := store.IngestRunEvents(t.Context(), id, []json.RawMessage{event(1, "different")}); err == nil {
+	if _, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(1, "different")}); err == nil {
 		t.Fatal("conflict accepted")
 	}
-	page, err := store.RunEvents(t.Context(), id, 1)
+	page, err := store.runs.Events(t.Context(), id, 1)
 	if err != nil || page.Cursor != 3 || len(page.Events) != 2 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
 	completeRun(t, store, id, jobs.Done)
-	if _, err := store.IngestRunEvents(t.Context(), id, []json.RawMessage{event(4, "d")}); !errors.Is(err, ErrRunNotActive) {
+	if _, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(4, "d")}); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("ended run accepted events: %v", err)
 	}
 }
@@ -663,7 +666,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := New(db)
+	store := New(db, runstore.New(db))
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
 	if err := db.Close(); err != nil {
@@ -674,7 +677,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopenedDB.Close()
-	if run, err := New(reopenedDB).Run(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
+	if run, err := New(reopenedDB, runstore.New(reopenedDB)).runs.Get(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
 }
@@ -693,9 +696,9 @@ func TestListTicketsLimitsToTheNewest(t *testing.T) {
 func TestListTicketsPutsANewerFinishedTicketFirst(t *testing.T) {
 	store := openStore(t)
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	store.now = func() time.Time { return start }
+	store.SetClock(func() time.Time { return start })
 	active := createTicket(t, store, "api:active")
-	store.now = func() time.Time { return start.Add(time.Minute) }
+	store.SetClock(func() time.Time { return start.Add(time.Minute) })
 	finished := createTicket(t, store, "api:finished")
 	if _, err := store.Cancel(t.Context(), finished.ID, "alice"); err != nil {
 		t.Fatal(err)
@@ -716,7 +719,7 @@ func TestListTicketsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 	createdIDs := make([]string, 0, totalTickets)
 	for index := range totalTickets {
 		at := start.Add(time.Duration(index) * time.Second)
-		store.now = func() time.Time { return at }
+		store.SetClock(func() time.Time { return at })
 		ticket := createTicket(t, store, fmt.Sprintf("api:%d", index))
 		createdIDs = append(createdIDs, ticket.ID)
 	}
@@ -774,7 +777,7 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 		step++
 		return start.Add(time.Duration(step) * time.Minute)
 	}
-	store.now = nextTime
+	store.SetClock(nextTime)
 
 	newFrom := func(origin, key string) Ticket {
 		t.Helper()
@@ -798,7 +801,7 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), runningTicket.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
-	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ Run, cand Ticket) bool { return cand.ID == runningTicket.ID }); err != nil || claim == nil {
+	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ runstore.Run, cand Ticket) bool { return cand.ID == runningTicket.ID }); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	queuedTicket := newFrom("linear", "linear:2")
@@ -864,7 +867,7 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 		tick++
 		return start.Add(time.Duration(tick) * time.Minute)
 	}
-	store.now = advance
+	store.SetClock(advance)
 
 	// Create 22 active tickets FIRST (older than all finished tickets) plus 2 in-review
 	// (pr_ready) tickets to prove neither queued/running nor in-review jobs are dropped
@@ -1002,7 +1005,7 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 		}
 		wanted = ticket
 	}
-	accept := func(_ Run, ticket Ticket) bool { return ticket.ID == wanted.ID }
+	accept := func(_ runstore.Run, ticket Ticket) bool { return ticket.ID == wanted.ID }
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept)
 	if err != nil || claim == nil || claim.Ticket.ID != wanted.ID {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
@@ -1035,13 +1038,13 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
 		t.Fatalf("revived: stop = %v, err = %v", stop, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: old.ID, Status: runs.Succeeded}, endedAs(jobs.PRReady), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Succeeded}, endedAs(jobs.PRReady), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != jobs.Working {
 		t.Fatalf("the cancelled run's result landed: state = %s", got.State)
 	}
-	if got, _ := store.Run(t.Context(), old.ID); got.Status != runs.Cancelled {
+	if got, _ := store.runs.Get(t.Context(), old.ID); got.Status != runs.Cancelled {
 		t.Fatalf("old run status = %s", got.Status)
 	}
 }
@@ -1053,7 +1056,7 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: old.ID, Status: runs.Cancelled}, endedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Cancelled}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
@@ -1075,7 +1078,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	ticket := createTicket(t, store, "api:reply-merged")
 	run := claimRun(t, store, ticket).Run
 	merged := time.Now().Add(-time.Hour)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run.ID, Status: runs.Succeeded}, jobs.RunEnded{
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobs.RunEnded{
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"},
 		PR:     &jobs.PR{Number: 7, Merged: true, ChangedAt: merged},
 	}, nil, nil); err != nil {
@@ -1090,7 +1093,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	}
 	// A subsequent rerun after failing with no PR preserves PreviousPRNumber.
 	second := claimRun(t, store, again).Run
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	third, err := store.Rerun(t.Context(), ticket.ID, "alice")
@@ -1106,7 +1109,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:reply-open")
 	run := claimRun(t, store, ticket).Run
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run.ID, Status: runs.Succeeded}, endedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, endedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Reply(t.Context(), ticket.ID, "alice", []jobs.Comment{{Body: "Rename it."}})
@@ -1156,12 +1159,12 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 		t.Helper()
 		ticket := createTicket(t, store, key)
 		claim := claimRun(t, store, ticket)
-		if _, err := store.IngestRunEvents(ctx, claim.Run.ID, []json.RawMessage{
+		if _, err := store.runs.IngestEvents(ctx, claim.Run.ID, []json.RawMessage{
 			json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:01:00Z","type":"step.started","message":"name=work"}`),
 		}); err != nil {
 			t.Fatalf("IngestRunEvents: %v", err)
 		}
-		completion := RunCompletion{
+		completion := runstore.Completion{
 			RunID:      claim.Run.ID,
 			Status:     runs.Failed,
 			FailedStep: "work",
@@ -1191,7 +1194,7 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 			claim2 := claimRun(t, store, ticket)
 			if finalState == jobs.Failed {
 				checkpointRunID = claim2.Run.ID
-				if _, _, err := store.CompleteRun(ctx, RunCompletion{
+				if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 					RunID:      claim2.Run.ID,
 					Status:     runs.Failed,
 					FailedStep: "work",
@@ -1310,8 +1313,8 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		store := openStore(t)
 		running := createTicket(t, store, "api:running-cancel")
 		claim := claimRun(t, store, running)
-		if claim.Run.TicketID != running.ID {
-			t.Fatalf("claimed run for %s, want %s", claim.Run.TicketID, running.ID)
+		if claim.Run.JobID != running.ID {
+			t.Fatalf("claimed run for %s, want %s", claim.Run.JobID, running.ID)
 		}
 		if _, err := store.Cancel(ctx, running.ID, "alice"); err != nil {
 			t.Fatal(err)
@@ -1324,7 +1327,7 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		}
 
 		// Once the running run finishes, the cancelled ticket can be deleted.
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteTicket(ctx, running.ID); err != nil {

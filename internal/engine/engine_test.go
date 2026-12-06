@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
@@ -16,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -41,10 +43,12 @@ func reviewsAt(times ...time.Time) []forge.Review {
 func newEngine(t *testing.T) *Engine {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
 	return New(Options{
 		Store:      store,
-		Snapshots:  factory.NewStore(db, store),
+		Runs:       runStore,
+		Snapshots:  factory.NewStore(db, runStore),
 		Factory:    &factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}},
 		RunTimeout: time.Hour,
 		Handle:     "jidoka-bot",
@@ -315,8 +319,8 @@ func TestTickQueuesOneRunPerTicket(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runList, err := e.Store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != tickets.RunKindAgent {
+	runList, err := e.Runs.ForJob(t.Context(), ticket.ID)
+	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != runstore.KindAgent {
 		t.Fatalf("runs = %+v, err = %v", runList, err)
 	}
 }
@@ -355,7 +359,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		}
 		// The run's own report carries the same outcome, so the job page and
 		// the API agree with the ticket.
-		runList, err := e.Store.Runs(t.Context(), ticket.ID)
+		runList, err := e.Runs.ForJob(t.Context(), ticket.ID)
 		if err != nil || len(runList) != 1 || runList[0].Report == nil || runList[0].Report.Outcome+": Done" != test.want {
 			t.Fatalf("pr %+v: runs = %+v, err = %v", test.pr, runList, err)
 		}
@@ -441,7 +445,7 @@ func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	if message := lastMessage(t, e, ticket.ID); message != want {
 		t.Fatalf("message = %q\nwant %q", message, want)
 	}
-	if body, err := e.Store.RunPatch(t.Context(), request.RunID); err != nil || string(body) != string(completion.Patch) {
+	if body, err := e.Runs.Patch(t.Context(), request.RunID); err != nil || string(body) != string(completion.Patch) {
 		t.Fatalf("patch = %q, %v", body, err)
 	}
 }
@@ -466,7 +470,7 @@ func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, tickets.ErrRunNotActive) {
+	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -507,7 +511,7 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	if got := state(t, e, ticket.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
-	run, _ := e.Store.Run(t.Context(), first.RunID)
+	run, _ := e.Runs.Get(t.Context(), first.RunID)
 	if run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}
