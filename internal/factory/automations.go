@@ -12,6 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 )
 
 // SavedAutomation is an automation created in the web app or API. Automations
@@ -33,29 +34,31 @@ type SavedAutomation struct {
 	UpdatedAt  time.Time         `json:"updated_at"`
 }
 
-const automationColumns = `name,repo,COALESCE(base_branch,''),preset,prompt,schedule,timezone,harness,model,COALESCE(runs_on,''),COALESCE(vars,''),created_by,created_at,updated_at`
-
-type scanner interface{ Scan(...any) error }
-
-func scanAutomation(row scanner) (SavedAutomation, error) {
-	var a SavedAutomation
-	var runsOn, rawVars, created, updated string
-	if err := row.Scan(&a.Name, &a.Repo, &a.BaseBranch, &a.Pipeline, &a.Prompt, &a.Schedule, &a.Timezone, &a.Harness, &a.Model, &runsOn, &rawVars, &a.CreatedBy, &created, &updated); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return SavedAutomation{}, ErrNotFound
-		}
-		return SavedAutomation{}, err
+// savedAutomation reads an automation as the database keeps it. Its pipeline
+// is in the preset column, which the schema has not renamed.
+func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
+	a := SavedAutomation{
+		Name:       row.Name,
+		Repo:       row.Repo,
+		BaseBranch: row.BaseBranch,
+		Pipeline:   row.Preset,
+		Prompt:     row.Prompt,
+		Schedule:   row.Schedule,
+		Timezone:   row.Timezone,
+		Harness:    row.Harness,
+		Model:      row.Model,
+		RunsOn:     splitLabels(row.RunsOn),
+		CreatedBy:  row.CreatedBy,
 	}
-	a.RunsOn = splitLabels(runsOn)
 	var err error
-	if a.Vars, err = decodeVars(rawVars); err != nil {
+	if a.Vars, err = decodeVars(row.Vars); err != nil {
 		return SavedAutomation{}, err
 	}
-	if at, err := time.Parse(time.RFC3339Nano, created); err == nil {
-		a.CreatedAt = at
+	if at := parseStamp(row.CreatedAt); at != nil {
+		a.CreatedAt = *at
 	}
-	if at, err := time.Parse(time.RFC3339Nano, updated); err == nil {
-		a.UpdatedAt = at
+	if at := parseStamp(row.UpdatedAt); at != nil {
+		a.UpdatedAt = *at
 	}
 	return a, nil
 }
@@ -78,25 +81,30 @@ func (a SavedAutomation) stored() (runsOn, vars string, err error) {
 
 // Automations lists the UI-managed automations, ordered by name.
 func (s *Store) Automations(ctx context.Context) ([]SavedAutomation, error) {
-	rows, err := s.db.Q().QueryContext(ctx, `SELECT `+automationColumns+` FROM automations ORDER BY name`)
+	rows, err := s.pool.ListAutomations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	list := []SavedAutomation{}
-	for rows.Next() {
-		a, err := scanAutomation(rows)
+	list := make([]SavedAutomation, 0, len(rows))
+	for _, row := range rows {
+		a, err := savedAutomation(row)
 		if err != nil {
 			return nil, err
 		}
 		list = append(list, a)
 	}
-	return list, rows.Err()
+	return list, nil
 }
 
 // Automation returns one UI-managed automation by name.
 func (s *Store) Automation(ctx context.Context, name string) (SavedAutomation, error) {
-	return scanAutomation(s.db.Q().QueryRowContext(ctx, `SELECT `+automationColumns+` FROM automations WHERE name=?`, name))
+	row, err := s.pool.GetAutomation(ctx, name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return SavedAutomation{}, ErrNotFound
+	} else if err != nil {
+		return SavedAutomation{}, err
+	}
+	return savedAutomation(row)
 }
 
 // CreateAutomation saves a new UI-managed automation. It returns
@@ -106,14 +114,24 @@ func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 	if err != nil {
 		return SavedAutomation{}, err
 	}
-	now := database.Stamp(s.now())
-	_, err = s.db.Q().ExecContext(ctx,
-		`INSERT INTO automations(name,repo,base_branch,preset,prompt,schedule,timezone,harness,model,runs_on,vars,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		a.Name, a.Repo, a.BaseBranch, a.Pipeline, a.Prompt, a.Schedule, a.Timezone, a.Harness, a.Model, runsOn, vars, a.CreatedBy, now, now)
-	if err != nil {
-		if database.IsUniqueViolation(err) {
-			return SavedAutomation{}, ErrAutomationExists
-		}
+	err = s.pool.InsertAutomation(ctx, sqlitedb.InsertAutomationParams{
+		Name:       a.Name,
+		Repo:       a.Repo,
+		BaseBranch: a.BaseBranch,
+		Preset:     a.Pipeline,
+		Prompt:     a.Prompt,
+		Schedule:   a.Schedule,
+		Timezone:   a.Timezone,
+		Harness:    a.Harness,
+		Model:      a.Model,
+		RunsOn:     runsOn,
+		Vars:       vars,
+		CreatedBy:  a.CreatedBy,
+		Now:        database.Stamp(s.now()),
+	})
+	if database.IsUniqueViolation(err) {
+		return SavedAutomation{}, ErrAutomationExists
+	} else if err != nil {
 		return SavedAutomation{}, err
 	}
 	return s.Automation(ctx, a.Name)
@@ -125,18 +143,24 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 	if err != nil {
 		return SavedAutomation{}, err
 	}
-	now := database.Stamp(s.now())
-	result, err := s.db.Q().ExecContext(ctx,
-		`UPDATE automations SET repo=?,base_branch=?,preset=?,prompt=?,schedule=?,timezone=?,harness=?,model=?,runs_on=?,vars=?,updated_at=? WHERE name=?`,
-		a.Repo, a.BaseBranch, a.Pipeline, a.Prompt, a.Schedule, a.Timezone, a.Harness, a.Model, runsOn, vars, now, a.Name)
+	updated, err := s.pool.UpdateAutomation(ctx, sqlitedb.UpdateAutomationParams{
+		Repo:       a.Repo,
+		BaseBranch: a.BaseBranch,
+		Preset:     a.Pipeline,
+		Prompt:     a.Prompt,
+		Schedule:   a.Schedule,
+		Timezone:   a.Timezone,
+		Harness:    a.Harness,
+		Model:      a.Model,
+		RunsOn:     runsOn,
+		Vars:       vars,
+		UpdatedAt:  database.Stamp(s.now()),
+		Name:       a.Name,
+	})
 	if err != nil {
 		return SavedAutomation{}, err
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return SavedAutomation{}, err
-	}
-	if affected == 0 {
+	if updated == 0 {
 		return SavedAutomation{}, ErrNotFound
 	}
 	return s.Automation(ctx, a.Name)
@@ -145,11 +169,7 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 // DeleteAutomation deletes a UI-managed automation by name. It reports whether
 // a row was removed.
 func (s *Store) DeleteAutomation(ctx context.Context, name string) (bool, error) {
-	result, err := s.db.Q().ExecContext(ctx, `DELETE FROM automations WHERE name=?`, name)
-	if err != nil {
-		return false, err
-	}
-	removed, err := result.RowsAffected()
+	removed, err := s.pool.DeleteAutomation(ctx, name)
 	return removed > 0, err
 }
 

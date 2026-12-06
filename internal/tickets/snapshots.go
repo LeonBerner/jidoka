@@ -2,6 +2,7 @@ package tickets
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -13,7 +14,7 @@ import (
 // factory.Store.ForRun builds one.
 type Snapshot interface {
 	Hash() string
-	Keep(ctx context.Context, tx database.Querier) error
+	Keep(ctx context.Context, tx *sql.Tx) error
 }
 
 // SnapshotsInUse lists the hashes of the factory snapshots that queued or

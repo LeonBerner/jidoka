@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 )
 
 // SnapshotGrace is how long a factory snapshot that no queued or running run
@@ -28,7 +29,7 @@ func (s *Store) ForRun(hash string, body []byte) RunSnapshot {
 
 func (r RunSnapshot) Hash() string { return r.hash }
 
-func (r RunSnapshot) Keep(ctx context.Context, tx database.Querier) error {
+func (r RunSnapshot) Keep(ctx context.Context, tx *sql.Tx) error {
 	return r.store.UseSnapshot(ctx, tx, r.hash, r.body)
 }
 
@@ -41,25 +42,21 @@ func (r RunSnapshot) Keep(ctx context.Context, tx database.Querier) error {
 // and skips the row. That is what keeps PruneSnapshots from deleting a
 // snapshot between a queue's write and its commit, which READ COMMITTED would
 // otherwise allow.
-func (s *Store) UseSnapshot(ctx context.Context, tx database.Querier, hash string, body []byte) error {
+func (s *Store) UseSnapshot(ctx context.Context, tx *sql.Tx, hash string, body []byte) error {
+	queries := s.bind(tx)
 	used := database.Stamp(s.now())
-	res, err := tx.ExecContext(ctx, `UPDATE factory_snapshots SET used_at=? WHERE hash=?`, used, hash)
-	if err != nil {
-		return err
-	}
-	if touched, err := res.RowsAffected(); err != nil || touched > 0 {
+	touched, err := queries.TouchSnapshot(ctx, sqlitedb.TouchSnapshotParams{UsedAt: used, Hash: hash})
+	if err != nil || touched > 0 {
 		return err
 	}
 	// A snapshot another queue inserted a moment ago is just as good, so a
 	// conflict is not an error.
-	_, err = tx.ExecContext(ctx, `INSERT INTO factory_snapshots(hash,body,used_at) VALUES(?,?,?) ON CONFLICT(hash) DO NOTHING`, hash, body, used)
-	return err
+	return queries.InsertSnapshot(ctx, sqlitedb.InsertSnapshotParams{Hash: hash, Body: body, UsedAt: used})
 }
 
 // Snapshot returns the body a hash names, or ErrNotFound.
 func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
-	var body []byte
-	err := s.db.Q().QueryRowContext(ctx, `SELECT body FROM factory_snapshots WHERE hash=?`, hash).Scan(&body)
+	body, err := s.pool.GetSnapshot(ctx, hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -83,8 +80,8 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 // way that matters.
 func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) {
 	var deleted int64
-	err := s.db.InTx(ctx, func(tx database.Querier) error {
-		inUse, err := s.runs.SnapshotsInUse(ctx, tx)
+	err := s.db.InTxNative(ctx, func(tx *sql.Tx, querier database.Querier) error {
+		inUse, err := s.runs.SnapshotsInUse(ctx, querier)
 		if err != nil {
 			return err
 		}
@@ -92,8 +89,9 @@ func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) 
 		for _, hash := range inUse {
 			used[hash] = true
 		}
+		queries := s.bind(tx)
 		cutoff := database.Stamp(s.now().Add(-SnapshotGrace))
-		stale, err := staleSnapshots(ctx, tx, keep, cutoff)
+		stale, err := queries.ListStaleSnapshots(ctx, sqlitedb.ListStaleSnapshotsParams{Keep: keep, Cutoff: cutoff})
 		if err != nil {
 			return err
 		}
@@ -101,11 +99,7 @@ func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) 
 			if used[hash] {
 				continue
 			}
-			res, err := tx.ExecContext(ctx, `DELETE FROM factory_snapshots WHERE hash=? AND used_at<?`, hash, cutoff)
-			if err != nil {
-				return err
-			}
-			removed, err := res.RowsAffected()
+			removed, err := queries.DeleteStaleSnapshot(ctx, sqlitedb.DeleteStaleSnapshotParams{Hash: hash, Cutoff: cutoff})
 			if err != nil {
 				return err
 			}
@@ -117,22 +111,4 @@ func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) 
 		return 0, err
 	}
 	return deleted, nil
-}
-
-// staleSnapshots lists the snapshots other than keep that were last used before cutoff.
-func staleSnapshots(ctx context.Context, tx database.Querier, keep, cutoff string) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT hash FROM factory_snapshots WHERE hash<>? AND used_at<?`, keep, cutoff)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var hashes []string
-	for rows.Next() {
-		var hash string
-		if err := rows.Scan(&hash); err != nil {
-			return nil, err
-		}
-		hashes = append(hashes, hash)
-	}
-	return hashes, rows.Err()
 }
