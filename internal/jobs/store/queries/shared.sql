@@ -202,11 +202,14 @@ ON CONFLICT(key) DO NOTHING;
 -- name: ClaimOutbox :many
 -- Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
 -- conditions of the subquery are repeated on the update, so two workers that read the same rows
--- never both take one: the second finds it no longer due.
+-- never both take one: the second finds it no longer due. A kind that is sent in order leaves a
+-- row alone while an earlier row of its job and kind is not delivered.
 UPDATE outbox SET next_attempt_at = sqlc.arg(claimed_until)
 WHERE id IN (
     SELECT o.id FROM outbox o
     WHERE o.kind = sqlc.arg(kind) AND o.delivered_at IS NULL AND o.next_attempt_at <= sqlc.arg(now)
+      AND (CAST(sqlc.arg(in_order) AS BIGINT) = 0 OR NOT EXISTS (
+        SELECT 1 FROM outbox earlier WHERE earlier.job_id = o.job_id AND earlier.kind = o.kind AND earlier.id < o.id AND earlier.delivered_at IS NULL))
     ORDER BY o.id LIMIT CAST(sqlc.arg(page) AS BIGINT))
   AND delivered_at IS NULL AND next_attempt_at <= sqlc.arg(now)
 RETURNING *;

@@ -22,6 +22,16 @@ const (
 	OriginTrigger = "trigger"
 )
 
+// fromTracker reports whether a job with this origin came from an issue tracker, which has
+// the tracker's name for its origin.
+func fromTracker(origin string) bool {
+	switch origin {
+	case OriginWeb, OriginAPI, OriginMCP, OriginSchedule, OriginTrigger, "":
+		return false
+	}
+	return true
+}
+
 // webKeyPrefix starts the run API key of every job the New job form sends.
 const webKeyPrefix = "run:ui-"
 

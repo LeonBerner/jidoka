@@ -15,7 +15,8 @@ type Querier interface {
 	AppendJobEvent(ctx context.Context, arg AppendJobEventParams) error
 	// Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
 	// conditions of the subquery are repeated on the update, so two workers that read the same rows
-	// never both take one: the second finds it no longer due.
+	// never both take one: the second finds it no longer due. A kind that is sent in order leaves a
+	// row alone while an earlier row of its job and kind is not delivered.
 	ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error)
 	// The jobs of a filter that are none of working, waiting or in review.
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)

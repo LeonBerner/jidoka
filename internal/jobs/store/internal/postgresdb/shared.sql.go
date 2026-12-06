@@ -41,7 +41,9 @@ UPDATE outbox SET next_attempt_at = $1
 WHERE id IN (
     SELECT o.id FROM outbox o
     WHERE o.kind = $2 AND o.delivered_at IS NULL AND o.next_attempt_at <= $3
-    ORDER BY o.id LIMIT CAST($4 AS BIGINT))
+      AND (CAST($4 AS BIGINT) = 0 OR NOT EXISTS (
+        SELECT 1 FROM outbox earlier WHERE earlier.job_id = o.job_id AND earlier.kind = o.kind AND earlier.id < o.id AND earlier.delivered_at IS NULL))
+    ORDER BY o.id LIMIT CAST($5 AS BIGINT))
   AND delivered_at IS NULL AND next_attempt_at <= $3
 RETURNING id, job_id, kind, key, payload, created_at, next_attempt_at, attempts, last_error, delivered_at
 `
@@ -50,12 +52,14 @@ type ClaimOutboxParams = sqlitedb.ClaimOutboxParams
 
 // Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
 // conditions of the subquery are repeated on the update, so two workers that read the same rows
-// never both take one: the second finds it no longer due.
+// never both take one: the second finds it no longer due. A kind that is sent in order leaves a
+// row alone while an earlier row of its job and kind is not delivered.
 func (q *Queries) ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error) {
 	rows, err := q.db.QueryContext(ctx, claimOutbox,
 		arg.ClaimedUntil,
 		arg.Kind,
 		arg.Now,
+		arg.InOrder,
 		arg.Page,
 	)
 	if err != nil {

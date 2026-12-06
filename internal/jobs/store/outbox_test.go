@@ -16,7 +16,8 @@ import (
 
 func issueJob(t *testing.T, store *Store, number int) Job {
 	t.Helper()
-	issue := request(fmt.Sprintf("github:issue:%d", number))
+	// Its key is not "<source>:<issue>", so it is not a tracker's job and owes its tracker nothing.
+	issue := request(fmt.Sprintf("issue:%d", number))
 	issue.Source, issue.IssueNumber = "github", number
 	job, created, err := store.CreateJob(t.Context(), issue)
 	if err != nil || !created {
