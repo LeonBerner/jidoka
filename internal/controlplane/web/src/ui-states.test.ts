@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from "vitest";
-import React from "react";
+import React, { act } from "react";
 import { AutomationsPage } from "@/automations/automations-page";
 import { DashboardPage } from "@/dashboard/dashboard-page";
 import { JobPage } from "@/job/page";
@@ -11,13 +11,10 @@ import { GitHubPage } from "@/settings/github/github-page";
 import { ProjectsPage } from "@/settings/projects";
 import { TeamPage } from "@/settings/team/team-page";
 import { TokensPage } from "@/settings/tokens/tokens-page";
-import { clearSettingsCache } from "@/settings/use-resource";
 
 import * as c from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
-import { active, buttonNamed, click, deferred, eventually, found, openApp, press, query, queryAll, render, setValue, unmount, visit } from "./test-dom";
-
-// The Settings pages keep what they loaded in module state, so every test starts with none.
+import { active, buttonNamed, click, deferred, eventually, found, openApp, press, query, queryAll, render, setValue, signedOut, unmount, visit } from "./test-dom";
 
 test("NewJobPage disables all sibling inputs with spinner while starting, and retries failed page load", async () => {
   let pipelineCalls = 0;
@@ -33,7 +30,7 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
     .on(c.JobService.method.createJob, () => createJob.promise);
 
   visit("#/new");
-  await render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage));
 
   // Initial fetch failure renders an ErrorBanner with a Retry button.
   await eventually(() => {
@@ -85,7 +82,7 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
     .on(c.SetupService.method.removeProject, () => removeProject.promise);
 
   visit("#/settings/projects");
-  await render(React.createElement(ProjectsPage, { onSignedOut: () => {} }));
+  await render(React.createElement(ProjectsPage));
 
   // Failed cold load shows a retryable error banner.
   const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
@@ -145,8 +142,7 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
     loaded: true,
     error: "runner poll failed",
     role: c.UserRole.ADMIN,
-    onChange: async () => { retried += 1; },
-    onSignedOut: () => {},
+    onRetry: async () => { retried += 1; },
   }));
 
   // Page error renders in the error banner with a Retry button.
@@ -188,7 +184,7 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
     .on(c.TokenService.method.revokeToken, () => revokeToken.promise);
 
   visit("#/settings/tokens");
-  await render(React.createElement(TokensPage, { onSignedOut: () => {} }));
+  await render(React.createElement(TokensPage));
   await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
 
   // Create form disables #token-name, #token-role, Cancel and every row's actions, and shows Creating + spinner.
@@ -271,7 +267,7 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   });
 
   visit("#/settings/team");
-  await render(React.createElement(TeamPage, { onSignedOut: () => {} }));
+  await render(React.createElement(TeamPage));
 
   // A failed load is an ErrorBanner with Retry.
   await eventually(() => {
@@ -423,31 +419,31 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   visit("#/jobs");
 
   // JobsPage
-  await render(React.createElement(JobsPage, { runners: [], onSignedOut: () => {} }));
+  await render(React.createElement(JobsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/jobs fetch failed/));
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
 
   // DashboardPage
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
   await eventually(() => expect(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "").toMatch(/stats fetch failed/));
   await click(query("[data-slot=error-banner] button"));
   await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBe(null));
 
   // AutomationsPage
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/automations fetch failed/));
   await click(query("[data-slot=\"error-banner\"] button"));
   await eventually(() => expect(document.querySelector("[data-slot=\"error-banner\"]")).toBe(null));
 
   // JobPage
-  await render(React.createElement(JobPage, { jobID: "t_42", onSignedOut: () => {} }));
+  await render(React.createElement(JobPage, { jobID: "t_42" }));
   await eventually(() => expect(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/job fetch failed/));
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
 
-  // Settings (GitHubPage via useResource)
-  await render(React.createElement(GitHubPage, { onSignedOut: () => {} }));
+  // Settings (GitHubPage)
+  await render(React.createElement(GitHubPage));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Github unavailable\./));
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
@@ -472,7 +468,6 @@ test("AccountPage retries failed session loads and locks sibling sign-out button
   visit("#/settings/account");
   await render(React.createElement(AccountPage, {
     me: c.create(c.GetMeResponseSchema, { role: c.UserRole.ADMIN, identity: { case: "user", value: { githubLogin: "boss", name: "Boss" } } }),
-    onSignedOut: () => {},
   }));
 
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/sessions unavailable/));
@@ -490,111 +485,114 @@ test("AccountPage retries failed session loads and locks sibling sign-out button
   await eventually(() => expect(buttons[0].disabled).toBe(false));
 });
 
-test("useResource clears retrying state when setData or clearSettingsCache runs during an in-flight retry", async () => {
+// A page that held a list from an earlier visit, and fails to refresh it, offers Retry. These two tests
+// are about what a Retry in flight does when something else settles the list under it.
+async function tokensWithAFailedRefresh(retry: ReturnType<typeof deferred<c.ListTokensResponse | Response>>) {
   const baseToken = c.apiToken({ name: "bot", role: c.TokenRole.OPERATOR, prefix: "mch_abc", createdAt: "2026-11-20T00:00:00Z" });
-  const retry1 = deferred<c.ListTokensResponse>();
-  const retry2 = deferred<c.ListTokensResponse>();
   let tokenGetCalls = 0;
-
   mockApi()
     .on(c.TokenService.method.listTokens, () => {
       tokenGetCalls += 1;
       if (tokenGetCalls === 1) return { tokens: [baseToken] };
       if (tokenGetCalls === 2) return connectFailure("internal", "tokens refresh failed");
-      if (tokenGetCalls === 3) return retry1.promise;
-      if (tokenGetCalls === 4) return retry2.promise;
-      return { tokens: [baseToken] };
+      return retry.promise;
     })
     .on(c.TokenService.method.regenerateToken, () => ({ secret: "mch_new_secret", token: baseToken, tokens: [baseToken] }));
 
   visit("#/settings/tokens");
 
-  // First mount populates resourceCache.
-  await render(React.createElement(TokensPage, { onSignedOut: () => {} }));
+  // First mount puts the tokens in the cache.
+  await render(React.createElement(TokensPage));
   await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
   await unmount();
 
-  // Second mount renders cached tokens while background revalidation fails, showing retryable ErrorBanner.
-  await render(React.createElement(TokensPage, { onSignedOut: () => {} }));
+  // Second mount renders the cached tokens while background revalidation fails, showing a retryable ErrorBanner.
+  await render(React.createElement(TokensPage));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Tokens refresh failed\./));
+  return query<HTMLButtonElement>('[data-slot="error-banner"] button');
+}
 
-  // Start manual retry, then run a mutation (setData) before the retry resolves.
-  const retryBtn = query<HTMLButtonElement>('[data-slot="error-banner"] button');
+test("a write that answers with the list settles a Retry in flight, and the stale error goes with it", async () => {
+  const retry = deferred<c.ListTokensResponse | Response>();
+  const retryBtn = await tokensWithAFailedRefresh(retry);
   await click(retryBtn);
   expect(retryBtn.disabled).toBe(true);
   expect(retryBtn.textContent).toMatch(/Retrying/);
 
+  // The write's answer is the list as it is now, so the retry it overtakes is cancelled.
   await click(query('[aria-label="Regenerate bot"]'));
   const regenGroup = query('[aria-label="Regenerate bot?"]');
-  const confirmBtn = buttonNamed("Regenerate token", regenGroup);
-  await click(confirmBtn);
+  await click(buttonNamed("Regenerate token", regenGroup));
   await eventually(() => expect(document.querySelector("[data-token-secret]")).toBeTruthy());
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]'), "the list is fresh, so there is nothing left to retry").toBe(null));
 
-  // Resolving the superseded retry must clear retrying so the Retry button is not stuck disabled.
-  retry1.resolve(c.create(c.ListTokensResponseSchema, { tokens: [baseToken] }));
-  await eventually(() => {
-    const btn = document.querySelector<HTMLButtonElement>('[data-slot="error-banner"] button');
-    expect(btn, "error banner remains visible after superseded retry").toBeTruthy();
-    expect(btn?.disabled, "Retry button must not remain stuck disabled after setData").toBe(false);
-    expect(btn?.textContent).toMatch(/^Retry$/);
-    expect(btn?.querySelector(".lucide-loader-circle")).toBe(null);
-  });
-
-  // Start another manual retry, then call clearSettingsCache() before it settles.
-  const retryBtn2 = query<HTMLButtonElement>('[data-slot="error-banner"] button');
-  await click(retryBtn2);
-  expect(retryBtn2.disabled).toBe(true);
-  clearSettingsCache();
-  retry2.resolve(c.create(c.ListTokensResponseSchema, { tokens: [baseToken] }));
-  await eventually(() => {
-    const btn = query<HTMLButtonElement>('[data-slot="error-banner"] button');
-    expect(btn.disabled, "Retry button must not remain stuck disabled after clearSettingsCache").toBe(false);
-    expect(btn.textContent).toMatch(/^Retry$/);
-    expect(btn.querySelector(".lucide-loader-circle")).toBe(null);
-  });
+  // Settling the superseded retry changes nothing and leaves no Retry stuck.
+  retry.resolve(c.create(c.ListTokensResponseSchema, { tokens: [] }));
+  await act(async () => { await Promise.resolve(); });
+  expect(document.querySelectorAll("tr[data-token]").length, "the late answer does not replace the list the write returned").toBe(1);
+  expect(document.querySelector(".lucide-loader-circle"), "nothing is left spinning").toBe(null);
 });
 
-test("useSetup clears retrying state when a mutation completes during an in-flight retry", async () => {
+test("a Retry in flight when the person is signed out settles, and shows no error for it", async () => {
+  const retry = deferred<c.ListTokensResponse | Response>();
+  const retryBtn = await tokensWithAFailedRefresh(retry);
+  await click(retryBtn);
+  expect(retryBtn.disabled).toBe(true);
+
+  retry.resolve(connectFailure("unauthenticated", "a token is required"));
+  await eventually(() => expect(signedOut).toHaveBeenCalledTimes(1));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]'), "a sign-out is for the sign-in screen to say").toBe(null));
+});
+
+test("a project added during a Retry in flight settles it, and a later failure offers a Retry that is not stuck", async () => {
   const setupOf = (repositories: string[]) => c.setupPage({ ready: true, projects: repositories.map(repository => ({ repository, source: c.ProjectSource.APP, addedBy: "alice" })) });
-  const initialSetup = setupOf(["owner/app"]);
   const retry = deferred<c.GetSetupResponse>();
   let setupCalls = 0;
 
   mockApi()
     .on(c.SetupService.method.getSetup, () => {
       setupCalls += 1;
-      if (setupCalls === 1) return connectFailure("internal", "setup refresh failed");
-      if (setupCalls === 2) return retry.promise;
+      if (setupCalls === 1) return { setup: setupOf(["owner/app"]) };
+      if (setupCalls === 2) return connectFailure("internal", "setup refresh failed");
+      if (setupCalls === 3) return retry.promise;
       return connectFailure("internal", "setup still unavailable");
     })
     .on(c.SetupService.method.addProject, () => ({ setup: setupOf(["owner/app", "owner/new"]) }));
 
   visit("#/settings/projects");
-  await render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
+  await render(React.createElement(ProjectsPage));
+  await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(1));
+  await unmount();
 
-  // Initial background fetch fails while initialSetup is rendered, showing Retry alongside the form.
+  // The setup of the first visit is shown while the refresh fails, with Retry alongside the form.
+  await render(React.createElement(ProjectsPage));
   const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
   await eventually(() => expect(banner()?.textContent || "").toMatch(/Setup refresh failed\./));
+  expect(document.querySelectorAll("[data-project]").length, "the cached projects stay on screen").toBe(1);
 
-  // Click Retry so retry() is in flight.
+  // Click Retry so it is in flight.
   const retryBtn = query<HTMLButtonElement>('[data-slot="error-banner"][role="alert"] button');
   await click(retryBtn);
   expect(retryBtn.disabled).toBe(true);
   expect(retryBtn.textContent).toMatch(/Retrying/);
 
-  // Complete a mutation via handle() while retry() is still in flight.
+  // Add a project while the retry is still in flight: the answer is the setup as it is now.
   await setValue(query<HTMLInputElement>("#project-repo"), "owner/new");
   await click(query('form[data-project-add] button[type="submit"]'));
   await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(2));
+  await eventually(() => expect(banner(), "the setup is fresh, so there is nothing left to retry").toBe(null));
 
-  // Settle the superseded retry().
-  retry.resolve(c.create(c.GetSetupResponseSchema, { setup: initialSetup }));
+  // Settle the superseded retry: the list the add returned stays.
+  retry.resolve(c.create(c.GetSetupResponseSchema, { setup: setupOf(["owner/app"]) }));
+  await act(async () => { await Promise.resolve(); });
+  expect(document.querySelectorAll("[data-project]").length, "the late answer does not replace the setup the add returned").toBe(2);
 
-  // Trigger a fresh background setup failure; the ErrorBanner Retry button must not be stuck spinning/disabled.
-  await render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
+  // A fresh failure on a new visit offers a Retry that is not stuck spinning or disabled.
+  await unmount();
+  await render(React.createElement(ProjectsPage));
   await eventually(() => expect(banner()?.textContent || "").toMatch(/Setup still unavailable\./));
   const nextRetryBtn = query<HTMLButtonElement>('[data-slot="error-banner"][role="alert"] button');
-  expect(nextRetryBtn.disabled, "Retry button must not remain stuck disabled after concurrent mutation").toBe(false);
+  expect(nextRetryBtn.disabled, "Retry button must not remain stuck disabled after the concurrent add").toBe(false);
   expect(nextRetryBtn.textContent).toMatch(/^Retry$/);
   expect(nextRetryBtn.getAttribute("aria-busy")).toBe(null);
 });

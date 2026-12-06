@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useState, type ChangeEvent } from "react";
+import { useQuery } from "@connectrpc/connect-query";
+import { keepPreviousData } from "@tanstack/react-query";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { describeError, insights, SignedOutError } from "../client";
-import { availableRepos, dashboardEmptyState, ranges, statsView, tabs, type StatsView } from "../dashboard";
+import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
+import { availableRepos, dashboardEmptyState, ranges, statsView, tabs } from "../dashboard";
+import { errorText, pollEvery, useRetry, useRevalidating } from "../query";
 import { DashboardEmpty } from "./dashboard-empty";
 import { ModelsTab } from "./models-tab";
 import { OverviewTab } from "./overview-tab";
@@ -16,68 +19,24 @@ const refreshMillis = 15_000;
 const rangeOptions = ranges.map(range => ({ value: range, label: `${range} days` }));
 
 // useStats loads InsightsService.GetStats for a range and repository, then again every
-// 15 seconds in the background. A change of range keeps the last numbers on
-// screen, marked as refreshing, until the new ones arrive.
-function useStats(days: number, repo: string, onSignedOut?: () => void) {
-  const [stats, setStats] = useState<StatsView | null>(null);
-  const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
-  const [retrying, setRetrying] = useState(false);
-  const hasStatsRef = useRef(false);
-  const reloadRef = useRef<((options: { background: boolean }) => Promise<void>) | null>(null);
-
-  useEffect(() => {
-    let stopped = false;
-    let timer: number | undefined;
-    let controller: AbortController | undefined;
-    const load = async ({ background = false } = {}) => {
-      window.clearTimeout(timer);
-      timer = undefined;
-      controller?.abort();
-      const current = new AbortController();
-      controller = current;
-      if (!background && hasStatsRef.current) setRefreshing(true);
-      try {
-        const reply = await insights.getStats({ days, repository: repo }, { signal: current.signal });
-        if (stopped || controller !== current) return;
-        hasStatsRef.current = true;
-        setStats(statsView(reply));
-        setError("");
-      } catch (failure) {
-        if (stopped || controller !== current) return;
-        if (failure instanceof SignedOutError) { onSignedOut?.(); return; }
-        setError(describeError(failure));
-      } finally {
-        if (!stopped && controller === current) setRefreshing(false);
-      }
-      if (!stopped && controller === current) timer = window.setTimeout(() => load({ background: true }), refreshMillis);
-    };
-    reloadRef.current = load;
-    load({ background: false });
-    return () => { stopped = true; reloadRef.current = null; controller?.abort(); window.clearTimeout(timer); };
-  }, [days, repo, onSignedOut]);
-
-  const retry = useCallback(async () => {
-    if (!reloadRef.current) return;
-    setRetrying(true);
-    try {
-      await reloadRef.current({ background: false });
-    } finally {
-      setRetrying(false);
-    }
-  }, []);
-
-  return { stats, error, refreshing, retrying, retry };
+// 15 seconds in the background. Each range and repository is a read of its own,
+// so going back to one shows its last numbers at once. A change of range keeps
+// the last numbers on screen, marked as refreshing, until the new ones arrive.
+function useStats(days: number, repo: string) {
+  const answer = useQuery(InsightsService.method.getStats, { days, repository: repo }, { placeholderData: keepPreviousData, refetchInterval: pollEvery(refreshMillis), select: statsView });
+  const { retry, retrying } = useRetry(answer.refetch);
+  const refreshing = useRevalidating(answer.isFetching, `${days}|${repo}`);
+  return { stats: answer.data ?? null, error: errorText(answer.error), refreshing, retrying, retry };
 }
 
 // DashboardPage is how the line runs: what merged, what ran, what it cost,
 // over 7, 14 or 30 days, for every repository or one.
-export function DashboardPage({ role = UserRole.ADMIN, onSignedOut }: { role?: UserRole; onSignedOut?: () => void }) {
+export function DashboardPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const canRun = role !== UserRole.VIEWER;
   const [days, setDays] = useState(14);
   const [repo, setRepo] = useState("");
   const [tab, setTab] = useState("overview");
-  const { stats, error, refreshing, retrying, retry } = useStats(days, repo, onSignedOut);
+  const { stats, error, refreshing, retrying, retry } = useStats(days, repo);
 
   const resetFilters = useCallback(() => {
     setRepo("");

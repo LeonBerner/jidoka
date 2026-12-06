@@ -1,7 +1,9 @@
 import React, { useState } from "react";
+import { useMutation } from "@connectrpc/connect-query";
 import { Download, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { describeError, runs, SignedOutError } from "../client";
+import { RunService } from "@/gen/jidoka/v1/runs_pb";
+import { errorText } from "../query";
 
 // savePatch hands the browser the patch as a file to save.
 function savePatch(patch: Uint8Array, fileName: string) {
@@ -16,22 +18,21 @@ function savePatch(patch: Uint8Array, fileName: string) {
 }
 
 // PatchDownload saves the change a run could not push as a patch file. The
-// control plane builds the patch when asked, so it is a call, not a link.
-export function PatchDownload({ runId, onSignedOut }: { runId: string; onSignedOut?: () => void }) {
-  const [busy, setBusy] = useState(false);
+// control plane builds the patch when asked, so it is a call, not a link. It is
+// asked for on a click and handed to the browser, not cached, so it is a
+// mutation and not a query.
+export function PatchDownload({ runId }: { runId: string }) {
+  const getPatch = useMutation(RunService.method.getRunPatch);
   const [error, setError] = useState("");
+  const busy = getPatch.isPending;
 
   async function download() {
-    setBusy(true);
     setError("");
     try {
-      const { patch, fileName } = await runs.getRunPatch({ runId });
+      const { patch, fileName } = await getPatch.mutateAsync({ runId });
       savePatch(patch, fileName);
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(describeError(failure));
-    } finally {
-      setBusy(false);
+      setError(errorText(failure));
     }
   }
 

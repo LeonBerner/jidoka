@@ -1,11 +1,12 @@
-import React, { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import React, { Fragment, type ReactNode } from "react";
+import { useQuery } from "@connectrpc/connect-query";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
-import { HistoryKind, JobState, PullRequestState, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, JobService, JobState, PullRequestState, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { harnessList, labelList } from "../agents";
-import { describeError, jobs, SignedOutError } from "../client";
+import { errorText, pollEvery, useRetry } from "../query";
 import { childState, failureReason, isFinished, jobState, type JobStateName } from "../jobs";
 import { groupExecutions, pipeline, pollEvents } from "../step-log";
 import { CancelJob, DeleteJob, RunAgain } from "./actions";
@@ -19,7 +20,7 @@ import { MergeGatePanel } from "./merge-gate";
 import { FailurePanel, Prompt, ResultPanel } from "./outcome";
 import { Pipeline } from "./pipeline";
 import { JobSkeleton } from "./skeleton";
-import { isAbort, pollMillis } from "./use-runs-events";
+import { pollMillis } from "./use-runs-events";
 
 export { formatCountdown } from "./gate-panel";
 
@@ -62,14 +63,13 @@ type JobViewProps = {
   error?: string;
   onRetry?: () => Promise<void> | void;
   retrying?: boolean;
-  onChange?: () => Promise<void> | void;
-  onSignedOut?: () => void;
 };
 
 // JobView is one job: its title and actions, the facts about it, the gate it
 // waits at or why it failed, then each attempt, newest first, the jobs it
-// chained, and its history.
-export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false, onChange, onSignedOut }: JobViewProps) {
+// chained, and its history. What it does to the job, such as cancelling it, is
+// read back by the page that loaded it, through the cache.
+export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
   const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, children } = detail;
   if (!job) return <Frame><ErrorBanner message="The control plane sent no job." /></Frame>;
   const canRun = role !== UserRole.VIEWER;
@@ -90,11 +90,11 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   return <Frame>
     {error && <ErrorBanner message={error} onRetry={onRetry} retrying={retrying} />}
     <JobHeader job={job} state={state}>
-      {canRun && finished && <RunAgain jobId={job.id} fromStep={retryStep} onDone={onChange} onSignedOut={onSignedOut} />}
-      {canRun && canCancel && <CancelJob jobId={job.id} onDone={onChange} onSignedOut={onSignedOut} />}
-      {isAdmin && finished && <DeleteJob jobId={job.id} onSignedOut={onSignedOut} />}
+      {canRun && finished && <RunAgain jobId={job.id} fromStep={retryStep} />}
+      {canRun && canCancel && <CancelJob jobId={job.id} />}
+      {isAdmin && finished && <DeleteJob jobId={job.id} />}
     </JobHeader>
-    {state === "waiting" && <GatePanel key={`${job.id}:${job.gate?.step ?? ""}`} job={job} canRun={canRun} onDone={onChange} onSignedOut={onSignedOut} />}
+    {state === "waiting" && <GatePanel key={`${job.id}:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />}
     {failure && <FailurePanel reason={failure} />}
     <JobFacts job={job} state={state} parentId={job.parentId} runsOn={job.runsOn} runs={runs} figures={figures} />
     {warning && <Notice state="attention">{warning}</Notice>}
@@ -113,7 +113,6 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
         history={history}
         isLatest={index === 0}
         nextExecutionStartedAt={nextExecutionStartedAt}
-        onSignedOut={onSignedOut}
       />
       {index === 0 && <ChainedPipelines children={children} parentTitle={job.title} />}
     </Fragment>) : <>
@@ -140,70 +139,17 @@ export function pollJob(detail: GetJobResponse | null | undefined): boolean {
   return children.some(child => !isFinished(childState(child)));
 }
 
-// JobPage loads one job and polls it while it can still change. The app keys
-// it by job, so a reply for a job someone has left never shows under another.
-export function JobPage({ jobID, role = UserRole.ADMIN, onSignedOut }: { jobID: string; role?: UserRole; onSignedOut?: () => void }) {
-  const [detail, setDetail] = useState<GetJobResponse | null>(null);
-  const [error, setError] = useState("");
-  const [retrying, setRetrying] = useState(false);
-  const loop = useRef<(() => Promise<void>) | null>(null);
-
-  useEffect(() => {
-    let stopped = false;
-    let timer: number | undefined;
-    let requestId = 0;
-    let controller: AbortController | undefined;
-
-    const load = async () => {
-      window.clearTimeout(timer);
-      timer = undefined;
-      controller?.abort();
-      const currentController = new AbortController();
-      controller = currentController;
-      const currentId = ++requestId;
-      let keepPolling = false;
-      try {
-        const next = await jobs.getJob({ jobId: jobID }, { signal: currentController.signal });
-        if (stopped || currentId !== requestId) return;
-        setDetail(next);
-        setError("");
-        keepPolling = pollJob(next);
-      } catch (failure) {
-        if (stopped || currentId !== requestId || isAbort(failure)) return;
-        if (failure instanceof SignedOutError) {
-          onSignedOut?.();
-          return;
-        }
-        setError(describeError(failure));
-        keepPolling = true;
-      }
-      if (!stopped && currentId === requestId && keepPolling) {
-        timer = window.setTimeout(load, pollMillis);
-      }
-    };
-
-    loop.current = load;
-    load();
-    return () => {
-      stopped = true;
-      loop.current = null;
-      window.clearTimeout(timer);
-      controller?.abort();
-    };
-  }, [jobID, onSignedOut]);
-
-  const refresh = useCallback(() => loop.current?.(), []);
-  const retry = useCallback(async () => {
-    if (!loop.current) return;
-    setRetrying(true);
-    try {
-      await loop.current();
-    } finally {
-      setRetrying(false);
-    }
-  }, []);
+// JobPage loads one job and polls it while it can still change. The job is
+// cached under its ID, so a reply for a job someone has left never shows under
+// another, going back to one shows what it last said at once, and anything
+// that changes the job, here or on another screen, asks for it again.
+export function JobPage({ jobID, role = UserRole.ADMIN }: { jobID: string; role?: UserRole }) {
+  const answer = useQuery(JobService.method.getJob, { jobId: jobID }, { refetchInterval: pollEvery(pollMillis, pollJob) });
+  const { retry, retrying } = useRetry(answer.refetch);
+  const error = errorText(answer.error);
+  const detail = answer.data;
   if (!detail) return <Frame>
     {error ? <ErrorBanner message={error} onRetry={retry} retrying={retrying} /> : <JobSkeleton />}
   </Frame>;
-  return <JobView detail={detail} role={role} error={error} onRetry={retry} retrying={retrying} onChange={refresh} onSignedOut={onSignedOut} />;
+  return <JobView detail={detail} role={role} error={error} onRetry={retry} retrying={retrying} />;
 }

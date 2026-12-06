@@ -14,8 +14,8 @@ import { useRunOptions } from "./use-run-options";
 // pipeline and a prompt. It shows the form's shape while the choices load, the
 // error with Retry when they fail, and the way to Projects when there is no
 // repository to work on.
-export function NewJobPage({ role = UserRole.ADMIN, onSignedOut }: { role?: UserRole; onSignedOut?: () => void }) {
-  const { options, loadError, retrying, retry } = useRunOptions(onSignedOut);
+export function NewJobPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
+  const { options, loadError, retrying, retry } = useRunOptions();
   const form = options?.repositories.length ? options : null;
   const noRunners = form && form.runnersLoaded && !hasOnlineRunner(form.runners);
 
@@ -32,6 +32,6 @@ export function NewJobPage({ role = UserRole.ADMIN, onSignedOut }: { role?: User
     {noRunners && <Notice className="max-w-(--size-form)">
       No runners are online. You can still start a job, and it waits in the queue until a runner connects. <TextLink href="#/runners">View runners</TextLink>
     </Notice>}
-    {form && <NewJobForm options={form} onSignedOut={onSignedOut} />}
+    {form && <NewJobForm options={form} />}
   </div>;
 }

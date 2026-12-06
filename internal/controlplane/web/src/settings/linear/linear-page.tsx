@@ -1,11 +1,12 @@
+import { useQuery } from "@connectrpc/connect-query";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { setup as setupClient } from "../../client";
-import type { GetLinearSettingsResponse } from "../../gen/jidoka/v1/setup_pb";
+import { SetupService } from "../../gen/jidoka/v1/setup_pb";
+import { errorText, useRetry, useRevalidating } from "../../query";
+import { sentence } from "../../settings";
 import { OnOff } from "../facts";
 import { SettingsHead } from "../head";
 import { linearLine } from "../integrations";
 import { PanelSkeleton } from "../panel-skeleton";
-import { useResource, type Resource } from "../use-resource";
 import { Intake } from "./intake";
 import { Routing } from "./routing";
 import { TurnOn } from "./turn-on";
@@ -22,15 +23,14 @@ function LinearSkeleton() {
   </div>;
 }
 
-const linearSettings: Resource<GetLinearSettingsResponse> = {
-  key: "GetLinearSettings",
-  load: () => setupClient.getLinearSettings({}),
-};
-
 // LinearPage shows whether Linear issues start jobs, and how: read only, as
 // config.yaml and the environment set it.
-export function LinearPage({ onSignedOut }: { onSignedOut?: () => void }) {
-  const { data: linear, error, refreshing, retrying, retry } = useResource(linearSettings, onSignedOut);
+export function LinearPage() {
+  const query = useQuery(SetupService.method.getLinearSettings);
+  const { retry, retrying } = useRetry(query.refetch);
+  const refreshing = useRevalidating(query.isFetching);
+  const linear = query.data;
+  const error = sentence(errorText(query.error));
   const loading = !linear && !error;
   return <>
     <SettingsHead

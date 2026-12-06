@@ -1,0 +1,53 @@
+# 0006: The web app holds server state in a TanStack Query cache, through Connect-Query
+
+*   **Status:** Accepted
+*   **Date:** 2026-12-06
+*   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#113](https://github.com/LeonBerner/jidoka/issues/113)
+
+## Context
+
+Every screen loaded its data its own way: a `useEffect` with a `setTimeout` poll loop, a
+status loader, a hand-written cache for Settings, a cursor poller for run events. Each one
+handled cancellation, out-of-order replies, refetching after a change and the signed-out
+state by itself, and nothing was cached between screens. Coder and Argo CD put server state
+in TanStack Query, and `@connectrpc/connect-query` turns each RPC of a service schema into
+typed hooks and query keys.
+
+## Decision
+
+- **One `QueryClient` and the Connect `TransportProvider`** wrap the app (`src/query.tsx`).
+  Reads are `useQuery`, writes are `useMutation` (`useWrite`), and nothing calls a Connect
+  client from an effect.
+- **Nothing is fresh, and unused answers are kept for five minutes.** A screen shows the
+  cached answer at once and asks again behind it. Five minutes covers going between screens
+  and is short enough that a screen opened after a long absence starts from a skeleton.
+  Reads are not retried, as before: the screen says so and offers Retry, and a poll asks again.
+- **Polling is `refetchInterval` on the query.** The intervals are the ones the loops had:
+  2 s for the fleet, the job, run events and automations, 10 s for the inbox and the setup,
+  15 s for the dashboard. #81 can drop polling by changing one option per query. Polling
+  pauses while the tab is hidden (`refetchIntervalInBackground` stays false) and every read
+  is asked again when the tab becomes visible or the window regains focus, through the
+  custom `focusManager` listener in `query.tsx`. The loops this replaces kept running in
+  hidden tabs.
+- **A write invalidates by key.** `useWrite` invalidates every read of the method's service
+  (`createConnectQueryKey({ schema, cardinality: "finite" })`, always with the cardinality,
+  [connect-query-es#449](https://github.com/connectrpc/connect-query-es/pull/449)), and waits
+  for the reads on screen to answer. A write whose answer is the new state stores it
+  instead (`useSeed`).
+- **A run's events are one query that appends.** `ListRunEvents` is a cursor over an
+  append-only log. `useInfiniteQuery` would ask again for every page on each poll, so the
+  query function reads the cached events and asks only for what follows its cursor.
+- **A sign-out is routed from the cache, once.** `SignedOutError` from any query or
+  mutation reaches the `QueryCache` and `MutationCache` handlers, which end the session: the
+  session read says nobody is signed in and every other answer is dropped. Screens show no
+  error for it. A call that answers with it by design, such as a token that is no good,
+  sets `meta: answersSignedOut`.
+
+## Consequences
+
+- The bundle grows by about 34 kB (13 kB gzipped).
+- Tests get a fresh client per render (`src/test-dom.ts`) and keep asserting through
+  `mockApi`. A page that is left and shown again in one test finds its answers cached.
+- A screen opened again shows its last answer for a moment, then the new one. Screens whose
+  data a write changed while they were away show the old answer until the refetch on mount
+  finishes.

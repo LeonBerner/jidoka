@@ -27,24 +27,23 @@ type RunnersPageProps = {
   error?: string;
   role?: UserRole;
   now?: number;
-  onChange?: () => Promise<void> | void;
-  onSignedOut?: () => void;
+  onRetry?: () => Promise<unknown> | void;
 };
 
 // RunnersPage is every runner the control plane has heard from, what each is
 // doing, and why queued runs are waiting when they are. The shell loads the
-// runners; onChange asks it again.
-export function RunnersPage({ runners = [], queue, loaded, error, role = UserRole.ADMIN, now, onChange, onSignedOut }: RunnersPageProps) {
+// runners; onRetry asks again after a failure.
+export function RunnersPage({ runners = [], queue, loaded, error, role = UserRole.ADMIN, now, onRetry }: RunnersPageProps) {
   const [retrying, setRetrying] = useState(false);
   const retry = useCallback(async () => {
-    if (!onChange) return;
+    if (!onRetry) return;
     setRetrying(true);
     try {
-      await onChange();
+      await onRetry();
     } finally {
       setRetrying(false);
     }
-  }, [onChange]);
+  }, [onRetry]);
   const canRemove = role === UserRole.ADMIN;
   const loading = !loaded && !error;
 
@@ -53,10 +52,10 @@ export function RunnersPage({ runners = [], queue, loaded, error, role = UserRol
       <h1 className="text-lg font-semibold text-balance">Runners</h1>
       <Summary runners={runners} queue={queue} loading={loading} now={now} />
     </header>
-    {error && <ErrorBanner message={error} onRetry={onChange ? retry : undefined} retrying={retrying} />}
+    {error && <ErrorBanner message={error} onRetry={onRetry ? retry : undefined} retrying={retrying} />}
     <QueueWarnings runners={runners} queue={queue} now={now} />
     {loading && <RunnersSkeleton />}
     {loaded && !runners.length && <RunnersEmpty isAdmin={canRemove} />}
-    {runners.length > 0 && <RunnerList runners={runners} canRemove={canRemove} now={now} onChange={onChange} onSignedOut={onSignedOut} />}
+    {runners.length > 0 && <RunnerList runners={runners} canRemove={canRemove} now={now} />}
   </div>;
 }

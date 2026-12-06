@@ -1,8 +1,11 @@
 import { expect, test } from "vitest";
+import React from "react";
 import { job, JobService, JobSort, JobState, me as meMessage, UserRole } from "./test-fixtures";
 import { mockApi } from "./test-api";
+import { buttonNamed, click, query, render, setValue } from "./test-dom";
 
-import { canDecideGates, decideGate, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } from "@/inbox";
+import { canDecideGates, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } from "@/inbox";
+import { InboxPage } from "@/inbox-page";
 
 const now = Date.parse("2026-06-01T12:00:00Z");
 const me = meMessage({ user: { githubLogin: "maya" } });
@@ -49,14 +52,17 @@ test("a token's failures are found by the token's name", () => {
   expect(inboxItems([failed("t_1", "", "2026-06-01T11:00:00Z")], { me: null, role: UserRole.ADMIN, now }), "nobody signed in owns an anonymous job").toStrictEqual([]);
 });
 
-test("decideGate sends the decision, with the reason only when there is one", async () => {
+test("a gate in the inbox sends the decision, with the reason only when there is one", async () => {
   const api = mockApi().on(JobService.method.approveGate, () => ({})).on(JobService.method.denyGate, () => ({}));
-  await decideGate("t/1", "approve");
-  await decideGate("t_2", "deny", "  not before the freeze  ");
-  await decideGate("t_3", "approve", "   ");
-  expect(api.calls(JobService.method.approveGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t/1" }], ["POST", { jobId: "t_3" }]]);
+  const waiting = [gate("t/1", "2026-06-01T11:00:00Z"), gate("t_2", "2026-06-01T11:30:00Z")];
+  await render(React.createElement(InboxPage, { inbox: { items: inboxItems(waiting, { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false } }));
+  const row = (id: string) => query(`[data-inbox-gate="${id}"]`);
+  await click(buttonNamed("Approve", row("t/1")));
+  await setValue(query<HTMLInputElement>("input", row("t_2")), "  not before the freeze  ");
+  await click(buttonNamed("Deny", row("t_2")));
+  expect(api.calls(JobService.method.approveGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t/1" }]]);
   expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_2", reason: "not before the freeze" }]]);
-  // An action the type refuses, to reach the guard that refuses it at run time.
-  // @ts-expect-error
-  await expect(decideGate("t_4", "delete")).rejects.toThrow(/unknown gate decision/);
+  await setValue(query<HTMLInputElement>("input", row("t/1")), "   ");
+  await click(buttonNamed("Approve", row("t/1")));
+  expect(api.calls(JobService.method.approveGate).map(call => call.wire), "a reason of spaces is no reason").toStrictEqual([{ jobId: "t/1" }, { jobId: "t/1" }]);
 });

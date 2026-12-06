@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
+import { JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { canRunAutomation, isRunEdited, runAutomationRequest } from "../automations";
-import { automations } from "../client";
 import { jobState } from "../jobs";
+import { useWrite } from "../query";
 import { jobHref } from "../routes";
 import { AutomationFields } from "./automation-fields";
 import { useAutomationForm, useSubmit } from "./use-automation-form";
@@ -28,15 +28,16 @@ type RunAutomationDialogProps = {
   automation: Automation;
   onlineHarnesses: Set<string>;
   onClose: () => void;
-  onSignedOut?: () => void;
 };
 
 // RunAutomationDialog starts one run of an automation, with any field changed
 // for that run alone. The saved automation is never modified. Closing is
 // blocked while the run is starting, and a started run opens in Jobs.
-export function RunAutomationDialog({ automation, onlineHarnesses, onClose, onSignedOut }: RunAutomationDialogProps) {
-  const flow = useAutomationForm(automation, onSignedOut);
-  const { pending, error, submit } = useSubmit(onSignedOut);
+export function RunAutomationDialog({ automation, onlineHarnesses, onClose }: RunAutomationDialogProps) {
+  const flow = useAutomationForm(automation);
+  const { pending, error, submit } = useSubmit();
+  // A run is a job, so the lists of jobs change with the automation's last run.
+  const runAutomation = useWrite(AutomationService.method.runAutomation, { invalidates: [AutomationService, JobService] });
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const { form, inputs, loadError, retrying, retry } = flow;
 
@@ -51,7 +52,7 @@ export function RunAutomationDialog({ automation, onlineHarnesses, onClose, onSi
     event.preventDefault();
     if (!ready) return;
     submit(
-      async () => (await automations.runAutomation(runAutomationRequest(automation.name, current, automation.spec, inputs))).job,
+      async () => (await runAutomation.mutateAsync(runAutomationRequest(automation.name, current, automation.spec, inputs))).job,
       job => {
         onClose();
         if (job) window.location.hash = jobHref(job.id);

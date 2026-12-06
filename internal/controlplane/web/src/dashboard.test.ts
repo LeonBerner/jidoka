@@ -279,7 +279,7 @@ function makeStats(days: number, repo: string): StatsInit {
 
 test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spending, and filter by repo", async () => {
   const api = mockApi().on(getStats, ({ days, repository }) => c.stats(makeStats(days, repository)));
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
 
   // 1. Overview tab: 4 KPI tiles, charts immediately below, breakdown tables, and collapsible detailed telemetry.
   await overviewLoaded();
@@ -407,7 +407,7 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
     steps: [],
   };
   mockApi().on(getStats, () => c.stats(stats));
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
   await overviewLoaded();
 
   const heroTiles = queryAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]');
@@ -436,13 +436,13 @@ test("Dashboard Overview shows Review to merged with its median and 90th percent
   mockApi().on(getStats, () => c.stats({ ...stats, cycle }));
   const reviewToMerged = () => queryAll('[aria-labelledby="merge-heading"] [data-slot=stat]').find(tile => query("dt", tile).textContent === "Review to merged");
 
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
   await overviewLoaded();
   expect(queryAll('[aria-labelledby="merge-heading"] [data-slot=stat] dt').map(label => label.textContent)).toStrictEqual(["Started to PR", "PR to first review", "Review to merged", "Human touches per PR"]);
   expect(found(reviewToMerged(), "Review to merged tile").textContent, "median first, then the 90th percentile").toMatch(/^Review to merged45m 0s90% under 1h 15m$/);
 
   cycle = unreviewed;
-  await render(React.createElement(DashboardPage, { key: "unreviewed", onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage, { key: "unreviewed" }));
   await overviewLoaded();
   expect(found(reviewToMerged(), "Review to merged tile").textContent, "no review, so no times to give").toMatch(/^Review to mergedNone yet0 of 3 merged PRs reviewed by a person$/);
 });
@@ -483,7 +483,7 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
 
   // 1. Brand-new workspace: admin and member see clean empty state with New job CTA and no empty tile wall.
   for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
-    await render(React.createElement(DashboardPage, { key: `ws-${role}`, role, onSignedOut: () => {} }));
+    await render(React.createElement(DashboardPage, { key: `ws-${role}`, role }));
     await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
     expect(document.querySelectorAll("[data-slot=stat]").length, `${c.UserRole[role]} sees no empty stat tiles`).toBe(0);
     expect(document.querySelector('[role="tablist"]')).toBe(null);
@@ -491,13 +491,13 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
   }
 
   // 2. Brand-new workspace: viewer sees empty state without New job CTA.
-  await render(React.createElement(DashboardPage, { key: "ws-viewer", role: c.UserRole.VIEWER, onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage, { key: "ws-viewer", role: c.UserRole.VIEWER }));
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job CTA").toBe(null);
 
   // 3. Filtered empty state (jobs exist older than 14 days) offers one-click Reset filters -> switches to 30 days and shows zero-PR steward copy.
   mode = "active";
-  await render(React.createElement(DashboardPage, { key: "filtered", role: c.UserRole.ADMIN, onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage, { key: "filtered", role: c.UserRole.ADMIN }));
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")?.textContent || "").toMatch(/No jobs in the last 14 days/));
   const resetBtn = buttonNamed("Reset filters", query("[data-slot=empty-state]"));
   expect(resetBtn, "expected Reset filters CTA").toBeTruthy();

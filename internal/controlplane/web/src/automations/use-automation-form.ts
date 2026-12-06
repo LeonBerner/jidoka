@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { AutomationForm } from "../automations";
-import { describeError, SignedOutError } from "../client";
+import { errorText } from "../query";
 import { changeHarness, changePipeline, declaredInputs, findPipeline, formFromAutomation, resetToSaved, withOptions } from "./automation-form";
 import { useEditorOptions } from "./use-automation-options";
 
@@ -9,8 +9,8 @@ import { useEditorOptions } from "./use-automation-options";
 // from. The options fill the gaps the form left once, when they first arrive,
 // and never overwrite a choice after that. saved is the automation the form
 // started from, or null for a new one.
-export function useAutomationForm(saved: Automation | null | undefined, onSignedOut?: () => void) {
-  const loaded = useEditorOptions(onSignedOut);
+export function useAutomationForm(saved: Automation | null | undefined) {
+  const loaded = useEditorOptions();
   const { options } = loaded;
   const [form, setForm] = useState(() => formFromAutomation(saved));
   const filled = useRef(false);
@@ -44,8 +44,8 @@ export type AutomationFlow = ReturnType<typeof useAutomationForm>;
 // dialog pending and hands its result to done, which closes it. If the dialog
 // went away while the request was out, done never runs, so a run that starts
 // late does not pull the person back from wherever they went. Signing out is
-// the shell's to handle.
-export function useSubmit(onSignedOut?: () => void) {
+// the cache's to handle, and shows no error.
+export function useSubmit() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(true);
@@ -61,8 +61,7 @@ export function useSubmit(onSignedOut?: () => void) {
       if (mounted.current) done(result);
     } catch (failure) {
       if (!mounted.current) return;
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(describeError(failure));
+      setError(errorText(failure));
       setPending(false);
     }
   }

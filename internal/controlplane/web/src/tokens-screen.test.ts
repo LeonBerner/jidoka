@@ -11,7 +11,7 @@ import { appStyles, scanned } from "./test-files";
 import { buttonNamed, click, eventually, query, queryAll, render } from "./test-dom";
 
 
-const mount = () => render(React.createElement(TokensPage, { onSignedOut: () => {} }));
+const mount = () => render(React.createElement(TokensPage));
 const rows = () => queryAll('table[aria-label="Tokens"] tbody tr[data-token]');
 
 const tokens = [

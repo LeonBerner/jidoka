@@ -1,13 +1,9 @@
 import { useState } from "react";
-import { describeError, SignedOutError, tokens as tokensClient } from "../../client";
-import type { Token, TokenRole, TokenScope } from "../../gen/jidoka/v1/tokens_pb";
+import { create } from "@bufbuild/protobuf";
+import { useQuery } from "@connectrpc/connect-query";
+import { ListTokensResponseSchema, TokenService, type Token, type TokenRole, type TokenScope } from "../../gen/jidoka/v1/tokens_pb";
+import { errorText, useEndSession, useRetry, useRevalidating, useSeed, useWrite } from "../../query";
 import { sentence } from "../../settings";
-import { useResource, type Resource } from "../use-resource";
-
-const tokenList: Resource<Token[]> = {
-  key: "ListTokens",
-  load: async () => (await tokensClient.listTokens({})).tokens,
-};
 
 // A Busy is the change in flight: which token it is on, and what it is.
 type Busy = { name: string; kind: string };
@@ -25,11 +21,20 @@ type Made = { secret: string; token?: Token; tokens: Token[] };
 
 // useTokens loads the tokens and runs one change to them at a time. busy names
 // the change in flight, so only its own control shows the spinner while every
-// other control waits. secret is the full token the last create or regenerate
-// returned: the server keeps only its hash, so it is never shown again once
-// dismissed, and it lives here, not in the page cache.
-export function useTokens(onSignedOut?: () => void) {
-  const { data: tokens, error: loadError, refreshing, retrying, retry, setData } = useResource(tokenList, onSignedOut);
+// other control waits. Each change answers with every token after it, which
+// replaces the cached list. secret is the full token the last create or
+// regenerate returned: the server keeps only its hash, so it is never shown
+// again once dismissed, and it lives here, not in the cache.
+export function useTokens() {
+  const list = useQuery(TokenService.method.listTokens, {}, { select: reply => reply.tokens });
+  const { retry, retrying } = useRetry(list.refetch);
+  const refreshing = useRevalidating(list.isFetching);
+  const seed = useSeed();
+  const endSession = useEndSession();
+  const createToken = useWrite(TokenService.method.createToken, { invalidates: [] });
+  const regenerateToken = useWrite(TokenService.method.regenerateToken, { invalidates: [] });
+  const revokeToken = useWrite(TokenService.method.revokeToken, { invalidates: [] });
+  const tokens = list.data ?? null;
   const [busy, setBusy] = useState<Busy | null>(null);
   const [actionError, setActionError] = useState("");
   const [secret, setSecret] = useState<Secret | null>(null);
@@ -40,11 +45,10 @@ export function useTokens(onSignedOut?: () => void) {
     setActionError("");
     try {
       const next = await request();
-      setData(next.tokens);
+      await seed(TokenService.method.listTokens, {}, create(ListTokensResponseSchema, { tokens: next.tokens }));
       return next;
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setActionError(sentence(describeError(failure)));
+      setActionError(sentence(errorText(failure)));
       return null;
     } finally {
       setBusy(null);
@@ -60,7 +64,7 @@ export function useTokens(onSignedOut?: () => void) {
     tokens,
     active: tokens ? tokens.filter(token => !token.revokedAt) : null,
     revoked: tokens ? tokens.filter(token => token.revokedAt) : [],
-    loadError,
+    loadError: sentence(errorText(list.error)),
     refreshing: Boolean(tokens && refreshing),
     retrying,
     retry,
@@ -69,13 +73,13 @@ export function useTokens(onSignedOut?: () => void) {
     secret,
     dismissSecret: () => setSecret(null),
     clearError: () => setActionError(""),
-    create: async (body: NewToken) => reveal(await run("", "create", () => tokensClient.createToken(body)), "created"),
-    regenerate: async (name: string) => reveal(await run(name, "regenerate", () => tokensClient.regenerateToken({ name })), "regenerated"),
+    create: async (body: NewToken) => reveal(await run("", "create", () => createToken.mutateAsync(body)), "created"),
+    regenerate: async (name: string) => reveal(await run(name, "regenerate", () => regenerateToken.mutateAsync({ name })), "regenerated"),
     revoke: async (name: string) => {
       // Revoking the token this browser signed in with ends its session.
       const own = Boolean(tokens?.find(token => token.name === name && token.current));
-      const done = Boolean(await run(name, "revoke", () => tokensClient.revokeToken({ name })));
-      if (done && own) onSignedOut?.();
+      const done = Boolean(await run(name, "revoke", () => revokeToken.mutateAsync({ name })));
+      if (done && own) endSession();
       if (done) setSecret(current => (current?.name === name ? null : current));
       return done;
     },

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { create } from "@bufbuild/protobuf";
 import { LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
@@ -10,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
-import { setup as setupClient } from "../client";
-import { ProjectSource, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
+import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
+import { errorText, useSeed, useWrite } from "../query";
 import { sentence } from "../settings";
 import { repoName } from "../setup";
 import { SettingsHead } from "./head";
@@ -136,14 +137,44 @@ function ProjectsSkeleton() {
   </div>;
 }
 
+// useProjectChanges adds and removes repositories. Each change answers with the
+// new Setup, which is what the page and the nav show, so it replaces the cached
+// answer without asking again. busyAction names the change in flight, so only its
+// own control shows the spinner while every other control waits.
+function useProjectChanges() {
+  const seed = useSeed();
+  const addProject = useWrite(SetupService.method.addProject, { invalidates: [] });
+  const removeProject = useWrite(SetupService.method.removeProject, { invalidates: [] });
+  const [actionError, setActionError] = useState("");
+  const busyAction = addProject.isPending ? "add" : removeProject.isPending ? `remove:${removeProject.variables?.repository}` : "";
+
+  async function change(request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
+    setActionError("");
+    try {
+      const next = setupOf(await request());
+      await seed(SetupService.method.getSetup, {}, create(GetSetupResponseSchema, { setup: next }));
+      return true;
+    } catch (failure) {
+      setActionError(sentence(errorText(failure)));
+      return false;
+    }
+  }
+
+  return {
+    actionError,
+    busyAction,
+    add: (repository: string) => change(() => addProject.mutateAsync({ repository })),
+    remove: (repository: string) => change(() => removeProject.mutateAsync({ repository })),
+  };
+}
+
 // ProjectsPage lists the repositories Jidoka works on, and adds and removes them.
-export function ProjectsPage({ setup: initialSetup = null, onSignedOut, onChange }: { setup?: Setup | null; onSignedOut?: () => void; onChange?: (setup: Setup) => void }) {
-  const { setup, loadError, actionError, busy, busyAction, refreshing, retrying, retry, handle } = useSetup({ initialSetup, onSignedOut, onChange });
+export function ProjectsPage() {
+  const { setup, loadError, refreshing, retrying, retry } = useSetup();
+  const { actionError, busyAction, add, remove } = useProjectChanges();
+  const busy = Boolean(busyAction);
   const projects = setup?.projects || [];
   const loading = !setup && !loadError;
-
-  const add = (repository: string) => handle("add", async () => setupOf(await setupClient.addProject({ repository })));
-  const remove = (repository: string) => handle(`remove:${repository}`, async () => setupOf(await setupClient.removeProject({ repository })));
 
   return <>
     <SettingsHead

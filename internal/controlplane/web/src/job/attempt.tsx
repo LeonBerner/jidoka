@@ -32,7 +32,7 @@ function attemptStatus(status: AttemptStatus, runner: string, waitingFor: string
 
 // Attempt is one run of the pipeline, gate pauses and all: its head, what it
 // is doing now, the pipeline strip and the steps it ran.
-export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLabels = [], held = false, job, history = [], isLatest = false, nextExecutionStartedAt, onSignedOut }: {
+export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLabels = [], held = false, job, history = [], isLatest = false, nextExecutionStartedAt }: {
   runs: Run[];
   number: number;
   // The steps the job's pipeline plans, for the latest attempt, which draws the pipeline.
@@ -44,9 +44,8 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
   history?: HistoryEntry[];
   isLatest?: boolean;
   nextExecutionStartedAt?: Timestamp;
-  onSignedOut?: () => void;
 }) {
-  const { eventsByRun, error, loaded } = useRunsEvents(runs, onSignedOut);
+  const { eventsByRun, error, loaded } = useRunsEvents(runs);
   const stitched = stitchExecution(runs, eventsByRun, { job, history, isLatest, nextExecutionStartedAt });
   const list = markHeldMerge(stitched.list, held);
   const firstRun = runs[0];
@@ -75,7 +74,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
       {spent && <span className="text-sm text-text-secondary tabular-nums" title={spendTitle(results.some(result => result.costUnknown))}>{spent}</span>}
     </header>
     {patchRun && <p data-attempt-patch className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
-      <PatchDownload runId={patchRun.id} onSignedOut={onSignedOut} />
+      <PatchDownload runId={patchRun.id} />
       <span>This attempt couldn’t push its work. Apply it with <Code>git am</Code>.</span>
     </p>}
     {nowStep && <p data-attempt-now aria-live="polite" className="flex min-w-0 items-center gap-2 text-sm">

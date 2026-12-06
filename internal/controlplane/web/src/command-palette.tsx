@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, CornerDownLeft, LoaderCircle, Search } from "lucide-react";
 import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/lib/utils";
 import { Kbd } from "./app-shell";
-import { describeError, jobs as jobsClient, SignedOutError } from "./client";
-import { decideGate, type InboxItem } from "./inbox";
+import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { useQuery } from "@connectrpc/connect-query";
+import { type InboxItem } from "./inbox";
+import { useGateDecision } from "./job/use-gate-decision";
 import { recentJobsRequest } from "./jobs";
 import { filterCommands, paletteCommands, type PaletteCommand } from "./palette";
+import { errorText } from "./query";
 
 // CommandPalette is ⌘K: one field that jumps to any page, finds a job by its
 // title, ID or repository, starts a new job, or approves a gate. It is an ARIA
@@ -20,11 +22,9 @@ type CommandPaletteProps = {
   onOpenChange: (open: boolean) => void;
   role?: UserRole;
   inbox: InboxItem[];
-  onDecided?: () => unknown;
-  onSignedOut?: () => void;
 };
 
-export function CommandPalette({ open, onOpenChange, role, inbox, onDecided, onSignedOut }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, role, inbox }: CommandPaletteProps) {
   // The palette opens from a shortcut as often as from a button, so on close
   // focus goes back to whatever had it, not to a trigger.
   const opener = useRef<Element | null>(null);
@@ -45,7 +45,7 @@ export function CommandPalette({ open, onOpenChange, role, inbox, onDecided, onS
         className="fixed top-[12dvh] left-1/2 z-50 flex max-h-[76dvh] w-[calc(100vw-var(--spacing-4))] max-w-(--size-dialog) -translate-x-1/2 flex-col overflow-hidden rounded-container border border-border-subtle bg-background-overlay shadow-(--shadow-med) focus:outline-none"
       >
         <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
-        {open && <Palette role={role} inbox={inbox} onClose={() => onOpenChange(false)} onDecided={onDecided} onSignedOut={onSignedOut} />}
+        {open && <Palette role={role} inbox={inbox} onClose={() => onOpenChange(false)} />}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   </DialogPrimitive.Root>;
@@ -57,26 +57,18 @@ function announce(count: number, query: string) {
   return count === 1 ? "1 result" : `${count} results`;
 }
 
-function Palette({ role, inbox, onClose, onDecided, onSignedOut }: Omit<CommandPaletteProps, "open" | "onOpenChange"> & { onClose: () => void }) {
+function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [query, setQuery] = useState("");
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [jobsFailed, setJobsFailed] = useState(false);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    jobsClient.listJobs(recentJobsRequest(100), { signal: controller.signal })
-      .then(found => setJobs(found.jobs))
-      .catch(failure => {
-        if (controller.signal.aborted) return;
-        if (failure instanceof SignedOutError) onSignedOut?.();
-        else setJobsFailed(true);
-      });
-    return () => controller.abort();
-  }, [onSignedOut]);
+  const { decide } = useGateDecision();
+  // The jobs it finds are the ones changed last, shown from the cache when the
+  // palette has opened before, and asked again each time it does.
+  const recent = useQuery(JobService.method.listJobs, recentJobsRequest(100));
+  const jobs = recent.data?.jobs ?? [];
+  const jobsFailed = Boolean(errorText(recent.error));
 
   const results = useMemo(() => filterCommands(paletteCommands({ role, inbox, jobs }), query), [role, inbox, jobs, query]);
   const current = Math.min(active, Math.max(0, results.length - 1));
@@ -98,12 +90,11 @@ function Palette({ role, inbox, onClose, onDecided, onSignedOut }: Omit<CommandP
     setError("");
     setStatus("");
     try {
-      await decideGate(command.approve, "approve");
+      await decide(command.approve, "approve");
       setStatus(`Approved. ${command.label.replace(/^Approve /, "")} runs on.`);
-      await onDecided?.();
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(`Couldn’t approve the gate. ${describeError(failure)}`);
+      const reason = errorText(failure);
+      if (reason) setError(`Couldn’t approve the gate. ${reason}`);
     } finally {
       setBusy("");
     }

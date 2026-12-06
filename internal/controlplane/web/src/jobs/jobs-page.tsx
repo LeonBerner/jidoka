@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { create } from "@bufbuild/protobuf";
+import { useQuery } from "@connectrpc/connect-query";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Columns3, List, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { Job, JobCounts } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, ListJobsResponseSchema, type Job, type JobCounts, type ListJobsResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { described, jobs as jobsClient, SignedOutError } from "../client";
+import { errorText, pollEvery, useRetry, useRevalidating } from "../query";
 import {
   boardDoneLimit, filterJobs, listJobsRequest, listPageSize, newestFirst, paginationOf, quickCounts, quickFilters, runningJobs,
   sourcesOf, type QuickFilter,
 } from "../jobs";
-import { createStatusLoader } from "../status-loader";
 import { JobBoard } from "./job-board";
 import { JobFilters } from "./job-filters";
 import { JobList } from "./job-list";
@@ -30,12 +32,9 @@ const views: { value: View; label: string; icon: typeof List }[] = [
   { value: "list", label: "List", icon: List },
 ];
 
-// Snapshot is what one ListJobs reply says. The page keeps one per query, so
-// switching views or filters shows the last answer at once and refreshes it
-// behind.
+// Snapshot is what one ListJobs reply says, for the view it was asked for.
 type Snapshot = {
-  queryKey: string;
-  view: View | null;
+  view: View;
   jobs: Job[];
   total: number;
   offset: number;
@@ -46,8 +45,6 @@ type Snapshot = {
   every: number;
   sources: string[] | null;
 };
-
-const emptySnapshot: Snapshot = { queryKey: "", view: null, jobs: [], total: 0, offset: 0, hasMore: false, doneTotal: null, counts: null, every: 0, sources: null };
 
 // quickCountsOf is the reply's counts, in the groups the quick filters show.
 function quickCountsOf({ running, done, failed, needsPerson, cancelled }: JobCounts): Record<QuickFilter, number> {
@@ -80,6 +77,22 @@ function saveFilters(filters: Filters) {
   try { window.sessionStorage.setItem(filtersKey, JSON.stringify(filters)); } catch { /* The filters last for this page. */ }
 }
 
+// snapshotOf is what a reply says about the jobs of one view.
+function snapshotOf(reply: ListJobsResponse, view: View): Snapshot {
+  const { jobs, total, offset, hasMore, doneTotal, counts, sources } = reply;
+  return {
+    view,
+    jobs,
+    total,
+    offset,
+    hasMore,
+    doneTotal: doneTotal ?? null,
+    counts: counts ? quickCountsOf(counts) : null,
+    every: counts ? everyJob(counts) : 0,
+    sources: sources.length ? sources : null,
+  };
+}
+
 type JobsPageProps = {
   // jobs, when given, is every job to show. The page then filters and pages
   // them itself instead of asking the API, and loaded, error and onRetry
@@ -89,96 +102,39 @@ type JobsPageProps = {
   loaded?: boolean;
   error?: string;
   role?: UserRole;
-  onSignedOut?: () => void;
   onRetry?: () => void;
   pageSize?: number;
 };
 
 // JobsPage is every job, as a board of columns by state or as a paged list,
-// under one toolbar of filters.
-export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.ADMIN, onSignedOut, onRetry, pageSize = listPageSize }: JobsPageProps) {
+// under one toolbar of filters. Each view, filter and page is a read of its
+// own, so going back to one shows its last answer at once and asks again behind
+// it, and a change of any of them keeps the jobs on screen, marked as
+// refreshing, until the new ones arrive.
+export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.ADMIN, onRetry, pageSize = listPageSize }: JobsPageProps) {
   const controlled = jobs !== undefined;
   const [view, setView] = useState<View>(savedView);
   const [source, setSource] = useState(() => savedFilters().source);
   const [quick, setQuick] = useState<QuickFilter | "">(() => savedFilters().quick);
   const [page, setPage] = useState(0);
-  const [fetched, setFetched] = useState<Snapshot>(emptySnapshot);
-  const [fetchedLoaded, setFetchedLoaded] = useState(false);
-  const [fetchedError, setFetchedError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
-  const [retrying, setRetrying] = useState(false);
-  const onSignedOutRef = useRef(onSignedOut);
-  onSignedOutRef.current = onSignedOut;
-  const loaderRef = useRef<ReturnType<typeof createStatusLoader> | null>(null);
-  const fetchedLoadedRef = useRef(false);
-  const viewCacheRef = useRef(new Map<string, Snapshot>());
+  const request = listJobsRequest({ view, source, quick, page, pageSize, doneLimit: boardDoneLimit });
+  const answer = useQuery(JobService.method.listJobs, request, { enabled: !controlled, placeholderData: keepPreviousData, refetchInterval: pollEvery(pollMillis) });
+  const { retry, retrying } = useRetry(answer.refetch);
+  const refreshing = useRevalidating(answer.isFetching, `${view}|${source}|${quick}|${page}|${pageSize}`);
 
-  const queryKey = `${view}|${source}|${quick}|${page}|${pageSize}`;
+  // A page past the end, such as the last one after its jobs went, is no answer:
+  // go to the last page there is, and show nothing meanwhile. A reply that is
+  // empty on the last page itself has nowhere to go, and shows as it is.
+  const reply = answer.data;
+  const lastPage = reply ? Math.max(0, Math.ceil(reply.total / pageSize) - 1) : 0;
+  const pastTheEnd = Boolean(reply && !answer.isPlaceholderData && view === "list" && page > 0 && reply.jobs.length === 0 && reply.total > 0 && lastPage !== page);
+  if (pastTheEnd) setPage(lastPage);
 
-  const retryFetch = useCallback(async () => {
-    if (!loaderRef.current) return;
-    setRetrying(true);
-    try {
-      await loaderRef.current.refresh();
-    } finally {
-      setRetrying(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (controlled) return undefined;
-    let stopped = false;
-    let timer: number | undefined;
-    let initialDone = false;
-    const request = listJobsRequest({ view, source, quick, page, pageSize, doneLimit: boardDoneLimit });
-    const cached = viewCacheRef.current.get(queryKey);
-    if (cached) setFetched(cached);
-    if (fetchedLoadedRef.current) setRefreshing(true);
-    const loader = createStatusLoader({
-      request: () => described(jobsClient.listJobs(request)),
-      apply: result => {
-        if (!initialDone) {
-          initialDone = true;
-          setRefreshing(false);
-        }
-        if (result.kind === "success") {
-          const { jobs: list, total, offset, hasMore, doneTotal, counts, sources } = result.status;
-          if (view === "list" && page > 0 && list.length === 0 && total > 0) {
-            setPage(Math.max(0, Math.ceil(total / pageSize) - 1));
-            return;
-          }
-          const snapshot: Snapshot = {
-            queryKey,
-            view,
-            jobs: list,
-            total,
-            offset,
-            hasMore,
-            doneTotal: doneTotal ?? null,
-            counts: counts ? quickCountsOf(counts) : null,
-            every: counts ? everyJob(counts) : 0,
-            sources: sources.length ? sources : null,
-          };
-          viewCacheRef.current.set(queryKey, snapshot);
-          fetchedLoadedRef.current = true;
-          setFetched(snapshot);
-          setFetchedError("");
-          setFetchedLoaded(true);
-        } else if (result.message === new SignedOutError().message) {
-          onSignedOutRef.current?.();
-        } else {
-          setFetchedError(result.message);
-        }
-      },
-    });
-    loaderRef.current = loader;
-    const load = async () => {
-      await loader.refresh();
-      if (!stopped) timer = window.setTimeout(load, pollMillis);
-    };
-    load();
-    return () => { stopped = true; loaderRef.current = null; loader.cancel(); window.clearTimeout(timer); };
-  }, [controlled, queryKey, view, source, quick, page, pageSize]);
+  // What the jobs on screen were asked for. While a new view loads the last
+  // answer stays, and is read as the view it was for.
+  const [shownView, setShownView] = useState(view);
+  if (!answer.isPlaceholderData && shownView !== view) setShownView(view);
+  const fetched = reply && !pastTheEnd ? snapshotOf(reply, shownView) : null;
 
   const progress = runningJobs(runners);
 
@@ -203,9 +159,8 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
     if (typeof document !== "undefined") document.documentElement.scrollTop = 0;
   }
 
-  const isLoaded = controlled ? loaded : fetchedLoaded;
-  const pageError = controlled ? error : fetchedError;
-  const activeFetched = fetched.queryKey === queryKey ? fetched : (viewCacheRef.current.get(queryKey) ?? fetched);
+  const isLoaded = controlled ? loaded : fetched !== null;
+  const pageError = controlled ? error : errorText(answer.error);
   const showRefreshing = !controlled && isLoaded && refreshing;
 
   let counts: Record<QuickFilter, number>;
@@ -230,21 +185,21 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
     pagination = paginationOf({ total, offset, count: listJobs.length, pageSize });
     hasAnyJobs = jobs.length > 0;
   } else {
-    const active = activeFetched.jobs;
-    counts = activeFetched.counts ?? quickCounts(active, source);
-    sources = activeFetched.sources ?? sourcesOf(active);
-    boardJobs = active;
-    boardDoneTotal = activeFetched.view === "board" ? activeFetched.doneTotal ?? undefined : undefined;
-    const ordered = newestFirst(active);
-    listJobs = activeFetched.view === "list" ? ordered : ordered.slice(0, pageSize);
+    const shown = fetched ?? snapshotOf(create(ListJobsResponseSchema), shownView);
+    counts = shown.counts ?? quickCounts(shown.jobs, source);
+    sources = shown.sources ?? sourcesOf(shown.jobs);
+    boardJobs = shown.jobs;
+    boardDoneTotal = shown.view === "board" ? shown.doneTotal ?? undefined : undefined;
+    const ordered = newestFirst(shown.jobs);
+    listJobs = shown.view === "list" ? ordered : ordered.slice(0, pageSize);
     pagination = paginationOf({
-      total: activeFetched.total,
-      offset: activeFetched.view === "list" ? activeFetched.offset : 0,
+      total: shown.total,
+      offset: shown.view === "list" ? shown.offset : 0,
       count: listJobs.length,
       pageSize,
-      hasMore: activeFetched.view === "list" ? activeFetched.hasMore : activeFetched.total > listJobs.length,
+      hasMore: shown.view === "list" ? shown.hasMore : shown.total > listJobs.length,
     });
-    hasAnyJobs = Boolean(source || quick) || activeFetched.total > 0 || active.length > 0 || activeFetched.every > 0 || sources.length > 0;
+    hasAnyJobs = Boolean(source || quick) || shown.total > 0 || shown.jobs.length > 0 || shown.every > 0 || sources.length > 0;
   }
 
   const canRun = role !== UserRole.VIEWER;
@@ -262,7 +217,7 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
         {canRun && <Button asChild variant="primary"><a href="#/new" title="New job (n)"><Plus aria-hidden="true" />New job</a></Button>}
       </div>
     </header>
-    {pageError && <ErrorBanner message={pageError} onRetry={controlled ? onRetry : retryFetch} retrying={retrying} />}
+    {pageError && <ErrorBanner message={pageError} onRetry={controlled ? onRetry : retry} retrying={retrying} />}
     {coldLoading && <JobsSkeleton view={view} />}
     {isLoaded && !hasAnyJobs && !pageError && <JobsEmpty canRun={canRun} />}
     {hasAnyJobs && <JobFilters counts={counts} sources={sources} source={source} quick={quick} onSource={next => changeFilters({ source: next })} onQuick={next => changeFilters({ quick: next })} />}

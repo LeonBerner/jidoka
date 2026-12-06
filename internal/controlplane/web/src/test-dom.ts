@@ -1,10 +1,15 @@
 // What tests need to drive the app in the document the Vitest environment gives
 // them: put a page on screen, find elements, act on them the way a person does,
 // and wait for the page to catch up.
-import { act, type ReactElement } from "react";
+import { create, type DescMessage, type DescMethodUnary, type MessageInitShape } from "@bufbuild/protobuf";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { vi } from "vitest";
+import { transport } from "./client";
+import { createQueryClient, DataProvider } from "./query";
 
 // found is what a search turned up, or a failure that names the miss.
 export function found<T>(item: T | null | undefined, what = "match"): T {
@@ -82,11 +87,41 @@ export function deferred<T = Response>() {
   return Promise.withResolvers<T>();
 }
 
+// signedOut is every time the app, put on screen with render, routed a call the
+// control plane refused for lack of a sign-in to the sign-in screen. The whole
+// app, put on screen with openApp, shows that screen itself.
+export const signedOut = vi.fn();
+
+// withData is element with the Connect transport and a cache of its own
+// around it, as the app has, so what it loads is cached and a write refreshes it.
+function withData(element: ReactElement, client: QueryClient): ReactElement {
+  return createElement(DataProvider, { client, children: element });
+}
+
+// answered is what the cache holds for a read before the element renders, as
+// if the screen had been open before: the reply to method asked with input.
+export type Answered = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, reply: MessageInitShape<O>, input?: MessageInitShape<I>) => void;
+
+// staticHtml is what element renders to on the server, as a string. Nothing is
+// mounted, so no script runs, nothing is loaded and nothing needs to be taken
+// down: a component that asks the control plane for something renders as it
+// does before the answer, or from what answered says the cache already holds.
+export function staticHtml(element: ReactElement, cached?: (answered: Answered) => void): string {
+  const client = createQueryClient(signedOut);
+  try {
+    cached?.((method, reply, input = {} as MessageInitShape<typeof method.input>) => {
+      client.setQueryData(createConnectQueryKey({ schema: method, input, transport, cardinality: "finite" }), create(method.output, reply));
+    });
+    return renderToStaticMarkup(withData(element, client));
+  } finally {
+    client.clear();
+  }
+}
+
 // markup is what element renders to on the server, as an element to query.
-// Nothing is mounted, so no script runs and nothing needs to be taken down.
 export function markup(element: ReactElement): HTMLElement {
   const container = document.createElement("div");
-  container.innerHTML = renderToStaticMarkup(element);
+  container.innerHTML = staticHtml(element);
   return container;
 }
 
@@ -96,18 +131,26 @@ export function markup(element: ReactElement): HTMLElement {
 // every test.
 let page: { root: Root; of: "component" | "app" } | undefined;
 
+// The cache the components a test shows load into. It lasts until the test ends,
+// whatever is on screen, so leaving a page and coming back finds what it loaded.
+let cache: QueryClient | undefined;
+
 function ensureRoot() {
   if (!document.getElementById("root")) document.body.innerHTML = '<div id="root"></div>';
 }
 
-// render puts element on screen. Rendering again in the same test replaces the
-// page, as new props would.
+// render puts element on screen, with a cache of its own that lasts until the
+// test ends. Rendering again in the same test replaces the page, as new props
+// would, and keeps what the cache holds, as moving between screens does, even
+// after an unmount.
 export async function render(element: ReactElement) {
   if (page?.of === "app") throw new Error("render: the app is already on screen, from openApp");
   ensureRoot();
   page ??= { root: createRoot(query("#root")), of: "component" };
-  const shown = page.root;
-  await act(async () => shown.render(element));
+  cache ??= createQueryClient(signedOut);
+  const { root } = page;
+  const client = cache;
+  await act(async () => root.render(withData(element, client)));
 }
 
 // unmount takes the page off the screen before the test ends.
@@ -145,6 +188,9 @@ export async function resetDocument() {
   const shown = page;
   page = undefined;
   await act(async () => shown?.root.unmount());
+  cache?.clear();
+  cache = undefined;
+  signedOut.mockClear();
   document.body.replaceChildren();
   window.history.replaceState(null, "", "/");
   localStorage.clear();

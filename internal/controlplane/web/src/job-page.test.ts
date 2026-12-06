@@ -1,6 +1,5 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { LucideIcon } from "lucide-react";
 import * as jobPage from "@/job/page";
 import { JobPage, JobView, formatCountdown, pollJob, resumableStep } from "@/job/page";
@@ -8,7 +7,7 @@ import { jobAndon, stepAndon } from "@/job/states";
 import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
 import { connectFailure, mockApi } from "./test-api";
-import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, visit } from "./test-dom";
+import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, signedOut, staticHtml, visit } from "./test-dom";
 import { scanned } from "./test-files";
 import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, runEvents, stepStarted, processOutput, at, utf8, type ChildJobSchema, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
@@ -22,7 +21,7 @@ const entry = (id: number, kind: HistoryKind, body: string, author = "jidoka", c
 const ok = (state: StepState, name: string, duration?: number, extra: Friendly<typeof StepResultSchema> = {}) => step({ name, state, duration, ...extra });
 const pullRequest = (number: number, init: Friendly<typeof PullRequestSchema> = {}) => ({ number, url: `https://github.com/owner/repo/pull/${number}`, state: PullRequestState.OPEN, stateChangedAt: now, ...init });
 
-const staticView = (view: GetJobResponse, role?: UserRole) => renderToStaticMarkup(React.createElement(JobView, { detail: view, role }));
+const staticView = (view: GetJobResponse, role?: UserRole) => staticHtml(React.createElement(JobView, { detail: view, role }));
 
 // jobApi is the control plane for the job page, where a run's events are empty
 // unless the test gives them, by run ID.
@@ -155,10 +154,14 @@ test("pr_ready stands out as Needs you, shows Run again and Cancel, and active j
 
 test("Cancel job asks in place, Escape backs out, and confirming cancels the job through CancelJob and refreshes, or shows an error", async () => {
   let failCancel = false;
-  const api = jobApi().on(JobService.method.cancelJob, () => failCancel ? connectFailure("failed_precondition", "job has already ended") : {});
-  let refreshed = 0;
   const view = detail({ state: JobState.RUNNING }, { runs: [run({ id: "run_1", state: RunState.RUNNING, startedAt: now })] });
-  await render(React.createElement(JobView, { detail: view, onChange: () => { refreshed++; } }));
+  const api = jobApi()
+    .on(JobService.method.getJob, () => view)
+    .on(JobService.method.cancelJob, () => failCancel ? connectFailure("failed_precondition", "job has already ended") : {});
+  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await eventually(() => query("[data-job-actions]"));
+  // The page reads the job again after a change: the number of reads since it first loaded.
+  const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
   const questionSelector = '[data-job-actions] [role="group"][aria-label="Cancel this job?"]';
   const question = () => document.querySelector(questionSelector);
@@ -180,7 +183,7 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
   await click(cancelButton());
   await click(buttonNamed("Cancel job", query('[role="group"]')));
   expect(cancels().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1" }]]);
-  expect(refreshed).toBe(1);
+  await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
 
   failCancel = true;
   await click(cancelButton());
@@ -188,10 +191,14 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
   expect(query('[data-job-actions] [role="alert"]').textContent, "the server's words, without the code in front").toMatch(/^job has already ended$/);
   expect(question(), "a failed cancel puts the button back").toBe(null);
   expect(active(), "and focus with it").toBe(cancelButton());
-  expect(refreshed).toBe(1);
+  expect(refreshes(), "a failed cancel changes nothing, so the job is not read again").toBe(1);
 });
 
 test("JobPage stops polling on terminal jobs and restarts polling on Run again", async () => {
+  // The page's polls are held, not run, until the test advances the clock. The
+  // timers of the page's data are the only ones faked.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => { vi.useRealTimers(); });
   const replies = [
     detail({ state: JobState.RUNNING }, { runs: [run({ id: "run_1", state: RunState.RUNNING, startedAt: now })] }),
     detail({ state: JobState.DONE, pullRequest: pullRequest(12, { state: PullRequestState.MERGED }) }, { runs: [run({ id: "run_1", state: RunState.SUCCEEDED, startedAt: now, endedAt: now })] }),
@@ -201,40 +208,29 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
   const api = jobApi()
     .on(JobService.method.getJob, () => replies[Math.min(next++, replies.length - 1)])
     .on(JobService.method.rerunJob, () => ({}));
-  // The page's timers are held, not run, until the test fires them. Each is
-  // answered with the handle of a real timer that does nothing.
-  const realSetTimeout = globalThis.setTimeout;
-  const scheduled = new Map<unknown, { run: () => unknown; delay: number | undefined }>();
-  vi.spyOn(globalThis, "setTimeout").mockImplementation((handler, delay) => {
-    const handle = realSetTimeout(() => {}, 0);
-    scheduled.set(handle, { run: handler, delay });
-    return handle;
-  });
-  vi.spyOn(globalThis, "clearTimeout").mockImplementation(handle => { scheduled.delete(handle); });
-
   await render(React.createElement(JobPage, { jobID: "t_1" }));
   const loads = () => api.calls(JobService.method.getJob).map(call => call.wire);
+  const pass = (millis: number) => act(async () => { await vi.advanceTimersByTimeAsync(millis); });
 
   expect(loads(), "the page asks for the job by its ID").toStrictEqual([{ jobId: "t_1" }]);
   expect(api.calls(JobService.method.getJob)[0].http, "reading a job is a GET").toBe("GET");
-  const pollTimers = () => [...scheduled.entries()].filter(([, entry]) => entry.delay === 2000);
-  expect(pollTimers().length >= 1, "active job should schedule a 2s poll timer").toBeTruthy();
 
-  // Fire scheduled 2s timers; the job transitions to a terminal done+merged state.
-  for (const [id, entry] of pollTimers()) {
-    scheduled.delete(id);
-    await act(async () => { await entry.run(); });
-  }
+  // Not before two seconds, then the job is asked for again and is terminal, done and merged.
+  await pass(1900);
+  expect(loads().length, "an active job is asked for every 2s, not sooner").toBe(1);
+  await pass(100);
   expect(loads().length).toBe(2);
-  expect(pollTimers().length, "terminal job must stop scheduling 2s poll timers").toBe(0);
+  await pass(60_000);
+  expect(loads().length, "a terminal job is not asked for again").toBe(2);
 
-  // Clicking Run again restarts polling.
+  // Clicking Run again reads the job at once, and restarts polling.
   const rerunButton = buttonNamed("Run again", query("[data-job-actions]"));
   expect(rerunButton, "expected Run again button on terminal job").toBeTruthy();
   await click(rerunButton);
   expect(api.calls(JobService.method.rerunJob).map(call => call.wire)).toStrictEqual([{ jobId: "t_1" }]);
   expect(loads().length).toBe(3);
-  expect(pollTimers().length >= 1, "clicking Run again must restart 2s polling").toBeTruthy();
+  await pass(2000);
+  expect(loads().length, "the job is running again, so it is polled again").toBe(4);
 });
 
 test("JobPage aborts the read of a job it leaves, and says what went wrong with a read that failed", async () => {
@@ -357,25 +353,26 @@ test("failed jobs past checkout with a checkpoint show Retry from <step> alongsi
 });
 
 test("clicking Retry from <step> asks RerunJob from that step and refreshes", async () => {
-  const api = jobApi().on(JobService.method.rerunJob, () => ({}));
-  let refreshed = 0;
   const view = detail({ state: JobState.FAILED }, {
     steps: pipelineOf("checkout", "implement", "review"),
     runs: [run({ id: "run_1", state: RunState.FAILED, failedStep: "review", hasCheckpoint: true, startedAt: now, endedAt: now })],
   });
-  await render(React.createElement(JobView, { detail: view, onChange: () => { refreshed++; } }));
+  const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.rerunJob, () => ({}));
+  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await eventually(() => query("[data-job-actions]"));
+  const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
   const retryButton = buttonNamed("Retry from review", query("[data-job-actions]"));
   expect(retryButton, "expected Retry from review button").toBeTruthy();
   await click(retryButton);
   expect(api.calls(JobService.method.rerunJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1", fromStep: "review" }]]);
-  expect(refreshed).toBe(1);
+  await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
 
   const fullButton = buttonNamed("Run again", query("[data-job-actions]"));
   expect(fullButton, "expected Run again button").toBeTruthy();
   await click(fullButton);
   expect(api.calls(JobService.method.rerunJob)[1].wire, "Run again names no step").toStrictEqual({ jobId: "t_1" });
-  expect(refreshed).toBe(2);
+  await eventually(() => expect(refreshes()).toBe(2));
 });
 
 test("JobView displays non-empty job inputs under job facts and omits empty ones", async () => {
@@ -523,12 +520,13 @@ test("waiting job renders Gate panel with escaped <pre> details, timing, waiting
 test("GatePanel submits Approve and Deny with optional reason and refreshes, or shows error", async () => {
   let failNext = false;
   const decide = () => failNext ? connectFailure("failed_precondition", "job is not waiting at a gate") : {};
-  const api = jobApi().on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
-  let refreshed = 0;
   const view = detail({ state: JobState.WAITING, gate: { step: "approve-prod", message: "Promote to production?", details: "All smoke tests passed.", waitingSince: now } }, {
     runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve-prod", undefined, { kind: StepKind.GATE })] })],
   });
-  await render(React.createElement(JobView, { detail: view, role: UserRole.MEMBER, onChange: () => { refreshed++; } }));
+  const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
+  await render(React.createElement(JobPage, { jobID: "t_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-gate]"));
+  const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
   const reasonInput = () => query<HTMLInputElement>('[data-gate] input[aria-label="Reason"]');
   const approveButton = () => buttonNamed("Approve", query("[data-gate]"));
@@ -539,25 +537,25 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
   await setValue(reasonInput(), "Looks good, ship it");
   await click(approveButton());
   expect(approvals().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1", reason: "Looks good, ship it" }]]);
-  expect(refreshed).toBe(1);
+  await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
   expect(reasonInput().value, "reason clears after successful decision").toBe("");
 
   // Deny with a reason sends it and refreshes.
   await setValue(reasonInput(), "Hold until after freeze");
   await click(denyButton());
   expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1", reason: "Hold until after freeze" }]]);
-  expect(refreshed).toBe(2);
+  await eventually(() => expect(refreshes()).toBe(2));
 
   // Approve without a reason sends none.
   await click(approveButton());
   expect(approvals()[1].wire).toStrictEqual({ jobId: "t_1" });
-  expect(refreshed).toBe(3);
+  await eventually(() => expect(refreshes()).toBe(3));
 
   // Conflict error renders alert inside Gate panel.
   failNext = true;
   await click(denyButton());
   expect(query('[data-gate] [role="alert"]').textContent).toMatch(/^job is not waiting at a gate$/);
-  expect(refreshed).toBe(3);
+  expect(refreshes(), "a refused decision changes nothing, so the job is not read again").toBe(3);
 });
 
 test("JobView renders parent job link and inline chained pipeline cards below the parent pipeline with child-aware polling", async () => {
@@ -845,42 +843,40 @@ test("JobPage handles SignedOutError in useRunsEvents, RunAgain, and CancelJob a
     .on(RunService.method.getRunPatch, unauthorized);
   expect("useRunEvents" in jobPage, "unused useRunEvents helper should be removed").toBe(false);
 
-  // 1. 401 while polling run events calls onSignedOut and does not render a stale error banner.
-  let signedOutCalls = 0;
-  const onSignedOut = () => { signedOutCalls += 1; };
+  // 1. 401 while polling run events signs out and does not render a stale error banner.
   const activeDetail = detail({ state: JobState.RUNNING }, { runs: [run({ id: "run_live", state: RunState.RUNNING, runner: "vm-1", startedAt: now })] });
-  await render(React.createElement(JobView, { detail: activeDetail, onSignedOut }));
-  await eventually(() => expect(signedOutCalls).toBeGreaterThanOrEqual(1));
-  expect(signedOutCalls, "useRunsEvents must invoke onSignedOut on 401").toBe(1);
+  await render(React.createElement(JobView, { detail: activeDetail }));
+  await eventually(() => expect(signedOut).toHaveBeenCalled());
+  expect(signedOut, "useRunsEvents must sign out on 401").toHaveBeenCalledTimes(1);
   expect(document.querySelector("[data-attempt] [data-slot=error-banner]"), "401 should sign out cleanly instead of showing a run error banner").toBe(null);
   expect(api.calls(RunService.method.listRunEvents).length).toBe(1);
 
-  // 2. 401 on CancelJob calls onSignedOut.
+  // 2. 401 on CancelJob signs out.
   mode = "ok-events";
-  await render(React.createElement(JobView, { key: "cancel-401", detail: activeDetail, onSignedOut }));
+  await render(React.createElement(JobView, { key: "cancel-401", detail: activeDetail }));
   const cancelBtn = buttonNamed("Cancel job");
   expect(cancelBtn).toBeTruthy();
   await click(cancelBtn);
   await click(buttonNamed("Cancel job", query('[role="group"]')));
-  await eventually(() => expect(signedOutCalls).toBeGreaterThanOrEqual(2));
-  expect(signedOutCalls, "CancelJob must invoke onSignedOut on 401").toBe(2);
+  await eventually(() => expect(signedOut).toHaveBeenCalledTimes(2));
+  expect(signedOut, "CancelJob must sign out on 401").toHaveBeenCalledTimes(2);
   expect(document.querySelector("[data-job-actions] [role=alert]"), "and shows no error").toBe(null);
 
-  // 3. 401 on RunAgain calls onSignedOut.
+  // 3. 401 on RunAgain signs out.
   const finishedDetail = detail({ state: JobState.FAILED }, { runs: [run({ id: "run_done", state: RunState.FAILED, runner: "vm-1", startedAt: now, endedAt: now })] });
-  await render(React.createElement(JobView, { key: "rerun-401", detail: finishedDetail, onSignedOut }));
+  await render(React.createElement(JobView, { key: "rerun-401", detail: finishedDetail }));
   const rerunBtn = buttonNamed("Run again");
   expect(rerunBtn).toBeTruthy();
   await click(rerunBtn);
-  await eventually(() => expect(signedOutCalls).toBeGreaterThanOrEqual(3));
-  expect(signedOutCalls, "RunAgain must invoke onSignedOut on 401").toBe(3);
+  await eventually(() => expect(signedOut).toHaveBeenCalledTimes(3));
+  expect(signedOut, "RunAgain must sign out on 401").toHaveBeenCalledTimes(3);
 
-  // 4. 401 on the patch download calls onSignedOut.
+  // 4. 401 on the patch download signs out.
   const patchDetail = detail({ state: JobState.FAILED }, { runs: [run({ id: "run_patch", state: RunState.FAILED, hasPatch: true, startedAt: now, endedAt: now })] });
-  await render(React.createElement(JobView, { key: "patch-401", detail: patchDetail, onSignedOut }));
+  await render(React.createElement(JobView, { key: "patch-401", detail: patchDetail }));
   await click(buttonNamed("Download the change as a patch", query("[data-attempt-patch]")));
-  await eventually(() => expect(signedOutCalls).toBeGreaterThanOrEqual(4));
-  expect(signedOutCalls, "the patch download must invoke onSignedOut on 401").toBe(4);
+  await eventually(() => expect(signedOut).toHaveBeenCalledTimes(4));
+  expect(signedOut, "the patch download must sign out on 401").toHaveBeenCalledTimes(4);
 });
 
 test("the patch of a run that could not push is saved as a file from GetRunPatch, and a failure says why", async () => {

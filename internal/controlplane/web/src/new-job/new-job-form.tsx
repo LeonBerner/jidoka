@@ -5,8 +5,9 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { Kbd } from "../app-shell";
-import { describeError, jobs, SignedOutError } from "../client";
+import { errorText, useWrite } from "../query";
 import { onlineHarnessSet } from "../automations";
 import { canStart, createJobRequest, fieldErrors, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, pipelineInputs, supportedHarnesses, titleOf } from "../new-job";
 import { jobHref } from "../routes";
@@ -30,7 +31,7 @@ function promptHint(prompt: string) {
 // NewJobForm starts a job through CreateJob, as a script or a tracker would.
 // Start job checks the form first: each field it cannot start without says so
 // under itself, and focus goes to the first.
-export function NewJobForm({ options, onSignedOut }: { options: RunOptions; onSignedOut?: () => void }) {
+export function NewJobForm({ options }: { options: RunOptions }) {
   const [pipeline, setPipeline] = useState(() => initialPipeline(options.pipelines, options.defaultPipeline));
   const [repo, setRepo] = useState(options.repositories[0] || "");
   const [baseBranch, setBaseBranch] = useState("");
@@ -42,6 +43,8 @@ export function NewJobForm({ options, onSignedOut }: { options: RunOptions; onSi
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const lastKey = useRef<{ key: string; fields: string } | null>(null);
+  // A started job shows in every list of jobs, so they are asked again.
+  const createJob = useWrite(JobService.method.createJob);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -76,12 +79,11 @@ export function NewJobForm({ options, onSignedOut }: { options: RunOptions; onSi
     const fields = { pipeline, repo, prompt, ...(declaredInputs.length > 0 && { inputs }), baseBranch, harness, model };
     lastKey.current = keyFor(lastKey.current, fields);
     try {
-      const { job } = await jobs.createJob(createJobRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, harness, model }));
+      const { job } = await createJob.mutateAsync(createJobRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, harness, model }));
       if (mounted.current && job) window.location.hash = jobHref(job.id);
     } catch (failure) {
       if (!mounted.current) return;
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(describeError(failure));
+      setError(errorText(failure));
       setPending(false);
     }
   }

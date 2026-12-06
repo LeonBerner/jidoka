@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMutation } from "@connectrpc/connect-query";
 import { LoaderCircle } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,9 @@ import { Figure } from "@/components/ui/figure";
 import { Input } from "@/components/ui/input";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuthMethod, UserRole, type GetAuthStatusResponse, type PrepareInviteResponse } from "@/gen/jidoka/v1/identity_pb";
-import { describeError, identity, SignedOutError } from "./client";
+import { AuthMethod, IdentityService, UserRole, type GetAuthStatusResponse } from "@/gen/jidoka/v1/identity_pb";
+import { describeError, SignedOutError } from "./client";
+import { answersSignedOut } from "./query";
 
 // oauthErrorMessages turns the reason the server sends back from GitHub
 // (oauth_http.go) into what happened and what to do next.
@@ -61,9 +63,14 @@ export function SignIn({ authStatus = { methods: [] }, error: initialError = "",
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
   const [showingBootError, setShowingBootError] = useState(() => !parseHashError(window.location.hash) && Boolean(initialError));
   const [retrying, setRetrying] = useState(false);
-  const [invite, setInvite] = useState<PrepareInviteResponse | null>(null);
-  const [preparingInvite, setPreparingInvite] = useState(false);
-  const [pending, setPending] = useState(false);
+  // Both calls take a secret the person holds, and answer to it: an invite
+  // that is no good, or a token that is no good, is a refusal to sign in, which
+  // here is the answer and not a sign-out.
+  const prepare = useMutation(IdentityService.method.prepareInvite, { meta: answersSignedOut });
+  const signIn = useMutation(IdentityService.method.signIn, { meta: answersSignedOut });
+  const invite = prepare.data;
+  const preparingInvite = prepare.isPending;
+  const pending = signIn.isPending;
 
   const githubEnabled = authStatus.methods.includes(AuthMethod.GITHUB);
   const tokenEnabled = authStatus.methods.includes(AuthMethod.TOKEN);
@@ -89,22 +96,12 @@ export function SignIn({ authStatus = { methods: [] }, error: initialError = "",
     if (!secret) return;
     // Strip the secret from browser history immediately so it cannot linger.
     window.history.replaceState(null, "", "#/sign-in");
-    let cancelled = false;
-    setPreparingInvite(true);
     setShowingBootError(false);
     setError("");
-    identity.prepareInvite({ token: secret })
-      .then(prepared => {
-        if (!cancelled) setInvite(prepared);
-      })
-      .catch(failure => {
-        if (!cancelled) setError(failure instanceof SignedOutError ? invalidInviteMessage : describeError(failure) || invalidInviteMessage);
-      })
-      .finally(() => {
-        if (!cancelled) setPreparingInvite(false);
-      });
-    return () => { cancelled = true; };
-  }, []);
+    prepare.mutate({ token: secret }, {
+      onError: failure => setError(failure instanceof SignedOutError ? invalidInviteMessage : describeError(failure) || invalidInviteMessage),
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function retry() {
     if (!onRetry) return;
@@ -118,16 +115,13 @@ export function SignIn({ authStatus = { methods: [] }, error: initialError = "",
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setPending(true);
     setShowingBootError(false);
     setError("");
     try {
-      await identity.signIn({ token: token.trim() });
+      await signIn.mutateAsync({ token: token.trim() });
       onSignedIn();
     } catch (failure) {
       setError(failure instanceof SignedOutError ? invalidTokenMessage : describeError(failure));
-    } finally {
-      setPending(false);
     }
   }
 

@@ -17,9 +17,10 @@ const { AutomationService, IdentityService, InsightsService, JobService, Pipelin
 test("App boot renders a layout-matched shell skeleton instead of a blank screen while checking session", async () => {
   localStorage.setItem("jidoka-jobs-view", "board");
   const authStatus = deferred<c.GetAuthStatusResponse>();
-  mockApi()
+  const who = deferred<c.GetMeResponse>();
+  const api = mockApi()
     .on(IdentityService.method.getAuthStatus, () => authStatus.promise)
-    .on(IdentityService.method.getMe, () => c.me())
+    .on(IdentityService.method.getMe, () => who.promise)
     .on(SetupService.method.getSetup, () => c.getSetup())
     .on(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }))
     .on(JobService.method.listJobs, () => c.listJobs({ doneTotal: 0 }));
@@ -33,7 +34,14 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
   expect(document.querySelector("#token")).toBe(null);
 
+  // Once the session is known but not yet who it is, the shell skeleton stays: a person who is signed in
+  // never sees the sign-in screen flash by.
   await act(async () => authStatus.resolve(c.authStatus()));
+  await eventually(() => expect(api.calls(IdentityService.method.getMe), "who it is is asked for").toHaveLength(1));
+  expect(booting()?.textContent || "").toMatch(/Loading Jidoka/);
+  expect(document.querySelector("[data-sign-in]"), "the sign-in screen does not flash by").toBe(null);
+
+  await act(async () => who.resolve(c.me()));
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
   expect(booting()).toBe(null);
 });
@@ -61,7 +69,7 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
     pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
   }));
 
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
 
   // Cold load shows layout-matched skeleton and reserves repo-filter space; no bare Loading text or refresh spinner.
   const busy = () => document.querySelector('[role="tabpanel"][data-state="active"][aria-busy="true"]');
@@ -135,7 +143,7 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
   const pending: { asked: c.ListJobsRequest; resolve: (reply: c.ListJobsResponse) => void }[] = [];
   mockApi().on(JobService.method.listJobs, asked => new Promise(resolve => { pending.push({ asked, resolve }); }));
 
-  await render(React.createElement(JobsPage, { runners: [], pageSize: 3, onSignedOut: () => {} }));
+  await render(React.createElement(JobsPage, { runners: [], pageSize: 3 }));
 
   // Cold load on Board renders 4-column board skeleton instead of bare Loading jobs.
   expect(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']")).toBeTruthy();
@@ -201,7 +209,7 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     .on(JobService.method.getJob, () => detail.promise)
     .on(RunService.method.listRunEvents, () => events.promise);
 
-  await render(React.createElement(JobPage, { jobID: "t_99", onSignedOut: () => {} }));
+  await render(React.createElement(JobPage, { jobID: "t_99" }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
   expect(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads").toBeTruthy();
@@ -237,13 +245,13 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
     .on(SetupService.method.listRepositories, () => c.listRepositories(["owner/repo"]))
     .on(RunnerService.method.listRunners, () => ({ runners: [] }));
 
-  await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "", onSignedOut: () => {} }));
+  await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "" }));
   expect(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load").toBeTruthy();
   expect(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-row]").length).toBe(3);
   expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 
-  await render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage));
   expect(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place").toBeTruthy();
   expect(query("h1").textContent, "the title shows while the form loads").toBe("New job");
@@ -254,7 +262,47 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   expect(document.querySelector("[data-new-job-skeleton]")).toBe(null);
 });
 
-test("Automations renders list skeleton and shows option loading + retryable errors in both Editor and Run dialogs", async () => {
+// automationsApi is the control plane for the Automations screen, where the choices a dialog offers answer when
+// the test lets them, and fail while failOptions is set.
+function automationsApi() {
+  const options = { held: deferred<void>(), failing: true };
+  const nightlyAudit = c.automation({
+    name: "nightly-audit",
+    spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Audit dependencies." },
+    editable: true,
+  });
+  mockApi()
+    .on(AutomationService.method.listAutomations, () => c.listAutomations([nightlyAudit]))
+    .on(SetupService.method.listRepositories, async () => {
+      await options.held.promise;
+      return options.failing ? connectFailure("internal", "repositories unavailable") : { repositories: ["owner/app", "owner/api"] };
+    })
+    .on(PipelineService.method.listPipelines, async () => {
+      await options.held.promise;
+      return options.failing ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
+    });
+  return options;
+}
+
+test("RunAutomationDialog shows loading status on a cold open, surfaces a load error with Retry, and retries cleanly", async () => {
+  const options = automationsApi();
+  await render(React.createElement(AutomationsPage, { runners: [] }));
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
+
+  await click(query('button[aria-label="Run nightly-audit"]'));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  await act(async () => options.held.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+
+  options.failing = false;
+  options.held = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => options.held.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2);
+});
+
+test("Automations renders list skeleton and shows option loading + retryable errors in the Editor dialog, and a reopened dialog starts from what it loaded", async () => {
   const list = deferred<c.ListAutomationsResponse>();
   let editorOptions = deferred<void>();
   let failOptions = true;
@@ -274,7 +322,7 @@ test("Automations renders list skeleton and shows option loading + retryable err
       return failOptions ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
     });
 
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
 
   // Cold load renders layout-matched automations skeleton.
   expect(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
@@ -304,13 +352,16 @@ test("Automations renders list skeleton and shows option loading + retryable err
   expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null);
   await click(query('[role="dialog"] button[aria-label="Close"]'));
 
-  // Open RunAutomationDialog -> shows loading status, surfaces loadError (not dropped), and retries cleanly.
+  // Open RunAutomationDialog while the choices are asked for again and fail: it starts from the cached
+  // choices, with no loading status, and surfaces loadError (not dropped), and retries cleanly.
   failOptions = true;
   editorOptions = deferred<void>();
   await click(query('button[aria-label="Run nightly-audit"]'));
-  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  expect(document.querySelector('[role="dialog"] [role="status"]'), "the choices are already cached").toBe(null);
+  expect(document.querySelectorAll("#automation-run-repo option").length, "so the form is filled at once").toBe(2);
   await act(async () => editorOptions.resolve());
   await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+  expect(document.querySelectorAll("#automation-run-repo option").length, "the failed refresh leaves the choices in place").toBe(2);
 
   failOptions = false;
   editorOptions = deferred<void>();
@@ -401,7 +452,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Sign out clears useResource cache so Team cold-loads with skeletons on next sign-in.
+  // Sign out clears the query cache so Team cold-loads with skeletons on next sign-in.
   await click(query('button[aria-label="Sign out"]'));
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await setValue(query<HTMLInputElement>("#token"), "good");

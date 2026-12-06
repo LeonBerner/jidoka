@@ -1,9 +1,12 @@
+import { useQuery } from "@connectrpc/connect-query";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Code } from "@/components/ui/code";
-import { agents as agentsClient, pipelines as pipelinesClient } from "../../client";
+import { AgentService } from "../../gen/jidoka/v1/agents_pb";
+import { PipelineService } from "../../gen/jidoka/v1/pipelines_pb";
+import { errorText, useRetry, useRevalidating } from "../../query";
+import { sentence } from "../../settings";
 import { SettingsHead } from "../head";
-import { useResource } from "../use-resource";
 import { AgentList } from "./agent-list";
 import { FactoryNotice } from "./factory-notice";
 import { PipelineCard } from "./pipeline-card";
@@ -22,15 +25,17 @@ function NoAgents() {
   </EmptyState>;
 }
 
-// The factory as this page shows it: the pipelines and the agents they run.
-const factory = {
-  key: "factory",
-  load: () => Promise.all([pipelinesClient.listPipelines({}), agentsClient.listAgents({})]),
-};
-
-export function PipelinesPage({ onSignedOut }: { onSignedOut?: () => void }) {
-  const { data, error, refreshing, retrying, retry } = useResource(factory, onSignedOut);
-  const [listed, known] = data ?? [];
+// PipelinesPage is the factory as the control plane reads it: the pipelines
+// and the agents they run, shown together once both have arrived.
+export function PipelinesPage() {
+  const pipelinesQuery = useQuery(PipelineService.method.listPipelines);
+  const agentsQuery = useQuery(AgentService.method.listAgents);
+  const { retry, retrying } = useRetry(async () => { await Promise.all([pipelinesQuery.refetch(), agentsQuery.refetch()]); });
+  const refreshing = useRevalidating(pipelinesQuery.isFetching || agentsQuery.isFetching);
+  const listed = pipelinesQuery.data;
+  const known = agentsQuery.data;
+  const data = listed && known;
+  const error = sentence(errorText(pipelinesQuery.error) || errorText(agentsQuery.error));
   const pipelines = listed?.pipelines ?? [];
   const agents = known?.agents ?? [];
   const agentsByName = new Map(agents.map(agent => [agent.name, agent]));

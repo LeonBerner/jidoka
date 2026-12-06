@@ -39,8 +39,8 @@ function Invites({ team, confirm }: { team: Team; confirm: Confirm }) {
 // TeamPage invites teammates, sets their roles, and turns their access off
 // and on without a redeploy. Changing a role, disabling a member and revoking
 // an invite each ask first, in place.
-export function TeamPage({ me, onSignedOut }: { me?: GetMeResponse; onSignedOut?: () => void }) {
-  const team = useTeam(onSignedOut);
+export function TeamPage({ me }: { me?: GetMeResponse }) {
+  const team = useTeam();
   const confirm = useConfirm();
   const loaded = Boolean(team.members);
   const loading = !loaded && !team.loadError;

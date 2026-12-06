@@ -23,7 +23,7 @@ test("Jobs page shows only Board and List (Automations tab is removed)", async (
   localStorage.setItem("jidoka-jobs-view", "automations");
   mockApi().on(JobService.method.listJobs, () => ({ doneTotal: 0, doneLimit: 20 }));
 
-  await render(React.createElement(JobsPage, { runners: [], onSignedOut() {} }));
+  await render(React.createElement(JobsPage, { runners: [] }));
 
   await eventually(() => expect(document.querySelector('[aria-label="Show jobs as"]')).toBeTruthy());
   expect(queryAll(`[aria-label="Show jobs as"] button`).map(btn => btn.textContent)).toStrictEqual(["Board", "List"]);
@@ -80,7 +80,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     });
   const wires = <I extends DescMessage>(method: DescMethodUnary<I>) => api.calls(method).map(call => call.wire);
 
-  await render(React.createElement(AutomationsPage, { runners: [runner({ name: "vm-runner", lastContact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] })], onSignedOut() {} }));
+  await render(React.createElement(AutomationsPage, { runners: [runner({ name: "vm-runner", lastContact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] })] }));
 
   await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(2));
   expect(query("h1").textContent).toBe("Automations");
@@ -176,7 +176,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
 test("Automations empty state offers New automation and documents factory/automations/", async () => {
   visit("#/automations");
   serve({});
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
 
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   const text = query('[data-slot="empty-state"]').textContent;
@@ -200,7 +200,7 @@ test("Automations dialogs edit and override pipeline inputs when the selected pi
       return { automation: { name } };
     })
     .on(runAutomation, () => ({ job: { id: "t_deploy_run", state: JobState.QUEUED }, created: true }));
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
 
   // Create automation with deploy pipeline -> inputs render and save in the request.
@@ -251,7 +251,7 @@ test("Editing an automation preserves saved inputs when saved before pipeline me
       return { pipelines, defaultPipeline: "default" };
     })
     .on(updateAutomation, ({ name }) => ({ automation: { name } }));
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('button[aria-label="Edit deploy-staging"]')).toBeTruthy());
 
   // Open Edit dialog and save immediately while ListPipelines is still in flight.

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@connectrpc/connect-query";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
-import type { Runner } from "@/gen/jidoka/v1/runners_pb";
-import { describeError, pipelines as pipelinesClient, runners as runnersClient, setup as setupClient, SignedOutError } from "../client";
+import { PipelineService } from "@/gen/jidoka/v1/pipelines_pb";
+import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
+import { SetupService } from "@/gen/jidoka/v1/setup_pb";
+import { errorText, useRetry } from "../query";
 
 // RunOptions is what the New job form chooses from.
 export type RunOptions = {
@@ -15,54 +18,26 @@ export type RunOptions = {
 // useRunOptions loads what the New job form chooses from: the pipelines, the
 // connected repositories, and the runners, which say which harnesses are
 // online. Runners are a nicety: when they fail to load, the form still opens
-// and only the "no runners online" notice is left out.
-export function useRunOptions(onSignedOut?: () => void) {
-  const [options, setOptions] = useState<RunOptions | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [retrying, setRetrying] = useState(false);
-  const loadSeq = useRef(0);
-  const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
-
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    const loadRunners = runnersClient.listRunners({})
-      .then(reply => ({ loaded: true, runners: reply.runners }))
-      .catch(failure => {
-        if (failure instanceof SignedOutError) throw failure;
-        return { loaded: false, runners: [] as Runner[] };
-      });
-    try {
-      const [listed, repositories, runners] = await Promise.all([pipelinesClient.listPipelines({}), setupClient.listRepositories({}), loadRunners]);
-      if (!mounted.current || seq !== loadSeq.current) return;
-      setOptions({
-        pipelines: listed.pipelines,
-        defaultPipeline: listed.defaultPipeline,
-        repositories: repositories.repositories,
-        runners: runners.runners,
-        runnersLoaded: runners.loaded,
-      });
-      setLoadError("");
-    } catch (failure) {
-      if (!mounted.current || seq !== loadSeq.current) return;
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setLoadError(describeError(failure));
-    }
-  }, [onSignedOut]);
-
-  useEffect(() => {
-    load();
-    return () => { loadSeq.current += 1; };
-  }, [load]);
-
-  const retry = useCallback(async () => {
-    setRetrying(true);
-    try {
-      await load();
-    } finally {
-      if (mounted.current) setRetrying(false);
-    }
-  }, [load]);
-
-  return { options, loadError, retrying, retry };
+// and only the "no runners online" notice is left out. The form opens once all
+// three have answered, so it does not change shape under the person.
+export function useRunOptions() {
+  const pipelines = useQuery(PipelineService.method.listPipelines);
+  const repositories = useQuery(SetupService.method.listRepositories);
+  const fleet = useQuery(RunnerService.method.listRunners);
+  const { retry, retrying } = useRetry(async () => { await Promise.all([pipelines.refetch(), repositories.refetch(), fleet.refetch()]); });
+  const pipelineReply = pipelines.data;
+  const repositoryReply = repositories.data;
+  const fleetReply = fleet.data;
+  const asked = !fleet.isPending;
+  const options = useMemo<RunOptions | null>(
+    () => pipelineReply && repositoryReply && asked ? {
+      pipelines: pipelineReply.pipelines,
+      defaultPipeline: pipelineReply.defaultPipeline,
+      repositories: repositoryReply.repositories,
+      runners: fleetReply?.runners ?? [],
+      runnersLoaded: fleetReply !== undefined,
+    } : null,
+    [pipelineReply, repositoryReply, fleetReply, asked],
+  );
+  return { options, loadError: errorText(pipelines.error) || errorText(repositories.error), retrying, retry };
 }

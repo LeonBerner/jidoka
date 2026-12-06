@@ -53,6 +53,12 @@ one for each file. `src/test-fixtures.ts` builds their messages from the generat
 `.proto` file fails the build in a test that sets it. Only `e2e/`, the browser gate that runs as
 plain Node, stays JavaScript.
 
+The web app reads and writes the control plane through TanStack Query and Connect-Query
+([ADR 0006](adr/0006-server-state-in-query-cache.md)). A screen reads with `useQuery`, polls with
+`refetchInterval`, and writes with `useWrite` from `src/query.tsx`, which asks again for every read
+of the service it changed. Tests render into a fresh cache and answer the calls with `mockApi`, so
+a screen that is left and shown again in one test finds what it loaded.
+
 Every method needs an `option (jidoka.v1.access) = ...;` naming the access it requires, and a Go
 test fails without one. Renaming a field in a `.proto` file makes `npm run build` fail where the web
 app or a test reads it, because `tsc --noEmit` runs before `vite build`.

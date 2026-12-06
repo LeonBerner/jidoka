@@ -1,6 +1,10 @@
 import { expect, test, vi } from "vitest";
-import { describeError, runners, SignedOutError } from "@/client";
+import { createClient } from "@connectrpc/connect";
+import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
+import { describeError, SignedOutError, transport } from "@/client";
 import { connectFailure, connectReply } from "./test-api";
+
+const runners = createClient(RunnerService, transport);
 
 test("a read is a GET of the procedure under /api, answered in JSON", async () => {
   const requests: { url: string; method?: string }[] = [];

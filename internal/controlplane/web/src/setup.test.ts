@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { create, FactoryFileStatus, SetupCheckSchema, ProjectSource, setupPage } from "./test-fixtures";
+import { staticHtml } from "./test-dom";
+import { create, FactoryFileStatus, SetupCheckSchema, SetupService, ProjectSource, setupPage } from "./test-fixtures";
 
 import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } from "@/setup";
 import { nextStep, OverviewPage } from "@/settings/overview";
@@ -42,7 +42,7 @@ test("out-of-date factory files mark Settings as needing attention without hijac
   expect(settingsNeedAttention(checks(["Runner", true]))).toBe(false);
 });
 
-test("OverviewPage and ProjectsPage render immediately from initial setup and show layout-matched skeletons on cold load", () => {
+test("OverviewPage and ProjectsPage render immediately from the cached setup and show layout-matched skeletons on cold load", () => {
   const initialSetup = setupPage({
     ready: true,
     checks: [
@@ -55,19 +55,19 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
 
   // Cold loads show skeletons in the page's shape, with a status for screen
   // readers, and hold the line under the title.
-  const coldOverview = renderToStaticMarkup(React.createElement(OverviewPage, { onSignedOut: () => {} }));
+  const coldOverview = staticHtml(React.createElement(OverviewPage));
   expect(coldOverview).toMatch(/data-settings-sub="true" aria-hidden="true"[^>]*><span data-slot="skeleton"/);
   expect(coldOverview).toMatch(/data-settings-skeleton="true" role="status" aria-busy="true"/);
   expect(coldOverview).toMatch(/<span class="sr-only">Checking setup<\/span>/);
   expect(coldOverview.match(/data-skeleton-row/g)?.length).toBe(4);
 
-  const coldProjects = renderToStaticMarkup(React.createElement(ProjectsPage, { onSignedOut: () => {} }));
+  const coldProjects = staticHtml(React.createElement(ProjectsPage));
   expect(coldProjects).toMatch(/data-settings-sub="true" aria-hidden="true"[^>]*><span data-slot="skeleton"/);
   expect(coldProjects).toMatch(/data-settings-skeleton="true" role="status" aria-busy="true"/);
   expect(coldProjects).toMatch(/<span class="sr-only">Loading projects<\/span>/);
 
-  // Warm loads with initial setup render checklist and projects immediately without skeletons.
-  const warmOverview = renderToStaticMarkup(React.createElement(OverviewPage, { setup: initialSetup, onSignedOut: () => {} }));
+  // Warm loads, with the setup already cached, render checklist and projects immediately without skeletons.
+  const warmOverview = staticHtml(React.createElement(OverviewPage), answered => answered(SetupService.method.getSetup, { setup: initialSetup }));
   expect(warmOverview).toMatch(/Jidoka is ready to take jobs</);
   expect(warmOverview).toMatch(/Connected as jidoka-bot/);
   expect(warmOverview).toMatch(/data-setup-ready/);
@@ -78,7 +78,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
   expect(warmOverview, "nothing is next once setup is ready").not.toMatch(/aria-current="step"/);
 
   // Unready setup hides the Start your first job CTA and leads with the next step.
-  const unreadyOverview = renderToStaticMarkup(React.createElement(OverviewPage, {
+  const unreadyOverview = staticHtml(React.createElement(OverviewPage), answered => answered(SetupService.method.getSetup, {
     setup: setupPage({
       ready: false,
       checks: [
@@ -89,7 +89,6 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
       ],
       projects: [],
     }),
-    onSignedOut: () => {},
   }));
   expect(unreadyOverview).not.toMatch(/data-setup-ready/);
   expect(unreadyOverview).not.toMatch(/Start your first job/);
@@ -101,7 +100,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
   expect(unreadyOverview).toMatch(/data-setup-check="Projects"[^>]*>.*?Needed/);
   expect(unreadyOverview).toMatch(/data-setup-check="Linear"[^>]*>.*?Not set up/);
 
-  const warmProjects = renderToStaticMarkup(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {} }));
+  const warmProjects = staticHtml(React.createElement(ProjectsPage), answered => answered(SetupService.method.getSetup, { setup: initialSetup }));
   expect(warmProjects).toMatch(/1 repository connected</);
   expect(warmProjects).toMatch(/data-project="owner\/web"/);
   expect(warmProjects).toMatch(/aria-label="Remove owner\/web"/);
