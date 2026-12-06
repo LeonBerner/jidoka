@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build",
-    "test": "node --test src/*.test.js",
+    "build": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.test.json && vite build",
+    "test": "vitest run",
     "e2e": "vite build && node e2e/gate.js",
     "e2e:update": "vite build && node e2e/gate.js --update"
   },
@@ -32,6 +32,7 @@
     "@bufbuild/protoc-gen-es": "2.17.0",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
@@ -40,6 +41,7 @@
     "puppeteer-core": "26.0.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vitest": "5.1.2"
   }
 }

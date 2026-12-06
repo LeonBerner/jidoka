@@ -1,0 +1,73 @@
+// The browser fixtures stand in for the control plane, so they must say what the
+// control plane's contract says. Every request key and response body for the
+// services is read through the generated schemas, which refuse a field
+// the contract does not have: renaming a field in api/jidoka/v1 fails here, not
+// as a blank screen in the browser.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { fromJson, type DescMessage, type JsonValue } from "@bufbuild/protobuf";
+import { loadScenario, parseKey, respond, type FixtureResponse, type Scenario } from "../e2e/fixtures.js";
+import * as schemas from "./test-fixtures";
+
+const fixtureDir = join(import.meta.dirname, "../e2e/fixtures");
+const scenarios = readdirSync(fixtureDir).filter(name => name.endsWith(".json"));
+
+// schemaNamed is the generated schema called name, if the contract has one.
+function schemaNamed(name: string): DescMessage | undefined {
+  const found = Object.entries(schemas).find(([key]) => key === name)?.[1];
+  return typeof found === "object" && "kind" in found && found.kind === "message" ? found : undefined;
+}
+
+const procedureOf = (pathname: string) => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService)\/(\w+)$/)?.[1];
+
+for (const file of scenarios) {
+  const { responses }: { responses: Record<string, FixtureResponse> } = JSON.parse(readFileSync(join(fixtureDir, file), "utf8"));
+  for (const [key, response] of Object.entries(responses)) {
+    const { pathname, message } = parseKey(key);
+    const procedure = procedureOf(pathname);
+    if (!procedure) continue;
+
+    test(`${file}: ${key}`, () => {
+      const request = schemaNamed(`${procedure}RequestSchema`);
+      const reply = schemaNamed(`${procedure}ResponseSchema`);
+      expect(request && reply, `the contract has no procedure ${procedure}`).toBeTruthy();
+      if (!request || !reply) throw new Error(`the contract has no procedure ${procedure}`);
+      fromJson(request, message);
+      // An error is a Connect error body, which has no schema.
+      if (response.status && response.status !== 200) {
+        expect(Object.keys(response.body ?? {}).sort()).toStrictEqual(["code", "message"]);
+        return;
+      }
+      fromJson(reply, response.body ?? null);
+    });
+  }
+}
+
+test("a key with a message answers the requests whose fields equal it, and the key naming the most fields wins", () => {
+  const answer = (body: JsonValue) => ({ body });
+  const scenario: Scenario = {
+    name: "test",
+    description: "",
+    responses: {
+      "GET /api/jidoka.v1.JobService/ListJobs": answer("any"),
+      'GET /api/jidoka.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD"}': answer("board"),
+      'GET /api/jidoka.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD","states":["JOB_STATE_FAILED"]}': answer("failed board"),
+      'POST /api/jidoka.v1.JobService/CancelJob {"jobId":"t_1"}': answer("cancelled"),
+    },
+  };
+  const list = (message: Record<string, JsonValue>) => respond(scenario, "GET", `/api/jidoka.v1.JobService/ListJobs?connect=v1&encoding=json&message=${encodeURIComponent(JSON.stringify(message))}`).body;
+  expect(list({})).toBe("any");
+  expect(list({ view: "JOB_LIST_VIEW_LIST" })).toBe("any");
+  expect(list({ view: "JOB_LIST_VIEW_BOARD", doneLimit: 20 })).toBe("board");
+  expect(list({ view: "JOB_LIST_VIEW_BOARD", states: ["JOB_STATE_FAILED"] })).toBe("failed board");
+  expect(list({ view: "JOB_LIST_VIEW_BOARD", states: ["JOB_STATE_DONE"] })).toBe("board");
+  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"t_1","extra":1}').body).toBe("cancelled");
+  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"t_2"}').status).toBe(404);
+});
+
+test("a scenario that answers a procedure replaces everything its base answers for it", () => {
+  const { responses } = loadScenario("error");
+  const listJobs = Object.keys(responses).filter(key => key.includes("JobService/ListJobs"));
+  expect(listJobs).toStrictEqual(["GET /api/jidoka.v1.JobService/ListJobs"]);
+});

@@ -1,21 +1,21 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "colour is the andon: only a job's state is coloured, everything else is steel and ink" · vibe: "machine floor, dense, calm until something stops"
  * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
  * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
- * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) */
+ * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.ts) */
 /* Hallmark · waive 39b · Job detail pipeline nodes stand 86px · a node is a step's tile (name, time, its agents), not a control bar; it is a button only so a step opens from the keyboard */
 /* Hallmark · waive 72 · Job detail step log "text crowds the edge" at a negative top · the log well scrolls to its last lines, so its first lines sit above the visible box on purpose */
-/* Hallmark · reworded Job detail's handlers and the pull request link · Cancel and Delete ask through ConfirmInline, Copy is CopyButton, the pull request is PRChip; every action and href is kept and tested in job-page.test.js */
+/* Hallmark · reworded Job detail's handlers and the pull request link · Cancel and Delete ask through ConfirmInline, Copy is CopyButton, the pull request is PRChip; every action and href is kept and tested in job-page.test.ts */
 /* Hallmark · reworded ids job-chained, job-history, job-merge-gate, job-result · the panels name themselves with their Panel heading and carry data-chained, data-job-history, data-merge-gate, data-job-result */
 /* Hallmark · dropped "Back to Jobs" from New job's no-repositories empty state · the page head's Jobs link already goes there, and an empty state has one action */
 /* Hallmark · dropped the Automations button from the Jobs empty state · the voice allows one action per empty state; the link stays in its sentence */
-/* Hallmark · moved the Runners handlers into useRemoval, CopyButton and ConfirmInline · --kept reads their old inline source; Remove, Keep, Copy and the token link all still work (runners-screen.test.js, runners-page.test.js) */
+/* Hallmark · moved the Runners handlers into useRemoval, CopyButton and ConfirmInline · --kept reads their old inline source; Remove, Keep, Copy and the token link all still work (runners-screen.test.ts, runners-page.test.ts) */
 /* Hallmark · reworded the GitHub page's github-app.md link to github-app.md#set-it-up, and its empty "Default branches" heading to "No projects yet" · the link now opens on the steps it means; an empty list is an EmptyState that names what belongs there */
 /* Hallmark · dropped #token-hint on sign-in · Field names the hint itself (token-note) and points aria-describedby at it */
 @import "tailwindcss" source("./");
 
 /* ── Tokens ──────────────────────────────────────────────────────────────────
  * The values of docs/design-system.md, the same as docs/design-system/tokens.css
- * (design-tokens.test.js holds them equal). Dark is the default; the light
+ * (design-tokens.test.ts holds them equal). Dark is the default; the light
  * values below replace the colours under prefers-color-scheme: light.
  * Primitives in components/ui use these and nothing else. */
 @theme static {

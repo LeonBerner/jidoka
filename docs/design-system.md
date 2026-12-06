@@ -3,7 +3,7 @@
 Every frontend change in `internal/controlplane/web` builds against this page. The values live in
 [`design-system/tokens.css`](design-system/tokens.css). The one-page mock in
 [`design-system/index.html`](design-system/index.html) shows them in both themes. Open it in a browser.
-`internal/controlplane/web/src/design-tokens.test.js` holds every colour pair below to WCAG AA. If you change a
+`internal/controlplane/web/src/design-tokens.test.ts` holds every colour pair below to WCAG AA. If you change a
 value, that test tells you whether it still passes.
 
 ## The idea
@@ -243,7 +243,7 @@ what the bar has no room for: Search, Settings and Sign out.
 Every hash address that worked before still works. One that moved goes through `redirectFor` in `src/routes.ts`,
 which replaces it in place so Back does not return to it: `#/setup` goes to the Settings overview (or My Account
 for a non-admin), `#/settings/presets` to `#/settings/pipelines`, a Settings page a role may not see to the first one
-it may, and `#/new` for a viewer to `#/jobs`. `routes.test.js` holds each.
+it may, and `#/new` for a viewer to `#/jobs`. `routes.test.ts` holds each.
 
 ## Primitives
 
