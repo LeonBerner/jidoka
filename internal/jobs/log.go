@@ -1,0 +1,84 @@
+package jobs
+
+import (
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
+	"github.com/LeonBerner/jidoka/internal/runs"
+)
+
+// Actor is who an event is logged to when it has no person: Jidoka itself.
+const Actor = "jidoka"
+
+// logged is the event Decide writes to the job's log for event, which took job to
+// next with effects.
+// The body records what the job's columns overwrite, so the history of a gate, a merge
+// gate or a pull request survives the next change.
+func logged(job, next Job, event Event, effects []Effect) Append {
+	move := eventsv1.Move{From: string(job.State), To: string(next.State)}
+	actor := ""
+	var body eventsv1.Body
+	switch e := event.(type) {
+	case RunEnded:
+		status := e.Status
+		for _, effect := range effects {
+			if _, ok := effect.(FailRun); ok {
+				// The store records the run as failed, not as the status it reported.
+				status = runs.Failed
+			}
+		}
+		ended := eventsv1.Ended{Move: move, Run: e.Run, Status: string(status), Refused: e.Refused, PRNumber: next.PRNumber}
+		if e.Report != nil {
+			ended.Outcome = e.Report.Outcome
+		}
+		if g := next.Gate; next.State == Waiting && g != nil {
+			ended.Gate = &eventsv1.Gate{Step: g.Step, Message: g.Message, TimeoutAt: g.TimeoutAt}
+		}
+		if next.MergeGateDecision != "" || next.MergeGateRisk != "" || next.MergeGateReason != "" {
+			ended.MergeGate = &eventsv1.MergeGate{Decision: next.MergeGateDecision, Risk: next.MergeGateRisk, Reason: next.MergeGateReason}
+		}
+		body = ended
+	case CannotRun:
+		body = eventsv1.CannotRun{Move: move, Reason: e.Reason}
+	case InputAdded:
+		actor, body = e.Input.By, eventsv1.Input{Move: move, Kind: e.Input.Kind}
+	case GateApproved:
+		actor, body = e.By, eventsv1.Approved{Move: move, Step: gateOf(job).Step, Reason: e.Reason, NextStep: e.NextStep}
+	case GateDenied:
+		actor, body = e.By, eventsv1.Denied{Move: move, Step: gateOf(job).Step, Reason: e.Reason}
+	case GateTimedOut:
+		gate := gateOf(job)
+		body = eventsv1.TimedOut{Move: move, Step: gate.Step, TimeoutAt: gate.TimeoutAt}
+	case Cancel:
+		actor, body = e.By, eventsv1.Cancelled{Move: move}
+	case RunAgain:
+		again := eventsv1.RunAgain{Move: move, Touch: string(e.Touch), FromStep: e.FromStep}
+		if finishedPR(job) {
+			again.ReleasedPR = job.PRNumber
+		}
+		actor, body = e.By, again
+	case PRSeen:
+		body = eventsv1.PullRequest{Move: move, Number: e.Number, State: string(e.State)}
+	case ChecksSeen:
+		result := "pending"
+		switch {
+		case e.Merged:
+			result = "merged"
+		case e.Failed:
+			result = "failed"
+		}
+		body = eventsv1.Checks{Move: move, Result: result}
+	case StewardRequeue:
+		body = eventsv1.Requeued{Move: move, Retry: next.StewardRetries}
+	}
+	if actor == "" {
+		actor = Actor
+	}
+	return Append{Actor: actor, Body: body}
+}
+
+// gateOf is the job's gate, or an empty one.
+func gateOf(job Job) Gate {
+	if job.Gate == nil {
+		return Gate{}
+	}
+	return *job.Gate
+}

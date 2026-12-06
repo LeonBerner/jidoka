@@ -252,7 +252,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		var next jobs.Job
 		var effects []jobs.Effect
 		if isTurn {
-			ended.Status = status
+			ended.Run, ended.Status = completion.RunID, status
 			var waiting int64
 			if waiting, err = tx.CountUnreadInput(ctx, sqlitedb.CountUnreadInputParams{JobID: job.ID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI}); err != nil {
 				return err

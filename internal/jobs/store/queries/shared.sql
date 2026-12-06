@@ -112,6 +112,20 @@ UPDATE job_entries SET posted_at = sqlc.arg(posted_at) WHERE id = sqlc.arg(id);
 -- name: DeleteJobEntries :exec
 DELETE FROM job_entries WHERE job_id = sqlc.arg(job_id);
 
+-- name: AppendJobEvent :exec
+-- Numbers the event after the job's last one. The caller holds the job, so no other
+-- append to it runs at the same time, and the primary key fails any that does.
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at)
+SELECT CAST(sqlc.arg(job_id) AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST(sqlc.arg(type) AS TEXT), CAST(sqlc.arg(version) AS INTEGER),
+  CAST(sqlc.arg(body) AS TEXT), CAST(sqlc.arg(actor) AS TEXT), CAST(sqlc.arg(at) AS TEXT)
+FROM job_events WHERE job_id = sqlc.arg(job_id);
+
+-- name: ListJobEvents :many
+SELECT * FROM job_events WHERE job_id = sqlc.arg(job_id) ORDER BY seq;
+
+-- name: DeleteJobEvents :exec
+DELETE FROM job_events WHERE job_id = sqlc.arg(job_id);
+
 -- name: InsertTouch :exec
 INSERT INTO human_touches(job_id, kind, author, at) VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(author), sqlc.arg(at));
 

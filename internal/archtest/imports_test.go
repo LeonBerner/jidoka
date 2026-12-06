@@ -93,7 +93,7 @@ var rules = []rule{
 	},
 	{
 		from:    cores,
-		mayOnly: append([]string{"api/runner/v1"}, cores...),
+		mayOnly: append([]string{"api/runner/v1", "api/events/v1"}, cores...),
 		why:     "a lifecycle is pure: it reads the contract and other lifecycles, and nothing that does I/O",
 	},
 	{
@@ -123,7 +123,7 @@ var rules = []rule{
 	},
 	{
 		from:    []string{"internal/jobs/store/..."},
-		mayOnly: append(append([]string{"internal/database/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
+		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
 		why:     "the jobs store records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
 	},
 	{

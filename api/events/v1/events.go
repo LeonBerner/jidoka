@@ -1,0 +1,200 @@
+// Package eventsv1 is the job event log: one durable record for every change to a
+// job. The jobs store writes a record in the same transaction as the change, and
+// readers get it back as a Record.
+//
+// A record is an envelope (sequence, type, version, actor, time) around a body, one
+// struct per event type. Each body says what the job columns overwrite, so the
+// history of a gate, a merge gate or a pull request outlives the next change.
+// Text that already lives in the job's log (reports, comments, input) stays there.
+//
+// The versioning rules:
+//
+//   - A record is never updated or deleted, except when its whole job is deleted.
+//   - Adding an optional field keeps the version. Removing, renaming or changing the
+//     meaning of a field bumps the version, and a reader must decode every version it
+//     may meet. While ADR 0002 holds (no users), a database may start fresh instead.
+//   - A type name is never reused for a different event.
+//
+// The package is plain Go with JSON tags, like api/runner/v1. docs/adr/0007-job-event-log.md
+// says why it is not protobuf, and why a run's activity is a separate stream.
+package eventsv1
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Type names an event. It is stored, so a name is never reused.
+type Type string
+
+const (
+	JobCreated      Type = "job.created"
+	RunEnded        Type = "run.ended"
+	JobCannotRun    Type = "job.cannot_run"
+	InputAdded      Type = "input.added"
+	GateApproved    Type = "gate.approved"
+	GateDenied      Type = "gate.denied"
+	GateTimedOut    Type = "gate.timed_out"
+	JobCancelled    Type = "job.cancelled"
+	JobRunAgain     Type = "job.run_again"
+	PRSeen          Type = "pr.seen"
+	ChecksSeen      Type = "checks.seen"
+	StewardRequeued Type = "steward.requeued"
+)
+
+// Body is what one event type records. Version is the body's current version,
+// which is stored beside it.
+type Body interface {
+	Type() Type
+	Version() int
+}
+
+// Record is a stored event as a reader gets it. Body holds the JSON the writer
+// stored at Version.
+type Record struct {
+	// Seq numbers the job's events 1, 2, 3 and so on, with no gap.
+	Seq     int64
+	Type    Type
+	Version int
+	// Actor is the person who caused the event, or "jidoka".
+	Actor string
+	At    time.Time
+	Body  json.RawMessage
+}
+
+// Move is the job state before and after an event. From is empty for the event that
+// creates a job.
+type Move struct {
+	From string `json:"from,omitempty"`
+	To   string `json:"to"`
+}
+
+// Created is a job's first event.
+type Created struct {
+	Move
+	Source      string `json:"source"`
+	Origin      string `json:"origin"`
+	Repo        string `json:"repo"`
+	BaseBranch  string `json:"base_branch"`
+	IssueNumber int    `json:"issue_number,omitempty"`
+	ParentJobID string `json:"parent_job_id,omitempty"`
+}
+
+// Gate is the gate a run stopped at.
+type Gate struct {
+	Step      string     `json:"step,omitempty"`
+	Message   string     `json:"message,omitempty"`
+	TimeoutAt *time.Time `json:"timeout_at,omitempty"`
+}
+
+// MergeGate is the merge gate's judgment of the job's pull request.
+type MergeGate struct {
+	Decision string `json:"decision,omitempty"`
+	Risk     string `json:"risk,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+// Ended is the end of a run that was its job's turn.
+type Ended struct {
+	Move
+	Run       string     `json:"run,omitempty"`
+	Status    string     `json:"status"`
+	Outcome   string     `json:"outcome,omitempty"`
+	Refused   string     `json:"refused,omitempty"`
+	PRNumber  int        `json:"pr_number,omitempty"`
+	Gate      *Gate      `json:"gate,omitempty"`
+	MergeGate *MergeGate `json:"merge_gate,omitempty"`
+}
+
+// CannotRun is the control plane finding it cannot run a working job.
+type CannotRun struct {
+	Move
+	Reason string `json:"reason"`
+}
+
+// Input is new input for an active job. Its text is in the job's log.
+type Input struct {
+	Move
+	Kind string `json:"kind"`
+}
+
+// Approved is a person approving the gate a job waited at.
+type Approved struct {
+	Move
+	Step     string `json:"step,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	NextStep string `json:"next_step,omitempty"`
+}
+
+// Denied is a person denying the gate a job waited at.
+type Denied struct {
+	Move
+	Step   string `json:"step,omitempty"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// TimedOut is a gate passing its timeout.
+type TimedOut struct {
+	Move
+	Step      string     `json:"step,omitempty"`
+	TimeoutAt *time.Time `json:"timeout_at,omitempty"`
+}
+
+// Cancelled is a person cancelling the job.
+type Cancelled struct{ Move }
+
+// RunAgain is a person running the job again.
+type RunAgain struct {
+	Move
+	Touch    string `json:"touch"`
+	FromStep string `json:"from_step,omitempty"`
+	// ReleasedPR is the number of the finished pull request the job lets go.
+	ReleasedPR int `json:"released_pr,omitempty"`
+}
+
+// PullRequest is the forge's word on the job's pull request.
+type PullRequest struct {
+	Move
+	Number int    `json:"number"`
+	State  string `json:"state"`
+}
+
+// Checks is one look at the checks of a pull request the job waits to ship.
+type Checks struct {
+	Move
+	// Result is merged, failed or pending.
+	Result string `json:"result"`
+}
+
+// Requeued is PR Steward running the job again.
+type Requeued struct {
+	Move
+	// Retry is the retry count after this one.
+	Retry int `json:"retry"`
+}
+
+func (Created) Type() Type     { return JobCreated }
+func (Ended) Type() Type       { return RunEnded }
+func (CannotRun) Type() Type   { return JobCannotRun }
+func (Input) Type() Type       { return InputAdded }
+func (Approved) Type() Type    { return GateApproved }
+func (Denied) Type() Type      { return GateDenied }
+func (TimedOut) Type() Type    { return GateTimedOut }
+func (Cancelled) Type() Type   { return JobCancelled }
+func (RunAgain) Type() Type    { return JobRunAgain }
+func (PullRequest) Type() Type { return PRSeen }
+func (Checks) Type() Type      { return ChecksSeen }
+func (Requeued) Type() Type    { return StewardRequeued }
+
+func (Created) Version() int     { return 1 }
+func (Ended) Version() int       { return 1 }
+func (CannotRun) Version() int   { return 1 }
+func (Input) Version() int       { return 1 }
+func (Approved) Version() int    { return 1 }
+func (Denied) Version() int      { return 1 }
+func (TimedOut) Version() int    { return 1 }
+func (Cancelled) Version() int   { return 1 }
+func (RunAgain) Version() int    { return 1 }
+func (PullRequest) Version() int { return 1 }
+func (Checks) Version() int      { return 1 }
+func (Requeued) Version() int    { return 1 }

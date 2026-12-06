@@ -57,6 +57,16 @@ type Job struct {
 	MergeSha            string
 }
 
+type JobEvent struct {
+	JobID   string
+	Seq     int64
+	Type    string
+	Version int64
+	Body    string
+	Actor   string
+	At      string
+}
+
 type PendingTrigger struct {
 	ID          int64
 	SourceKey   string

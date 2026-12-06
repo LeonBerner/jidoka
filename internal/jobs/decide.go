@@ -15,8 +15,18 @@ const PatchSaved = "The change is saved as a patch: download it from the job pag
 
 // Decide is the job state table: the job that job becomes after event at
 // now, and what else must happen. An event the job cannot take in its state
-// returns an *IllegalError.
+// returns an *IllegalError. Every event it takes returns an Append first, which
+// writes the event to the job's log.
 func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
+	next, effects, err := transition(job, event, now)
+	if err != nil {
+		return job, nil, err
+	}
+	return next, append([]Effect{logged(job, next, event, effects)}, effects...), nil
+}
+
+// transition is the state table without the log: what each event makes of the job.
+func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	illegal := func(reason error) (Job, []Effect, error) {
 		return job, nil, &IllegalError{From: job.State, Event: event, Reason: reason}
 	}

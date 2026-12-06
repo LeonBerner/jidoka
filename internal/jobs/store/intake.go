@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -130,6 +131,14 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			CreatedBy:   request.CreatedBy,
 			CreatedAt:   database.Stamp(now),
 		}); err != nil {
+			return err
+		}
+		// The job is new, so no other transaction can append to it yet.
+		if err = appendEvent(ctx, tx, id, createdActor(request.CreatedBy), eventsv1.Created{
+			Move:   eventsv1.Move{To: string(jobs.Working)},
+			Source: request.Source, Origin: origin, Repo: request.Repo, BaseBranch: request.BaseBranch,
+			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID,
+		}, now); err != nil {
 			return err
 		}
 		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {

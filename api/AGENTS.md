@@ -8,6 +8,8 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   with the generated Go messages, the Connect handlers in `jidokav1connect` and the MCP tool
   list in `jidokav1mcp`. The TypeScript client in `internal/controlplane/web/src/gen` is
   generated from it too.
+- `api/events/v1`: the job event log, one plain Go struct per event type and the stored
+  record ([ADR 0007](../docs/adr/0007-job-event-log.md)).
 - `api/runner/v1`: the runner protocol, every payload between the control plane and runners,
   and the rules both sides apply, such as what a merge step is. It is plain Go.
 

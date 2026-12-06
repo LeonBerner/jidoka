@@ -6,7 +6,7 @@ A job's lifecycle, and the store that records it.
 
 - `internal/jobs`: the job state machine. `Decide(job, event, now)` returns the next job and its
   effects, with no I/O.
-- `internal/jobs/store`: the tables `jobs`, `job_entries`, `pending_triggers`,
+- `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `pending_triggers`,
   `tracker_reports`, `human_touches` and `source_cursors`, and the transactions that change a
   job and its runs together.
 
@@ -14,6 +14,11 @@ A job's lifecycle, and the store that records it.
 
 - `Decide` is the only place a job's state changes. The store records what `Decide` returned.
   It never decides.
+- Every accepted `Decide` returns exactly one `Append`, first, and the store writes it in the
+  transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
+  the store appends only in a transaction that holds the job's row (`CreateJob` appends for a
+  row it just inserted). A row is deleted only with its job. The bodies and their versioning
+  rules are in `api/events/v1` ([ADR 0007](../../docs/adr/0007-job-event-log.md)).
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff.
