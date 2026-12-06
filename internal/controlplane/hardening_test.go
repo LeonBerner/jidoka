@@ -25,6 +25,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -507,9 +508,10 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
-	runners := fleet.New(db, store)
-	stores := Stores{Tickets: store, Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	runs := runstore.New(db)
+	store := tickets.New(db, runs)
+	runners := fleet.New(db, runs)
+	stores := Stores{Tickets: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runs)}
 	t.Cleanup(func() { _ = db.Close() })
 	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {

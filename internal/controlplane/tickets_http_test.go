@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -558,7 +559,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil); err != nil {
 			t.Fatal(err)
 		}
-		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ tickets.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })
+		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })
 		if err != nil || claim == nil {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
@@ -570,7 +571,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 			ended.Report.Outcome = runnerv1.OutcomeNoChange
 			ended.PR.Merged, ended.PR.ChangedAt = true, now
 		}
-		if _, _, err := f.store.CompleteRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded, Tokens: tokens, Cost: cost, Stages: stages}, ended, nil, nil); err != nil {
+		if _, _, err := f.store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Tokens: tokens, Cost: cost, Stages: stages}, ended, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

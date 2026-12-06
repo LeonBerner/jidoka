@@ -19,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -39,7 +40,7 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Time) (oldFailedRunID, activeWaitingRunID string) {
+func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, runStore *runstore.Store, base time.Time) (oldFailedRunID, activeWaitingRunID string) {
 	t.Helper()
 	ctx := t.Context()
 	store.SetClock(func() time.Time { return base })
@@ -64,12 +65,12 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil || claim1 == nil {
 		t.Fatalf("ClaimRun old = (%+v, %v)", claim1, err)
 	}
-	if _, err := store.IngestRunEvents(ctx, claim1.Run.ID, []json.RawMessage{
+	if _, err := runStore.IngestEvents(ctx, claim1.Run.ID, []json.RawMessage{
 		json.RawMessage(`{"sequence":1,"time":"2026-10-01T10:00:00Z","type":"step.started","message":"name=work"}`),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(ctx, tickets.RunCompletion{
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 		RunID:      claim1.Run.ID,
 		Status:     runs.Failed,
 		FailedStep: "work",
@@ -99,12 +100,12 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil || claim2 == nil {
 		t.Fatalf("ClaimRun wait = (%+v, %v)", claim2, err)
 	}
-	if _, err := store.IngestRunEvents(ctx, claim2.Run.ID, []json.RawMessage{
+	if _, err := runStore.IngestEvents(ctx, claim2.Run.ID, []json.RawMessage{
 		json.RawMessage(`{"sequence":1,"time":"2026-10-01T10:00:00Z","type":"step.started","message":"name=spec"}`),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(ctx, tickets.RunCompletion{
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 		RunID:      claim2.Run.ID,
 		Status:     runs.Waiting,
 		Patch:      []byte("patch-wait"),
@@ -123,10 +124,12 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	ctx := t.Context()
 
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
-	oldFailedRunID, activeWaitingRunID := seedPrunableAndActiveJobs(t, store, base)
+	oldFailedRunID, activeWaitingRunID := seedPrunableAndActiveJobs(t, store, stores.Runs, base)
 
 	// Advance store clock past configured retention windows (5 days for blobs, 2 days for checkpoints).
-	store.SetClock(func() time.Time { return base.Add(10 * 24 * time.Hour) })
+	later := func() time.Time { return base.Add(10 * 24 * time.Hour) }
+	store.SetClock(later)
+	stores.Leases.SetClock(later)
 
 	retentionDays := 5
 	checkpointDays := 2
@@ -135,9 +138,9 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	cfg.Server.CheckpointRetentionDays = &checkpointDays
 
 	// Hold the leader lease with another holder so standby does NOT prune.
-	acquired, err := store.AcquireOrRenewLease(ctx, defaultLeaderLeaseName, "other-leader", 30*time.Second)
+	acquired, err := stores.Leases.AcquireOrRenew(ctx, defaultLeaderLeaseName, "other-leader", 30*time.Second)
 	if err != nil || !acquired {
-		t.Fatalf("AcquireOrRenewLease(other-leader) = (%v, %v)", acquired, err)
+		t.Fatalf("AcquireOrRenew(other-leader) = (%v, %v)", acquired, err)
 	}
 
 	var standbyLog syncBuffer
@@ -166,17 +169,17 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 
 	time.Sleep(150 * time.Millisecond)
 	// Standby must not have pruned while another leader holds the lease.
-	if _, err := store.RunCheckpoint(ctx, oldFailedRunID); err != nil {
+	if _, err := stores.Runs.Checkpoint(ctx, oldFailedRunID); err != nil {
 		t.Fatalf("standby pruned checkpoint while not leader: %v", err)
 	}
-	if _, err := store.RunPatch(ctx, oldFailedRunID); err != nil {
+	if _, err := stores.Runs.Patch(ctx, oldFailedRunID); err != nil {
 		t.Fatalf("standby pruned patch while not leader: %v", err)
 	}
 	cancelStandby()
 	<-standbyDone
 
 	// Release the other leader's lease and start the active leader.
-	if err := store.ReleaseLease(ctx, defaultLeaderLeaseName, "other-leader"); err != nil {
+	if err := stores.Leases.Release(ctx, defaultLeaderLeaseName, "other-leader"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -213,27 +216,27 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	}
 
 	// Old failed run's blobs are pruned.
-	if _, err := store.RunCheckpoint(ctx, oldFailedRunID); !errors.Is(err, tickets.ErrNotFound) {
+	if _, err := stores.Runs.Checkpoint(ctx, oldFailedRunID); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("old failed checkpoint = %v, want ErrNotFound", err)
 	}
-	if _, err := store.RunPatch(ctx, oldFailedRunID); !errors.Is(err, tickets.ErrNotFound) {
+	if _, err := stores.Runs.Patch(ctx, oldFailedRunID); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("old failed patch = %v, want ErrNotFound", err)
 	}
-	if page, err := store.RunEvents(ctx, oldFailedRunID, 0); err != nil || len(page.Events) != 0 {
+	if page, err := stores.Runs.Events(ctx, oldFailedRunID, 0); err != nil || len(page.Events) != 0 {
 		t.Fatalf("old failed events = (%d, %v), want 0", len(page.Events), err)
 	}
-	if progress, err := store.RunProgress(ctx, oldFailedRunID); err != nil || progress.Step != "" {
+	if progress, err := stores.Runs.Progress(ctx, oldFailedRunID); err != nil || progress.Step != "" {
 		t.Fatalf("old failed progress = (%+v, %v), want empty", progress, err)
 	}
 
 	// Active waiting gate job's blobs and checkpoint are completely preserved.
-	if _, err := store.RunCheckpoint(ctx, activeWaitingRunID); err != nil {
+	if _, err := stores.Runs.Checkpoint(ctx, activeWaitingRunID); err != nil {
 		t.Fatalf("active waiting checkpoint lost: %v", err)
 	}
-	if _, err := store.RunPatch(ctx, activeWaitingRunID); err != nil {
+	if _, err := stores.Runs.Patch(ctx, activeWaitingRunID); err != nil {
 		t.Fatalf("active waiting patch lost: %v", err)
 	}
-	if page, err := store.RunEvents(ctx, activeWaitingRunID, 0); err != nil || len(page.Events) != 1 {
+	if page, err := stores.Runs.Events(ctx, activeWaitingRunID, 0); err != nil || len(page.Events) != 1 {
 		t.Fatalf("active waiting events = (%d, %v), want 1", len(page.Events), err)
 	}
 }

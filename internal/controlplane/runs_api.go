@@ -23,10 +23,10 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
 	}
-	if _, err := s.store.Run(ctx, id); err != nil {
+	if _, err := s.runs.Get(ctx, id); err != nil {
 		return nil, apiError(err)
 	}
-	page, err := s.store.RunEvents(ctx, id, after)
+	page, err := s.runs.Events(ctx, id, after)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -43,15 +43,15 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 
 func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidokav1.GetRunPatchRequest]) (*connect.Response[jidokav1.GetRunPatchResponse], error) {
 	s := a.server
-	run, err := s.store.Run(ctx, request.Msg.GetRunId())
+	run, err := s.runs.Get(ctx, request.Msg.GetRunId())
 	if err != nil {
 		return nil, apiError(err)
 	}
-	patch, err := s.store.RunPatch(ctx, run.ID)
+	patch, err := s.runs.Patch(ctx, run.ID)
 	if err != nil {
 		return nil, apiError(err)
 	}
-	return connect.NewResponse(&jidokav1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.TicketID)}), nil
+	return connect.NewResponse(&jidokav1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.JobID)}), nil
 }
 
 // runEventMessage is an event as the contract sends it. The runner sends the

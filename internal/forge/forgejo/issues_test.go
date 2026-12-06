@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -43,7 +44,8 @@ func newTracking(t *testing.T) *tracking {
 		app.Labels = []fakeforgejo.Label{{ID: 1, Name: trigger}, {ID: 2, Name: inProgress}, {ID: 3, Name: "bug"}}
 	})
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
+	runs := runstore.New(db)
+	store := tickets.New(db, runs)
 	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
 	tracker := NewIssues(options, IssueOptions{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress})
 	log := &bytes.Buffer{}
@@ -52,7 +54,7 @@ func newTracking(t *testing.T) *tracking {
 		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, Preset: "default", Repositories: []string{watched}},
 		Intake: &sources.Intake{
 			Store:         store,
-			FactoryStore:  factory.NewStore(db, store),
+			FactoryStore:  factory.NewStore(db, runs),
 			DefaultPreset: "default",
 			Repositories:  []string{watched},
 			Presets:       func(name string) (factory.Preset, bool) { return factory.Preset{Name: name}, name == "default" },

@@ -297,7 +297,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	if err != nil {
 		return nil, err
 	}
-	running, err := s.store.RunningTicketIDs(ctx)
+	running, err := s.runs.RunningJobIDs(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -644,7 +644,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			}
 
 			// The rerun's stored report must remain no_change (not relabelled to merged).
-			runList, err := e.Store.Runs(t.Context(), ticket.ID)
+			runList, err := e.Runs.ForJob(t.Context(), ticket.ID)
 			if err != nil || len(runList) != 2 || runList[1].Report == nil || runList[1].Report.Outcome != runnerv1.OutcomeNoChange {
 				t.Fatalf("runs = %+v, err = %v", runList, err)
 			}

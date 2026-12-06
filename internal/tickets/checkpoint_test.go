@@ -2,12 +2,14 @@ package tickets
 
 import (
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
@@ -49,7 +51,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		Worktree:     []byte("worktree-bytes"),
 		ControlFiles: map[string]string{"assumptions.md": "note\n", "review.json": `{"verdict":"revision_needed"}`, "spec.md": "# Spec\n"},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:      run1.ID,
 		Status:     runs.Failed,
 		FailedStep: "review",
@@ -63,7 +65,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := store.Runs(t.Context(), ticket.ID)
+	all, err := store.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(all) != 1 {
 		t.Fatalf("runs = %+v, err = %v", all, err)
 	}
@@ -105,7 +107,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 
 	// Succeed run2; afterwards LatestCheckpoint returns jobs.ErrNoCheckpoint because the latest run succeeded.
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "All good"},
@@ -132,7 +134,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 }
 
-func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, Run, Run) {
+func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, runstore.Run, runstore.Run) {
 	t.Helper()
 	ticket, _, err := store.CreateTicket(t.Context(), NewTicket{
 		Source:    "api",
@@ -154,7 +156,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, Run,
 	if err != nil || claim1 == nil || claim1.Run.ID != run1.ID {
 		t.Fatalf("claim1 = %+v, err = %v", claim1, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:      run1.ID,
 		Status:     runs.Failed,
 		FailedStep: "review",
@@ -200,7 +202,7 @@ func TestResumedRunWithMidRunInputClearsCheckpointFields(t *testing.T) {
 
 	// The resumed run succeeds with a PRReady transition, which CompleteRun converts
 	// to jobs.Working because of the unconsumed mid-run input.
-	updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{
+	updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR"},
@@ -252,7 +254,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 				}
 				ended = endedAs(jobs.PRReady)
 			}
-			updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{
+			updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
 				RunID:  run2.ID,
 				Status: tc.status,
 			}, ended, nil, nil)
@@ -280,7 +282,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		t.Run(string(status)+" fails the job and clears where to resume", func(t *testing.T) {
 			store := openStore(t)
 			ticket, _, run2 := setupResumedRun(t, store, "api:status:"+string(status))
-			updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run2.ID, Status: status}, failedWith("Tests fail."), nil, nil)
+			updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run2.ID, Status: status}, failedWith("Tests fail."), nil, nil)
 			if err != nil || !transitioned || updated.State != jobs.Failed {
 				t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 			}
@@ -297,7 +299,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		ticket, run1, _ := setupResumedRun(t, store, "api:status:expired")
 
 		now = now.Add(120 * time.Second)
-		expired, err := store.ExpireLeases(t.Context())
+		expired, err := store.runs.ExpireLeases(t.Context())
 		if err != nil || expired != 1 {
 			t.Fatalf("ExpireLeases = (%d, %v), want (1, nil)", expired, err)
 		}

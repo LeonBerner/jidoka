@@ -32,7 +32,7 @@ func TestPollReturnsNoContentWithoutWork(t *testing.T) {
 func TestPollRecordsRunnerAndNamesRunAfterToken(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	stored, err := f.store.Run(t.Context(), run.RunID)
+	stored, err := f.runs.Get(t.Context(), run.RunID)
 	if err != nil || stored.Runner != "runner-1" {
 		t.Fatalf("run = %+v, err = %v", stored, err)
 	}

@@ -79,7 +79,7 @@ func (s *Store) watch(ctx context.Context, ticketID string, event jobs.Event, wi
 		if err != nil {
 			return err
 		}
-		current, err = decide(ctx, tx, ticket, event, with, s.now())
+		current, err = s.decide(ctx, tx, ticket, event, with, s.now())
 		var illegal *jobs.IllegalError
 		if errors.As(err, &illegal) {
 			current, taken = ticket, unchanged && errors.Is(err, jobs.ErrNoChange)
@@ -151,10 +151,10 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request Stewa
 			return err
 		}
 		event := jobs.StewardRequeue{Listed: listed.Generation(), MaxRetries: request.MaxRetries, Prompt: request.Prompt}
-		if event.Busy, err = busy(ctx, tx, ticket); err != nil {
+		if event.Busy, err = s.busy(ctx, tx, ticket); err != nil {
 			return err
 		}
-		current, err = decide(ctx, tx, ticket, event, linked{}, s.now())
+		current, err = s.decide(ctx, tx, ticket, event, linked{}, s.now())
 		var illegal *jobs.IllegalError
 		if errors.As(err, &illegal) {
 			current = ticket

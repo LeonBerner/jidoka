@@ -1,12 +1,14 @@
 package tickets
 
 import (
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"testing"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestParentTicketIDMergeSHAAndChildTickets(t *testing.T) {
@@ -104,7 +106,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		claim := claimRun(t, store, parent)
 
 		wantVars := map[string]string{"environment": "staging", "region": "us-east-1"}
-		_, transitioned, err := store.CompleteRun(ctx, RunCompletion{
+		_, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  claim.Run.ID,
 			Status: runs.Succeeded,
 		}, jobs.RunEnded{

@@ -19,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -59,6 +60,8 @@ type TriggerStarter func(ctx context.Context, request TriggerRequest) (tickets.T
 
 type Options struct {
 	Store *tickets.Store
+	// Runs reads the runs the engine queues, hands to runners and ends.
+	Runs *runstore.Store
 	// Snapshots keeps the factory snapshot each run is queued with.
 	Snapshots  *factory.Store
 	Factory    *factory.Factory
@@ -242,7 +245,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		fallback error
 	}
 	memo := map[string]resolved{}
-	resolve := func(run tickets.Run) resolved {
+	resolve := func(run runstore.Run) resolved {
 		found, ok := memo[run.FactorySnapshot]
 		if !ok {
 			found.cfg, found.fallback = e.resolveConfig(ctx, run)
@@ -250,7 +253,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 		return found
 	}
-	accept := func(run tickets.Run, ticket tickets.Ticket) bool {
+	accept := func(run runstore.Run, ticket tickets.Ticket) bool {
 		cfg := resolve(run).cfg
 		if cfg.factory == nil {
 			return HasAll(labels, ticket.RunsOn)
@@ -310,7 +313,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	}
 	var checkpoint *runnerv1.Checkpoint
 	if claim.Run.ResumeFromStep != "" {
-		checkpoint, err = e.Store.RunCheckpoint(ctx, claim.Run.CheckpointRunID)
+		checkpoint, err = e.Runs.Checkpoint(ctx, claim.Run.CheckpointRunID)
 		if err != nil {
 			message := "Jidoka could not load the saved checkpoint for this run."
 			return nil, e.refuse(ctx, claim.Run.ID, message)
@@ -404,14 +407,14 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (string, error) {
 	if forges == nil {
 		return "", ErrNoGitHubApp
 	}
-	run, err := e.Store.Run(ctx, runID)
+	run, err := e.Runs.Get(ctx, runID)
 	if err != nil {
 		return "", err
 	}
 	if run.Status != runs.Running {
-		return "", tickets.ErrRunNotActive
+		return "", runstore.ErrNotActive
 	}
-	ticket, err := e.Store.Ticket(ctx, run.TicketID)
+	ticket, err := e.Store.Ticket(ctx, run.JobID)
 	if err != nil {
 		return "", err
 	}
@@ -469,13 +472,13 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	var remainingTimeoutMillis *int64
 	var gateStepName string
 	var gate *runnerv1.Gate
-	loadedRun, err := e.Store.Run(ctx, runID)
+	loadedRun, err := e.Runs.Get(ctx, runID)
 	if err != nil {
 		return err
 	}
 	cfg := e.configForRun(ctx, loadedRun)
 	runFac := cfg.factory
-	loadedTicket, err := e.Store.Ticket(ctx, loadedRun.TicketID)
+	loadedTicket, err := e.Store.Ticket(ctx, loadedRun.JobID)
 	if err != nil {
 		return err
 	}
@@ -558,7 +561,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	ticket, transitioned, err := e.completeRun(ctx, tickets.RunCompletion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint}, ended, stepTriggers, onMergeTriggers)
+	ticket, transitioned, err := e.completeRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint}, ended, stepTriggers, onMergeTriggers)
 	if err != nil {
 		return err
 	}
@@ -577,7 +580,7 @@ func presetStepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run tickets.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []tickets.PendingTrigger {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []tickets.PendingTrigger {
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -827,7 +830,7 @@ func lookupGateIn(fac *factory.Factory, presetName, stepName string) *runnerv1.G
 	return nil
 }
 
-func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run tickets.Run, ticket tickets.Ticket) *int64 {
+func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run runstore.Run, ticket tickets.Ticket) *int64 {
 	if run.StartedAt == nil {
 		return nil
 	}
@@ -905,11 +908,11 @@ func (e *Engine) cannotRun(ctx context.Context, ticketID, reason string) error {
 
 // refuse ends a claimed run before it starts, failing its job with reason.
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
-	_, _, err := e.completeRun(ctx, tickets.RunCompletion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
+	_, _, err := e.completeRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
 	return err
 }
 
-func (e *Engine) completeRun(ctx context.Context, completion tickets.RunCompletion, ended jobs.RunEnded, triggers, onMerge []tickets.PendingTrigger) (tickets.Ticket, bool, error) {
+func (e *Engine) completeRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []tickets.PendingTrigger) (tickets.Ticket, bool, error) {
 	ticket, transitioned, err := e.Store.CompleteRun(ctx, completion, ended, triggers, onMerge)
 	if err == nil && transitioned {
 		e.notifyIfNeeded(ticket)
@@ -969,14 +972,14 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if e.forges() == nil {
 		return nil, nil
 	}
-	run, err := e.Store.Run(ctx, runID)
+	run, err := e.Runs.Get(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	if run.Kind != tickets.RunKindAgent || run.Status != runs.Running {
+	if run.Kind != runstore.KindAgent || run.Status != runs.Running {
 		return nil, nil
 	}
-	ticket, err := e.Store.Ticket(ctx, run.TicketID)
+	ticket, err := e.Store.Ticket(ctx, run.JobID)
 	if err != nil {
 		return nil, err
 	}
@@ -999,11 +1002,11 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 	if e.forges() == nil {
 		return nil, nil
 	}
-	run, err := e.Store.Run(ctx, runID)
+	run, err := e.Runs.Get(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	ticket, err := e.Store.Ticket(ctx, run.TicketID)
+	ticket, err := e.Store.Ticket(ctx, run.JobID)
 	if err != nil {
 		return nil, err
 	}

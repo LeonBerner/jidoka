@@ -2,11 +2,13 @@ package tickets
 
 import (
 	"context"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
@@ -210,7 +212,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := New(db)
+	store := New(db, runstore.New(db))
 	store.SetClock(func() time.Time { return now })
 
 	ticket := createTicket(t, store, "k-steward")
@@ -262,7 +264,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatal(err)
 	}
 	defer db.Close()
-	store = New(db)
+	store = New(db, runstore.New(db))
 	store.SetClock(func() time.Time { return now })
 
 	reloaded, err := store.Ticket(ctx, ticket.ID)

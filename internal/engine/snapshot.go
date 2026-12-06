@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // snapshotVersion is the layout of an encoded snapshot. Raise it when a
@@ -138,7 +138,7 @@ func (e *Engine) currentConfig() *runConfig {
 
 // resolveConfig is the config run was queued with. When that cannot be had, it
 // is the current config, and the error says why.
-func (e *Engine) resolveConfig(ctx context.Context, run tickets.Run) (*runConfig, error) {
+func (e *Engine) resolveConfig(ctx context.Context, run runstore.Run) (*runConfig, error) {
 	current := e.currentConfig()
 	e.mu.RLock()
 	cached := e.configs.get(run.FactorySnapshot)
@@ -166,7 +166,7 @@ func (e *Engine) resolveConfig(ctx context.Context, run tickets.Run) (*runConfig
 }
 
 // configForRun is resolveConfig, logging when it had to use the current config.
-func (e *Engine) configForRun(ctx context.Context, run tickets.Run) *runConfig {
+func (e *Engine) configForRun(ctx context.Context, run runstore.Run) *runConfig {
 	cfg, err := e.resolveConfig(ctx, run)
 	if err != nil {
 		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", run.ID, err)
@@ -176,7 +176,7 @@ func (e *Engine) configForRun(ctx context.Context, run tickets.Run) *runConfig {
 
 // FactoryForRun is the factory run was queued with, or the current one when
 // that is unavailable.
-func (e *Engine) FactoryForRun(ctx context.Context, run tickets.Run) *factory.Factory {
+func (e *Engine) FactoryForRun(ctx context.Context, run runstore.Run) *factory.Factory {
 	cfg, _ := e.resolveConfig(ctx, run)
 	return cfg.factory
 }

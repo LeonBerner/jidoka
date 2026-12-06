@@ -10,6 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -24,8 +25,9 @@ type clockedSchedule struct {
 func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
-	saved := factory.NewStore(db, store)
+	runs := runstore.New(db)
+	store := tickets.New(db, runs)
+	saved := factory.NewStore(db, runs)
 	cron, err := triggers.ParseCron(expression, "UTC")
 	if err != nil {
 		t.Fatal(err)

@@ -18,6 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -717,7 +718,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		{Name: "approve"},
 		{Name: "apply"},
 	}
-	runs := []tickets.Run{
+	runs := []runstore.Run{
 		{
 			ID:     "run_1",
 			Status: runs.Waiting,

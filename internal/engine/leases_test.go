@@ -1,15 +1,17 @@
 package engine
 
 import (
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -25,7 +27,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	run, err := e.Store.Run(t.Context(), lost.RunID)
+	run, err := e.Runs.Get(t.Context(), lost.RunID)
 	if err != nil || run.Status != runs.Interrupted {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
@@ -54,7 +56,7 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	run, _ := e.Store.Run(t.Context(), request.RunID)
+	run, _ := e.Runs.Get(t.Context(), request.RunID)
 	if run.Status != runs.Running {
 		t.Fatalf("status = %s", run.Status)
 	}
@@ -66,9 +68,10 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
 	presets := map[string]factory.Preset{"default": testPreset()}
-	options := Options{Store: store, Factory: &factory.Factory{Presets: presets}, RunTimeout: time.Hour, Handle: "bot"}
+	options := Options{Store: store, Runs: runStore, Factory: &factory.Factory{Presets: presets}, RunTimeout: time.Hour, Handle: "bot"}
 	first := New(options)
 	if _, _, err = store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
@@ -88,9 +91,10 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reopened := tickets.New(reopenedDB)
+	reopenedRuns := runstore.New(reopenedDB)
+	reopened := tickets.New(reopenedDB, reopenedRuns)
 	defer reopenedDB.Close()
-	options.Store = reopened
+	options.Store, options.Runs = reopened, reopenedRuns
 	second := New(options)
 	if err = second.Tick(t.Context()); err != nil {
 		t.Fatal(err)

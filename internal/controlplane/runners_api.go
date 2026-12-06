@@ -12,6 +12,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -87,7 +88,7 @@ func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
 	return refs
 }
 
-func queueMessage(queue tickets.Queue) *jidokav1.RunQueue {
+func queueMessage(queue runstore.Queue) *jidokav1.RunQueue {
 	message := &jidokav1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
 	for _, wait := range queue.Blocked {
 		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{Harnesses: wait.Harnesses, Labels: wait.Labels, Waiting: int32(wait.Waiting)})

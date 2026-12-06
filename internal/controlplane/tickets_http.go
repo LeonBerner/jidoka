@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -54,7 +55,7 @@ func childTriggerOrigin(child tickets.Ticket, requestKey string) string {
 	return ""
 }
 
-func buildChildSteps(preset []stepView, child tickets.Ticket, history []tickets.Run, started []string, state string) []childStepView {
+func buildChildSteps(preset []stepView, child tickets.Ticket, history []runstore.Run, started []string, state string) []childStepView {
 	if len(history) == 0 {
 		if len(preset) == 0 {
 			return nil
@@ -218,7 +219,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, history []tickets.
 	return steps
 }
 
-func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(tickets.Ticket, []tickets.Run) string) ([]childJobView, error) {
+func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(tickets.Ticket, []runstore.Run) string) ([]childJobView, error) {
 	children, err := s.store.ChildTickets(ctx, parentID)
 	if err != nil {
 		return nil, err
@@ -228,7 +229,7 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 	}
 	views := make([]childJobView, 0, len(children))
 	for _, child := range children {
-		history, err := s.store.Runs(ctx, child.ID)
+		history, err := s.runs.ForJob(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -246,7 +247,7 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 				summary = strings.TrimSpace(latestRun.Report.Summary)
 			}
 			if len(latestRun.Stages) == 0 && (latestRun.Status == runs.Running || latestRun.Status == runs.Queued) {
-				startedSteps, err = s.store.RunStartedSteps(ctx, latestRun.ID)
+				startedSteps, err = s.runs.StartedSteps(ctx, latestRun.ID)
 				if err != nil {
 					return nil, err
 				}
@@ -298,7 +299,7 @@ func effectiveRunsOnFrom(loaded *factory.Factory, ticket tickets.Ticket) []strin
 // is queued or running, that is the factory the run was queued with, so a
 // reload does not change the pipeline drawn for it. Otherwise it is the
 // server's current factory.
-func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, history []tickets.Run) *factory.Factory {
+func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, history []runstore.Run) *factory.Factory {
 	if s.engine != nil && ticket.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
 			return s.engine.FactoryForRun(ctx, last)
@@ -310,7 +311,7 @@ func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, histo
 // presetStepsForJob lists the steps of a preset, in order, with the agents
 // each history, so the UI can draw a job's pipeline before its first run starts.
 // A preset that is gone has none.
-func (s *Server) presetStepsForJob(ctx context.Context, ticket tickets.Ticket, history []tickets.Run) []stepView {
+func (s *Server) presetStepsForJob(ctx context.Context, ticket tickets.Ticket, history []runstore.Run) []stepView {
 	return presetStepsFrom(s.factoryForJob(ctx, ticket, history), ticket.Agent, ticket.Harness, ticket.Model)
 }
 

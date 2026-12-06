@@ -31,7 +31,7 @@ func TestControlPlaneRestartDoesNotDisturbARun(t *testing.T) {
 	s.restart(t)
 	writeFile(t, filepath.Join(s.output, "release"), "", 0o600)
 	s.waitForState(t, ticket.ID, jobs.Done)
-	history, err := s.store.Runs(t.Context(), ticket.ID)
+	history, err := s.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}

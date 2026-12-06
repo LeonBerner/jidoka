@@ -8,13 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-func boolToInt(v bool) int {
-	if v {
-		return 1
-	}
-	return 0
-}
-
 // isScheduleActiveUniqueViolation reports whether err is a unique constraint
 // failure on one_active_ticket_per_schedule (PostgreSQL) or tickets.source
 // (SQLite).

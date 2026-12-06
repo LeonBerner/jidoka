@@ -1,4 +1,7 @@
-// Package tickets stores tickets, their log and their runs.
+// Package tickets stores tickets and their log, and records what the job and
+// run lifecycles decide. A ticket's runs live in the runs store. The
+// transactions that change a ticket and its runs together are here, and take
+// the ticket's row before the run's.
 package tickets
 
 import (
@@ -9,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,11 +22,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const (
-	RunKindAgent = "agent"
-
 	EntryRequest = "request"
 	EntryComment = "comment"
 	EntryReview  = "review"
@@ -36,13 +40,13 @@ const (
 
 var (
 	ErrNotFound          = errors.New("not found")
-	ErrRunNotActive      = errors.New("run is not active")
 	ErrInvalidResumeStep = errors.New("invalid resume step")
 )
 
 type Store struct {
-	db  *database.DB
-	now func() time.Time
+	db   *database.DB
+	runs *runstore.Store
+	now  func() time.Time
 }
 
 type Ticket struct {
@@ -102,39 +106,6 @@ type Entry struct {
 	PostedAt      *time.Time `json:"posted_at,omitempty"`
 }
 
-// Run is one run of a ticket. Stages is filled only by Runs.
-type Run struct {
-	ID       string                 `json:"id"`
-	TicketID string                 `json:"ticket_id"`
-	Kind     string                 `json:"kind"`
-	Reviewer string                 `json:"reviewer,omitempty"`
-	Harness  string                 `json:"harness"`
-	Runner   string                 `json:"runner,omitempty"`
-	Status   runs.State             `json:"status"`
-	Tokens   *int64                 `json:"tokens,omitempty"`
-	Cost     *float64               `json:"cost,omitempty"`
-	Report   *runnerv1.Report       `json:"report,omitempty"`
-	Stages   []runnerv1.StageResult `json:"stages,omitempty"`
-	// Patch says the run saved its change as a patch, which RunPatch reads.
-	Patch bool `json:"patch,omitempty"`
-	// Checkpoint says the run saved a workspace checkpoint for resuming from a failed step.
-	Checkpoint bool `json:"checkpoint,omitempty"`
-	// FailedStep names the step that failed or timed out in this run, if any.
-	FailedStep string `json:"failed_step,omitempty"`
-	// ResumeFromStep names the step this run resumed from, if it was a checkpoint retry.
-	ResumeFromStep string `json:"resume_from_step,omitempty"`
-	// CheckpointRunID is the earlier run whose checkpoint this run resumes from.
-	CheckpointRunID string `json:"-"`
-	// CancelRequested says someone cancelled the run while it was running.
-	// It stops at its next heartbeat and its result never moves the ticket.
-	CancelRequested bool `json:"cancel_requested,omitempty"`
-	// FactorySnapshot is the hash of the factory and settings that were current
-	// when the run was queued. It is empty for a run queued before snapshots.
-	FactorySnapshot string     `json:"-"`
-	StartedAt       *time.Time `json:"started_at,omitempty"`
-	EndedAt         *time.Time `json:"ended_at,omitempty"`
-}
-
 // NewTicket is one piece of intake. SourceKey makes it idempotent.
 type NewTicket struct {
 	Source string
@@ -168,38 +139,27 @@ type Input struct {
 	SourceKey string
 }
 
-// RunCompletion is what a runner reported when a run ended.
-type RunCompletion struct {
-	RunID  string
-	Status runs.State
-
-	Report *runnerv1.Report
-	Tokens *int64
-	Cost   *float64
-	Stages []runnerv1.StageResult
-	// Patch is the change the run saved because it could not push it.
-	Patch []byte
-	// FailedStep names the step that failed or timed out, if any.
-	FailedStep string
-	// Checkpoint is the workspace snapshot captured when a step after checkout failed.
-	Checkpoint *runnerv1.Checkpoint
-}
-
 // Claim is a run given to a runner, with the ticket and log it works from.
 type Claim struct {
-	Run     Run
+	Run     runstore.Run
 	Ticket  Ticket
 	Entries []Entry
 }
 
 type querier = database.Querier
 
-// New returns the store of jobs, runs and the rest of what tickets owns, in db.
-// The caller opened db and closes it.
-func New(db *database.DB) *Store { return &Store{db: db, now: time.Now} }
+// New returns the store of jobs and the rest of what tickets owns, in db. It
+// reads and writes their runs through runs. The caller opened db and closes it.
+func New(db *database.DB, runs *runstore.Store) *Store {
+	return &Store{db: db, runs: runs, now: time.Now}
+}
 
-// SetClock replaces the store's clock. Tests use it.
-func (s *Store) SetClock(now func() time.Time) { s.now = now }
+// SetClock replaces the store's clock, and its runs store's, so that one clock
+// governs a test. Tests use it.
+func (s *Store) SetClock(now func() time.Time) {
+	s.now = now
+	s.runs.SetClock(now)
+}
 
 func (s *Store) q() querier { return s.db.Q() }
 
@@ -357,19 +317,19 @@ type linked struct {
 
 // decide asks jobs.Decide what event makes of ticket, records the answer,
 // and returns the ticket as it now stands.
-func decide(ctx context.Context, q querier, ticket Ticket, event jobs.Event, with linked, now time.Time) (Ticket, error) {
+func (s *Store) decide(ctx context.Context, q querier, ticket Ticket, event jobs.Event, with linked, now time.Time) (Ticket, error) {
 	next, effects, err := jobs.Decide(ticket.Job, event, now)
 	if err != nil {
 		return ticket, err
 	}
-	if err := record(ctx, q, ticket, next, effects, with, now); err != nil {
+	if err := s.record(ctx, q, ticket, next, effects, with, now); err != nil {
 		return ticket, err
 	}
 	return loadTicket(ctx, q, ticket.ID)
 }
 
 // record saves the job jobs.Decide returned and carries out its effects.
-func record(ctx context.Context, q querier, ticket Ticket, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
+func (s *Store) record(ctx context.Context, q querier, ticket Ticket, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
 	if err := saveJob(ctx, q, ticket.ID, next); err != nil {
 		return err
 	}
@@ -387,13 +347,13 @@ func record(ctx context.Context, q querier, ticket Ticket, next jobs.Job, effect
 		case jobs.Prompt:
 			err = insertEntry(ctx, q, ticket.ID, EntryCI, authorJidoka, effect.Body, nil, now)
 		case jobs.StopRuns:
-			err = stopRuns(ctx, q, ticket.ID, now)
+			err = s.runs.StopForJob(ctx, q, ticket.ID, now)
 		case jobs.DropCheckpoints:
 			keep := ""
 			if effect.KeepRun {
 				keep = with.run
 			}
-			err = deleteTicketCheckpoints(ctx, q, ticket.ID, keep)
+			err = s.runs.DropCheckpoints(ctx, q, ticket.ID, keep)
 		case jobs.FailRun:
 			// CompleteRun records the run as failed before it records the job.
 		case jobs.StartLinked:
@@ -451,165 +411,18 @@ func (s *Store) ChildTickets(ctx context.Context, parentID string) ([]Ticket, er
 	return children, rows.Err()
 }
 
-const runColumns = `id,ticket_id,kind,reviewer,harness,runner,status,tokens,cost,report,started_at,ended_at,
-  EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run=runs.id),
-  EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run=runs.id),
-  COALESCE(failed_step,''),COALESCE(resume_from_step,''),COALESCE(checkpoint_run_id,''),
-  cancel_requested_at IS NOT NULL,COALESCE(factory_snapshot,'')`
-
-func scanRun(row scanner) (Run, error) {
-	var run Run
-	var tokens sql.NullInt64
-	var cost sql.NullFloat64
-	var report, started, ended sql.NullString
-	if err := row.Scan(&run.ID, &run.TicketID, &run.Kind, &run.Reviewer, &run.Harness, &run.Runner, &run.Status, &tokens, &cost, &report, &started, &ended, &run.Patch, &run.Checkpoint, &run.FailedStep, &run.ResumeFromStep, &run.CheckpointRunID, &run.CancelRequested, &run.FactorySnapshot); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Run{}, ErrNotFound
-		}
-		return Run{}, err
-	}
-	if tokens.Valid {
-		run.Tokens = &tokens.Int64
-	}
-	if cost.Valid {
-		run.Cost = &cost.Float64
-	}
-	if report.Valid {
-		run.Report = &runnerv1.Report{}
-		if err := json.Unmarshal([]byte(report.String), run.Report); err != nil {
-			return Run{}, fmt.Errorf("decode stored report: %w", err)
-		}
-	}
-	run.StartedAt, run.EndedAt = database.ParseTime(started), database.ParseTime(ended)
-	return run, nil
-}
-
-func loadRun(ctx context.Context, q querier, id string) (Run, error) {
-	return scanRun(q.QueryRowContext(ctx, `SELECT `+runColumns+` FROM runs WHERE id=?`, id))
-}
-
-func (s *Store) loadRunForUpdate(ctx context.Context, q querier, id string) (Run, error) {
-	return scanRun(q.QueryRowContext(ctx, `SELECT `+runColumns+` FROM runs WHERE id=?`+s.forUpdate(), id))
-}
-
-func (s *Store) Run(ctx context.Context, id string) (Run, error) { return loadRun(ctx, s.q(), id) }
-
-// RunPatch is the change a run saved as a patch. ErrNotFound means it saved none.
-func (s *Store) RunPatch(ctx context.Context, runID string) ([]byte, error) {
-	var body []byte
-	err := s.q().QueryRowContext(ctx, `SELECT body FROM run_patches WHERE run=?`, runID).Scan(&body)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	return body, err
-}
-
-func loadRunCheckpoint(ctx context.Context, q querier, runID string) (*runnerv1.Checkpoint, error) {
-	var cp runnerv1.Checkpoint
-	var controlJSON string
-	err := q.QueryRowContext(ctx, `SELECT COALESCE(failed_step,''),COALESCE(head_sha,''),COALESCE(base_ref,''),COALESCE(base_sha,''),patch,worktree,COALESCE(control_files,'') FROM run_checkpoints WHERE run=?`, runID).
-		Scan(&cp.FailedStep, &cp.HeadSHA, &cp.BaseRef, &cp.BaseSHA, &cp.Patch, &cp.Worktree, &controlJSON)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if controlJSON != "" {
-		if err := json.Unmarshal([]byte(controlJSON), &cp.ControlFiles); err != nil {
-			return nil, fmt.Errorf("decode stored checkpoint control files: %w", err)
-		}
-	}
-	return &cp, nil
-}
-
-// RunCheckpoint returns the workspace checkpoint saved by a failed run, or
-// ErrNotFound when the run saved none.
-func (s *Store) RunCheckpoint(ctx context.Context, runID string) (*runnerv1.Checkpoint, error) {
-	return loadRunCheckpoint(ctx, s.q(), runID)
-}
-
-func latestCheckpoint(ctx context.Context, q querier, ticketID string) (string, *runnerv1.Checkpoint, error) {
-	var runID string
-	var status runs.State
-	err := q.QueryRowContext(ctx, `SELECT id,status FROM runs WHERE ticket_id=? ORDER BY seq DESC, id DESC LIMIT 1`, ticketID).Scan(&runID, &status)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil, jobs.ErrNoCheckpoint
-	}
-	if err != nil {
-		return "", nil, err
-	}
-	if status != runs.Failed && status != runs.TimedOut && status != runs.Waiting {
-		return "", nil, jobs.ErrNoCheckpoint
-	}
-	cp, err := loadRunCheckpoint(ctx, q, runID)
-	if errors.Is(err, ErrNotFound) {
-		return "", nil, jobs.ErrNoCheckpoint
-	}
-	if err != nil {
-		return "", nil, err
-	}
-	return runID, cp, nil
-}
-
 // LatestCheckpoint returns the run ID and saved checkpoint of a ticket's
-// latest run when that run failed or timed out and saved a checkpoint.
+// latest run when that run failed or timed out and saved a checkpoint, and
+// jobs.ErrNoCheckpoint otherwise.
 func (s *Store) LatestCheckpoint(ctx context.Context, ticketID string) (string, *runnerv1.Checkpoint, error) {
-	return latestCheckpoint(ctx, s.q(), ticketID)
-}
-
-// Runs lists a ticket's runs with their stages, oldest first.
-func (s *Store) Runs(ctx context.Context, ticketID string) ([]Run, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+runColumns+` FROM runs WHERE ticket_id=? ORDER BY seq, id`, ticketID)
+	latest, ok, err := s.runs.LatestCheckpoint(ctx, ticketID)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
-	defer rows.Close()
-	runs := []Run{}
-	for rows.Next() {
-		run, err := scanRun(rows)
-		if err != nil {
-			return nil, err
-		}
-		runs = append(runs, run)
+	if !ok {
+		return "", nil, jobs.ErrNoCheckpoint
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	stages, err := s.q().QueryContext(ctx, `SELECT run,name,kind,state,outcome,tokens,cost,cost_unknown,duration_millis,error,agents FROM run_stages
-	  WHERE run IN (SELECT id FROM runs WHERE ticket_id=?) ORDER BY run,position`, ticketID)
-	if err != nil {
-		return nil, err
-	}
-	defer stages.Close()
-	byRun := map[string][]runnerv1.StageResult{}
-	for stages.Next() {
-		var run string
-		var stage runnerv1.StageResult
-		var tokens sql.NullInt64
-		var cost sql.NullFloat64
-		var costUnknown int
-		var agents string
-		if err := stages.Scan(&run, &stage.Name, &stage.Kind, &stage.State, &stage.Outcome, &tokens, &cost, &costUnknown, &stage.DurationMillis, &stage.Error, &agents); err != nil {
-			return nil, err
-		}
-		stage.CostUnknown = costUnknown != 0
-		if agents != "" {
-			// A stage's agents are a display aid, so an unreadable list shows none.
-			_ = json.Unmarshal([]byte(agents), &stage.Agents)
-		}
-		if tokens.Valid {
-			stage.Tokens = &tokens.Int64
-		}
-		if cost.Valid {
-			stage.Cost = &cost.Float64
-		}
-		byRun[run] = append(byRun[run], stage)
-	}
-	for index := range runs {
-		runs[index].Stages = byRun[runs[index].ID]
-	}
-	return runs, stages.Err()
+	return latest.RunID, latest.Checkpoint, nil
 }
 
 func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, error) {
@@ -632,24 +445,6 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 		entries = append(entries, entry)
 	}
 	return entries, rows.Err()
-}
-
-// RunningTicketIDs returns the IDs of the tickets that have a run running.
-func (s *Store) RunningTicketIDs(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT DISTINCT ticket_id FROM runs WHERE status=?`, runs.Running)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	running := map[string]bool{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		running[id] = true
-	}
-	return running, rows.Err()
 }
 
 // Entries lists a ticket's log, oldest first.
@@ -782,12 +577,11 @@ func hasOtherWorkingScheduleTicket(ctx context.Context, q querier, ticket Ticket
 
 // busy reports whether a run of the ticket, or another ticket of its
 // automation, is going, so the ticket cannot run again yet.
-func busy(ctx context.Context, q querier, ticket Ticket) (bool, error) {
+func (s *Store) busy(ctx context.Context, q querier, ticket Ticket) (bool, error) {
 	if otherWorking, err := hasOtherWorkingScheduleTicket(ctx, q, ticket); err != nil || otherWorking {
 		return otherWorking, err
 	}
-	var active int
-	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND status IN (?,?)`, ticket.ID, runs.Queued, runs.Running).Scan(&active)
+	active, err := s.runs.ActiveCount(ctx, q, ticket.ID)
 	return active > 0, err
 }
 
@@ -816,7 +610,7 @@ func (s *Store) AddInput(ctx context.Context, ticketID string, input Input) (Tic
 				return err
 			}
 		}
-		updated, err := decide(ctx, tx, ticket, event, linked{}, s.now())
+		updated, err := s.decide(ctx, tx, ticket, event, linked{}, s.now())
 		if errors.Is(err, jobs.ErrEnded) {
 			return nil
 		}
@@ -887,9 +681,25 @@ type TicketPage struct {
 	Sources   []string     `json:"sources"`
 }
 
-const runningTicketExpr = `EXISTS(SELECT 1 FROM runs WHERE runs.ticket_id=tickets.id AND runs.status='running')`
+// runningExpr is the SQL that says a ticket has a run running, given the
+// tickets that do, which the runs store names. Its arguments are the IDs. The
+// ticket queries never join the run tables.
+func runningExpr(running map[string]bool) (string, []any) {
+	if len(running) == 0 {
+		return "0=1", nil
+	}
+	ids := slices.Sorted(maps.Keys(running))
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return "id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + ")", args
+}
 
-func ticketWhere(filter TicketFilter) (string, []any) {
+// ticketWhere is the condition a filter puts on tickets, with its arguments.
+// running holds the tickets that have a run running.
+func ticketWhere(filter TicketFilter, running map[string]bool) (string, []any) {
+	runningTicket, runningArgs := runningExpr(running)
 	clauses := []string{}
 	args := []any{}
 	states := make([]string, 0, len(filter.States)+1)
@@ -902,9 +712,11 @@ func ticketWhere(filter TicketFilter) (string, []any) {
 		for _, state := range states {
 			switch state {
 			case "running":
-				parts = append(parts, `(state='working' AND `+runningTicketExpr+`)`)
+				parts = append(parts, `(state='working' AND `+runningTicket+`)`)
+				args = append(args, runningArgs...)
 			case "queued":
-				parts = append(parts, `(state='working' AND NOT `+runningTicketExpr+`)`)
+				parts = append(parts, `(state='working' AND NOT `+runningTicket+`)`)
+				args = append(args, runningArgs...)
 			default:
 				parts = append(parts, `state=?`)
 				args = append(args, state)
@@ -938,10 +750,11 @@ func scanTickets(rows *sql.Rows) ([]Ticket, error) {
 	return found, rows.Err()
 }
 
-func ticketSummary(ctx context.Context, q querier, repo, source string) (TicketCounts, []string, error) {
+func ticketSummary(ctx context.Context, q querier, repo, source string, running map[string]bool) (TicketCounts, []string, error) {
 	var counts TicketCounts
-	rows, err := q.QueryContext(ctx, `SELECT state,`+runningTicketExpr+`,COUNT(*) FROM tickets
-  WHERE (?='' OR repo=?) AND (?='' OR origin=?) GROUP BY 1,2`, repo, repo, source, source)
+	runningTicket, runningArgs := runningExpr(running)
+	rows, err := q.QueryContext(ctx, `SELECT state,`+runningTicket+`,COUNT(*) FROM tickets
+  WHERE (?='' OR repo=?) AND (?='' OR origin=?) GROUP BY 1,2`, append(runningArgs, repo, repo, source, source)...)
 	if err != nil {
 		return counts, nil, err
 	}
@@ -1013,9 +826,15 @@ func (s *Store) ListTicketsPage(ctx context.Context, filter TicketFilter) (Ticke
 		orderBy = "updated_at DESC, id DESC"
 	}
 
-	where, args := ticketWhere(filter)
 	var page TicketPage
 	err := s.inTxReadOnly(ctx, func(tx querier) error {
+		// The runs are read in the same snapshot as the tickets, so the
+		// totals, the page and the queued and running counts agree.
+		running, err := s.runs.RunningJobIDsTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		where, args := ticketWhere(filter, running)
 		var total int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE `+where, args...).Scan(&total); err != nil {
 			return err
@@ -1032,7 +851,7 @@ func (s *Store) ListTicketsPage(ctx context.Context, filter TicketFilter) (Ticke
 			return err
 		}
 
-		counts, sources, err := ticketSummary(ctx, tx, filter.Repo, filter.Source)
+		counts, sources, err := ticketSummary(ctx, tx, filter.Repo, filter.Source, running)
 		if err != nil {
 			return err
 		}
@@ -1064,9 +883,13 @@ func (s *Store) ListBoardTickets(ctx context.Context, filter TicketFilter, doneL
 		doneLimit = MaxTicketLimit
 	}
 
-	where, args := ticketWhere(filter)
 	var page TicketPage
 	err := s.inTxReadOnly(ctx, func(tx querier) error {
+		running, err := s.runs.RunningJobIDsTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		where, args := ticketWhere(filter, running)
 		activeRows, err := tx.QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY created_at ASC, id ASC`, args...)
 		if err != nil {
 			return err
@@ -1093,7 +916,7 @@ func (s *Store) ListBoardTickets(ctx context.Context, filter TicketFilter, doneL
 			return err
 		}
 
-		counts, sources, err := ticketSummary(ctx, tx, filter.Repo, filter.Source)
+		counts, sources, err := ticketSummary(ctx, tx, filter.Repo, filter.Source, running)
 		if err != nil {
 			return err
 		}
@@ -1157,7 +980,7 @@ func (s *Store) ApproveGate(ctx context.Context, ticketID, by, reason, nextStep 
 	event := jobs.GateApproved{By: strings.TrimSpace(by), Reason: strings.TrimSpace(reason), NextStep: nextStep}
 	return s.applyLocked(ctx, ticketID, s.now(), func(tx querier, ticket Ticket) (jobs.Event, error) {
 		var err error
-		event.CheckpointRun, err = resumableRun(ctx, tx, ticketID)
+		event.CheckpointRun, err = s.resumableRun(ctx, tx, ticketID)
 		return event, err
 	})
 }
@@ -1227,7 +1050,7 @@ func (s *Store) applyLocked(ctx context.Context, ticketID string, now time.Time,
 		if err != nil {
 			return err
 		}
-		ticket, err = decide(ctx, tx, ticket, event, linked{}, now)
+		ticket, err = s.decide(ctx, tx, ticket, event, linked{}, now)
 		return err
 	})
 	if err != nil {
@@ -1266,20 +1089,17 @@ func (s *Store) DeleteTicket(ctx context.Context, ticketID string) error {
 		if ticket.State == jobs.Working || ticket.State == jobs.Waiting {
 			return jobs.ErrStillWorking
 		}
-		var active int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND status IN (?,?)`, ticketID, runs.Queued, runs.Running).Scan(&active); err != nil {
+		active, err := s.runs.ActiveCount(ctx, tx, ticketID)
+		if err != nil {
 			return err
 		}
 		if active > 0 {
 			return jobs.ErrStillWorking
 		}
+		if err = s.runs.DeleteForJob(ctx, tx, ticketID); err != nil {
+			return err
+		}
 		for _, stmt := range []string{
-			`DELETE FROM run_activity_events WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_progress WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_stages WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_patches WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM runs WHERE ticket_id=?`,
 			`DELETE FROM ticket_entries WHERE ticket_id=?`,
 			`DELETE FROM tracker_reports WHERE ticket_id=?`,
 			`DELETE FROM human_touches WHERE ticket_id=?`,
@@ -1324,11 +1144,11 @@ func (s *Store) Reply(ctx context.Context, ticketID, by string, comments []jobs.
 func (s *Store) runAgain(ctx context.Context, ticketID string, event jobs.RunAgain) (Ticket, error) {
 	ticket, err := s.applyLocked(ctx, ticketID, s.now(), func(tx querier, ticket Ticket) (jobs.Event, error) {
 		var err error
-		if event.Busy, err = busy(ctx, tx, ticket); err != nil {
+		if event.Busy, err = s.busy(ctx, tx, ticket); err != nil {
 			return nil, err
 		}
 		if event.FromStep != "" {
-			event.CheckpointRun, err = resumableRun(ctx, tx, ticketID)
+			event.CheckpointRun, err = s.resumableRun(ctx, tx, ticketID)
 		}
 		return event, err
 	})
@@ -1340,21 +1160,9 @@ func (s *Store) runAgain(ctx context.Context, ticketID string, event jobs.RunAga
 
 // resumableRun is the ticket's latest run when it saved a checkpoint a new
 // run can resume from, or empty.
-func resumableRun(ctx context.Context, q querier, ticketID string) (string, error) {
-	runID, _, err := latestCheckpoint(ctx, q, ticketID)
-	if errors.Is(err, jobs.ErrNoCheckpoint) {
-		return "", nil
-	}
-	return runID, err
-}
-
-// stopRuns cancels a ticket's queued runs and asks its running run to stop.
-func stopRuns(ctx context.Context, q querier, ticketID string, now time.Time) error {
-	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE ticket_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), database.Stamp(now), ticketID, runs.Queued); err != nil {
-		return err
-	}
-	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE ticket_id=? AND status=? AND cancel_requested_at IS NULL`, database.Stamp(now), ticketID, runs.Running)
-	return err
+func (s *Store) resumableRun(ctx context.Context, q querier, ticketID string) (string, error) {
+	latest, _, err := s.runs.LatestCheckpointTx(ctx, q, ticketID)
+	return latest.RunID, err
 }
 
 // retell makes the ticket's tracker hear these milestones again.
@@ -1368,64 +1176,50 @@ func retell(ctx context.Context, q querier, ticketID string, milestones []jobs.M
 	return err
 }
 
-func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewer, harness, resumeFromStep, checkpointRunID, factorySnapshot string, now time.Time) (string, error) {
-	id, err := randomHex(12)
-	if err != nil {
-		return "", err
-	}
-	id = "run_" + id
-	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
-	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, database.Stamp(now))
-	return id, err
-}
-
-func deleteTicketCheckpoints(ctx context.Context, q querier, ticketID, keepRunID string) error {
-	if keepRunID == "" {
-		_, err := q.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`, ticketID)
-		return err
-	}
-	_, err := q.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE ticket_id=? AND id<>?)`, ticketID, keepRunID)
-	return err
-}
-
 // TicketsAwaitingRun lists working tickets with no queued or running agent run.
+// The tickets and the runs are read in one snapshot.
 func (s *Store) TicketsAwaitingRun(ctx context.Context) ([]Ticket, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets t WHERE state=? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.ticket_id=t.id AND r.kind=? AND r.status IN (?,?)) ORDER BY created_at`, jobs.Working, RunKindAgent, runs.Queued, runs.Running)
+	tickets := []Ticket{}
+	err := s.inTxReadOnly(ctx, func(tx querier) error {
+		active, err := s.runs.ActiveAgentJobs(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state=? ORDER BY created_at`, jobs.Working)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			ticket, err := scanTicket(rows)
+			if err != nil {
+				return err
+			}
+			if !active[ticket.ID] {
+				tickets = append(tickets, ticket)
+			}
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	tickets := []Ticket{}
-	for rows.Next() {
-		ticket, err := scanTicket(rows)
-		if err != nil {
-			return nil, err
-		}
-		tickets = append(tickets, ticket)
-	}
-	return tickets, rows.Err()
+	return tickets, nil
 }
 
-// turnsSinceHuman counts agent runs since the last input entry (human input or
+// TurnsSinceHuman counts agent runs since the last input entry (human input or
 // automatic PR Steward requeue). Input not yet given to a run means none have
 // happened since.
-func turnsSinceHuman(ctx context.Context, q querier, ticketID string) (int, error) {
+func (s *Store) TurnsSinceHuman(ctx context.Context, ticketID string) (int, error) {
 	var consumed sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT consumed_by_run FROM ticket_entries WHERE ticket_id=? AND kind IN (?,?,?,?) ORDER BY id DESC LIMIT 1`, ticketID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&consumed)
+	err := s.q().QueryRowContext(ctx, `SELECT consumed_by_run FROM ticket_entries WHERE ticket_id=? AND kind IN (?,?,?,?) ORDER BY id DESC LIMIT 1`, ticketID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&consumed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
 	if err != nil || !consumed.Valid {
 		return 0, err
 	}
-	var count int
-	err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND kind=? AND seq>=(SELECT seq FROM runs WHERE id=?)`, ticketID, RunKindAgent, consumed.String).Scan(&count)
-	return count, err
-}
-
-// TurnsSinceHuman counts agent runs since the last human input.
-func (s *Store) TurnsSinceHuman(ctx context.Context, ticketID string) (int, error) {
-	return turnsSinceHuman(ctx, s.q(), ticketID)
+	return s.runs.AgentRunsSince(ctx, ticketID, consumed.String)
 }
 
 // LastReport returns the text of the ticket's newest agent report.
@@ -1445,8 +1239,8 @@ func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error)
 // marks it as used, in the same transaction, so a prune can never delete it
 // from under the run. An empty hash queues a run with no snapshot, and keep is
 // not called.
-func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot Snapshot) (Run, error) {
-	var run Run
+func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot Snapshot) (runstore.Run, error) {
+	var run runstore.Run
 	err := s.db.InTxNative(ctx, func(raw *sql.Tx, tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
 		if err != nil {
@@ -1462,40 +1256,42 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot
 			}
 			hash = snapshot.Hash()
 		}
-		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, ticket.ResumeFromStep, ticket.ResumeCheckpointRun, hash, s.now())
-		if err != nil {
-			return err
-		}
-		run, err = loadRun(ctx, tx, id)
+		run, err = s.runs.Enqueue(ctx, tx, runstore.NewRun{
+			JobID:           ticketID,
+			Harness:         harness,
+			ResumeFromStep:  ticket.ResumeFromStep,
+			CheckpointRunID: ticket.ResumeCheckpointRun,
+			FactorySnapshot: hash,
+		}, s.now())
 		return err
 	})
 	return run, err
 }
 
-// firstAccepted returns the first run the query lists whose ticket accept
-// allows, or ErrNotFound.
-func firstAccepted(ctx context.Context, q querier, query string, arguments []any, accept func(Run, Ticket) bool) (Run, error) {
+// firstAccepted returns the first queued run for these harnesses whose ticket
+// accept allows, or ErrNotFound.
+func (s *Store) firstAccepted(ctx context.Context, harnesses []string, accept func(runstore.Run, Ticket) bool) (runstore.Run, error) {
 	// Page through the queue, so runs this runner cannot take never hide a
 	// run it can behind them.
 	for offset := 0; ; offset += claimPage {
-		runs, err := queryRuns(ctx, q, query+fmt.Sprintf(" LIMIT %d OFFSET %d", claimPage, offset), arguments)
+		queued, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
 		if err != nil {
-			return Run{}, err
+			return runstore.Run{}, err
 		}
-		for _, run := range runs {
+		for _, run := range queued {
 			if accept == nil {
 				return run, nil
 			}
-			ticket, err := loadTicket(ctx, q, run.TicketID)
+			ticket, err := loadTicket(ctx, s.q(), run.JobID)
 			if err != nil {
-				return Run{}, err
+				return runstore.Run{}, err
 			}
 			if accept(run, ticket) {
 				return run, nil
 			}
 		}
-		if len(runs) < claimPage {
-			return Run{}, ErrNotFound
+		if len(queued) < claimPage {
+			return runstore.Run{}, ErrNotFound
 		}
 	}
 }
@@ -1503,43 +1299,17 @@ func firstAccepted(ctx context.Context, q querier, query string, arguments []any
 // claimPage is how many queued runs a claim reads at a time.
 var claimPage = 500
 
-func queryRuns(ctx context.Context, q querier, query string, arguments []any) ([]Run, error) {
-	rows, err := q.QueryContext(ctx, query, arguments...)
-	if err != nil {
-		return nil, err
-	}
-	runs := []Run{}
-	for rows.Next() {
-		run, err := scanRun(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		runs = append(runs, run)
-	}
-	return runs, errors.Join(rows.Err(), rows.Close())
-}
-
 const maxClaimRetries = 32
-
-var errClaimContended = errors.New("claim contended")
 
 // ClaimRun gives the oldest queued run for these harnesses that accept allows,
 // given the run and its ticket, to a runner, and marks waiting input as read by
 // it. A nil accept allows every run. It returns nil when no such run is queued.
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Run, Ticket) bool) (*Claim, error) {
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Ticket) bool) (*Claim, error) {
 	if len(harnesses) == 0 {
 		return nil, nil
 	}
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(harnesses)), ",")
-	arguments := []any{runs.Queued}
-	for _, harness := range harnesses {
-		arguments = append(arguments, harness)
-	}
-	selectQuery := `SELECT ` + runColumns + ` FROM runs WHERE status=? AND kind='agent' AND harness IN (` + placeholders + `) ORDER BY seq ASC, id ASC`
-
 	for range maxClaimRetries {
-		candidate, err := firstAccepted(ctx, s.q(), selectQuery, arguments, accept)
+		candidate, err := s.firstAccepted(ctx, harnesses, accept)
 		if errors.Is(err, ErrNotFound) {
 			return nil, nil
 		}
@@ -1549,50 +1319,42 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 		var claim *Claim
 		err = s.inTx(ctx, func(tx querier) error {
 			// Global lock order: tickets FOR UPDATE before updating runs.
-			_, err := s.loadTicketForUpdate(ctx, tx, candidate.TicketID)
+			_, err := s.loadTicketForUpdate(ctx, tx, candidate.JobID)
 			if errors.Is(err, ErrNotFound) {
-				return errClaimContended
+				return runstore.ErrContended
 			}
 			if err != nil {
 				return err
 			}
 			now := s.now()
-			res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,runner=?,lease_expires_at=?,started_at=? WHERE id=? AND status=?`, runs.Next(runs.Queued, runs.Claimed{}), runner, database.Stamp(leaseUntil), database.Stamp(now), candidate.ID, runs.Queued)
-			if err != nil {
+			if err = s.runs.Claim(ctx, tx, candidate.ID, runner, leaseUntil, now); err != nil {
 				return err
-			}
-			affected, err := res.RowsAffected()
-			if err != nil {
-				return err
-			}
-			if affected == 0 {
-				return errClaimContended
 			}
 			// The ticket moves from queued to running, so it has changed.
-			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.TicketID); err != nil {
+			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.JobID); err != nil {
 				return err
 			}
-			if candidate.Kind == RunKindAgent {
-				if _, err = tx.ExecContext(ctx, `UPDATE ticket_entries SET consumed_by_run=? WHERE ticket_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, candidate.ID, candidate.TicketID, EntryRequest, EntryComment, EntryReview, EntryCI); err != nil {
+			if candidate.Kind == runstore.KindAgent {
+				if _, err = tx.ExecContext(ctx, `UPDATE ticket_entries SET consumed_by_run=? WHERE ticket_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, candidate.ID, candidate.JobID, EntryRequest, EntryComment, EntryReview, EntryCI); err != nil {
 					return err
 				}
 			}
-			run, err := loadRun(ctx, tx, candidate.ID)
+			run, err := s.runs.GetTx(ctx, tx, candidate.ID)
 			if err != nil {
 				return err
 			}
-			ticket, err := loadTicket(ctx, tx, candidate.TicketID)
+			ticket, err := loadTicket(ctx, tx, candidate.JobID)
 			if err != nil {
 				return err
 			}
-			entries, err := loadEntries(ctx, tx, candidate.TicketID)
+			entries, err := loadEntries(ctx, tx, candidate.JobID)
 			if err != nil {
 				return err
 			}
 			claim = &Claim{Run: run, Ticket: ticket, Entries: entries}
 			return nil
 		})
-		if errors.Is(err, errClaimContended) {
+		if errors.Is(err, runstore.ErrContended) {
 			continue
 		}
 		return claim, err
@@ -1604,10 +1366,8 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Time) (bool, error) {
 	cancel := false
 	err := s.inTx(ctx, func(tx querier) error {
-		var ticketID string
-		if err := tx.QueryRowContext(ctx, `SELECT ticket_id FROM runs WHERE id=?`, runID).Scan(&ticketID); errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
+		ticketID, err := s.runs.JobOf(ctx, tx, runID)
+		if err != nil {
 			return err
 		}
 		// Global lock order: tickets FOR UPDATE -> runs FOR UPDATE.
@@ -1615,42 +1375,26 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 		if err != nil {
 			return err
 		}
-		run, err := s.loadRunForUpdate(ctx, tx, runID)
+		run, err := s.runs.LockRunning(ctx, tx, runID)
 		if err != nil {
 			return err
 		}
-		if run.Status != runs.Running {
-			return ErrRunNotActive
-		}
 		cancel = runs.Run{State: run.Status, CancelRequested: run.CancelRequested}.ShouldStop(ticket.State == jobs.Working)
-		_, err = tx.ExecContext(ctx, `UPDATE runs SET lease_expires_at=? WHERE id=?`, database.Stamp(leaseUntil), runID)
-		return err
+		return s.runs.Renew(ctx, tx, runID, leaseUntil)
 	})
 	return cancel, err
-}
-
-// ExpireLeases marks running runs whose lease has passed as interrupted.
-func (s *Store) ExpireLeases(ctx context.Context) (int64, error) {
-	now := database.Stamp(s.now())
-	result, err := s.q().ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE status=? AND lease_expires_at<=?`, runs.Next(runs.Running, runs.LeaseLost{}), now, runs.Running, now)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 // CompleteRun records a run's end. When the run was its working ticket's
 // turn, ended says how the run went and jobs.Decide says what becomes of the
 // ticket; the store fills in the run's final status and whether input arrived
 // meanwhile. It returns the updated ticket and true when the ticket moved.
-func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended jobs.RunEnded, triggers, onMerge []PendingTrigger) (Ticket, bool, error) {
+func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []PendingTrigger) (Ticket, bool, error) {
 	var updated Ticket
 	var transitioned bool
 	err := s.inTx(ctx, func(tx querier) error {
-		var ticketID string
-		if err := tx.QueryRowContext(ctx, `SELECT ticket_id FROM runs WHERE id=?`, completion.RunID).Scan(&ticketID); errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
+		ticketID, err := s.runs.JobOf(ctx, tx, completion.RunID)
+		if err != nil {
 			return err
 		}
 		// Global lock order: tickets FOR UPDATE -> runs FOR UPDATE.
@@ -1658,12 +1402,9 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended
 		if err != nil {
 			return err
 		}
-		run, err := s.loadRunForUpdate(ctx, tx, completion.RunID)
+		run, err := s.runs.LockRunning(ctx, tx, completion.RunID)
 		if err != nil {
 			return err
-		}
-		if run.Status != runs.Running {
-			return ErrRunNotActive
 		}
 		final, err := runs.Decide(runs.Run{State: run.Status, CancelRequested: run.CancelRequested}, runs.Ended{Reported: completion.Status, Turn: ticket.State == jobs.Working})
 		if err != nil {
@@ -1697,62 +1438,15 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended
 			}
 		}
 
-		var report any
-		if completion.Report != nil {
-			body, err := json.Marshal(completion.Report)
-			if err != nil {
-				return err
-			}
-			report = string(body)
-		}
-		res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,tokens=?,cost=?,report=?,failed_step=?,ended_at=? WHERE id=? AND status=?`, status, completion.Tokens, completion.Cost, report, failedStep, database.Stamp(now), run.ID, runs.Running)
-		if err != nil {
+		finished := completion
+		finished.Status, finished.FailedStep, finished.Checkpoint = status, failedStep, checkpoint
+		if err = s.runs.Finish(ctx, tx, finished, now); err != nil {
 			return err
-		}
-		affected, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if affected == 0 {
-			return ErrRunNotActive
-		}
-		if len(completion.Patch) > 0 {
-			if _, err = tx.ExecContext(ctx, `INSERT INTO run_patches(run,body) VALUES(?,?)`, run.ID, completion.Patch); err != nil {
-				return err
-			}
-		}
-		if checkpoint != nil {
-			controlJSON := ""
-			if len(checkpoint.ControlFiles) > 0 {
-				body, err := json.Marshal(checkpoint.ControlFiles)
-				if err != nil {
-					return err
-				}
-				controlJSON = string(body)
-			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO run_checkpoints(run,failed_step,head_sha,base_ref,base_sha,patch,worktree,control_files) VALUES(?,?,?,?,?,?,?,?)`,
-				run.ID, checkpoint.FailedStep, checkpoint.HeadSHA, checkpoint.BaseRef, checkpoint.BaseSHA, checkpoint.Patch, checkpoint.Worktree, controlJSON); err != nil {
-				return err
-			}
-		}
-		for position, stage := range completion.Stages {
-			agents := ""
-			if len(stage.Agents) > 0 {
-				body, err := json.Marshal(stage.Agents)
-				if err != nil {
-					return err
-				}
-				agents = string(body)
-			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO run_stages(run,position,name,kind,state,outcome,tokens,cost,cost_unknown,duration_millis,error,agents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-				run.ID, position, stage.Name, stage.Kind, stage.State, stage.Outcome, stage.Tokens, stage.Cost, boolToInt(stage.CostUnknown), stage.DurationMillis, stage.Error, agents); err != nil {
-				return err
-			}
 		}
 		if !isTurn {
 			return nil
 		}
-		if err = record(ctx, tx, ticket, next, effects, linked{run: run.ID, step: triggers, onMerge: onMerge}, now); err != nil {
+		if err = s.record(ctx, tx, ticket, next, effects, linked{run: run.ID, step: triggers, onMerge: onMerge}, now); err != nil {
 			return err
 		}
 		updated, err = loadTicket(ctx, tx, ticket.ID)
@@ -1763,80 +1457,6 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended
 		return Ticket{}, false, err
 	}
 	return updated, transitioned, nil
-}
-
-// IngestRunEvents stores a run's activity in order and returns the highest
-// stored sequence. Repeats of stored events are accepted.
-func (s *Store) IngestRunEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
-	if len(events) > runnerv1.MaxRunEventBatch {
-		return 0, errors.New("event batch too large")
-	}
-	var cursor int64
-	err := s.inTx(ctx, func(tx querier) error {
-		run, err := s.loadRunForUpdate(ctx, tx, runID)
-		if err != nil {
-			return err
-		}
-		if run.Status != runs.Running {
-			return ErrRunNotActive
-		}
-		if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence),0) FROM run_activity_events WHERE run=?`, runID).Scan(&cursor); err != nil {
-			return err
-		}
-		now, err := loadProgress(ctx, tx, runID)
-		if err != nil {
-			return err
-		}
-		for _, raw := range events {
-			var event runnerv1.RunEvent
-			if len(raw) > 128<<10 || json.Unmarshal(raw, &event) != nil || event.Sequence < 1 || event.Type == "" {
-				return errors.New("invalid run event")
-			}
-			if event.Sequence <= cursor {
-				var previous string
-				if err = tx.QueryRowContext(ctx, `SELECT body FROM run_activity_events WHERE run=? AND sequence=?`, runID, event.Sequence).Scan(&previous); err != nil {
-					return err
-				}
-				var left, right any
-				_ = json.Unmarshal([]byte(previous), &left)
-				_ = json.Unmarshal(raw, &right)
-				a, _ := json.Marshal(left)
-				b, _ := json.Marshal(right)
-				if string(a) != string(b) {
-					return errors.New("event sequence payload conflict")
-				}
-				continue
-			}
-			if event.Sequence != cursor+1 {
-				return fmt.Errorf("event sequence gap after %d", cursor)
-			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO run_activity_events(run,sequence,body) VALUES(?,?,?)`, runID, event.Sequence, string(raw)); err != nil {
-				return err
-			}
-			cursor = event.Sequence
-			now.note(event)
-		}
-		return saveProgress(ctx, tx, runID, now)
-	})
-	return cursor, err
-}
-
-// RunEvents returns one page of a run's activity after a cursor.
-func (s *Store) RunEvents(ctx context.Context, runID string, after int64) (runnerv1.RunEventPage, error) {
-	page := runnerv1.RunEventPage{Cursor: after, Events: []json.RawMessage{}}
-	rows, err := s.q().QueryContext(ctx, `SELECT sequence,body FROM run_activity_events WHERE run=? AND sequence>? ORDER BY sequence LIMIT 128`, runID, after)
-	if err != nil {
-		return page, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var body string
-		if err = rows.Scan(&page.Cursor, &body); err != nil {
-			return page, err
-		}
-		page.Events = append(page.Events, json.RawMessage(body))
-	}
-	return page, rows.Err()
 }
 
 // ActiveTicketFor finds the active ticket on an issue or PR number.

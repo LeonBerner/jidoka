@@ -313,7 +313,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
   COALESCE(r.cost,(SELECT SUM(s.cost) FROM run_stages s WHERE s.run=r.id)),
   EXISTS (SELECT 1 FROM run_stages s WHERE s.run=r.id AND s.cost_unknown<>0),
   t.agent,t.repo,t.origin
-  FROM runs r JOIN tickets t ON t.id=r.ticket_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
+  FROM runs r JOIN tickets t ON t.id=r.job_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
 	if err != nil {
 		return Stats{}, err
 	}
@@ -463,7 +463,7 @@ func (s *Store) monthSpendStats(ctx context.Context, stats *Stats, now time.Time
   COALESCE(r.tokens,(SELECT CAST(SUM(s.tokens) AS BIGINT) FROM run_stages s WHERE s.run=r.id),0),
   COALESCE(r.cost,(SELECT SUM(s.cost) FROM run_stages s WHERE s.run=r.id)),
   EXISTS (SELECT 1 FROM run_stages s WHERE s.run=r.id AND s.cost_unknown<>0)
-  FROM runs r JOIN tickets t ON t.id=r.ticket_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
+  FROM runs r JOIN tickets t ON t.id=r.job_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
 	if err != nil {
 		return err
 	}
@@ -683,7 +683,7 @@ func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Tim
 func (s *Store) stepStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int) error {
 	where, args := repoClause("t.repo", repo, []any{database.Stamp(first), runnerv1.StageSkipped})
 	rows, err := s.q().QueryContext(ctx, `SELECT substr(r.ended_at,1,10),s.name,COUNT(*) FROM run_stages s
-  JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.ticket_id
+  JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.job_id
   WHERE r.ended_at>=? AND s.state<>? AND s.agents<>''`+where+` GROUP BY 1,2`, args...)
 	if err != nil {
 		return err
@@ -757,7 +757,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
   t.merged_at IS NOT NULL,
   COALESCE(t.human_reviews,0),
   (SELECT COUNT(*) FROM human_touches h WHERE h.ticket_id=t.id AND h.kind IN (?,?) AND (t.merged_at IS NULL OR h.at<=t.merged_at))
-  FROM run_stages s JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.ticket_id
+  FROM run_stages s JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.job_id
   WHERE r.ended_at>=? AND s.state<>? AND s.agents<>''`+where,
 		append([]any{jobs.TouchReply, jobs.TouchRerun}, args...)...)
 	if err != nil {

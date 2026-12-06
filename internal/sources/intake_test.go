@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -19,8 +20,9 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
 	db := databasetest.OpenSQLite(t)
-	store := tickets.New(db)
-	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, store), DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
+	runs := runstore.New(db)
+	store := tickets.New(db, runs)
+	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, runs), DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
 }
 
 func TestAssignFromIssueReadsIt(t *testing.T) {

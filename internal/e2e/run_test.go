@@ -33,12 +33,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type system struct {
 	db     *database.DB
 	store  *tickets.Store
+	runs   *runstore.Store
 	remote string
 	output string
 	data   string
@@ -243,11 +245,12 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
-	runners := fleet.New(db, store)
+	runStore := runstore.New(db)
+	store := tickets.New(db, runStore)
+	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, runStore)}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +296,7 @@ func startWith(t *testing.T, chosen options) *system {
 		}
 		_ = s.db.Close()
 	})
-	s.db, s.store, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
+	s.db, s.store, s.runs, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, runStore, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
 	s.restart = func(t *testing.T) {
 		t.Helper()
 		stopServer()
@@ -307,11 +310,12 @@ func startWith(t *testing.T, chosen options) *system {
 		if err != nil {
 			t.Fatal(err)
 		}
-		reopened := tickets.New(reopenedDB)
-		reopenedFleet := fleet.New(reopenedDB, reopened)
-		s.db, s.store = reopenedDB, reopened
+		reopenedRuns := runstore.New(reopenedDB)
+		reopened := tickets.New(reopenedDB, reopenedRuns)
+		reopenedFleet := fleet.New(reopenedDB, reopenedRuns)
+		s.db, s.store, s.runs = reopenedDB, reopened, reopenedRuns
 		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopened)}, loaded, "test", log)
+		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Runs: reopenedRuns, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopenedRuns)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -398,7 +402,7 @@ func (s *system) waitForState(t *testing.T, id string, want jobs.State) tickets.
 		}
 		if err != nil || time.Now().After(deadline) {
 			entries, _ := s.store.Entries(t.Context(), id)
-			runs, _ := s.store.Runs(t.Context(), id)
+			runs, _ := s.runs.ForJob(t.Context(), id)
 			t.Fatalf("state = %s, want %s\nentries: %+v\nruns: %+v", ticket.State, want, entries, runs)
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -424,7 +428,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if view := s.job(t, created.Id); view.State != jidokav1.JobState_JOB_STATE_DONE || view.PullRequest.GetNumber() != 7 || view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_APPROVE || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_LOW || view.MergeGate.GetReason() != "Low-risk change covered by tests." {
 		t.Fatalf("job = %v", view)
 	}
-	history, err := s.store.Runs(t.Context(), created.Id)
+	history, err := s.runs.ForJob(t.Context(), created.Id)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -471,7 +475,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 			t.Fatalf("%s reached a step:\n%s", unwanted, environment)
 		}
 	}
-	page, err := s.store.RunEvents(t.Context(), run.ID, 0)
+	page, err := s.runs.Events(t.Context(), run.ID, 0)
 	if err != nil || len(page.Events) == 0 {
 		t.Fatalf("no activity arrived: %+v, %v", page, err)
 	}
@@ -527,7 +531,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	}
 }
 
-func stepStates(run tickets.Run) string {
+func stepStates(run runstore.Run) string {
 	states := []string{}
 	for _, stage := range run.Stages {
 		states = append(states, stage.Name+"="+stage.State)
@@ -563,7 +567,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 			if environment := s.read(t, "env"); !strings.Contains(environment, want) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}
-			runs, err := s.store.Runs(t.Context(), ticket.ID)
+			runs, err := s.runs.ForJob(t.Context(), ticket.ID)
 			if err != nil || len(runs) != 1 || !strings.HasPrefix(runs[0].Report.Summary, "Left open:") {
 				t.Fatalf("runs = %+v, err = %v", runs, err)
 			}
@@ -616,7 +620,7 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
 	}
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 || stepStates(runs[0]) != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -637,7 +641,7 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	})
 	// Once the steward follow-up run starts, turn CI green so the updated PR merges.
 	eventually(t, "second run to start", func() bool {
-		runs, err := s.store.Runs(t.Context(), ticket.ID)
+		runs, err := s.runs.ForJob(t.Context(), ticket.ID)
 		return err == nil && len(runs) >= 2 && runs[1].StartedAt != nil
 	})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/3"}})
@@ -666,7 +670,7 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
 	ticket := s.createTicket(t)
 	s.waitForState(t, ticket.ID, jobs.PRReady)
-	history, err := s.store.Runs(t.Context(), ticket.ID)
+	history, err := s.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -676,7 +680,7 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the next job to start", func() bool {
-		history, err := s.store.Runs(t.Context(), next.ID)
+		history, err := s.runs.ForJob(t.Context(), next.ID)
 		return err == nil && len(history) > 0 && history[0].StartedAt != nil
 	})
 	if merged := s.github.Merged(); len(merged) != 0 {
@@ -709,7 +713,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
 	}
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -759,7 +763,7 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	}})
 	ticket := s.createTicket(t)
 	s.waitForState(t, ticket.ID, jobs.Done)
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -799,7 +803,7 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	if !strings.Contains(comments, "Human review required") || !strings.Contains(comments, "destructive SQL database migration") {
 		t.Fatalf("expected merge gate judgment comment on PR, got %q", comments)
 	}
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || !strings.Contains(runs[0].Report.Summary, "merge gate requires human review (high risk)") {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}

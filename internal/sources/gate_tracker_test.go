@@ -8,6 +8,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -21,7 +22,7 @@ func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket tickets.Ticket, me
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("claim = (%+v, %v)", claim, err)
 	}
-	if _, _, err := p.store.CompleteRun(t.Context(), tickets.RunCompletion{
+	if _, _, err := p.store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:      run.ID,
 		Status:     runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},

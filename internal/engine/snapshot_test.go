@@ -50,7 +50,7 @@ func loadSources(t *testing.T, files map[string]string) *factory.Factory {
 // restartedOn is a fresh engine over e's store, the way a control plane
 // restart or a second replica sees it.
 func restartedOn(e *Engine, loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool) *Engine {
-	return New(Options{Store: e.Store, Snapshots: e.Snapshots, Factory: loaded, RunTimeout: runTimeout, Handle: handle, AutoMerge: autoMerge})
+	return New(Options{Store: e.Store, Runs: e.Runs, Snapshots: e.Snapshots, Factory: loaded, RunTimeout: runTimeout, Handle: handle, AutoMerge: autoMerge})
 }
 
 func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *Engine {

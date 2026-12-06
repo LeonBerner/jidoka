@@ -87,7 +87,7 @@ Write each query once, generate it for both engines, and share the generated typ
   `scripts/generate.sh` and CI check cover it.
 - `dialect.go` and `database.Q` stay while `internal/tickets` still uses them. `dialect.go`
   is deleted when the last module converts, and the `fleet.Runs` and `factory.Runs` ports,
-  which take a hand-written `database.Querier` today for tickets, change with it.
+  which take a hand-written `database.Querier` today, change with it.
   `identity.Runners` and `tickets.Snapshot` already take the raw `*sql.Tx`, which the
   generated queries of fleet and the factory run on.
 - A column that sqlc reads as nullable takes a `sql.NullString`, even when a query always

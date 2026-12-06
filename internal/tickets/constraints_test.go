@@ -9,10 +9,6 @@ import (
 )
 
 func TestConstraintViolationsAreTold(t *testing.T) {
-	if boolToInt(false) != 0 || boolToInt(true) != 1 {
-		t.Fatalf("boolToInt unexpected results")
-	}
-
 	sqliteScheduleErr := errors.New("constraint failed: UNIQUE constraint failed: tickets.source (2067)")
 	sqliteSourceKeyErr := errors.New("constraint failed: UNIQUE constraint failed: ticket_entries.source_key (2067)")
 	pgScheduleErr := fmt.Errorf("update ticket: %w", &pgconn.PgError{

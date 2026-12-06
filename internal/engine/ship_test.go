@@ -5,18 +5,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -65,7 +67,7 @@ func checkPRs(t *testing.T, e *Engine) {
 // is free, and the control plane merges it once its checks pass.
 func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
-	runList, err := e.Store.Runs(t.Context(), ticket.ID)
+	runList, err := e.Runs.ForJob(t.Context(), ticket.ID)
 	if err != nil || len(runList) != 1 || runList[0].Status != runs.Succeeded {
 		t.Fatalf("runs = %+v, err = %v", runList, err)
 	}
@@ -728,9 +730,10 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	github := forgetest.New()
 	github.SetPull("owner/repo", pull)
-	makeEngine := func(store *tickets.Store) *Engine {
+	makeEngine := func(store *tickets.Store, runs *runstore.Store) *Engine {
 		e := New(Options{
 			Store:          store,
+			Runs:           runs,
 			Factory:        &factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}},
 			RunTimeout:     time.Hour,
 			Handle:         "jidoka-bot",
@@ -745,8 +748,9 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store1 := tickets.New(store1DB)
-	e1 := makeEngine(store1)
+	runs1 := runstore.New(store1DB)
+	store1 := tickets.New(store1DB, runs1)
+	e1 := makeEngine(store1, runs1)
 	ticket := newTicket(t, e1, "api")
 	github.SetPR("owner/repo", ticket.Branch(), &forge.PR{Number: 42})
 	run1 := assignRun(t, e1)
@@ -774,9 +778,10 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store2 := tickets.New(store2DB)
+	runs2 := runstore.New(store2DB)
+	store2 := tickets.New(store2DB, runs2)
 	defer store2DB.Close()
-	e2 := makeEngine(store2)
+	e2 := makeEngine(store2, runs2)
 
 	// Steward attempt 2/2 after restart.
 	checkPRs(t, e2)
@@ -901,7 +906,7 @@ func TestPRStewardDefersWhenSameScheduleTicketIsWorking(t *testing.T) {
 		t.Fatalf("claimed ticket %s, want the newer schedule ticket %s", secondRun.TicketID, second.ID)
 	}
 	finished := runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do"}
-	if _, _, err := e.Store.CompleteRun(t.Context(), tickets.RunCompletion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.RunEnded{Report: &finished}, nil, nil); err != nil {
+	if _, _, err := e.Store.CompleteRun(t.Context(), runstore.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.RunEnded{Report: &finished}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	checkPRs(t, e)
