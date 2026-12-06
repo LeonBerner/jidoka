@@ -346,7 +346,7 @@ internal/sandbox       the macOS Seatbelt profile a local runner can confine its
 internal/harness       agent files and Claude Code, Codex, Pi and agy commands and stream formatters
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
-internal/archtest      the dependency rule, checked against the import graph
+internal/archtest      the dependency rule, checked against the import graph, and the rules that keep the code cheap to read: vocabulary, file size, module guides and test tiers
 internal/fakegh        a fake gh command for tests
 internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
 ```

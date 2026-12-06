@@ -63,6 +63,16 @@ local: build
 test:
     go test -race ./...
 
+# Run the tests of one tier of scripts/test-tiers.txt. docs/development.md says what each tier may do.
+test-unit:
+    go test $(awk '$1 == "unit" { print "./" $2 }' scripts/test-tiers.txt)
+
+test-contract:
+    go test -race $(awk '$1 == "contract" { print "./" $2 }' scripts/test-tiers.txt)
+
+test-e2e:
+    go test -race $(awk '$1 == "e2e" { print "./" $2 }' scripts/test-tiers.txt)
+
 # Screenshot every web screen against fixtures and run Hallmark's sloplint.
 e2e:
     cd internal/controlplane/web && npm ci && npm run e2e
