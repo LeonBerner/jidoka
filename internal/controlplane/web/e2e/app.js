@@ -1,7 +1,7 @@
 // Shared setup for the browser tests: viewports, themes, and opening a screen
 // against a fixture scenario.
 import { expect } from "@playwright/test";
-import { loadScenario, now, respond } from "./fixtures.js";
+import { isStream, loadScenario, now, respond } from "./fixtures.js";
 
 export const viewports = {
   desktop: { width: 1440, height: 900 },
@@ -31,6 +31,8 @@ export async function open(page, hash, { scenario: name = "factory", storage = {
   await page.route(url => !["127.0.0.1", "localhost"].includes(url.hostname), route => route.abort("blockedbyclient"));
   await page.route("**/api/**", async route => {
     const request = route.request();
+    // The page waits on a stream that never answers, and no message comes through it.
+    if (isStream(new URL(request.url()).pathname)) return;
     if (held && !shell.has(new URL(request.url()).pathname)) await held;
     const { status, body } = respond(fixtures, request.method(), request.url(), request.postData() ?? undefined);
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
