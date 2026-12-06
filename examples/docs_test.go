@@ -92,7 +92,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if err != nil {
 			t.Fatalf("factory.Load(examples/factory): %v", err)
 		}
-		pipeline, ok := loaded.Pipeline("default")
+		pipeline, ok := loaded.Preset("default")
 		if !ok {
 			t.Fatalf("default pipeline missing from examples/factory")
 		}
@@ -182,7 +182,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 		t.Fatalf("factory.Load(worked example): %v", err)
 	}
 
-	feature, ok := loaded.Pipeline("feature")
+	feature, ok := loaded.Preset("feature")
 	if !ok {
 		t.Fatal("feature pipeline missing")
 	}
@@ -201,7 +201,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 		t.Fatalf("approve-spec gate = %+v, want details=spec.md", feature.Steps[2].Gate)
 	}
 
-	deploy, ok := loaded.Pipeline("deploy")
+	deploy, ok := loaded.Preset("deploy")
 	if !ok {
 		t.Fatal("deploy pipeline missing")
 	}
@@ -280,7 +280,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	}
 
 	// Cross-model review recipe.
-	crossModel, ok := loaded.Pipeline("cross-model-review")
+	crossModel, ok := loaded.Preset("cross-model-review")
 	if !ok {
 		t.Fatal("cross-model-review pipeline missing")
 	}
@@ -313,7 +313,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	}
 
 	// Spec with approval gate recipe.
-	specBuild, ok := loaded.Pipeline("spec-and-build")
+	specBuild, ok := loaded.Preset("spec-and-build")
 	if !ok {
 		t.Fatal("spec-and-build pipeline missing")
 	}
@@ -330,14 +330,14 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	}
 
 	// on_merge staged deploy recipes.
-	shipDeploy, ok := loaded.Pipeline("ship-and-deploy")
+	shipDeploy, ok := loaded.Preset("ship-and-deploy")
 	if !ok {
 		t.Fatal("ship-and-deploy pipeline missing")
 	}
 	if len(shipDeploy.OnMerge) != 1 || shipDeploy.OnMerge[0].Preset != "staged-deploy" {
 		t.Fatalf("ship-and-deploy.OnMerge = %+v, want [{Preset:staged-deploy}]", shipDeploy.OnMerge)
 	}
-	stagedDeploy, ok := loaded.Pipeline("staged-deploy")
+	stagedDeploy, ok := loaded.Preset("staged-deploy")
 	if !ok {
 		t.Fatal("staged-deploy pipeline missing")
 	}
@@ -349,7 +349,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	}
 
 	// Parameterized inputs + trigger recipe.
-	releaseCut, ok := loaded.Pipeline("release-cut")
+	releaseCut, ok := loaded.Preset("release-cut")
 	if !ok {
 		t.Fatal("release-cut pipeline missing")
 	}
@@ -362,7 +362,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	}
 
 	// PR-only / observe recipe.
-	prOnly, ok := loaded.Pipeline("pr-only-observe")
+	prOnly, ok := loaded.Preset("pr-only-observe")
 	if !ok {
 		t.Fatal("pr-only-observe pipeline missing")
 	}

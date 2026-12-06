@@ -369,11 +369,6 @@ func (f *Factory) Preset(name string) (Preset, bool) {
 	return preset, true
 }
 
-// Pipeline finds a pipeline by name.
-func (f *Factory) Pipeline(name string) (Preset, bool) {
-	return f.Preset(name)
-}
-
 func hasTriggers(p Preset) bool {
 	if len(p.OnMerge) > 0 {
 		return true

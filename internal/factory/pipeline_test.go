@@ -20,10 +20,10 @@ func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Load() error = %v", err)
 		}
-		if p, ok := loaded.Pipeline("default"); !ok || p.Name != "default" {
+		if p, ok := loaded.Preset("default"); !ok || p.Name != "default" {
 			t.Fatalf("Pipeline(default) = %+v, %v", p, ok)
 		}
-		if p, ok := loaded.Pipeline("fast"); !ok || p.Extends != "default" {
+		if p, ok := loaded.Preset("fast"); !ok || p.Extends != "default" {
 			t.Fatalf("Pipeline(fast) = %+v, %v", p, ok)
 		}
 		if len(loaded.Automations) != 1 || loaded.Automations[0].Preset != "fast" {
@@ -43,10 +43,10 @@ func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Load() error = %v", err)
 		}
-		if _, ok := loaded.Pipeline("default"); !ok {
+		if _, ok := loaded.Preset("default"); !ok {
 			t.Fatal("missing default pipeline from presets/")
 		}
-		fast, ok := loaded.Pipeline("fast")
+		fast, ok := loaded.Preset("fast")
 		if !ok || fast.Extends != "default" || len(fast.Steps) != 2 {
 			t.Fatalf("fast = %+v, ok=%v", fast, ok)
 		}
