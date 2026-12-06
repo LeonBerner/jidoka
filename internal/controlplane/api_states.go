@@ -40,8 +40,8 @@ func (table names[N, E]) name(value E) (N, bool) {
 	return "", false
 }
 
-// jobStates is the one table from the store's ticket states to JobState. A
-// ticket the store calls working is queued or running by whether a run is
+// jobStates is the one table from the store's job states to JobState. A
+// job the store calls working is queued or running by whether a run is
 // running, so those two are listed by the names the store's list filter uses
 // for them. A state this table does not list is a failure.
 var jobStates = names[jobs.State, jidokav1.JobState]{
@@ -54,9 +54,9 @@ var jobStates = names[jobs.State, jidokav1.JobState]{
 	{jobs.Cancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
 }
 
-// jobState is the state of a ticket. running says a run of it is running.
-func jobStateOf(ticket jobstore.Ticket, running bool) jidokav1.JobState {
-	name := ticket.State
+// jobState is the state of a job. running says a run of it is running.
+func jobStateOf(job jobstore.Job, running bool) jidokav1.JobState {
+	name := job.State
 	if name == jobs.Working {
 		name = "queued"
 		if running {

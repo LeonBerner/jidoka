@@ -522,13 +522,13 @@ var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubern
 
 func conformanceRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
-		RunID: localRun, TicketID: "t_1", Preset: "default", Repository: "owner/repo", Branch: "jidoka/t_0123456789abcdef",
+		RunID: localRun, JobID: "t_1", Pipeline: "default", Repository: "owner/repo", Branch: "jidoka/t_0123456789abcdef",
 		Vars: map[string]string{"repo": "owner/repo"}, Prompt: "Do the work", Steps: steps,
 		TimeoutMillis: time.Minute.Milliseconds(), GitName: "bot", GitEmail: "bot@example.test",
 	}
 }
 
-// cloneStep clones the fixture remote. Real presets clone from GitHub.
+// cloneStep clones the fixture remote. Real pipelines clone from GitHub.
 func cloneStep(remote string) runnerv1.Step {
 	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
 }

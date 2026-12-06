@@ -9,20 +9,20 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
-// Figures is what one ticket cost and how much help it needed.
+// Figures is what one job cost and how much help it needed.
 type Figures struct {
-	TicketID       string   `json:"ticket_id"`
+	JobID          string   `json:"ticket_id"`
 	FeedbackRounds int      `json:"feedback_rounds"`
 	HumanCommits   *int     `json:"human_commits,omitempty"`
 	Tokens         int64    `json:"tokens"`
 	Cost           *float64 `json:"cost,omitempty"`
-	// Elapsed is how long the ticket's runs ran, added up. Time queued, and
+	// Elapsed is how long the job's runs ran, added up. Time queued, and
 	// time between runs, is not in it. A run still going counts up to now.
 	Elapsed time.Duration `json:"elapsed"`
 	Merged  bool          `json:"merged"`
 }
 
-// Ledger is the average per merged PR, for tickets not started by a schedule.
+// Ledger is the average per merged PR, for jobs not started by a schedule.
 type Ledger struct {
 	MergedPRs      int      `json:"merged_prs"`
 	FeedbackRounds float64  `json:"feedback_rounds"`
@@ -49,7 +49,7 @@ func (s *Store) figures(ctx context.Context, where string, arguments ...any) ([]
 		var commits sql.NullInt64
 		var merged sql.NullString
 		var cost sql.NullFloat64
-		if err := rows.Scan(&figures.TicketID, &commits, &merged, &figures.FeedbackRounds, &figures.Tokens, &cost); err != nil {
+		if err := rows.Scan(&figures.JobID, &commits, &merged, &figures.FeedbackRounds, &figures.Tokens, &cost); err != nil {
 			return nil, err
 		}
 		if commits.Valid {
@@ -70,12 +70,12 @@ func (s *Store) figures(ctx context.Context, where string, arguments ...any) ([]
 		return nil, err
 	}
 	for index := range result {
-		result[index].Elapsed = elapsed[result[index].TicketID]
+		result[index].Elapsed = elapsed[result[index].JobID]
 	}
 	return result, nil
 }
 
-// elapsed adds up how long each ticket's started runs ran, by ticket ID.
+// elapsed adds up how long each job's started runs ran, by job ID.
 func (s *Store) elapsed(ctx context.Context, where string, arguments ...any) (map[string]time.Duration, error) {
 	rows, err := s.q().QueryContext(ctx, `SELECT r.job_id,r.started_at,r.ended_at FROM runs r JOIN tickets t ON t.id=r.job_id
 	  WHERE r.started_at IS NOT NULL AND `+where, arguments...)
@@ -86,9 +86,9 @@ func (s *Store) elapsed(ctx context.Context, where string, arguments ...any) (ma
 	now := s.now()
 	elapsed := map[string]time.Duration{}
 	for rows.Next() {
-		var ticketID string
+		var jobID string
 		var started, ended sql.NullString
-		if err := rows.Scan(&ticketID, &started, &ended); err != nil {
+		if err := rows.Scan(&jobID, &started, &ended); err != nil {
 			return nil, err
 		}
 		end := now
@@ -96,15 +96,15 @@ func (s *Store) elapsed(ctx context.Context, where string, arguments ...any) (ma
 			end = *database.ParseTime(ended)
 		}
 		if ran := end.Sub(*database.ParseTime(started)); ran > 0 {
-			elapsed[ticketID] += ran
+			elapsed[jobID] += ran
 		}
 	}
 	return elapsed, rows.Err()
 }
 
-// TicketFigures returns the figures for one ticket.
-func (s *Store) TicketFigures(ctx context.Context, ticketID string) (Figures, error) {
-	figures, err := s.figures(ctx, `t.id=?`, ticketID)
+// JobFigures returns the figures for one job.
+func (s *Store) JobFigures(ctx context.Context, jobID string) (Figures, error) {
+	figures, err := s.figures(ctx, `t.id=?`, jobID)
 	if err != nil {
 		return Figures{}, err
 	}

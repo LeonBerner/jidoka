@@ -13,9 +13,9 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func finishRun(t *testing.T, store *Store, ticketID string, report *runnerv1.Report, tokens int64, cost *float64) string {
+func finishRun(t *testing.T, store *Store, jobID string, report *runnerv1.Report, tokens int64, cost *float64) string {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticketID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), jobID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
@@ -29,13 +29,13 @@ func finishRun(t *testing.T, store *Store, ticketID string, report *runnerv1.Rep
 	return claim.Run.ID
 }
 
-func TestLedgerAveragesMergedHumanTickets(t *testing.T) {
+func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 	ctx := context.Background()
 	store := openStore(t)
 	cost := 2.0
 	merged := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
 
-	first := createTicket(t, store, "api:first")
+	first := createJob(t, store, "api:first")
 	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 100, &cost)
 	if _, _, err := store.AddInput(ctx, first.ID, Input{Kind: EntryComment, Author: "alice", Body: "answer"}); err != nil {
 		t.Fatal(err)
@@ -45,20 +45,20 @@ func TestLedgerAveragesMergedHumanTickets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	second := createTicket(t, store, "api:second")
+	second := createJob(t, store, "api:second")
 	finishRun(t, store, second.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 200, nil)
 	if err := markMerged(store, second.ID, 1, merged.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 
-	scheduled, _, err := store.CreateTicket(ctx, NewTicket{Source: "schedule:nightly", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
+	scheduled, _, err := store.CreateJob(ctx, NewJob{Source: "schedule:nightly", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := markMerged(store, scheduled.ID, 9, merged); err != nil {
 		t.Fatal(err)
 	}
-	createTicket(t, store, "api:unmerged")
+	createJob(t, store, "api:unmerged")
 
 	ledger, err := store.Ledger(ctx, "", time.Time{})
 	if err != nil {
@@ -74,38 +74,38 @@ func TestLedgerAveragesMergedHumanTickets(t *testing.T) {
 		t.Fatalf("other = %+v", other)
 	}
 
-	figures, err := store.TicketFigures(ctx, first.ID)
+	figures, err := store.JobFigures(ctx, first.ID)
 	if err != nil || figures.FeedbackRounds != 1 || figures.Tokens != 400 || *figures.HumanCommits != 3 || !figures.Merged || *figures.Cost != 4 {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
-	if _, err := store.TicketFigures(ctx, "t_missing"); err != ErrNotFound {
+	if _, err := store.JobFigures(ctx, "t_missing"); err != ErrNotFound {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 // markMerged records a merged PR the way the GitHub follow-ups used to.
-func markMerged(store *Store, ticketID string, humanCommits int, mergedAt time.Time) error {
-	_, err := store.q().ExecContext(context.Background(), `UPDATE tickets SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, database.Stamp(mergedAt), ticketID)
+func markMerged(store *Store, jobID string, humanCommits int, mergedAt time.Time) error {
+	_, err := store.q().ExecContext(context.Background(), `UPDATE tickets SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, database.Stamp(mergedAt), jobID)
 	return err
 }
 
 // The self-test saw 1004s for a job that queued for 508s and ran for 496s.
-func TestTicketElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
+func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	ctx := context.Background()
 	store := openStore(t)
 	created := time.Date(2026, 11, 22, 11, 17, 6, 0, time.UTC)
 	at := func(offset time.Duration) { store.SetClock(func() time.Time { return created.Add(offset) }) }
 	at(0)
-	ticket := createTicket(t, store, "api:elapsed")
+	job := createJob(t, store, "api:elapsed")
 	queue := func() {
 		t.Helper()
-		if _, err := store.QueueRun(ctx, ticket.ID, "claude", nil); err != nil {
+		if _, err := store.QueueRun(ctx, job.ID, "claude", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	answer := func() {
 		t.Helper()
-		if _, _, err := store.AddInput(ctx, ticket.ID, Input{Kind: EntryComment, Author: "alice", Body: "again"}); err != nil {
+		if _, _, err := store.AddInput(ctx, job.ID, Input{Kind: EntryComment, Author: "alice", Body: "again"}); err != nil {
 			t.Fatal(err)
 		}
 		queue()
@@ -124,11 +124,11 @@ func TestTicketElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	}
 	queue()
 	complete(508*time.Second, 1004*time.Second)
-	// The pull request changes hours later, which updates the ticket.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(created.Add(3*time.Hour)), ticket.ID); err != nil {
+	// The pull request changes hours later, which updates the job.
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(created.Add(3*time.Hour)), job.ID); err != nil {
 		t.Fatal(err)
 	}
-	if figures, err := store.TicketFigures(ctx, ticket.ID); err != nil || figures.Elapsed != 496*time.Second {
+	if figures, err := store.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 496*time.Second {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
 
@@ -142,7 +142,7 @@ func TestTicketElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	at(5*time.Hour + 30*time.Second)
-	if figures, err := store.TicketFigures(ctx, ticket.ID); err != nil || figures.Elapsed != 626*time.Second {
+	if figures, err := store.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 626*time.Second {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
 }

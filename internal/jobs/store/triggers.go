@@ -14,17 +14,17 @@ import (
 // the same database transaction as the parent state transition. The leader
 // drains undelivered rows idempotently until each child job is created.
 type PendingTrigger struct {
-	ID             int64
-	SourceKey      string
-	ParentTicketID string
-	Preset         string
-	Repo           string
-	Prompt         string
-	Vars           map[string]string
-	MergeSHA       string
-	SourceURL      string
-	CreatedBy      string
-	CreatedAt      time.Time
+	ID          int64
+	SourceKey   string
+	ParentJobID string
+	Pipeline    string
+	Repo        string
+	Prompt      string
+	Vars        map[string]string
+	MergeSHA    string
+	SourceURL   string
+	CreatedBy   string
+	CreatedAt   time.Time
 }
 
 func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTrigger, now time.Time) error {
@@ -33,7 +33,7 @@ func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTri
 	}
 	stamped := database.Stamp(now)
 	for _, trigger := range triggers {
-		if trigger.SourceKey == "" || trigger.Preset == "" {
+		if trigger.SourceKey == "" || trigger.Pipeline == "" {
 			return fmt.Errorf("pending trigger requires source_key and preset")
 		}
 		encodedVars, err := encodeVars(trigger.Vars)
@@ -42,7 +42,7 @@ func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTri
 		}
 		if _, err := q.ExecContext(ctx,
 			`INSERT INTO pending_triggers(source_key,parent_ticket_id,preset,repo,prompt,vars,merge_sha,source_url,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING`,
-			trigger.SourceKey, trigger.ParentTicketID, trigger.Preset, trigger.Repo, trigger.Prompt, encodedVars, trigger.MergeSHA, trigger.SourceURL, trigger.CreatedBy, stamped,
+			trigger.SourceKey, trigger.ParentJobID, trigger.Pipeline, trigger.Repo, trigger.Prompt, encodedVars, trigger.MergeSHA, trigger.SourceURL, trigger.CreatedBy, stamped,
 		); err != nil {
 			return err
 		}
@@ -57,7 +57,7 @@ func scanPendingTriggers(rows *sql.Rows) ([]PendingTrigger, error) {
 	for rows.Next() {
 		var item PendingTrigger
 		var rawVars, created string
-		if err := rows.Scan(&item.ID, &item.SourceKey, &item.ParentTicketID, &item.Preset, &item.Repo, &item.Prompt, &rawVars, &item.MergeSHA, &item.SourceURL, &item.CreatedBy, &created); err != nil {
+		if err := rows.Scan(&item.ID, &item.SourceKey, &item.ParentJobID, &item.Pipeline, &item.Repo, &item.Prompt, &rawVars, &item.MergeSHA, &item.SourceURL, &item.CreatedBy, &created); err != nil {
 			return nil, err
 		}
 		vars, err := decodeVars(rawVars)
@@ -84,12 +84,12 @@ func (s *Store) PendingTriggers(ctx context.Context) ([]PendingTrigger, error) {
 }
 
 // PendingTriggersForParent lists undelivered trigger and on_merge intents for
-// one parent ticket, oldest first.
-func (s *Store) PendingTriggersForParent(ctx context.Context, parentTicketID string) ([]PendingTrigger, error) {
-	if parentTicketID == "" {
+// one parent job, oldest first.
+func (s *Store) PendingTriggersForParent(ctx context.Context, parentJobID string) ([]PendingTrigger, error) {
+	if parentJobID == "" {
 		return []PendingTrigger{}, nil
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT `+pendingTriggerColumns+` FROM pending_triggers WHERE delivered_at IS NULL AND parent_ticket_id=? ORDER BY id ASC`, parentTicketID)
+	rows, err := s.q().QueryContext(ctx, `SELECT `+pendingTriggerColumns+` FROM pending_triggers WHERE delivered_at IS NULL AND parent_ticket_id=? ORDER BY id ASC`, parentJobID)
 	if err != nil {
 		return nil, err
 	}

@@ -429,16 +429,16 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 		Rules: TrackerRules{
 			AllowedUsers:         []string{"alice"},
 			CaseInsensitiveUsers: true,
-			Preset:               "default",
+			DefaultPipeline:      "default",
 			Repositories:         repos,
 		},
 		Intake: &Intake{
-			Store:         store,
-			FactoryStore:  factory.NewStore(db, runs),
-			DefaultPreset: "default",
-			Repositories:  repos,
-			Presets: func(name string) (factory.Preset, bool) {
-				return factory.Preset{Name: name}, name == "default" || name == "fast"
+			Store:           store,
+			FactoryStore:    factory.NewStore(db, runs),
+			DefaultPipeline: "default",
+			Repositories:    repos,
+			Pipelines: func(name string) (factory.Pipeline, bool) {
+				return factory.Pipeline{Name: name}, name == "default" || name == "fast"
 			},
 		},
 		Store:          store,
@@ -457,9 +457,9 @@ func (p *ghPolling) poll(t *testing.T) {
 	}
 }
 
-func (p *ghPolling) tickets(t *testing.T) []jobstore.Ticket {
+func (p *ghPolling) jobs(t *testing.T) []jobstore.Job {
 	t.Helper()
-	listed, err := p.store.ListTickets(t.Context(), jobstore.TicketFilter{})
+	listed, err := p.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +468,7 @@ func (p *ghPolling) tickets(t *testing.T) []jobstore.Ticket {
 
 func (p *ghPolling) state(t *testing.T, id string) jobs.State {
 	t.Helper()
-	got, err := p.store.Ticket(t.Context(), id)
+	got, err := p.store.Job(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +480,7 @@ func TestGitHubIssuesAssignmentsSecurityAndFiltering(t *testing.T) {
 	// First poll initializes the cursor at p.now without starting old issues.
 	p.fake.addIssue("owner/repo", 1, "Old issue", "Before cursor", "jidoka", "alice", p.now.Add(-time.Minute))
 	p.poll(t)
-	if got := p.tickets(t); len(got) != 0 {
+	if got := p.jobs(t); len(got) != 0 {
 		t.Fatalf("old issue started job: %+v", got)
 	}
 
@@ -514,7 +514,7 @@ func TestGitHubIssuesAssignmentsSecurityAndFiltering(t *testing.T) {
 	iss8.timelineHasMore = true
 
 	p.poll(t)
-	listed := p.tickets(t)
+	listed := p.jobs(t)
 	if len(listed) != 1 {
 		t.Fatalf("started %d jobs, want 1: %+v\nlog:\n%s", len(listed), listed, p.log.String())
 	}
@@ -540,7 +540,7 @@ func TestGitHubIssuesAssignmentsSecurityAndFiltering(t *testing.T) {
 	}
 	// Subsequent poll does not duplicate start comment or job.
 	p.poll(t)
-	if len(p.tickets(t)) != 1 || len(p.fake.issueComments("owner/repo", 2)) != 1 {
+	if len(p.jobs(t)) != 1 || len(p.fake.issueComments("owner/repo", 2)) != 1 {
 		t.Fatalf("duplicate job or start comment on second poll: comments=%v", p.fake.issueComments("owner/repo", 2))
 	}
 }
@@ -554,7 +554,7 @@ func TestGitHubIssuesInProgressLabelAndLifecycle(t *testing.T) {
 	p.fake.addIssue("owner/repo", 10, "Ship feature", "Implement it", "jidoka", "alice", p.now)
 	p.poll(t)
 
-	job := p.tickets(t)[0]
+	job := p.jobs(t)[0]
 	iss := p.fake.issues["owner/repo#10"]
 	if !slices.Contains(iss.labels, "in-progress") {
 		t.Fatalf("expected in-progress label after Start, got %v", iss.labels)
@@ -572,7 +572,7 @@ func TestGitHubIssuesInProgressLabelAndLifecycle(t *testing.T) {
 	}
 
 	// Merge PR -> Finish removes labels, closes issue, posts closing comment once.
-	listed, err := p.store.Ticket(t.Context(), job.ID)
+	listed, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -602,7 +602,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.fake.addIssue("owner/repo", 20, "Fix flaky test", "Details", "jidoka", "alice", p.now)
 	p.poll(t)
-	job := p.tickets(t)[0]
+	job := p.jobs(t)[0]
 
 	// Pre-job comment must be ignored.
 	p.fake.addComment("owner/repo", 20, "alice", "Old discussion before job", job.CreatedAt.Add(-30*time.Second))
@@ -710,7 +710,7 @@ func TestGitHubIssuesStatesCancelsOnUnlabelCloseOrDelete(t *testing.T) {
 			p.now = p.now.Add(time.Minute)
 			p.fake.addIssue("owner/repo", 30, "Active work", "Body", "jidoka", "alice", p.now)
 			p.poll(t)
-			job := p.tickets(t)[0]
+			job := p.jobs(t)[0]
 			p.poll(t)
 			if got := p.state(t, job.ID); got != jobs.Working {
 				t.Fatalf("state before mutate = %q", got)
@@ -747,7 +747,7 @@ func TestGitHubIssuesPaginationMultiRepoTokenForAndRateLimit(t *testing.T) {
 	p.fake.addIssue("owner/beta", 5, "Beta 5", "Body", "jidoka", "alice", p.now.Add(time.Second))
 	p.poll(t)
 
-	listed := p.tickets(t)
+	listed := p.jobs(t)
 	if len(listed) != 3 {
 		t.Fatalf("started %d jobs across paginated repos, want 3", len(listed))
 	}
@@ -795,11 +795,11 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.fake.addIssue("owner/repo", 40, "Ship patch", "Details", "jidoka", "alice", p.now)
 	p.poll(t)
-	job := p.tickets(t)[0]
+	job := p.jobs(t)[0]
 	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(77)); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := p.store.Ticket(t.Context(), job.ID)
+	listed, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -831,7 +831,7 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	if queriesAfter != queriesBefore {
 		t.Fatalf("comments endpoint queried %d times with no open labeled issues, want 0", queriesAfter-queriesBefore)
 	}
-	gotJob, err := p.store.Ticket(t.Context(), job.ID)
+	gotJob, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -874,7 +874,7 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	if queriesAfter <= queriesBefore {
 		t.Fatalf("expected comments endpoint to be queried when an open labeled issue exists")
 	}
-	gotJob, err = p.store.Ticket(t.Context(), job.ID)
+	gotJob, err = p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -902,7 +902,7 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 		p.now = p.now.Add(time.Minute)
 		p.fake.addIssue("owner/repo", 50, "Cancel me", "Body", "jidoka", "alice", p.now)
 		p.poll(t)
-		job := p.tickets(t)[0]
+		job := p.jobs(t)[0]
 		commentsBefore := len(p.fake.issueComments("owner/repo", 50))
 
 		// User removes trigger label to cancel and leaves a comment in the same poll window.
@@ -937,7 +937,7 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 		p.now = p.now.Add(time.Minute)
 		p.fake.addIssue("owner/repo", 51, "Close me", "Body", "jidoka", "alice", p.now)
 		p.poll(t)
-		job := p.tickets(t)[0]
+		job := p.jobs(t)[0]
 
 		// User closes the issue (keeping the label) and leaves a comment in the same poll window.
 		p.now = p.now.Add(time.Minute)
@@ -963,7 +963,7 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 		p.now = p.now.Add(time.Minute)
 		p.fake.addIssue("owner/repo", 52, "Failed work", "Body", "jidoka", "alice", p.now)
 		p.poll(t)
-		job := p.tickets(t)[0]
+		job := p.jobs(t)[0]
 		if _, _, err := p.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "Broken build"}); err != nil {
 			t.Fatal(err)
 		}
@@ -992,13 +992,13 @@ func TestGitHubIssuesRerunFinishedJobReopensIssue(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.fake.addIssue("owner/repo", 60, "Fix regression", "Details", "jidoka", "alice", p.now)
 	p.poll(t)
-	job := p.tickets(t)[0]
+	job := p.jobs(t)[0]
 
 	// Finish the job via merged PR -> issue is closed and labels removed.
 	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(101)); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := p.store.Ticket(t.Context(), job.ID)
+	listed, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1034,8 +1034,8 @@ func TestGitHubIssuesRerunFinishedJobReopensIssue(t *testing.T) {
 	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("rerun of finished job was wrongly cancelled: state=%q", got)
 	}
-	if len(p.tickets(t)) != 1 {
-		t.Fatalf("rerun created duplicate job: %+v", p.tickets(t))
+	if len(p.jobs(t)) != 1 {
+		t.Fatalf("rerun created duplicate job: %+v", p.jobs(t))
 	}
 }
 
@@ -1054,7 +1054,7 @@ func TestParseNextLinkRejectsCrossHost(t *testing.T) {
 func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 	p := newGHPolling(t, "owner/repo")
 	regionDefault := "eu-west-1"
-	presets := map[string]factory.Preset{
+	pipelines := map[string]factory.Pipeline{
 		"default": {Name: "default"},
 		"spec-and-build": {
 			Name:   "spec-and-build",
@@ -1062,9 +1062,9 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 		},
 		"cross-model-review": {Name: "cross-model-review"},
 	}
-	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Preset, bool) {
-		preset, ok := presets[name]
-		return preset, ok
+	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
+		pipeline, ok := pipelines[name]
+		return pipeline, ok
 	})
 
 	p.poll(t)
@@ -1082,14 +1082,14 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 	iss3 := p.fake.addIssue("owner/repo", 103, "Review issue", "Use preset alias", "jidoka", "alice", p.now.Add(2*time.Second))
 	iss3.labels = append(iss3.labels, "Preset:cross-model-review")
 
-	// 4. Agreeing pipeline: and preset: labels -> accepted cleanly.
+	// 4. Agreeing pipeline: and pipeline: labels -> accepted cleanly.
 	iss4 := p.fake.addIssue("owner/repo", 104, "Agreeing labels", "Same pipeline", "jidoka", "alice", p.now.Add(3*time.Second))
 	iss4.labels = append(iss4.labels, "pipeline:spec-and-build", "preset:spec-and-build")
 
 	p.poll(t)
 
-	byTitle := map[string]jobstore.Ticket{}
-	for _, tk := range p.tickets(t) {
+	byTitle := map[string]jobstore.Job{}
+	for _, tk := range p.jobs(t) {
 		byTitle[tk.Title] = tk
 	}
 	if len(byTitle) != 4 {
@@ -1111,7 +1111,7 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 
 func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 	p := newGHPolling(t, "owner/repo")
-	presets := map[string]factory.Preset{
+	pipelines := map[string]factory.Pipeline{
 		"default":            {Name: "default"},
 		"spec-and-build":     {Name: "spec-and-build"},
 		"cross-model-review": {Name: "cross-model-review"},
@@ -1122,9 +1122,9 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 			},
 		},
 	}
-	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Preset, bool) {
-		preset, ok := presets[name]
-		return preset, ok
+	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
+		pipeline, ok := pipelines[name]
+		return pipeline, ok
 	})
 
 	p.poll(t)
@@ -1148,7 +1148,7 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 
 	p.poll(t)
 
-	if listed := p.tickets(t); len(listed) != 0 {
+	if listed := p.jobs(t); len(listed) != 0 {
 		t.Fatalf("invalid pipeline issues started jobs: %+v", listed)
 	}
 
@@ -1196,7 +1196,7 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 	iss1.updatedAt = p.now
 	p.fake.mu.Unlock()
 	p.poll(t)
-	listed := p.tickets(t)
+	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Title != "Unknown" || listed[0].Agent != "spec-and-build" {
 		t.Fatalf("tickets after fixing #201 = %+v, want #201 with spec-and-build", listed)
 	}

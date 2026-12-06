@@ -80,11 +80,11 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 	}
 
 	intake := &sources.Intake{
-		Store:         store,
-		FactoryStore:  factory.NewStore(db, runStore),
-		DefaultPreset: "parent",
-		Repositories:  []string{"owner/repo"},
-		Presets:       fac.Preset,
+		Store:           store,
+		FactoryStore:    factory.NewStore(db, runStore),
+		DefaultPipeline: "parent",
+		Repositories:    []string{"owner/repo"},
+		Pipelines:       fac.Pipeline,
 	}
 
 	eng := engine.New(engine.Options{
@@ -95,17 +95,17 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
 		PublicURL:  "https://jidoka.example.com",
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
-				Key:            req.Key,
-				Preset:         req.Preset,
-				Repo:           req.Repo,
-				Prompt:         req.Prompt,
-				Vars:           req.Vars,
-				ParentTicketID: req.ParentTicketID,
-				MergeSHA:       req.MergeSHA,
-				SourceURL:      req.SourceURL,
-				By:             req.By,
+				Key:         req.Key,
+				Pipeline:    req.Pipeline,
+				Repo:        req.Repo,
+				Prompt:      req.Prompt,
+				Vars:        req.Vars,
+				ParentJobID: req.ParentJobID,
+				MergeSHA:    req.MergeSHA,
+				SourceURL:   req.SourceURL,
+				By:          req.By,
 			})
 		},
 	})
@@ -117,8 +117,8 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	ctx := t.Context()
 
 	parent, created, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "parent-job-1",
-		Preset: "parent",
+		Key:          "parent-job-1",
+		LegacyPreset: "parent",
 		Vars: map[string]string{
 			"repo":        "owner/repo",
 			"environment": "dev",
@@ -137,7 +137,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("Tick: %v", err)
 	}
 	req1, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || req1 == nil || req1.TicketID != parent.ID {
+	if err != nil || req1 == nil || req1.JobID != parent.ID {
 		t.Fatalf("Assign run 1 = %+v, err = %v", req1, err)
 	}
 
@@ -152,7 +152,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 			BaseSHA:    "0000000",
 		},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded"},
@@ -166,7 +166,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Verify child job was created with parent's repo, initial prompt, matching parent inputs overlaid with trigger vars.
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil {
 		t.Fatalf("ChildTickets: %v", err)
 	}
@@ -177,8 +177,8 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if child1.Source != "trigger" || child1.Origin != jobstore.OriginTrigger {
 		t.Fatalf("child1 source/origin = %q/%q, want trigger/trigger", child1.Source, child1.Origin)
 	}
-	if child1.ParentTicketID != parent.ID {
-		t.Fatalf("child1.ParentTicketID = %q, want %q", child1.ParentTicketID, parent.ID)
+	if child1.ParentJobID != parent.ID {
+		t.Fatalf("child1.ParentTicketID = %q, want %q", child1.ParentJobID, parent.ID)
 	}
 	if child1.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child1.SourceURL = %q", child1.SourceURL)
@@ -201,27 +201,27 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 	// Direct Intake.Trigger retry with same SourceKey is also idempotent.
 	dupChild, dupCreated, err := intake.Trigger(ctx, sources.TriggerRequest{
-		Key:            "trigger:" + req1.RunID + ":start-deploy",
-		Preset:         "deploy",
-		Repo:           "owner/repo",
-		Prompt:         "Release v2.0",
-		Vars:           map[string]string{"environment": "staging"},
-		ParentTicketID: parent.ID,
+		Key:         "trigger:" + req1.RunID + ":start-deploy",
+		Pipeline:    "deploy",
+		Repo:        "owner/repo",
+		Prompt:      "Release v2.0",
+		Vars:        map[string]string{"environment": "staging"},
+		ParentJobID: parent.ID,
 	})
 	if err != nil || dupCreated || dupChild.ID != child1.ID {
 		t.Fatalf("idempotent Trigger = (%s, %v, %v), want (%s, false, nil)", dupChild.ID, dupCreated, err, child1.ID)
 	}
 
-	// Child run assigned to a runner carries ParentTicketID (for JIDOKA_PARENT_JOB_ID).
+	// Child run assigned to a runner carries ParentJobID (for JIDOKA_PARENT_JOB_ID).
 	if err := eng.Tick(ctx); err != nil {
 		t.Fatalf("Tick for child: %v", err)
 	}
 	childReq, err := eng.Assign(ctx, "runner-child", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || childReq == nil || childReq.TicketID != child1.ID {
+	if err != nil || childReq == nil || childReq.JobID != child1.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
-	if childReq.ParentTicketID != parent.ID {
-		t.Fatalf("childReq.ParentTicketID = %q, want %q", childReq.ParentTicketID, parent.ID)
+	if childReq.ParentJobID != parent.ID {
+		t.Fatalf("childReq.ParentTicketID = %q, want %q", childReq.ParentJobID, parent.ID)
 	}
 
 	// Approve gate on parent -> resumed run executes only finish (no triggers) -> still 1 child.
@@ -232,7 +232,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("Tick after approve: %v", err)
 	}
 	req2, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || req2 == nil || req2.TicketID != parent.ID || req2.ResumeFromStep != "finish" {
+	if err != nil || req2 == nil || req2.JobID != parent.ID || req2.ResumeFromStep != "finish" {
 		t.Fatalf("Assign resumed run = %+v, err = %v", req2, err)
 	}
 	if err := eng.Complete(ctx, req2.RunID, runnerv1.Completion{
@@ -241,7 +241,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Complete resumed run: %v", err)
 	}
-	children, err = store.ChildTickets(ctx, parent.ID)
+	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after gate resume = %d, want 1 (err=%v)", len(children), err)
 	}
@@ -254,7 +254,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("Tick after rerun: %v", err)
 	}
 	req3, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || req3 == nil || req3.TicketID != parent.ID || req3.RunID == req1.RunID {
+	if err != nil || req3 == nil || req3.JobID != parent.ID || req3.RunID == req1.RunID {
 		t.Fatalf("Assign rerun = %+v, err = %v", req3, err)
 	}
 	if err := eng.Complete(ctx, req3.RunID, runnerv1.Completion{
@@ -267,12 +267,12 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 			BaseSHA:    "0000000",
 		},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
 		t.Fatalf("Complete rerun: %v", err)
 	}
-	children, err = store.ChildTickets(ctx, parent.ID)
+	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 2 {
 		t.Fatalf("children after full rerun = %d, want 2 (err=%v)", len(children), err)
 	}
@@ -281,11 +281,11 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if _, err := store.Cancel(ctx, parent.ID, "alice"); err != nil {
 		t.Fatalf("Cancel parent: %v", err)
 	}
-	child1After, err := store.Ticket(ctx, child1.ID)
+	child1After, err := store.Job(ctx, child1.ID)
 	if err != nil || child1After.State != jobs.Working {
 		t.Fatalf("child1 state after parent cancel = %q, want working (err=%v)", child1After.State, err)
 	}
-	child2After, err := store.Ticket(ctx, children[1].ID)
+	child2After, err := store.Job(ctx, children[1].ID)
 	if err != nil || child2After.State != jobs.Working {
 		t.Fatalf("child2 state after parent cancel = %q, want working (err=%v)", child2After.State, err)
 	}
@@ -296,10 +296,10 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 	ctx := t.Context()
 
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "parent-fail",
-		Preset: "parent",
-		Vars:   map[string]string{"repo": "owner/repo"},
-		Prompt: "Will fail",
+		Key:          "parent-fail",
+		LegacyPreset: "parent",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Will fail",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -315,12 +315,12 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 		State: string(runs.Failed),
 		Error: "step failed",
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("failed run should not fire triggers, got %+v (err=%v)", children, err)
 	}
@@ -332,7 +332,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	store := jobstore.New(db, runStore)
 
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"unprivileged": {
 				Name:        "unprivileged",
 				Description: "Preset without triggers.",
@@ -359,9 +359,9 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				},
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
-					{Name: "pre-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "pre-trigger", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
 					{Name: "approve", Gate: &runnerv1.Gate{Message: "Promote?", TimeoutMillis: (time.Hour).Milliseconds()}},
-					{Name: "post-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "production"}}},
+					{Name: "post-trigger", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "production"}}},
 					{Name: "finish", Run: "true"},
 				},
 			},
@@ -370,9 +370,9 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				Description: "Preset with two approval gates.",
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
-					{Name: "pre-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "pre-trigger", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
 					{Name: "gate-1", Gate: &runnerv1.Gate{Message: "Gate 1?", TimeoutMillis: (time.Hour).Milliseconds()}},
-					{Name: "mid-trigger", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "qa"}}},
+					{Name: "mid-trigger", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "qa"}}},
 					{Name: "gate-2", Gate: &runnerv1.Gate{Message: "Gate 2?", TimeoutMillis: (time.Hour).Milliseconds()}},
 					{Name: "finish", Run: "true"},
 				},
@@ -393,11 +393,11 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	}
 
 	intake := &sources.Intake{
-		Store:         store,
-		FactoryStore:  factory.NewStore(db, runStore),
-		DefaultPreset: "gated",
-		Repositories:  []string{"owner/repo"},
-		Presets:       fac.Preset,
+		Store:           store,
+		FactoryStore:    factory.NewStore(db, runStore),
+		DefaultPipeline: "gated",
+		Repositories:    []string{"owner/repo"},
+		Pipelines:       fac.Pipeline,
 	}
 
 	var triggerCalls int
@@ -408,30 +408,30 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			triggerCalls++
 			return intake.Trigger(ctx, sources.TriggerRequest{
-				Key:            req.Key,
-				Preset:         req.Preset,
-				Repo:           req.Repo,
-				Prompt:         req.Prompt,
-				Vars:           req.Vars,
-				ParentTicketID: req.ParentTicketID,
-				MergeSHA:       req.MergeSHA,
-				SourceURL:      req.SourceURL,
-				By:             req.By,
+				Key:         req.Key,
+				Pipeline:    req.Pipeline,
+				Repo:        req.Repo,
+				Prompt:      req.Prompt,
+				Vars:        req.Vars,
+				ParentJobID: req.ParentJobID,
+				MergeSHA:    req.MergeSHA,
+				SourceURL:   req.SourceURL,
+				By:          req.By,
 			})
 		},
 	})
 
-	startAndAssign := func(t *testing.T, key, preset string) (jobstore.Ticket, *runnerv1.RunRequest) {
+	startAndAssign := func(t *testing.T, key, pipeline string) (jobstore.Job, *runnerv1.RunRequest) {
 		t.Helper()
 		ctx := t.Context()
 		parent, created, err := intake.Run(ctx, sources.RunRequest{
-			Key:    key,
-			Preset: preset,
-			Vars:   map[string]string{"repo": "owner/repo"},
-			Prompt: "Test " + key,
+			Key:          key,
+			LegacyPreset: pipeline,
+			Vars:         map[string]string{"repo": "owner/repo"},
+			Prompt:       "Test " + key,
 		}, "alice")
 		if err != nil || !created {
 			t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
@@ -447,7 +447,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			if req == nil {
 				t.Fatalf("no run assigned for %s", parent.ID)
 			}
-			if req.TicketID == parent.ID {
+			if req.JobID == parent.ID {
 				return parent, req
 			}
 		}
@@ -459,13 +459,13 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "work", Preset: "privileged-deploy", Vars: map[string]string{"environment": "production"}},
-				{Step: "fabricated", Preset: "privileged-deploy"},
+				{Step: "work", Pipeline: "privileged-deploy", Vars: map[string]string{"environment": "production"}},
+				{Step: "fabricated", Pipeline: "privileged-deploy"},
 			},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		children, err := store.ChildTickets(t.Context(), parent.ID)
+		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
 			t.Fatalf("forged triggers should be rejected, got %+v (err=%v)", children, err)
 		}
@@ -482,14 +482,14 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "nonexistent", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-				{Step: "checkout", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-				{Step: "approve", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "nonexistent", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "checkout", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "approve", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		children, err := store.ChildTickets(t.Context(), parent.ID)
+		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
 			t.Fatalf("unknown/non-trigger steps should be rejected, got %+v (err=%v)", children, err)
 		}
@@ -502,19 +502,19 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}{
 			{
 				name: "mismatched-preset",
-				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "privileged-deploy", Vars: map[string]string{"environment": "staging"}},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Pipeline: "privileged-deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 			{
 				name: "mismatched-var-value",
-				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
 			{
 				name: "extra-var",
-				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging", "region": "ap-south-1"}},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging", "region": "ap-south-1"}},
 			},
 			{
 				name: "missing-vars",
-				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Preset: "deploy"},
+				trig: runnerv1.TriggerRequest{Step: "pre-trigger", Pipeline: "deploy"},
 			},
 		}
 		for _, tc := range cases {
@@ -532,7 +532,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				}); err != nil {
 					t.Fatalf("Complete: %v", err)
 				}
-				children, err := store.ChildTickets(t.Context(), parent.ID)
+				children, err := store.ChildJobs(t.Context(), parent.ID)
 				if err != nil || len(children) != 0 {
 					t.Fatalf("mismatched trigger %+v should be rejected, got %+v (err=%v)", tc.trig, children, err)
 				}
@@ -552,13 +552,13 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-				{Step: "post-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
+				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "post-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete RunWaiting: %v", err)
 		}
-		children, err := store.ChildTickets(ctx, parent.ID)
+		children, err := store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 {
 			t.Fatalf("children after RunWaiting = %+v (err=%v), want 1 (pre-trigger only)", children, err)
 		}
@@ -580,7 +580,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			if err != nil || assigned == nil {
 				t.Fatalf("Assign resumed run = %+v, err = %v", assigned, err)
 			}
-			if assigned.TicketID == parent.ID {
+			if assigned.JobID == parent.ID {
 				req2 = assigned
 				break
 			}
@@ -592,13 +592,13 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Promoted."},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-				{Step: "post-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
+				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "post-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete resumed run: %v", err)
 		}
-		children, err = store.ChildTickets(ctx, parent.ID)
+		children, err = store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 2 {
 			t.Fatalf("children after resumed run = %+v (err=%v), want 2", children, err)
 		}
@@ -613,12 +613,12 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "post-trigger", Preset: "deploy", Vars: map[string]string{"environment": "production"}},
+				{Step: "post-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		children, err := store.ChildTickets(t.Context(), parent.ID)
+		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
 			t.Fatalf("post-gate trigger on unresumed RunSucceeded should be rejected, got %+v (err=%v)", children, err)
 		}
@@ -635,13 +635,13 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-				{Step: "mid-trigger", Preset: "deploy", Vars: map[string]string{"environment": "qa"}},
+				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "mid-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "qa"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete two-gates: %v", err)
 		}
-		children1, err := store.ChildTickets(t.Context(), parent1.ID)
+		children1, err := store.ChildJobs(t.Context(), parent1.ID)
 		if err != nil || len(children1) != 0 {
 			t.Fatalf("skipped-gate RunWaiting should reject triggers, got %+v (err=%v)", children1, err)
 		}
@@ -656,12 +656,12 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete non-gate: %v", err)
 		}
-		children2, err := store.ChildTickets(t.Context(), parent2.ID)
+		children2, err := store.ChildJobs(t.Context(), parent2.ID)
 		if err != nil || len(children2) != 0 {
 			t.Fatalf("non-gate RunWaiting should reject triggers, got %+v (err=%v)", children2, err)
 		}
@@ -679,8 +679,8 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-				{Step: "pre-trigger", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -688,7 +688,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		if got := triggerCalls - callsBefore; got != 1 {
 			t.Fatalf("Trigger callback calls = %d, want 1", got)
 		}
-		children, err := store.ChildTickets(t.Context(), parent.ID)
+		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 1 {
 			t.Fatalf("children = %+v (err=%v), want 1", children, err)
 		}
@@ -724,10 +724,10 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 			ctx := t.Context()
 
 			parent, _, err := intake.Run(ctx, sources.RunRequest{
-				Key:    "parent-succeed-fail-" + tc.name,
-				Preset: "parent",
-				Vars:   map[string]string{"repo": "owner/repo"},
-				Prompt: "Run succeeds but ticket fails",
+				Key:          "parent-succeed-fail-" + tc.name,
+				LegacyPreset: "parent",
+				Vars:         map[string]string{"repo": "owner/repo"},
+				Prompt:       "Run succeeds but ticket fails",
 			}, "alice")
 			if err != nil {
 				t.Fatal(err)
@@ -743,20 +743,20 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 				State:  string(runs.Succeeded),
 				Report: tc.report,
 				Triggers: []runnerv1.TriggerRequest{
-					{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+					{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
 			}); err != nil {
 				t.Fatalf("Complete: %v", err)
 			}
 
-			got, err := store.Ticket(ctx, parent.ID)
+			got, err := store.Job(ctx, parent.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got.State != jobs.Failed {
 				t.Fatalf("ticket state = %q, want failed", got.State)
 			}
-			children, err := store.ChildTickets(ctx, parent.ID)
+			children, err := store.ChildJobs(ctx, parent.ID)
 			if err != nil || len(children) != 0 {
 				t.Fatalf("RunSucceeded transitioning to failed must not fire triggers, got %+v (err=%v)", children, err)
 			}
@@ -772,19 +772,19 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	// then succeed on the third attempt.
 	var attempts int
 	baseTrigger := eng.Trigger
-	eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+	eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 		attempts++
 		if attempts <= 2 {
-			return jobstore.Ticket{}, false, errors.New("transient database error")
+			return jobstore.Job{}, false, errors.New("transient database error")
 		}
 		return baseTrigger(ctx, req)
 	}
 
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "parent-transient",
-		Preset: "parent",
-		Vars:   map[string]string{"repo": "owner/repo", "region": "ap-south-1"},
-		Prompt: "Deploy with retry",
+		Key:          "parent-transient",
+		LegacyPreset: "parent",
+		Vars:         map[string]string{"repo": "owner/repo", "region": "ap-south-1"},
+		Prompt:       "Deploy with retry",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -807,14 +807,14 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 			BaseRef:    "origin/main",
 		},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
 
 	// No child yet after transient failure.
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("children immediately after transient failure = %+v (err=%v), want 0", children, err)
 	}
@@ -823,7 +823,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	if err := eng.Tick(ctx); err == nil {
 		t.Fatal("first retry Tick unexpectedly succeeded without reporting trigger failure")
 	}
-	children, err = store.ChildTickets(ctx, parent.ID)
+	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("children after second failure = %+v (err=%v), want 0", children, err)
 	}
@@ -843,18 +843,18 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("restarted Tick: %v", err)
 	}
 
-	children, err = store.ChildTickets(ctx, parent.ID)
+	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after restart recovery = %+v (err=%v), want 1", children, err)
 	}
 	wantVars := map[string]string{"environment": "staging", "region": "ap-south-1", "tag": "latest"}
-	if !maps.Equal(children[0].Vars, wantVars) || children[0].ParentTicketID != parent.ID {
+	if !maps.Equal(children[0].Vars, wantVars) || children[0].ParentJobID != parent.ID {
 		t.Fatalf("recovered child = %+v", children[0])
 	}
 
 	// Subsequent ticks must not create duplicates or re-invoke Trigger.
 	var extraCalls int
-	restarted.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+	restarted.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 		extraCalls++
 		return baseTrigger(ctx, req)
 	}
@@ -864,7 +864,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	if extraCalls != 0 {
 		t.Fatalf("subsequent Tick invoked Trigger %d times, want 0", extraCalls)
 	}
-	children, err = store.ChildTickets(ctx, parent.ID)
+	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after subsequent Tick = %d (err=%v), want 1", len(children), err)
 	}
@@ -875,10 +875,10 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 	ctx := t.Context()
 
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "parent-mid-run-reload",
-		Preset: "parent",
-		Vars:   map[string]string{"repo": "owner/repo", "region": "ap-south-1"},
-		Prompt: "Mid-run reload trigger test",
+		Key:          "parent-mid-run-reload",
+		LegacyPreset: "parent",
+		Vars:         map[string]string{"repo": "owner/repo", "region": "ap-south-1"},
+		Prompt:       "Mid-run reload trigger test",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -892,9 +892,9 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 	}
 
 	// Reload factory mid-run: remove the start-deploy trigger step from "parent"
-	// (leaving the target "deploy" preset intact).
+	// (leaving the target "deploy" pipeline intact).
 	reloadedFactory := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"parent": {
 				Name:        "parent",
 				Description: "Updated parent preset without trigger.",
@@ -903,14 +903,14 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 					{Name: "finish", Run: "true"},
 				},
 			},
-			"deploy": eng.Factory.Presets["deploy"],
+			"deploy": eng.Factory.Pipelines["deploy"],
 		},
 		Files: map[string]string{},
 	}
 	eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
-	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Preset)
+	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Pipeline)
 
-	// In-flight run completes with the trigger step from its pre-reload preset.
+	// In-flight run completes with the trigger step from its pre-reload pipeline.
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
 		GateStep: "approve",
@@ -920,13 +920,13 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 			BaseRef:    "origin/main",
 		},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
 		t.Fatalf("Complete after mid-run reload: %v", err)
 	}
 
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after mid-run reload = %+v (err=%v), want 1", children, err)
 	}
@@ -942,10 +942,10 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		ctx := t.Context()
 
 		parent, _, err := intake.Run(ctx, sources.RunRequest{
-			Key:    "parent-queued-reload",
-			Preset: "parent",
-			Vars:   map[string]string{"repo": "owner/repo", "region": "ap-south-1"},
-			Prompt: "Queued before reload",
+			Key:          "parent-queued-reload",
+			LegacyPreset: "parent",
+			Vars:         map[string]string{"repo": "owner/repo", "region": "ap-south-1"},
+			Prompt:       "Queued before reload",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -953,18 +953,18 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		if err := eng.Tick(ctx); err != nil {
 			t.Fatal(err)
 		}
-		// Reload removes "parent" completely while ticket is still queued.
+		// Reload removes "parent" completely while job is still queued.
 		reloadedFactory := &factory.Factory{
-			Presets: map[string]factory.Preset{
-				"deploy": eng.Factory.Presets["deploy"],
+			Pipelines: map[string]factory.Pipeline{
+				"deploy": eng.Factory.Pipelines["deploy"],
 			},
 			Files: map[string]string{},
 		}
 		eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
-		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Preset)
+		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Pipeline)
 
 		req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-		if err != nil || req == nil || req.TicketID != parent.ID {
+		if err != nil || req == nil || req.JobID != parent.ID {
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
 		if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
@@ -976,13 +976,13 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
 
-		children, err := store.ChildTickets(ctx, parent.ID)
+		children, err := store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].Agent != "deploy" {
 			t.Fatalf("children = %+v (err=%v), want 1 deploy child", children, err)
 		}
@@ -993,10 +993,10 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		ctx := t.Context()
 
 		parent, _, err := intake.Run(ctx, sources.RunRequest{
-			Key:    "parent-restart-changed",
-			Preset: "parent",
-			Vars:   map[string]string{"repo": "owner/repo"},
-			Prompt: "Restart before complete",
+			Key:          "parent-restart-changed",
+			LegacyPreset: "parent",
+			Vars:         map[string]string{"repo": "owner/repo"},
+			Prompt:       "Restart before complete",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -1035,12 +1035,12 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 				BaseRef:    "origin/main",
 			},
 			Triggers: []runnerv1.TriggerRequest{
-				{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+				{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
 		}); err != nil {
 			t.Fatalf("restarted Complete: %v", err)
 		}
-		children, err := store.ChildTickets(ctx, parent.ID)
+		children, err := store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].Agent != "deploy" {
 			t.Fatalf("children = %+v (err=%v), want 1 deploy child", children, err)
 		}
@@ -1052,10 +1052,10 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	ctx := t.Context()
 
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "parent-perm-err",
-		Preset: "parent",
-		Vars:   map[string]string{"repo": "owner/repo"},
-		Prompt: "Permanent error drop",
+		Key:          "parent-perm-err",
+		LegacyPreset: "parent",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Permanent error drop",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -1069,9 +1069,9 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	}
 
 	var calls int
-	eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+	eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
 		calls++
-		return jobstore.Ticket{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("preset removed"))
+		return jobstore.Job{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("preset removed"))
 	}
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
@@ -1082,7 +1082,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 			BaseRef:    "origin/main",
 		},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
@@ -1101,7 +1101,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	if err != nil || len(pending) != 0 {
 		t.Fatalf("PendingTriggers = %+v, err = %v", pending, err)
 	}
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("children = %+v, err = %v", children, err)
 	}

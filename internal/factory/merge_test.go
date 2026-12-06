@@ -26,8 +26,8 @@ func TestMergePolicyComesFromThePipelinesMergeStep(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			preset := Preset{Steps: []runnerv1.Step{{Name: "work", Run: "claude -p"}, {Name: "merge", Run: tc.run}}}
-			got, ok := preset.MergePolicy()
+			pipeline := Pipeline{Steps: []runnerv1.Step{{Name: "work", Run: "claude -p"}, {Name: "merge", Run: tc.run}}}
+			got, ok := pipeline.MergePolicy()
 			if ok != tc.ok || got != tc.want {
 				t.Fatalf("MergePolicy() = %+v, %v; want %+v, %v", got, ok, tc.want, tc.ok)
 			}
@@ -36,8 +36,8 @@ func TestMergePolicyComesFromThePipelinesMergeStep(t *testing.T) {
 }
 
 func TestAPipelineWithoutAMergeStepHasNoMergePolicy(t *testing.T) {
-	preset := Preset{Steps: []runnerv1.Step{{Name: "implement", Run: "claude -p"}, {Name: "publish", Run: "publish.sh"}}}
-	if policy, ok := preset.MergePolicy(); ok {
+	pipeline := Pipeline{Steps: []runnerv1.Step{{Name: "implement", Run: "claude -p"}, {Name: "publish", Run: "publish.sh"}}}
+	if policy, ok := pipeline.MergePolicy(); ok {
 		t.Fatalf("MergePolicy() = %+v, true; want none", policy)
 	}
 }

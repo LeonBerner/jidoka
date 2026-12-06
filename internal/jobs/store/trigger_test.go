@@ -11,11 +11,11 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func TestParentTicketIDMergeSHAAndChildTickets(t *testing.T) {
+func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	parent, created, err := store.CreateTicket(ctx, NewTicket{
+	parent, created, err := store.CreateJob(ctx, NewJob{
 		Source:    "run",
 		Origin:    OriginAPI,
 		Repo:      "owner/repo",
@@ -29,45 +29,45 @@ func TestParentTicketIDMergeSHAAndChildTickets(t *testing.T) {
 		t.Fatalf("create parent: created=%v err=%v", created, err)
 	}
 
-	child1, created, err := store.CreateTicket(ctx, NewTicket{
-		Source:         "trigger",
-		Origin:         OriginTrigger,
-		Repo:           "owner/repo",
-		Title:          "Ship feature",
-		Body:           "Ship feature",
-		Agent:          "gpu-tests",
-		ParentTicketID: parent.ID,
-		CreatedBy:      "trigger",
-		SourceKey:      "trigger:run_1:start-tests",
+	child1, created, err := store.CreateJob(ctx, NewJob{
+		Source:      "trigger",
+		Origin:      OriginTrigger,
+		Repo:        "owner/repo",
+		Title:       "Ship feature",
+		Body:        "Ship feature",
+		Agent:       "gpu-tests",
+		ParentJobID: parent.ID,
+		CreatedBy:   "trigger",
+		SourceKey:   "trigger:run_1:start-tests",
 	})
 	if err != nil || !created {
 		t.Fatalf("create child1: created=%v err=%v", created, err)
 	}
-	if child1.Origin != OriginTrigger || child1.ParentTicketID != parent.ID || child1.MergeSHA != "" {
+	if child1.Origin != OriginTrigger || child1.ParentJobID != parent.ID || child1.MergeSHA != "" {
 		t.Fatalf("child1 = %+v", child1)
 	}
 
-	child2, created, err := store.CreateTicket(ctx, NewTicket{
-		Source:         "trigger",
-		Origin:         OriginTrigger,
-		Repo:           "owner/repo",
-		Title:          "Ship feature",
-		Body:           "Ship feature",
-		Agent:          "deploy",
-		ParentTicketID: parent.ID,
-		MergeSHA:       "deadbeef1234",
-		CreatedBy:      "trigger",
-		SourceKey:      "trigger:run_1:start-deploy",
+	child2, created, err := store.CreateJob(ctx, NewJob{
+		Source:      "trigger",
+		Origin:      OriginTrigger,
+		Repo:        "owner/repo",
+		Title:       "Ship feature",
+		Body:        "Ship feature",
+		Agent:       "deploy",
+		ParentJobID: parent.ID,
+		MergeSHA:    "deadbeef1234",
+		CreatedBy:   "trigger",
+		SourceKey:   "trigger:run_1:start-deploy",
 	})
 	if err != nil || !created {
 		t.Fatalf("create child2: created=%v err=%v", created, err)
 	}
-	if child2.MergeSHA != "deadbeef1234" || child2.ParentTicketID != parent.ID {
+	if child2.MergeSHA != "deadbeef1234" || child2.ParentJobID != parent.ID {
 		t.Fatalf("child2 = %+v", child2)
 	}
 
-	// Unrelated ticket should not appear in parent's children.
-	if _, _, err := store.CreateTicket(ctx, NewTicket{
+	// Unrelated job should not appear in parent's children.
+	if _, _, err := store.CreateJob(ctx, NewJob{
 		Source:    "run",
 		Origin:    OriginAPI,
 		Repo:      "owner/repo",
@@ -80,7 +80,7 @@ func TestParentTicketIDMergeSHAAndChildTickets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil {
 		t.Fatalf("ChildTickets: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestParentTicketIDMergeSHAAndChildTickets(t *testing.T) {
 		t.Fatalf("children[1].MergeSHA = %q, want deadbeef1234", children[1].MergeSHA)
 	}
 
-	empty, err := store.ChildTickets(ctx, "")
+	empty, err := store.ChildJobs(ctx, "")
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("ChildTickets(\"\") = %v, %v", empty, err)
 	}
@@ -102,7 +102,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 
 	t.Run("CompleteRun persists triggers atomically and MarkTriggerDelivered is idempotent", func(t *testing.T) {
 		store := openStore(t)
-		parent := createTicket(t, store, "pt-complete")
+		parent := createJob(t, store, "pt-complete")
 		claim := claimRun(t, store, parent)
 
 		wantVars := map[string]string{"environment": "staging", "region": "us-east-1"}
@@ -114,22 +114,22 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			StepTriggers: true,
 		}, []PendingTrigger{
 			{
-				SourceKey:      "trigger:" + claim.Run.ID + ":step-b",
-				ParentTicketID: parent.ID,
-				Preset:         "deploy",
-				Repo:           parent.Repo,
-				Prompt:         "Deploy B",
-				Vars:           wantVars,
-				SourceURL:      "https://example.test/#/jobs/" + parent.ID,
-				CreatedBy:      OriginTrigger,
+				SourceKey:   "trigger:" + claim.Run.ID + ":step-b",
+				ParentJobID: parent.ID,
+				Pipeline:    "deploy",
+				Repo:        parent.Repo,
+				Prompt:      "Deploy B",
+				Vars:        wantVars,
+				SourceURL:   "https://example.test/#/jobs/" + parent.ID,
+				CreatedBy:   OriginTrigger,
 			},
 			{
-				SourceKey:      "trigger:" + claim.Run.ID + ":step-a",
-				ParentTicketID: parent.ID,
-				Preset:         "notify",
-				Repo:           parent.Repo,
-				Prompt:         "Notify A",
-				CreatedBy:      OriginTrigger,
+				SourceKey:   "trigger:" + claim.Run.ID + ":step-a",
+				ParentJobID: parent.ID,
+				Pipeline:    "notify",
+				Repo:        parent.Repo,
+				Prompt:      "Notify A",
+				CreatedBy:   OriginTrigger,
 			},
 		}, nil)
 		if err != nil || !transitioned {
@@ -144,7 +144,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		if pending[0].SourceKey != "trigger:"+claim.Run.ID+":step-b" || !maps.Equal(pending[0].Vars, wantVars) || pending[0].SourceURL != "https://example.test/#/jobs/"+parent.ID {
 			t.Fatalf("pending[0] = %+v", pending[0])
 		}
-		if pending[1].SourceKey != "trigger:"+claim.Run.ID+":step-a" || pending[1].Preset != "notify" {
+		if pending[1].SourceKey != "trigger:"+claim.Run.ID+":step-a" || pending[1].Pipeline != "notify" {
 			t.Fatalf("pending[1] = %+v", pending[1])
 		}
 
@@ -157,8 +157,8 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			t.Fatalf("remaining = %+v, err = %v", remaining, err)
 		}
 
-		// DeleteTicket removes remaining pending triggers for the deleted parent.
-		if err := store.DeleteTicket(ctx, parent.ID); err != nil {
+		// DeleteJob removes remaining pending triggers for the deleted parent.
+		if err := store.DeleteJob(ctx, parent.ID); err != nil {
 			t.Fatalf("DeleteTicket: %v", err)
 		}
 		afterDelete, err := store.PendingTriggers(ctx)
@@ -172,11 +172,11 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 		// Active jobs.PRMerged persists trigger.
-		tk1 := createTicket(t, store, "pt-pr-merged")
+		tk1 := createJob(t, store, "pt-pr-merged")
 		if _, _, err := store.Apply(ctx, tk1.ID, endedAsPR(jobs.PRReady, 10)); err != nil {
 			t.Fatal(err)
 		}
-		listed1, err := store.Ticket(ctx, tk1.ID)
+		listed1, err := store.Job(ctx, tk1.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,28 +185,28 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			State:  jobs.PRMerged,
 			At:     now,
 			Triggers: []PendingTrigger{{
-				SourceKey:      "on_merge:" + tk1.ID + ":0:deploy",
-				ParentTicketID: tk1.ID,
-				Preset:         "deploy",
-				Repo:           tk1.Repo,
-				Prompt:         "Deploy merged PR",
-				MergeSHA:       "deadbeef",
-				CreatedBy:      OriginTrigger,
+				SourceKey:   "on_merge:" + tk1.ID + ":0:deploy",
+				ParentJobID: tk1.ID,
+				Pipeline:    "deploy",
+				Repo:        tk1.Repo,
+				Prompt:      "Deploy merged PR",
+				MergeSHA:    "deadbeef",
+				CreatedBy:   OriginTrigger,
 			}},
 		})
 		if err != nil || !same {
 			t.Fatalf("SetPRState merged: same=%v err=%v", same, err)
 		}
 
-		// Cancelled ticket whose PR merges must NOT persist triggers.
-		tk2 := createTicket(t, store, "pt-pr-cancelled")
+		// Cancelled job whose PR merges must NOT persist triggers.
+		tk2 := createJob(t, store, "pt-pr-cancelled")
 		if _, _, err := store.Apply(ctx, tk2.ID, endedAsPR(jobs.PRReady, 11)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.Cancel(ctx, tk2.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		listed2, err := store.Ticket(ctx, tk2.ID)
+		listed2, err := store.Job(ctx, tk2.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -215,12 +215,12 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			State:  jobs.PRMerged,
 			At:     now,
 			Triggers: []PendingTrigger{{
-				SourceKey:      "on_merge:" + tk2.ID + ":0:deploy",
-				ParentTicketID: tk2.ID,
-				Preset:         "deploy",
-				Repo:           tk2.Repo,
-				Prompt:         "Should not persist",
-				CreatedBy:      OriginTrigger,
+				SourceKey:   "on_merge:" + tk2.ID + ":0:deploy",
+				ParentJobID: tk2.ID,
+				Pipeline:    "deploy",
+				Repo:        tk2.Repo,
+				Prompt:      "Should not persist",
+				CreatedBy:   OriginTrigger,
 			}},
 		})
 		if err != nil || !same {
@@ -228,11 +228,11 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 
 		// Closed PR must NOT persist triggers.
-		tk3 := createTicket(t, store, "pt-pr-closed")
+		tk3 := createJob(t, store, "pt-pr-closed")
 		if _, _, err := store.Apply(ctx, tk3.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
 			t.Fatal(err)
 		}
-		listed3, err := store.Ticket(ctx, tk3.ID)
+		listed3, err := store.Job(ctx, tk3.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -241,12 +241,12 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			State:  jobs.PRClosed,
 			At:     now,
 			Triggers: []PendingTrigger{{
-				SourceKey:      "on_merge:" + tk3.ID + ":0:deploy",
-				ParentTicketID: tk3.ID,
-				Preset:         "deploy",
-				Repo:           tk3.Repo,
-				Prompt:         "Should not persist",
-				CreatedBy:      OriginTrigger,
+				SourceKey:   "on_merge:" + tk3.ID + ":0:deploy",
+				ParentJobID: tk3.ID,
+				Pipeline:    "deploy",
+				Repo:        tk3.Repo,
+				Prompt:      "Should not persist",
+				CreatedBy:   OriginTrigger,
 			}},
 		})
 		if err != nil || !same {
@@ -254,7 +254,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 
 		pending, err := store.PendingTriggers(ctx)
-		if err != nil || len(pending) != 1 || pending[0].ParentTicketID != tk1.ID || pending[0].MergeSHA != "deadbeef" {
+		if err != nil || len(pending) != 1 || pending[0].ParentJobID != tk1.ID || pending[0].MergeSHA != "deadbeef" {
 			t.Fatalf("PendingTriggers = %+v, err = %v", pending, err)
 		}
 	})
@@ -263,7 +263,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		store := openStore(t)
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
-		tk := createTicket(t, store, "pt-shipping")
+		tk := createJob(t, store, "pt-shipping")
 		if _, _, err := store.Apply(ctx, tk.ID, runEnd{
 			State:    jobs.PRReady,
 			PRNumber: 20,
@@ -271,7 +271,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}.ended()); err != nil {
 			t.Fatal(err)
 		}
-		listed, err := store.Ticket(ctx, tk.ID)
+		listed, err := store.Job(ctx, tk.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -279,13 +279,13 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			Merged: true,
 			At:     now,
 			Triggers: []PendingTrigger{{
-				SourceKey:      "on_merge:" + tk.ID + ":0:deploy",
-				ParentTicketID: tk.ID,
-				Preset:         "deploy",
-				Repo:           tk.Repo,
-				Prompt:         "Auto-merged",
-				MergeSHA:       "cafebabe",
-				CreatedBy:      OriginTrigger,
+				SourceKey:   "on_merge:" + tk.ID + ":0:deploy",
+				ParentJobID: tk.ID,
+				Pipeline:    "deploy",
+				Repo:        tk.Repo,
+				Prompt:      "Auto-merged",
+				MergeSHA:    "cafebabe",
+				CreatedBy:   OriginTrigger,
 			}},
 		})
 		if err != nil || !changed {

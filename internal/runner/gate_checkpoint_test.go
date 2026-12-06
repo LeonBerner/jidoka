@@ -422,7 +422,7 @@ func TestGateDetailsValidationAndOptionalMissingFile(t *testing.T) {
 	t.Run("restoreCheckpoint ignores unsafe control filenames", func(t *testing.T) {
 		root := t.TempDir()
 		ws, err := PrepareWorkspace(WorkspaceOptions{
-			Request: runnerv1.RunRequest{RunID: testRunID, TicketID: "t_1", Preset: "p", Branch: "b", GitName: "bot", GitEmail: "bot@example.test"},
+			Request: runnerv1.RunRequest{RunID: testRunID, JobID: "t_1", Pipeline: "p", Branch: "b", GitName: "bot", GitEmail: "bot@example.test"},
 			Root:    root,
 			Home:    filepath.Join(root, "home"),
 		})

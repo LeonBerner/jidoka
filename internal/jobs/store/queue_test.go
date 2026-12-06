@@ -25,14 +25,14 @@ func TestRunningJobsAndTheQueue(t *testing.T) {
 	queued := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 	now := queued
 	store.SetClock(func() time.Time { return now })
-	running := createTicket(t, store, "api:1")
+	running := createJob(t, store, "api:1")
 	claim := claimRun(t, store, running)
-	waiting := createTicket(t, store, "api:2")
+	waiting := createJob(t, store, "api:2")
 	if _, err := store.QueueRun(t.Context(), waiting.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(time.Minute)
-	later := createTicket(t, store, "api:3")
+	later := createJob(t, store, "api:3")
 	if _, err := store.QueueRun(t.Context(), later.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestRunningJobsAndTheQueue(t *testing.T) {
 		t.Fatalf("jobs = %+v", jobs)
 	}
 	job := jobs[0]
-	if job.Runner != "runner-1" || job.RunID != claim.Run.ID || job.TicketID != running.ID || job.Title != running.Title || job.Kind != runstore.KindAgent || job.StartedAt.IsZero() {
+	if job.Runner != "runner-1" || job.RunID != claim.Run.ID || job.JobID != running.ID || job.Title != running.Title || job.Kind != runstore.KindAgent || job.StartedAt.IsZero() {
 		t.Fatalf("job = %+v", job)
 	}
 	queue, err := store.runs.QueueStats(t.Context())
@@ -56,7 +56,7 @@ func TestRunningJobsAndTheQueue(t *testing.T) {
 
 func TestRunningJobsShowWhatAJobIsDoing(t *testing.T) {
 	store := openStore(t)
-	claim := claimRun(t, store, createTicket(t, store, "api:1"))
+	claim := claimRun(t, store, createJob(t, store, "api:1"))
 	output := func(sequence int, stream, text string) json.RawMessage {
 		body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "process.output", Stream: stream, Encoding: "base64", Data: base64.StdEncoding.EncodeToString([]byte(text))})
 		return body
@@ -96,33 +96,33 @@ func TestRunningJobsShowWhatAJobIsDoing(t *testing.T) {
 	}
 }
 
-func TestQueuedSpecsCountsWaitingRunsByPreset(t *testing.T) {
+func TestQueuedSpecsCountsWaitingRunsByPipeline(t *testing.T) {
 	store := openStore(t)
-	claimRun(t, store, createTicket(t, store, "api:1"))
+	claimRun(t, store, createJob(t, store, "api:1"))
 	for _, key := range []string{"api:2", "api:3"} {
-		if _, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "steps", nil); err != nil {
+		if _, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "steps", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	other := request("api:4")
 	other.Agent = "review"
-	ticket, _, err := store.CreateTicket(t.Context(), other)
+	job, _, err := store.CreateJob(t.Context(), other)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "steps", nil); err != nil {
 		t.Fatal(err)
 	}
 	specs, err := store.QueuedSpecs(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	presets := map[string]int{}
+	pipelines := map[string]int{}
 	for _, spec := range specs {
-		presets[spec.Preset] += spec.Waiting
+		pipelines[spec.Pipeline] += spec.Waiting
 	}
-	preset := request("api:5").Agent
-	if len(presets) != 2 || presets[preset] != 2 || presets["review"] != 1 {
+	pipeline := request("api:5").Agent
+	if len(pipelines) != 2 || pipelines[pipeline] != 2 || pipelines["review"] != 1 {
 		t.Fatalf("specs = %+v", specs)
 	}
 }
@@ -144,8 +144,8 @@ func TestRunningOnCountsOnlyTheRunsARunnerHolds(t *testing.T) {
 	if got := count("runner-1"); got != 0 {
 		t.Fatalf("running before any claim = %d", got)
 	}
-	claimRun(t, store, createTicket(t, store, "api:1"))
-	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "api:2").ID, "claude", nil); err != nil {
+	claimRun(t, store, createJob(t, store, "api:1"))
+	if _, err := store.QueueRun(t.Context(), createJob(t, store, "api:2").ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := count("runner-1"); got != 1 {

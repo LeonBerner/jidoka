@@ -8,7 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-func TestNeedsListsTheHarnessesAPresetsAgentsRun(t *testing.T) {
+func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	factory := &Factory{
 		Files: map[string]string{"scripts/review.sh": "rm -f review.json\njidoka agent review\njidoka verdict\n"},
 		Agents: map[string]harness.Agent{
@@ -17,17 +17,17 @@ func TestNeedsListsTheHarnessesAPresetsAgentsRun(t *testing.T) {
 			"custom":    {Name: "custom", Harness: "codex", Program: "/opt/codex"},
 		},
 	}
-	preset := Preset{Steps: []runnerv1.Step{
+	pipeline := Pipeline{Steps: []runnerv1.Step{
 		{Name: "checkout", Run: "gh repo clone"},
 		{Name: "implement", Run: "jidoka agent implement"},
 		{Name: "review", Run: "review.sh"},
 		{Name: "custom", Run: "jidoka agent custom"},
 		{Name: "again", Run: "jidoka agent implement"},
 	}}
-	if got := factory.Needs(preset); !slices.Equal(got, []string{"agy", "claude"}) {
+	if got := factory.Needs(pipeline); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
-	if got := factory.Needs(Preset{Steps: []runnerv1.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
+	if got := factory.Needs(Pipeline{Steps: []runnerv1.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
 		t.Fatalf("needs = %v", got)
 	}
 }
@@ -60,8 +60,8 @@ func TestStepAgentsIgnoresShellComments(t *testing.T) {
 	if got := names("jidoka agent implement # then review.sh"); !slices.Equal(got, []string{"implement"}) {
 		t.Fatalf("a script named only in a comment is not read: agents = %v", got)
 	}
-	preset := Preset{Steps: []runnerv1.Step{{Name: "review", Run: "review.sh"}, {Name: "later", Run: "# jidoka agent codex"}}}
-	if got := factory.Needs(preset); !slices.Equal(got, []string{"agy", "claude"}) {
+	pipeline := Pipeline{Steps: []runnerv1.Step{{Name: "review", Run: "review.sh"}, {Name: "later", Run: "# jidoka agent codex"}}}
+	if got := factory.Needs(pipeline); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
 }
@@ -80,7 +80,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 		},
 	}
 
-	neon := Preset{
+	neon := Pipeline{
 		Harness: "agy",
 		Model:   "gemini-4-neon-high",
 		Steps: []runnerv1.Step{
@@ -102,8 +102,8 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 		t.Fatalf("revise agents = %+v", reviseAgents)
 	}
 
-	// Step override beats preset override, which beats agent file front matter.
-	cross := Preset{
+	// Step override beats pipeline override, which beats agent file front matter.
+	cross := Pipeline{
 		Harness: "agy",
 		Model:   "gemini-4-neon-high",
 		Steps: []runnerv1.Step{
@@ -119,11 +119,11 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	if got := loaded.StepAgents(cross.EffectiveStep(cross.Steps[1])); len(got) != 1 || got[0].Harness != "claude" || got[0].Model != "opus" {
 		t.Fatalf("step review = %+v", got)
 	}
-	// Step overrides harness back to claude without model -> keeps review.md's claude model (sonnet), not preset's neon model.
+	// Step overrides harness back to claude without model -> keeps review.md's claude model (sonnet), not pipeline's neon model.
 	if got := loaded.StepAgents(cross.EffectiveStep(cross.Steps[2])); len(got) != 1 || got[0].Harness != "claude" || got[0].Model != "sonnet" {
 		t.Fatalf("step default-claude = %+v", got)
 	}
-	// Step overrides harness to codex without model -> clears both preset's neon model and review.md's claude model.
+	// Step overrides harness to codex without model -> clears both pipeline's neon model and review.md's claude model.
 	if got := loaded.StepAgents(cross.EffectiveStep(cross.Steps[3])); len(got) != 1 || got[0].Harness != "codex" || got[0].Model != "" {
 		t.Fatalf("step default-codex = %+v", got)
 	}

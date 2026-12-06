@@ -24,18 +24,18 @@ const (
 
 // Notifier tells someone when a job needs a person: when it pauses at an
 // approval gate, its pull request waits for a person, or the job fails.
-// Implementations must not block the caller or fail the ticket.
+// Implementations must not block the caller or fail the job.
 type Notifier interface {
-	Notify(ticket jobstore.Ticket)
+	Notify(job jobstore.Job)
 }
 
 // Notification is the JSON message posted to notify.webhook when a job needs a
-// person. Only job metadata (and the static gate message from the preset) is
+// person. Only job metadata (and the static gate message from the pipeline) is
 // included; question text, prompts, gate details and agent output are never
 // sent.
 type Notification struct {
 	Text      string `json:"text"`
-	TicketID  string `json:"ticket_id"`
+	JobID     string `json:"ticket_id"`
 	Title     string `json:"title"`
 	Repo      string `json:"repo"`
 	State     string `json:"state"`
@@ -43,27 +43,27 @@ type Notification struct {
 	URL       string `json:"url,omitempty"`
 }
 
-// BuildNotification turns a ticket into the JSON payload sent to a webhook.
+// BuildNotification turns a job into the JSON payload sent to a webhook.
 // Without publicURL, the link is omitted from both the url field and text.
-func BuildNotification(ticket jobstore.Ticket, publicURL string) Notification {
-	ticketURL := ""
+func BuildNotification(job jobstore.Job, publicURL string) Notification {
+	jobURL := ""
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
-		ticketURL = base + "/#/jobs/" + url.PathEscape(ticket.ID)
+		jobURL = base + "/#/jobs/" + url.PathEscape(job.ID)
 	}
 	return Notification{
-		Text:      notificationText(ticket, ticketURL),
-		TicketID:  ticket.ID,
-		Title:     ticket.Title,
-		Repo:      ticket.Repo,
-		State:     string(ticket.State),
-		CreatedBy: ticket.CreatedBy,
-		URL:       ticketURL,
+		Text:      notificationText(job, jobURL),
+		JobID:     job.ID,
+		Title:     job.Title,
+		Repo:      job.Repo,
+		State:     string(job.State),
+		CreatedBy: job.CreatedBy,
+		URL:       jobURL,
 	}
 }
 
-func notificationText(ticket jobstore.Ticket, ticketURL string) string {
-	action := string(ticket.State)
-	switch ticket.State {
+func notificationText(job jobstore.Job, jobURL string) string {
+	action := string(job.State)
+	switch job.State {
 	case jobs.PRReady:
 		action = "PR ready"
 	case jobs.Waiting:
@@ -72,43 +72,43 @@ func notificationText(ticket jobstore.Ticket, ticketURL string) string {
 		action = "failed"
 	}
 	var b strings.Builder
-	if ticket.Repo != "" {
+	if job.Repo != "" {
 		b.WriteByte('[')
-		b.WriteString(ticket.Repo)
+		b.WriteString(job.Repo)
 		b.WriteString("] ")
 	}
 	b.WriteString(action)
-	if title := strings.TrimSpace(ticket.Title); title != "" {
+	if title := strings.TrimSpace(job.Title); title != "" {
 		b.WriteString(": ")
 		b.WriteString(title)
 	}
-	if ticket.State == jobs.Waiting && ticket.Gate != nil {
-		if message := strings.TrimSpace(ticket.Gate.Message); message != "" {
+	if job.State == jobs.Waiting && job.Gate != nil {
+		if message := strings.TrimSpace(job.Gate.Message); message != "" {
 			b.WriteString(" — ")
 			b.WriteString(message)
 		}
 	}
-	meta := []string{ticket.ID}
-	if by := strings.TrimSpace(ticket.CreatedBy); by != "" {
+	meta := []string{job.ID}
+	if by := strings.TrimSpace(job.CreatedBy); by != "" {
 		meta = append(meta, "assigned by "+by)
 	}
 	b.WriteString(" (")
 	b.WriteString(strings.Join(meta, ", "))
 	b.WriteByte(')')
-	if ticketURL != "" {
+	if jobURL != "" {
 		b.WriteByte(' ')
-		b.WriteString(ticketURL)
+		b.WriteString(jobURL)
 	}
 	return b.String()
 }
 
-// needsPerson reports whether ticket is now waiting on a person: paused at an
+// needsPerson reports whether job is now waiting on a person: paused at an
 // approval gate, failed, or pr_ready with no control-plane auto-merge / check
 // watch still running.
-func needsPerson(ticket jobstore.Ticket) bool {
-	return ticket.State == jobs.Waiting ||
-		ticket.State == jobs.Failed ||
-		(ticket.State == jobs.PRReady && ticket.Shipping == "")
+func needsPerson(job jobstore.Job) bool {
+	return job.State == jobs.Waiting ||
+		job.State == jobs.Failed ||
+		(job.State == jobs.PRReady && job.Shipping == "")
 }
 
 // WebhookNotifier posts one JSON message per qualifying transition to a webhook
@@ -151,7 +151,7 @@ func (n *WebhookNotifier) init() {
 
 // Notify queues an asynchronous POST to the webhook. It never blocks the caller
 // and never retries on failure.
-func (n *WebhookNotifier) Notify(ticket jobstore.Ticket) {
+func (n *WebhookNotifier) Notify(job jobstore.Job) {
 	if n == nil || strings.TrimSpace(n.URL) == "" {
 		return
 	}
@@ -159,7 +159,7 @@ func (n *WebhookNotifier) Notify(ticket jobstore.Ticket) {
 	select {
 	case n.sem <- struct{}{}:
 	default:
-		n.logf("jidoka: notify %s: too many notifications in flight, dropping\n", ticket.ID)
+		n.logf("jidoka: notify %s: too many notifications in flight, dropping\n", job.ID)
 		return
 	}
 	n.wg.Add(1)
@@ -168,8 +168,8 @@ func (n *WebhookNotifier) Notify(ticket jobstore.Ticket) {
 		defer func() { <-n.sem }()
 		ctx, cancel := context.WithTimeout(context.Background(), n.timeout())
 		defer cancel()
-		if err := n.post(ctx, ticket); err != nil {
-			n.logf("jidoka: notify %s: %v\n", ticket.ID, redactURLError(err))
+		if err := n.post(ctx, job); err != nil {
+			n.logf("jidoka: notify %s: %v\n", job.ID, redactURLError(err))
 		}
 	}()
 }
@@ -225,8 +225,8 @@ func (n *WebhookNotifier) httpClient() *http.Client {
 	return &http.Client{Timeout: defaultNotifyTimeout}
 }
 
-func (n *WebhookNotifier) post(ctx context.Context, ticket jobstore.Ticket) error {
-	payload, err := json.Marshal(BuildNotification(ticket, n.PublicURL))
+func (n *WebhookNotifier) post(ctx context.Context, job jobstore.Job) error {
+	payload, err := json.Marshal(BuildNotification(job, n.PublicURL))
 	if err != nil {
 		return err
 	}

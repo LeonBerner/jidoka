@@ -70,9 +70,9 @@ func (s *webhookSpy) snapshot() []recordedPost {
 	return out
 }
 
-func newPrivateTicket(t *testing.T, e *Engine, title string) jobstore.Ticket {
+func newPrivateJob(t *testing.T, e *Engine, title string) jobstore.Job {
 	t.Helper()
-	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
+	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     title,
@@ -84,7 +84,7 @@ func newPrivateTicket(t *testing.T, e *Engine, title string) jobstore.Ticket {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ticket
+	return job
 }
 
 func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
@@ -126,7 +126,7 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 			e.Notify = notifier
 			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return tc.pr, nil }
 
-			ticket := newPrivateTicket(t, e, "Fix flaky test")
+			job := newPrivateJob(t, e, "Fix flaky test")
 			run := assignRun(t, e)
 			if err := e.Complete(t.Context(), run.RunID, tc.completion); err != nil {
 				t.Fatal(err)
@@ -141,12 +141,12 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 			if !strings.HasPrefix(post.ContentType, "application/json") {
 				t.Fatalf("Content-Type = %q", post.ContentType)
 			}
-			wantURL := "https://jidoka.example.com/#/jobs/" + ticket.ID
+			wantURL := "https://jidoka.example.com/#/jobs/" + job.ID
 			got := post.Payload
-			if got.TicketID != ticket.ID || got.Title != "Fix flaky test" || got.Repo != "owner/repo" || got.State != string(tc.wantState) || got.CreatedBy != "alice" || got.URL != wantURL {
+			if got.JobID != job.ID || got.Title != "Fix flaky test" || got.Repo != "owner/repo" || got.State != string(tc.wantState) || got.CreatedBy != "alice" || got.URL != wantURL {
 				t.Fatalf("payload = %+v", got)
 			}
-			for _, want := range []string{"owner/repo", tc.wantAction, "Fix flaky test", ticket.ID, "alice", wantURL} {
+			for _, want := range []string{"owner/repo", tc.wantAction, "Fix flaky test", job.ID, "alice", wantURL} {
 				if !strings.Contains(got.Text, want) {
 					t.Fatalf("text = %q, missing %q", got.Text, want)
 				}
@@ -167,7 +167,7 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 	e.Notify = notifier
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 
-	ticket := newPrivateTicket(t, e, "Add webhook")
+	job := newPrivateJob(t, e, "Add webhook")
 	run := assignRun(t, e)
 	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 		t.Fatal(err)
@@ -184,7 +184,7 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 	if strings.Contains(posts[0].Payload.Text, "http://") || strings.Contains(posts[0].Payload.Text, "https://") || strings.Contains(posts[0].Payload.Text, "#/jobs/") {
 		t.Fatalf("expected no link in text without public_url, got %q", posts[0].Payload.Text)
 	}
-	if posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.PRReady) {
+	if posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.PRReady) {
 		t.Fatalf("payload = %+v", posts[0].Payload)
 	}
 }
@@ -195,7 +195,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		newPrivateTicket(t, e, "Nothing to change")
+		newPrivateJob(t, e, "Nothing to change")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to do")); err != nil {
 			t.Fatal(err)
@@ -214,7 +214,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
 			return &forge.PR{Number: 42, Merged: true}, nil
 		}
-		newPrivateTicket(t, e, "Merged directly")
+		newPrivateJob(t, e, "Merged directly")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Merged")); err != nil {
 			t.Fatal(err)
@@ -230,7 +230,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		newPrivateTicket(t, e, "Interrupted")
+		newPrivateJob(t, e, "Interrupted")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 			t.Fatal(err)
@@ -246,9 +246,9 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		ticket := newPrivateTicket(t, e, "Cancelled")
+		job := newPrivateJob(t, e, "Cancelled")
 		run := assignRun(t, e)
-		if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+		if _, err := e.Store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
 		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "stopped"}); err != nil {
@@ -266,9 +266,9 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		e := newEngine(t)
 		e.Notify = notifier
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
-		ticket := newPrivateTicket(t, e, "Follow-up arrived")
+		job := newPrivateJob(t, e, "Follow-up arrived")
 		run := assignRun(t, e)
-		if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
+		if _, _, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
@@ -316,7 +316,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 			Checks: []forge.Check{{Name: "test", State: forge.CheckPending}},
 		}
 		fakeForge(e).SetPull("owner/repo", pull)
-		ticket := newPrivateTicket(t, e, "Review me")
+		job := newPrivateJob(t, e, "Review me")
 		run := assignRun(t, e)
 		completion := succeed(runnerv1.OutcomeNoChange, "Waiting on checks")
 		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
@@ -332,7 +332,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		checkPRs(t, e)
 		notifier.Wait()
 		posts := spy.snapshot()
-		if len(posts) != 1 || posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.PRReady) {
+		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.PRReady) {
 			t.Fatalf("posts = %+v", posts)
 		}
 
@@ -347,14 +347,14 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 	t.Run("failed check notifies once as failed", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
-		e, pull, ticket := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 		e.Notify = notifier
 
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/secret"}}
 		checkPRs(t, e)
 		notifier.Wait()
 		posts := spy.snapshot()
-		if len(posts) != 1 || posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.Failed) {
+		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Failed) {
 			t.Fatalf("posts = %+v", posts)
 		}
 		if strings.Contains(posts[0].Raw, "ci.example.test/secret") {
@@ -369,14 +369,14 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		ticket := newPrivateTicket(t, e, "Missing preset")
-		delete(e.Factory.Presets, "default")
+		job := newPrivateJob(t, e, "Missing preset")
+		delete(e.Factory.Pipelines, "default")
 		if err := e.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		notifier.Wait()
 		posts := spy.snapshot()
-		if len(posts) != 1 || posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.Failed) {
+		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Failed) {
 			t.Fatalf("posts = %+v", posts)
 		}
 	})
@@ -386,7 +386,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		notifier := NewWebhookNotifier(spy.server.URL, "", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		ticket := newPrivateTicket(t, e, "Lost runner")
+		job := newPrivateJob(t, e, "Lost runner")
 		for range maxAttempts {
 			run := assignRun(t, e)
 			if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
@@ -402,7 +402,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		}
 		notifier.Wait()
 		posts := spy.snapshot()
-		if len(posts) != 1 || posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.Failed) {
+		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Failed) {
 			t.Fatalf("posts = %+v", posts)
 		}
 	})
@@ -415,7 +415,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
 			return "", errors.New("app not installed")
 		}
-		ticket := newPrivateTicket(t, e, "Token failure")
+		job := newPrivateJob(t, e, "Token failure")
 		if err := e.Tick(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -424,33 +424,33 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		}
 		notifier.Wait()
 		posts := spy.snapshot()
-		if len(posts) != 1 || posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.Failed) {
+		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Failed) {
 			t.Fatalf("posts = %+v", posts)
 		}
 	})
 }
 
-func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.T) {
+func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsJob(t *testing.T) {
 	t.Run("non-2xx status is logged once and not retried", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusInternalServerError)
 		var log bytes.Buffer
 		notifier := NewWebhookNotifier(spy.server.URL+"/services/T000/SECRET_TOKEN", "https://jidoka.example.com", &log)
 		e := newEngine(t)
 		e.Notify = notifier
-		ticket := newPrivateTicket(t, e, "Failing webhook")
+		job := newPrivateJob(t, e, "Failing webhook")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
 			t.Fatalf("Complete failed because of webhook: %v", err)
 		}
 		notifier.Wait()
-		if got := state(t, e, ticket.ID); got != jobs.Failed {
+		if got := state(t, e, job.ID); got != jobs.Failed {
 			t.Fatalf("state = %s, want failed", got)
 		}
 		if posts := spy.snapshot(); len(posts) != 1 {
 			t.Fatalf("posts = %d, want 1 (no retries)", len(posts))
 		}
 		logged := log.String()
-		if !strings.Contains(logged, ticket.ID) || !strings.Contains(logged, "500") {
+		if !strings.Contains(logged, job.ID) || !strings.Contains(logged, "500") {
 			t.Fatalf("log = %q", logged)
 		}
 		if strings.Contains(logged, "SECRET_TOKEN") {
@@ -468,17 +468,17 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 		e := newEngine(t)
 		e.Notify = notifier
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 9}, nil }
-		ticket := newPrivateTicket(t, e, "Unreachable webhook")
+		job := newPrivateJob(t, e, "Unreachable webhook")
 		run := assignRun(t, e)
 		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 			t.Fatalf("Complete failed because of unreachable webhook: %v", err)
 		}
 		notifier.Wait()
-		if got := state(t, e, ticket.ID); got != jobs.PRReady {
+		if got := state(t, e, job.ID); got != jobs.PRReady {
 			t.Fatalf("state = %s, want pr_ready", got)
 		}
 		logged := log.String()
-		if !strings.Contains(logged, ticket.ID) {
+		if !strings.Contains(logged, job.ID) {
 			t.Fatalf("log = %q", logged)
 		}
 		if strings.Contains(logged, "SECRET_TOKEN") {
@@ -504,7 +504,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsTicket(t *testing.
 		notifier := NewWebhookNotifier(slow.URL, "", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		newPrivateTicket(t, e, "Slow webhook")
+		newPrivateJob(t, e, "Slow webhook")
 		run := assignRun(t, e)
 
 		done := make(chan error, 1)
@@ -534,21 +534,21 @@ func TestNoWebhookConfigured(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 12}, nil }
 
-	prTicket := newPrivateTicket(t, e, "PR without webhook")
+	prJob := newPrivateJob(t, e, "PR without webhook")
 	run := assignRun(t, e)
 	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, prTicket.ID); got != jobs.PRReady {
+	if got := state(t, e, prJob.ID); got != jobs.PRReady {
 		t.Fatalf("state = %s, want pr_ready", got)
 	}
 
-	failTicket := newPrivateTicket(t, e, "Fail without webhook")
+	failJob := newPrivateJob(t, e, "Fail without webhook")
 	run = assignRun(t, e)
 	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, failTicket.ID); got != jobs.Failed {
+	if got := state(t, e, failJob.ID); got != jobs.Failed {
 		t.Fatalf("state = %s, want failed", got)
 	}
 }
@@ -556,7 +556,7 @@ func TestNoWebhookConfigured(t *testing.T) {
 func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 	gateFactory := func() *factory.Factory {
 		return &factory.Factory{
-			Presets: map[string]factory.Preset{
+			Pipelines: map[string]factory.Pipeline{
 				"default": {
 					Name: "default",
 					Steps: []runnerv1.Step{
@@ -578,7 +578,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 		e.Factory = gateFactory()
 		e.Notify = notifier
 
-		ticket := newPrivateTicket(t, e, "Deploy release v2")
+		job := newPrivateJob(t, e, "Deploy release v2")
 		run := assignRun(t, e)
 		err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{
 			State:       string(runs.Waiting),
@@ -596,12 +596,12 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			t.Fatalf("posts = %d, want 1", len(posts))
 		}
 		post := posts[0]
-		wantURL := "https://jidoka.example.com/#/jobs/" + ticket.ID
+		wantURL := "https://jidoka.example.com/#/jobs/" + job.ID
 		got := post.Payload
-		if got.TicketID != ticket.ID || got.Title != "Deploy release v2" || got.Repo != "owner/repo" || got.State != string(jobs.Waiting) || got.CreatedBy != "alice" || got.URL != wantURL {
+		if got.JobID != job.ID || got.Title != "Deploy release v2" || got.Repo != "owner/repo" || got.State != string(jobs.Waiting) || got.CreatedBy != "alice" || got.URL != wantURL {
 			t.Fatalf("payload = %+v", got)
 		}
-		for _, want := range []string{"owner/repo", "waiting for approval", "Deploy release v2", "Promote to production?", ticket.ID, "alice", wantURL} {
+		for _, want := range []string{"owner/repo", "waiting for approval", "Deploy release v2", "Promote to production?", job.ID, "alice", wantURL} {
 			if !strings.Contains(got.Text, want) {
 				t.Fatalf("text = %q, missing %q", got.Text, want)
 			}
@@ -613,7 +613,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 		}
 
 		// Approving and finishing done does not send another webhook notification.
-		if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "ship it", "deploy"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "deploy"); err != nil {
 			t.Fatal(err)
 		}
 		run2 := assignRun(t, e)
@@ -633,7 +633,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 		e.Factory = gateFactory()
 		e.Notify = notifier
 
-		ticket := newPrivateTicket(t, e, "Deploy staging")
+		job := newPrivateJob(t, e, "Deploy staging")
 		run := assignRun(t, e)
 		err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{
 			State:       string(runs.Waiting),
@@ -659,7 +659,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 		if strings.Contains(posts[0].Payload.Text, "#/jobs/") || strings.Contains(posts[0].Raw, "SECRET_STAGING_DETAILS") {
 			t.Fatalf("unexpected url or leaked details in %s", posts[0].Raw)
 		}
-		if posts[0].Payload.TicketID != ticket.ID || posts[0].Payload.State != string(jobs.Waiting) {
+		if posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Waiting) {
 			t.Fatalf("payload = %+v", posts[0].Payload)
 		}
 	})
@@ -684,7 +684,7 @@ func TestWebhookNotifierWaitContextBoundsWait(t *testing.T) {
 	})
 
 	notifier := NewWebhookNotifier(slow.URL, "", io.Discard)
-	notifier.Notify(jobstore.Ticket{ID: "t_wait_ctx", Job: jobs.Job{State: jobs.Failed}, Repo: "owner/repo", Title: "Slow"})
+	notifier.Notify(jobstore.Job{ID: "t_wait_ctx", Job: jobs.Job{State: jobs.Failed}, Repo: "owner/repo", Title: "Slow"})
 	<-started
 
 	shortCtx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)

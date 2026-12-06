@@ -172,15 +172,15 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME="+request.GitName, "GIT_COMMITTER_NAME="+request.GitName,
 		"GIT_AUTHOR_EMAIL="+request.GitEmail, "GIT_COMMITTER_EMAIL="+request.GitEmail,
-		"JIDOKA_JOB_ID="+request.TicketID,
-		"JIDOKA_PRESET="+request.Preset,
+		"JIDOKA_JOB_ID="+request.JobID,
+		"JIDOKA_PRESET="+request.Pipeline,
 		"JIDOKA_BRANCH="+request.Branch,
 		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
 		"JIDOKA_BASE_REF="+runnerv1.BaseRef(request.BaseBranch),
 		"JIDOKA_DIR="+control,
 	)
-	if request.ParentTicketID != "" {
-		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentTicketID)
+	if request.ParentJobID != "" {
+		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentJobID)
 	}
 	if request.MergeSHA != "" {
 		environment = append(environment, "JIDOKA_MERGE_SHA="+request.MergeSHA)
@@ -343,7 +343,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				break
 			}
 			_ = log.append("step.started", "", "name="+step.Name)
-			intent := fmt.Sprintf("Trigger preset %s", step.Trigger.Preset)
+			intent := fmt.Sprintf("Trigger preset %s", step.Trigger.Pipeline)
 			if len(step.Trigger.Vars) > 0 {
 				parts := make([]string, 0, len(step.Trigger.Vars))
 				for _, k := range slices.Sorted(maps.Keys(step.Trigger.Vars)) {
@@ -358,9 +358,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				vars = maps.Clone(step.Trigger.Vars)
 			}
 			output.Triggers = append(output.Triggers, runnerv1.TriggerRequest{
-				Step:   step.Name,
-				Preset: step.Trigger.Preset,
-				Vars:   vars,
+				Step:     step.Name,
+				Pipeline: step.Trigger.Pipeline,
+				Vars:     vars,
 			})
 			entry.State = string(StateSucceeded)
 			continue

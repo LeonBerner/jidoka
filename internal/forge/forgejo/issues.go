@@ -14,7 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// TrackerName is the ticket source of jobs from Forgejo issues, on any
+// TrackerName is the job source of jobs from Forgejo issues, on any
 // Forgejo.
 const TrackerName = "forgejo"
 

@@ -84,7 +84,7 @@ func TestCreateJobRejectsBadRequests(t *testing.T) {
 	}
 }
 
-func TestJobStateFollowsTheTicket(t *testing.T) {
+func TestJobStateFollowsTheJob(t *testing.T) {
 	for _, test := range []struct {
 		state   string
 		running bool
@@ -98,7 +98,7 @@ func TestJobStateFollowsTheTicket(t *testing.T) {
 		{string(jobs.Failed), false, jidokav1.JobState_JOB_STATE_FAILED},
 		{string(jobs.Cancelled), false, jidokav1.JobState_JOB_STATE_CANCELLED},
 	} {
-		if got := jobStateOf(jobstore.Ticket{Job: jobs.Job{State: jobs.State(test.state)}}, test.running); got != test.want {
+		if got := jobStateOf(jobstore.Job{Job: jobs.Job{State: jobs.State(test.state)}}, test.running); got != test.want {
 			t.Errorf("%s running=%v = %s, want %s", test.state, test.running, got, test.want)
 		}
 	}
@@ -179,9 +179,9 @@ func TestJobShowsProgressTokensAndCost(t *testing.T) {
 	}
 }
 
-// A job's cost is the cost in its ticket's figures, across runs that did and
+// A job's cost is the cost in its job's figures, across runs that did and
 // did not report one. The self-test saw it null while the figures had one.
-func TestJobCostMatchesTicketFigures(t *testing.T) {
+func TestJobCostMatchesJobFigures(t *testing.T) {
 	f := newFixture(t)
 	created := f.run(t, "linear:ENG-149")
 	finish := func(cost *float64) {
@@ -206,10 +206,10 @@ func TestJobCostMatchesTicketFigures(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// stored is what the ticket's figures say, read from the store.
+	// stored is what the job's figures say, read from the store.
 	stored := func() jobstore.Figures {
 		t.Helper()
-		figures, err := f.store.TicketFigures(t.Context(), created.Id)
+		figures, err := f.store.JobFigures(t.Context(), created.Id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -327,7 +327,7 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 	f.connect(t)
 	regionDefault := "us-east-1"
 	emptyDefault := ""
-	f.server.factory.Presets["deploy"] = factory.Preset{
+	f.server.factory.Pipelines["deploy"] = factory.Pipeline{
 		Name:        "deploy",
 		Description: "Deploy service.",
 		Inputs: map[string]factory.Input{
@@ -373,7 +373,7 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 	if list := f.jobList(t, &jidokav1.ListJobsRequest{}); len(list.Jobs) != 1 || !maps.Equal(list.Jobs[0].Inputs, wantInputs) {
 		t.Fatalf("list = %v", list)
 	}
-	stored, err := f.store.Ticket(t.Context(), created.Job.Id)
+	stored, err := f.store.Job(t.Context(), created.Job.Id)
 	if err != nil || !maps.Equal(stored.Vars, wantInputs) {
 		t.Fatalf("stored vars = %+v, err = %v", stored.Vars, err)
 	}
@@ -408,7 +408,7 @@ func TestAutomationsAPIAndRunOverridesSupportInputs(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	regionDefault := "us-east-1"
-	f.server.factory.Presets["deploy"] = factory.Preset{
+	f.server.factory.Pipelines["deploy"] = factory.Pipeline{
 		Name:        "deploy",
 		Description: "Deploy service.",
 		Inputs: map[string]factory.Input{
@@ -494,7 +494,7 @@ func TestCreateJobAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 		t.Fatalf("expected harness and model unset: %v", plain.Job)
 	}
 
-	// A valid harness and model are trimmed, persisted on the ticket, and returned on the job.
+	// A valid harness and model are trimmed, persisted on the job, and returned on the job.
 	request := promptJob("harness-job")
 	request.Harness = " codex "
 	request.Model = " gpt-5-codex "
@@ -508,7 +508,7 @@ func TestCreateJobAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 	if fetched := f.getJob(t, created.Job.Id); fetched.Harness != "codex" || fetched.Model != "gpt-5-codex" {
 		t.Fatalf("fetched = %v", fetched)
 	}
-	stored, err := f.store.Ticket(t.Context(), created.Job.Id)
+	stored, err := f.store.Job(t.Context(), created.Job.Id)
 	if err != nil {
 		t.Fatal(err)
 	}

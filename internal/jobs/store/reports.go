@@ -8,10 +8,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// TrackerJob is a ticket from a tracker that is still going, or that has
+// TrackerJob is a job from a tracker that is still going, or that has
 // news the tracker has not been told.
 type TrackerJob struct {
-	TicketID string
+	JobID    string
 	Repo     string
 	State    jobs.State
 	PRNumber int
@@ -25,7 +25,7 @@ type TrackerJob struct {
 	Reported map[jobs.Milestone]bool
 }
 
-// TrackerJobs lists a source's tickets that are working or waiting at a gate,
+// TrackerJobs lists a source's jobs that are working or waiting at a gate,
 // or whose pull request, its merge or close, or a failure has not been reported
 // to the source yet.
 func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, error) {
@@ -47,7 +47,7 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 		found = []TrackerJob{}
 		for rows.Next() {
 			var job TrackerJob
-			if err := rows.Scan(&job.TicketID, &job.Repo, &job.State, &job.PRNumber, &job.PRState, &job.GateMessage, &job.SourceKey); err != nil {
+			if err := rows.Scan(&job.JobID, &job.Repo, &job.State, &job.PRNumber, &job.PRState, &job.GateMessage, &job.SourceKey); err != nil {
 				rows.Close()
 				return err
 			}
@@ -66,8 +66,8 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 		args := make([]any, len(found))
 		indexByID := make(map[string]int, len(found))
 		for i, job := range found {
-			args[i] = job.TicketID
-			indexByID[job.TicketID] = i
+			args[i] = job.JobID
+			indexByID[job.JobID] = i
 		}
 		repRows, err := tx.QueryContext(ctx, `SELECT ticket_id,kind FROM tracker_reports WHERE ticket_id IN (`+placeholders+`)`, args...)
 		if err != nil {
@@ -75,12 +75,12 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 		}
 		defer repRows.Close()
 		for repRows.Next() {
-			var ticketID string
+			var jobID string
 			var kind jobs.Milestone
-			if err := repRows.Scan(&ticketID, &kind); err != nil {
+			if err := repRows.Scan(&jobID, &kind); err != nil {
 				return err
 			}
-			if idx, ok := indexByID[ticketID]; ok && kind != "" {
+			if idx, ok := indexByID[jobID]; ok && kind != "" {
 				found[idx].Reported[kind] = true
 			}
 		}
@@ -92,8 +92,8 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 	return found, nil
 }
 
-// MarkReported records that the tracker was told kind about a ticket.
-func (s *Store) MarkReported(ctx context.Context, ticketID string, kind jobs.Milestone) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(ticket_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(ticket_id,kind) DO NOTHING`, ticketID, kind, database.Stamp(s.now()))
+// MarkReported records that the tracker was told kind about a job.
+func (s *Store) MarkReported(ctx context.Context, jobID string, kind jobs.Milestone) error {
+	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(ticket_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(ticket_id,kind) DO NOTHING`, jobID, kind, database.Stamp(s.now()))
 	return err
 }

@@ -11,7 +11,7 @@ import (
 
 func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	e := newEngine(t)
-	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
+	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Fix it",
@@ -70,7 +70,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// Resume from review -> Assign returns ResumeFromStep and saved Checkpoint.
-	if _, err := e.Store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); err != nil {
+	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "review"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Tick(t.Context()); err != nil {
@@ -106,7 +106,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {
+	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Tick(t.Context()); err != nil {

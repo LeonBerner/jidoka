@@ -51,7 +51,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, runs)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Runs: runs, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: saved}, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: saved}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}

@@ -99,14 +99,14 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 		return nil, err
 	}
 	caller, _ := principalFromContext(ctx)
-	ticket, created, err := s.schedule.RunNow(ctx, msg.Name, caller.Name, overrides)
+	record, created, err := s.schedule.RunNow(ctx, msg.Name, caller.Name, overrides)
 	if err != nil {
 		return nil, automationError(err, msg.Name)
 	}
 	if created {
-		s.auditAPI(ctx, request, "job.started", ticket.ID)
+		s.auditAPI(ctx, request, "job.started", record.ID)
 	}
-	job, err := s.jobFor(ctx, ticket)
+	job, err := s.jobFor(ctx, record)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -144,13 +144,13 @@ func (s *Server) connectedRepo(ctx context.Context, repo string) (string, error)
 }
 
 // loadedPipeline is the factory's pipeline of that name, or INVALID_ARGUMENT.
-func (s *Server) loadedPipeline(name string) (factory.Preset, error) {
+func (s *Server) loadedPipeline(name string) (factory.Pipeline, error) {
 	if loaded := s.state().factory; loaded != nil {
-		if preset, ok := loaded.Preset(name); ok {
-			return preset, nil
+		if pipeline, ok := loaded.Pipeline(name); ok {
+			return pipeline, nil
 		}
 	}
-	return factory.Preset{}, invalidArgument("pipeline %q does not exist", name)
+	return factory.Pipeline{}, invalidArgument("pipeline %q does not exist", name)
 }
 
 // automationFromSpec checks what a request says an automation is and returns
@@ -175,11 +175,11 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	if pipeline == "" {
 		return factory.SavedAutomation{}, invalidArgument("pipeline is required")
 	}
-	preset, err := s.loadedPipeline(pipeline)
+	definition, err := s.loadedPipeline(pipeline)
 	if err != nil {
 		return factory.SavedAutomation{}, err
 	}
-	if _, err := preset.ResolveVars(spec.GetInputs()); err != nil {
+	if _, err := definition.ResolveVars(spec.GetInputs()); err != nil {
 		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
 	var inputs map[string]string
@@ -261,7 +261,7 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 		if _, err := s.loadedPipeline(pipeline); err != nil {
 			return overrides, err
 		}
-		overrides.Preset = pipeline
+		overrides.Pipeline = pipeline
 	}
 	if msg.Harness != nil {
 		harnessName := strings.TrimSpace(msg.GetHarness())
@@ -321,8 +321,8 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			NextDue:  timestampPointer(status.NextDue),
 			Editable: status.Editable,
 		}
-		if last := status.LastTicket; last != nil {
-			job := s.jobMessage(last.Ticket, jobStateOf(last.Ticket, running[last.ID]), effectiveRunsOnFrom(loaded, last.Ticket))
+		if last := status.LastJob; last != nil {
+			job := s.jobMessage(last.Job, jobStateOf(last.Job, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job))
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
 		}
 		automations = append(automations, automation)

@@ -147,8 +147,8 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{
 				RunID:         fixtureRun,
-				TicketID:      "t_1",
-				Preset:        "default",
+				JobID:         "t_1",
+				Pipeline:      "default",
 				Repository:    "owner/repo",
 				Branch:        "jidoka/t_1",
 				Prompt:        "stream test",

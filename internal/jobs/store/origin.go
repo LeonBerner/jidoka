@@ -12,7 +12,7 @@ import (
 const (
 	// OriginWeb is the New job form in the web app.
 	OriginWeb = "web"
-	// OriginAPI is the run API or the ticket API, called with a token.
+	// OriginAPI is the run API or the job API, called with a token.
 	OriginAPI = "api"
 	// OriginMCP is a job started through the MCP endpoint.
 	OriginMCP = "mcp"
@@ -26,7 +26,7 @@ const (
 const webKeyPrefix = "run:ui-"
 
 // originOf works out where a job came from when its request does not say,
-// out of the ticket's intake and its request's key.
+// out of the job's intake and its request's key.
 func originOf(intake, requestKey string) string {
 	switch {
 	case strings.HasPrefix(intake, sourceSchedulePrefix):

@@ -123,7 +123,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	s.intake.Update(
 		effectiveConfig.Server.EffectiveDefaultPipeline(),
 		effectiveConfig.Repositories(),
-		nextFactory.Preset,
+		nextFactory.Pipeline,
 	)
 	s.schedule.SetAutomations(nextFactory.Automations)
 
@@ -382,7 +382,7 @@ func diffGitHubApp(prev *config.GitHubApp, prevHash [32]byte, next *config.GitHu
 	}
 }
 
-func effectiveLinearPreset(cfg config.Config) string {
+func effectiveLinearPipeline(cfg config.Config) string {
 	if p := cfg.Linear.EffectivePipeline(); p != "" {
 		return p
 	}
@@ -399,7 +399,7 @@ func linearPollerChanged(prevCfg config.Config, prevActive bool, nextCfg config.
 	prev, next := prevCfg.Linear, nextCfg.Linear
 	return prev.AppUserID != next.AppUserID ||
 		!slices.Equal(prev.AllowedUsers, next.AllowedUsers) ||
-		effectiveLinearPreset(prevCfg) != effectiveLinearPreset(nextCfg) ||
+		effectiveLinearPipeline(prevCfg) != effectiveLinearPipeline(nextCfg) ||
 		!maps.Equal(prev.Projects, next.Projects) ||
 		!maps.Equal(prev.Teams, next.Teams) ||
 		prev.MaxJobsPerHour != next.MaxJobsPerHour ||
@@ -468,7 +468,7 @@ func forgejoIssuesPollersChanged(prevCfg, nextCfg config.Config) bool {
 	return !reflect.DeepEqual(pollers(prevCfg), pollers(nextCfg))
 }
 
-func effectiveGitHubIssuesPreset(cfg config.Config) string {
+func effectiveGitHubIssuesPipeline(cfg config.Config) string {
 	if p := cfg.GitHubIssues.EffectivePipeline(); p != "" {
 		return p
 	}
@@ -496,7 +496,7 @@ func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prev
 	return prev.EffectiveLabel() != next.EffectiveLabel() ||
 		prev.InProgressLabel != next.InProgressLabel ||
 		!slices.Equal(prev.AllowedUsers, next.AllowedUsers) ||
-		effectiveGitHubIssuesPreset(prevCfg) != effectiveGitHubIssuesPreset(nextCfg) ||
+		effectiveGitHubIssuesPipeline(prevCfg) != effectiveGitHubIssuesPipeline(nextCfg) ||
 		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
 		prev.PollInterval() != next.PollInterval() ||
 		prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() ||
@@ -551,15 +551,15 @@ func diffFactory(prev, next *factory.Factory) []string {
 		next = &factory.Factory{}
 	}
 
-	for _, name := range sortedUnionKeys(prev.Presets, next.Presets) {
-		oldPreset, hadOld := prev.Presets[name]
-		newPreset, hasNew := next.Presets[name]
+	for _, name := range sortedUnionKeys(prev.Pipelines, next.Pipelines) {
+		oldPipeline, hadOld := prev.Pipelines[name]
+		newPipeline, hasNew := next.Pipelines[name]
 		switch {
 		case !hadOld && hasNew:
 			changed = append(changed, "pipeline added: "+name)
 		case hadOld && !hasNew:
 			changed = append(changed, "pipeline removed: "+name)
-		case !presetsEqual(oldPreset, newPreset):
+		case !pipelinesEqual(oldPipeline, newPipeline):
 			changed = append(changed, "pipeline updated: "+name)
 		}
 	}
@@ -637,11 +637,11 @@ func triggersEqual(a, b *runnerv1.Trigger) bool {
 	if (a == nil) != (b == nil) {
 		return false
 	}
-	return a == nil || (a.Preset == b.Preset && maps.Equal(a.Vars, b.Vars))
+	return a == nil || (a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars))
 }
 
 func triggerSpecsEqual(a, b factory.TriggerSpec) bool {
-	return a.Preset == b.Preset && maps.Equal(a.Vars, b.Vars)
+	return a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars)
 }
 
 func stepsEqual(a, b runnerv1.Step) bool {
@@ -655,7 +655,7 @@ func stepsEqual(a, b runnerv1.Step) bool {
 		a.Model == b.Model
 }
 
-func presetsEqual(a, b factory.Preset) bool {
+func pipelinesEqual(a, b factory.Pipeline) bool {
 	return a.Name == b.Name &&
 		a.Description == b.Description &&
 		a.Extends == b.Extends &&
@@ -669,7 +669,7 @@ func presetsEqual(a, b factory.Preset) bool {
 }
 
 func automationsEqual(a, b factory.Automation) bool {
-	if a.Name != b.Name || a.Repo != b.Repo || a.Preset != b.Preset || a.Harness != b.Harness || a.Model != b.Model || a.Prompt != b.Prompt || !slices.Equal(a.RunsOn, b.RunsOn) || !maps.Equal(a.Vars, b.Vars) {
+	if a.Name != b.Name || a.Repo != b.Repo || a.Pipeline != b.Pipeline || a.Harness != b.Harness || a.Model != b.Model || a.Prompt != b.Prompt || !slices.Equal(a.RunsOn, b.RunsOn) || !maps.Equal(a.Vars, b.Vars) {
 		return false
 	}
 	if (a.Cron == nil) != (b.Cron == nil) {

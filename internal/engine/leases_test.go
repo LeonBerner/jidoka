@@ -20,7 +20,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now()
 	e.now = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
-	ticket := newTicket(t, e, "api")
+	job := newJob(t, e, "api")
 	lost := assignRun(t, e)
 	e.now = time.Now
 
@@ -31,7 +31,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	if err != nil || run.Status != runs.Interrupted {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
-	if got := state(t, e, ticket.ID); got != jobs.Working {
+	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
 	replacement, err := e.Assign(t.Context(), "runner-2", []string{"steps"}, nil, false)
@@ -45,7 +45,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 
 func TestHeartbeatKeepsLease(t *testing.T) {
 	e := newEngine(t)
-	newTicket(t, e, "api")
+	newJob(t, e, "api")
 	now := time.Now()
 	e.now = func() time.Time { return now.Add(-LeaseDuration + time.Minute) }
 	request := assignRun(t, e)
@@ -70,10 +70,10 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	}
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
-	presets := map[string]factory.Preset{"default": testPreset()}
-	options := Options{Store: store, Runs: runStore, Factory: &factory.Factory{Presets: presets}, RunTimeout: time.Hour, Handle: "bot"}
+	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
+	options := Options{Store: store, Runs: runStore, Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"}
 	first := New(options)
-	if _, _, err = store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
+	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = first.Tick(t.Context()); err != nil {

@@ -91,7 +91,7 @@ github:
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	runners := fleet.New(db, runStore)
-	stores := Stores{Tickets: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runStore)}
+	stores := Stores{Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runStore)}
 	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)
@@ -265,7 +265,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	origPreset, err := os.ReadFile(filepath.Join(rf.factoryDir, "presets", "default.yaml"))
+	origPipeline, err := os.ReadFile(filepath.Join(rf.factoryDir, "presets", "default.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 
 	t.Run("bad factory preset", func(t *testing.T) {
 		writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Broken.\nsteps:\n  - name: bad\n    agent: nonexistent-agent\n")
-		t.Cleanup(func() { writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), string(origPreset)) })
+		t.Cleanup(func() { writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), string(origPipeline)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "nonexistent-agent") {
 			t.Fatalf("status = %d, err = %q", status, errMsg)
@@ -402,7 +402,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// Job 1: running before reload.
 	t1, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-1", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
+		Key: "job-1", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -418,13 +418,13 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	if err := json.Unmarshal(body, &runningReq); err != nil {
 		t.Fatal(err)
 	}
-	if runningReq.TicketID != t1.ID {
-		t.Fatalf("claimed %s, want %s", runningReq.TicketID, t1.ID)
+	if runningReq.JobID != t1.ID {
+		t.Fatalf("claimed %s, want %s", runningReq.JobID, t1.ID)
 	}
 
 	// Job 2: queued before reload using the "legacy" preset (which will be deleted in reload).
 	t2, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-2", Preset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
+		Key: "job-2", LegacyPreset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -433,9 +433,9 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatal(err)
 	}
 
-	// Job 3: created before reload but not yet queued, using the "default" preset (which will be edited in reload).
+	// Job 3: created before reload but not yet queued, using the "default" pipeline (which will be edited in reload).
 	t3, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-3", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
+		Key: "job-3", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -489,7 +489,7 @@ github:
 	if err := json.Unmarshal(body, &req2); err != nil {
 		t.Fatal(err)
 	}
-	if req2.TicketID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.Vars["auto_merge"] != "true" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
+	if req2.JobID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.Vars["auto_merge"] != "true" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
 		t.Fatalf("job-2 got mutated definition: %+v", req2)
 	}
 
@@ -506,13 +506,13 @@ github:
 	if err := json.Unmarshal(body, &req3); err != nil {
 		t.Fatal(err)
 	}
-	if req3.TicketID != t3.ID || len(req3.Steps) != 1 || req3.Steps[0].Name != "work-v2" || req3.Steps[0].Run != "echo new-step" || req3.Files["prompts/rules.md"] != "New rules v2.\n" {
+	if req3.JobID != t3.ID || len(req3.Steps) != 1 || req3.Steps[0].Name != "work-v2" || req3.Steps[0].Run != "echo new-step" || req3.Files["prompts/rules.md"] != "New rules v2.\n" {
 		t.Fatalf("job-3 did not get the reloaded definition: %+v", req3)
 	}
 
 	// A new job created AFTER reload gets the new definition.
 	t4, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-4", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
+		Key: "job-4", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -528,13 +528,13 @@ github:
 	if err := json.Unmarshal(body, &req4); err != nil {
 		t.Fatal(err)
 	}
-	if req4.TicketID != t4.ID || len(req4.Steps) != 1 || req4.Steps[0].Name != "work-v2" || req4.Steps[0].Run != "echo new-step" || req4.Files["prompts/rules.md"] != "New rules v2.\n" || req4.Vars["auto_merge"] != "false" || req4.GitName != "reloaded-bot" || req4.TimeoutMillis != (15*time.Minute).Milliseconds() {
+	if req4.JobID != t4.ID || len(req4.Steps) != 1 || req4.Steps[0].Name != "work-v2" || req4.Steps[0].Run != "echo new-step" || req4.Files["prompts/rules.md"] != "New rules v2.\n" || req4.Vars["auto_merge"] != "false" || req4.GitName != "reloaded-bot" || req4.TimeoutMillis != (15*time.Minute).Milliseconds() {
 		t.Fatalf("job-4 did not get reloaded definition: %+v", req4)
 	}
 
 	// A new job requesting the removed "legacy" preset is rejected.
 	if _, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-5", Preset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
+		Key: "job-5", LegacyPreset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
 	}, "alice"); err == nil || !strings.Contains(err.Error(), `pipeline "legacy" does not exist`) {
 		t.Fatalf("expected missing preset error, got %v", err)
 	}
@@ -695,7 +695,7 @@ func TestReloadConcurrentWithServeStartup(t *testing.T) {
 	}
 }
 
-func TestReloadCancelledAndRerunQueuedTicketUsesReloadedConfig(t *testing.T) {
+func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 	reloadConfigV2 := func(t *testing.T, rf *reloadFixture) {
 		t.Helper()
 		writeFile(t, rf.configPath, `server:
@@ -715,9 +715,9 @@ github:
 		writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	}
 
-	assertReloadedRun := func(t *testing.T, req runnerv1.RunRequest, ticketID string) {
+	assertReloadedRun := func(t *testing.T, req runnerv1.RunRequest, jobID string) {
 		t.Helper()
-		if req.TicketID != ticketID || len(req.Steps) != 1 || req.Steps[0].Name != "work-v2" || req.Steps[0].Run != "echo new-step" || req.Files["prompts/rules.md"] != "New rules v2.\n" || req.Vars["auto_merge"] != "false" || req.GitName != "reloaded-bot" || req.TimeoutMillis != (15*time.Minute).Milliseconds() {
+		if req.JobID != jobID || len(req.Steps) != 1 || req.Steps[0].Name != "work-v2" || req.Steps[0].Run != "echo new-step" || req.Files["prompts/rules.md"] != "New rules v2.\n" || req.Vars["auto_merge"] != "false" || req.GitName != "reloaded-bot" || req.TimeoutMillis != (15*time.Minute).Milliseconds() {
 			t.Fatalf("rerun got stale pre-reload definition: %+v", req)
 		}
 	}
@@ -727,7 +727,7 @@ github:
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "rerun-http", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			Key: "rerun-http", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -753,7 +753,7 @@ github:
 			t.Fatalf("rerun: %v", err)
 		}
 
-		// After cancel + rerun, GetJob must reflect the reloaded preset steps.
+		// After cancel + rerun, GetJob must reflect the reloaded pipeline steps.
 		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
 			t.Fatalf("post-rerun steps = %v, want [work-v2]", names)
 		}
@@ -777,7 +777,7 @@ github:
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "rerun-store", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			Key: "rerun-store", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -822,7 +822,7 @@ github:
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "race-reply", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			Key: "race-reply", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -852,7 +852,7 @@ github:
 			t.Fatalf("reload failed: %d %q", status, errMsg)
 		}
 
-		// Reply on the finished ticket to start a new post-reload run.
+		// Reply on the finished job to start a new post-reload run.
 		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", []jobs.Comment{{Body: "Try again."}}); err != nil {
 			t.Fatal(err)
 		}
@@ -874,11 +874,11 @@ github:
 	})
 }
 
-func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T) {
+func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T) {
 	rf := newReloadFixture(t)
 	runnerToken := rf.newToken(t, "claude-runner", identity.RoleRunner)
 
-	// Configure presets with distinct harness needs before reload:
+	// Configure pipelines with distinct harness needs before reload:
 	// - default: claude
 	// - review: codex
 	// - legacy: codex (will be removed on reload)
@@ -904,21 +904,21 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 		return rf.jobDetail(t, id).WaitingForHarnesses
 	}
 
-	// Queue three tickets before reload.
+	// Queue three jobs before reload.
 	tReview, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-review", Preset: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
+		Key: "wf-review", LegacyPreset: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tLegacy, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-legacy", Preset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Legacy",
+		Key: "wf-legacy", LegacyPreset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Legacy",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-default", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Default",
+		Key: "wf-default", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Default",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -948,7 +948,7 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 		t.Fatalf("queued default waiting_for = %v, want empty", got)
 	}
 
-	// The claude-only runner claims the default ticket queued before the reload (and cannot claim review or legacy).
+	// The claude-only runner claims the default job queued before the reload (and cannot claim review or legacy).
 	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
 		Harnesses: []string{runnerv1.StepsHarness, "claude"},
 		Probed:    true,
@@ -960,8 +960,8 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 	if err := json.Unmarshal(body, &claimed); err != nil {
 		t.Fatal(err)
 	}
-	if claimed.TicketID != tDefault.ID {
-		t.Fatalf("claimed %s, want %s", claimed.TicketID, tDefault.ID)
+	if claimed.JobID != tDefault.ID {
+		t.Fatalf("claimed %s, want %s", claimed.JobID, tDefault.ID)
 	}
 	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
 		Harnesses: []string{runnerv1.StepsHarness, "claude"},
@@ -970,9 +970,9 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 		t.Fatalf("expected 204 while only tickets queued for codex remain, got %d %s", resp.StatusCode, body)
 	}
 
-	// A new post-reload default ticket uses the reloaded factory (needs codex).
+	// A new post-reload default job uses the reloaded factory (needs codex).
 	tNewDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-new-default", Preset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
+		Key: "wf-new-default", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -1008,15 +1008,15 @@ func TestReloadGetTicketWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing
 	if err := json.Unmarshal(body, &rerunClaimed); err != nil {
 		t.Fatal(err)
 	}
-	if rerunClaimed.TicketID != tReview.ID {
-		t.Fatalf("claimed %s, want %s", rerunClaimed.TicketID, tReview.ID)
+	if rerunClaimed.JobID != tReview.ID {
+		t.Fatalf("claimed %s, want %s", rerunClaimed.JobID, tReview.ID)
 	}
 }
 
 func TestReloadDetectsRunsOnChanges(t *testing.T) {
 	rf := newReloadFixture(t)
 	autoPath := filepath.Join(rf.factoryDir, "automations", "nightly.md")
-	presetPath := filepath.Join(rf.factoryDir, "presets", "default.yaml")
+	pipelinePath := filepath.Join(rf.factoryDir, "presets", "default.yaml")
 
 	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: default\nruns_on:\n  - linux\n---\nRun nightly checks.\n")
 	status, res, errMsg := rf.postReload(t, rf.token)
@@ -1024,8 +1024,8 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 		t.Fatalf("initial reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Change only runs_on on both the preset and the file automation.
-	writeFile(t, presetPath, "description: Default v1.\nruns_on:\n  - macos\nsteps:\n  - name: work\n    run: echo old-step\n")
+	// Change only runs_on on both the pipeline and the file automation.
+	writeFile(t, pipelinePath, "description: Default v1.\nruns_on:\n  - macos\nsteps:\n  - name: work\n    run: echo old-step\n")
 	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: default\nruns_on:\n  - gpu\n  - vpc\n---\nRun nightly checks.\n")
 
 	status, res, errMsg = rf.postReload(t, rf.token)
@@ -1052,7 +1052,7 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 	}
 }
 
-func TestReloadDetectsPresetInputsAndAutomationVarsChanges(t *testing.T) {
+func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 	rf := newReloadFixture(t)
 	deployPath := filepath.Join(rf.factoryDir, "presets", "deploy.yaml")
 	autoPath := filepath.Join(rf.factoryDir, "automations", "deploy-nightly.md")
@@ -1070,7 +1070,7 @@ func TestReloadDetectsPresetInputsAndAutomationVarsChanges(t *testing.T) {
 		t.Fatalf("no-op reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Updating only preset input default and automation vars triggers preset & automation updated diffs.
+	// Updating only pipeline input default and automation vars triggers pipeline & automation updated diffs.
 	writeFile(t, deployPath, "description: Deploy.\ninputs:\n  env:\n    description: Target env\n    default: prod\nsteps:\n  - name: deploy\n    run: echo deploy\n")
 	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: deploy\nvars:\n  env: prod\n---\nDeploy nightly.\n")
 	status, res, errMsg = rf.postReload(t, rf.token)

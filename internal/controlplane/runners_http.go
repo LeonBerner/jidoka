@@ -67,7 +67,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	}
 	jobs := map[string][]jobstore.RunnerJob{}
 	for _, job := range running {
-		job.Agents = s.currentAgents(job.Preset, job.Step, job.Harness, job.Model)
+		job.Agents = s.currentAgents(job.Pipeline, job.Step, job.Harness, job.Model)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
 	queue, err := s.runs.QueueStats(ctx)
@@ -86,12 +86,12 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 
 // blocked groups the queued runs that no online runner can take by the
 // harnesses and host labels they wait for. specs counts the queued runs by
-// preset and ticket-level overrides.
+// pipeline and job-level overrides.
 func (s *Server) blocked(runners []fleet.Runner, specs []jobstore.QueuedSpec) []runstore.HarnessWait {
 	online := s.onlineRunners(runners)
 	byMissing := map[string]*runstore.HarnessWait{}
 	for _, spec := range specs {
-		missingH, missingL := waitingForFrom(s.state().factory, online, spec.Preset, spec.Harness, spec.Model, spec.RunsOn)
+		missingH, missingL := waitingForFrom(s.state().factory, online, spec.Pipeline, spec.Harness, spec.Model, spec.RunsOn)
 		if len(missingH) == 0 && len(missingL) == 0 {
 			continue
 		}
@@ -125,19 +125,19 @@ func (s *Server) onlineRunners(runners []fleet.Runner) []fleet.Runner {
 }
 
 // waitingForFrom names the harnesses and runs_on labels that keep every online
-// runner from taking a job of this preset and ticket-level overrides. Both are
+// runner from taking a job of this pipeline and job-level overrides. Both are
 // empty when an online runner can take one, when no runner is online, or when
-// the preset is gone, since such a job is claimed only to fail.
-func waitingForFrom(loaded *factory.Factory, online []fleet.Runner, presetName, harnessName, model string, ticketRunsOn []string) (missingH, missingL []string) {
+// the pipeline is gone, since such a job is claimed only to fail.
+func waitingForFrom(loaded *factory.Factory, online []fleet.Runner, pipelineName, harnessName, model string, jobRunsOn []string) (missingH, missingL []string) {
 	if loaded == nil {
 		return nil, nil
 	}
-	preset, ok := loaded.Preset(presetName)
+	pipeline, ok := loaded.Pipeline(pipelineName)
 	if !ok {
 		return nil, nil
 	}
-	needsHarnesses := loaded.Needs(preset.WithOverride(harnessName, model))
-	needsLabels := engine.EffectiveRunsOn(preset, ticketRunsOn)
+	needsHarnesses := loaded.Needs(pipeline.WithOverride(harnessName, model))
+	needsLabels := engine.EffectiveRunsOn(pipeline, jobRunsOn)
 	return missingRequirements(online, needsHarnesses, needsLabels)
 }
 
@@ -274,19 +274,19 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request, tokenName stri
 }
 
 // currentAgents names the agents a running job's current step runs.
-func (s *Server) currentAgents(presetName, step, harnessName, model string) []runnerv1.Agent {
+func (s *Server) currentAgents(pipelineName, step, harnessName, model string) []runnerv1.Agent {
 	loaded := s.state().factory
 	if loaded == nil {
 		return nil
 	}
-	preset, ok := loaded.Preset(presetName)
+	pipeline, ok := loaded.Pipeline(pipelineName)
 	if !ok {
 		return nil
 	}
-	preset = preset.WithOverride(harnessName, model)
-	for _, candidate := range preset.Steps {
+	pipeline = pipeline.WithOverride(harnessName, model)
+	for _, candidate := range pipeline.Steps {
 		if candidate.Name == step {
-			return loaded.StepAgents(preset.EffectiveStep(candidate))
+			return loaded.StepAgents(pipeline.EffectiveStep(candidate))
 		}
 	}
 	return nil

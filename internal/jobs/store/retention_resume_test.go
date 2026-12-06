@@ -13,12 +13,12 @@ import (
 
 // failedWithExpiredCheckpoint makes a failed job whose latest run saved a
 // checkpoint that is past the checkpoint TTL, and returns them.
-func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Ticket, string) {
+func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 	t.Helper()
 	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
-	ticket := createTicket(t, store, "api:prune-resume")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:prune-resume")
+	claim := claimRun(t, store, job)
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:      claim.Run.ID,
 		Status:     runs.Failed,
@@ -28,13 +28,13 @@ func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Ticket, string) {
 		t.Fatal(err)
 	}
 	now = now.Add(DefaultCheckpointRetention + time.Hour)
-	return ticket, claim.Run.ID
+	return job, claim.Run.ID
 }
 
 func TestPruneRunBlobsKeepsTheCheckpointAJobWillResumeFrom(t *testing.T) {
 	store := openStore(t)
-	ticket, runID := failedWithExpiredCheckpoint(t, store)
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET resume_checkpoint_run=? WHERE id=?`, runID, ticket.ID); err != nil {
+	job, runID := failedWithExpiredCheckpoint(t, store)
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET resume_checkpoint_run=? WHERE id=?`, runID, job.ID); err != nil {
 		t.Fatal(err)
 	}
 	if result, err := store.PruneRunBlobs(t.Context(), RetentionPolicy{}); err != nil || result.Checkpoints != 0 {
@@ -51,14 +51,14 @@ func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	databasetest.RequirePostgres(t)
 	store := openStore(t)
 	ctx := t.Context()
-	ticket, runID := failedWithExpiredCheckpoint(t, store)
+	job, runID := failedWithExpiredCheckpoint(t, store)
 
 	locked, release := make(chan struct{}), make(chan struct{})
 	retried := make(chan error, 1)
 	go func() {
 		// RerunFromStep, held open once it has locked the job and found the
 		// checkpoint, before it commits.
-		_, err := store.applyLocked(ctx, ticket.ID, store.now(), func(transaction, Ticket) (jobs.Event, error) {
+		_, err := store.applyLocked(ctx, job.ID, store.now(), func(transaction, Job) (jobs.Event, error) {
 			close(locked)
 			<-release
 			return jobs.RunAgain{By: "alice", Touch: jobs.TouchRerun, FromStep: "work", CheckpointRun: runID}, nil
@@ -114,7 +114,7 @@ func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 		t.Fatalf("PruneRunBlobs = (%+v, %v), want the checkpoint the retry resumes from kept", got.result, got.err)
 	}
 	assertCheckpointExists(t, store, runID, true)
-	resumed, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
+	resumed, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil)
 	if err != nil || resumed.CheckpointRunID != runID {
 		t.Fatalf("QueueRun = (%+v, %v), want a run that resumes from %s", resumed, err, runID)
 	}

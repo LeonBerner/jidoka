@@ -491,8 +491,8 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(factoryDir, "presets"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	presetYAML := "description: test preset\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "presets", "default.yaml"), []byte(presetYAML), 0o600); err != nil {
+	pipelineYAML := "description: test preset\nsteps:\n  - name: work\n    run: \"true\"\n"
+	if err := os.WriteFile(filepath.Join(factoryDir, "presets", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")
@@ -511,7 +511,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	runners := fleet.New(db, runs)
-	stores := Stores{Tickets: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runs)}
+	stores := Stores{Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runs)}
 	t.Cleanup(func() { _ = db.Close() })
 	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
@@ -578,8 +578,8 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(factoryDir, "presets"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	presetYAML := "description: test preset\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "presets", "default.yaml"), []byte(presetYAML), 0o600); err != nil {
+	pipelineYAML := "description: test preset\nsteps:\n  - name: work\n    run: \"true\"\n"
+	if err := os.WriteFile(filepath.Join(factoryDir, "presets", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")

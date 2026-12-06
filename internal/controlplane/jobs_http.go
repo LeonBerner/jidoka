@@ -32,7 +32,7 @@ type childStepView struct {
 type childJobView struct {
 	ID            string          `json:"id"`
 	Pipeline      string          `json:"pipeline"`
-	Preset        string          `json:"preset"`
+	LegacyPreset  string          `json:"preset"`
 	State         string          `json:"state"`
 	Title         string          `json:"title"`
 	Runner        string          `json:"runner,omitempty"`
@@ -43,7 +43,7 @@ type childJobView struct {
 	Steps         []childStepView `json:"steps,omitempty"`
 }
 
-func childTriggerOrigin(child jobstore.Ticket, requestKey string) string {
+func childTriggerOrigin(child jobstore.Job, requestKey string) string {
 	if rest, ok := strings.CutPrefix(requestKey, "trigger:"); ok {
 		if _, step, ok := strings.Cut(rest, ":"); ok && step != "" {
 			return step
@@ -55,13 +55,13 @@ func childTriggerOrigin(child jobstore.Ticket, requestKey string) string {
 	return ""
 }
 
-func buildChildSteps(preset []stepView, child jobstore.Ticket, history []runstore.Run, started []string, state string) []childStepView {
+func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore.Run, started []string, state string) []childStepView {
 	if len(history) == 0 {
-		if len(preset) == 0 {
+		if len(pipeline) == 0 {
 			return nil
 		}
-		steps := make([]childStepView, 0, len(preset))
-		for _, step := range preset {
+		steps := make([]childStepView, 0, len(pipeline))
+		for _, step := range pipeline {
 			steps = append(steps, childStepView{Name: step.Name, State: "pending"})
 		}
 		return steps
@@ -184,19 +184,19 @@ func buildChildSteps(preset []stepView, child jobstore.Ticket, history []runstor
 		}
 	}
 
-	planned := make(map[string]bool, len(preset))
-	for _, step := range preset {
+	planned := make(map[string]bool, len(pipeline))
+	for _, step := range pipeline {
 		planned[step.Name] = true
 	}
-	allInPreset := true
+	allInPipeline := true
 	for _, name := range order {
 		if !planned[name] {
-			allInPreset = false
+			allInPipeline = false
 			break
 		}
 	}
 
-	if len(preset) == 0 || (len(order) > 0 && !allInPreset) {
+	if len(pipeline) == 0 || (len(order) > 0 && !allInPipeline) {
 		steps := make([]childStepView, 0, len(order))
 		for _, name := range order {
 			steps = append(steps, seen[name])
@@ -208,8 +208,8 @@ func buildChildSteps(preset []stepView, child jobstore.Ticket, history []runstor
 	if going || child.State == jobs.Waiting || resumingAfterGate {
 		unreached = "pending"
 	}
-	steps := make([]childStepView, 0, len(preset))
-	for _, step := range preset {
+	steps := make([]childStepView, 0, len(pipeline))
+	for _, step := range pipeline {
 		if existing, ok := seen[step.Name]; ok {
 			steps = append(steps, existing)
 		} else {
@@ -219,8 +219,8 @@ func buildChildSteps(preset []stepView, child jobstore.Ticket, history []runstor
 	return steps
 }
 
-func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(jobstore.Ticket, []runstore.Run) string) ([]childJobView, error) {
-	children, err := s.store.ChildTickets(ctx, parentID)
+func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(jobstore.Job, []runstore.Run) string) ([]childJobView, error) {
+	children, err := s.store.ChildJobs(ctx, parentID)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,7 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 		views = append(views, childJobView{
 			ID:            child.ID,
 			Pipeline:      child.Agent,
-			Preset:        child.Agent,
+			LegacyPreset:  child.Agent,
 			State:         state,
 			Title:         child.Title,
 			Runner:        runnerName,
@@ -275,32 +275,32 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 			Summary:       summary,
 			GateStep:      gateStep,
 			GateMessage:   gateMessage,
-			Steps:         buildChildSteps(s.presetStepsForJob(ctx, child, history), child, history, startedSteps, state),
+			Steps:         buildChildSteps(s.pipelineStepsForJob(ctx, child, history), child, history, startedSteps, state),
 		})
 	}
 	return views, nil
 }
 
-func effectiveRunsOnFrom(loaded *factory.Factory, ticket jobstore.Ticket) []string {
-	if len(ticket.RunsOn) > 0 {
-		return ticket.RunsOn
+func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
+	if len(job.RunsOn) > 0 {
+		return job.RunsOn
 	}
 	if loaded == nil {
 		return nil
 	}
-	preset, ok := loaded.Preset(ticket.Agent)
+	pipeline, ok := loaded.Pipeline(job.Agent)
 	if !ok {
 		return nil
 	}
-	return engine.EffectiveRunsOn(preset, ticket.RunsOn)
+	return engine.EffectiveRunsOn(pipeline, job.RunsOn)
 }
 
 // factoryForJob returns the factory that governs a job. While one of its history
 // is queued or running, that is the factory the run was queued with, so a
 // reload does not change the pipeline drawn for it. Otherwise it is the
 // server's current factory.
-func (s *Server) factoryForJob(ctx context.Context, ticket jobstore.Ticket, history []runstore.Run) *factory.Factory {
-	if s.engine != nil && ticket.State == jobs.Working && len(history) > 0 {
+func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) *factory.Factory {
+	if s.engine != nil && job.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
 			return s.engine.FactoryForRun(ctx, last)
 		}
@@ -308,26 +308,26 @@ func (s *Server) factoryForJob(ctx context.Context, ticket jobstore.Ticket, hist
 	return s.state().factory
 }
 
-// presetStepsForJob lists the steps of a preset, in order, with the agents
+// pipelineStepsForJob lists the steps of a pipeline, in order, with the agents
 // each history, so the UI can draw a job's pipeline before its first run starts.
-// A preset that is gone has none.
-func (s *Server) presetStepsForJob(ctx context.Context, ticket jobstore.Ticket, history []runstore.Run) []stepView {
-	return presetStepsFrom(s.factoryForJob(ctx, ticket, history), ticket.Agent, ticket.Harness, ticket.Model)
+// A pipeline that is gone has none.
+func (s *Server) pipelineStepsForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) []stepView {
+	return pipelineStepsFrom(s.factoryForJob(ctx, job, history), job.Agent, job.Harness, job.Model)
 }
 
-func presetStepsFrom(loaded *factory.Factory, name, harnessName, model string) []stepView {
+func pipelineStepsFrom(loaded *factory.Factory, name, harnessName, model string) []stepView {
 	if loaded == nil {
 		return []stepView{}
 	}
-	preset, ok := loaded.Preset(name)
+	pipeline, ok := loaded.Pipeline(name)
 	if !ok {
 		return []stepView{}
 	}
-	return stepViews(loaded, preset.WithOverride(harnessName, model))
+	return stepViews(loaded, pipeline.WithOverride(harnessName, model))
 }
 
-func presetStepIndex(preset factory.Preset, name string) int {
-	for index, step := range preset.Steps {
+func pipelineStepIndex(pipeline factory.Pipeline, name string) int {
+	for index, step := range pipeline.Steps {
 		if step.Name == name {
 			return index
 		}
@@ -344,53 +344,53 @@ func normalizeGateReason(reason string) string {
 	return strings.TrimSpace(truncateUTF8(reason, maxGateReasonBytes))
 }
 
-func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobstore.Ticket, error) {
-	existing, err := s.store.Ticket(ctx, id)
+func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobstore.Job, error) {
+	existing, err := s.store.Job(ctx, id)
 	if err != nil {
-		return jobstore.Ticket{}, err
+		return jobstore.Job{}, err
 	}
 	if existing.State != jobs.Waiting {
-		return jobstore.Ticket{}, jobs.ErrNotWaiting
+		return jobstore.Job{}, jobs.ErrNotWaiting
 	}
 	gateStep := ""
 	if existing.Gate != nil {
 		gateStep = existing.Gate.Step
 	}
 	if gateStep == "" {
-		return jobstore.Ticket{}, fmt.Errorf("%w: ticket %q has no active gate step", errGateUnresumable, existing.ID)
+		return jobstore.Job{}, fmt.Errorf("%w: ticket %q has no active gate step", errGateUnresumable, existing.ID)
 	}
 	loaded := s.state().factory
 	if loaded == nil {
-		return jobstore.Ticket{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
+		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
 	}
-	preset, ok := loaded.Preset(existing.Agent)
+	pipeline, ok := loaded.Pipeline(existing.Agent)
 	if !ok {
-		return jobstore.Ticket{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
+		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
 	}
-	gateIdx := presetStepIndex(preset, gateStep)
+	gateIdx := pipelineStepIndex(pipeline, gateStep)
 	if gateIdx < 0 {
-		return jobstore.Ticket{}, fmt.Errorf("%w: gate step %q is no longer in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
+		return jobstore.Job{}, fmt.Errorf("%w: gate step %q is no longer in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
-	if preset.Steps[gateIdx].Gate == nil {
-		return jobstore.Ticket{}, fmt.Errorf("%w: step %q in pipeline %q is no longer a gate; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
+	if pipeline.Steps[gateIdx].Gate == nil {
+		return jobstore.Job{}, fmt.Errorf("%w: step %q in pipeline %q is no longer a gate; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
-	if gateIdx+1 >= len(preset.Steps) {
-		return jobstore.Ticket{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
+	if gateIdx+1 >= len(pipeline.Steps) {
+		return jobstore.Job{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
-	nextStep := preset.Steps[gateIdx+1].Name
-	ticket, err := s.store.ApproveGate(ctx, id, by, reason, nextStep)
+	nextStep := pipeline.Steps[gateIdx+1].Name
+	job, err := s.store.ApproveGate(ctx, id, by, reason, nextStep)
 	if err != nil {
-		return jobstore.Ticket{}, err
+		return jobstore.Job{}, err
 	}
-	return ticket, nil
+	return job, nil
 }
 
-func (s *Server) denyGate(ctx context.Context, id, by, reason string) (jobstore.Ticket, error) {
-	ticket, err := s.store.DenyGate(ctx, id, by, reason)
+func (s *Server) denyGate(ctx context.Context, id, by, reason string) (jobstore.Job, error) {
+	job, err := s.store.DenyGate(ctx, id, by, reason)
 	if err != nil {
-		return jobstore.Ticket{}, err
+		return jobstore.Job{}, err
 	}
-	return ticket, nil
+	return job, nil
 }
 
 // stepView is one step and the agents it history, with their harness and model.
@@ -399,10 +399,10 @@ type stepView struct {
 	Agents []runnerv1.Agent `json:"agents"`
 }
 
-func stepViews(loaded *factory.Factory, preset factory.Preset) []stepView {
-	steps := make([]stepView, 0, len(preset.Steps))
-	for _, step := range preset.Steps {
-		steps = append(steps, stepView{Name: step.Name, Agents: loaded.StepAgents(preset.EffectiveStep(step))})
+func stepViews(loaded *factory.Factory, pipeline factory.Pipeline) []stepView {
+	steps := make([]stepView, 0, len(pipeline.Steps))
+	for _, step := range pipeline.Steps {
+		steps = append(steps, stepView{Name: step.Name, Agents: loaded.StepAgents(pipeline.EffectiveStep(step))})
 	}
 	return steps
 }

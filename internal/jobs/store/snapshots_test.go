@@ -13,7 +13,7 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// openStoreWithFactory opens the factory beside the tickets on one database, as
+// openStoreWithFactory opens the factory beside the jobs on one database, as
 // the control plane does: the factory keeps the snapshots that runs are queued
 // with, and asks the runs store which of them runs still use.
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
@@ -23,16 +23,16 @@ func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	return New(db, runs), factory.NewStore(db, runs)
 }
 
-// queueSnapshotRun queues a run on a new ticket with the snapshot hash. It
+// queueSnapshotRun queues a run on a new job with the snapshot hash. It
 // claims the run when claim is set, and finishes it when finish is set.
 func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) runstore.Run {
 	t.Helper()
-	run, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")))
+	run, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if claim || finish {
-		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate runstore.Run, _ Ticket) bool { return candidate.ID == run.ID })
+		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate runstore.Run, _ Job) bool { return candidate.ID == run.ID })
 		if err != nil || claimed == nil {
 			t.Fatalf("claim = %+v, %v", claimed, err)
 		}
@@ -49,12 +49,12 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 		t.Fatalf("missing snapshot err = %v", err)
 	}
 	body := []byte{0, 1, 2, 'x'}
-	first, err := store.QueueRun(t.Context(), createTicket(t, store, "first").ID, "claude", saved.ForRun("abc", body))
+	first, err := store.QueueRun(t.Context(), createJob(t, store, "first").ID, "claude", saved.ForRun("abc", body))
 	if err != nil || first.FactorySnapshot != "abc" {
 		t.Fatalf("first = %+v, %v", first, err)
 	}
 	// Queueing under the same hash keeps what is stored.
-	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "second").ID, "claude", saved.ForRun("abc", []byte("other"))); err != nil {
+	if _, err := store.QueueRun(t.Context(), createJob(t, store, "second").ID, "claude", saved.ForRun("abc", []byte("other"))); err != nil {
 		t.Fatal(err)
 	}
 	got, err := saved.Snapshot(t.Context(), "abc")
@@ -65,7 +65,7 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 
 func TestARunWithNoSnapshotStoresNone(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
-	run, err := store.QueueRun(t.Context(), createTicket(t, store, "none").ID, "claude", nil)
+	run, err := store.QueueRun(t.Context(), createJob(t, store, "none").ID, "claude", nil)
 	if err != nil || run.FactorySnapshot != "" {
 		t.Fatalf("run = %+v, %v", run, err)
 	}
@@ -81,7 +81,7 @@ func TestARunKeepsTheSnapshotItWasQueuedWith(t *testing.T) {
 		t.Fatalf("queued = %+v", queued)
 	}
 	var seen runstore.Run
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run runstore.Run, _ Ticket) bool {
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run runstore.Run, _ Job) bool {
 		seen = run
 		return true
 	})

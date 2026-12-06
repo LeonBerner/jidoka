@@ -12,9 +12,9 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket jobstore.Ticket, message, details string) {
+func pauseLinearJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details string) {
 	t.Helper()
-	run, err := p.store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, nil)
+	run, err := p.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,20 +39,20 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 	p.linear.assign("1", "ENG", "octo", p.now)
 	p.poll(t)
 
-	listed := p.tickets(t)
+	listed := p.jobs(t)
 	if len(listed) != 1 {
 		t.Fatalf("tickets = %+v", listed)
 	}
-	ticket := listed[0]
-	pauseLinearTicketAtGate(t, p, ticket, "Build this spec?", "SECRET AGENT SPEC OUTPUT")
+	job := listed[0]
+	pauseLinearJobAtGate(t, p, job, "Build this spec?", "SECRET AGENT SPEC OUTPUT")
 
 	// Person comments on Linear while the job is waiting at a gate.
 	p.now = p.now.Add(time.Minute)
 	p.linear.reply("1", "octo", "Also add metrics", p.now)
 	p.poll(t)
 
-	// Reply must be deferred: ticket stays waiting and gate is untouched.
-	got, err := p.store.Ticket(t.Context(), ticket.ID)
+	// Reply must be deferred: job stays waiting and gate is untouched.
+	got, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,24 +62,24 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 
 	// Approve and finish the job; next poll delivers the deferred reply.
 	p.now = p.now.Add(time.Minute)
-	if _, err := p.store.ApproveGate(t.Context(), ticket.ID, "octo", "ok", "implement"); err != nil {
+	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.Apply(t.Context(), ticket.ID, noChange("Finished.")); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Finished.")); err != nil {
 		t.Fatal(err)
 	}
 
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 
-	got, err = p.store.Ticket(t.Context(), ticket.ID)
+	got, err = p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.State != jobs.Working {
 		t.Fatalf("state after deferred reply = %q, want working", got.State)
 	}
-	entries, err := p.store.Entries(t.Context(), ticket.ID)
+	entries, err := p.store.Entries(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,13 +110,13 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 			p.linear.assign("1", "ENG", "octo", p.now)
 			p.poll(t) // starts job, moves issue to In Progress (ReportStarted)
 
-			ticket := p.tickets(t)[0]
-			pauseLinearTicketAtGate(t, p, ticket, "Promote to prod?", "internal details")
+			job := p.jobs(t)[0]
+			pauseLinearJobAtGate(t, p, job, "Promote to prod?", "internal details")
 
-			// Poll once while still assigned & In Progress: ticket stays waiting.
+			// Poll once while still assigned & In Progress: job stays waiting.
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
-			got, err := p.store.Ticket(t.Context(), ticket.ID)
+			got, err := p.store.Job(t.Context(), job.ID)
 			if err != nil || got.State != jobs.Waiting {
 				t.Fatalf("ticket before move = (%+v, %v), want waiting", got, err)
 			}
@@ -125,7 +125,7 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 			p.linear.set("1", tc.change)
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
-			got, err = p.store.Ticket(t.Context(), ticket.ID)
+			got, err = p.store.Job(t.Context(), job.ID)
 			if err != nil || got.State != jobs.Cancelled {
 				t.Fatalf("ticket after %s = (%+v, %v), want cancelled", tc.name, got, err)
 			}
@@ -142,9 +142,9 @@ func TestLinearReportsGateOnceWithMessageAndLinkNeverDetails(t *testing.T) {
 	p.linear.assign("1", "ENG", "octo", p.now)
 	p.poll(t)
 
-	ticket := p.tickets(t)[0]
+	job := p.jobs(t)[0]
 	secretDetails := "CONFIDENTIAL_AGENT_OUTPUT_DO_NOT_LEAK"
-	pauseLinearTicketAtGate(t, p, ticket, "Build this spec?", secretDetails)
+	pauseLinearJobAtGate(t, p, job, "Build this spec?", secretDetails)
 
 	// First poll while waiting posts the gate comment once.
 	p.now = p.now.Add(time.Minute)
@@ -154,7 +154,7 @@ func TestLinearReportsGateOnceWithMessageAndLinkNeverDetails(t *testing.T) {
 	if len(comments) != 1 {
 		t.Fatalf("comments after first waiting poll = %q, want 1", comments)
 	}
-	wantLink := "https://jidoka.example.com/#/jobs/" + ticket.ID
+	wantLink := "https://jidoka.example.com/#/jobs/" + job.ID
 	if !strings.Contains(comments[0], "Build this spec?") || !strings.Contains(comments[0], wantLink) {
 		t.Fatalf("gate comment = %q, want message and link %q", comments[0], wantLink)
 	}
@@ -171,10 +171,10 @@ func TestLinearReportsGateOnceWithMessageAndLinkNeverDetails(t *testing.T) {
 
 	// Approving gate 1 and pausing at gate 2 posts a new comment for gate 2.
 	p.now = p.now.Add(time.Minute)
-	if _, err := p.store.ApproveGate(t.Context(), ticket.ID, "octo", "ok", "implement"); err != nil {
+	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement"); err != nil {
 		t.Fatal(err)
 	}
-	pauseLinearTicketAtGate(t, p, ticket, "Promote to production?", "MORE_SECRET_DETAILS")
+	pauseLinearJobAtGate(t, p, job, "Promote to production?", "MORE_SECRET_DETAILS")
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 

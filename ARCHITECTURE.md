@@ -9,8 +9,9 @@ protocol in `api/runner/v1`.
 
 [GLOSSARY.md](GLOSSARY.md) defines every term. The ones this page relies on:
 
-- **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go code
-  and database still call a job a `ticket` (for example in `internal/jobs/store` and `tickets.db`).
+- **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go
+  identifiers no longer call a job a `ticket`, but the database, the wire formats and some flags
+  still do (for example the `tickets` table and `tickets.db`).
 - **Run:** one attempt to execute a job on a runner, from the first step to the last or to a
   gate. A job can have more than one run when it is retried, rerun, replied to, or resumed.
 - **Step:** one entry in a pipeline (a shell command, an agent, a gate or a trigger), run in

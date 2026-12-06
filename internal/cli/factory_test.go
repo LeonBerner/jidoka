@@ -207,7 +207,7 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 	}
 }
 
-func TestInitAndUpgradePreserveLegacyPresetsLayout(t *testing.T) {
+func TestInitAndUpgradePreserveLegacyPipelinesLayout(t *testing.T) {
 	directory := inTempDirectory(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 		t.Fatalf("init exit code = %d", exitCode)

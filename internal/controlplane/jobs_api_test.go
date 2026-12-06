@@ -39,9 +39,9 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 	if !strings.HasSuffix(created.Job.SourceUrl, "/owner/repo/issues/5") {
 		t.Fatalf("source_url = %q", created.Job.SourceUrl)
 	}
-	ticket, err := f.store.Ticket(t.Context(), created.Job.Id)
-	if err != nil || ticket.IssueNumber != 5 {
-		t.Fatalf("ticket = %+v, err = %v", ticket, err)
+	job, err := f.store.Job(t.Context(), created.Job.Id)
+	if err != nil || job.IssueNumber != 5 {
+		t.Fatalf("ticket = %+v, err = %v", job, err)
 	}
 	if detail := f.jobDetail(t, created.Job.Id); len(detail.History) == 0 || !strings.Contains(detail.History[0].Body, "Login fails on Safari") {
 		t.Fatalf("history = %v", detail.History)
@@ -82,12 +82,12 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 	f.connect(t)
 	f.github.SetIssue(5, "Broken login", "Login fails")
 	empty := ""
-	f.server.factory.Presets["deploy"] = factory.Preset{
+	f.server.factory.Pipelines["deploy"] = factory.Pipeline{
 		Name:   "deploy",
 		Inputs: map[string]factory.Input{"environment": {Description: "Target"}, "notes": {Description: "Notes", Default: &empty}},
 		Steps:  []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
-	f.server.intake.Update("default", []string{"owner/repo"}, f.server.factory.Preset)
+	f.server.intake.Update("default", []string{"owner/repo"}, f.server.factory.Pipeline)
 
 	for name, work := range map[string]func(*jidokav1.CreateJobRequest){
 		"prompt": func(r *jidokav1.CreateJobRequest) {
@@ -284,13 +284,13 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	loaded := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "true"}, {Name: "work", Run: "true"}, {Name: "publish", Run: "true"}}},
 		},
 		Files: map[string]string{},
 	}
 	f.server.factory, f.server.engine.Factory = loaded, loaded
-	f.server.intake.Update("default", []string{"owner/repo"}, loaded.Preset)
+	f.server.intake.Update("default", []string{"owner/repo"}, loaded.Pipeline)
 	created := f.run(t, "page")
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)

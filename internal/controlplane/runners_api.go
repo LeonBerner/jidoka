@@ -65,13 +65,13 @@ func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob) *jidokav1.Run
 	for _, job := range jobs {
 		message.Jobs = append(message.Jobs, &jidokav1.RunnerJob{
 			RunId:         job.RunID,
-			JobId:         job.TicketID,
+			JobId:         job.JobID,
 			Title:         job.Title,
 			StartedAt:     timestamp(job.StartedAt),
 			Step:          job.Step,
 			StepStartedAt: timestampPointer(job.StepStartedAt),
 			Action:        job.Action,
-			Pipeline:      job.Preset,
+			Pipeline:      job.Pipeline,
 			Harness:       job.Harness,
 			Model:         job.Model,
 			Agents:        agentRefs(job.Agents),

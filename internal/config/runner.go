@@ -56,7 +56,7 @@ type Runner struct {
 	// every step, such as ANTHROPIC_API_KEY or LINEAR_API_KEY.
 	Env []string `yaml:"env"`
 	// Labels are optional host tags this runner advertises (e.g. macos, gpu, vpc)
-	// so presets and jobs can target specific hosts with runs_on.
+	// so pipelines and jobs can target specific hosts with runs_on.
 	Labels []string `yaml:"labels"`
 	// Sandbox confines every step of a local runner to its own run.
 	Sandbox Sandbox `yaml:"sandbox"`
@@ -120,7 +120,7 @@ func (r Runner) Kind() string {
 // Local reports whether this runner runs steps as processes on this machine.
 func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil }
 
-// Harnesses lists what this runner runs: a preset's steps.
+// Harnesses lists what this runner runs: a pipeline's steps.
 func (r Runner) Harnesses() []string { return []string{"steps"} }
 
 // EffectiveEnv returns the deduplicated list of environment variable names

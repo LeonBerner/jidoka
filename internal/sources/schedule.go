@@ -33,7 +33,7 @@ type RunOverrides struct {
 	Repo               string
 	BaseBranch         string
 	OverrideBaseBranch bool
-	Preset             string
+	Pipeline           string
 	Harness            string
 	OverrideHarness    bool
 	Model              string
@@ -44,7 +44,7 @@ type RunOverrides struct {
 	OverrideVars       bool
 }
 
-// Schedule starts automation tickets when their cron schedules come due.
+// Schedule starts automation jobs when their cron schedules come due.
 type Schedule struct {
 	Store *jobstore.Store
 	// FactoryStore holds the automations created in the web app.
@@ -124,7 +124,7 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 					Name:       a.Name,
 					Repo:       a.Repo,
 					BaseBranch: a.BaseBranch,
-					Preset:     a.Pipeline,
+					Pipeline:   a.Pipeline,
 					Harness:    a.Harness,
 					Model:      a.Model,
 					RunsOn:     slices.Clone(a.RunsOn),
@@ -165,11 +165,11 @@ func (s *Schedule) Run(ctx context.Context) {
 
 func source(automation factory.Automation) string { return "schedule:" + automation.Name }
 
-// base is the time after which the next occurrence falls: the newest ticket's
-// start, or when Jidoka first saw the file. Because a ticket moves it
+// base is the time after which the next occurrence falls: the newest job's
+// start, or when Jidoka first saw the file. Because a job moves it
 // forward, missed occurrences collapse into one.
 func (s *Schedule) base(ctx context.Context, automation factory.Automation) (time.Time, bool, error) {
-	latest, err := s.Store.LatestTicketBySource(ctx, source(automation))
+	latest, err := s.Store.LatestJobBySource(ctx, source(automation))
 	if err == nil {
 		return latest.CreatedAt, true, nil
 	}
@@ -179,8 +179,8 @@ func (s *Schedule) base(ctx context.Context, automation factory.Automation) (tim
 	return s.Store.Cursor(ctx, scheduleCursor, automation.Name)
 }
 
-// Poll starts a ticket for each scheduled automation that is due. Manual-only
-// automations (Cron == nil) are skipped. An automation whose last ticket is
+// Poll starts a job for each scheduled automation that is due. Manual-only
+// automations (Cron == nil) are skipped. An automation whose last job is
 // still active starts nothing, and stays due until it ends.
 func (s *Schedule) Poll(ctx context.Context) error {
 	all, err := s.allAutomations(ctx)
@@ -215,7 +215,7 @@ func (s *Schedule) poll(ctx context.Context, automation factory.Automation) erro
 	return err
 }
 
-func (s *Schedule) create(ctx context.Context, automation factory.Automation, by, occurrence string, overrides RunOverrides) (jobstore.Ticket, bool, error) {
+func (s *Schedule) create(ctx context.Context, automation factory.Automation, by, occurrence string, overrides RunOverrides) (jobstore.Job, bool, error) {
 	prompt := overrides.Prompt
 	if prompt == "" {
 		prompt = automation.Prompt
@@ -227,23 +227,23 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	if s.Intake != nil {
 		canonical, connected, err := s.Intake.repository(ctx, repo)
 		if err != nil {
-			return jobstore.Ticket{}, false, err
+			return jobstore.Job{}, false, err
 		}
 		if !connected {
-			return jobstore.Ticket{}, false, invalid("repository %q is not connected", repo)
+			return jobstore.Job{}, false, invalid("repository %q is not connected", repo)
 		}
 		repo = canonical
 	}
-	preset := overrides.Preset
-	if preset == "" {
-		preset = automation.Preset
+	pipeline := overrides.Pipeline
+	if pipeline == "" {
+		pipeline = automation.Pipeline
 	}
 	baseBranch := automation.BaseBranch
 	if overrides.OverrideBaseBranch {
 		baseBranch = overrides.BaseBranch
 	}
 	if err := runnerv1.ValidateBaseBranch(baseBranch); err != nil {
-		return jobstore.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	baseHarness, baseModel := automation.Harness, automation.Model
 	if overrides.OverrideHarness {
@@ -263,31 +263,31 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	vars := maps.Clone(automation.Vars)
 	if overrides.OverrideVars {
 		vars = maps.Clone(overrides.Vars)
-	} else if overrides.Preset != "" && overrides.Preset != automation.Preset {
+	} else if overrides.Pipeline != "" && overrides.Pipeline != automation.Pipeline {
 		vars = nil
 	}
 	if s.Intake != nil {
-		_, presets := s.Intake.presetConfig()
-		if presets != nil {
-			loadedPreset, ok := presets(preset)
+		_, pipelines := s.Intake.pipelineConfig()
+		if pipelines != nil {
+			loadedPipeline, ok := pipelines(pipeline)
 			if !ok {
-				return jobstore.Ticket{}, false, invalid("pipeline %q does not exist", preset)
+				return jobstore.Job{}, false, invalid("pipeline %q does not exist", pipeline)
 			}
-			resolvedVars, err := loadedPreset.ResolveVars(vars)
+			resolvedVars, err := loadedPipeline.ResolveVars(vars)
 			if err != nil {
-				return jobstore.Ticket{}, false, invalid("%v", err)
+				return jobstore.Job{}, false, invalid("%v", err)
 			}
 			vars = resolvedVars
 		}
 	}
-	return s.Store.CreateTicket(ctx, jobstore.NewTicket{
+	return s.Store.CreateJob(ctx, jobstore.NewJob{
 		Source:     source(automation),
 		Origin:     jobstore.OriginSchedule,
 		Repo:       repo,
 		BaseBranch: baseBranch,
 		Title:      automation.Name,
 		Body:       prompt,
-		Agent:      preset,
+		Agent:      pipeline,
 		Harness:    harnessName,
 		Model:      model,
 		RunsOn:     runsOn,
@@ -298,48 +298,48 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 }
 
 // RunNow starts an automation by hand. Non-empty fields in overrides apply to
-// this run only. If its last ticket is still active, it returns that ticket.
+// this run only. If its last job is still active, it returns that job.
 // The bool reports whether this call created one.
-func (s *Schedule) RunNow(ctx context.Context, name, by string, overrides RunOverrides) (jobstore.Ticket, bool, error) {
+func (s *Schedule) RunNow(ctx context.Context, name, by string, overrides RunOverrides) (jobstore.Job, bool, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
-		return jobstore.Ticket{}, false, err
+		return jobstore.Job{}, false, err
 	}
 	for _, automation := range all {
 		if automation.Name == name {
 			return s.create(ctx, automation.Automation, by, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
 		}
 	}
-	return jobstore.Ticket{}, false, jobstore.ErrNotFound
+	return jobstore.Job{}, false, jobstore.ErrNotFound
 }
 
-// LastTicket is an automation's newest ticket and what Jidoka last said on it.
-type LastTicket struct {
-	jobstore.Ticket
+// LastJob is an automation's newest job and what Jidoka last said on it.
+type LastJob struct {
+	jobstore.Job
 	Outcome string `json:"outcome,omitempty"`
 }
 
 // AutomationStatus is one automation as the UI shows it.
 type AutomationStatus struct {
-	Name       string            `json:"name"`
-	Repo       string            `json:"repo"`
-	BaseBranch string            `json:"base_branch,omitempty"`
-	Agent      string            `json:"agent"`
-	Pipeline   string            `json:"pipeline"`
-	Preset     string            `json:"preset"`
-	Harness    string            `json:"harness,omitempty"`
-	Model      string            `json:"model,omitempty"`
-	RunsOn     []string          `json:"runs_on,omitempty"`
-	Vars       map[string]string `json:"vars,omitempty"`
-	Schedule   string            `json:"schedule"`
-	Timezone   string            `json:"timezone"`
-	NextDue    *time.Time        `json:"next_due,omitempty"`
-	Prompt     string            `json:"prompt"`
-	Editable   bool              `json:"editable"`
-	LastTicket *LastTicket       `json:"last_ticket,omitempty"`
+	Name         string            `json:"name"`
+	Repo         string            `json:"repo"`
+	BaseBranch   string            `json:"base_branch,omitempty"`
+	Agent        string            `json:"agent"`
+	Pipeline     string            `json:"pipeline"`
+	LegacyPreset string            `json:"preset"`
+	Harness      string            `json:"harness,omitempty"`
+	Model        string            `json:"model,omitempty"`
+	RunsOn       []string          `json:"runs_on,omitempty"`
+	Vars         map[string]string `json:"vars,omitempty"`
+	Schedule     string            `json:"schedule"`
+	Timezone     string            `json:"timezone"`
+	NextDue      *time.Time        `json:"next_due,omitempty"`
+	Prompt       string            `json:"prompt"`
+	Editable     bool              `json:"editable"`
+	LastJob      *LastJob          `json:"last_ticket,omitempty"`
 }
 
-// Status lists each automation with its next due time and last ticket.
+// Status lists each automation with its next due time and last job.
 func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
@@ -349,18 +349,18 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 	for _, item := range all {
 		automation := item.Automation
 		status := AutomationStatus{
-			Name:       automation.Name,
-			Repo:       automation.Repo,
-			BaseBranch: automation.BaseBranch,
-			Agent:      automation.Preset,
-			Pipeline:   automation.Preset,
-			Preset:     automation.Preset,
-			Harness:    automation.Harness,
-			Model:      automation.Model,
-			RunsOn:     slices.Clone(automation.RunsOn),
-			Vars:       maps.Clone(automation.Vars),
-			Prompt:     automation.Prompt,
-			Editable:   item.editable,
+			Name:         automation.Name,
+			Repo:         automation.Repo,
+			BaseBranch:   automation.BaseBranch,
+			Agent:        automation.Pipeline,
+			Pipeline:     automation.Pipeline,
+			LegacyPreset: automation.Pipeline,
+			Harness:      automation.Harness,
+			Model:        automation.Model,
+			RunsOn:       slices.Clone(automation.RunsOn),
+			Vars:         maps.Clone(automation.Vars),
+			Prompt:       automation.Prompt,
+			Editable:     item.editable,
 		}
 		if automation.Cron != nil {
 			status.Schedule = automation.Cron.Expression()
@@ -375,13 +375,13 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 			next := automation.Cron.Next(base)
 			status.NextDue = &next
 		}
-		latest, err := s.Store.LatestTicketBySource(ctx, source(automation))
+		latest, err := s.Store.LatestJobBySource(ctx, source(automation))
 		if err == nil {
 			outcome, err := s.Store.LatestMessage(ctx, latest.ID)
 			if err != nil {
 				return nil, err
 			}
-			status.LastTicket = &LastTicket{Ticket: latest, Outcome: outcome}
+			status.LastJob = &LastJob{Job: latest, Outcome: outcome}
 		} else if !errors.Is(err, jobstore.ErrNotFound) {
 			return nil, err
 		}

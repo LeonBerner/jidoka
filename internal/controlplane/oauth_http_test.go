@@ -102,7 +102,7 @@ func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	t.Helper()
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 
 	gh := newFakeGitHubOAuth(t)
 	logs := &bytes.Buffer{}

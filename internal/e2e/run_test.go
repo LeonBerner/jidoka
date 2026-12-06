@@ -73,7 +73,7 @@ func (b *lockedBuffer) String() string {
 
 // options changes what start builds.
 type options struct {
-	// claude is the fake claude command that the shipped presets run.
+	// claude is the fake claude command that the shipped pipelines run.
 	claude func(output string) string
 	// factory, when set, adds files to the factory before it is loaded.
 	factory func(t *testing.T, directory string)
@@ -203,7 +203,7 @@ func shippedFactory(t *testing.T, directory string) {
 }
 
 // start runs a real control plane and a real local runner. The shipped default
-// preset runs against a fake claude, a fake gh and a local Git remote.
+// pipeline runs against a fake claude, a fake gh and a local Git remote.
 func start(t *testing.T) *system {
 	t.Helper()
 	return startWith(t, options{claude: claudeScript})
@@ -250,7 +250,7 @@ func startWith(t *testing.T, chosen options) *system {
 	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, runStore)}, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, runStore)}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func startWith(t *testing.T, chosen options) *system {
 		reopenedFleet := fleet.New(reopenedDB, reopenedRuns)
 		s.db, s.store, s.runs = reopenedDB, reopened, reopenedRuns
 		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Runs: reopenedRuns, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopenedRuns)}, loaded, "test", log)
+		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Jobs: reopened, Runs: reopenedRuns, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopenedRuns)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -351,18 +351,18 @@ func (s *system) call(t *testing.T, method, path string, body any) (int, []byte)
 	return response.StatusCode, reply
 }
 
-func (s *system) createTicket(t *testing.T) jobstore.Ticket {
+func (s *system) createJobRecord(t *testing.T) jobstore.Job {
 	t.Helper()
-	return s.createTicketWithPipeline(t, "default")
+	return s.createJobRecordWithPipeline(t, "default")
 }
 
-func (s *system) createTicketWithPipeline(t *testing.T, pipeline string) jobstore.Ticket {
+func (s *system) createJobRecordWithPipeline(t *testing.T, pipeline string) jobstore.Job {
 	t.Helper()
-	ticket, created, err := s.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
+	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	return ticket
+	return job
 }
 
 // installReviewPipeline adds an opt-in pipeline extending default with the
@@ -384,26 +384,26 @@ steps:
 `, 0o600)
 }
 
-// waitForState waits until a ticket is in the wanted state. It waits as long
+// waitForState waits until a job is in the wanted state. It waits as long
 // as the test binary may run, not a fixed time, so a slow machine only makes it
-// slower. It fails at once when the ticket ends in another final state, so a
+// slower. It fails at once when the job ends in another final state, so a
 // broken run does not wait out the deadline.
-func (s *system) waitForState(t *testing.T, id string, want jobs.State) jobstore.Ticket {
+func (s *system) waitForState(t *testing.T, id string, want jobs.State) jobstore.Job {
 	t.Helper()
 	deadline := waitDeadline(t)
 	for {
-		ticket, err := s.store.Ticket(t.Context(), id)
+		job, err := s.store.Job(t.Context(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		reached, err := stateReached(ticket.State, want)
+		reached, err := stateReached(job.State, want)
 		if reached {
-			return ticket
+			return job
 		}
 		if err != nil || time.Now().After(deadline) {
 			entries, _ := s.store.Entries(t.Context(), id)
 			runs, _ := s.runs.ForJob(t.Context(), id)
-			t.Fatalf("state = %s, want %s\nentries: %+v\nruns: %+v", ticket.State, want, entries, runs)
+			t.Fatalf("state = %s, want %s\nentries: %+v\nruns: %+v", job.State, want, entries, runs)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -418,7 +418,7 @@ func (s *system) read(t *testing.T, name string) string {
 	return string(body)
 }
 
-// The whole path: a run request, the shipped default preset and a pull request,
+// The whole path: a run request, the shipped default pipeline and a pull request,
 // in one run that never waits for a person.
 func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	s := start(t)
@@ -488,7 +488,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 1 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
-	if figures, err := s.store.TicketFigures(t.Context(), created.Id); err != nil || !figures.Merged {
+	if figures, err := s.store.JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
 	// jidoka pr open created the pull request once against the default
@@ -558,8 +558,8 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 			if test.verdict != "" {
 				writeFile(t, filepath.Join(s.output, "verdict"), test.verdict, 0o600)
 			}
-			ticket := s.createTicketWithPipeline(t, test.pipeline)
-			s.waitForState(t, ticket.ID, jobs.PRReady)
+			job := s.createJobRecordWithPipeline(t, test.pipeline)
+			s.waitForState(t, job.ID, jobs.PRReady)
 			if merged := s.github.Merged(); len(merged) != 0 {
 				t.Fatalf("merged = %v", merged)
 			}
@@ -567,7 +567,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 			if environment := s.read(t, "env"); !strings.Contains(environment, want) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}
-			runs, err := s.runs.ForJob(t.Context(), ticket.ID)
+			runs, err := s.runs.ForJob(t.Context(), job.ID)
 			if err != nil || len(runs) != 1 || !strings.HasPrefix(runs[0].Report.Summary, "Left open:") {
 				t.Fatalf("runs = %+v, err = %v", runs, err)
 			}
@@ -593,12 +593,12 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			s := startWith(t, options{claude: claudeScript, factory: installReviewPipeline})
 			writeFile(t, filepath.Join(s.output, "verdicts"), test.verdicts, 0o600)
-			ticket := s.createTicketWithPipeline(t, "with-review")
+			job := s.createJobRecordWithPipeline(t, "with-review")
 			want := jobs.PRReady
 			if test.merged {
 				want = jobs.Done
 			}
-			s.waitForState(t, ticket.ID, want)
+			s.waitForState(t, job.ID, want)
 			reviews := strings.Fields(s.read(t, "reviews"))
 			if len(reviews) != test.wantReviews || (test.wantRevised && reviews[1] != "revised") {
 				t.Fatalf("reviews = %v, want %d entries (revised=%v)", reviews, test.wantReviews, test.wantRevised)
@@ -615,16 +615,16 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 func TestAFailedCheckFailsTheJob(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n"})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
-	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, jobs.Failed)
+	job := s.createJobRecord(t)
+	s.waitForState(t, job.ID, jobs.Failed)
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
 	}
-	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runs) != 1 || stepStates(runs[0]) != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
-	if message, err := s.store.LatestMessage(t.Context(), ticket.ID); err != nil || message != `Left open: check "test" failed: https://ci.example.test/2. https://github.com/owner/repo/pull/7` {
+	if message, err := s.store.LatestMessage(t.Context(), job.ID); err != nil || message != `Left open: check "test" failed: https://ci.example.test/2. https://github.com/owner/repo/pull/7` {
 		t.Fatalf("message = %q, err = %v", message, err)
 	}
 }
@@ -634,25 +634,25 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
-	ticket := s.createTicket(t)
+	job := s.createJobRecord(t)
 	eventually(t, "steward requeue", func() bool {
-		got, err := s.store.Ticket(t.Context(), ticket.ID)
+		got, err := s.store.Job(t.Context(), job.ID)
 		return err == nil && got.StewardRetries == 1
 	})
 	// Once the steward follow-up run starts, turn CI green so the updated PR merges.
 	eventually(t, "second run to start", func() bool {
-		runs, err := s.runs.ForJob(t.Context(), ticket.ID)
+		runs, err := s.runs.ForJob(t.Context(), job.ID)
 		return err == nil && len(runs) >= 2 && runs[1].StartedAt != nil
 	})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/3"}})
-	s.waitForState(t, ticket.ID, jobs.Done)
+	s.waitForState(t, job.ID, jobs.Done)
 	if merged := s.github.Merged(); len(merged) != 1 {
 		t.Fatalf("merged = %v, want 1 merged PR", merged)
 	}
 	if prompt := s.read(t, "prompt"); !strings.Contains(prompt, `PR Steward (attempt 1/2): check "test" failed`) {
 		t.Fatalf("steward prompt missing expected instructions:\n%s", prompt)
 	}
-	got, err := s.store.Ticket(t.Context(), ticket.ID)
+	got, err := s.store.Job(t.Context(), job.ID)
 	if err != nil || got.StewardRetries != 1 {
 		t.Fatalf("ticket = %+v, err = %v", got, err)
 	}
@@ -668,14 +668,14 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
-	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, jobs.PRReady)
-	history, err := s.runs.ForJob(t.Context(), ticket.ID)
+	job := s.createJobRecord(t)
+	s.waitForState(t, job.ID, jobs.PRReady)
+	history, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 	// The runner takes the next job while the first one's checks run.
-	next, _, err := s.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "Another", Body: "MORE", Agent: "default", CreatedBy: "alice", SourceKey: "api:2"})
+	next, _, err := s.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Another", Body: "MORE", Agent: "default", CreatedBy: "alice", SourceKey: "api:2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -686,15 +686,15 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged while a check ran: %v", merged)
 	}
-	if got, err := s.store.Ticket(t.Context(), ticket.ID); err != nil || got.State != jobs.PRReady {
+	if got, err := s.store.Job(t.Context(), job.ID); err != nil || got.State != jobs.PRReady {
 		t.Fatalf("ticket = %+v, err = %v", got, err)
 	}
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/1"}})
-	s.waitForState(t, ticket.ID, jobs.Done)
+	s.waitForState(t, job.ID, jobs.Done)
 	if merged := s.github.Merged(); len(merged) == 0 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
-	if message, err := s.store.LatestMessage(t.Context(), ticket.ID); err != nil || message != "Merged: https://github.com/owner/repo/pull/7" {
+	if message, err := s.store.LatestMessage(t.Context(), job.ID); err != nil || message != "Merged: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("message = %q, err = %v", message, err)
 	}
 }
@@ -708,19 +708,19 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + "cat > /dev/null\necho postgres > database.txt\ngit add database.txt\ngit commit --quiet -m 'Use Postgres'\n"
 	}})
 	writeFile(t, filepath.Join(s.remote, "hooks", "pre-receive"), "#!/bin/sh\necho 'refusing to allow a GitHub App to create or update workflow without workflows permission' >&2\nexit 1\n", 0o700)
-	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, jobs.Failed)
+	job := s.createJobRecord(t)
+	s.waitForState(t, job.ID, jobs.Failed)
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
 	}
-	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=failed merge-gate="+runnerv1.StageSkipped+" merge="+runnerv1.StageSkipped {
 		t.Fatalf("steps = %s", got)
 	}
-	entries, err := s.store.Entries(t.Context(), ticket.ID)
+	entries, err := s.store.Entries(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -730,7 +730,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 			t.Fatalf("the result does not say %q: %s", want, last)
 		}
 	}
-	if view := s.job(t, ticket.ID); view.PullRequest != nil {
+	if view := s.job(t, job.ID); view.PullRequest != nil {
 		t.Fatalf("job = %v", view)
 	}
 	if !strings.HasSuffix(last, jobs.PatchSaved) || !runs[0].Patch {
@@ -742,7 +742,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	patch := patchResponse.Msg.Patch
-	if !strings.Contains(string(patch), "Subject: [PATCH] Use Postgres") || !strings.Contains(string(patch), "+postgres") || patchResponse.Msg.FileName != ticket.ID+".patch" {
+	if !strings.Contains(string(patch), "Subject: [PATCH] Use Postgres") || !strings.Contains(string(patch), "+postgres") || patchResponse.Msg.FileName != job.ID+".patch" {
 		t.Fatalf("patch %q:\n%s", patchResponse.Msg.FileName, patch)
 	}
 	// The patch applies to the base branch with git am, which is the advice.
@@ -761,16 +761,16 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + "cat > /dev/null\n"
 	}})
-	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, jobs.Done)
-	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
+	job := s.createJobRecord(t)
+	s.waitForState(t, job.ID, jobs.Done)
+	runs, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
 		t.Fatalf("steps = %s", got)
 	}
-	if view := s.job(t, ticket.ID); view.PullRequest != nil {
+	if view := s.job(t, job.ID); view.PullRequest != nil {
 		t.Fatalf("job = %v", view)
 	}
 	if branches := git(t, s.remote, "branch", "--list", "jidoka/*"); branches != "" {
@@ -785,12 +785,12 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(s.output, "gate"), []byte(`{"decision":"human_review","risk":"high","reason":"Adds a destructive SQL database migration."}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ticket := s.createTicket(t)
-	held := s.waitForState(t, ticket.ID, jobs.PRReady)
+	job := s.createJobRecord(t)
+	held := s.waitForState(t, job.ID, jobs.PRReady)
 	if held.MergeGateDecision != "human_review" || held.MergeGateRisk != "high" || held.MergeGateReason != "Adds a destructive SQL database migration." {
 		t.Fatalf("persisted merge gate = %+v", held)
 	}
-	if view := s.job(t, ticket.ID); view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_HIGH || view.MergeGate.GetReason() != "Adds a destructive SQL database migration." {
+	if view := s.job(t, job.ID); view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_HIGH || view.MergeGate.GetReason() != "Adds a destructive SQL database migration." {
 		t.Fatalf("job view = %v", view)
 	}
 	if merged := s.github.Merged(); len(merged) != 0 {
@@ -803,7 +803,7 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	if !strings.Contains(comments, "Human review required") || !strings.Contains(comments, "destructive SQL database migration") {
 		t.Fatalf("expected merge gate judgment comment on PR, got %q", comments)
 	}
-	runs, err := s.runs.ForJob(t.Context(), ticket.ID)
+	runs, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || !strings.Contains(runs[0].Report.Summary, "merge gate requires human review (high risk)") {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}

@@ -21,8 +21,8 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 	const totalRuns = 20
 	wantIDs := map[string]bool{}
 	for i := range totalRuns {
-		ticket := createTicket(t, store, fmt.Sprintf("claim:%d", i))
-		run, err := store.QueueRun(ctx, ticket.ID, "codex", nil)
+		job := createJob(t, store, fmt.Sprintf("claim:%d", i))
+		run, err := store.QueueRun(ctx, job.ID, "codex", nil)
 		if err != nil {
 			t.Fatalf("QueueRun %d: %v", i, err)
 		}
@@ -67,7 +67,7 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 	}
 }
 
-func TestConcurrentCreateTicketDeduplication(t *testing.T) {
+func TestConcurrentCreateJobDeduplication(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
@@ -80,7 +80,7 @@ func TestConcurrentCreateTicketDeduplication(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				tk, created, err := store.CreateTicket(ctx, request("concurrent:same-key"))
+				tk, created, err := store.CreateJob(ctx, request("concurrent:same-key"))
 				if err != nil {
 					errCh <- err
 					return
@@ -117,7 +117,7 @@ func TestConcurrentCreateTicketDeduplication(t *testing.T) {
 				defer wg.Done()
 				req := request(fmt.Sprintf("sched:key:%d", idx))
 				req.Source = "schedule:nightly"
-				tk, created, err := store.CreateTicket(ctx, req)
+				tk, created, err := store.CreateJob(ctx, req)
 				if err != nil {
 					errCh <- err
 					return
@@ -148,8 +148,8 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	ticket := createTicket(t, store, "complete:race")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "complete:race")
+	claim := claimRun(t, store, job)
 
 	var succeeded atomic.Int32
 	var notActive atomic.Int32
@@ -181,7 +181,7 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 	if succeeded.Load() != 1 || notActive.Load() != 5 {
 		t.Fatalf("succeeded=%d notActive=%d, want 1 and 5", succeeded.Load(), notActive.Load())
 	}
-	entries, err := store.Entries(ctx, ticket.ID)
+	entries, err := store.Entries(ctx, job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,8 +200,8 @@ func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	ticket := createTicket(t, store, "concurrent:add-input:base")
-	if _, _, err := store.Apply(ctx, ticket.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
+	job := createJob(t, store, "concurrent:add-input:base")
+	if _, _, err := store.Apply(ctx, job.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -212,7 +212,7 @@ func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			got, added, err := store.AddInput(ctx, ticket.ID, Input{
+			got, added, err := store.AddInput(ctx, job.ID, Input{
 				Kind:      EntryComment,
 				Author:    "bob",
 				Body:      "same comment",
@@ -222,8 +222,8 @@ func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
 				errCh <- err
 				return
 			}
-			if got.ID != ticket.ID {
-				errCh <- fmt.Errorf("got ticket ID %q, want %q", got.ID, ticket.ID)
+			if got.ID != job.ID {
+				errCh <- fmt.Errorf("got ticket ID %q, want %q", got.ID, job.ID)
 				return
 			}
 			if added {
@@ -250,7 +250,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			schedule := fmt.Sprintf("schedule:race-input-%d", i)
 			firstReq := request(fmt.Sprintf("race:input:first:%d", i))
 			firstReq.Source = schedule
-			first, created, err := store.CreateTicket(ctx, firstReq)
+			first, created, err := store.CreateJob(ctx, firstReq)
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
@@ -279,7 +279,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 				defer wg.Done()
 				secondReq := request(fmt.Sprintf("race:input:second:%d", i))
 				secondReq.Source = schedule
-				_, secondCreated, secondErr = store.CreateTicket(ctx, secondReq)
+				_, secondCreated, secondErr = store.CreateJob(ctx, secondReq)
 			}()
 			wg.Wait()
 
@@ -301,7 +301,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 				if !secondCreated {
 					t.Fatalf("iter %d: AddInput got jobs.ErrStillWorking without second ticket created", i)
 				}
-				if _, err := store.TicketBySourceKey(ctx, freshKey); !errors.Is(err, ErrNotFound) {
+				if _, err := store.JobBySourceKey(ctx, freshKey); !errors.Is(err, ErrNotFound) {
 					t.Fatalf("iter %d: fresh SourceKey recorded despite jobs.ErrStillWorking: err=%v", i, err)
 				}
 			default:
@@ -316,7 +316,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			schedule := fmt.Sprintf("schedule:race-steward-%d", i)
 			firstReq := request(fmt.Sprintf("race:steward:first:%d", i))
 			firstReq.Source = schedule
-			first, created, err := store.CreateTicket(ctx, firstReq)
+			first, created, err := store.CreateJob(ctx, firstReq)
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
@@ -327,7 +327,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			}.ended()); err != nil {
 				t.Fatal(err)
 			}
-			listed, err := store.Ticket(ctx, first.ID)
+			listed, err := store.Job(ctx, first.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -350,7 +350,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 				defer wg.Done()
 				secondReq := request(fmt.Sprintf("race:steward:second:%d", i))
 				secondReq.Source = schedule
-				_, secondCreated, secondErr = store.CreateTicket(ctx, secondReq)
+				_, secondCreated, secondErr = store.CreateJob(ctx, secondReq)
 			}()
 			wg.Wait()
 

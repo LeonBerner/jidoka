@@ -54,7 +54,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			log := &bytes.Buffer{}
 			e.Log = log
 
-			ticket, created, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
+			job, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 				Source:     "run",
 				Repo:       "owner/repo",
 				BaseBranch: "release/1.2",
@@ -80,7 +80,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			pull.UpdateErr = tc.updateErr
 			checkPRs(t, e)
 
-			got := ticketOf(t, e, ticket.ID)
+			got := jobOf(t, e, job.ID)
 			if got.State != jobs.Working || got.StewardRetries != 1 {
 				t.Fatalf("ticket after steward requeue = %+v", got)
 			}

@@ -77,7 +77,7 @@ type PRCounts struct {
 	MergeRate *float64 `json:"merge_rate"`
 }
 
-// StatsMergeGate summarises merge-gate verdicts for tickets created in the
+// StatsMergeGate summarises merge-gate verdicts for jobs created in the
 // selected range, optionally filtered to one repository.
 type StatsMergeGate struct {
 	Evaluated    int `json:"evaluated"`
@@ -124,7 +124,7 @@ type StewardStats struct {
 	Rescued int `json:"rescued"`
 }
 
-// StatsGroup is the jobs and spend for one preset, repository or source.
+// StatsGroup is the jobs and spend for one pipeline, repository or source.
 type StatsGroup struct {
 	Name      string `json:"name"`
 	JobCounts `json:"jobs"`
@@ -183,7 +183,7 @@ type Stats struct {
 	Days int `json:"days"`
 	// Repo is the repository filter when set.
 	Repo string `json:"repo,omitempty"`
-	// Repositories lists every repository seen in tickets, unfiltered by Repo,
+	// Repositories lists every repository seen in jobs, unfiltered by Repo,
 	// so the dashboard filter can switch between them.
 	Repositories []string  `json:"repositories"`
 	Jobs         JobCounts `json:"jobs"`
@@ -200,7 +200,7 @@ type Stats struct {
 	CostPerMergedPR *float64     `json:"cost_per_merged_pr"`
 	MonthSpend      MonthSpend   `json:"month_spend"`
 	Daily           []StatsDay   `json:"daily"`
-	Presets         []StatsGroup `json:"presets"`
+	Pipelines       []StatsGroup `json:"presets"`
 	Repos           []StatsGroup `json:"repos"`
 	// Sources groups the jobs by where they came from, such as web or linear.
 	Sources    []StatsGroup   `json:"sources"`
@@ -275,7 +275,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 		return Stats{}, err
 	}
 
-	presets, repos, sources := map[string]*StatsGroup{}, map[string]*StatsGroup{}, map[string]*StatsGroup{}
+	pipelines, repos, sources := map[string]*StatsGroup{}, map[string]*StatsGroup{}, map[string]*StatsGroup{}
 	group := func(groups map[string]*StatsGroup, name string) *StatsGroup {
 		if groups[name] == nil {
 			groups[name] = &StatsGroup{Name: name}
@@ -290,13 +290,13 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 	}
 	defer jobRows.Close()
 	for jobRows.Next() {
-		var day, preset, repoName, source string
+		var day, pipeline, repoName, source string
 		var state jobs.State
-		if err := jobRows.Scan(&day, &state, &preset, &repoName, &source); err != nil {
+		if err := jobRows.Scan(&day, &state, &pipeline, &repoName, &source); err != nil {
 			return Stats{}, err
 		}
 		countJob(&stats.Jobs, state)
-		countJob(&group(presets, preset).JobCounts, state)
+		countJob(&group(pipelines, pipeline).JobCounts, state)
 		countJob(&group(repos, repoName).JobCounts, state)
 		countJob(&group(sources, source).JobCounts, state)
 		if i, ok := index[day]; ok {
@@ -319,15 +319,15 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 	}
 	defer runRows.Close()
 	var lengths, waits []int64
-	presetLengths, repoLengths, sourceLengths := map[string][]int64{}, map[string][]int64{}, map[string][]int64{}
+	pipelineLengths, repoLengths, sourceLengths := map[string][]int64{}, map[string][]int64{}, map[string][]int64{}
 	for runRows.Next() {
-		var preset, repoName, source string
+		var pipeline, repoName, source string
 		var status runs.State
 		var queued, started, ended sql.NullString
 		var tokens int64
 		var cost sql.NullFloat64
 		var costUnknown bool
-		if err := runRows.Scan(&status, &queued, &started, &ended, &tokens, &cost, &costUnknown, &preset, &repoName, &source); err != nil {
+		if err := runRows.Scan(&status, &queued, &started, &ended, &tokens, &cost, &costUnknown, &pipeline, &repoName, &source); err != nil {
 			return Stats{}, err
 		}
 		stats.Tokens += tokens
@@ -351,7 +351,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 				g.CostUnknown++
 			}
 		}
-		addGroupRun(group(presets, preset))
+		addGroupRun(group(pipelines, pipeline))
 		addGroupRun(group(repos, repoName))
 		addGroupRun(group(sources, source))
 
@@ -395,7 +395,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 		}
 		length := endedAt.Sub(*startedAt).Milliseconds()
 		lengths = append(lengths, length)
-		presetLengths[preset] = append(presetLengths[preset], length)
+		pipelineLengths[pipeline] = append(pipelineLengths[pipeline], length)
 		repoLengths[repoName] = append(repoLengths[repoName], length)
 		sourceLengths[source] = append(sourceLengths[source], length)
 		if queuedAt := database.ParseTime(queued); queuedAt != nil {
@@ -410,7 +410,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 		stats.SuccessRate = &rate
 	}
 	stats.RunMillis, stats.WaitMillis = spread(lengths), spread(waits)
-	if err := s.pullRequestStats(ctx, &stats, first, repo, index, presets, repos, sources); err != nil {
+	if err := s.pullRequestStats(ctx, &stats, first, repo, index, pipelines, repos, sources); err != nil {
 		return Stats{}, err
 	}
 	if err := s.mergeGateStats(ctx, &stats, first, repo); err != nil {
@@ -420,7 +420,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 		perPR := stats.Cost / float64(stats.PRs.Merged)
 		stats.CostPerMergedPR = &perPR
 	}
-	stats.Presets = groups(presets, presetLengths)
+	stats.Pipelines = groups(pipelines, pipelineLengths)
 	stats.Repos = groups(repos, repoLengths)
 	stats.Sources = groups(sources, sourceLengths)
 	if err := s.monthSpendStats(ctx, &stats, now, repo); err != nil {
@@ -438,7 +438,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 	return stats, nil
 }
 
-// stewardStats counts PR Steward automatic retries across tickets created or
+// stewardStats counts PR Steward automatic retries across jobs created or
 // updated in the range and merged pull requests rescued by PR Steward in the range.
 func (s *Store) stewardStats(ctx context.Context, stats *Stats, first time.Time, repo string) error {
 	since := database.Stamp(first)
@@ -505,7 +505,7 @@ func (s *Store) monthSpendStats(ctx context.Context, stats *Stats, now time.Time
 // Every number comes from times Jidoka stored: when the job was created,
 // when GitHub says its pull request opened and merged, when the first person
 // reviewed it, and when someone replied or ran it again.
-func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int, presets, repos, sources map[string]*StatsGroup) error {
+func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int, pipelines, repos, sources map[string]*StatsGroup) error {
 	since := database.Stamp(first)
 	openedWhere, openedArgs := repoClause("repo", repo, []any{since})
 	opened, err := s.q().QueryContext(ctx, `SELECT substr(pr_opened_at,1,10),merged_at IS NOT NULL FROM tickets WHERE pr_opened_at>=?`+openedWhere, openedArgs...)
@@ -554,15 +554,15 @@ func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.T
 	for merged.Next() {
 		var created, prOpened, reviewed, mergedAt sql.NullString
 		var reviews int
-		var preset, repoName, source string
-		if err := merged.Scan(&created, &prOpened, &reviewed, &mergedAt, &reviews, &preset, &repoName, &source); err != nil {
+		var pipeline, repoName, source string
+		if err := merged.Scan(&created, &prOpened, &reviewed, &mergedAt, &reviews, &pipeline, &repoName, &source); err != nil {
 			return err
 		}
 		startedAt, openedAt, reviewedAt, mergedTime := database.ParseTime(created), database.ParseTime(prOpened), database.ParseTime(reviewed), database.ParseTime(mergedAt)
 		stats.PRs.Merged++
 		stats.Cycle.Merged++
 		stats.Touches.Reviews += reviews
-		group(presets, preset).MergedPRs++
+		group(pipelines, pipeline).MergedPRs++
 		group(repos, repoName).MergedPRs++
 		group(sources, source).MergedPRs++
 		if i, ok := index[mergedTime.Format(time.DateOnly)]; ok {
@@ -626,7 +626,7 @@ func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.T
 
 const tripwireReasonPrefix = "Tripwire:"
 
-// mergeGateStats summarises merge-gate verdicts recorded on tickets created in
+// mergeGateStats summarises merge-gate verdicts recorded on jobs created in
 // the selected range.
 func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Time, repo string) error {
 	where, args := repoClause("repo", repo, []any{database.Stamp(first)})
@@ -723,7 +723,7 @@ type modelKey struct {
 	model   string
 }
 
-type ticketOutcome struct {
+type jobOutcome struct {
 	opened   bool
 	merged   bool
 	touches  int
@@ -733,7 +733,7 @@ type ticketOutcome struct {
 type modelAccum struct {
 	key         modelKey
 	runs        map[string]struct{}
-	tickets     map[string]struct{}
+	jobs        map[string]struct{}
 	steps       int
 	passed      int
 	failed      int
@@ -767,15 +767,15 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 
 	overall := map[modelKey]*modelAccum{}
 	byStep := map[modelKey]*modelAccum{}
-	outcomes := map[string]ticketOutcome{}
+	outcomes := map[string]jobOutcome{}
 
 	get := func(m map[modelKey]*modelAccum, key modelKey) *modelAccum {
 		acc := m[key]
 		if acc == nil {
 			acc = &modelAccum{
-				key:     key,
-				runs:    map[string]struct{}{},
-				tickets: map[string]struct{}{},
+				key:  key,
+				runs: map[string]struct{}{},
+				jobs: map[string]struct{}{},
 			}
 			m[key] = acc
 		}
@@ -783,7 +783,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 	}
 
 	for rows.Next() {
-		var runID, ticketID, stepName, agentsRaw string
+		var runID, jobID, stepName, agentsRaw string
 		var state runs.State
 		var tokens sql.NullInt64
 		var cost sql.NullFloat64
@@ -791,7 +791,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 		var durationMillis int64
 		var opened, merged bool
 		var humanReviews, replyReruns int
-		if err := rows.Scan(&runID, &ticketID, &stepName, &state, &tokens, &cost, &costUnknownInt, &durationMillis, &agentsRaw, &opened, &merged, &humanReviews, &replyReruns); err != nil {
+		if err := rows.Scan(&runID, &jobID, &stepName, &state, &tokens, &cost, &costUnknownInt, &durationMillis, &agentsRaw, &opened, &merged, &humanReviews, &replyReruns); err != nil {
 			return err
 		}
 		costUnknown := costUnknownInt != 0
@@ -817,7 +817,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 			continue
 		}
 
-		outcomes[ticketID] = ticketOutcome{
+		outcomes[jobID] = jobOutcome{
 			opened:   opened,
 			merged:   merged,
 			touches:  humanReviews + replyReruns,
@@ -836,7 +836,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 
 		record := func(acc *modelAccum) {
 			acc.runs[runID] = struct{}{}
-			acc.tickets[ticketID] = struct{}{}
+			acc.jobs[jobID] = struct{}{}
 			acc.steps++
 			switch state {
 			case runs.Succeeded:
@@ -895,8 +895,8 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 			ms.PassRate = &rate
 		}
 		var opened, merged, totalTouches, reworked int
-		for ticketID := range acc.tickets {
-			out := outcomes[ticketID]
+		for jobID := range acc.jobs {
+			out := outcomes[jobID]
 			if out.opened {
 				opened++
 			}
@@ -918,8 +918,8 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 			perPR := float64(totalTouches) / float64(merged)
 			ms.TouchesPerPR = &perPR
 		}
-		if len(acc.tickets) > 0 {
-			rate := float64(reworked) / float64(len(acc.tickets))
+		if len(acc.jobs) > 0 {
+			rate := float64(reworked) / float64(len(acc.jobs))
 			ms.ReworkRate = &rate
 		}
 		return ms

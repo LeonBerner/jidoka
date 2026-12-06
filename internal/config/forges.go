@@ -25,7 +25,7 @@ type Forge struct {
 	// Handle is the bot account's login.
 	Handle string `yaml:"handle"`
 	// Repositories are owner/name on Host. Loading stores them as
-	// host/owner/name, the form tickets and projects use.
+	// host/owner/name, the form jobs and projects use.
 	Repositories []string `yaml:"repositories"`
 	// APIURL is the forge's API root. It defaults to https://<host>/api/v1.
 	APIURL string `yaml:"api_url"`

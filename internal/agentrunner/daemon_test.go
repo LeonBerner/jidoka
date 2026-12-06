@@ -55,7 +55,7 @@ func (f *fakeControlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		id := f.queue[0]
 		f.queue = f.queue[1:]
-		_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Preset: "default"})
+		_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Pipeline: "default"})
 	case strings.HasSuffix(r.URL.Path, "/github-token"):
 		_ = json.NewEncoder(w).Encode(runnerv1.RefreshedToken{Token: "fresh-for-" + strings.Split(r.URL.Path, "/")[4]})
 	case strings.HasSuffix(r.URL.Path, "/heartbeat"):
@@ -558,8 +558,8 @@ func TestDaemonReportsTriggerRequestsOnCompletion(t *testing.T) {
 	server := httptest.NewServer(plane)
 	t.Cleanup(server.Close)
 	wantTriggers := []runnerv1.TriggerRequest{
-		{Step: "start-tests", Preset: "gpu-tests"},
-		{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+		{Step: "start-tests", Pipeline: "gpu-tests"},
+		{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 	}
 	daemon := &Daemon{
 		config: config.Runner{
@@ -586,7 +586,7 @@ func TestDaemonReportsTriggerRequestsOnCompletion(t *testing.T) {
 
 	waitDone(t, plane)
 	got := plane.completion(fixtureRun)
-	if len(got.Triggers) != 2 || got.Triggers[0].Step != "start-tests" || got.Triggers[0].Preset != "gpu-tests" || got.Triggers[1].Step != "start-deploy" || got.Triggers[1].Preset != "deploy" || got.Triggers[1].Vars["environment"] != "staging" {
+	if len(got.Triggers) != 2 || got.Triggers[0].Step != "start-tests" || got.Triggers[0].Pipeline != "gpu-tests" || got.Triggers[1].Step != "start-deploy" || got.Triggers[1].Pipeline != "deploy" || got.Triggers[1].Vars["environment"] != "staging" {
 		t.Fatalf("completion.Triggers = %+v", got.Triggers)
 	}
 }
@@ -631,7 +631,7 @@ func TestDaemonSlowCompletionSucceedsPastDefaultClientTimeout(t *testing.T) {
 			}
 		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
 			if polls.Add(1) == 1 {
-				_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: fixtureRun, Preset: "default"})
+				_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: fixtureRun, Pipeline: "default"})
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
@@ -712,7 +712,7 @@ func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing
 			id := queue[0]
 			queue = queue[1:]
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Preset: "default"})
+			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Pipeline: "default"})
 		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
 			id := strings.Split(r.URL.Path, "/")[4]
 			mu.Lock()
@@ -814,7 +814,7 @@ func TestDaemonGivesUpOnPersistentCompletionTimeoutStopsLeaseAndFreesSlot(t *tes
 			id := queue[0]
 			queue = queue[1:]
 			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Preset: "default"})
+			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Pipeline: "default"})
 		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
 			id := strings.Split(r.URL.Path, "/")[4]
 			mu.Lock()

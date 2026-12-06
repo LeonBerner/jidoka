@@ -171,7 +171,7 @@ func statsMessage(stats jobstore.Stats) *jidokav1.GetStatsResponse {
 			MergedPullRequests:       int32(stats.MonthSpend.MergedPRs),
 			CostPerMergedPullRequest: stats.MonthSpend.CostPerMergedPR,
 		},
-		ByPipeline:   statsGroups(stats.Presets),
+		ByPipeline:   statsGroups(stats.Pipelines),
 		ByRepository: statsGroups(stats.Repos),
 		BySource:     statsGroups(stats.Sources),
 		Models:       modelStats(stats.Models),

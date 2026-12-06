@@ -196,7 +196,7 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)
 
-	s, err := New(testConfig(), Stores{Tickets: jobstore.New(db, runstore.New(db)), Leases: database.NewLeases(db)}, testFactory(), "v1", io.Discard)
+	s, err := New(testConfig(), Stores{Jobs: jobstore.New(db, runstore.New(db)), Leases: database.NewLeases(db)}, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

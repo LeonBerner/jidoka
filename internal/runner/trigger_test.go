@@ -19,8 +19,8 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 
 		req := runnerv1.RunRequest{
 			RunID:         runID,
-			TicketID:      "t_parent",
-			Preset:        "build",
+			JobID:         "t_parent",
+			Pipeline:      "build",
 			Branch:        "jidoka/t_parent",
 			Prompt:        "Build and test",
 			TimeoutMillis: 30_000,
@@ -31,8 +31,8 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 				{
 					Name: "start-tests",
 					Trigger: &runnerv1.Trigger{
-						Preset: "gpu-tests",
-						Vars:   map[string]string{"environment": "staging", "suite": "smoke"},
+						Pipeline: "gpu-tests",
+						Vars:     map[string]string{"environment": "staging", "suite": "smoke"},
 					},
 				},
 				{Name: "finish", Run: `test -f built.txt && echo done > "$JIDOKA_DIR/result.md"`},
@@ -56,7 +56,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			t.Fatalf("Triggers = %+v, want 1 trigger", res.Triggers)
 		}
 		got := res.Triggers[0]
-		if got.Step != "start-tests" || got.Preset != "gpu-tests" || !maps.Equal(got.Vars, map[string]string{"environment": "staging", "suite": "smoke"}) {
+		if got.Step != "start-tests" || got.Pipeline != "gpu-tests" || !maps.Equal(got.Vars, map[string]string{"environment": "staging", "suite": "smoke"}) {
 			t.Fatalf("TriggerRequest = %+v", got)
 		}
 		if len(res.Stages) != 3 {
@@ -100,8 +100,8 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 
 		req := runnerv1.RunRequest{
 			RunID:         runID,
-			TicketID:      "t_parent",
-			Preset:        "pipeline",
+			JobID:         "t_parent",
+			Pipeline:      "pipeline",
 			Branch:        "jidoka/t_parent",
 			Prompt:        "Pipeline",
 			TimeoutMillis: 30_000,
@@ -109,7 +109,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			GitEmail:      "bot@example.com",
 			Steps: []runnerv1.Step{
 				{Name: "prep", Run: "echo ok"},
-				{Name: "notify", Trigger: &runnerv1.Trigger{Preset: "audit"}},
+				{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit"}},
 				{Name: "approve", Gate: &runnerv1.Gate{Message: "Continue?"}},
 				{Name: "finish", Run: "echo finished"},
 			},
@@ -127,7 +127,7 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		if res.State != StateWaiting || res.GateStep != "approve" {
 			t.Fatalf("waiting result = %+v", res)
 		}
-		if len(res.Triggers) != 1 || res.Triggers[0].Step != "notify" || res.Triggers[0].Preset != "audit" {
+		if len(res.Triggers) != 1 || res.Triggers[0].Step != "notify" || res.Triggers[0].Pipeline != "audit" {
 			t.Fatalf("waiting triggers = %+v, want [notify -> audit]", res.Triggers)
 		}
 
@@ -161,16 +161,16 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		root := t.TempDir()
 		data := t.TempDir()
 		req := runnerv1.RunRequest{
-			RunID:          "run_111122223333444455556666",
-			TicketID:       "t_child",
-			ParentTicketID: "t_parent_123",
-			MergeSHA:       "abc123def456",
-			Preset:         "deploy",
-			Branch:         "jidoka/t_child",
-			Prompt:         "Deploy",
-			TimeoutMillis:  30_000,
-			GitName:        "bot",
-			GitEmail:       "bot@example.com",
+			RunID:         "run_111122223333444455556666",
+			JobID:         "t_child",
+			ParentJobID:   "t_parent_123",
+			MergeSHA:      "abc123def456",
+			Pipeline:      "deploy",
+			Branch:        "jidoka/t_child",
+			Prompt:        "Deploy",
+			TimeoutMillis: 30_000,
+			GitName:       "bot",
+			GitEmail:      "bot@example.com",
 			Steps: []runnerv1.Step{
 				{Name: "check-env", Run: `printf "%s|%s" "$JIDOKA_PARENT_JOB_ID" "$JIDOKA_MERGE_SHA" > "$JIDOKA_DIR/result.md"`},
 			},

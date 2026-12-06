@@ -15,7 +15,7 @@ var (
 	hostPattern    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$`)
 )
 
-// RepoRef names a repository on a forge. Its String form is what tickets,
+// RepoRef names a repository on a forge. Its String form is what jobs,
 // config and source keys store: owner/name on github.com, host/owner/name
 // anywhere else.
 type RepoRef struct {

@@ -12,10 +12,10 @@ import (
 
 const (
 	// DefaultBlobRetention is how long finished run_activity_events, run_patches,
-	// and run_progress rows are kept for inactive tickets before pruning.
+	// and run_progress rows are kept for inactive jobs before pruning.
 	DefaultBlobRetention = 30 * 24 * time.Hour
 	// DefaultCheckpointRetention is how long run_checkpoints rows are kept for
-	// finished runs of terminal/non-waiting tickets before pruning.
+	// finished runs of terminal/non-waiting jobs before pruning.
 	DefaultCheckpointRetention = 7 * 24 * time.Hour
 )
 
@@ -106,9 +106,9 @@ func idsOf(ctx context.Context, q querier, query string, arguments ...any) ([]st
 
 // PruneRunBlobs deletes aged payload blobs (run_activity_events, run_patches,
 // run_progress, and run_checkpoints) belonging to finished runs of inactive
-// tickets while preserving tickets, runs, run_stages, and all rows belonging
-// to active (working, waiting, pr_ready) tickets or tickets with an active
-// gate checkpoint. It names the tickets that keep their blobs, and the runs
+// jobs while preserving jobs, runs, run_stages, and all rows belonging
+// to active (working, waiting, pr_ready) jobs or jobs with an active
+// gate checkpoint. It names the jobs that keep their blobs, and the runs
 // store prunes the rest, in one transaction. A checkpoint is the one blob a
 // job resumes from, so its job is locked first.
 func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runstore.PruneResult, error) {

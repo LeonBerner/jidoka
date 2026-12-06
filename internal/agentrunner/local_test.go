@@ -33,8 +33,8 @@ func newLocal(t *testing.T, runnerConfig config.Runner) (*Local, string) {
 func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
 		RunID:         localRun,
-		TicketID:      "t_0123456789abcdef",
-		Preset:        "default",
+		JobID:         "t_0123456789abcdef",
+		Pipeline:      "default",
 		Repository:    "owner/repo",
 		Branch:        "jidoka/t_0123456789abcdef",
 		Vars:          map[string]string{"repo": "owner/repo"},

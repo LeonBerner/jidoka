@@ -78,13 +78,13 @@ func runEventMessage(event runnerv1.RunEvent) *jidokav1.RunEvent {
 
 // patchName names a job's patch file after the job, keeping only characters
 // that are safe in a header and a file name.
-func patchName(ticketID string) string {
+func patchName(jobID string) string {
 	safe := strings.Map(func(r rune) rune {
 		if r == '_' || r == '-' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
 			return r
 		}
 		return -1
-	}, ticketID)
+	}, jobID)
 	if safe == "" {
 		safe = "change"
 	}

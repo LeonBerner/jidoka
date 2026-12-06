@@ -1,10 +1,10 @@
-// Package jobstore stores tickets and their log, and records what the job and
+// Package jobstore stores jobs and their log, and records what the job and
 // run lifecycles decide. It owns the tables `tickets`, `ticket_entries`,
 // `pending_triggers`, `tracker_reports`, `human_touches` and `source_cursors`,
 // and no other module writes them.
 //
-// A ticket's runs live in the runs store. The transactions that change a
-// ticket and its runs together are here, and take the ticket's row before the
+// A job's runs live in the runs store. The transactions that change a
+// job and its runs together are here, and take the job's row before the
 // run's. A few reads still join the run tables in one statement: QueuedSpecs in
 // queue.go, and the ledger and the stats in ledger.go and stats.go, which the
 // insights module takes over in #120.
@@ -55,9 +55,9 @@ type Store struct {
 	now  func() time.Time
 }
 
-type Ticket struct {
+type Job struct {
 	ID string `json:"id"`
-	// Source is where in Jidoka the ticket came in: api, run, a tracker's
+	// Source is where in Jidoka the job came in: api, run, a tracker's
 	// name, or schedule:<automation>. Origin is what the API calls its source.
 	Source string `json:"intake"`
 	// Origin is where the job came from: web, api, schedule, or a tracker's
@@ -80,30 +80,30 @@ type Ticket struct {
 	CreatedBy    string    `json:"created_by"`
 	HumanCommits *int      `json:"human_commits,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
-	// ParentTicketID is the parent ticket that triggered this child job, if any.
-	ParentTicketID string `json:"parent_ticket_id,omitempty"`
+	// ParentJobID is the parent job that triggered this child job, if any.
+	ParentJobID string `json:"parent_ticket_id,omitempty"`
 	// MergeSHA is the merge commit SHA passed to a child job triggered on_merge.
 	MergeSHA string `json:"merge_sha,omitempty"`
-	// Job is the ticket's lifecycle, which only jobs.Decide changes.
+	// Job is the job's lifecycle, which only jobs.Decide changes.
 	jobs.Job
 }
 
-// Branch is the one branch every run of this ticket works on.
-func (t Ticket) Branch() string { return "jidoka/" + t.ID }
+// Branch is the one branch every run of this job works on.
+func (t Job) Branch() string { return "jidoka/" + t.ID }
 
-// DefaultTicketLimit is how many tickets a list returns when no limit is given.
-// MaxTicketLimit is the largest page size a caller can ask for.
+// DefaultJobLimit is how many jobs a list returns when no limit is given.
+// MaxJobLimit is the largest page size a caller can ask for.
 // DefaultBoardDoneLimit is how many finished jobs the Board's Done column shows.
 const (
-	DefaultTicketLimit    = 200
-	MaxTicketLimit        = 200
+	DefaultJobLimit       = 200
+	MaxJobLimit           = 200
 	DefaultBoardDoneLimit = 20
-	maxListedTickets      = DefaultTicketLimit
+	maxListedJobs         = DefaultJobLimit
 )
 
 type Entry struct {
 	ID            int64      `json:"id"`
-	TicketID      string     `json:"ticket_id"`
+	JobID         string     `json:"ticket_id"`
 	Kind          string     `json:"kind"`
 	Author        string     `json:"author"`
 	Body          string     `json:"body"`
@@ -112,32 +112,32 @@ type Entry struct {
 	PostedAt      *time.Time `json:"posted_at,omitempty"`
 }
 
-// NewTicket is one piece of intake. SourceKey makes it idempotent.
-type NewTicket struct {
+// NewJob is one piece of intake. SourceKey makes it idempotent.
+type NewJob struct {
 	Source string
 	// Origin is where the job came from, such as web or linear. Empty works
 	// it out from Source and SourceKey.
 	Origin string
 	// SourceURL links to the original issue or message. Anything but an http
 	// or https URL is dropped.
-	SourceURL      string
-	Repo           string
-	BaseBranch     string
-	IssueNumber    int
-	Title          string
-	Body           string
-	Agent          string
-	Harness        string
-	Model          string
-	RunsOn         []string
-	Vars           map[string]string
-	ParentTicketID string
-	MergeSHA       string
-	CreatedBy      string
-	SourceKey      string
+	SourceURL   string
+	Repo        string
+	BaseBranch  string
+	IssueNumber int
+	Title       string
+	Body        string
+	Agent       string
+	Harness     string
+	Model       string
+	RunsOn      []string
+	Vars        map[string]string
+	ParentJobID string
+	MergeSHA    string
+	CreatedBy   string
+	SourceKey   string
 }
 
-// Input is new text for an existing ticket. SourceKey makes it idempotent.
+// Input is new text for an existing job. SourceKey makes it idempotent.
 type Input struct {
 	Kind      string
 	Author    string
@@ -145,16 +145,16 @@ type Input struct {
 	SourceKey string
 }
 
-// Claim is a run given to a runner, with the ticket and log it works from.
+// Claim is a run given to a runner, with the job and log it works from.
 type Claim struct {
 	Run     runstore.Run
-	Ticket  Ticket
+	Job     Job
 	Entries []Entry
 }
 
 type querier = database.Querier
 
-// New returns the store of jobs and the rest of what tickets owns, in db. It
+// New returns the store of jobs and the rest of what it owns, in db. It
 // reads and writes their runs through runs. The caller opened db and closes it.
 func New(db *database.DB, runs *runstore.Store) *Store {
 	return &Store{db: db, runs: runs, now: time.Now}
@@ -171,7 +171,7 @@ func (s *Store) q() querier { return s.db.Q() }
 
 func (s *Store) forUpdate() string { return s.db.ForUpdate() }
 
-// transaction is one database transaction, which the ticket queries and the
+// transaction is one database transaction, which the job queries and the
 // runs store run on in two ways: the ticket tables' hand-written SQL through
 // the embedded querier, and the runs store's generated queries through Tx, the
 // transaction itself.
@@ -242,52 +242,52 @@ func decodeVars(raw string) (map[string]string, error) {
 	return vars, nil
 }
 
-const ticketColumns = `id,source,origin,source_url,repo,COALESCE(base_branch,''),issue_number,title,state,agent,COALESCE(harness,''),COALESCE(model,''),COALESCE(runs_on,''),COALESCE(vars,''),pr_number,COALESCE(previous_pr_number,0),created_by,human_commits,merged_at,created_at,updated_at,COALESCE(pr_state,''),pr_state_at,pr_opened_at,human_reviews,first_review_at,COALESCE(shipping,''),COALESCE(merge_gate_decision,''),COALESCE(merge_gate_risk,''),COALESCE(merge_gate_reason,''),COALESCE(steward_retries,0),COALESCE(gate_step,''),COALESCE(gate_message,''),COALESCE(gate_details,''),gate_waiting_since,gate_timeout_at,COALESCE(gate_decided_by,''),gate_decided_at,COALESCE(gate_decision,''),COALESCE(gate_reason,''),remaining_timeout_ms,COALESCE(resume_from_step,''),COALESCE(resume_checkpoint_run,''),COALESCE(parent_ticket_id,''),COALESCE(merge_sha,'')`
+const jobColumns = `id,source,origin,source_url,repo,COALESCE(base_branch,''),issue_number,title,state,agent,COALESCE(harness,''),COALESCE(model,''),COALESCE(runs_on,''),COALESCE(vars,''),pr_number,COALESCE(previous_pr_number,0),created_by,human_commits,merged_at,created_at,updated_at,COALESCE(pr_state,''),pr_state_at,pr_opened_at,human_reviews,first_review_at,COALESCE(shipping,''),COALESCE(merge_gate_decision,''),COALESCE(merge_gate_risk,''),COALESCE(merge_gate_reason,''),COALESCE(steward_retries,0),COALESCE(gate_step,''),COALESCE(gate_message,''),COALESCE(gate_details,''),gate_waiting_since,gate_timeout_at,COALESCE(gate_decided_by,''),gate_decided_at,COALESCE(gate_decision,''),COALESCE(gate_reason,''),remaining_timeout_ms,COALESCE(resume_from_step,''),COALESCE(resume_checkpoint_run,''),COALESCE(parent_ticket_id,''),COALESCE(merge_sha,'')`
 
 type scanner interface{ Scan(...any) error }
 
-func scanTicket(row scanner) (Ticket, error) {
-	var ticket Ticket
+func scanJob(row scanner) (Job, error) {
+	var job Job
 	var issue, pr, commits, reviews, remainingTimeout sql.NullInt64
 	var merged, prStateAt, prOpenedAt, firstReview, gateWaitingSince, gateTimeoutAt, gateDecidedAt sql.NullString
 	var runsOn, rawVars, created, updated string
 	var gate jobs.Gate
-	if err := row.Scan(&ticket.ID, &ticket.Source, &ticket.Origin, &ticket.SourceURL, &ticket.Repo, &ticket.BaseBranch, &issue, &ticket.Title, &ticket.State, &ticket.Agent, &ticket.Harness, &ticket.Model, &runsOn, &rawVars, &pr, &ticket.PreviousPRNumber, &ticket.CreatedBy, &commits, &merged, &created, &updated, &ticket.PRState, &prStateAt, &prOpenedAt, &reviews, &firstReview, &ticket.Shipping, &ticket.MergeGateDecision, &ticket.MergeGateRisk, &ticket.MergeGateReason, &ticket.StewardRetries, &gate.Step, &gate.Message, &gate.Details, &gateWaitingSince, &gateTimeoutAt, &gate.DecidedBy, &gateDecidedAt, &gate.Decision, &gate.Reason, &remainingTimeout, &ticket.ResumeFromStep, &ticket.ResumeCheckpointRun, &ticket.ParentTicketID, &ticket.MergeSHA); err != nil {
+	if err := row.Scan(&job.ID, &job.Source, &job.Origin, &job.SourceURL, &job.Repo, &job.BaseBranch, &issue, &job.Title, &job.State, &job.Agent, &job.Harness, &job.Model, &runsOn, &rawVars, &pr, &job.PreviousPRNumber, &job.CreatedBy, &commits, &merged, &created, &updated, &job.PRState, &prStateAt, &prOpenedAt, &reviews, &firstReview, &job.Shipping, &job.MergeGateDecision, &job.MergeGateRisk, &job.MergeGateReason, &job.StewardRetries, &gate.Step, &gate.Message, &gate.Details, &gateWaitingSince, &gateTimeoutAt, &gate.DecidedBy, &gateDecidedAt, &gate.Decision, &gate.Reason, &remainingTimeout, &job.ResumeFromStep, &job.ResumeCheckpointRun, &job.ParentJobID, &job.MergeSHA); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return Ticket{}, ErrNotFound
+			return Job{}, ErrNotFound
 		}
-		return Ticket{}, err
+		return Job{}, err
 	}
-	ticket.RunsOn = splitLabels(runsOn)
+	job.RunsOn = splitLabels(runsOn)
 	var err error
-	if ticket.Vars, err = decodeVars(rawVars); err != nil {
-		return Ticket{}, err
+	if job.Vars, err = decodeVars(rawVars); err != nil {
+		return Job{}, err
 	}
-	ticket.Automation = strings.HasPrefix(ticket.Source, sourceSchedulePrefix)
-	ticket.IssueNumber, ticket.PRNumber = int(issue.Int64), int(pr.Int64)
+	job.Automation = strings.HasPrefix(job.Source, sourceSchedulePrefix)
+	job.IssueNumber, job.PRNumber = int(issue.Int64), int(pr.Int64)
 	if commits.Valid {
 		count := int(commits.Int64)
-		ticket.HumanCommits = &count
+		job.HumanCommits = &count
 	}
-	ticket.MergedAt = database.ParseTime(merged)
-	ticket.PRStateAt = database.ParseTime(prStateAt)
-	ticket.PROpenedAt = database.ParseTime(prOpenedAt)
+	job.MergedAt = database.ParseTime(merged)
+	job.PRStateAt = database.ParseTime(prStateAt)
+	job.PROpenedAt = database.ParseTime(prOpenedAt)
 	if reviews.Valid {
-		ticket.Reviews = &jobs.Reviews{Count: int(reviews.Int64), First: database.ParseTime(firstReview)}
+		job.Reviews = &jobs.Reviews{Count: int(reviews.Int64), First: database.ParseTime(firstReview)}
 	}
-	ticket.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
-	ticket.UpdatedAt = *database.ParseTime(sql.NullString{String: updated, Valid: true})
+	job.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
+	job.UpdatedAt = *database.ParseTime(sql.NullString{String: updated, Valid: true})
 	gate.WaitingSince = database.ParseTime(gateWaitingSince)
 	gate.TimeoutAt = database.ParseTime(gateTimeoutAt)
 	gate.DecidedAt = database.ParseTime(gateDecidedAt)
 	if gate != (jobs.Gate{}) {
-		ticket.Gate = &gate
+		job.Gate = &gate
 	}
 	if remainingTimeout.Valid {
 		ms := remainingTimeout.Int64
-		ticket.RemainingTimeoutMillis = &ms
+		job.RemainingTimeoutMillis = &ms
 	}
-	return ticket, nil
+	return job, nil
 }
 
 // saveJob writes a job's lifecycle as jobs.Decide returned it.
@@ -330,45 +330,45 @@ type linked struct {
 	onMerge []PendingTrigger
 }
 
-// decide asks jobs.Decide what event makes of ticket, records the answer,
-// and returns the ticket as it now stands.
-func (s *Store) decide(ctx context.Context, tx transaction, ticket Ticket, event jobs.Event, with linked, now time.Time) (Ticket, error) {
-	next, effects, err := jobs.Decide(ticket.Job, event, now)
+// decide asks jobs.Decide what event makes of job, records the answer,
+// and returns the job as it now stands.
+func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.Event, with linked, now time.Time) (Job, error) {
+	next, effects, err := jobs.Decide(job.Job, event, now)
 	if err != nil {
-		return ticket, err
+		return job, err
 	}
-	if err := s.record(ctx, tx, ticket, next, effects, with, now); err != nil {
-		return ticket, err
+	if err := s.record(ctx, tx, job, next, effects, with, now); err != nil {
+		return job, err
 	}
-	return loadTicket(ctx, tx, ticket.ID)
+	return loadJob(ctx, tx, job.ID)
 }
 
 // record saves the job jobs.Decide returned and carries out its effects.
-func (s *Store) record(ctx context.Context, tx transaction, ticket Ticket, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
-	if err := saveJob(ctx, tx, ticket.ID, next); err != nil {
+func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
+	if err := saveJob(ctx, tx, job.ID, next); err != nil {
 		return err
 	}
 	for _, effect := range effects {
 		var err error
 		switch effect := effect.(type) {
 		case jobs.Post:
-			err = insertMessage(ctx, tx, ticket, effect.Body, nil, now)
+			err = insertMessage(ctx, tx, job, effect.Body, nil, now)
 		case jobs.Report:
-			err = insertEntry(ctx, tx, ticket.ID, EntryReport, ticket.Agent, effect.Body, nil, now)
+			err = insertEntry(ctx, tx, job.ID, EntryReport, job.Agent, effect.Body, nil, now)
 		case jobs.Log:
-			err = insertEntry(ctx, tx, ticket.ID, effect.Input.Kind, effect.Input.By, effect.Input.Body, nullableString(effect.Input.Key), now)
+			err = insertEntry(ctx, tx, job.ID, effect.Input.Kind, effect.Input.By, effect.Input.Body, nullableString(effect.Input.Key), now)
 		case jobs.Note:
-			err = insertEntry(ctx, tx, ticket.ID, EntryComment, effect.By, effect.Comment.Body, nullableString(effect.Comment.Key), now)
+			err = insertEntry(ctx, tx, job.ID, EntryComment, effect.By, effect.Comment.Body, nullableString(effect.Comment.Key), now)
 		case jobs.Prompt:
-			err = insertEntry(ctx, tx, ticket.ID, EntryCI, authorJidoka, effect.Body, nil, now)
+			err = insertEntry(ctx, tx, job.ID, EntryCI, authorJidoka, effect.Body, nil, now)
 		case jobs.StopRuns:
-			err = s.runs.StopForJob(ctx, tx.Tx, ticket.ID, now)
+			err = s.runs.StopForJob(ctx, tx.Tx, job.ID, now)
 		case jobs.DropCheckpoints:
 			keep := ""
 			if effect.KeepRun {
 				keep = with.run
 			}
-			err = s.runs.DropCheckpoints(ctx, tx.Tx, ticket.ID, keep)
+			err = s.runs.DropCheckpoints(ctx, tx.Tx, job.ID, keep)
 		case jobs.FailRun:
 			// CompleteRun records the run as failed before it records the job.
 		case jobs.StartLinked:
@@ -378,11 +378,11 @@ func (s *Store) record(ctx context.Context, tx transaction, ticket Ticket, next 
 			}
 			err = insertPendingTriggers(ctx, tx, triggers, now)
 		case jobs.RecordTouch:
-			_, err = tx.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, ticket.ID, effect.Touch, effect.By, database.Stamp(now))
+			_, err = tx.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, job.ID, effect.Touch, effect.By, database.Stamp(now))
 		case jobs.ForgetTouches:
-			_, err = tx.ExecContext(ctx, `DELETE FROM human_touches WHERE ticket_id=?`, ticket.ID)
+			_, err = tx.ExecContext(ctx, `DELETE FROM human_touches WHERE ticket_id=?`, job.ID)
 		case jobs.Retell:
-			err = retell(ctx, tx, ticket.ID, effect.Milestones)
+			err = retell(ctx, tx, job.ID, effect.Milestones)
 		default:
 			err = fmt.Errorf("jobs: unknown effect %T", effect)
 		}
@@ -393,44 +393,44 @@ func (s *Store) record(ctx context.Context, tx transaction, ticket Ticket, next 
 	return nil
 }
 
-func loadTicket(ctx context.Context, q querier, id string) (Ticket, error) {
-	return scanTicket(q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE id=?`, id))
+func loadJob(ctx context.Context, q querier, id string) (Job, error) {
+	return scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE id=?`, id))
 }
 
-func (s *Store) loadTicketForUpdate(ctx context.Context, q querier, id string) (Ticket, error) {
-	return scanTicket(q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE id=?`+s.forUpdate(), id))
+func (s *Store) loadJobForUpdate(ctx context.Context, q querier, id string) (Job, error) {
+	return scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE id=?`+s.forUpdate(), id))
 }
 
-func (s *Store) Ticket(ctx context.Context, id string) (Ticket, error) {
-	return loadTicket(ctx, s.q(), id)
+func (s *Store) Job(ctx context.Context, id string) (Job, error) {
+	return loadJob(ctx, s.q(), id)
 }
 
-// ChildTickets lists direct child tickets triggered by parentID, oldest first.
-func (s *Store) ChildTickets(ctx context.Context, parentID string) ([]Ticket, error) {
+// ChildJobs lists direct child jobs triggered by parentID, oldest first.
+func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]Job, error) {
 	if parentID == "" {
-		return []Ticket{}, nil
+		return []Job{}, nil
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE parent_ticket_id=? ORDER BY seq ASC, id ASC`, parentID)
+	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE parent_ticket_id=? ORDER BY seq ASC, id ASC`, parentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	children := []Ticket{}
+	children := []Job{}
 	for rows.Next() {
-		ticket, err := scanTicket(rows)
+		job, err := scanJob(rows)
 		if err != nil {
 			return nil, err
 		}
-		children = append(children, ticket)
+		children = append(children, job)
 	}
 	return children, rows.Err()
 }
 
-// LatestCheckpoint returns the run ID and saved checkpoint of a ticket's
+// LatestCheckpoint returns the run ID and saved checkpoint of a job's
 // latest run when that run failed or timed out and saved a checkpoint, and
 // jobs.ErrNoCheckpoint otherwise.
-func (s *Store) LatestCheckpoint(ctx context.Context, ticketID string) (string, *runnerv1.Checkpoint, error) {
-	latest, ok, err := s.runs.LatestCheckpoint(ctx, ticketID)
+func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *runnerv1.Checkpoint, error) {
+	latest, ok, err := s.runs.LatestCheckpoint(ctx, jobID)
 	if err != nil {
 		return "", nil, err
 	}
@@ -440,8 +440,8 @@ func (s *Store) LatestCheckpoint(ctx context.Context, ticketID string) (string, 
 	return latest.RunID, latest.Checkpoint, nil
 }
 
-func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id,ticket_id,kind,author,body,created_at,consumed_by_run,posted_at FROM ticket_entries WHERE ticket_id=? ORDER BY id`, ticketID)
+func loadEntries(ctx context.Context, q querier, jobID string) ([]Entry, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id,ticket_id,kind,author,body,created_at,consumed_by_run,posted_at FROM ticket_entries WHERE ticket_id=? ORDER BY id`, jobID)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +451,7 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 		var entry Entry
 		var created string
 		var consumed, posted sql.NullString
-		if err := rows.Scan(&entry.ID, &entry.TicketID, &entry.Kind, &entry.Author, &entry.Body, &created, &consumed, &posted); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.JobID, &entry.Kind, &entry.Author, &entry.Body, &created, &consumed, &posted); err != nil {
 			return nil, err
 		}
 		entry.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
@@ -462,89 +462,89 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 	return entries, rows.Err()
 }
 
-// Entries lists a ticket's log, oldest first.
-func (s *Store) Entries(ctx context.Context, ticketID string) ([]Entry, error) {
-	return loadEntries(ctx, s.q(), ticketID)
+// Entries lists a job's log, oldest first.
+func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
+	return loadEntries(ctx, s.q(), jobID)
 }
 
-func insertEntry(ctx context.Context, q querier, ticketID, kind, author, body string, sourceKey any, now time.Time) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, ticketID, kind, author, body, sourceKey, database.Stamp(now))
+func insertEntry(ctx context.Context, q querier, jobID, kind, author, body string, sourceKey any, now time.Time) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, jobID, kind, author, body, sourceKey, database.Stamp(now))
 	return err
 }
 
 // insertMessage adds an outbound message. Only jobs that came from an issue
 // post comments back to GitHub; for all other jobs, the message is marked
 // handled and shows only in Jidoka.
-func insertMessage(ctx context.Context, q querier, ticket Ticket, body string, sourceKey any, now time.Time) error {
+func insertMessage(ctx context.Context, q querier, job Job, body string, sourceKey any, now time.Time) error {
 	var posted any
-	if ticket.IssueNumber == 0 {
+	if job.IssueNumber == 0 {
 		posted = database.Stamp(now)
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, ticket.ID, EntryMessage, authorJidoka, body, sourceKey, database.Stamp(now), posted)
+	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, job.ID, EntryMessage, authorJidoka, body, sourceKey, database.Stamp(now), posted)
 	return err
 }
 
-func ticketForSourceKey(ctx context.Context, q querier, key string) (Ticket, error) {
+func jobForSourceKey(ctx context.Context, q querier, key string) (Job, error) {
 	var id string
 	if err := q.QueryRowContext(ctx, `SELECT ticket_id FROM ticket_entries WHERE source_key=?`, key).Scan(&id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return Ticket{}, ErrNotFound
+			return Job{}, ErrNotFound
 		}
-		return Ticket{}, err
+		return Job{}, err
 	}
-	return loadTicket(ctx, q, id)
+	return loadJob(ctx, q, id)
 }
 
-func (s *Store) findExistingTicket(ctx context.Context, q querier, request NewTicket) (Ticket, error) {
-	existing, err := ticketForSourceKey(ctx, q, request.SourceKey)
+func (s *Store) findExistingJob(ctx context.Context, q querier, request NewJob) (Job, error) {
+	existing, err := jobForSourceKey(ctx, q, request.SourceKey)
 	if err == nil || !errors.Is(err, ErrNotFound) {
 		return existing, err
 	}
 	if request.IssueNumber != 0 {
-		existing, err = scanTicket(q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE repo=? AND issue_number=? AND state IN ('working','waiting','pr_ready')`, request.Repo, request.IssueNumber))
+		existing, err = scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE repo=? AND issue_number=? AND state IN ('working','waiting','pr_ready')`, request.Repo, request.IssueNumber))
 		if err == nil || !errors.Is(err, ErrNotFound) {
 			return existing, err
 		}
 	}
 	if strings.HasPrefix(request.Source, sourceSchedulePrefix) {
-		// An automation runs one ticket at a time. Jidoka no longer
+		// An automation runs one job at a time. Jidoka no longer
 		// follows pull requests, so an open one does not hold the schedule.
-		existing, err = scanTicket(q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE source=? AND state IN (?,?) LIMIT 1`, request.Source, jobs.Working, jobs.Waiting))
+		existing, err = scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE source=? AND state IN (?,?) LIMIT 1`, request.Source, jobs.Working, jobs.Waiting))
 		if err == nil || !errors.Is(err, ErrNotFound) {
 			return existing, err
 		}
 	}
-	return Ticket{}, ErrNotFound
+	return Job{}, ErrNotFound
 }
 
-// CreateTicket returns the existing ticket for a repeated source key or for an
-// issue that already has an active ticket. The bool reports whether it created one.
-func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bool, error) {
+// CreateJob returns the existing job for a repeated source key or for an
+// issue that already has an active job. The bool reports whether it created one.
+func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error) {
 	if request.Source == "" || request.Repo == "" || request.Body == "" || request.Agent == "" || request.SourceKey == "" {
-		return Ticket{}, false, errors.New("source, repo, body, agent and source key are required")
+		return Job{}, false, errors.New("source, repo, body, agent and source key are required")
 	}
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
 	if err != nil {
-		return Ticket{}, false, fmt.Errorf("runs_on: %w", err)
+		return Job{}, false, fmt.Errorf("runs_on: %w", err)
 	}
 	encodedVars, err := encodeVars(request.Vars)
 	if err != nil {
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
 	id, err := randomHex(8)
 	if err != nil {
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
 	id = "t_" + id
-	var ticket Ticket
+	var job Job
 	created := false
 	err = s.inTx(ctx, func(tx transaction) error {
-		existing, err := s.findExistingTicket(ctx, tx, request)
+		existing, err := s.findExistingJob(ctx, tx, request)
 		if err == nil {
-			ticket = existing
+			job = existing
 			return nil
 		}
 		if !errors.Is(err, ErrNotFound) {
@@ -556,7 +556,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 			origin = originOf(request.Source, request.SourceKey)
 		}
 		insertQuery := `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentTicketID, request.MergeSHA, request.CreatedBy, database.Stamp(now), database.Stamp(now)); err != nil {
+		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentJobID, request.MergeSHA, request.CreatedBy, database.Stamp(now), database.Stamp(now)); err != nil {
 			return err
 		}
 		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
@@ -568,96 +568,96 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 			}
 		}
 		created = true
-		ticket, err = loadTicket(ctx, tx, id)
+		job, err = loadJob(ctx, tx, id)
 		return err
 	})
 	if err != nil && database.IsUniqueViolation(err) {
-		if existing, lookupErr := s.findExistingTicket(ctx, s.q(), request); lookupErr == nil {
+		if existing, lookupErr := s.findExistingJob(ctx, s.q(), request); lookupErr == nil {
 			return existing, false, nil
 		}
 	}
-	return ticket, created, err
+	return job, created, err
 }
 
-func hasOtherWorkingScheduleTicket(ctx context.Context, q querier, ticket Ticket) (bool, error) {
-	if !ticket.Automation {
+func hasOtherWorkingScheduleJob(ctx context.Context, q querier, job Job) (bool, error) {
+	if !job.Automation {
 		return false, nil
 	}
 	var otherWorking int
-	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE source=? AND state IN (?,?) AND id<>?`, ticket.Source, jobs.Working, jobs.Waiting, ticket.ID).Scan(&otherWorking); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE source=? AND state IN (?,?) AND id<>?`, job.Source, jobs.Working, jobs.Waiting, job.ID).Scan(&otherWorking); err != nil {
 		return false, err
 	}
 	return otherWorking > 0, nil
 }
 
-// busy reports whether a run of the ticket, or another ticket of its
-// automation, is going, so the ticket cannot run again yet.
-func (s *Store) busy(ctx context.Context, tx transaction, ticket Ticket) (bool, error) {
-	if otherWorking, err := hasOtherWorkingScheduleTicket(ctx, tx, ticket); err != nil || otherWorking {
+// busy reports whether a run of the job, or another job of its
+// automation, is going, so the job cannot run again yet.
+func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error) {
+	if otherWorking, err := hasOtherWorkingScheduleJob(ctx, tx, job); err != nil || otherWorking {
 		return otherWorking, err
 	}
-	active, err := s.runs.ActiveCount(ctx, tx.Tx, ticket.ID)
+	active, err := s.runs.ActiveCount(ctx, tx.Tx, job.ID)
 	return active > 0, err
 }
 
-// AddInput appends new text to an active ticket and applies its state row. The
+// AddInput appends new text to an active job and applies its state row. The
 // bool reports whether the entry was added. It returns jobs.ErrStillWorking
-// when moving a scheduled ticket from pr_ready to working would conflict with
-// another working ticket for the same schedule.
-func (s *Store) AddInput(ctx context.Context, ticketID string, input Input) (Ticket, bool, error) {
-	var ticket Ticket
+// when moving a scheduled job from pr_ready to working would conflict with
+// another working job for the same schedule.
+func (s *Store) AddInput(ctx context.Context, jobID string, input Input) (Job, bool, error) {
+	var job Job
 	added := false
 	err := s.inTx(ctx, func(tx transaction) error {
 		var err error
-		if ticket, err = s.loadTicketForUpdate(ctx, tx, ticketID); err != nil {
+		if job, err = s.loadJobForUpdate(ctx, tx, jobID); err != nil {
 			return err
 		}
 		if input.SourceKey != "" {
-			if _, err = ticketForSourceKey(ctx, tx, input.SourceKey); err == nil {
+			if _, err = jobForSourceKey(ctx, tx, input.SourceKey); err == nil {
 				return nil
 			} else if !errors.Is(err, ErrNotFound) {
 				return err
 			}
 		}
 		event := jobs.InputAdded{Input: jobs.Input{Kind: input.Kind, By: input.Author, Body: input.Body, Key: input.SourceKey}}
-		if ticket.State == jobs.PRReady {
-			if event.ScheduleBusy, err = hasOtherWorkingScheduleTicket(ctx, tx, ticket); err != nil {
+		if job.State == jobs.PRReady {
+			if event.ScheduleBusy, err = hasOtherWorkingScheduleJob(ctx, tx, job); err != nil {
 				return err
 			}
 		}
-		updated, err := s.decide(ctx, tx, ticket, event, linked{}, s.now())
+		updated, err := s.decide(ctx, tx, job, event, linked{}, s.now())
 		if errors.Is(err, jobs.ErrEnded) {
 			return nil
 		}
-		ticket, added = updated, err == nil
+		job, added = updated, err == nil
 		return err
 	})
 	if err != nil {
 		if isScheduleActiveUniqueViolation(err) {
-			return Ticket{}, false, jobs.ErrStillWorking
+			return Job{}, false, jobs.ErrStillWorking
 		}
 		if input.SourceKey != "" && isSourceKeyUniqueViolation(err) {
-			if _, keyErr := ticketForSourceKey(ctx, s.q(), input.SourceKey); keyErr == nil {
-				if existing, lookupErr := s.Ticket(ctx, ticketID); lookupErr == nil {
+			if _, keyErr := jobForSourceKey(ctx, s.q(), input.SourceKey); keyErr == nil {
+				if existing, lookupErr := s.Job(ctx, jobID); lookupErr == nil {
 					return existing, false, nil
 				}
 			}
 		}
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
-	return ticket, added, nil
+	return job, added, nil
 }
 
-// TicketBySourceKey finds the ticket that a piece of intake went to.
-func (s *Store) TicketBySourceKey(ctx context.Context, key string) (Ticket, error) {
-	return ticketForSourceKey(ctx, s.q(), key)
+// JobBySourceKey finds the job that a piece of intake went to.
+func (s *Store) JobBySourceKey(ctx context.Context, key string) (Job, error) {
+	return jobForSourceKey(ctx, s.q(), key)
 }
 
-// TicketFilter picks the tickets a list shows. An empty field matches all.
-type TicketFilter struct {
+// JobFilter picks the jobs a list shows. An empty field matches all.
+type JobFilter struct {
 	State string
-	// States, when non-empty, matches tickets in any of these states, including
-	// "running" and "queued" which distinguish working tickets held by a runner.
+	// States, when non-empty, matches jobs in any of these states, including
+	// "running" and "queued" which distinguish working jobs held by a runner.
 	States []string
 	Repo   string
 	// Source is where the jobs came from, such as web or linear.
@@ -665,14 +665,14 @@ type TicketFilter struct {
 	// Sort orders results: "" or "created" puts newest created first;
 	// "updated" puts most recently updated first.
 	Sort string
-	// Limit caps one page. Zero uses DefaultTicketLimit.
+	// Limit caps one page. Zero uses DefaultJobLimit.
 	Limit int
-	// Offset skips the first Offset matching tickets.
+	// Offset skips the first Offset matching jobs.
 	Offset int
 }
 
-// TicketCounts counts jobs in each UI quick filter within the current repo and source.
-type TicketCounts struct {
+// FilterCounts counts jobs in each UI quick filter within the current repo and source.
+type FilterCounts struct {
 	Queued      int `json:"queued"`
 	Running     int `json:"running"`
 	Waiting     int `json:"waiting"`
@@ -682,23 +682,23 @@ type TicketCounts struct {
 	Cancelled   int `json:"cancelled"`
 }
 
-// TicketPage is one page of tickets, with the total matching count and
-// whether more tickets follow this page.
-type TicketPage struct {
-	Tickets   []Ticket     `json:"tickets"`
+// JobPage is one page of jobs, with the total matching count and
+// whether more jobs follow this page.
+type JobPage struct {
+	Jobs      []Job        `json:"tickets"`
 	Total     int          `json:"total"`
 	Limit     int          `json:"limit"`
 	Offset    int          `json:"offset"`
 	HasMore   bool         `json:"has_more"`
 	DoneTotal *int         `json:"done_total,omitempty"`
 	DoneLimit *int         `json:"done_limit,omitempty"`
-	Counts    TicketCounts `json:"counts"`
+	Counts    FilterCounts `json:"counts"`
 	Sources   []string     `json:"sources"`
 }
 
-// runningExpr is the SQL that says a ticket has a run running, given the
-// tickets that do, which the runs store names. Its arguments are the IDs. The
-// ticket queries never join the run tables.
+// runningExpr is the SQL that says a job has a run running, given the
+// jobs that do, which the runs store names. Its arguments are the IDs. The
+// job queries never join the run tables.
 func runningExpr(running map[string]bool) (string, []any) {
 	if len(running) == 0 {
 		return "0=1", nil
@@ -711,10 +711,10 @@ func runningExpr(running map[string]bool) (string, []any) {
 	return "id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + ")", args
 }
 
-// ticketWhere is the condition a filter puts on tickets, with its arguments.
-// running holds the tickets that have a run running.
-func ticketWhere(filter TicketFilter, running map[string]bool) (string, []any) {
-	runningTicket, runningArgs := runningExpr(running)
+// jobWhere is the condition a filter puts on jobs, with its arguments.
+// running holds the jobs that have a run running.
+func jobWhere(filter JobFilter, running map[string]bool) (string, []any) {
+	runningJob, runningArgs := runningExpr(running)
 	clauses := []string{}
 	args := []any{}
 	states := make([]string, 0, len(filter.States)+1)
@@ -727,10 +727,10 @@ func ticketWhere(filter TicketFilter, running map[string]bool) (string, []any) {
 		for _, state := range states {
 			switch state {
 			case "running":
-				parts = append(parts, `(state='working' AND `+runningTicket+`)`)
+				parts = append(parts, `(state='working' AND `+runningJob+`)`)
 				args = append(args, runningArgs...)
 			case "queued":
-				parts = append(parts, `(state='working' AND NOT `+runningTicket+`)`)
+				parts = append(parts, `(state='working' AND NOT `+runningJob+`)`)
 				args = append(args, runningArgs...)
 			default:
 				parts = append(parts, `state=?`)
@@ -753,22 +753,22 @@ func ticketWhere(filter TicketFilter, running map[string]bool) (string, []any) {
 	return strings.Join(clauses, " AND "), args
 }
 
-func scanTickets(rows *sql.Rows) ([]Ticket, error) {
-	found := []Ticket{}
+func scanJobs(rows *sql.Rows) ([]Job, error) {
+	found := []Job{}
 	for rows.Next() {
-		ticket, err := scanTicket(rows)
+		job, err := scanJob(rows)
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, ticket)
+		found = append(found, job)
 	}
 	return found, rows.Err()
 }
 
-func ticketSummary(ctx context.Context, q querier, repo, source string, running map[string]bool) (TicketCounts, []string, error) {
-	var counts TicketCounts
-	runningTicket, runningArgs := runningExpr(running)
-	rows, err := q.QueryContext(ctx, `SELECT state,`+runningTicket+`,COUNT(*) FROM tickets
+func jobSummary(ctx context.Context, q querier, repo, source string, running map[string]bool) (FilterCounts, []string, error) {
+	var counts FilterCounts
+	runningJob, runningArgs := runningExpr(running)
+	rows, err := q.QueryContext(ctx, `SELECT state,`+runningJob+`,COUNT(*) FROM tickets
   WHERE (?='' OR repo=?) AND (?='' OR origin=?) GROUP BY 1,2`, append(runningArgs, repo, repo, source, source)...)
 	if err != nil {
 		return counts, nil, err
@@ -822,15 +822,15 @@ func ticketSummary(ctx context.Context, q querier, repo, source string, running 
 	return counts, sources, sourceRows.Err()
 }
 
-// ListTicketsPage lists one page of tickets matching the filter, with total
+// ListJobsPage lists one page of jobs matching the filter, with total
 // matching count, filter counts, and available sources.
-func (s *Store) ListTicketsPage(ctx context.Context, filter TicketFilter) (TicketPage, error) {
+func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, error) {
 	limit := filter.Limit
 	if limit <= 0 {
-		limit = DefaultTicketLimit
+		limit = DefaultJobLimit
 	}
-	if limit > MaxTicketLimit {
-		limit = MaxTicketLimit
+	if limit > MaxJobLimit {
+		limit = MaxJobLimit
 	}
 	offset := filter.Offset
 	if offset < 0 {
@@ -841,37 +841,37 @@ func (s *Store) ListTicketsPage(ctx context.Context, filter TicketFilter) (Ticke
 		orderBy = "updated_at DESC, id DESC"
 	}
 
-	var page TicketPage
+	var page JobPage
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
-		// The runs are read in the same snapshot as the tickets, so the
+		// The runs are read in the same snapshot as the jobs, so the
 		// totals, the page and the queued and running counts agree.
 		running, err := s.runs.RunningJobIDsTx(ctx, tx.Tx)
 		if err != nil {
 			return err
 		}
-		where, args := ticketWhere(filter, running)
+		where, args := jobWhere(filter, running)
 		var total int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE `+where, args...).Scan(&total); err != nil {
 			return err
 		}
 
 		pageArgs := append(append([]any{}, args...), limit, offset)
-		rows, err := tx.QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE `+where+` ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, pageArgs...)
+		rows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE `+where+` ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, pageArgs...)
 		if err != nil {
 			return err
 		}
-		found, err := scanTickets(rows)
+		found, err := scanJobs(rows)
 		rows.Close()
 		if err != nil {
 			return err
 		}
 
-		counts, sources, err := ticketSummary(ctx, tx, filter.Repo, filter.Source, running)
+		counts, sources, err := jobSummary(ctx, tx, filter.Repo, filter.Source, running)
 		if err != nil {
 			return err
 		}
-		page = TicketPage{
-			Tickets: found,
+		page = JobPage{
+			Jobs:    found,
 			Total:   total,
 			Limit:   limit,
 			Offset:  offset,
@@ -882,34 +882,34 @@ func (s *Store) ListTicketsPage(ctx context.Context, filter TicketFilter) (Ticke
 		return nil
 	})
 	if err != nil {
-		return TicketPage{}, err
+		return JobPage{}, err
 	}
 	return page, nil
 }
 
-// ListBoardTickets returns every matching active (queued, running, waiting, or
-// in-review) ticket uncapped, plus at most doneLimit of the most recently
-// updated finished tickets.
-func (s *Store) ListBoardTickets(ctx context.Context, filter TicketFilter, doneLimit int) (TicketPage, error) {
+// ListBoardJobs returns every matching active (queued, running, waiting, or
+// in-review) job uncapped, plus at most doneLimit of the most recently
+// updated finished jobs.
+func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit int) (JobPage, error) {
 	if doneLimit <= 0 {
 		doneLimit = DefaultBoardDoneLimit
 	}
-	if doneLimit > MaxTicketLimit {
-		doneLimit = MaxTicketLimit
+	if doneLimit > MaxJobLimit {
+		doneLimit = MaxJobLimit
 	}
 
-	var page TicketPage
+	var page JobPage
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		running, err := s.runs.RunningJobIDsTx(ctx, tx.Tx)
 		if err != nil {
 			return err
 		}
-		where, args := ticketWhere(filter, running)
-		activeRows, err := tx.QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY created_at ASC, id ASC`, args...)
+		where, args := jobWhere(filter, running)
+		activeRows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY created_at ASC, id ASC`, args...)
 		if err != nil {
 			return err
 		}
-		active, err := scanTickets(activeRows)
+		active, err := scanJobs(activeRows)
 		activeRows.Close()
 		if err != nil {
 			return err
@@ -921,26 +921,26 @@ func (s *Store) ListBoardTickets(ctx context.Context, filter TicketFilter, doneL
 		}
 
 		doneArgs := append(append([]any{}, args...), doneLimit)
-		doneRows, err := tx.QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state NOT IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY updated_at DESC, id DESC LIMIT ?`, doneArgs...)
+		doneRows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state NOT IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY updated_at DESC, id DESC LIMIT ?`, doneArgs...)
 		if err != nil {
 			return err
 		}
-		done, err := scanTickets(doneRows)
+		done, err := scanJobs(doneRows)
 		doneRows.Close()
 		if err != nil {
 			return err
 		}
 
-		counts, sources, err := ticketSummary(ctx, tx, filter.Repo, filter.Source, running)
+		counts, sources, err := jobSummary(ctx, tx, filter.Repo, filter.Source, running)
 		if err != nil {
 			return err
 		}
 
-		combined := make([]Ticket, 0, len(active)+len(done))
+		combined := make([]Job, 0, len(active)+len(done))
 		combined = append(combined, active...)
 		combined = append(combined, done...)
-		page = TicketPage{
-			Tickets:   combined,
+		page = JobPage{
+			Jobs:      combined,
 			Total:     len(active) + doneTotal,
 			Limit:     doneLimit,
 			Offset:    0,
@@ -953,61 +953,61 @@ func (s *Store) ListBoardTickets(ctx context.Context, filter TicketFilter, doneL
 		return nil
 	})
 	if err != nil {
-		return TicketPage{}, err
+		return JobPage{}, err
 	}
 	return page, nil
 }
 
-// ListTickets lists the newest tickets that match the filter, newest first.
-func (s *Store) ListTickets(ctx context.Context, filter TicketFilter) ([]Ticket, error) {
-	page, err := s.ListTicketsPage(ctx, filter)
+// ListJobs lists the newest jobs that match the filter, newest first.
+func (s *Store) ListJobs(ctx context.Context, filter JobFilter) ([]Job, error) {
+	page, err := s.ListJobsPage(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
-	return page.Tickets, nil
+	return page.Jobs, nil
 }
 
-// LatestMessage returns the newest thing Jidoka said on a ticket.
-func (s *Store) LatestMessage(ctx context.Context, ticketID string) (string, error) {
+// LatestMessage returns the newest thing Jidoka said on a job.
+func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error) {
 	var body string
-	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, ticketID, EntryMessage).Scan(&body)
+	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, jobID, EntryMessage).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return body, err
 }
 
-// LatestTicketBySource returns the newest ticket from a source.
-func (s *Store) LatestTicketBySource(ctx context.Context, source string) (Ticket, error) {
-	return scanTicket(s.q().QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE source=? ORDER BY seq DESC, id DESC LIMIT 1`, source))
+// LatestJobBySource returns the newest job from a source.
+func (s *Store) LatestJobBySource(ctx context.Context, source string) (Job, error) {
+	return scanJob(s.q().QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE source=? ORDER BY seq DESC, id DESC LIMIT 1`, source))
 }
 
-// ApproveGate approves a ticket waiting at a human approval gate. The ticket
+// ApproveGate approves a job waiting at a human approval gate. The job
 // works again, resuming at nextStep from the checkpoint its last run saved.
-// It returns jobs.ErrNotWaiting when the ticket is not waiting,
+// It returns jobs.ErrNotWaiting when the job is not waiting,
 // ErrInvalidResumeStep when nextStep is empty, or jobs.ErrNoCheckpoint when no
 // resumable checkpoint exists.
-func (s *Store) ApproveGate(ctx context.Context, ticketID, by, reason, nextStep string) (Ticket, error) {
+func (s *Store) ApproveGate(ctx context.Context, jobID, by, reason, nextStep string) (Job, error) {
 	nextStep = strings.TrimSpace(nextStep)
 	if nextStep == "" {
-		return Ticket{}, ErrInvalidResumeStep
+		return Job{}, ErrInvalidResumeStep
 	}
 	event := jobs.GateApproved{By: strings.TrimSpace(by), Reason: strings.TrimSpace(reason), NextStep: nextStep}
-	return s.applyLocked(ctx, ticketID, s.now(), func(tx transaction, ticket Ticket) (jobs.Event, error) {
+	return s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
 		var err error
-		event.CheckpointRun, err = s.resumableRun(ctx, tx, ticketID)
+		event.CheckpointRun, err = s.resumableRun(ctx, tx, jobID)
 		return event, err
 	})
 }
 
-// DenyGate denies a ticket waiting at a human approval gate, which cancels it.
-func (s *Store) DenyGate(ctx context.Context, ticketID, by, reason string) (Ticket, error) {
+// DenyGate denies a job waiting at a human approval gate, which cancels it.
+func (s *Store) DenyGate(ctx context.Context, jobID, by, reason string) (Job, error) {
 	event := jobs.GateDenied{By: strings.TrimSpace(by), Reason: strings.TrimSpace(reason)}
-	return s.applyLocked(ctx, ticketID, s.now(), func(transaction, Ticket) (jobs.Event, error) { return event, nil })
+	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 
-// ExpireGates cancels every waiting ticket whose gate timed out by now.
-func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Ticket, error) {
+// ExpireGates cancels every waiting job whose gate timed out by now.
+func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Job, error) {
 	if now.IsZero() {
 		now = s.now()
 	}
@@ -1028,9 +1028,9 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Ticket, error
 		return nil, err
 	}
 
-	var expired []Ticket
+	var expired []Job
 	for _, id := range ids {
-		ticket, applied, err := s.applyAt(ctx, id, jobs.GateTimedOut{}, now)
+		job, applied, err := s.applyAt(ctx, id, jobs.GateTimedOut{}, now)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
@@ -1038,80 +1038,80 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Ticket, error
 			return expired, err
 		}
 		if applied {
-			expired = append(expired, ticket)
+			expired = append(expired, job)
 		}
 	}
 	return expired, nil
 }
 
-// Cancel ends a ticket. A queued run stops here. A running run is marked, and
+// Cancel ends a job. A queued run stops here. A running run is marked, and
 // told to stop by its next heartbeat. The mark keeps it cancelled even if the
-// ticket runs again before then, so its result never lands on the new run.
-// It returns jobs.ErrEnded when the ticket has already ended.
-func (s *Store) Cancel(ctx context.Context, ticketID, by string) (Ticket, error) {
-	return s.applyLocked(ctx, ticketID, s.now(), func(transaction, Ticket) (jobs.Event, error) { return jobs.Cancel{By: by}, nil })
+// job runs again before then, so its result never lands on the new run.
+// It returns jobs.ErrEnded when the job has already ended.
+func (s *Store) Cancel(ctx context.Context, jobID, by string) (Job, error) {
+	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return jobs.Cancel{By: by}, nil })
 }
 
-// applyLocked loads a ticket for update, builds the event it takes from it,
+// applyLocked loads a job for update, builds the event it takes from it,
 // and records what jobs.Decide makes of it.
-func (s *Store) applyLocked(ctx context.Context, ticketID string, now time.Time, eventFor func(transaction, Ticket) (jobs.Event, error)) (Ticket, error) {
-	var ticket Ticket
+func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, eventFor func(transaction, Job) (jobs.Event, error)) (Job, error) {
+	var job Job
 	err := s.inTx(ctx, func(tx transaction) error {
 		var err error
-		if ticket, err = s.loadTicketForUpdate(ctx, tx, ticketID); err != nil {
+		if job, err = s.loadJobForUpdate(ctx, tx, jobID); err != nil {
 			return err
 		}
-		event, err := eventFor(tx, ticket)
+		event, err := eventFor(tx, job)
 		if err != nil {
 			return err
 		}
-		ticket, err = s.decide(ctx, tx, ticket, event, linked{}, now)
+		job, err = s.decide(ctx, tx, job, event, linked{}, now)
 		return err
 	})
 	if err != nil {
-		return Ticket{}, err
+		return Job{}, err
 	}
-	return ticket, nil
+	return job, nil
 }
 
-// Apply records what jobs.Decide makes of event on a ticket. It returns the
-// ticket as it now stands, and false when the ticket could not take the event
+// Apply records what jobs.Decide makes of event on a job. It returns the
+// job as it now stands, and false when the job could not take the event
 // in its state, so nothing changed.
-func (s *Store) Apply(ctx context.Context, ticketID string, event jobs.Event) (Ticket, bool, error) {
-	return s.applyAt(ctx, ticketID, event, s.now())
+func (s *Store) Apply(ctx context.Context, jobID string, event jobs.Event) (Job, bool, error) {
+	return s.applyAt(ctx, jobID, event, s.now())
 }
 
-func (s *Store) applyAt(ctx context.Context, ticketID string, event jobs.Event, now time.Time) (Ticket, bool, error) {
-	ticket, err := s.applyLocked(ctx, ticketID, now, func(transaction, Ticket) (jobs.Event, error) { return event, nil })
+func (s *Store) applyAt(ctx context.Context, jobID string, event jobs.Event, now time.Time) (Job, bool, error) {
+	job, err := s.applyLocked(ctx, jobID, now, func(transaction, Job) (jobs.Event, error) { return event, nil })
 	var illegal *jobs.IllegalError
 	if errors.As(err, &illegal) {
-		current, err := s.Ticket(ctx, ticketID)
+		current, err := s.Job(ctx, jobID)
 		return current, false, err
 	}
-	return ticket, err == nil, err
+	return job, err == nil, err
 }
 
-// DeleteTicket permanently removes a ticket and every row belonging to it or
-// its runs. It returns ErrNotFound when the ticket does not exist and
-// jobs.ErrStillWorking when the ticket is still working or has a queued or running
+// DeleteJob permanently removes a job and every row belonging to it or
+// its runs. It returns ErrNotFound when the job does not exist and
+// jobs.ErrStillWorking when the job is still working or has a queued or running
 // run.
-func (s *Store) DeleteTicket(ctx context.Context, ticketID string) error {
+func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 	return s.inTx(ctx, func(tx transaction) error {
-		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
+		job, err := s.loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
 			return err
 		}
-		if ticket.State == jobs.Working || ticket.State == jobs.Waiting {
+		if job.State == jobs.Working || job.State == jobs.Waiting {
 			return jobs.ErrStillWorking
 		}
-		active, err := s.runs.ActiveCount(ctx, tx.Tx, ticketID)
+		active, err := s.runs.ActiveCount(ctx, tx.Tx, jobID)
 		if err != nil {
 			return err
 		}
 		if active > 0 {
 			return jobs.ErrStillWorking
 		}
-		if err = s.runs.DeleteForJob(ctx, tx.Tx, ticketID); err != nil {
+		if err = s.runs.DeleteForJob(ctx, tx.Tx, jobID); err != nil {
 			return err
 		}
 		for _, stmt := range []string{
@@ -1121,7 +1121,7 @@ func (s *Store) DeleteTicket(ctx context.Context, ticketID string) error {
 			`DELETE FROM pending_triggers WHERE parent_ticket_id=?`,
 			`DELETE FROM tickets WHERE id=?`,
 		} {
-			if _, err = tx.ExecContext(ctx, stmt, ticketID); err != nil {
+			if _, err = tx.ExecContext(ctx, stmt, jobID); err != nil {
 				return err
 			}
 		}
@@ -1129,60 +1129,60 @@ func (s *Store) DeleteTicket(ctx context.Context, ticketID string) error {
 	})
 }
 
-// Rerun starts a ticket's preset again from the first step, on the same branch.
-// It works on any ticket with nothing running: done, failed, cancelled, or with
+// Rerun starts a job's pipeline again from the first step, on the same branch.
+// It works on any job with nothing running: done, failed, cancelled, or with
 // its pull request open. A cancelled run that has not stopped yet still counts
 // as running. The request is logged as a comment from by, so the
 // next run sees it and the lost-runner count starts again.
-func (s *Store) Rerun(ctx context.Context, ticketID, by string) (Ticket, error) {
-	return s.runAgain(ctx, ticketID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: "Run the job again."}}})
+func (s *Store) Rerun(ctx context.Context, jobID, by string) (Job, error) {
+	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: "Run the job again."}}})
 }
 
 // RerunFromStep resumes a failed job from fromStep using the checkpoint saved
 // by its latest failed run. It returns jobs.ErrNoCheckpoint when the latest run
 // has no saved checkpoint, or jobs.ErrStillWorking when a run is still active.
-func (s *Store) RerunFromStep(ctx context.Context, ticketID, by, fromStep string) (Ticket, error) {
+func (s *Store) RerunFromStep(ctx context.Context, jobID, by, fromStep string) (Job, error) {
 	fromStep = strings.TrimSpace(fromStep)
 	if fromStep == "" {
-		return Ticket{}, ErrInvalidResumeStep
+		return Job{}, ErrInvalidResumeStep
 	}
-	return s.runAgain(ctx, ticketID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s.", fromStep)}}, FromStep: fromStep})
+	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s.", fromStep)}}, FromStep: fromStep})
 }
 
-// Reply adds comments to an ended ticket and runs it again on the same
+// Reply adds comments to an ended job and runs it again on the same
 // branch. The new run's prompt is the whole log, so it sees them. It returns
-// jobs.ErrStillWorking while any run of the ticket is queued or running.
-func (s *Store) Reply(ctx context.Context, ticketID, by string, comments []jobs.Comment) (Ticket, error) {
-	return s.runAgain(ctx, ticketID, jobs.RunAgain{By: by, Touch: jobs.TouchReply, Comments: comments})
+// jobs.ErrStillWorking while any run of the job is queued or running.
+func (s *Store) Reply(ctx context.Context, jobID, by string, comments []jobs.Comment) (Job, error) {
+	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchReply, Comments: comments})
 }
 
-func (s *Store) runAgain(ctx context.Context, ticketID string, event jobs.RunAgain) (Ticket, error) {
-	ticket, err := s.applyLocked(ctx, ticketID, s.now(), func(tx transaction, ticket Ticket) (jobs.Event, error) {
+func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain) (Job, error) {
+	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
 		var err error
-		if event.Busy, err = s.busy(ctx, tx, ticket); err != nil {
+		if event.Busy, err = s.busy(ctx, tx, job); err != nil {
 			return nil, err
 		}
 		if event.FromStep != "" {
-			event.CheckpointRun, err = s.resumableRun(ctx, tx, ticketID)
+			event.CheckpointRun, err = s.resumableRun(ctx, tx, jobID)
 		}
 		return event, err
 	})
 	if err != nil && isScheduleActiveUniqueViolation(err) {
-		return Ticket{}, jobs.ErrStillWorking
+		return Job{}, jobs.ErrStillWorking
 	}
-	return ticket, err
+	return job, err
 }
 
-// resumableRun is the ticket's latest run when it saved a checkpoint a new
+// resumableRun is the job's latest run when it saved a checkpoint a new
 // run can resume from, or empty.
-func (s *Store) resumableRun(ctx context.Context, tx transaction, ticketID string) (string, error) {
-	latest, _, err := s.runs.LatestCheckpointTx(ctx, tx.Tx, ticketID)
+func (s *Store) resumableRun(ctx context.Context, tx transaction, jobID string) (string, error) {
+	latest, _, err := s.runs.LatestCheckpointTx(ctx, tx.Tx, jobID)
 	return latest.RunID, err
 }
 
-// retell makes the ticket's tracker hear these milestones again.
-func retell(ctx context.Context, q querier, ticketID string, milestones []jobs.Milestone) error {
-	args := []any{ticketID}
+// retell makes the job's tracker hear these milestones again.
+func retell(ctx context.Context, q querier, jobID string, milestones []jobs.Milestone) error {
+	args := []any{jobID}
 	for _, milestone := range milestones {
 		args = append(args, milestone)
 	}
@@ -1191,27 +1191,27 @@ func retell(ctx context.Context, q querier, ticketID string, milestones []jobs.M
 	return err
 }
 
-// TicketsAwaitingRun lists working tickets with no queued or running agent run.
-// The tickets and the runs are read in one snapshot.
-func (s *Store) TicketsAwaitingRun(ctx context.Context) ([]Ticket, error) {
-	tickets := []Ticket{}
+// JobsAwaitingRun lists working jobs with no queued or running agent run.
+// The jobs and the runs are read in one snapshot.
+func (s *Store) JobsAwaitingRun(ctx context.Context) ([]Job, error) {
+	awaiting := []Job{}
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		active, err := s.runs.ActiveAgentJobs(ctx, tx.Tx)
 		if err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state=? ORDER BY created_at`, jobs.Working)
+		rows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state=? ORDER BY created_at`, jobs.Working)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			ticket, err := scanTicket(rows)
+			job, err := scanJob(rows)
 			if err != nil {
 				return err
 			}
-			if !active[ticket.ID] {
-				tickets = append(tickets, ticket)
+			if !active[job.ID] {
+				awaiting = append(awaiting, job)
 			}
 		}
 		return rows.Err()
@@ -1219,49 +1219,49 @@ func (s *Store) TicketsAwaitingRun(ctx context.Context) ([]Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tickets, nil
+	return awaiting, nil
 }
 
 // TurnsSinceHuman counts agent runs since the last input entry (human input or
 // automatic PR Steward requeue). Input not yet given to a run means none have
 // happened since.
-func (s *Store) TurnsSinceHuman(ctx context.Context, ticketID string) (int, error) {
+func (s *Store) TurnsSinceHuman(ctx context.Context, jobID string) (int, error) {
 	var consumed sql.NullString
-	err := s.q().QueryRowContext(ctx, `SELECT consumed_by_run FROM ticket_entries WHERE ticket_id=? AND kind IN (?,?,?,?) ORDER BY id DESC LIMIT 1`, ticketID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&consumed)
+	err := s.q().QueryRowContext(ctx, `SELECT consumed_by_run FROM ticket_entries WHERE ticket_id=? AND kind IN (?,?,?,?) ORDER BY id DESC LIMIT 1`, jobID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&consumed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
 	if err != nil || !consumed.Valid {
 		return 0, err
 	}
-	return s.runs.AgentRunsSince(ctx, ticketID, consumed.String)
+	return s.runs.AgentRunsSince(ctx, jobID, consumed.String)
 }
 
-// LastReport returns the text of the ticket's newest agent report.
-func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error) {
+// LastReport returns the text of the job's newest agent report.
+func (s *Store) LastReport(ctx context.Context, jobID string) (string, error) {
 	var body string
-	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, ticketID, EntryReport).Scan(&body)
+	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, jobID, EntryReport).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return body, err
 }
 
-// QueueRun adds an agent run for a working ticket. The state is read in the same
-// transaction, so a ticket that was cancelled or merged a moment ago gets no run.
+// QueueRun adds an agent run for a working job. The state is read in the same
+// transaction, so a job that was cancelled or merged a moment ago gets no run.
 // factorySnapshot is the hash of the factory and settings the run is promised,
 // which the run keeps for its whole life. keep stores the snapshot it names, or
 // marks it as used, in the same transaction, so a prune can never delete it
 // from under the run. An empty hash queues a run with no snapshot, and keep is
 // not called.
-func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot Snapshot) (runstore.Run, error) {
+func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot) (runstore.Run, error) {
 	var run runstore.Run
 	err := s.inTx(ctx, func(tx transaction) error {
-		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
+		job, err := s.loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
 			return err
 		}
-		if ticket.State != jobs.Working {
+		if job.State != jobs.Working {
 			return jobs.ErrNotWorking
 		}
 		hash := ""
@@ -1272,10 +1272,10 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot
 			hash = snapshot.Hash()
 		}
 		run, err = s.runs.Enqueue(ctx, tx.Tx, runstore.NewRun{
-			JobID:           ticketID,
+			JobID:           jobID,
 			Harness:         harness,
-			ResumeFromStep:  ticket.ResumeFromStep,
-			CheckpointRunID: ticket.ResumeCheckpointRun,
+			ResumeFromStep:  job.ResumeFromStep,
+			CheckpointRunID: job.ResumeCheckpointRun,
 			FactorySnapshot: hash,
 		}, s.now())
 		return err
@@ -1283,9 +1283,9 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot
 	return run, err
 }
 
-// firstAccepted returns the first queued run for these harnesses whose ticket
+// firstAccepted returns the first queued run for these harnesses whose job
 // accept allows, or ErrNotFound.
-func (s *Store) firstAccepted(ctx context.Context, harnesses []string, accept func(runstore.Run, Ticket) bool) (runstore.Run, error) {
+func (s *Store) firstAccepted(ctx context.Context, harnesses []string, accept func(runstore.Run, Job) bool) (runstore.Run, error) {
 	// Page through the queue, so runs this runner cannot take never hide a
 	// run it can behind them.
 	for offset := 0; ; offset += claimPage {
@@ -1297,11 +1297,11 @@ func (s *Store) firstAccepted(ctx context.Context, harnesses []string, accept fu
 			if accept == nil {
 				return run, nil
 			}
-			ticket, err := loadTicket(ctx, s.q(), run.JobID)
+			job, err := loadJob(ctx, s.q(), run.JobID)
 			if err != nil {
 				return runstore.Run{}, err
 			}
-			if accept(run, ticket) {
+			if accept(run, job) {
 				return run, nil
 			}
 		}
@@ -1317,9 +1317,9 @@ var claimPage = 500
 const maxClaimRetries = 32
 
 // ClaimRun gives the oldest queued run for these harnesses that accept allows,
-// given the run and its ticket, to a runner, and marks waiting input as read by
+// given the run and its job, to a runner, and marks waiting input as read by
 // it. A nil accept allows every run. It returns nil when no such run is queued.
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Ticket) bool) (*Claim, error) {
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool) (*Claim, error) {
 	if len(harnesses) == 0 {
 		return nil, nil
 	}
@@ -1333,8 +1333,8 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 		}
 		var claim *Claim
 		err = s.inTx(ctx, func(tx transaction) error {
-			// Global lock order: tickets FOR UPDATE before updating runs.
-			_, err := s.loadTicketForUpdate(ctx, tx, candidate.JobID)
+			// Global lock order: jobs FOR UPDATE before updating runs.
+			_, err := s.loadJobForUpdate(ctx, tx, candidate.JobID)
 			if errors.Is(err, ErrNotFound) {
 				return runstore.ErrContended
 			}
@@ -1345,7 +1345,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 			if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
 				return err
 			}
-			// The ticket moves from queued to running, so it has changed.
+			// The job moves from queued to running, so it has changed.
 			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.JobID); err != nil {
 				return err
 			}
@@ -1358,7 +1358,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 			if err != nil {
 				return err
 			}
-			ticket, err := loadTicket(ctx, tx, candidate.JobID)
+			job, err := loadJob(ctx, tx, candidate.JobID)
 			if err != nil {
 				return err
 			}
@@ -1366,7 +1366,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 			if err != nil {
 				return err
 			}
-			claim = &Claim{Run: run, Ticket: ticket, Entries: entries}
+			claim = &Claim{Run: run, Job: job, Entries: entries}
 			return nil
 		})
 		if errors.Is(err, runstore.ErrContended) {
@@ -1381,12 +1381,12 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Time) (bool, error) {
 	cancel := false
 	err := s.inTx(ctx, func(tx transaction) error {
-		ticketID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
 		if err != nil {
 			return err
 		}
-		// Global lock order: tickets FOR UPDATE -> runs FOR UPDATE.
-		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
+		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
+		job, err := s.loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
 			return err
 		}
@@ -1394,26 +1394,26 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 		if err != nil {
 			return err
 		}
-		cancel = run.ShouldStop(ticket.State == jobs.Working)
+		cancel = run.ShouldStop(job.State == jobs.Working)
 		return s.runs.Renew(ctx, tx.Tx, runID, leaseUntil)
 	})
 	return cancel, err
 }
 
-// CompleteRun records a run's end. When the run was its working ticket's
+// CompleteRun records a run's end. When the run was its working job's
 // turn, ended says how the run went and jobs.Decide says what becomes of the
-// ticket; the store fills in the run's final status and whether input arrived
-// meanwhile. It returns the updated ticket and true when the ticket moved.
-func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []PendingTrigger) (Ticket, bool, error) {
-	var updated Ticket
+// job; the store fills in the run's final status and whether input arrived
+// meanwhile. It returns the updated job and true when the job moved.
+func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []PendingTrigger) (Job, bool, error) {
+	var updated Job
 	var transitioned bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		ticketID, err := s.runs.JobOf(ctx, tx.Tx, completion.RunID)
+		jobID, err := s.runs.JobOf(ctx, tx.Tx, completion.RunID)
 		if err != nil {
 			return err
 		}
-		// Global lock order: tickets FOR UPDATE -> runs FOR UPDATE.
-		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
+		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
+		job, err := s.loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
 			return err
 		}
@@ -1421,7 +1421,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		if err != nil {
 			return err
 		}
-		final, err := runs.Decide(run, runs.Ended{Reported: completion.Status, Turn: ticket.State == jobs.Working})
+		final, err := runs.Decide(run, runs.Ended{Reported: completion.Status, Turn: job.State == jobs.Working})
 		if err != nil {
 			return err
 		}
@@ -1431,19 +1431,19 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 			checkpoint = nil
 		}
 
-		// A cancelled run never moves its ticket, which may already be running again.
-		isTurn := ticket.State == jobs.Working && !run.CancelRequested
+		// A cancelled run never moves its job, which may already be running again.
+		isTurn := job.State == jobs.Working && !run.CancelRequested
 		now := s.now()
 		var next jobs.Job
 		var effects []jobs.Effect
 		if isTurn {
 			ended.Status = status
 			var waiting int
-			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ticket_entries WHERE ticket_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, ticket.ID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&waiting); err != nil {
+			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ticket_entries WHERE ticket_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, job.ID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&waiting); err != nil {
 				return err
 			}
 			ended.UnreadInput = waiting > 0
-			if next, effects, err = jobs.Decide(ticket.Job, ended, now); err != nil {
+			if next, effects, err = jobs.Decide(job.Job, ended, now); err != nil {
 				return err
 			}
 			for _, effect := range effects {
@@ -1461,22 +1461,22 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		if !isTurn {
 			return nil
 		}
-		if err = s.record(ctx, tx, ticket, next, effects, linked{run: completion.RunID, step: triggers, onMerge: onMerge}, now); err != nil {
+		if err = s.record(ctx, tx, job, next, effects, linked{run: completion.RunID, step: triggers, onMerge: onMerge}, now); err != nil {
 			return err
 		}
-		updated, err = loadTicket(ctx, tx, ticket.ID)
+		updated, err = loadJob(ctx, tx, job.ID)
 		transitioned = err == nil
 		return err
 	})
 	if err != nil {
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
 	return updated, transitioned, nil
 }
 
-// ActiveTicketFor finds the active ticket on an issue or PR number.
-func (s *Store) ActiveTicketFor(ctx context.Context, repo string, number int) (Ticket, error) {
-	return scanTicket(s.q().QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE repo=? AND (issue_number=? OR pr_number=?) AND state IN (?,?,?) ORDER BY created_at DESC LIMIT 1`, repo, number, number, jobs.Working, jobs.Waiting, jobs.PRReady))
+// ActiveJobFor finds the active job on an issue or PR number.
+func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (Job, error) {
+	return scanJob(s.q().QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE repo=? AND (issue_number=? OR pr_number=?) AND state IN (?,?,?) ORDER BY created_at DESC LIMIT 1`, repo, number, number, jobs.Working, jobs.Waiting, jobs.PRReady))
 }
 
 // Cursor returns a source's stored position. The bool is false on first use.

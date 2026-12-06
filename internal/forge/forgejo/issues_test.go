@@ -51,13 +51,13 @@ func newTracking(t *testing.T) *tracking {
 	log := &bytes.Buffer{}
 	poller := &sources.Poller{
 		Tracker: tracker,
-		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, Preset: "default", Repositories: []string{watched}},
+		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, DefaultPipeline: "default", Repositories: []string{watched}},
 		Intake: &sources.Intake{
-			Store:         store,
-			FactoryStore:  factory.NewStore(db, runs),
-			DefaultPreset: "default",
-			Repositories:  []string{watched},
-			Presets:       func(name string) (factory.Preset, bool) { return factory.Preset{Name: name}, name == "default" },
+			Store:           store,
+			FactoryStore:    factory.NewStore(db, runs),
+			DefaultPipeline: "default",
+			Repositories:    []string{watched},
+			Pipelines:       func(name string) (factory.Pipeline, bool) { return factory.Pipeline{Name: name}, name == "default" },
 		},
 		Store:          store,
 		Interval:       time.Minute,
@@ -88,9 +88,9 @@ func (p *tracking) labelled(title, login string, seconds int) (*fakeforgejo.Issu
 	return issue, number
 }
 
-func (p *tracking) jobs(t *testing.T) []jobstore.Ticket {
+func (p *tracking) jobs(t *testing.T) []jobstore.Job {
 	t.Helper()
-	listed, err := p.store.ListTickets(t.Context(), jobstore.TicketFilter{})
+	listed, err := p.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func (p *tracking) jobs(t *testing.T) []jobstore.Ticket {
 
 func (p *tracking) state(t *testing.T, id string) jobs.State {
 	t.Helper()
-	found, err := p.store.Ticket(t.Context(), id)
+	found, err := p.store.Job(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestForgejoIssuesStartOnlyTheJobsAnAllowedPersonLabelled(t *testing.T) {
 	if job.Source != "forgejo" || job.Repo != watched || job.SourceURL != "https://forgejo.test/owner/app/issues/"+strconv.Itoa(number) {
 		t.Fatalf("job = %+v", job)
 	}
-	if found, err := p.store.TicketBySourceKey(t.Context(), key); err != nil || found.ID != job.ID {
+	if found, err := p.store.JobBySourceKey(t.Context(), key); err != nil || found.ID != job.ID {
 		t.Fatalf("source key %s = %+v, %v", key, found, err)
 	}
 	for _, want := range []string{`user "eve" may not start jobs`, "who assigned it is not known"} {
@@ -249,7 +249,7 @@ func TestForgejoIssuesFinishClosesTheIssueWithThePullRequestLinked(t *testing.T)
 	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := p.store.Ticket(t.Context(), job.ID)
+	listed, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

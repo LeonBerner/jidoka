@@ -706,7 +706,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 		GateDetails: "all smoke tests passed",
 		Checkpoint:  wantCP,
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "notify", Preset: "audit", Vars: map[string]string{"env": "staging"}},
+			{Step: "notify", Pipeline: "audit", Vars: map[string]string{"env": "staging"}},
 		},
 		Stages: []runnerv1.StageResult{
 			{Name: "staging", Kind: "step", State: string(runner.StateSucceeded)},
@@ -741,10 +741,10 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	}
 
 	req := fixtureRequest()
-	req.ParentTicketID = "t_parent_kube"
+	req.ParentJobID = "t_parent_kube"
 	req.Steps = []runnerv1.Step{
 		{Name: "staging", Run: "deploy.sh staging"},
-		{Name: "notify", Trigger: &runnerv1.Trigger{Preset: "audit", Vars: map[string]string{"env": "staging"}}},
+		{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
 		{Name: "approve-prod", Gate: wantGate},
 		{Name: "prod", Run: "deploy.sh prod"},
 	}
@@ -753,10 +753,10 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	if !deleted {
 		t.Fatal("expected Kubernetes Job to be deleted")
 	}
-	if gotRequest.ParentTicketID != "t_parent_kube" {
-		t.Fatalf("sandbox received ParentTicketID = %q, want t_parent_kube", gotRequest.ParentTicketID)
+	if gotRequest.ParentJobID != "t_parent_kube" {
+		t.Fatalf("sandbox received ParentTicketID = %q, want t_parent_kube", gotRequest.ParentJobID)
 	}
-	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Preset != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
+	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Pipeline != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
 		t.Fatalf("sandbox received trigger step = %+v", gotRequest.Steps)
 	}
 	if gotRequest.Steps[2].Gate == nil || *gotRequest.Steps[2].Gate != *wantGate {
@@ -765,7 +765,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	if result.State != runner.StateWaiting || result.GateStep != "approve-prod" || result.GateDetails != "all smoke tests passed" {
 		t.Fatalf("result = %+v", result)
 	}
-	if len(result.Triggers) != 1 || result.Triggers[0].Step != "notify" || result.Triggers[0].Preset != "audit" || result.Triggers[0].Vars["env"] != "staging" {
+	if len(result.Triggers) != 1 || result.Triggers[0].Step != "notify" || result.Triggers[0].Pipeline != "audit" || result.Triggers[0].Vars["env"] != "staging" {
 		t.Fatalf("result.Triggers = %+v", result.Triggers)
 	}
 	if result.Checkpoint == nil || result.Checkpoint.BaseSHA != wantCP.BaseSHA || result.Checkpoint.ControlFiles["smoke.md"] != "all smoke tests passed\n" {

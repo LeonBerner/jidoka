@@ -8,7 +8,7 @@ var validControlFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 // inside $JIDOKA_DIR (no slashes, no leading dot, no path traversal).
 func ValidControlFileName(name string) bool { return validControlFileName.MatchString(name) }
 
-// StepsHarness is the one kind of run: a preset's steps. A runner that does not
+// StepsHarness is the one kind of run: a pipeline's steps. A runner that does not
 // offer it is an older runner that cannot run steps.
 const StepsHarness = "steps"
 
@@ -57,17 +57,17 @@ type Completion struct {
 	// files saved when a step after checkout fails or pauses at a gate, so the
 	// job can resume from a later step.
 	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
-	// Triggers lists downstream presets recorded by trigger steps during the run.
+	// Triggers lists downstream pipelines recorded by trigger steps during the run.
 	Triggers []TriggerRequest `json:"triggers,omitempty"`
 }
 
-// TriggerRequest records a downstream preset triggered by a trigger step during
+// TriggerRequest records a downstream pipeline triggered by a trigger step during
 // a run. The control plane creates the linked child job when the run completes
 // or pauses at a gate, so sandboxed runners never call the API mid-run.
 type TriggerRequest struct {
-	Step   string            `json:"step"`
-	Preset string            `json:"preset"`
-	Vars   map[string]string `json:"vars,omitempty"`
+	Step     string            `json:"step"`
+	Pipeline string            `json:"preset"`
+	Vars     map[string]string `json:"vars,omitempty"`
 }
 
 // CheckpointControlFiles lists the $JIDOKA_DIR control files persisted in a
@@ -109,7 +109,7 @@ func (c *Checkpoint) SizeBytes() int {
 type Ship struct {
 	// Verdict is the verdict in review.json, or empty when there was none.
 	Verdict string `json:"verdict,omitempty"`
-	// WithoutReview means the preset has no review step, so no verdict is
+	// WithoutReview means the pipeline has no review step, so no verdict is
 	// needed.
 	WithoutReview bool `json:"without_review,omitempty"`
 	// Hold says why the pull request must stay open, such as an invalid

@@ -19,8 +19,8 @@ const testRunID = "run_0123456789abcdef01234567"
 func stepsRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
 		RunID:         testRunID,
-		TicketID:      "t_1",
-		Preset:        "coding",
+		JobID:         "t_1",
+		Pipeline:      "coding",
 		Repository:    "owner/repo",
 		Branch:        "jidoka/t_1",
 		Vars:          map[string]string{"repo": "owner/repo"},
@@ -520,7 +520,7 @@ func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
 	}
 }
 
-func TestStepsReceivePresetInputsWithoutCollidingWithBuiltins(t *testing.T) {
+func TestStepsReceivePipelineInputsWithoutCollidingWithBuiltins(t *testing.T) {
 	request := stepsRequest(runnerv1.Step{
 		Name: "inspect",
 		Run:  `printf '%s|%s|%s|%s|%s|%s|%s|%s' "$JIDOKA_REPO" "$JIDOKA_AUTO_MERGE" "$JIDOKA_BRANCH" "$JIDOKA_PRESET" "$JIDOKA_INPUT_ENVIRONMENT" "$JIDOKA_INPUT_BRANCH" "$JIDOKA_INPUT_AUTO_MERGE" "${JIDOKA_INPUT_EMPTY+set}:${JIDOKA_INPUT_EMPTY}" > out`,

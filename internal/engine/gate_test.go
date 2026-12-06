@@ -29,9 +29,9 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	expired := newTicket(t, e, "api-expired")
-	future := newTicket(t, e, "api-future")
-	noTimeout := newTicket(t, e, "api-no-timeout")
+	expired := newJob(t, e, "api-expired")
+	future := newJob(t, e, "api-future")
+	noTimeout := newJob(t, e, "api-no-timeout")
 
 	waitAtGates(t, e, map[string]jobs.Pause{
 		expired.ID:   {Step: "approve", Message: "Go?", Timeout: time.Hour},
@@ -44,7 +44,7 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gotExpired, err := e.Store.Ticket(t.Context(), expired.ID)
+	gotExpired, err := e.Store.Job(t.Context(), expired.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 		t.Fatalf("noTimeout ticket state = %q, want waiting", state(t, e, noTimeout.ID))
 	}
 
-	// No run was queued for any of the waiting or timed-out tickets.
+	// No run was queued for any of the waiting or timed-out jobs.
 	req, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req != nil {
 		t.Fatalf("Assign = (%+v, %v), want nil", req, err)
@@ -70,7 +70,7 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 
 func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"default": {
 			Name:    "default",
 			Timeout: 60 * time.Minute,
@@ -85,7 +85,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	ticket := newTicket(t, e, "api")
+	job := newJob(t, e, "api")
 	req1 := assignRun(t, e)
 	if req1.TimeoutMillis != (60 * time.Minute).Milliseconds() {
 		t.Fatalf("req1.TimeoutMillis = %d, want %d", req1.TimeoutMillis, (60 * time.Minute).Milliseconds())
@@ -105,7 +105,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		t.Fatalf("Complete(RunWaiting): %v", err)
 	}
 
-	paused, err := e.Store.Ticket(t.Context(), ticket.ID)
+	paused, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,11 +119,11 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 
 	// Wait 5 hours at the gate — wait time does NOT consume run budget.
 	now = now.Add(5 * time.Hour)
-	if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "looks good", "implement"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "looks good", "implement"); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 
-	// Resumed run receives remaining 45m budget instead of full 60m preset timeout.
+	// Resumed run receives remaining 45m budget instead of full 60m pipeline timeout.
 	req2 := assignRun(t, e)
 	if req2.TimeoutMillis != wantRemaining {
 		t.Fatalf("req2.TimeoutMillis = %d, want %d", req2.TimeoutMillis, wantRemaining)
@@ -140,7 +140,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Complete(second RunWaiting): %v", err)
 	}
-	if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "ship", "implement"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship", "implement"); err != nil {
 		t.Fatalf("second ApproveGate: %v", err)
 	}
 	req3 := assignRun(t, e)
@@ -153,7 +153,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 	t.Run("preset timeout", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:    "default",
 				Timeout: 60 * time.Minute,
@@ -172,7 +172,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		ticket := newTicket(t, e, "api")
+		job := newJob(t, e, "api")
 
 		// Run 1 runs for 45 minutes and pauses at approve-spec -> 15m remaining.
 		req1 := assignRun(t, e)
@@ -189,7 +189,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}
 
 		// Approve gate -> Run 2 resumes at implement with 15m remaining budget.
-		if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "ship it", "implement"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		req2 := assignRun(t, e)
@@ -202,7 +202,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}
 
 		// Review feedback arrives while Run 2 is executing, and Run 2 succeeds with an open PR.
-		if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{
+		if _, added, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{
 			Kind:      jobstore.EntryReview,
 			Author:    "bob",
 			Body:      "Please add a regression test",
@@ -215,7 +215,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 			t.Fatalf("Complete(RunSucceeded): %v", err)
 		}
 
-		got, err := e.Store.Ticket(t.Context(), ticket.ID)
+		got, err := e.Store.Job(t.Context(), job.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +229,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 			t.Fatalf("gate history = %+v, want preserved approval", got.Gate)
 		}
 
-		// Run 3 is a brand-new full follow-up run and receives the full 60m preset timeout.
+		// Run 3 is a brand-new full follow-up run and receives the full 60m pipeline timeout.
 		req3 := assignRun(t, e)
 		wantFull := (60 * time.Minute).Milliseconds()
 		if req3.TimeoutMillis != wantFull {
@@ -248,7 +248,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete(Run 3 RunWaiting): %v", err)
 		}
-		paused3, err := e.Store.Ticket(t.Context(), ticket.ID)
+		paused3, err := e.Store.Job(t.Context(), job.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,7 +261,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 	t.Run("control-plane default timeout", func(t *testing.T) {
 		e := newEngine(t)
 		e.RunTimeout = 40 * time.Minute
-		e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name: "default",
 				Steps: []runnerv1.Step{
@@ -278,7 +278,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		ticket := newTicket(t, e, "api")
+		job := newJob(t, e, "api")
 		req1 := assignRun(t, e)
 		now = now.Add(30 * time.Minute)
 		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
@@ -288,14 +288,14 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete(RunWaiting): %v", err)
 		}
-		if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "", "implement"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		req2 := assignRun(t, e)
 		if req2.TimeoutMillis != (10 * time.Minute).Milliseconds() {
 			t.Fatalf("req2.TimeoutMillis = %d, want %d", req2.TimeoutMillis, (10 * time.Minute).Milliseconds())
 		}
-		if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{
+		if _, added, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{
 			Kind:      jobstore.EntryComment,
 			Author:    "bob",
 			Body:      "Follow up",
@@ -319,7 +319,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 
 	t.Run("interrupted post-gate run preserves remaining timeout", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:    "default",
 				Timeout: 60 * time.Minute,
@@ -334,7 +334,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		ticket := newTicket(t, e, "api")
+		job := newJob(t, e, "api")
 		req1 := assignRun(t, e)
 		now = now.Add(45 * time.Minute)
 		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
@@ -344,7 +344,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete(RunWaiting): %v", err)
 		}
-		if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "", "implement"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 
@@ -354,7 +354,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 			t.Fatalf("req2 = (timeout=%d, resume=%q), want (%d, implement)", req2.TimeoutMillis, req2.ResumeFromStep, wantRemaining)
 		}
 
-		// Runner shutdown reports RunCancelled on a working ticket -> RunInterrupted.
+		// Runner shutdown reports RunCancelled on a working job -> RunInterrupted.
 		if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 			t.Fatalf("Complete(RunCancelled): %v", err)
 		}
@@ -378,7 +378,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	ticket := newTicket(t, e, "api")
+	job := newJob(t, e, "api")
 	req1 := assignRun(t, e)
 
 	// Run consumes entire 1h budget before pausing at gate.
@@ -389,7 +389,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Complete(RunWaiting): %v", err)
 	}
-	paused, err := e.Store.Ticket(t.Context(), ticket.ID)
+	paused, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 		t.Fatalf("RemainingTimeoutMillis = %v, want 0", paused.RemainingTimeoutMillis)
 	}
 
-	if _, err := e.Store.ApproveGate(t.Context(), ticket.ID, "alice", "", "work"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work"); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	if err := e.Tick(t.Context()); err != nil {
@@ -408,17 +408,17 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	if err != nil || req2 != nil {
 		t.Fatalf("Assign with exhausted budget = (%+v, %v), want (nil, nil)", req2, err)
 	}
-	if got := state(t, e, ticket.ID); got != jobs.Failed {
+	if got := state(t, e, job.ID); got != jobs.Failed {
 		t.Fatalf("state = %q, want %q", got, jobs.Failed)
 	}
-	if msg := lastMessage(t, e, ticket.ID); msg == "" {
+	if msg := lastMessage(t, e, job.ID); msg == "" {
 		t.Fatal("expected failure message when budget exhausted")
 	}
 }
 
 func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"default": {
 			Name:    "default",
 			Timeout: time.Hour,
@@ -441,7 +441,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	ticket := newTicket(t, e, "api")
+	job := newJob(t, e, "api")
 	req := assignRun(t, e)
 
 	now = now.Add(10 * time.Minute)
@@ -475,7 +475,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 		t.Fatalf("Assign while waiting = (%+v, %v), want nil", next, err)
 	}
 
-	got, err := e.Store.Ticket(t.Context(), ticket.ID)
+	got, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 
 	t.Run("automation without gate timeout fails immediately", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:    "deploy",
 				Timeout: time.Hour,
@@ -517,7 +517,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		tk, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
+		tk, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
 			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
@@ -538,7 +538,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 			t.Fatalf("Complete: %v", err)
 		}
 
-		got, err := e.Store.Ticket(t.Context(), tk.ID)
+		got, err := e.Store.Job(t.Context(), tk.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -557,7 +557,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 
 	t.Run("automation with gate timeout waits cleanly", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:    "deploy",
 				Timeout: time.Hour,
@@ -579,7 +579,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		tk, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
+		tk, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
 			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
@@ -601,7 +601,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 			t.Fatalf("Complete: %v", err)
 		}
 
-		got, err := e.Store.Ticket(t.Context(), tk.ID)
+		got, err := e.Store.Job(t.Context(), tk.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -650,7 +650,7 @@ func TestGateSurvivesStoreReopenAndResumesOnDifferentRunner(t *testing.T) {
 	runGit(seed, "push", "-u", "origin", "main")
 
 	checkout := `git clone --quiet '` + bare + `' . && (git switch "$JIDOKA_BRANCH" 2>/dev/null || git switch -c "$JIDOKA_BRANCH")`
-	fac := &factory.Factory{Presets: map[string]factory.Preset{
+	fac := &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"feature": {
 			Name:    "feature",
 			Timeout: time.Hour,
@@ -691,7 +691,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	e1 := New(Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e1.now = func() time.Time { return now }
 
-	tk, _, err := store1.CreateTicket(t.Context(), jobstore.NewTicket{
+	tk, _, err := store1.CreateJob(t.Context(), jobstore.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Add feature",
@@ -755,7 +755,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	e2 := New(Options{Store: store2, Runs: runs2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e2.now = func() time.Time { return now }
 
-	reloaded, err := store2.Ticket(t.Context(), tk.ID)
+	reloaded, err := store2.Job(t.Context(), tk.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -800,7 +800,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("e2.Complete: %v", err)
 	}
 
-	final, err := store2.Ticket(t.Context(), tk.ID)
+	final, err := store2.Job(t.Context(), tk.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -858,7 +858,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 
 	t.Run("transient store error fails closed without parking automated job", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Presets: map[string]factory.Preset{
+		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:    "deploy",
 				Timeout: time.Hour,
@@ -870,7 +870,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 				},
 			},
 		}}
-		tk, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
+		tk, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
 			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
@@ -895,8 +895,8 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 			t.Fatalf("Complete(transient error) = %v, want %v", err, transientErr)
 		}
 
-		// Ticket must remain working and run must remain running so the runner can retry.
-		got, err := e.Store.Ticket(t.Context(), tk.ID)
+		// Job must remain working and run must remain running so the runner can retry.
+		got, err := e.Store.Job(t.Context(), tk.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -925,8 +925,8 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 	})
 }
 
-// waitAtGates claims a run for each ticket and ends it waiting at its gate, so
-// the tickets wait the way a run that reached a gate leaves them. The store
+// waitAtGates claims a run for each job and ends it waiting at its gate, so
+// the jobs wait the way a run that reached a gate leaves them. The store
 // clock gives each gate its timeout from the time the run stopped.
 func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 	t.Helper()
@@ -938,9 +938,9 @@ func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 		if err != nil || request == nil {
 			t.Fatalf("request = %v, err = %v", request, err)
 		}
-		pause, ok := gates[request.TicketID]
+		pause, ok := gates[request.JobID]
 		if !ok {
-			t.Fatalf("run %s is for ticket %s, which has no gate", request.RunID, request.TicketID)
+			t.Fatalf("run %s is for ticket %s, which has no gate", request.RunID, request.JobID)
 		}
 		if _, _, err := e.Store.CompleteRun(t.Context(), runstore.Completion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
 			t.Fatal(err)

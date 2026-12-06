@@ -36,11 +36,11 @@ type MergeOptions struct {
 	Branch string
 	// AutoMerge is JIDOKA_AUTO_MERGE: false leaves every pull request open.
 	AutoMerge bool
-	// WithoutReview merges with no review.json, for presets with no review
+	// WithoutReview merges with no review.json, for pipelines with no review
 	// step. Otherwise a missing review leaves the pull request open.
 	WithoutReview bool
 	// RequireGate requires a valid merge-gate.json before auto-merging. When
-	// false, a missing merge-gate.json is ignored for presets without a gate,
+	// false, a missing merge-gate.json is ignored for pipelines without a gate,
 	// while a present merge-gate.json is always validated and enforced.
 	RequireGate bool
 	// Head is the commit the workspace has checked out, which the review
@@ -159,7 +159,7 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 
 // Blocker says why a pull request must stay open, or "" when it may merge
 // once its checks pass. It needs auto-merge on and an accepted review, or no
-// review at all in a preset without one. The control plane asks it again with
+// review at all in a pipeline without one. The control plane asks it again with
 // its own github.auto_merge, so no step can merge what the settings forbid.
 func Blocker(autoMerge bool, request runnerv1.Ship) string {
 	if !autoMerge {

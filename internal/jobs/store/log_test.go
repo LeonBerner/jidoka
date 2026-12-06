@@ -31,7 +31,7 @@ func TestRenderLogCannotBeEscapedByEntryText(t *testing.T) {
 	}
 }
 
-func TestRenderLogKeepsTicketTextAndNewestEntriesWithinLimit(t *testing.T) {
+func TestRenderLogKeepsJobTextAndNewestEntriesWithinLimit(t *testing.T) {
 	entries := []Entry{logEntry(EntryRequest, "alice", "The original request")}
 	for index := 0; index < 200; index++ {
 		entries = append(entries, logEntry(EntryComment, "bob", fmt.Sprintf("comment-%03d %s", index, strings.Repeat("x", 1024))))
@@ -70,7 +70,7 @@ func TestRenderLogCutsAnOversizedNewestEntryToFit(t *testing.T) {
 	}
 }
 
-func TestRenderLogTruncatesOversizedTicketText(t *testing.T) {
+func TestRenderLogTruncatesOversizedJobText(t *testing.T) {
 	rendered := RenderLog([]Entry{logEntry(EntryRequest, "alice", strings.Repeat("é", 200<<10))})
 	if len(rendered) > MaxLogBytes || !strings.Contains(rendered, "[truncated]") || strings.ContainsRune(rendered, '�') {
 		t.Fatalf("bad truncation: %d bytes", len(rendered))

@@ -46,7 +46,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	store.SetClock(func() time.Time { return base })
 
 	// Create an old failed job with events, patch, progress, and checkpoint.
-	oldTicket, _, err := store.CreateTicket(ctx, jobstore.NewTicket{
+	oldJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Old failed job",
@@ -58,7 +58,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldTicket.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := store.QueueRun(ctx, oldJob.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
@@ -81,7 +81,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	}
 
 	// Create an old waiting gate job that must never be pruned.
-	waitTicket, _, err := store.CreateTicket(ctx, jobstore.NewTicket{
+	waitJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Old waiting gate",
@@ -93,7 +93,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitTicket.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := store.QueueRun(ctx, waitJob.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
@@ -120,7 +120,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	ctx := t.Context()
 
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
@@ -244,22 +244,22 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	ctx := t.Context()
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return base })
 	stores.Factory.SetClock(func() time.Time { return base })
 	for _, hash := range []string{"unused", "queued"} {
-		ticket, _, err := store.CreateTicket(ctx, jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		job, _, err := store.CreateJob(ctx, jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, stores.Factory.ForRun(hash, []byte(hash))); err != nil {
+		if _, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, stores.Factory.ForRun(hash, []byte(hash))); err != nil {
 			t.Fatal(err)
 		}
 		if hash == "unused" {
 			// Cancelling the job ends its queued run.
-			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
+			if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 				t.Fatal(err)
 			}
 		}

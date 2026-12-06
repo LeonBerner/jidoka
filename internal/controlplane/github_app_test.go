@@ -81,12 +81,12 @@ func TestNewRejectsAGitHubAppItCannotUse(t *testing.T) {
 }
 
 func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
-	preset := func(timeout time.Duration, steps ...time.Duration) *factory.Factory {
-		loaded := factory.Preset{Name: "default", Timeout: timeout}
+	pipeline := func(timeout time.Duration, steps ...time.Duration) *factory.Factory {
+		loaded := factory.Pipeline{Name: "default", Timeout: timeout}
 		for index, step := range steps {
 			loaded.Steps = append(loaded.Steps, runnerv1.Step{Name: fmt.Sprintf("step%d", index+1), Run: "true", TimeoutMillis: step.Milliseconds()})
 		}
-		return &factory.Factory{Presets: map[string]factory.Preset{"default": loaded}}
+		return &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": loaded}}
 	}
 	for _, test := range []struct {
 		name       string
@@ -95,8 +95,8 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 		want       string
 	}{
 		{"a step with no timeout gets the whole run_timeout", "2h", testFactory(), `pipeline "default" step "work" may run 2h0m0s (run_timeout)`},
-		{"a step with no timeout gets the whole preset timeout", "", preset(90*time.Minute, 0), `pipeline "default" step "step1" may run 1h30m0s (the pipeline's timeout)`},
-		{"a step timeout longer than a token", "", preset(3*time.Hour, 30*time.Minute, 2*time.Hour), `pipeline "default" step "step2" may run 2h0m0s (its own timeout)`},
+		{"a step with no timeout gets the whole preset timeout", "", pipeline(90*time.Minute, 0), `pipeline "default" step "step1" may run 1h30m0s (the pipeline's timeout)`},
+		{"a step timeout longer than a token", "", pipeline(3*time.Hour, 30*time.Minute, 2*time.Hour), `pipeline "default" step "step2" may run 2h0m0s (its own timeout)`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := New(appConfig(t, test.runTimeout), Stores{}, test.loaded, "v", io.Discard)
@@ -110,7 +110,7 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 // A local runner takes a new token before each step, so a run may last longer
 // than one token when no single step can.
 func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
-	long := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 3 * time.Hour, Steps: []runnerv1.Step{
+	long := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Timeout: 3 * time.Hour, Steps: []runnerv1.Step{
 		{Name: "work", Run: "true", TimeoutMillis: time.Hour.Milliseconds()},
 		{Name: "review", Run: "true", TimeoutMillis: 45 * time.Minute.Milliseconds()},
 	}}}}
@@ -118,7 +118,7 @@ func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A step timeout past the end of the run is cut to the run.
-	short := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runnerv1.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
+	short := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runnerv1.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
 	if _, err := New(appConfig(t, ""), Stores{}, short, "v", io.Discard); err != nil {
 		t.Fatal(err)
 	}

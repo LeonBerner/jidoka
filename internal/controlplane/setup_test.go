@@ -182,11 +182,11 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	}
 }
 
-func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
+func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
-		Agents:  map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}},
+		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
+		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}},
 	}
 	if setup := f.getSetup(t, false); check(setup, "Agents").Name != "" {
 		t.Fatalf("an agents check with no runner online: %+v", check(setup, "Agents"))
@@ -218,14 +218,14 @@ func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
 	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
 		t.Fatalf("agents = %+v", check(setup, "Agents"))
 	}
-	// A preset with runs_on fails the check until an online runner advertises its labels,
+	// A pipeline with runs_on fails the check until an online runner advertises its labels,
 	// with a fix tailored to missing labels rather than missing harnesses.
-	f.server.factory.Presets["ios"] = factory.Preset{Name: "ios", RunsOn: []string{"macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}}
+	f.server.factory.Pipelines["ios"] = factory.Pipeline{Name: "ios", RunsOn: []string{"macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}}
 	setup = f.getSetup(t, false)
 	if agents := check(setup, "Agents"); agents.Ok || !strings.Contains(agents.Detail, "ios needs label macos") || !strings.Contains(agents.Fix, "runner.yaml") || !strings.Contains(agents.Fix, "runs_on") || strings.Contains(agents.Fix, "harness") {
 		t.Fatalf("agents (missing label only) = %+v", agents)
 	}
-	// When both a harness and a label are missing across presets, Fix mentions both.
+	// When both a harness and a label are missing across pipelines, Fix mentions both.
 	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps", "claude"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSetupFlagsAPresetNoOnlineRunnerCanRun(t *testing.T) {
 	}
 }
 
-func TestSetupAndPresetsReportOutdatedFactoryFiles(t *testing.T) {
+func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
 	f := newFixture(t)
 	f.connect(t)

@@ -57,7 +57,7 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 	eventually(t, "the control plane to read the pending check", func() bool {
 		return slices.ContainsFunc(server.Calls(), func(call string) bool { return strings.Contains(call, "/commits/") })
 	})
-	if ticket, _ := s.store.Ticket(t.Context(), id); ticket.State == jobs.Done {
+	if job, _ := s.store.Job(t.Context(), id); job.State == jobs.Done {
 		t.Fatal("the job finished while its check was pending")
 	}
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
@@ -160,9 +160,9 @@ forges:
 	number := server.AddIssue(app, issue)
 	server.Label(issue, "alice", "jidoka", false, time.Now().UTC())
 	key := "forgejo:forgejo.test/owner/app#" + strconv.Itoa(number)
-	var job jobstore.Ticket
+	var job jobstore.Job
 	eventually(t, "a job for the labelled issue", func() bool {
-		found, err := s.store.TicketBySourceKey(t.Context(), key)
+		found, err := s.store.JobBySourceKey(t.Context(), key)
 		job = found
 		return err == nil
 	})

@@ -91,10 +91,10 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		return start.Add(time.Duration(tick) * time.Second)
 	})
 
-	// Create 3 active tickets first, then 207 finished tickets (210 total, past the old 200 cliff).
+	// Create 3 active jobs first, then 207 finished jobs (210 total, past the old 200 cliff).
 	activeIDs := map[string]bool{}
 	for i := range 3 {
-		created, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
+		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 			Source: "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Active %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:a:%d", i),
 		})
 		if err != nil {
@@ -103,7 +103,7 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		activeIDs[created.ID] = true
 	}
 	for i := range 207 {
-		created, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
+		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 			Source: "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Done %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:d:%d", i),
 		})
 		if err != nil {
@@ -183,7 +183,7 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 func TestGetJobReturnsHistoryRunsAndFigures(t *testing.T) {
 	f := newFixture(t)
 	f.queueRun(t)
-	listed, err := f.store.ListTickets(t.Context(), jobstore.TicketFilter{})
+	listed, err := f.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
@@ -201,12 +201,12 @@ func TestGetJobReturnsHistoryRunsAndFigures(t *testing.T) {
 
 func TestCancelConflictsOnceEnded(t *testing.T) {
 	f := newFixture(t)
-	ticket := f.assign(t, "r1")
-	cancelled, err := f.cancelJob(t, ticket.ID, f.token)
+	job := f.assign(t, "r1")
+	cancelled, err := f.cancelJob(t, job.ID, f.token)
 	if err != nil || cancelled.State != jidokav1.JobState_JOB_STATE_CANCELLED {
 		t.Fatalf("cancelled = %v, err = %v", cancelled, err)
 	}
-	if _, err := f.cancelJob(t, ticket.ID, f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.cancelJob(t, job.ID, f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("second cancel: err = %v", err)
 	}
 	if _, err := f.cancelJob(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
@@ -245,10 +245,10 @@ func TestARunsSavedPatchDownloads(t *testing.T) {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
 	got, err := f.getRunPatch(t, run.RunID, f.token)
-	if err != nil || !bytes.Equal(got.Patch, patch) || got.FileName != run.TicketID+".patch" {
+	if err != nil || !bytes.Equal(got.Patch, patch) || got.FileName != run.JobID+".patch" {
 		t.Fatalf("patch = %d bytes, file name %q, err = %v", len(got.GetPatch()), got.GetFileName(), err)
 	}
-	if detail := f.jobDetail(t, run.TicketID); !detail.Runs[0].HasPatch {
+	if detail := f.jobDetail(t, run.JobID); !detail.Runs[0].HasPatch {
 		t.Fatalf("run = %v", detail.Runs[0])
 	}
 	if _, err := f.getRunPatch(t, "run_missing", f.token); codeOf(err) != connect.CodeNotFound {
@@ -305,7 +305,7 @@ func TestAutomationRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.server.schedule.Automations = []factory.Automation{{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Do the nightly work", Cron: cron}}
+	f.server.schedule.Automations = []factory.Automation{{Name: "nightly", Repo: "owner/repo", Pipeline: "default", Prompt: "Do the nightly work", Cron: cron}}
 	listed := f.automations(t)
 	if len(listed) != 1 || listed[0].NextDue == nil || listed[0].LastJob != nil {
 		t.Fatalf("automations = %v", listed)
@@ -389,7 +389,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.server.schedule.Automations = []factory.Automation{{Name: "from-file", Repo: "owner/repo", Preset: "default", Prompt: "File prompt", Cron: cron}}
+	f.server.schedule.Automations = []factory.Automation{{Name: "from-file", Repo: "owner/repo", Pipeline: "default", Prompt: "File prompt", Cron: cron}}
 
 	// Reject colliding with a file automation or invalid inputs.
 	if _, err := f.createAutomation(t, "from-file", automationSpec("Clash")); codeOf(err) != connect.CodeAlreadyExists {
@@ -482,22 +482,22 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 
 func TestRerunJobAndPipelineSteps(t *testing.T) {
 	f := newFixture(t)
-	ticket := f.assign(t, "r1")
-	detail := f.jobDetail(t, ticket.ID)
+	job := f.assign(t, "r1")
+	detail := f.jobDetail(t, job.ID)
 	if len(detail.Steps) != 1 || detail.Steps[0].Name != "work" {
 		t.Fatalf("steps = %v", detail.Steps)
 	}
-	if _, err := f.rerunJob(t, ticket.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.rerunJob(t, job.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("working: err = %v", err)
 	}
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, jobs.CannotRun{}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), job.ID, jobs.CannotRun{}); err != nil {
 		t.Fatal(err)
 	}
-	rerun, err := f.rerunJob(t, ticket.ID, "", f.token)
+	rerun, err := f.rerunJob(t, job.ID, "", f.token)
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
-	if _, err := f.rerunJob(t, ticket.ID, "", ""); codeOf(err) != connect.CodeUnauthenticated {
+	if _, err := f.rerunJob(t, job.ID, "", ""); codeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("no token: err = %v", err)
 	}
 	if _, err := f.rerunJob(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
@@ -539,7 +539,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	f.server.intake.Repositories = []string{"owner/app", "owner/api"}
 	ctx := t.Context()
 
-	assignRepo := func(id, repo string) jobstore.Ticket {
+	assignRepo := func(id, repo string) jobstore.Job {
 		t.Helper()
 		request := promptJob(id)
 		request.Repository, request.Title = repo, "T "+id
@@ -548,18 +548,18 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ticket, err := f.store.Ticket(ctx, created.Job.Id)
+		job, err := f.store.Job(ctx, created.Job.Id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ticket
+		return job
 	}
-	complete := func(ticket jobstore.Ticket, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
+	complete := func(job jobstore.Job, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
 		t.Helper()
-		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil); err != nil {
+		if _, err := f.store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil); err != nil {
 			t.Fatal(err)
 		}
-		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand jobstore.Ticket) bool { return cand.ID == ticket.ID })
+		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand jobstore.Job) bool { return cand.ID == job.ID })
 		if err != nil || claim == nil {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
@@ -576,15 +576,15 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		}
 	}
 
-	appTicket := assignRepo("r-app", "owner/app")
-	apiTicket := assignRepo("r-api", "owner/api")
+	appJob := assignRepo("r-app", "owner/app")
+	apiJob := assignRepo("r-api", "owner/api")
 	tok1, cost1 := int64(10_000), 1.25
 	tok2 := int64(25_000)
-	complete(appTicket, true, &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small test-backed fix."},
+	complete(appJob, true, &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small test-backed fix."},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 40_000, Tokens: &tok1, Cost: &cost1, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
 		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), DurationMillis: 20_000, Tokens: &tok2, CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
 	tok3, cost3 := int64(5_000), 0.50
-	complete(apiTicket, false, &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
+	complete(apiJob, false, &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
 	spend := func(stats *jidokav1.GetStatsResponse) float64 { return stats.MonthSpend.CostUsd }
@@ -623,7 +623,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 func TestListPipelinesListsEachPipelinesSteps(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runnerv1.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "jidoka agent writer"}}},
 			"default": {Name: "default", Description: "Do the work.", Steps: []runnerv1.Step{{Name: "work", Run: "review.sh"}}},
 		},
@@ -660,7 +660,7 @@ func TestListPipelinesListsEachPipelinesSteps(t *testing.T) {
 func TestListPipelinesResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:        "default",
 				Description: "Default pipeline.",
@@ -715,10 +715,10 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	runPath := "/api/v1/runs/" + run.RunID
-	if _, err := f.cancelJob(t, run.TicketID, f.token); err != nil {
+	if _, err := f.cancelJob(t, run.JobID, f.token); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
-	if _, err := f.rerunJob(t, run.TicketID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.rerunJob(t, run.JobID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rerun while the run is still going: err = %v", err)
 	}
 	response, body := f.call(t, http.MethodPost, runPath+"/heartbeat", f.token, struct{}{})
@@ -730,11 +730,11 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, runPath+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
-	rerun, err := f.rerunJob(t, run.TicketID, "", f.token)
+	rerun, err := f.rerunJob(t, run.JobID, "", f.token)
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
-	if report, err := f.store.LastReport(t.Context(), run.TicketID); err != nil || report != "" {
+	if report, err := f.store.LastReport(t.Context(), run.JobID); err != nil || report != "" {
 		t.Fatalf("the cancelled run's report landed: %q, %v", report, err)
 	}
 }
@@ -742,14 +742,14 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 // A job's merge gate is on the single job, the list and the board.
 func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 	f := newFixture(t)
-	ticket := f.assign(t, "gate-json-1")
+	job := f.assign(t, "gate-json-1")
 	views := map[string]*jidokav1.ListJobsRequest{
 		"list":  {},
 		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
 	}
 
 	// Before any merge gate runs, jobs carry none.
-	if got := f.getJob(t, ticket.ID); got.MergeGate != nil {
+	if got := f.getJob(t, job.ID); got.MergeGate != nil {
 		t.Fatalf("job = %v", got)
 	}
 	for name, request := range views {
@@ -758,7 +758,7 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 		}
 	}
 
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, prOpened(42, "", &jobs.MergeGate{
+	if _, _, err := f.store.Apply(t.Context(), job.ID, prOpened(42, "", &jobs.MergeGate{
 		Decision: "human_review",
 		Risk:     "high",
 		Reason:   "Alters authentication token handling.",
@@ -766,7 +766,7 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := &jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Alters authentication token handling."}
-	if got := f.getJob(t, ticket.ID).MergeGate; got.GetDecision() != want.Decision || got.GetRisk() != want.Risk || got.GetReason() != want.Reason {
+	if got := f.getJob(t, job.ID).MergeGate; got.GetDecision() != want.Decision || got.GetRisk() != want.Risk || got.GetReason() != want.Reason {
 		t.Fatalf("job merge gate = %v", got)
 	}
 	for name, request := range views {
@@ -830,7 +830,7 @@ func TestListPipelinesIncludesDeclaredInputs(t *testing.T) {
 	staging := "staging"
 	empty := ""
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:        "default",
 				Description: "Default.",
@@ -941,13 +941,13 @@ func TestDeleteJob(t *testing.T) {
 func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	f.github.SetBranchPR("jidoka/"+run.TicketID, 42, "OPEN", false)
+	f.github.SetBranchPR("jidoka/"+run.JobID, 42, "OPEN", false)
 	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #42"}}
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
 	const want = "https://github.com/owner/repo/pull/42"
-	if got := f.getJob(t, run.TicketID).PullRequest; got.GetUrl() != want || got.GetNumber() != 42 {
+	if got := f.getJob(t, run.JobID).PullRequest; got.GetUrl() != want || got.GetNumber() != 42 {
 		t.Fatalf("job pull request = %v", got)
 	}
 	for name, request := range map[string]*jidokav1.ListJobsRequest{"list": {}, "board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD}} {

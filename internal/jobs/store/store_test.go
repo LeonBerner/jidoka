@@ -26,22 +26,22 @@ func openStore(t *testing.T) *Store {
 	return New(db, runstore.New(db))
 }
 
-func request(key string) NewTicket {
-	return NewTicket{Source: "api", Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key}
+func request(key string) NewJob {
+	return NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key}
 }
 
-func createTicket(t *testing.T, store *Store, key string) Ticket {
+func createJob(t *testing.T, store *Store, key string) Job {
 	t.Helper()
-	ticket, created, err := store.CreateTicket(t.Context(), request(key))
+	job, created, err := store.CreateJob(t.Context(), request(key))
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	return ticket
+	return job
 }
 
-func claimRun(t *testing.T, store *Store, ticket Ticket) *Claim {
+func claimRun(t *testing.T, store *Store, job Job) *Claim {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
@@ -119,9 +119,9 @@ func (e runEnd) ended() jobs.RunEnded {
 
 // dropReports forgets the report entries of a job, so a test that counts a
 // job's entries counts the ones it added.
-func dropReports(t *testing.T, store *Store, ticketID string) {
+func dropReports(t *testing.T, store *Store, jobID string) {
 	t.Helper()
-	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM ticket_entries WHERE ticket_id=? AND kind=?`, ticketID, EntryReport); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM ticket_entries WHERE ticket_id=? AND kind=?`, jobID, EntryReport); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -158,41 +158,41 @@ func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
 	}
 }
 
-func reload(t *testing.T, store *Store, id string) Ticket {
+func reload(t *testing.T, store *Store, id string) Job {
 	t.Helper()
-	ticket, err := store.Ticket(t.Context(), id)
+	job, err := store.Job(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ticket
+	return job
 }
 
-func TestCreateTicketHasIDBranchAndFirstEntry(t *testing.T) {
+func TestCreateJobHasIDBranchAndFirstEntry(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	if len(ticket.ID) != 18 || !strings.HasPrefix(ticket.ID, "t_") || ticket.State != jobs.Working || ticket.Branch() != "jidoka/"+ticket.ID {
-		t.Fatalf("ticket = %+v", ticket)
+	job := createJob(t, store, "api:1")
+	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "t_") || job.State != jobs.Working || job.Branch() != "jidoka/"+job.ID {
+		t.Fatalf("ticket = %+v", job)
 	}
-	entries, err := store.Entries(t.Context(), ticket.ID)
+	entries, err := store.Entries(t.Context(), job.ID)
 	if err != nil || len(entries) != 1 || entries[0].Kind != EntryRequest || entries[0].Body != "Do the work" {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 }
 
-func TestCreateTicketIsIdempotentBySourceKey(t *testing.T) {
+func TestCreateJobIsIdempotentBySourceKey(t *testing.T) {
 	store := openStore(t)
-	first := createTicket(t, store, "github:comment:1")
-	second, created, err := store.CreateTicket(t.Context(), request("github:comment:1"))
+	first := createJob(t, store, "github:comment:1")
+	second, created, err := store.CreateJob(t.Context(), request("github:comment:1"))
 	if err != nil || created || second.ID != first.ID {
 		t.Fatalf("second = %+v, created = %v, err = %v", second, created, err)
 	}
 }
 
-func TestOneActiveTicketPerIssueAndAcknowledgement(t *testing.T) {
+func TestOneActiveJobPerIssueAndAcknowledgement(t *testing.T) {
 	store := openStore(t)
 	withIssue := request("api:1")
 	withIssue.IssueNumber = 7
-	first, created, err := store.CreateTicket(t.Context(), withIssue)
+	first, created, err := store.CreateJob(t.Context(), withIssue)
 	if err != nil || !created {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestOneActiveTicketPerIssueAndAcknowledgement(t *testing.T) {
 		t.Fatalf("no acknowledgement: %+v", entries)
 	}
 	withIssue.SourceKey = "api:2"
-	second, created, err := store.CreateTicket(t.Context(), withIssue)
+	second, created, err := store.CreateJob(t.Context(), withIssue)
 	if err != nil || created || second.ID != first.ID {
 		t.Fatalf("second ticket for an active issue: %+v, %v", second, err)
 	}
@@ -209,27 +209,27 @@ func TestOneActiveTicketPerIssueAndAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	withIssue.SourceKey = "api:3"
-	third, created, err := store.CreateTicket(t.Context(), withIssue)
+	third, created, err := store.CreateJob(t.Context(), withIssue)
 	if err != nil || !created || third.ID == first.ID {
 		t.Fatalf("ended ticket blocked a new one: %+v, %v", third, err)
 	}
 }
 
-func TestOneActiveAgentRunPerTicket(t *testing.T) {
+func TestOneActiveAgentRunPerJob(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); err != nil {
+	job := createJob(t, store, "api:1")
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); err == nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err == nil {
 		t.Fatal("second active agent run accepted")
 	}
 }
 
 func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 	store := openStore(t)
-	first := createTicket(t, store, "api:1")
-	second := createTicket(t, store, "api:2")
+	first := createJob(t, store, "api:1")
+	second := createJob(t, store, "api:2")
 	if _, err := store.QueueRun(t.Context(), first.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
-	if err != nil || claim == nil || claim.Ticket.ID != second.ID || claim.Run.Runner != "runner-1" || claim.Run.Status != runs.Running {
+	if err != nil || claim == nil || claim.Job.ID != second.ID || claim.Run.Runner != "runner-1" || claim.Run.Status != runs.Running {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
 	}
 	if claim.Entries[0].ConsumedByRun != claim.Run.ID {
@@ -253,22 +253,22 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 
 func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	tokens, cost := int64(12), 0.5
 	report := &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Stuck"}
 	_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.RunEnded{Report: report}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reload(t, store, ticket.ID); got.State != jobs.Failed {
+	if got := reload(t, store, job.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s", got.State)
 	}
 	run, _ := store.runs.Get(t.Context(), claim.Run.ID)
 	if run.Status != runs.Succeeded || *run.Tokens != 12 || *run.Cost != 0.5 || run.Report.Summary != "Stuck" || run.EndedAt == nil {
 		t.Fatalf("run = %+v", run)
 	}
-	entries, _ := store.Entries(t.Context(), ticket.ID)
+	entries, _ := store.Entries(t.Context(), job.ID)
 	if entries[1].Kind != EntryReport || entries[2].Kind != EntryMessage || entries[2].Body != "Stuck" {
 		t.Fatalf("entries = %+v", entries)
 	}
@@ -279,8 +279,8 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 
 func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	if _, err := store.runs.Patch(t.Context(), claim.Run.ID); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("patch before completion: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 	if body, err := store.runs.Patch(t.Context(), claim.Run.ID); err != nil || string(body) != string(patch) {
 		t.Fatalf("patch = %q, %v", body, err)
 	}
-	runs, err := store.runs.ForJob(t.Context(), ticket.ID)
+	runs, err := store.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runs) != 1 || !runs[0].Patch {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -299,8 +299,8 @@ func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 
 func TestARunWithoutAPatchSaysSo(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Failed}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -314,8 +314,8 @@ func TestARunWithoutAPatchSaysSo(t *testing.T) {
 
 func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	tokens, cost := int64(12), 0.5
 	stages := []runnerv1.StageResult{
 		{Name: "build", Kind: "agent", State: "succeeded", Outcome: runnerv1.OutcomePRReady, Tokens: &tokens, Cost: &cost, DurationMillis: 1500},
@@ -325,7 +325,7 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	runs, err := store.runs.ForJob(t.Context(), ticket.ID)
+	runs, err := store.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runs) != 1 || len(runs[0].Stages) != 3 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
@@ -341,52 +341,52 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 	}
 }
 
-func TestWaitingInputReturnsTicketToWorking(t *testing.T) {
+func TestWaitingInputReturnsJobToWorking(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
-	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "bob", Body: "Also this", SourceKey: "github:comment:2"}); err != nil {
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
+	if _, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "bob", Body: "Also this", SourceKey: "github:comment:2"}); err != nil {
 		t.Fatal(err)
 	}
 	completeRun(t, store, claim.Run.ID, jobs.PRReady)
-	if got := reload(t, store, ticket.ID); got.State != jobs.Working {
+	if got := reload(t, store, job.ID); got.State != jobs.Working {
 		t.Fatalf("state = %s", got.State)
 	}
 }
 
 func TestAFailedRunIgnoresWaitingInput(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
-	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryCI, Author: "github", Body: "CI failed on abc", SourceKey: "github:ci:abc"}); err != nil {
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
+	if _, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryCI, Author: "github", Body: "CI failed on abc", SourceKey: "github:ci:abc"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := reload(t, store, ticket.ID); got.State != jobs.Failed {
+	if got := reload(t, store, job.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s", got.State)
 	}
 }
 
-func TestEndedTicketIgnoresWaitingInputAndCompletion(t *testing.T) {
+func TestEndedJobIgnoresWaitingInputAndCompletion(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
+	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil)
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
-	if got := reload(t, store, ticket.ID); got.State != jobs.Cancelled {
+	if got := reload(t, store, job.ID); got.State != jobs.Cancelled {
 		t.Fatalf("state = %s", got.State)
 	}
 	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Cancelled {
 		t.Fatalf("status = %s", run.Status)
 	}
-	if _, added, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "bob", Body: "late"}); err != nil || added {
+	if _, added, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "bob", Body: "late"}); err != nil || added {
 		t.Fatalf("added = %v, err = %v", added, err)
 	}
 }
@@ -402,15 +402,15 @@ func TestAddInputFollowsStateRows(t *testing.T) {
 		{jobs.PRReady, jobs.Working, EntryComment},
 	} {
 		store := openStore(t)
-		ticket := createTicket(t, store, "api:1")
-		if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(test.from)); err != nil {
+		job := createJob(t, store, "api:1")
+		if _, _, err := store.Apply(t.Context(), job.ID, moveTo(test.from)); err != nil {
 			t.Fatal(err)
 		}
-		got, added, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"})
+		got, added, err := store.AddInput(t.Context(), job.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"})
 		if err != nil || !added || got.State != test.want {
 			t.Fatalf("%s + %s: state = %s, added = %v, err = %v", test.from, test.kind, got.State, added, err)
 		}
-		if _, added, err = store.AddInput(t.Context(), ticket.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"}); err != nil || added {
+		if _, added, err = store.AddInput(t.Context(), job.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"}); err != nil || added {
 			t.Fatalf("repeat added = %v, err = %v", added, err)
 		}
 	}
@@ -422,7 +422,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 
 	firstReq := request("sched:nightly:1")
 	firstReq.Source = "schedule:nightly"
-	first, created, err := store.CreateTicket(ctx, firstReq)
+	first, created, err := store.CreateJob(ctx, firstReq)
 	if err != nil || !created {
 		t.Fatalf("create first schedule ticket: created=%v err=%v", created, err)
 	}
@@ -431,17 +431,17 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	}
 	dropReports(t, store, first.ID)
 
-	// A second ticket for the same schedule can legitimately start working while
-	// the earlier ticket is in pr_ready.
+	// A second job for the same schedule can legitimately start working while
+	// the earlier job is in pr_ready.
 	secondReq := request("sched:nightly:2")
 	secondReq.Source = "schedule:nightly"
-	second, created, err := store.CreateTicket(ctx, secondReq)
+	second, created, err := store.CreateJob(ctx, secondReq)
 	if err != nil || !created || second.ID == first.ID {
 		t.Fatalf("create second schedule ticket: second=%+v created=%v err=%v", second, created, err)
 	}
 
-	// Adding fresh input with a SourceKey to the pr_ready ticket must fail with
-	// jobs.ErrStillWorking instead of silently returning (ticket, false, nil).
+	// Adding fresh input with a SourceKey to the pr_ready job must fail with
+	// jobs.ErrStillWorking instead of silently returning (job, false, nil).
 	_, added, err := store.AddInput(ctx, first.ID, Input{
 		Kind:      EntryComment,
 		Author:    "bob",
@@ -451,7 +451,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	if !errors.Is(err, jobs.ErrStillWorking) || added {
 		t.Fatalf("AddInput with fresh SourceKey during schedule contention: added=%v err=%v, want added=false err=jobs.ErrStillWorking", added, err)
 	}
-	if _, err := store.TicketBySourceKey(ctx, "github:comment:fresh-1"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.JobBySourceKey(ctx, "github:comment:fresh-1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("fresh SourceKey should not be recorded on contention: err=%v", err)
 	}
 	if got := reload(t, store, first.ID); got.State != jobs.PRReady {
@@ -482,14 +482,14 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("duplicate SourceKey during contention: existing=%+v added=%v err=%v", existing, added, err)
 	}
 
-	// A working ticket on a different schedule does not block first.
+	// A working job on a different schedule does not block first.
 	otherReq := request("sched:other:1")
 	otherReq.Source = "schedule:other"
-	if _, created, err := store.CreateTicket(ctx, otherReq); err != nil || !created {
+	if _, created, err := store.CreateJob(ctx, otherReq); err != nil || !created {
 		t.Fatalf("create other schedule ticket: created=%v err=%v", created, err)
 	}
 
-	// Once the contending ticket on the same schedule leaves working, retrying
+	// Once the contending job on the same schedule leaves working, retrying
 	// AddInput with the fresh SourceKey succeeds.
 	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
@@ -503,32 +503,32 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	if err != nil || !added || updated.State != jobs.Working {
 		t.Fatalf("AddInput after contention cleared: updated=%+v added=%v err=%v", updated, added, err)
 	}
-	if got, err := store.TicketBySourceKey(ctx, "github:comment:fresh-1"); err != nil || got.ID != first.ID {
+	if got, err := store.JobBySourceKey(ctx, "github:comment:fresh-1"); err != nil || got.ID != first.ID {
 		t.Fatalf("TicketBySourceKey = (%+v, %v), want %s", got, err, first.ID)
 	}
 }
 
 func TestTurnsSinceHumanRestartsOnHumanInput(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
+	job := createJob(t, store, "api:1")
 	assertTurns := func(want int) {
 		t.Helper()
-		if got, err := store.TurnsSinceHuman(t.Context(), ticket.ID); err != nil || got != want {
+		if got, err := store.TurnsSinceHuman(t.Context(), job.ID); err != nil || got != want {
 			t.Fatalf("turns = %d, want %d, err = %v", got, want, err)
 		}
 	}
 	assertTurns(0)
-	claim := claimRun(t, store, ticket)
+	claim := claimRun(t, store, job)
 	completeRun(t, store, claim.Run.ID, jobs.Working)
 	assertTurns(1)
-	claim = claimRun(t, store, ticket)
+	claim = claimRun(t, store, job)
 	completeRun(t, store, claim.Run.ID, jobs.PRReady)
 	assertTurns(2)
-	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "alice", Body: "Answer"}); err != nil {
+	if _, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "alice", Body: "Answer"}); err != nil {
 		t.Fatal(err)
 	}
 	assertTurns(0)
-	claim = claimRun(t, store, ticket)
+	claim = claimRun(t, store, job)
 	assertTurns(1)
 	completeRun(t, store, claim.Run.ID, jobs.Working)
 }
@@ -537,8 +537,8 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	store := openStore(t)
 	now := time.Now()
 	store.SetClock(func() time.Time { return now })
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	if cancel, err := store.RenewLease(t.Context(), claim.Run.ID, now.Add(10*time.Minute)); err != nil || cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
@@ -566,27 +566,27 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 
 func TestHeartbeatTellsRunnerToStopAfterCancel(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
+	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if cancel, err := store.RenewLease(t.Context(), claim.Run.ID, time.Now().Add(time.Minute)); err != nil || !cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrEnded) {
+	if _, err := store.Cancel(t.Context(), job.ID, "alice"); !errors.Is(err, jobs.ErrEnded) {
 		t.Fatalf("second cancel: %v", err)
 	}
 }
 
 func TestCancelStopsQueuedRun(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	run, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil)
+	job := createJob(t, store, "api:1")
+	run, err := store.QueueRun(t.Context(), job.ID, "claude", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+	if _, err = store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.runs.Get(t.Context(), run.ID); got.Status != runs.Cancelled {
@@ -597,13 +597,13 @@ func TestCancelStopsQueuedRun(t *testing.T) {
 	}
 }
 
-func TestQueueRunRefusesATicketThatIsNotWorking(t *testing.T) {
+func TestQueueRunRefusesAJobThatIsNotWorking(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+	job := createJob(t, store, "api:1")
+	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); !errors.Is(err, jobs.ErrNotWorking) {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); !errors.Is(err, jobs.ErrNotWorking) {
 		t.Fatalf("err = %v", err)
 	}
 	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -611,20 +611,20 @@ func TestQueueRunRefusesATicketThatIsNotWorking(t *testing.T) {
 	}
 }
 
-func TestTicketsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
+func TestJobsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	store := openStore(t)
-	waiting := createTicket(t, store, "api:1")
-	busy := createTicket(t, store, "api:2")
-	paused := createTicket(t, store, "api:3")
+	waiting := createJob(t, store, "api:1")
+	busy := createJob(t, store, "api:2")
+	paused := createJob(t, store, "api:3")
 	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
 		t.Fatal(err)
 	}
-	tickets, err := store.TicketsAwaitingRun(t.Context())
-	if err != nil || len(tickets) != 1 || tickets[0].ID != waiting.ID {
-		t.Fatalf("tickets = %+v, err = %v", tickets, err)
+	awaiting, err := store.JobsAwaitingRun(t.Context())
+	if err != nil || len(awaiting) != 1 || awaiting[0].ID != waiting.ID {
+		t.Fatalf("tickets = %+v, err = %v", awaiting, err)
 	}
 }
 
@@ -635,8 +635,8 @@ func event(sequence int, kind string) json.RawMessage {
 
 func TestIngestRunEventsIsOrderedAndIdempotent(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	id := claim.Run.ID
 	if cursor, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(1, "a"), event(2, "b")}); err != nil || cursor != 2 {
 		t.Fatalf("cursor = %d, err = %v", cursor, err)
@@ -667,8 +667,8 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := New(db, runstore.New(db))
-	ticket := createTicket(t, store, "api:1")
-	claim := claimRun(t, store, ticket)
+	job := createJob(t, store, "api:1")
+	claim := claimRun(t, store, job)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -682,28 +682,28 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 	}
 }
 
-func TestListTicketsLimitsToTheNewest(t *testing.T) {
+func TestListJobsLimitsToTheNewest(t *testing.T) {
 	store := openStore(t)
-	for index := range maxListedTickets + 2 {
-		createTicket(t, store, fmt.Sprintf("api:%d", index))
+	for index := range maxListedJobs + 2 {
+		createJob(t, store, fmt.Sprintf("api:%d", index))
 	}
-	listed, err := store.ListTickets(t.Context(), TicketFilter{})
-	if err != nil || len(listed) != maxListedTickets {
+	listed, err := store.ListJobs(t.Context(), JobFilter{})
+	if err != nil || len(listed) != maxListedJobs {
 		t.Fatalf("count = %d, err = %v", len(listed), err)
 	}
 }
 
-func TestListTicketsPutsANewerFinishedTicketFirst(t *testing.T) {
+func TestListJobsPutsANewerFinishedJobFirst(t *testing.T) {
 	store := openStore(t)
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return start })
-	active := createTicket(t, store, "api:active")
+	active := createJob(t, store, "api:active")
 	store.SetClock(func() time.Time { return start.Add(time.Minute) })
-	finished := createTicket(t, store, "api:finished")
+	finished := createJob(t, store, "api:finished")
 	if _, err := store.Cancel(t.Context(), finished.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := store.ListTickets(t.Context(), TicketFilter{})
+	listed, err := store.ListJobs(t.Context(), JobFilter{})
 	if err != nil || len(listed) != 2 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
@@ -712,64 +712,64 @@ func TestListTicketsPutsANewerFinishedTicketFirst(t *testing.T) {
 	}
 }
 
-func TestListTicketsPagePaginatesBeyondDefaultLimit(t *testing.T) {
+func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 	store := openStore(t)
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	const totalTickets = maxListedTickets + 15
-	createdIDs := make([]string, 0, totalTickets)
-	for index := range totalTickets {
+	const totalJobs = maxListedJobs + 15
+	createdIDs := make([]string, 0, totalJobs)
+	for index := range totalJobs {
 		at := start.Add(time.Duration(index) * time.Second)
 		store.SetClock(func() time.Time { return at })
-		ticket := createTicket(t, store, fmt.Sprintf("api:%d", index))
-		createdIDs = append(createdIDs, ticket.ID)
+		job := createJob(t, store, fmt.Sprintf("api:%d", index))
+		createdIDs = append(createdIDs, job.ID)
 	}
 
-	// Default call stays backward compatible at 200 tickets while reporting total and has_more.
-	firstDefault, err := store.ListTicketsPage(t.Context(), TicketFilter{})
+	// Default call stays backward compatible at 200 jobs while reporting total and has_more.
+	firstDefault, err := store.ListJobsPage(t.Context(), JobFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(firstDefault.Tickets) != DefaultTicketLimit || firstDefault.Total != totalTickets || firstDefault.Limit != DefaultTicketLimit || firstDefault.Offset != 0 || !firstDefault.HasMore {
-		t.Fatalf("default page = len=%d total=%d limit=%d offset=%d has_more=%v", len(firstDefault.Tickets), firstDefault.Total, firstDefault.Limit, firstDefault.Offset, firstDefault.HasMore)
+	if len(firstDefault.Jobs) != DefaultJobLimit || firstDefault.Total != totalJobs || firstDefault.Limit != DefaultJobLimit || firstDefault.Offset != 0 || !firstDefault.HasMore {
+		t.Fatalf("default page = len=%d total=%d limit=%d offset=%d has_more=%v", len(firstDefault.Jobs), firstDefault.Total, firstDefault.Limit, firstDefault.Offset, firstDefault.HasMore)
 	}
 
-	// Walk every ticket 50 at a time and verify we reach past the 200-ticket mark cleanly.
-	seen := make([]string, 0, totalTickets)
-	for offset := 0; offset < totalTickets; offset += 50 {
-		page, err := store.ListTicketsPage(t.Context(), TicketFilter{Limit: 50, Offset: offset})
+	// Walk every job 50 at a time and verify we reach past the 200-job mark cleanly.
+	seen := make([]string, 0, totalJobs)
+	for offset := 0; offset < totalJobs; offset += 50 {
+		page, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: offset})
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantHasMore := offset+len(page.Tickets) < totalTickets
-		if page.Total != totalTickets || page.Offset != offset || page.Limit != 50 || page.HasMore != wantHasMore {
+		wantHasMore := offset+len(page.Jobs) < totalJobs
+		if page.Total != totalJobs || page.Offset != offset || page.Limit != 50 || page.HasMore != wantHasMore {
 			t.Fatalf("offset %d: total=%d limit=%d offset=%d has_more=%v (want %v)", offset, page.Total, page.Limit, page.Offset, page.HasMore, wantHasMore)
 		}
-		for _, ticket := range page.Tickets {
-			seen = append(seen, ticket.ID)
+		for _, job := range page.Jobs {
+			seen = append(seen, job.ID)
 		}
 	}
-	if len(seen) != totalTickets {
-		t.Fatalf("seen = %d, want %d", len(seen), totalTickets)
+	if len(seen) != totalJobs {
+		t.Fatalf("seen = %d, want %d", len(seen), totalJobs)
 	}
 	// Newest created first.
-	for i := range totalTickets {
-		want := createdIDs[totalTickets-1-i]
+	for i := range totalJobs {
+		want := createdIDs[totalJobs-1-i]
 		if seen[i] != want {
 			t.Fatalf("position %d = %s, want %s", i, seen[i], want)
 		}
 	}
 
 	// Past the end returns an empty slice, not nil.
-	empty, err := store.ListTicketsPage(t.Context(), TicketFilter{Limit: 50, Offset: totalTickets + 10})
+	empty, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: totalJobs + 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty.Tickets == nil || len(empty.Tickets) != 0 || empty.HasMore || empty.Total != totalTickets {
+	if empty.Jobs == nil || len(empty.Jobs) != 0 || empty.HasMore || empty.Total != totalJobs {
 		t.Fatalf("empty page = %+v", empty)
 	}
 }
 
-func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
+func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 	store := openStore(t)
 	start := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	step := 0
@@ -779,9 +779,9 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 	store.SetClock(nextTime)
 
-	newFrom := func(origin, key string) Ticket {
+	newFrom := func(origin, key string) Job {
 		t.Helper()
-		ticket, _, err := store.CreateTicket(t.Context(), NewTicket{
+		job, _, err := store.CreateJob(t.Context(), NewJob{
 			Source:    origin,
 			Origin:    origin,
 			Repo:      "owner/repo",
@@ -794,53 +794,53 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ticket
+		return job
 	}
 
-	runningTicket := newFrom("linear", "linear:1")
-	if _, err := store.QueueRun(t.Context(), runningTicket.ID, "claude", nil); err != nil {
+	runningJob := newFrom("linear", "linear:1")
+	if _, err := store.QueueRun(t.Context(), runningJob.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
-	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ runstore.Run, cand Ticket) bool { return cand.ID == runningTicket.ID }); err != nil || claim == nil {
+	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ runstore.Run, cand Job) bool { return cand.ID == runningJob.ID }); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	queuedTicket := newFrom("linear", "linear:2")
-	prReadyTicket := newFrom("linear", "linear:3")
-	if _, _, err := store.Apply(t.Context(), prReadyTicket.ID, endedAsPR(jobs.PRReady, 7)); err != nil {
+	queuedJob := newFrom("linear", "linear:2")
+	prReadyJob := newFrom("linear", "linear:3")
+	if _, _, err := store.Apply(t.Context(), prReadyJob.ID, endedAsPR(jobs.PRReady, 7)); err != nil {
 		t.Fatal(err)
 	}
-	doneTicket := newFrom("api", "api:1")
-	if _, _, err := store.Apply(t.Context(), doneTicket.ID, moveTo(jobs.Done)); err != nil {
+	doneJob := newFrom("api", "api:1")
+	if _, _, err := store.Apply(t.Context(), doneJob.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
-	failedTicket := newFrom("web", "web:1")
-	if _, _, err := store.Apply(t.Context(), failedTicket.ID, moveTo(jobs.Failed)); err != nil {
+	failedJob := newFrom("web", "web:1")
+	if _, _, err := store.Apply(t.Context(), failedJob.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
-	cancelledTicket := newFrom("web", "web:2")
-	if _, err := store.Cancel(t.Context(), cancelledTicket.ID, "alice"); err != nil {
+	cancelledJob := newFrom("web", "web:2")
+	if _, err := store.Cancel(t.Context(), cancelledJob.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 
-	// Synthetic "running" and "queued" state filters distinguish active working tickets.
-	runningPage, err := store.ListTicketsPage(t.Context(), TicketFilter{States: []string{"running"}})
-	if err != nil || len(runningPage.Tickets) != 1 || runningPage.Tickets[0].ID != runningTicket.ID || runningPage.Total != 1 {
+	// Synthetic "running" and "queued" state filters distinguish active working jobs.
+	runningPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"running"}})
+	if err != nil || len(runningPage.Jobs) != 1 || runningPage.Jobs[0].ID != runningJob.ID || runningPage.Total != 1 {
 		t.Fatalf("runningPage = %+v, err = %v", runningPage, err)
 	}
-	queuedPage, err := store.ListTicketsPage(t.Context(), TicketFilter{States: []string{"queued"}})
-	if err != nil || len(queuedPage.Tickets) != 1 || queuedPage.Tickets[0].ID != queuedTicket.ID || queuedPage.Total != 1 {
+	queuedPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"queued"}})
+	if err != nil || len(queuedPage.Jobs) != 1 || queuedPage.Jobs[0].ID != queuedJob.ID || queuedPage.Total != 1 {
 		t.Fatalf("queuedPage = %+v, err = %v", queuedPage, err)
 	}
 
 	// Multi-state filter done + pr_ready matches both done jobs and still reports full counts and sources.
-	donePage, err := store.ListTicketsPage(t.Context(), TicketFilter{States: []string{string(jobs.Done), string(jobs.PRReady)}, Limit: 1, Offset: 0})
+	donePage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{string(jobs.Done), string(jobs.PRReady)}, Limit: 1, Offset: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(donePage.Tickets) != 1 || donePage.Total != 2 || !donePage.HasMore {
+	if len(donePage.Jobs) != 1 || donePage.Total != 2 || !donePage.HasMore {
 		t.Fatalf("donePage = %+v", donePage)
 	}
-	wantCounts := TicketCounts{Queued: 1, Running: 1, Done: 2, Failed: 1, NeedsPerson: 1, Cancelled: 1}
+	wantCounts := FilterCounts{Queued: 1, Running: 1, Done: 2, Failed: 1, NeedsPerson: 1, Cancelled: 1}
 	if donePage.Counts != wantCounts {
 		t.Fatalf("counts = %+v, want %+v", donePage.Counts, wantCounts)
 	}
@@ -849,17 +849,17 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 
 	// Filtering by source scopes counts to that source, while sources keeps every available source.
-	linearPage, err := store.ListTicketsPage(t.Context(), TicketFilter{Source: "linear"})
+	linearPage, err := store.ListJobsPage(t.Context(), JobFilter{Source: "linear"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLinearCounts := TicketCounts{Queued: 1, Running: 1, Done: 1, NeedsPerson: 1}
+	wantLinearCounts := FilterCounts{Queued: 1, Running: 1, Done: 1, NeedsPerson: 1}
 	if linearPage.Total != 3 || linearPage.Counts != wantLinearCounts || len(linearPage.Sources) != 3 {
 		t.Fatalf("linearPage = total=%d counts=%+v sources=%v", linearPage.Total, linearPage.Counts, linearPage.Sources)
 	}
 }
 
-func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
+func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	store := openStore(t)
 	start := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 	tick := 0
@@ -869,66 +869,66 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	}
 	store.SetClock(advance)
 
-	// Create 22 active tickets FIRST (older than all finished tickets) plus 2 in-review
-	// (pr_ready) tickets to prove neither queued/running nor in-review jobs are dropped
+	// Create 22 active jobs FIRST (older than all finished jobs) plus 2 in-review
+	// (pr_ready) jobs to prove neither queued/running nor in-review jobs are dropped
 	// when finished jobs exceed 20.
 	activeIDs := map[string]bool{}
 	for i := range 22 {
-		ticket := createTicket(t, store, fmt.Sprintf("api:active:%d", i))
-		activeIDs[ticket.ID] = true
+		job := createJob(t, store, fmt.Sprintf("api:active:%d", i))
+		activeIDs[job.ID] = true
 	}
 	reviewIDs := map[string]bool{}
 	for i := range 2 {
-		ticket := createTicket(t, store, fmt.Sprintf("api:review:%d", i))
-		if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(jobs.PRReady)); err != nil {
+		job := createJob(t, store, fmt.Sprintf("api:review:%d", i))
+		if _, _, err := store.Apply(t.Context(), job.ID, moveTo(jobs.PRReady)); err != nil {
 			t.Fatal(err)
 		}
-		reviewIDs[ticket.ID] = true
+		reviewIDs[job.ID] = true
 	}
 
-	// Create 25 finished tickets afterward.
-	finished := make([]Ticket, 0, 25)
+	// Create 25 finished jobs afterward.
+	finished := make([]Job, 0, 25)
 	for i := range 25 {
-		ticket := createTicket(t, store, fmt.Sprintf("api:done:%d", i))
+		job := createJob(t, store, fmt.Sprintf("api:done:%d", i))
 		state := jobs.Done
 		if i%3 == 1 {
 			state = jobs.Failed
 		} else if i%3 == 2 {
 			state = jobs.Cancelled
 		}
-		if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(state)); err != nil {
+		if _, _, err := store.Apply(t.Context(), job.ID, moveTo(state)); err != nil {
 			t.Fatal(err)
 		}
-		finished = append(finished, ticket)
+		finished = append(finished, job)
 	}
 
-	page, err := store.ListBoardTickets(t.Context(), TicketFilter{}, DefaultBoardDoneLimit)
+	page, err := store.ListBoardJobs(t.Context(), JobFilter{}, DefaultBoardDoneLimit)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if page.DoneTotal == nil || *page.DoneTotal != 25 || page.DoneLimit == nil || *page.DoneLimit != 20 || !page.HasMore {
 		t.Fatalf("done metadata = total=%v limit=%v has_more=%v", page.DoneTotal, page.DoneLimit, page.HasMore)
 	}
-	if page.Total != 49 || len(page.Tickets) != 44 {
-		t.Fatalf("total=%d len=%d, want total=49 len=44 (22 active + 2 review + 20 done)", page.Total, len(page.Tickets))
+	if page.Total != 49 || len(page.Jobs) != 44 {
+		t.Fatalf("total=%d len=%d, want total=49 len=44 (22 active + 2 review + 20 done)", page.Total, len(page.Jobs))
 	}
 
 	gotActive := 0
 	gotReview := 0
 	gotDone := make([]string, 0, 20)
-	for _, ticket := range page.Tickets {
-		if ticket.State == jobs.Working {
-			if !activeIDs[ticket.ID] {
-				t.Fatalf("unexpected active ticket %s", ticket.ID)
+	for _, job := range page.Jobs {
+		if job.State == jobs.Working {
+			if !activeIDs[job.ID] {
+				t.Fatalf("unexpected active ticket %s", job.ID)
 			}
 			gotActive++
-		} else if ticket.State == jobs.PRReady {
-			if !reviewIDs[ticket.ID] {
-				t.Fatalf("unexpected review ticket %s", ticket.ID)
+		} else if job.State == jobs.PRReady {
+			if !reviewIDs[job.ID] {
+				t.Fatalf("unexpected review ticket %s", job.ID)
 			}
 			gotReview++
 		} else {
-			gotDone = append(gotDone, ticket.ID)
+			gotDone = append(gotDone, job.ID)
 		}
 	}
 	if gotActive != 22 || gotReview != 2 {
@@ -937,7 +937,7 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	if len(gotDone) != 20 {
 		t.Fatalf("done count = %d, want 20", len(gotDone))
 	}
-	// The 20 done tickets are the most recently updated ones, newest first.
+	// The 20 done jobs are the most recently updated ones, newest first.
 	for i := range 20 {
 		want := finished[24-i].ID
 		if gotDone[i] != want {
@@ -946,45 +946,45 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	}
 }
 
-func TestAnAutomationTicketWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) {
+func TestAnAutomationJobWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) {
 	store := openStore(t)
-	scheduled := func(key string) NewTicket {
-		ticket := request(key)
-		ticket.Source = "schedule:nightly"
-		return ticket
+	scheduled := func(key string) NewJob {
+		job := request(key)
+		job.Source = "schedule:nightly"
+		return job
 	}
-	first, created, err := store.CreateTicket(t.Context(), scheduled("schedule:nightly:1"))
+	first, created, err := store.CreateJob(t.Context(), scheduled("schedule:nightly:1"))
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	if again, created, err := store.CreateTicket(t.Context(), scheduled("schedule:nightly:2")); err != nil || created || again.ID != first.ID {
+	if again, created, err := store.CreateJob(t.Context(), scheduled("schedule:nightly:2")); err != nil || created || again.ID != first.ID {
 		t.Fatalf("a second ticket started while the first works: %+v, %v, %v", again, created, err)
 	}
 	completeRun(t, store, claimRun(t, store, first).Run.ID, jobs.PRReady)
-	if next, created, err := store.CreateTicket(t.Context(), scheduled("schedule:nightly:3")); err != nil || !created || next.ID == first.ID {
+	if next, created, err := store.CreateJob(t.Context(), scheduled("schedule:nightly:3")); err != nil || !created || next.ID == first.ID {
 		t.Fatalf("next = %+v, created = %v, err = %v", next, created, err)
 	}
 }
 
-func TestRerunReopensAnEndedTicket(t *testing.T) {
+func TestRerunReopensAnEndedJob(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:rerun")
-	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+	job := createJob(t, store, "api:rerun")
+	if _, err := store.Rerun(t.Context(), job.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("working: err = %v", err)
 	}
-	if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(jobs.Failed)); err != nil {
+	if _, _, err := store.Apply(t.Context(), job.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
+	again, err := store.Rerun(t.Context(), job.ID, "alice")
 	if err != nil || again.State != jobs.Working {
 		t.Fatalf("ticket = %+v, err = %v", again, err)
 	}
-	entries, _ := store.Entries(t.Context(), ticket.ID)
+	entries, _ := store.Entries(t.Context(), job.ID)
 	last := entries[len(entries)-1]
 	if last.Kind != EntryComment || last.Author != "alice" {
 		t.Fatalf("entry = %+v", last)
 	}
-	if turns, _ := store.TurnsSinceHuman(t.Context(), ticket.ID); turns != 0 {
+	if turns, _ := store.TurnsSinceHuman(t.Context(), job.ID); turns != 0 {
 		t.Fatalf("turns = %d", turns)
 	}
 	if _, err := store.Rerun(t.Context(), "t_missing", "alice"); err != ErrNotFound {
@@ -997,17 +997,17 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 	previous := claimPage
 	claimPage = 2
 	t.Cleanup(func() { claimPage = previous })
-	var wanted Ticket
+	var wanted Job
 	for index := range 5 {
-		ticket := createTicket(t, store, fmt.Sprintf("k%d", index))
-		if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", nil); err != nil {
+		job := createJob(t, store, fmt.Sprintf("k%d", index))
+		if _, err := store.QueueRun(t.Context(), job.ID, "steps", nil); err != nil {
 			t.Fatal(err)
 		}
-		wanted = ticket
+		wanted = job
 	}
-	accept := func(_ runstore.Run, ticket Ticket) bool { return ticket.ID == wanted.ID }
+	accept := func(_ runstore.Run, job Job) bool { return job.ID == wanted.ID }
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept)
-	if err != nil || claim == nil || claim.Ticket.ID != wanted.ID {
+	if err != nil || claim == nil || claim.Job.ID != wanted.ID {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
 	}
 	if none, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept); err != nil || none != nil {
@@ -1019,20 +1019,20 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 // heartbeat. Running the job again before then must not revive it.
 func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:cancel-rerun")
-	old := claimRun(t, store, ticket).Run
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+	job := createJob(t, store, "api:cancel-rerun")
+	old := claimRun(t, store, job).Run
+	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.Rerun(t.Context(), job.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("rerun while the cancelled run is still going: err = %v", err)
 	}
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
 		t.Fatalf("stop = %v, err = %v", stop, err)
 	}
 
-	// Even with the ticket working again, the cancelled run stays cancelled.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET state=? WHERE id=?`, jobs.Working, ticket.ID); err != nil {
+	// Even with the job working again, the cancelled run stays cancelled.
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET state=? WHERE id=?`, jobs.Working, job.ID); err != nil {
 		t.Fatal(err)
 	}
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
@@ -1041,7 +1041,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Succeeded}, endedAs(jobs.PRReady), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != jobs.Working {
+	if got, _ := store.Job(t.Context(), job.ID); got.State != jobs.Working {
 		t.Fatalf("the cancelled run's result landed: state = %s", got.State)
 	}
 	if got, _ := store.runs.Get(t.Context(), old.ID); got.Status != runs.Cancelled {
@@ -1051,15 +1051,15 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 
 func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:cancel-wait")
-	old := claimRun(t, store, ticket).Run
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
+	job := createJob(t, store, "api:cancel-wait")
+	old := claimRun(t, store, job).Run
+	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Cancelled}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
+	again, err := store.Rerun(t.Context(), job.ID, "alice")
 	if err != nil || again.State != jobs.Working {
 		t.Fatalf("ticket = %+v, err = %v", again, err)
 	}
@@ -1068,15 +1068,15 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 		t.Fatalf("the rerun was told to stop: stop = %v, err = %v", stop, err)
 	}
 	completeRun(t, store, next.ID, jobs.PRReady)
-	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != jobs.PRReady {
+	if got, _ := store.Job(t.Context(), job.ID); got.State != jobs.PRReady {
 		t.Fatalf("state = %s", got.State)
 	}
 }
 
 func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:reply-merged")
-	run := claimRun(t, store, ticket).Run
+	job := createJob(t, store, "api:reply-merged")
+	run := claimRun(t, store, job).Run
 	merged := time.Now().Add(-time.Hour)
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobs.RunEnded{
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"},
@@ -1084,7 +1084,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
+	again, err := store.Rerun(t.Context(), job.ID, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1096,7 +1096,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	third, err := store.Rerun(t.Context(), ticket.ID, "alice")
+	third, err := store.Rerun(t.Context(), job.ID, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1107,12 +1107,12 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 
 func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	store := openStore(t)
-	ticket := createTicket(t, store, "api:reply-open")
-	run := claimRun(t, store, ticket).Run
+	job := createJob(t, store, "api:reply-open")
+	run := claimRun(t, store, job).Run
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, endedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Reply(t.Context(), ticket.ID, "alice", []jobs.Comment{{Body: "Rename it."}})
+	again, err := store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Rename it."}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1121,21 +1121,21 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	}
 }
 
-func TestUnpostedMessagesOnlyIncludesIssueTickets(t *testing.T) {
+func TestUnpostedMessagesOnlyIncludesIssueJobs(t *testing.T) {
 	store := openStore(t)
-	webTicket := createTicket(t, store, "run:web-1")
-	if _, _, err := store.Apply(t.Context(), webTicket.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1", PR: &jobs.PR{Number: 42}}); err != nil {
+	webJob := createJob(t, store, "run:web-1")
+	if _, _, err := store.Apply(t.Context(), webJob.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1", PR: &jobs.PR{Number: 42}}); err != nil {
 		t.Fatal(err)
 	}
-	// Even a legacy row with posted_at IS NULL on a non-issue ticket with a PR must not be posted.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE ticket_entries SET posted_at=NULL WHERE ticket_id=? AND kind=?`, webTicket.ID, EntryMessage); err != nil {
+	// Even a legacy row with posted_at IS NULL on a non-issue job with a PR must not be posted.
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE ticket_entries SET posted_at=NULL WHERE ticket_id=? AND kind=?`, webJob.ID, EntryMessage); err != nil {
 		t.Fatal(err)
 	}
 
 	issueReq := request("github:issue:9")
 	issueReq.Source = "github"
 	issueReq.IssueNumber = 9
-	issueTicket, _, err := store.CreateTicket(t.Context(), issueReq)
+	issueJob, _, err := store.CreateJob(t.Context(), issueReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1147,18 +1147,18 @@ func TestUnpostedMessagesOnlyIncludesIssueTickets(t *testing.T) {
 	if len(messages) != 1 || messages[0].Number != 9 {
 		t.Fatalf("messages = %+v, want only issue #9", messages)
 	}
-	if entries, err := store.Entries(t.Context(), issueTicket.ID); err != nil || len(entries) < 2 {
+	if entries, err := store.Entries(t.Context(), issueJob.ID); err != nil || len(entries) < 2 {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 }
 
-func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
+func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 	ctx := t.Context()
 
-	populate := func(t *testing.T, store *Store, key string, finalState jobs.State) (Ticket, string, string) {
+	populate := func(t *testing.T, store *Store, key string, finalState jobs.State) (Job, string, string) {
 		t.Helper()
-		ticket := createTicket(t, store, key)
-		claim := claimRun(t, store, ticket)
+		job := createJob(t, store, key)
+		claim := claimRun(t, store, job)
 		if _, err := store.runs.IngestEvents(ctx, claim.Run.ID, []json.RawMessage{
 			json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:01:00Z","type":"step.started","message":"name=work"}`),
 		}); err != nil {
@@ -1182,16 +1182,16 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 			t.Fatalf("CompleteRun: %v", err)
 		}
 		// Rerun once to record a human touch, then settle into finalState.
-		if _, err := store.Rerun(ctx, ticket.ID, "alice"); err != nil {
+		if _, err := store.Rerun(ctx, job.ID, "alice"); err != nil {
 			t.Fatalf("Rerun: %v", err)
 		}
 		checkpointRunID := claim.Run.ID
 		if finalState == jobs.Cancelled {
-			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
+			if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 				t.Fatalf("Cancel: %v", err)
 			}
 		} else {
-			claim2 := claimRun(t, store, ticket)
+			claim2 := claimRun(t, store, job)
 			if finalState == jobs.Failed {
 				checkpointRunID = claim2.Run.ID
 				if _, _, err := store.CompleteRun(ctx, runstore.Completion{
@@ -1211,10 +1211,10 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 				completeRun(t, store, claim2.Run.ID, finalState)
 			}
 		}
-		if err := store.MarkReported(ctx, ticket.ID, jobs.MilestoneStarted); err != nil {
+		if err := store.MarkReported(ctx, job.ID, jobs.MilestoneStarted); err != nil {
 			t.Fatalf("MarkReported: %v", err)
 		}
-		return ticket, claim.Run.ID, checkpointRunID
+		return job, claim.Run.ID, checkpointRunID
 	}
 
 	count := func(t *testing.T, store *Store, query string, arg any) int {
@@ -1232,11 +1232,11 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 			victim, victimRunID, victimCheckpointRunID := populate(t, store, "victim:"+string(state), state)
 			survivor, survivorRunID, survivorCheckpointRunID := populate(t, store, "survivor:"+string(state), jobs.Failed)
 
-			if err := store.DeleteTicket(ctx, victim.ID); err != nil {
+			if err := store.DeleteJob(ctx, victim.ID); err != nil {
 				t.Fatalf("DeleteTicket(%s): %v", state, err)
 			}
 
-			if _, err := store.Ticket(ctx, victim.ID); !errors.Is(err, ErrNotFound) {
+			if _, err := store.Job(ctx, victim.ID); !errors.Is(err, ErrNotFound) {
 				t.Fatalf("deleted ticket lookup = %v, want ErrNotFound", err)
 			}
 			for _, check := range []struct {
@@ -1259,8 +1259,8 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 				}
 			}
 
-			// Ensure sibling ticket and its child rows were untouched.
-			if _, err := store.Ticket(ctx, survivor.ID); err != nil {
+			// Ensure sibling job and its child rows were untouched.
+			if _, err := store.Job(ctx, survivor.ID); err != nil {
 				t.Fatalf("survivor ticket missing: %v", err)
 			}
 			for _, check := range []struct {
@@ -1285,33 +1285,33 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 	}
 }
 
-func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
+func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 	ctx := t.Context()
 
 	t.Run("missing", func(t *testing.T) {
 		store := openStore(t)
-		if err := store.DeleteTicket(ctx, "t_missing"); !errors.Is(err, ErrNotFound) {
+		if err := store.DeleteJob(ctx, "t_missing"); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("missing ticket = %v, want ErrNotFound", err)
 		}
 	})
 
 	t.Run("working and queued", func(t *testing.T) {
 		store := openStore(t)
-		working := createTicket(t, store, "api:working")
-		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
+		working := createJob(t, store, "api:working")
+		if err := store.DeleteJob(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
 			t.Fatalf("working ticket = %v, want jobs.ErrStillWorking", err)
 		}
 		if _, err := store.QueueRun(ctx, working.ID, "claude", nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
+		if err := store.DeleteJob(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
 			t.Fatalf("queued ticket = %v, want jobs.ErrStillWorking", err)
 		}
 	})
 
 	t.Run("cancelled with active run", func(t *testing.T) {
 		store := openStore(t)
-		running := createTicket(t, store, "api:running-cancel")
+		running := createJob(t, store, "api:running-cancel")
 		claim := claimRun(t, store, running)
 		if claim.Run.JobID != running.ID {
 			t.Fatalf("claimed run for %s, want %s", claim.Run.JobID, running.ID)
@@ -1319,31 +1319,31 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		if _, err := store.Cancel(ctx, running.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.DeleteTicket(ctx, running.ID); !errors.Is(err, jobs.ErrStillWorking) {
+		if err := store.DeleteJob(ctx, running.ID); !errors.Is(err, jobs.ErrStillWorking) {
 			t.Fatalf("cancelled ticket with active run = %v, want jobs.ErrStillWorking", err)
 		}
-		if _, err := store.Ticket(ctx, running.ID); err != nil {
+		if _, err := store.Job(ctx, running.ID); err != nil {
 			t.Fatalf("refused deletion should leave ticket intact: %v", err)
 		}
 
-		// Once the running run finishes, the cancelled ticket can be deleted.
+		// Once the running run finishes, the cancelled job can be deleted.
 		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.DeleteTicket(ctx, running.ID); err != nil {
+		if err := store.DeleteJob(ctx, running.ID); err != nil {
 			t.Fatalf("DeleteTicket after run ended = %v", err)
 		}
-		if _, err := store.Ticket(ctx, running.ID); !errors.Is(err, ErrNotFound) {
+		if _, err := store.Job(ctx, running.ID); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("deleted ticket lookup = %v, want ErrNotFound", err)
 		}
 	})
 }
 
-func TestTicketHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
+func TestJobHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	ticket, createdTicket, err := store.CreateTicket(ctx, NewTicket{
+	job, createdJob, err := store.CreateJob(ctx, NewJob{
 		Source:    "schedule:audit-deps",
 		Origin:    OriginSchedule,
 		Repo:      "owner/api",
@@ -1357,13 +1357,13 @@ func TestTicketHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
 		CreatedBy: "alice",
 		SourceKey: "schedule:audit-deps:manual:1",
 	})
-	if err != nil || !createdTicket {
-		t.Fatalf("create ticket = %+v, %v, %v", ticket, createdTicket, err)
+	if err != nil || !createdJob {
+		t.Fatalf("create ticket = %+v, %v, %v", job, createdJob, err)
 	}
-	if ticket.Harness != "codex" || ticket.Model != "gpt-5-codex" || len(ticket.RunsOn) != 2 || ticket.RunsOn[0] != "gpu" || ticket.RunsOn[1] != "linux" || !maps.Equal(ticket.Vars, map[string]string{"environment": "staging", "notes": ""}) {
-		t.Fatalf("ticket overrides = harness:%q model:%q runs_on:%v vars:%v", ticket.Harness, ticket.Model, ticket.RunsOn, ticket.Vars)
+	if job.Harness != "codex" || job.Model != "gpt-5-codex" || len(job.RunsOn) != 2 || job.RunsOn[0] != "gpu" || job.RunsOn[1] != "linux" || !maps.Equal(job.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("ticket overrides = harness:%q model:%q runs_on:%v vars:%v", job.Harness, job.Model, job.RunsOn, job.Vars)
 	}
-	reloaded, err := store.Ticket(ctx, ticket.ID)
+	reloaded, err := store.Job(ctx, job.ID)
 	if err != nil || reloaded.Harness != "codex" || reloaded.Model != "gpt-5-codex" || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
 		t.Fatalf("reloaded ticket = %+v, %v", reloaded, err)
 	}

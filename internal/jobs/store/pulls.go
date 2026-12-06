@@ -8,24 +8,24 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// TicketsWithOpenPRs lists the jobs whose pull request was open when
+// JobsWithOpenPRs lists the jobs whose pull request was open when
 // Jidoka last looked, including failed and cancelled jobs whose pull
 // request has not yet merged or closed. Once it merges or closes, the job
 // leaves this list.
-func (s *Store) TicketsWithOpenPRs(ctx context.Context) ([]Ticket, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state IN (?,?,?) AND COALESCE(pr_number,0)>0 AND COALESCE(pr_state,'') IN ('',?) ORDER BY created_at`,
+func (s *Store) JobsWithOpenPRs(ctx context.Context) ([]Job, error) {
+	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state IN (?,?,?) AND COALESCE(pr_number,0)>0 AND COALESCE(pr_state,'') IN ('',?) ORDER BY created_at`,
 		jobs.PRReady, jobs.Failed, jobs.Cancelled, jobs.PROpen)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var found []Ticket
+	var found []Job
 	for rows.Next() {
-		ticket, err := scanTicket(rows)
+		job, err := scanJob(rows)
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, ticket)
+		found = append(found, job)
 	}
 	return found, rows.Err()
 }
@@ -41,13 +41,13 @@ type PRUpdate struct {
 	// Reviews, when set, are the people's reviews. Jidoka reads them once,
 	// when the pull request merges.
 	Reviews *jobs.Reviews
-	// Triggers, when set on a jobs.PRMerged update for a non-cancelled ticket, are
+	// Triggers, when set on a jobs.PRMerged update for a non-cancelled job, are
 	// persisted in the same transaction for durable child-job creation.
 	Triggers []PendingTrigger
 }
 
 // SetPRState records what GitHub says about a job's pull request. listed is
-// the job as TicketsWithOpenPRs returned it. For a pr_ready job, a merged or
+// the job as JobsWithOpenPRs returned it. For a pr_ready job, a merged or
 // closed pull request ends the job as done. For a failed job, a merged pull
 // request transitions the job to done, while a closed pull request keeps it
 // failed and marks pr_state closed. For a cancelled job, a merged or closed
@@ -59,7 +59,7 @@ type PRUpdate struct {
 // It returns the job as it now stands, and false when the job had changed,
 // so the caller acts on nothing it listed. The job returned carries any new
 // pr_state_at, so a later SetShipping matches it.
-func (s *Store) SetPRState(ctx context.Context, listed Ticket, update PRUpdate) (Ticket, bool, error) {
+func (s *Store) SetPRState(ctx context.Context, listed Job, update PRUpdate) (Job, bool, error) {
 	event := jobs.PRSeen{
 		Listed: listed.Generation(), Number: update.Number, State: update.State, At: update.At, OpenedAt: update.OpenedAt,
 		Reviews: update.Reviews, MergeTriggers: len(update.Triggers) > 0,
@@ -71,25 +71,25 @@ func (s *Store) SetPRState(ctx context.Context, listed Ticket, update PRUpdate) 
 // watcher. It returns the job as it now stands, and false when the job could
 // not take the event, as when it changed since it was listed. With
 // unchanged, an event that changes nothing still counts as taken.
-func (s *Store) watch(ctx context.Context, ticketID string, event jobs.Event, with linked, unchanged bool) (Ticket, bool, error) {
-	var current Ticket
+func (s *Store) watch(ctx context.Context, jobID string, event jobs.Event, with linked, unchanged bool) (Job, bool, error) {
+	var current Job
 	var taken bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
+		job, err := s.loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
 			return err
 		}
-		current, err = s.decide(ctx, tx, ticket, event, with, s.now())
+		current, err = s.decide(ctx, tx, job, event, with, s.now())
 		var illegal *jobs.IllegalError
 		if errors.As(err, &illegal) {
-			current, taken = ticket, unchanged && errors.Is(err, jobs.ErrNoChange)
+			current, taken = job, unchanged && errors.Is(err, jobs.ErrNoChange)
 			return nil
 		}
 		taken = err == nil
 		return err
 	})
 	if err != nil {
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
 	return current, taken, nil
 }
@@ -114,10 +114,10 @@ type Shipped struct {
 }
 
 // SetShipping records a look at the pull request of a job that waits for its
-// checks. listed is the job as TicketsWithOpenPRs returned it. A job that has
+// checks. listed is the job as JobsWithOpenPRs returned it. A job that has
 // changed since, such as one that ran again meanwhile, is left alone, as in
-// SetPRState. It returns the updated ticket and true if the ticket changed.
-func (s *Store) SetShipping(ctx context.Context, listed Ticket, shipped Shipped) (Ticket, bool, error) {
+// SetPRState. It returns the updated job and true if the job changed.
+func (s *Store) SetShipping(ctx context.Context, listed Job, shipped Shipped) (Job, bool, error) {
 	event := jobs.ChecksSeen{
 		Listed: listed.Generation(), Watch: shipped.Shipping, Merged: shipped.Merged, Failed: shipped.Failed, At: shipped.At,
 		Message: shipped.Message, Reviews: shipped.Reviews, MergeTriggers: len(shipped.Triggers) > 0,
@@ -137,27 +137,27 @@ type StewardRequeueRequest struct {
 
 // StewardRequeue clears a waiting pull request's shipping watch, increments
 // its persisted steward_retries count, appends the steward timeline/prompt
-// entry, and returns the ticket to working on the same branch without
+// entry, and returns the job to working on the same branch without
 // recording a human touch (jobs.TouchRerun). It returns false without modifying the
-// ticket when the ticket has changed since listed, already has an active run,
-// has reached request.MaxRetries, or another ticket for the same schedule is
+// job when the job has changed since listed, already has an active run,
+// has reached request.MaxRetries, or another job for the same schedule is
 // currently working.
-func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request StewardRequeueRequest) (Ticket, bool, error) {
-	var current Ticket
+func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardRequeueRequest) (Job, bool, error) {
+	var current Job
 	var requeued bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		ticket, err := s.loadTicketForUpdate(ctx, tx, listed.ID)
+		job, err := s.loadJobForUpdate(ctx, tx, listed.ID)
 		if err != nil {
 			return err
 		}
 		event := jobs.StewardRequeue{Listed: listed.Generation(), MaxRetries: request.MaxRetries, Prompt: request.Prompt}
-		if event.Busy, err = s.busy(ctx, tx, ticket); err != nil {
+		if event.Busy, err = s.busy(ctx, tx, job); err != nil {
 			return err
 		}
-		current, err = s.decide(ctx, tx, ticket, event, linked{}, s.now())
+		current, err = s.decide(ctx, tx, job, event, linked{}, s.now())
 		var illegal *jobs.IllegalError
 		if errors.As(err, &illegal) {
-			current = ticket
+			current = job
 			return nil
 		}
 		requeued = err == nil
@@ -165,13 +165,13 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request Stewa
 	})
 	if err != nil {
 		if isScheduleActiveUniqueViolation(err) {
-			current, loadErr := s.Ticket(ctx, listed.ID)
+			current, loadErr := s.Job(ctx, listed.ID)
 			if loadErr != nil {
-				return Ticket{}, false, nil
+				return Job{}, false, nil
 			}
 			return current, false, nil
 		}
-		return Ticket{}, false, err
+		return Job{}, false, err
 	}
 	return current, requeued, nil
 }
@@ -180,17 +180,17 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request Stewa
 // pull request generation. It lets the control plane re-check right before a
 // GitHub merge or branch update, so a job cancelled or rerun while checks were
 // fetched is not mutated on GitHub.
-func (s *Store) StillShipping(ctx context.Context, listed Ticket) (bool, error) {
+func (s *Store) StillShipping(ctx context.Context, listed Job) (bool, error) {
 	var ok bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		ticket, err := loadTicket(ctx, tx, listed.ID)
+		job, err := loadJob(ctx, tx, listed.ID)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
 				return nil
 			}
 			return err
 		}
-		ok = ticket.State == jobs.PRReady && ticket.Shipping != "" && sameTime(ticket.PRStateAt, listed.PRStateAt)
+		ok = job.State == jobs.PRReady && job.Shipping != "" && sameTime(job.PRStateAt, listed.PRStateAt)
 		return nil
 	})
 	return ok, err
