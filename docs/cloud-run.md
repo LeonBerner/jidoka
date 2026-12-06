@@ -9,7 +9,7 @@ This guide deploys Jidoka's control plane as a stateless container on **Google C
 *   **Rolling deploy safety:** Cloud Run's `--max-instances=1` is per revision, so rolling deploys briefly overlap Revision `N-1` and Revision `N`. Jidoka coordinates this automatically:
     *   Default PostgreSQL pool is `MaxOpenConns=8` (`2 × 8 = 16` connections during overlap, fitting comfortably inside Cloud SQL `db-f1-micro`; override with `DATABASE_MAX_OPEN_CONNS` `1..100`).
     *   `leader_leases` guarantees only one revision runs periodic background loops (`engine.Run`, `schedule.Run`, `runLinear`, `runGitHubIssues`, `runAuthPrune`) at a time, with `<2s` handoff on clean `SIGTERM` shutdown.
-    *   Startup migrations run inside a single transaction-scoped `pg_advisory_xact_lock` with `lock_timeout = 5s` before binding `$PORT`.
+    *   Startup migrations run under a session advisory lock before binding `$PORT`, so one revision migrates at a time and the other waits up to 30 seconds.
 *   **External dial-out runners:** Agent runners stay on dedicated compute (Hetzner/GCE VM, Docker + gVisor, or Kubernetes) and poll Cloud Run over HTTPS using a typed `--runner` bearer token.
 
 ---

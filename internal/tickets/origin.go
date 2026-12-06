@@ -1,10 +1,8 @@
 package tickets
 
 import (
-	"database/sql"
 	"fmt"
 	"net/url"
-	"regexp"
 	"strings"
 )
 
@@ -27,12 +25,8 @@ const (
 // webKeyPrefix starts the run API key of every job the New job form sends.
 const webKeyPrefix = "run:ui-"
 
-// trackerLink is the line a tracker's prompt ends with, which names the issue
-// and links to it. See trackerPrompt in internal/sources.
-var trackerLink = regexp.MustCompile(`(?:^|\n)Issue [^\n]*: (\S+)\s*$`)
-
-// originOf works out where a job came from out of what Jidoka kept before
-// it recorded the source: the ticket's intake and its request's key.
+// originOf works out where a job came from when its request does not say,
+// out of the ticket's intake and its request's key.
 func originOf(intake, requestKey string) string {
 	switch {
 	case strings.HasPrefix(intake, sourceSchedulePrefix):
@@ -44,25 +38,6 @@ func originOf(intake, requestKey string) string {
 	default:
 		return intake
 	}
-}
-
-// sourceLinkOf works out the link to a job's original issue out of what
-// Jidoka kept before it recorded the link: a tracker's job names the issue
-// at the end of its prompt, and a job for a GitHub issue has its number.
-func sourceLinkOf(origin, repo string, issue int, prompt string) string {
-	switch origin {
-	case OriginWeb, OriginSchedule, OriginTrigger:
-		return ""
-	case OriginAPI:
-		if issue > 0 {
-			return GitHubIssueURL(repo, issue)
-		}
-		return ""
-	}
-	if match := trackerLink.FindStringSubmatch(prompt); match != nil {
-		return SourceURL(match[1])
-	}
-	return ""
 }
 
 // GitHubIssueURL links to an issue on GitHub.
@@ -78,45 +53,4 @@ func SourceURL(link string) string {
 		return ""
 	}
 	return parsed.String()
-}
-
-// backfillOrigins records the source and original link of every ticket from
-// before Jidoka recorded them, out of the ticket's own data.
-func backfillOrigins(db *sql.DB) error {
-	rows, err := db.Query(`SELECT t.id,t.source,t.repo,COALESCE(t.issue_number,0),COALESCE(e.source_key,''),COALESCE(e.body,'')
-  FROM tickets t LEFT JOIN ticket_entries e ON e.id=(SELECT MIN(id) FROM ticket_entries WHERE ticket_id=t.id AND kind='request')
-  WHERE t.origin=''`)
-	if err != nil {
-		return err
-	}
-	type update struct{ id, origin, link string }
-	var updates []update
-	for rows.Next() {
-		var id, intake, repo, key, prompt string
-		var issue int
-		if err := rows.Scan(&id, &intake, &repo, &issue, &key, &prompt); err != nil {
-			rows.Close()
-			return err
-		}
-		origin := originOf(intake, key)
-		updates = append(updates, update{id, origin, sourceLinkOf(origin, repo, issue, prompt)})
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if len(updates) == 0 {
-		return nil
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for _, found := range updates {
-		if _, err := tx.Exec(`UPDATE tickets SET origin=?,source_url=? WHERE id=?`, found.origin, found.link, found.id); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
 }

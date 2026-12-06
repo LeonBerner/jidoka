@@ -97,19 +97,22 @@ func TestPostgresMigrationsIdempotent(t *testing.T) {
 		t.Skip("TEST_POSTGRES_URL not set")
 	}
 	store1, testDSN := openPostgresTestStoreWithDSN(t, pgURL)
+	applied := func() int {
+		t.Helper()
+		var count int
+		if err := store1.q().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&count); err != nil {
+			t.Fatalf("count applied migrations: %v", err)
+		}
+		return count
+	}
+	before := applied()
 	store2, err := Open(testDSN)
 	if err != nil {
 		t.Fatalf("second Open on same schema: %v", err)
 	}
 	defer store2.Close()
-
-	var version int
-	if err := store1.q().QueryRowContext(t.Context(), `SELECT MAX(version) FROM schema_migrations`).Scan(&version); err != nil {
-		t.Fatalf("query schema_migrations: %v", err)
-	}
-	want := postgresMigrations[len(postgresMigrations)-1].version
-	if version != want {
-		t.Fatalf("schema_migrations version = %d, want %d", version, want)
+	if after := applied(); after != before {
+		t.Fatalf("second Open applied migrations again: %d rows, then %d", before, after)
 	}
 }
 
@@ -390,168 +393,6 @@ func TestConcurrentUpdateUserLastAdminPreserved(t *testing.T) {
 	}
 	if activeAdmins != 1 {
 		t.Fatalf("activeAdmins = %d, want 1", activeAdmins)
-	}
-}
-
-func TestPostgresMigrationV5AddsVarsColumns(t *testing.T) {
-	var v5 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 5 {
-			v5 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v5 == nil {
-		t.Fatal("v5 migration not found")
-	}
-	joined := strings.Join(v5.statements, "\n")
-	for _, want := range []string{
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS vars TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE automations ADD COLUMN IF NOT EXISTS vars TEXT NOT NULL DEFAULT ''`,
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("v5 migration missing %q:\n%s", want, joined)
-		}
-	}
-}
-
-func TestPostgresMigrationV6AddsPreviousPRNumberColumn(t *testing.T) {
-	var v6 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 6 {
-			v6 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v6 == nil {
-		t.Fatal("v6 migration not found")
-	}
-	joined := strings.Join(v6.statements, "\n")
-	want := `ALTER TABLE tickets ADD COLUMN IF NOT EXISTS previous_pr_number INTEGER NOT NULL DEFAULT 0`
-	if !strings.Contains(joined, want) {
-		t.Fatalf("v6 migration missing %q:\n%s", want, joined)
-	}
-}
-
-func TestPostgresMigrationV7AddsGateColumnsAndIndexes(t *testing.T) {
-	var v7 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 7 {
-			v7 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v7 == nil {
-		t.Fatal("v7 migration not found")
-	}
-	joined := strings.Join(v7.statements, "\n")
-	for _, want := range []string{
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_step TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_message TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_details TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_waiting_since TEXT`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_timeout_at TEXT`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_decided_by TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_decided_at TEXT`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_decision TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS gate_reason TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS remaining_timeout_ms BIGINT`,
-		`DROP INDEX IF EXISTS one_active_ticket_per_issue`,
-		`state IN ('working','waiting','needs_you','pr_ready')`,
-		`DROP INDEX IF EXISTS one_active_ticket_per_schedule`,
-		`state IN ('working','waiting')`,
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("v7 migration missing %q:\n%s", want, joined)
-		}
-	}
-}
-
-func TestPostgresMigrationV8AddsCheckpointBaseSHAColumn(t *testing.T) {
-	var v8 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 8 {
-			v8 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v8 == nil {
-		t.Fatal("missing postgres migration v8")
-	}
-	joined := strings.Join(v8.statements, "\n")
-	want := `ALTER TABLE run_checkpoints ADD COLUMN IF NOT EXISTS base_sha TEXT NOT NULL DEFAULT ''`
-	if !strings.Contains(joined, want) {
-		t.Fatalf("v8 migration missing %q:\n%s", want, joined)
-	}
-}
-
-func TestPostgresMigrationV9AddsParentAndMergeSHAColumns(t *testing.T) {
-	var v9 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 9 {
-			v9 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v9 == nil {
-		t.Fatal("missing postgres migration v9")
-	}
-	joined := strings.Join(v9.statements, "\n")
-	for _, want := range []string{
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS parent_ticket_id TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS merge_sha TEXT NOT NULL DEFAULT ''`,
-		`CREATE INDEX IF NOT EXISTS idx_tickets_parent ON tickets(parent_ticket_id) WHERE parent_ticket_id <> ''`,
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("v9 migration missing %q:\n%s", want, joined)
-		}
-	}
-}
-
-func TestPostgresMigrationV10AddsPendingTriggersTable(t *testing.T) {
-	var v10 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 10 {
-			v10 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v10 == nil {
-		t.Fatal("missing postgres migration v10")
-	}
-	joined := strings.Join(v10.statements, "\n")
-	for _, want := range []string{
-		`CREATE TABLE IF NOT EXISTS pending_triggers`,
-		`id BIGSERIAL PRIMARY KEY`,
-		`source_key TEXT NOT NULL UNIQUE`,
-		`CREATE INDEX IF NOT EXISTS idx_pending_triggers_undelivered ON pending_triggers(id) WHERE delivered_at IS NULL`,
-		`CREATE INDEX IF NOT EXISTS idx_pending_triggers_parent ON pending_triggers(parent_ticket_id)`,
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("v10 migration missing %q:\n%s", want, joined)
-		}
-	}
-}
-
-func TestPostgresMigrationV11AddsBaseBranchColumns(t *testing.T) {
-	var v11 *postgresMigration
-	for i := range postgresMigrations {
-		if postgresMigrations[i].version == 11 {
-			v11 = &postgresMigrations[i]
-			break
-		}
-	}
-	if v11 == nil {
-		t.Fatal("v11 migration not found")
-	}
-	joined := strings.Join(v11.statements, "\n")
-	for _, want := range []string{
-		`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS base_branch TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE automations ADD COLUMN IF NOT EXISTS base_branch TEXT NOT NULL DEFAULT ''`,
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("v11 migration missing %q:\n%s", want, joined)
-		}
 	}
 }
 

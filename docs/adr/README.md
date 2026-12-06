@@ -9,6 +9,7 @@ mark the old one superseded; do not edit or delete it.
 | [0001](0001-modular-monolith.md) | A modular monolith, hexagonal at the edges, with a dependency rule `internal/archtest` checks |
 | [0002](0002-no-backward-compatibility.md) | No backward compatibility before the first users |
 | [0003](0003-api-contract.md) | The public API is a protobuf contract in `api/`, served over Connect and generated into Go and TypeScript |
+| [0004](0004-schema-migrations.md) | One goose migration history for SQLite and PostgreSQL, with a test that both schemas match |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).

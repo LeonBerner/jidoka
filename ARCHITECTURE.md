@@ -32,6 +32,8 @@ The control plane stores jobs, runs, automations, users, tokens, and pipelines i
 PostgreSQL (`DATABASE_URL`). It never runs a step. Runners dial out to the control plane, so a
 runner behind a firewall needs no inbound route. On Cloud Run, a database `leader_leases` table
 ensures only one control-plane revision runs periodic background loops during rolling deploys.
+Both engines take their schema from one migration history in `internal/tickets/migrations/`
+([ADR 0004](docs/adr/0004-schema-migrations.md)).
 
 The UI has five top-level sections:
 
