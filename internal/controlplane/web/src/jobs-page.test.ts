@@ -291,3 +291,28 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
   expect(viewerPanel.querySelector('a[href="#/automations"]'), "viewer still sees Automations pointer").toBeTruthy();
   expect(viewerPanel.textContent).toMatch(/POST \/jidoka\/run/);
 });
+
+test("a page the server says exists but sends no jobs for shows no jobs, and Clear filters goes back to the first page", async () => {
+  localStorage.setItem("jidoka-jobs-view", "list");
+  const jobs = Array.from({ length: 6 }, (_, i) => makeJob(i + 1, { state: "done", minutesAgo: i }));
+  const listed = listJobsFrom(jobs);
+  const api = mockApi().on(c.JobService.method.listJobs, (request, call) => {
+    const reply = listed(request, call);
+    // The jobs went between the count and the page: six jobs in two pages of
+    // five, and nothing on the second.
+    return request.offset ? { ...reply, jobs: [] } : reply;
+  });
+  const offsets = () => api.calls(c.JobService.method.listJobs).map(call => Number(call.request.offset));
+
+  await render(React.createElement(JobsPage, { runners: [], pageSize: 5 }));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(5));
+  const next = found(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(button => button.textContent?.includes("Next")), "Next button");
+  await click(next);
+
+  await eventually(() => expect(document.body.textContent).toContain("No jobs match these filters"));
+  expect(document.querySelectorAll("[data-job-row]").length).toBe(0);
+  expect(offsets().filter(offset => offset === 5), "the page is not asked for again in a loop").toHaveLength(1);
+
+  await click(found(queryAll("button").find(button => button.textContent === "Clear filters"), "Clear filters button"));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(5));
+});

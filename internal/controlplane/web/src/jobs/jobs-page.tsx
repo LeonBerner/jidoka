@@ -123,10 +123,12 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
   const refreshing = useRevalidating(answer.isFetching, `${view}|${source}|${quick}|${page}|${pageSize}`);
 
   // A page past the end, such as the last one after its jobs went, is no answer:
-  // go to the last page there is, and show nothing meanwhile.
+  // go to the last page there is, and show nothing meanwhile. A reply that is
+  // empty on the last page itself has nowhere to go, and shows as it is.
   const reply = answer.data;
-  const pastTheEnd = Boolean(reply && !answer.isPlaceholderData && view === "list" && page > 0 && reply.jobs.length === 0 && reply.total > 0);
-  if (reply && pastTheEnd) setPage(Math.max(0, Math.ceil(reply.total / pageSize) - 1));
+  const lastPage = reply ? Math.max(0, Math.ceil(reply.total / pageSize) - 1) : 0;
+  const pastTheEnd = Boolean(reply && !answer.isPlaceholderData && view === "list" && page > 0 && reply.jobs.length === 0 && reply.total > 0 && lastPage !== page);
+  if (pastTheEnd) setPage(lastPage);
 
   // What the jobs on screen were asked for. While a new view loads the last
   // answer stays, and is read as the view it was for.

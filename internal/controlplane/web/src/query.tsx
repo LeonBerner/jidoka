@@ -98,11 +98,11 @@ export type Reads = DescService | DescMethodUnary;
 
 // keyOf is the key of every read in reads, whatever it asks. Pass it to
 // invalidateQueries to refresh them all. The cardinality is spelled out, since a
-// key without it matches no filter that names one (connect-query-es#449).
+// key without it matches no filter that names one (connect-query-es#449). The
+// overloads of createConnectQueryKey take a method or a service, not either, but
+// the function tells them apart itself, by their kind.
 export function keyOf(reads: Reads) {
-  return reads.kind === "service"
-    ? createConnectQueryKey({ schema: reads, cardinality: "finite" })
-    : createConnectQueryKey({ schema: reads, cardinality: "finite" });
+  return createConnectQueryKey({ schema: reads as DescMethodUnary, cardinality: "finite" });
 }
 
 // A WriteOptions is what useMutation takes, and the reads the write may have

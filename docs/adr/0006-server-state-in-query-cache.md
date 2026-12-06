@@ -24,7 +24,11 @@ typed hooks and query keys.
   Reads are not retried, as before: the screen says so and offers Retry, and a poll asks again.
 - **Polling is `refetchInterval` on the query.** The intervals are the ones the loops had:
   2 s for the fleet, the job, run events and automations, 10 s for the inbox and the setup,
-  15 s for the dashboard. #81 can drop polling by changing one option per query.
+  15 s for the dashboard. #81 can drop polling by changing one option per query. Polling
+  pauses while the tab is hidden (`refetchIntervalInBackground` stays false) and every read
+  is asked again when the tab becomes visible or the window regains focus, through the
+  custom `focusManager` listener in `query.tsx`. The loops this replaces kept running in
+  hidden tabs.
 - **A write invalidates by key.** `useWrite` invalidates every read of the method's service
   (`createConnectQueryKey({ schema, cardinality: "finite" })`, always with the cardinality,
   [connect-query-es#449](https://github.com/connectrpc/connect-query-es/pull/449)), and waits
