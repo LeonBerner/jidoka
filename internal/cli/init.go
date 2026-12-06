@@ -278,7 +278,7 @@ func installFactory(directory string, output io.Writer) error {
 			return ensureDirectory(filepath.Join(factoryDir, filepath.FromSlash(rel)))
 		}
 		// If this is a legacy factory/presets/ installation, keep the existing
-		// preset file instead of creating a conflicting factory/pipelines/ copy.
+		// pipeline file instead of creating a conflicting factory/pipelines/ copy.
 		if rest, ok := strings.CutPrefix(rel, "pipelines/"); ok {
 			targetPath := filepath.Join(factoryDir, filepath.FromSlash(rel))
 			if _, statErr := os.Lstat(targetPath); errors.Is(statErr, fs.ErrNotExist) {

@@ -10,14 +10,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 type clockedSchedule struct {
 	schedule *Schedule
-	store    *tickets.Store
+	store    *jobstore.Store
 	saved    *factory.Store
 	now      time.Time
 }
@@ -26,13 +26,13 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
-	store := tickets.New(db, runs)
+	store := jobstore.New(db, runs)
 	saved := factory.NewStore(db, runs)
 	cron, err := triggers.ParseCron(expression, "UTC")
 	if err != nil {
 		t.Fatal(err)
 	}
-	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Preset: "maintainer", Prompt: "THE PROMPT", Cron: cron}
+	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Cron: cron}
 	c := &clockedSchedule{schedule: NewSchedule(store, saved, []factory.Automation{automation}, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
 	c.schedule.now = func() time.Time { return c.now }
 	store.SetClock(c.schedule.now)
@@ -47,9 +47,9 @@ func (c *clockedSchedule) poll(t *testing.T) {
 	}
 }
 
-func (c *clockedSchedule) tickets(t *testing.T) []tickets.Ticket {
+func (c *clockedSchedule) jobs(t *testing.T) []jobstore.Job {
 	t.Helper()
-	listed, err := c.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := c.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +61,13 @@ func TestFirstSightWaitsForTheNextOccurrence(t *testing.T) {
 	c.poll(t)
 	c.now = c.now.Add(30 * time.Minute)
 	c.poll(t)
-	if got := c.tickets(t); len(got) != 0 {
+	if got := c.jobs(t); len(got) != 0 {
 		t.Fatalf("tickets = %+v", got)
 	}
 	c.now = time.Date(2026, 3, 1, 9, 0, 10, 0, time.UTC)
 	c.poll(t)
-	got := c.tickets(t)
-	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != tickets.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
+	got := c.jobs(t)
+	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != jobstore.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
 		t.Fatalf("tickets = %+v", got)
 	}
 	entries, _ := c.store.Entries(t.Context(), got[0].ID)
@@ -78,9 +78,9 @@ func TestFirstSightWaitsForTheNextOccurrence(t *testing.T) {
 
 func endAll(t *testing.T, c *clockedSchedule) {
 	t.Helper()
-	for _, ticket := range c.tickets(t) {
-		if ticket.State == jobs.Working {
-			if _, err := c.store.Cancel(t.Context(), ticket.ID, "test"); err != nil {
+	for _, job := range c.jobs(t) {
+		if job.State == jobs.Working {
+			if _, err := c.store.Cancel(t.Context(), job.ID, "test"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -95,41 +95,41 @@ func TestMissedOccurrencesCollapseIntoOne(t *testing.T) {
 	c.poll(t)
 	endAll(t, c)
 	c.poll(t)
-	if got := c.tickets(t); len(got) != 1 {
+	if got := c.jobs(t); len(got) != 1 {
 		t.Fatalf("tickets = %+v", got)
 	}
 }
 
-func TestNoTicketStartsWhileTheLastIsActive(t *testing.T) {
+func TestNoJobStartsWhileTheLastIsActive(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	c.poll(t)
 	c.now = time.Date(2026, 3, 1, 9, 0, 1, 0, time.UTC)
 	c.poll(t)
 	c.now = c.now.Add(48 * time.Hour)
 	c.poll(t)
-	if got := c.tickets(t); len(got) != 1 {
+	if got := c.jobs(t); len(got) != 1 {
 		t.Fatalf("tickets = %+v", got)
 	}
 	endAll(t, c)
 	c.poll(t)
-	if got := c.tickets(t); len(got) != 2 {
+	if got := c.jobs(t); len(got) != 2 {
 		t.Fatalf("the due run never started: %+v", got)
 	}
 }
 
-func TestRepeatedPollCreatesOneTicket(t *testing.T) {
+func TestRepeatedPollCreatesOneJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	c.poll(t)
 	c.now = time.Date(2026, 3, 1, 9, 0, 1, 0, time.UTC)
 	for range 3 {
 		c.poll(t)
 	}
-	if got := c.tickets(t); len(got) != 1 {
+	if got := c.jobs(t); len(got) != 1 {
 		t.Fatalf("tickets = %+v", got)
 	}
 }
 
-func TestRunNowReturnsTheActiveTicket(t *testing.T) {
+func TestRunNowReturnsTheActiveJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	first, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
 	if err != nil || !created || first.CreatedBy != "alice" {
@@ -139,7 +139,7 @@ func TestRunNowReturnsTheActiveTicket(t *testing.T) {
 	if err != nil || created || again.ID != first.ID {
 		t.Fatalf("ticket = %+v, created = %v, err = %v", again, created, err)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", RunOverrides{}); !errors.Is(err, tickets.ErrNotFound) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", RunOverrides{}); !errors.Is(err, jobstore.ErrNotFound) {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -171,24 +171,24 @@ func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 	}
 }
 
-func TestStatusShowsNextDueAndLastTicket(t *testing.T) {
+func TestStatusShowsNextDueAndLastJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	statuses, err := c.schedule.Status(t.Context())
-	if err != nil || len(statuses) != 1 || statuses[0].LastTicket != nil || statuses[0].Schedule != "0 9 * * *" || statuses[0].Timezone != "UTC" || statuses[0].Prompt != "THE PROMPT" || statuses[0].Editable {
+	if err != nil || len(statuses) != 1 || statuses[0].LastJob != nil || statuses[0].Schedule != "0 9 * * *" || statuses[0].Timezone != "UTC" || statuses[0].Prompt != "THE PROMPT" || statuses[0].Editable {
 		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
 	if want := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC); statuses[0].NextDue == nil || !statuses[0].NextDue.Equal(want) {
 		t.Fatalf("next = %v", statuses[0].NextDue)
 	}
-	ticket, _, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
+	job, _, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := c.store.Apply(t.Context(), ticket.ID, jobs.CannotRun{Reason: "Could not reach the API"}); err != nil {
+	if _, _, err := c.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "Could not reach the API"}); err != nil {
 		t.Fatal(err)
 	}
 	statuses, err = c.schedule.Status(t.Context())
-	if err != nil || statuses[0].LastTicket == nil || statuses[0].LastTicket.ID != ticket.ID || !strings.Contains(statuses[0].LastTicket.Outcome, "Could not reach") {
+	if err != nil || statuses[0].LastJob == nil || statuses[0].LastJob.ID != job.ID || !strings.Contains(statuses[0].LastJob.Outcome, "Could not reach") {
 		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
 }
@@ -211,9 +211,9 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	c.poll(t)
 	c.now = c.now.Add(24 * time.Hour)
 	c.poll(t)
-	for _, ticket := range c.tickets(t) {
-		if ticket.Source == "schedule:adhoc-audit" {
-			t.Fatalf("manual automation should not be started by Poll: %+v", ticket)
+	for _, job := range c.jobs(t) {
+		if job.Source == "schedule:adhoc-audit" {
+			t.Fatalf("manual automation should not be started by Poll: %+v", job)
 		}
 	}
 
@@ -227,17 +227,17 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 
 	// Running without a runs_on override inherits the automation's saved runs_on labels.
 	// Switching harness without specifying model drops the saved model for the old harness.
-	ticket, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", RunOverrides{
-		Repo:    "owner/other",
-		Preset:  "neon",
-		Harness: "codex",
-		Prompt:  "Audit auth only.",
+	job, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", RunOverrides{
+		Repo:     "owner/other",
+		Pipeline: "neon",
+		Harness:  "codex",
+		Prompt:   "Audit auth only.",
 	})
 	if err != nil || !created {
-		t.Fatalf("run = %+v, %v, %v", ticket, created, err)
+		t.Fatalf("run = %+v, %v, %v", job, created, err)
 	}
-	if ticket.Repo != "owner/other" || ticket.Agent != "neon" || ticket.Harness != "codex" || ticket.Model != "" || !slices.Equal(ticket.RunsOn, []string{"gpu", "vpc"}) {
-		t.Fatalf("ticket overrides = %+v", ticket)
+	if job.Repo != "owner/other" || job.Agent != "neon" || job.Harness != "codex" || job.Model != "" || !slices.Equal(job.RunsOn, []string{"gpu", "vpc"}) {
+		t.Fatalf("ticket overrides = %+v", job)
 	}
 }
 
@@ -271,13 +271,13 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	if err := c.schedule.Poll(t.Context()); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("Poll err = %v, want ErrInvalidRequest", err)
 	}
-	if got := c.tickets(t); len(got) != 0 {
+	if got := c.jobs(t); len(got) != 0 {
 		t.Fatalf("disconnected scheduled poll created tickets: %+v", got)
 	}
 	if _, _, err := c.schedule.RunNow(t.Context(), "nightly-dynamic", "alice", RunOverrides{}); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("RunNow err = %v, want ErrInvalidRequest", err)
 	}
-	if got := c.tickets(t); len(got) != 0 {
+	if got := c.jobs(t); len(got) != 0 {
 		t.Fatalf("disconnected RunNow created tickets: %+v", got)
 	}
 }

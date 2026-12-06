@@ -17,8 +17,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestPollReturnsNoContentWithoutWork(t *testing.T) {
@@ -49,7 +49,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, request); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("%d: %s", response.StatusCode, body)
 	}
-	waiting, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
+	waiting, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if got.Kind != "kubernetes" || got.Slots != 4 || got.LastContact == nil {
 		t.Fatalf("runner = %v", got)
 	}
-	if len(got.Jobs) != 1 || got.Jobs[0].RunId != run.RunID || got.Jobs[0].JobId != run.TicketID || got.Jobs[0].StartedAt == nil {
+	if len(got.Jobs) != 1 || got.Jobs[0].RunId != run.RunID || got.Jobs[0].JobId != run.JobID || got.Jobs[0].StartedAt == nil {
 		t.Fatalf("jobs = %v", got.Jobs)
 	}
 	if fleet.Queue.Waiting != 1 || fleet.Queue.OldestQueuedAt == nil {
@@ -107,7 +107,7 @@ func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
 	if response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
-	assertTicketState(t, f, run, string(jobs.Done))
+	assertJobState(t, f, run, string(jobs.Done))
 
 	for _, suffix := range []string{"/heartbeat", "/complete"} {
 		response, body = f.call(t, http.MethodPost, path+suffix, f.token, completion)
@@ -121,11 +121,11 @@ func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
 	}
 }
 
-func assertTicketState(t *testing.T, f *fixture, run runnerv1.RunRequest, want string) {
+func assertJobState(t *testing.T, f *fixture, run runnerv1.RunRequest, want string) {
 	t.Helper()
-	ticket, err := f.store.Ticket(t.Context(), run.TicketID)
-	if err != nil || ticket.State != jobs.State(want) {
-		t.Fatalf("ticket = %+v, err = %v", ticket, err)
+	job, err := f.store.Job(t.Context(), run.JobID)
+	if err != nil || job.State != jobs.State(want) {
+		t.Fatalf("ticket = %+v, err = %v", job, err)
 	}
 }
 
@@ -151,7 +151,7 @@ func TestRunRouteErrors(t *testing.T) {
 func TestHeartbeatTellsRunnerToCancel(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	if _, err := f.store.Cancel(t.Context(), run.TicketID, "alice"); err != nil {
+	if _, err := f.store.Cancel(t.Context(), run.JobID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/heartbeat", f.token, struct{}{})
@@ -200,7 +200,7 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent implement"}}},
 			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
 		},
@@ -211,13 +211,13 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 		},
 	}
 	f.server.engine.Factory = f.server.factory
-	queue := func(key, preset string) tickets.Ticket {
+	queue := func(key, pipeline string) jobstore.Job {
 		t.Helper()
-		ticket, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: preset, CreatedBy: "alice", SourceKey: key})
+		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ticket
+		return job
 	}
 	queue("first", "review")
 	review := queue("second", "review")
@@ -256,10 +256,10 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	}
 }
 
-func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
+func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"claude-preset": {Name: "claude-preset", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
 			"codex-preset":  {Name: "codex-preset", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
 		},
@@ -270,17 +270,17 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 	}
 	f.server.engine.Factory = f.server.factory
 
-	// Claude preset overridden to codex -> blocked when only claude runner is online.
-	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
-		Source: "schedule:override-to-codex", Origin: tickets.OriginSchedule, Repo: "owner/repo",
+	// Claude pipeline overridden to codex -> blocked when only claude runner is online.
+	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
+		Source: "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-preset", Harness: "codex",
 		CreatedBy: "alice", SourceKey: "override-to-codex",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Codex preset overridden to claude -> NOT blocked when claude runner is online.
-	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
-		Source: "schedule:override-to-claude", Origin: tickets.OriginSchedule, Repo: "owner/repo",
+	// Codex pipeline overridden to claude -> NOT blocked when claude runner is online.
+	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
+		Source: "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-preset", Harness: "claude",
 		CreatedBy: "alice", SourceKey: "override-to-claude",
 	}); err != nil {
@@ -325,7 +325,7 @@ func TestMissingHarnessesNamesWhatTheClosestRunnerLacks(t *testing.T) {
 func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}},
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
@@ -351,7 +351,7 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
 	}
 
-	iosTicket, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
+	iosJob, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "api", Repo: "owner/repo", Title: "iOS build", Body: "Build", Agent: "ios", CreatedBy: "alice", SourceKey: "ios-blocked",
 	})
 	if err != nil {
@@ -370,7 +370,7 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 		t.Fatalf("blocked = %v", fleet.Queue.Blocked)
 	}
 
-	detail := f.jobDetail(t, iosTicket.ID)
+	detail := f.jobDetail(t, iosJob.ID)
 	if !slices.Equal(detail.Job.RunsOn, []string{"arm64", "macos"}) || len(detail.WaitingForHarnesses) != 0 || !slices.Equal(detail.WaitingForLabels, []string{"arm64"}) {
 		t.Fatalf("detail = %v", detail)
 	}
@@ -384,7 +384,7 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 		Probed:    true,
 	})
 	var claimed runnerv1.RunRequest
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &claimed) != nil || claimed.TicketID != iosTicket.ID {
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &claimed) != nil || claimed.JobID != iosJob.ID {
 		t.Fatalf("claim = %d: %s", resp.StatusCode, body)
 	}
 }

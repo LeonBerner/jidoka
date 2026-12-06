@@ -16,13 +16,13 @@ import (
 func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
 	t.Helper()
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	return &sources.Intake{Store: store, FactoryStore: stores.Factory, Repositories: repositories}
 }
 
 func linearConfig(projects, teams map[string]string) config.Config {
 	var loaded config.Config
-	loaded.Server.DefaultPreset = "default"
+	loaded.Server.LegacyDefaultPreset = "default"
 	loaded.GitHub.Repositories = []string{"owner/jidoka", "owner/airtime"}
 	loaded.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Projects: projects, Teams: teams, Token: "lin_api_key"}
 	return loaded
@@ -62,11 +62,11 @@ func TestLinearMayNameARepositoryAddedInTheWebApp(t *testing.T) {
 	}
 }
 
-func TestLinearRejectsPresetWithRequiredInputs(t *testing.T) {
+func TestLinearRejectsPipelineWithRequiredInputs(t *testing.T) {
 	intake := linearIntake(t, "owner/jidoka", "owner/airtime")
 	emptyDefault := ""
 	loaded := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:   "default",
 				Inputs: map[string]factory.Input{"notes": {Default: &emptyDefault}},
@@ -80,21 +80,21 @@ func TestLinearRejectsPresetWithRequiredInputs(t *testing.T) {
 		},
 	}
 
-	// Preset with only optional inputs (including empty-string default) is allowed.
+	// Pipeline with only optional inputs (including empty-string default) is allowed.
 	if poller, err := linearPoller(t.Context(), linearConfig(nil, map[string]string{"ENG": "owner/jidoka"}), loaded, intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
 		t.Fatalf("optional-input preset rejected: poller = %v, err = %v", poller, err)
 	}
 
 	// Explicit linear.preset with required inputs is rejected.
 	cfg := linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
-	cfg.Linear.Preset = "deploy"
+	cfg.Linear.LegacyPreset = "deploy"
 	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("linear.preset with required input err = %v", err)
 	}
 
 	// Fallback to default_preset with required inputs is also rejected.
 	cfg = linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
-	cfg.Server.DefaultPreset = "deploy"
+	cfg.Server.LegacyDefaultPreset = "deploy"
 	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("fallback default_preset with required input err = %v", err)
 	}

@@ -52,7 +52,7 @@ func TestFromSourcesValidatesLikeLoad(t *testing.T) {
 		{"nested file", "not a factory file", func(files map[string]string) { files["scripts/a/b.sh"] = "x" }},
 		{"bad file name", "invalid file name", func(files map[string]string) { files["prompts/.hidden.md"] = "x" }},
 		{"file too big", "must be under 1 MiB", func(files map[string]string) {
-			files["pipelines/big.yaml"] = defaultPreset + "# " + strings.Repeat("x", maxFileBytes)
+			files["pipelines/big.yaml"] = defaultPipeline + "# " + strings.Repeat("x", maxFileBytes)
 		}},
 		{"automation too big", "must be under 1 MiB", func(files map[string]string) {
 			files["automations/big.md"] = nightly + strings.Repeat("x", maxFileBytes)

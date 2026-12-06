@@ -16,7 +16,7 @@ import (
 func TestRerunFromStepHTTP(t *testing.T) {
 	f := newFixture(t)
 	loaded := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name: "default",
 				Steps: []runnerv1.Step{
@@ -32,7 +32,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
 
-	ticket := f.assign(t, "resume-1")
+	job := f.assign(t, "resume-1")
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	}
 
 	// The job's run shows failed_step and has_checkpoint.
-	detail := f.jobDetail(t, ticket.ID)
+	detail := f.jobDetail(t, job.ID)
 	if len(detail.Runs) != 1 || detail.Runs[0].FailedStep != "review" || !detail.Runs[0].HasCheckpoint {
 		t.Fatalf("runs = %v", detail.Runs)
 	}
@@ -78,14 +78,14 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		{"nonexistent", "is not in pipeline"},
 		{"publish", "after failed step"},
 	} {
-		_, err := f.rerunJob(t, ticket.ID, tc.step, f.token)
+		_, err := f.rerunJob(t, job.ID, tc.step, f.token)
 		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("from_step=%q: err = %v", tc.step, err)
 		}
 	}
 
 	// Valid from_step="review" succeeds and queues a resumed run carrying the checkpoint.
-	rerun, err := f.rerunJob(t, ticket.ID, "review", f.token)
+	rerun, err := f.rerunJob(t, job.ID, "review", f.token)
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun from_step = %v, err = %v", rerun, err)
 	}
@@ -110,12 +110,12 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	}
 
 	// Asking for from_step when no checkpoint exists is INVALID_ARGUMENT.
-	if _, err := f.rerunJob(t, ticket.ID, "review", f.token); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
+	if _, err := f.rerunJob(t, job.ID, "review", f.token); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
 		t.Fatalf("expected INVALID_ARGUMENT without checkpoint, got %v", err)
 	}
 
 	// A rerun with no from_step preserves full-from-start rerun behavior.
-	full, err := f.rerunJob(t, ticket.ID, "", f.token)
+	full, err := f.rerunJob(t, job.ID, "", f.token)
 	if err != nil || full.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("full rerun = %v, err = %v", full, err)
 	}
@@ -133,15 +133,15 @@ func TestRerunFromStepHTTP(t *testing.T) {
 
 func TestRerunWhileWaitingReturnsConflict(t *testing.T) {
 	f := newFixture(t)
-	ticket := f.assign(t, "waiting-rerun")
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, pausedAt("approve", "Proceed?")); err != nil {
+	job := f.assign(t, "waiting-rerun")
+	if _, _, err := f.store.Apply(t.Context(), job.ID, pausedAt("approve", "Proceed?")); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := f.rerunJob(t, ticket.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.rerunJob(t, job.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("full rerun while waiting: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if _, err := f.rerunJob(t, ticket.ID, "implement", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.rerunJob(t, job.ID, "implement", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rerun from_step while waiting: err = %v, want FAILED_PRECONDITION", err)
 	}
 }

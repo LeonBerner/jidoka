@@ -93,10 +93,10 @@ Write each query once, generate it for both engines, and share the generated typ
   query without its twin fails the same way.
 - Each later module adds two blocks to `sqlc.yaml` and a `queries/` directory, and the same
   `scripts/generate.sh` and CI check cover it.
-- `dialect.go` and `database.Q` stay while `internal/tickets` still uses them, and
+- `dialect.go` and `database.Q` stay while `internal/jobs/store` still uses them, and
   `dialect.go` is deleted when it converts. A store takes a transaction as a `*sql.Tx` when
   its queries are generated: the `fleet.Runs` and `factory.Runs` ports, which the runs store
-  implements, `identity.Runners` and `tickets.Snapshot` all do. `internal/tickets` opens its
+  implements, `identity.Runners` and `jobstore.Snapshot` all do. `internal/jobs/store` opens its
   transactions with `InTxNative`, and hands the runs store the `*sql.Tx` inside.
 - A column that sqlc reads as nullable takes a `sql.NullString`, even when a query always
   sets it. Identity wraps those values in one helper, `orNull`.

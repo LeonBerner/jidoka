@@ -24,15 +24,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type fixture struct {
 	server   *Server
-	store    *tickets.Store
+	store    *jobstore.Store
 	runs     *runstore.Store
 	identity *identity.Store
 	fleet    *fleet.Store
@@ -45,7 +45,7 @@ func newFixture(t *testing.T) *fixture {
 	github := fakegh.Install(t, testConfig().GitHub.Handle)
 	t.Helper()
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	server, err := New(testConfig(), stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -62,13 +62,13 @@ func newFixture(t *testing.T) *fixture {
 func testConfig() config.Config {
 	var loaded config.Config
 	loaded.Server.Listen = "127.0.0.1:0"
-	loaded.Server.DefaultPreset = "default"
+	loaded.Server.LegacyDefaultPreset = "default"
 	loaded.GitHub.Handle = "jidoka-bot"
 	return loaded
 }
 
 func testFactory() *factory.Factory {
-	return &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
+	return &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
 }
 
 func (f *fixture) call(t *testing.T, method, path, token string, body any) (*http.Response, []byte) {
@@ -98,7 +98,7 @@ func (f *fixture) call(t *testing.T, method, path, token string, body any) (*htt
 
 func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 	t.Helper()
-	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"}); err != nil {
+	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.server.engine.Tick(t.Context()); err != nil {
@@ -123,14 +123,14 @@ func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
 	}
 }
 
-func TestNewRejectsMissingHandleAndUnknownDefaultPreset(t *testing.T) {
+func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
 	loaded := testConfig()
 	loaded.GitHub.Handle = ""
 	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "handle") {
 		t.Fatalf("error = %v", err)
 	}
 	loaded = testConfig()
-	loaded.Server.DefaultPreset = "ghost"
+	loaded.Server.LegacyDefaultPreset = "ghost"
 	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "default_pipeline") {
 		t.Fatalf("error = %v", err)
 	}
@@ -213,8 +213,8 @@ func TestServeStopsOnCancellation(t *testing.T) {
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
-		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent review"}}}},
-		Agents:  map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}},
+		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent review"}}}},
+		Agents:    map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}},
 	}
 	run := f.queueRun(t)
 	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"step.started","message":"name=work"}`)
@@ -300,7 +300,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	defer webhook.Close()
 
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 
 	loaded := testConfig()
 	loaded.Server.PublicURL = "https://jidoka.example.com"
@@ -329,12 +329,12 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 
 	select {
 	case payload := <-received:
-		wantURL := "https://jidoka.example.com/#/jobs/" + run.TicketID
-		if payload["ticket_id"] != run.TicketID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != string(jobs.Failed) || payload["created_by"] != "alice" || payload["url"] != wantURL {
+		wantURL := "https://jidoka.example.com/#/jobs/" + run.JobID
+		if payload["ticket_id"] != run.JobID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != string(jobs.Failed) || payload["created_by"] != "alice" || payload["url"] != wantURL {
 			t.Fatalf("payload = %+v", payload)
 		}
 		text, _ := payload["text"].(string)
-		if !strings.Contains(text, run.TicketID) || !strings.Contains(text, wantURL) || strings.Contains(text, "private failure details") {
+		if !strings.Contains(text, run.JobID) || !strings.Contains(text, wantURL) || strings.Contains(text, "private failure details") {
 			t.Fatalf("text = %q", text)
 		}
 	case <-time.After(5 * time.Second):
@@ -367,7 +367,7 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 	})
 
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	loaded := testConfig()
 	loaded.Notify.Webhook = webhook.URL
 	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
@@ -386,7 +386,7 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 	addr := <-listening
 
 	// Create, queue, assign, and fail a run through the live HTTP server to start an in-flight webhook.
-	if _, _, err := store.CreateTicket(t.Context(), tickets.NewTicket{
+	if _, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "api", Repo: "owner/repo", Title: "Drain webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "drain-webhook",
 	}); err != nil {
 		t.Fatal(err)
@@ -472,7 +472,7 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 	})
 
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	loaded := testConfig()
 	loaded.Notify.Webhook = webhook.URL
 	var logBuf bytes.Buffer
@@ -493,7 +493,7 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 	go func() { serveDone <- server.Serve(ctx, func(addr net.Addr) { listening <- addr }) }()
 	addr := <-listening
 
-	if _, _, err := store.CreateTicket(t.Context(), tickets.NewTicket{
+	if _, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "api", Repo: "owner/repo", Title: "Hung webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "hung-webhook",
 	}); err != nil {
 		t.Fatal(err)

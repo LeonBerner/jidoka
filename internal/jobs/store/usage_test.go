@@ -1,0 +1,75 @@
+package jobstore
+
+import (
+	"testing"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+)
+
+func endRun(t *testing.T, store *Store, sourceKey string, status runs.State, tokens int64, cost *float64) {
+	t.Helper()
+	job := createJob(t, store, sourceKey)
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
+	if err != nil || claim == nil {
+		t.Fatalf("claim = %v, err = %v", claim, err)
+	}
+	_, _, err = store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &tokens, Cost: cost}, endedAs(jobs.Failed), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUsageCountsRunsByTheDayTheyEnded(t *testing.T) {
+	store := openStore(t)
+	cost := 1.5
+	at := time.Date(2026, 5, 8, 23, 30, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return at })
+	endRun(t, store, "api:early", runs.Succeeded, 100, nil)
+
+	at = time.Date(2026, 5, 10, 9, 0, 0, 0, time.UTC)
+	endRun(t, store, "api:passed", runs.Succeeded, 200, &cost)
+	endRun(t, store, "api:failed", runs.Failed, 50, &cost)
+	endRun(t, store, "api:timed-out", runs.TimedOut, 0, nil)
+	cancelled := createJob(t, store, "api:cancelled")
+	if _, err := store.QueueRun(t.Context(), cancelled.ID, "claude", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Cancel(t.Context(), cancelled.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+
+	usage, err := store.runs.Usage(t.Context(), 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(usage.Days) != 14 || usage.Days[0].Day != "2026-04-27" || usage.Days[13].Day != "2026-05-10" {
+		t.Fatalf("days = %+v", usage.Days)
+	}
+	if got, want := usage.Days[13], (runstore.UsageDay{Day: "2026-05-10", Succeeded: 1, Failed: 2, Cancelled: 1, Tokens: 250, Cost: 3}); got != want {
+		t.Fatalf("today = %+v, want %+v", got, want)
+	}
+	if got, want := usage.Days[11], (runstore.UsageDay{Day: "2026-05-08", Succeeded: 1, Tokens: 100}); got != want {
+		t.Fatalf("two days ago = %+v, want %+v", got, want)
+	}
+	if got, want := usage.Days[12], (runstore.UsageDay{Day: "2026-05-09"}); got != want {
+		t.Fatalf("yesterday = %+v, want %+v", got, want)
+	}
+
+	at = time.Date(2026, 5, 22, 0, 0, 0, 0, time.UTC)
+	usage, err = store.runs.Usage(t.Context(), 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first := usage.Days[0]; first.Day != "2026-05-09" || first.Succeeded != 0 {
+		t.Fatalf("first day = %+v", first)
+	}
+	if last := usage.Days[1]; last.Failed != 2 {
+		t.Fatalf("second day = %+v", last)
+	}
+}

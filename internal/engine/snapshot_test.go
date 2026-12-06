@@ -13,7 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // shipPipeline pauses at a gate, so a completion shows which pipeline resolved it.
@@ -65,7 +65,7 @@ func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *Engine {
 
 func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
-	ticket := newTicket(t, first, "api")
+	job := newJob(t, first, "api")
 	if err := first.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := third.Store.Ticket(t.Context(), ticket.ID)
+	got, err := third.Store.Job(t.Context(), job.ID)
 	if err != nil || got.State != jobs.Waiting || got.Gate == nil || got.Gate.Message != "Ship it?" {
 		t.Fatalf("ticket = %+v, err = %v", got, err)
 	}
@@ -99,37 +99,37 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 
 func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
-	before := newTicket(t, e, "before")
+	before := newJob(t, e, "before")
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
-	after := newTicket(t, e, "after")
+	after := newJob(t, e, "after")
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	for _, want := range []struct {
-		ticket tickets.Ticket
-		steps  int
-		rules  string
+		job   jobstore.Job
+		steps int
+		rules string
 	}{{before, 3, "rules one"}, {after, 1, "rules two"}} {
 		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
-		if err != nil || request == nil || request.TicketID != want.ticket.ID {
-			t.Fatalf("request = %+v, err = %v, want ticket %s", request, err, want.ticket.ID)
+		if err != nil || request == nil || request.JobID != want.job.ID {
+			t.Fatalf("request = %+v, err = %v, want ticket %s", request, err, want.job.ID)
 		}
 		if len(request.Steps) != want.steps || request.Files["prompts/rules.md"] != want.rules {
-			t.Fatalf("ticket %s ran %d steps with rules %q", want.ticket.ID, len(request.Steps), request.Files["prompts/rules.md"])
+			t.Fatalf("ticket %s ran %d steps with rules %q", want.job.ID, len(request.Steps), request.Files["prompts/rules.md"])
 		}
 	}
 }
 
 func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
-	ticket := newTicket(t, e, "api")
+	job := newJob(t, e, "api")
 	// A run queued before snapshots existed has no hash.
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -145,8 +145,8 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 
 func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
-	ticket := newTicket(t, e, "api")
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, e.Snapshots.ForRun("no-such-hash", []byte("not a snapshot"))); err != nil {
+	job := newJob(t, e, "api")
+	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, e.Snapshots.ForRun("no-such-hash", []byte("not a snapshot"))); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -189,10 +189,10 @@ func TestSnapshotsRoundTrip(t *testing.T) {
 	if decoded.runTimeout != 45*time.Minute || decoded.handle != "bot" || !decoded.autoMerge || decoded.hash != original.hash {
 		t.Fatalf("decoded = %+v", decoded)
 	}
-	if !maps.Equal(decoded.factory.Sources, files) || len(decoded.factory.Presets) != 1 || len(decoded.factory.Automations) != 1 || decoded.factory.Files["prompts/rules.md"] != "rules one" {
+	if !maps.Equal(decoded.factory.Sources, files) || len(decoded.factory.Pipelines) != 1 || len(decoded.factory.Automations) != 1 || decoded.factory.Files["prompts/rules.md"] != "rules one" {
 		t.Fatalf("decoded factory = %+v", decoded.factory)
 	}
-	steps := decoded.factory.Presets["default"].Steps
+	steps := decoded.factory.Pipelines["default"].Steps
 	if len(steps) != 3 || steps[1].Gate == nil || steps[1].Gate.Message != "Ship it?" {
 		t.Fatalf("decoded steps = %+v", steps)
 	}
@@ -211,7 +211,7 @@ func TestDecodingASnapshotChecksWhatItReads(t *testing.T) {
 }
 
 func TestAFactoryWithoutSourcesHasNoSnapshot(t *testing.T) {
-	cfg := newRunConfig(&factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}}, time.Minute, "bot", false)
+	cfg := newRunConfig(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, time.Minute, "bot", false)
 	if cfg.hash != "" || cfg.body != nil {
 		t.Fatalf("config = %+v", cfg)
 	}
@@ -223,7 +223,7 @@ func TestTheSnapshotIsSavedBeforeItsFirstRunIsQueued(t *testing.T) {
 	if _, err := e.Snapshots.Snapshot(t.Context(), cfg.hash); err == nil {
 		t.Fatal("the snapshot was saved before any run needed it")
 	}
-	newTicket(t, e, "api")
+	newJob(t, e, "api")
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -236,12 +236,12 @@ func TestTheSnapshotIsSavedBeforeItsFirstRunIsQueued(t *testing.T) {
 func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	old := e.currentConfig()
-	waiting := newTicket(t, e, "old")
+	waiting := newJob(t, e, "old")
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
-	newTicket(t, e, "new")
+	newJob(t, e, "new")
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false)
 
-	early := newTicket(t, first, "early")
+	early := newJob(t, first, "early")
 	if err := first.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	}
 
 	// The first replica queues again, though it saved nothing since.
-	late := newTicket(t, first, "late")
+	late := newJob(t, first, "late")
 	if err := first.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	var log strings.Builder
 	second.Log = &log
 	request, err := second.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
-	if err != nil || request == nil || request.TicketID != late.ID {
+	if err != nil || request == nil || request.JobID != late.ID {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
 	if len(request.Steps) != 3 || request.Files["prompts/rules.md"] != "rules one" || log.Len() != 0 {

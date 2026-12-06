@@ -41,14 +41,14 @@ linear:
 		if err != nil {
 			t.Fatalf("LoadConfig() error = %v", err)
 		}
-		if cfg.Server.DefaultPipeline != "fast" || cfg.Server.DefaultPreset != "fast" || cfg.Server.EffectiveDefaultPipeline() != "fast" {
-			t.Fatalf("Server default = pipeline:%q preset:%q effective:%q", cfg.Server.DefaultPipeline, cfg.Server.DefaultPreset, cfg.Server.EffectiveDefaultPipeline())
+		if cfg.Server.DefaultPipeline != "fast" || cfg.Server.LegacyDefaultPreset != "fast" || cfg.Server.EffectiveDefaultPipeline() != "fast" {
+			t.Fatalf("Server default = pipeline:%q preset:%q effective:%q", cfg.Server.DefaultPipeline, cfg.Server.LegacyDefaultPreset, cfg.Server.EffectiveDefaultPipeline())
 		}
-		if cfg.Linear.Pipeline != "linear-fast" || cfg.Linear.Preset != "linear-fast" || cfg.Linear.EffectivePipeline() != "linear-fast" {
-			t.Fatalf("Linear = pipeline:%q preset:%q effective:%q", cfg.Linear.Pipeline, cfg.Linear.Preset, cfg.Linear.EffectivePipeline())
+		if cfg.Linear.Pipeline != "linear-fast" || cfg.Linear.LegacyPreset != "linear-fast" || cfg.Linear.EffectivePipeline() != "linear-fast" {
+			t.Fatalf("Linear = pipeline:%q preset:%q effective:%q", cfg.Linear.Pipeline, cfg.Linear.LegacyPreset, cfg.Linear.EffectivePipeline())
 		}
-		if cfg.GitHubIssues.Pipeline != "issues-fast" || cfg.GitHubIssues.Preset != "issues-fast" || cfg.GitHubIssues.EffectivePipeline() != "issues-fast" {
-			t.Fatalf("GitHubIssues = pipeline:%q preset:%q effective:%q", cfg.GitHubIssues.Pipeline, cfg.GitHubIssues.Preset, cfg.GitHubIssues.EffectivePipeline())
+		if cfg.GitHubIssues.Pipeline != "issues-fast" || cfg.GitHubIssues.LegacyPreset != "issues-fast" || cfg.GitHubIssues.EffectivePipeline() != "issues-fast" {
+			t.Fatalf("GitHubIssues = pipeline:%q preset:%q effective:%q", cfg.GitHubIssues.Pipeline, cfg.GitHubIssues.LegacyPreset, cfg.GitHubIssues.EffectivePipeline())
 		}
 	})
 
@@ -123,19 +123,19 @@ linear:
 		if got := (Server{}).EffectiveDefaultPipeline(); got != "default" {
 			t.Fatalf("empty Server.EffectiveDefaultPipeline() = %q, want default", got)
 		}
-		if got := (Server{DefaultPreset: "a"}).EffectiveDefaultPipeline(); got != "a" {
+		if got := (Server{LegacyDefaultPreset: "a"}).EffectiveDefaultPipeline(); got != "a" {
 			t.Fatalf("Server{DefaultPreset:a} = %q", got)
 		}
 		if got := (Server{DefaultPipeline: "b"}).EffectiveDefaultPipeline(); got != "b" {
 			t.Fatalf("Server{DefaultPipeline:b} = %q", got)
 		}
-		if got := (Linear{Preset: "lp"}).EffectivePipeline(); got != "lp" {
+		if got := (Linear{LegacyPreset: "lp"}).EffectivePipeline(); got != "lp" {
 			t.Fatalf("Linear{Preset:lp} = %q", got)
 		}
 		if got := (Linear{Pipeline: "lpipe"}).EffectivePipeline(); got != "lpipe" {
 			t.Fatalf("Linear{Pipeline:lpipe} = %q", got)
 		}
-		if got := (GitHubIssues{Preset: "gp"}).EffectivePipeline(); got != "gp" {
+		if got := (GitHubIssues{LegacyPreset: "gp"}).EffectivePipeline(); got != "gp" {
 			t.Fatalf("GitHubIssues{Preset:gp} = %q", got)
 		}
 		if got := (GitHubIssues{Pipeline: "gpipe"}).EffectivePipeline(); got != "gpipe" {

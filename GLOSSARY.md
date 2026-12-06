@@ -4,8 +4,9 @@ Jidoka runs coding agents on a team's own machines. Work comes in as jobs, each 
 a pipeline of steps on a runner, and the result is usually a pull request.
 
 Use these words in code, docs, the UI and issues. Until
-[#67](https://github.com/LeonBerner/jidoka/issues/67) finishes the renames, the code still
-says `ticket` for job and `preset` for pipeline.
+[#67](https://github.com/LeonBerner/jidoka/issues/67) finishes the renames, the Go
+identifiers say job and pipeline, but the database, the wire formats, the configuration and
+the command-line flags still say `ticket` for job and `preset` for pipeline.
 
 ## Work
 

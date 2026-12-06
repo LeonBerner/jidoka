@@ -8,16 +8,16 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
-// startSteps starts a system whose ship preset clones, builds, runs the test
+// startSteps starts a system whose ship pipeline clones, builds, runs the test
 // command given, and checks what the test left in the workspace.
-func startSteps(t *testing.T, test string) (*system, tickets.Ticket) {
+func startSteps(t *testing.T, test string) (*system, jobstore.Job) {
 	t.Helper()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
-		preset := fmt.Sprintf(`description: Test.
+		pipeline := fmt.Sprintf(`description: Test.
 steps:
   - name: checkout
     run: gh repo clone "$JIDOKA_REPO" . -- --quiet
@@ -28,20 +28,20 @@ steps:
   - name: check
     run: cat tested.txt > "$JIDOKA_DIR/result.md"
 `, test)
-		writeFile(t, filepath.Join(directory, "presets/ship.yaml"), preset, 0o600)
+		writeFile(t, filepath.Join(directory, "presets/ship.yaml"), pipeline, 0o600)
 	}})
-	ticket, created, err := s.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
+	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	return s, ticket
+	return s, job
 }
 
 func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
-	s, ticket := startSteps(t, "test -f built.txt && echo tested > tested.txt")
-	s.waitForState(t, ticket.ID, jobs.Done)
+	s, job := startSteps(t, "test -f built.txt && echo tested > tested.txt")
+	s.waitForState(t, job.ID, jobs.Done)
 
-	history, err := s.runs.ForJob(t.Context(), ticket.ID)
+	history, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -58,10 +58,10 @@ func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
 }
 
 func TestAFailedStepEndsTheRun(t *testing.T) {
-	s, ticket := startSteps(t, "echo the tests failed >&2; exit 3")
-	s.waitForState(t, ticket.ID, jobs.Failed)
+	s, job := startSteps(t, "echo the tests failed >&2; exit 3")
+	s.waitForState(t, job.ID, jobs.Failed)
 
-	history, err := s.runs.ForJob(t.Context(), ticket.ID)
+	history, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -69,7 +69,7 @@ func TestAFailedStepEndsTheRun(t *testing.T) {
 	if run.Status != runs.Failed || run.Report != nil || run.Stages[2].Error == "" {
 		t.Fatalf("run = %+v", run)
 	}
-	entries, err := s.store.Entries(t.Context(), ticket.ID)
+	entries, err := s.store.Entries(t.Context(), job.ID)
 	if err != nil || !strings.Contains(entries[len(entries)-1].Body, "step test: ") {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}

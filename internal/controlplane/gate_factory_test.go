@@ -9,7 +9,7 @@ import (
 )
 
 func TestStepsFitInATokenSkipsGates(t *testing.T) {
-	preset := factory.Preset{
+	pipeline := factory.Pipeline{
 		Name:    "deploy",
 		Timeout: 2 * time.Hour,
 		Steps: []runnerv1.Step{
@@ -26,20 +26,20 @@ func TestStepsFitInATokenSkipsGates(t *testing.T) {
 			{Name: "deploy-prod", Run: "deploy.sh prod", TimeoutMillis: (30 * time.Minute).Milliseconds()},
 		},
 	}
-	if err := stepsFitInAToken("deploy", preset, 2*time.Hour); err != nil {
+	if err := stepsFitInAToken("deploy", pipeline, 2*time.Hour); err != nil {
 		t.Fatalf("stepsFitInAToken rejected preset with 72h gate: %v", err)
 	}
 
 	// Non-gate step without its own timeout still fails when run timeout > 1h.
-	preset.Steps[3].TimeoutMillis = 0
-	if err := stepsFitInAToken("deploy", preset, 2*time.Hour); err == nil {
+	pipeline.Steps[3].TimeoutMillis = 0
+	if err := stepsFitInAToken("deploy", pipeline, 2*time.Hour); err == nil {
 		t.Fatal("expected stepsFitInAToken to reject non-gate step exceeding 1h token lifetime")
 	}
 }
 
-func TestPresetsEqualComparesGateValues(t *testing.T) {
-	makePreset := func(gate *runnerv1.Gate) factory.Preset {
-		return factory.Preset{
+func TestPipelinesEqualComparesGateValues(t *testing.T) {
+	makePipeline := func(gate *runnerv1.Gate) factory.Pipeline {
+		return factory.Pipeline{
 			Name:        "deploy",
 			Description: "Deploy.",
 			Steps: []runnerv1.Step{
@@ -50,36 +50,36 @@ func TestPresetsEqualComparesGateValues(t *testing.T) {
 		}
 	}
 
-	a := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	b := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	if !presetsEqual(a, b) {
+	a := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	b := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	if !pipelinesEqual(a, b) {
 		t.Fatal("distinct *runnerv1.Gate pointers with equal values should compare equal")
 	}
 
-	c := makePreset(&runnerv1.Gate{Message: "Promote now?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	if presetsEqual(a, c) {
+	c := makePipeline(&runnerv1.Gate{Message: "Promote now?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	if pipelinesEqual(a, c) {
 		t.Fatal("presetsEqual failed to detect gate message change")
 	}
 
-	d := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (12 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	if presetsEqual(a, d) {
+	d := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (12 * time.Hour).Milliseconds(), Details: "smoke.md"})
+	if pipelinesEqual(a, d) {
 		t.Fatal("presetsEqual failed to detect gate timeout change")
 	}
 
-	e := makePreset(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "other.md"})
-	if presetsEqual(a, e) {
+	e := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "other.md"})
+	if pipelinesEqual(a, e) {
 		t.Fatal("presetsEqual failed to detect gate details change")
 	}
 
-	f := makePreset(nil)
-	if presetsEqual(a, f) {
+	f := makePipeline(nil)
+	if pipelinesEqual(a, f) {
 		t.Fatal("presetsEqual failed to detect gate vs nil gate difference")
 	}
 }
 
 func TestListPipelinesIncludesGateOnStep(t *testing.T) {
 	loaded := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:        "deploy",
 				Description: "Deploy with gate.",

@@ -7,7 +7,7 @@ import (
 
 func TestCheckReportsANewViolation(t *testing.T) {
 	graph := map[string][]string{
-		"internal/engine": {"internal/runner", "internal/tickets"},
+		"internal/engine": {"internal/runner", "internal/jobs/store"},
 	}
 	rules := []rule{{from: []string{"internal/engine"}, mustNot: []string{"internal/runner"}, why: "wire types live in the contract"}}
 
@@ -29,7 +29,7 @@ func TestCheckAcceptsAnAllowlistedViolation(t *testing.T) {
 }
 
 func TestCheckAsksToDeleteAnAllowlistEntryOnceItIsFixed(t *testing.T) {
-	graph := map[string][]string{"internal/engine": {"internal/tickets"}}
+	graph := map[string][]string{"internal/engine": {"internal/jobs/store"}}
 	rules := []rule{{from: []string{"internal/engine"}, mustNot: []string{"internal/runner"}}}
 	allowed := map[string]string{"internal/engine -> internal/runner": "A3"}
 

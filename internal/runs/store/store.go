@@ -1,10 +1,10 @@
 // Package runstore stores runs: the attempts to carry out a job on a runner,
 // and what each leaves behind. It owns the runs table and the tables of a
 // run's activity events, progress, stages, patch and checkpoint, and no other
-// module writes them. Package tickets still reads them in joins with its jobs:
-// QueuedSpecs in queue.go (until #123 moves the jobs), and the ledger and the
-// stats in ledger.go and stats.go (until #120 moves them to the insights
-// module). Those reads are the known exceptions, and those two issues remove them.
+// module writes them. Package jobstore still reads them in joins with its jobs:
+// QueuedSpecs in queue.go, and the ledger and the stats in ledger.go and
+// stats.go (until #120 moves them to the insights module). Those reads are the
+// known exceptions.
 // The store knows no job. The core in package runs decides what becomes of a
 // run; this package records it.
 //

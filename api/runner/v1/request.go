@@ -17,13 +17,13 @@ type Gate struct {
 	Details       string `json:"details,omitempty"`
 }
 
-// Trigger starts a downstream preset as a linked child job when this step runs.
+// Trigger starts a downstream pipeline as a linked child job when this step runs.
 type Trigger struct {
-	Preset string            `json:"preset"`
-	Vars   map[string]string `json:"vars,omitempty"`
+	Pipeline string            `json:"preset"`
+	Vars     map[string]string `json:"vars,omitempty"`
 }
 
-// Step is one shell command, approval gate, or downstream trigger of a preset.
+// Step is one shell command, approval gate, or downstream trigger of a pipeline.
 // A command step runs with sh -c in the job's workspace. TimeoutMillis of zero
 // means the rest of the run's time. IdleTimeoutMillis of zero means
 // DefaultIdleTimeout.
@@ -46,17 +46,17 @@ const DefaultIdleTimeout = 15 * time.Minute
 // RunRequest is everything a runner needs to start one run. It carries no
 // secrets beyond ForgeToken. The steps run in order in one empty workspace.
 type RunRequest struct {
-	RunID          string            `json:"run_id"`
-	TicketID       string            `json:"ticket_id"`
-	ParentTicketID string            `json:"parent_ticket_id,omitempty"`
-	MergeSHA       string            `json:"merge_sha,omitempty"`
-	Preset         string            `json:"preset"`
-	Repository     string            `json:"repository"`
-	Branch         string            `json:"branch"`
-	BaseBranch     string            `json:"base_branch,omitempty"`
-	Vars           map[string]string `json:"vars,omitempty"`
-	Inputs         map[string]string `json:"inputs,omitempty"`
-	Prompt         string            `json:"prompt"`
+	RunID       string            `json:"run_id"`
+	JobID       string            `json:"ticket_id"`
+	ParentJobID string            `json:"parent_ticket_id,omitempty"`
+	MergeSHA    string            `json:"merge_sha,omitempty"`
+	Pipeline    string            `json:"preset"`
+	Repository  string            `json:"repository"`
+	Branch      string            `json:"branch"`
+	BaseBranch  string            `json:"base_branch,omitempty"`
+	Vars        map[string]string `json:"vars,omitempty"`
+	Inputs      map[string]string `json:"inputs,omitempty"`
+	Prompt      string            `json:"prompt"`
 	// Files are the factory's prompts and scripts, by a path FilePath
 	// matches, such as prompts/plan.md. They are written to the control
 	// directory.

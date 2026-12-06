@@ -28,7 +28,7 @@ type RunResult struct {
 	// Checkpoint holds workspace commits, uncommitted changes and control files
 	// captured when a step after checkout fails or pauses at a gate.
 	Checkpoint *runnerv1.Checkpoint `json:"checkpoint,omitempty"`
-	// Triggers lists downstream presets recorded by trigger steps during the run.
+	// Triggers lists downstream pipelines recorded by trigger steps during the run.
 	Triggers []runnerv1.TriggerRequest `json:"triggers,omitempty"`
 }
 

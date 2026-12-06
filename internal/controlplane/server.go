@@ -1,4 +1,4 @@
-// Package controlplane serves the HTTP API and owns the ticket engine.
+// Package controlplane serves the HTTP API and owns the job engine.
 package controlplane
 
 import (
@@ -29,9 +29,9 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 //go:embed all:web/dist
@@ -54,7 +54,7 @@ type Server struct {
 	mu       sync.RWMutex
 	reloadMu sync.Mutex
 	config   config.Config
-	store    *tickets.Store
+	store    *jobstore.Store
 	runs     *runstore.Store
 	// leases elect the leader that runs the background workers.
 	leases   *database.Leases
@@ -188,7 +188,7 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 // Stores are the modules the control plane serves, all opened on one database.
 // A test that serves none of a module leaves it nil.
 type Stores struct {
-	Tickets  *tickets.Store
+	Jobs     *jobstore.Store
 	Runs     *runstore.Store
 	Leases   *database.Leases
 	Identity *identity.Store
@@ -197,7 +197,7 @@ type Stores struct {
 }
 
 func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
-	store := stores.Tickets
+	store := stores.Jobs
 	if jidokaConfig.GitHub.Handle == "" {
 		return nil, errors.New("github.handle is required")
 	}
@@ -217,14 +217,14 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		notifier = engine.NewWebhookNotifier(jidokaConfig.Notify.Webhook, jidokaConfig.Server.PublicURL, log)
 	}
 	intake := &sources.Intake{
-		Forges:        forges,
-		Store:         store,
-		FactoryStore:  stores.Factory,
-		DefaultPreset: jidokaConfig.Server.EffectiveDefaultPipeline(),
-		Repositories:  jidokaConfig.Repositories(),
-		Presets:       loaded.Preset,
+		Forges:          forges,
+		Store:           store,
+		FactoryStore:    stores.Factory,
+		DefaultPipeline: jidokaConfig.Server.EffectiveDefaultPipeline(),
+		Repositories:    jidokaConfig.Repositories(),
+		Pipelines:       loaded.Pipeline,
 	}
-	ticketEngine := engine.New(engine.Options{
+	jobEngine := engine.New(engine.Options{
 		Store:          store,
 		Runs:           stores.Runs,
 		Snapshots:      stores.Factory,
@@ -235,17 +235,17 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
 		Forges:         forges,
 		Notify:         notifier,
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
-				Key:            req.Key,
-				Preset:         req.Preset,
-				Repo:           req.Repo,
-				Prompt:         req.Prompt,
-				Vars:           req.Vars,
-				ParentTicketID: req.ParentTicketID,
-				MergeSHA:       req.MergeSHA,
-				SourceURL:      req.SourceURL,
-				By:             req.By,
+				Key:         req.Key,
+				Pipeline:    req.Pipeline,
+				Repo:        req.Repo,
+				Prompt:      req.Prompt,
+				Vars:        req.Vars,
+				ParentJobID: req.ParentJobID,
+				MergeSHA:    req.MergeSHA,
+				SourceURL:   req.SourceURL,
+				By:          req.By,
 			})
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, fmt.Errorf("%w: %w", engine.ErrPermanentTrigger, err)
@@ -284,7 +284,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,
 		factoryStore:         stores.Factory,
-		engine:               ticketEngine,
+		engine:               jobEngine,
 		forges:               forges,
 		intake:               intake,
 		schedule:             schedule,
@@ -352,7 +352,7 @@ func validateAuthStartup(cfg config.Config) error {
 // connected repositories, so a mistake stops startup instead of dropping work.
 // A connected repository is one in github.repositories or one added in
 // Settings → Projects.
-func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	linear := jidokaConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
@@ -360,16 +360,16 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 	if err := linear.CheckCredentials(); err != nil {
 		return nil, err
 	}
-	preset := linear.EffectivePipeline()
-	if preset == "" {
-		preset = jidokaConfig.Server.EffectiveDefaultPipeline()
+	pipeline := linear.EffectivePipeline()
+	if pipeline == "" {
+		pipeline = jidokaConfig.Server.EffectiveDefaultPipeline()
 	}
-	loadedPreset, ok := loaded.Preset(preset)
+	loadedPipeline, ok := loaded.Pipeline(pipeline)
 	if !ok {
-		return nil, fmt.Errorf("linear.pipeline %q is not in the factory", preset)
+		return nil, fmt.Errorf("linear.pipeline %q is not in the factory", pipeline)
 	}
-	if required := loadedPreset.RequiredInputs(); len(required) > 0 {
-		return nil, fmt.Errorf("linear.pipeline %q declares required inputs (%s) and cannot be used with Linear", preset, strings.Join(required, ", "))
+	if required := loadedPipeline.RequiredInputs(); len(required) > 0 {
+		return nil, fmt.Errorf("linear.pipeline %q declares required inputs (%s) and cannot be used with Linear", pipeline, strings.Join(required, ", "))
 	}
 	connected, err := intake.Connected(ctx)
 	if err != nil {
@@ -394,7 +394,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 	}
 	return &sources.Poller{
 		Tracker:        tracker,
-		Rules:          sources.TrackerRules{AllowedUsers: linear.AllowedUsers, Preset: preset, Projects: linear.Projects, Teams: linear.Teams},
+		Rules:          sources.TrackerRules{AllowedUsers: linear.AllowedUsers, DefaultPipeline: pipeline, Projects: linear.Projects, Teams: linear.Teams},
 		Intake:         intake,
 		Store:          store,
 		Interval:       linear.Poll,
@@ -408,7 +408,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 // githubIssuesPoller validates the github_issues section against the factory
 // and github.repositories, and builds a sources.Poller backed by either the
 // GitHub App installation token or GH_TOKEN.
-func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
@@ -423,16 +423,16 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	if app == nil && token == "" {
 		return nil, fmt.Errorf("github_issues: configure github.app or set %s in the environment", config.GitHubTokenEnv)
 	}
-	preset := ghIssues.EffectivePipeline()
-	if preset == "" {
-		preset = jidokaConfig.Server.EffectiveDefaultPipeline()
+	pipeline := ghIssues.EffectivePipeline()
+	if pipeline == "" {
+		pipeline = jidokaConfig.Server.EffectiveDefaultPipeline()
 	}
-	loadedPreset, ok := loaded.Preset(preset)
+	loadedPipeline, ok := loaded.Pipeline(pipeline)
 	if !ok {
-		return nil, fmt.Errorf("github_issues.pipeline %q is not in the factory", preset)
+		return nil, fmt.Errorf("github_issues.pipeline %q is not in the factory", pipeline)
 	}
-	if required := loadedPreset.RequiredInputs(); len(required) > 0 {
-		return nil, fmt.Errorf("github_issues.pipeline %q declares required inputs (%s) and cannot be used with GitHub Issues", preset, strings.Join(required, ", "))
+	if required := loadedPipeline.RequiredInputs(); len(required) > 0 {
+		return nil, fmt.Errorf("github_issues.pipeline %q declares required inputs (%s) and cannot be used with GitHub Issues", pipeline, strings.Join(required, ", "))
 	}
 	repos := ghIssues.Repositories
 	if len(repos) == 0 {
@@ -469,7 +469,7 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 		Rules: sources.TrackerRules{
 			AllowedUsers:         slices.Clone(ghIssues.AllowedUsers),
 			CaseInsensitiveUsers: true,
-			Preset:               preset,
+			DefaultPipeline:      pipeline,
 			Repositories:         watched,
 		},
 		Intake:         intake,
@@ -484,20 +484,20 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 
 // forgejoIssuesPollers checks the issues block of each Forgejo against the
 // factory, and builds a poller for each Forgejo whose issues are on.
-func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) ([]*sources.Poller, error) {
+func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
 	var pollers []*sources.Poller
 	for index, entry := range jidokaConfig.Forges {
 		issues := entry.Issues
 		if issues == nil {
 			continue
 		}
-		preset := forgeIssuesPipeline(jidokaConfig, *issues)
-		loadedPreset, ok := loaded.Preset(preset)
+		pipeline := forgeIssuesPipeline(jidokaConfig, *issues)
+		loadedPipeline, ok := loaded.Pipeline(pipeline)
 		if !ok {
-			return nil, fmt.Errorf("forges[%d].issues.pipeline %q is not in the factory", index, preset)
+			return nil, fmt.Errorf("forges[%d].issues.pipeline %q is not in the factory", index, pipeline)
 		}
-		if required := loadedPreset.RequiredInputs(); len(required) > 0 {
-			return nil, fmt.Errorf("forges[%d].issues.pipeline %q declares required inputs (%s) and cannot be used with issues", index, preset, strings.Join(required, ", "))
+		if required := loadedPipeline.RequiredInputs(); len(required) > 0 {
+			return nil, fmt.Errorf("forges[%d].issues.pipeline %q declares required inputs (%s) and cannot be used with issues", index, pipeline, strings.Join(required, ", "))
 		}
 		tracker := forgejo.NewIssues(
 			forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle},
@@ -508,7 +508,7 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 			Rules: sources.TrackerRules{
 				AllowedUsers:         slices.Clone(issues.AllowedUsers),
 				CaseInsensitiveUsers: true,
-				Preset:               preset,
+				DefaultPipeline:      pipeline,
 				Repositories:         slices.Clone(issues.Repositories),
 			},
 			Intake:         intake,
@@ -546,18 +546,18 @@ func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.Ap
 	if len(jidokaConfig.Forges) > 0 {
 		return githubapp.Load(settings.ID, settings.PrivateKeyFile)
 	}
-	for _, name := range slices.Sorted(maps.Keys(loaded.Presets)) {
-		if err := stepsFitInAToken(name, loaded.Presets[name], jidokaConfig.Server.RunDeadline()); err != nil {
+	for _, name := range slices.Sorted(maps.Keys(loaded.Pipelines)) {
+		if err := stepsFitInAToken(name, loaded.Pipelines[name], jidokaConfig.Server.RunDeadline()); err != nil {
 			return nil, err
 		}
 	}
 	return githubapp.Load(settings.ID, settings.PrivateKeyFile)
 }
 
-// stepsFitInAToken reports the first step of a preset that could run longer
+// stepsFitInAToken reports the first step of a pipeline that could run longer
 // than a GitHub App token lasts.
-func stepsFitInAToken(name string, preset factory.Preset, runDeadline time.Duration) error {
-	return preset.FitsInAToken(name, runDeadline, githubapp.TokenLifetime)
+func stepsFitInAToken(name string, pipeline factory.Pipeline, runDeadline time.Duration) error {
+	return pipeline.FitsInAToken(name, runDeadline, githubapp.TokenLifetime)
 }
 
 // newForges is the code hosts Jidoka works on: GitHub, through the GitHub App
@@ -735,7 +735,7 @@ func (s *Server) pruneRunBlobsOnce(ctx context.Context) {
 	}
 	defer s.pruneFactorySnapshots(ctx)
 	serverCfg := s.state().config.Server
-	res, err := s.store.PruneRunBlobs(ctx, tickets.RetentionPolicy{
+	res, err := s.store.PruneRunBlobs(ctx, jobstore.RetentionPolicy{
 		BlobTTL:       serverCfg.BlobRetention(),
 		CheckpointTTL: serverCfg.CheckpointRetention(),
 	})

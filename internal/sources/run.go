@@ -10,7 +10,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const (
@@ -21,9 +21,9 @@ const (
 
 // ResolvePipelineAlias resolves a primary pipeline name against its legacy
 // preset alias, returning an error if both are non-empty and disagree.
-func ResolvePipelineAlias(pipeline, preset string) (string, error) {
+func ResolvePipelineAlias(pipeline, legacyPreset string) (string, error) {
 	p := strings.TrimSpace(pipeline)
-	leg := strings.TrimSpace(preset)
+	leg := strings.TrimSpace(legacyPreset)
 	if p != "" && leg != "" && p != leg {
 		return "", fmt.Errorf("conflicting pipeline %q and preset %q; specify only pipeline", p, leg)
 	}
@@ -35,53 +35,53 @@ func ResolvePipelineAlias(pipeline, preset string) (string, error) {
 
 // RunRequest starts a job. Any system can send one: a tracker, a schedule or curl.
 type RunRequest struct {
-	Key        string            `json:"key"`
-	Pipeline   string            `json:"pipeline,omitempty"`
-	Preset     string            `json:"preset,omitempty"`
-	BaseBranch string            `json:"base_branch,omitempty"`
-	Vars       map[string]string `json:"vars"`
-	Prompt     string            `json:"prompt"`
+	Key          string            `json:"key"`
+	Pipeline     string            `json:"pipeline,omitempty"`
+	LegacyPreset string            `json:"preset,omitempty"`
+	BaseBranch   string            `json:"base_branch,omitempty"`
+	Vars         map[string]string `json:"vars"`
+	Prompt       string            `json:"prompt"`
 	// Title names the job. It is the prompt's first line when empty.
 	Title   string   `json:"title,omitempty"`
 	Harness string   `json:"harness,omitempty"`
 	Model   string   `json:"model,omitempty"`
 	RunsOn  []string `json:"runs_on,omitempty"`
-	// Origin is where the request came from: tickets.OriginWeb for the web
-	// app, and tickets.OriginAPI otherwise. The caller sets it, not the body.
+	// Origin is where the request came from: jobstore.OriginWeb for the web
+	// app, and jobstore.OriginAPI otherwise. The caller sets it, not the body.
 	Origin string `json:"-"`
 }
 
 // Run returns the job for a request. A repeated key returns the first job, so
 // a caller can retry safely. The bool reports whether this call created it.
-func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (tickets.Ticket, bool, error) {
+func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobstore.Job, bool, error) {
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
-		return tickets.Ticket{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
+		return jobstore.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
 	}
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	pipeline, err := ResolvePipelineAlias(request.Pipeline, request.Preset)
+	pipeline, err := ResolvePipelineAlias(request.Pipeline, request.LegacyPreset)
 	if err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	harnessName := strings.TrimSpace(request.Harness)
 	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	model := strings.TrimSpace(request.Model)
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
 	if err != nil {
-		return tickets.Ticket{}, false, invalid("runs_on: %v", err)
+		return jobstore.Job{}, false, invalid("runs_on: %v", err)
 	}
 	origin := request.Origin
 	if origin == "" {
-		origin = tickets.OriginAPI
+		origin = jobstore.OriginAPI
 	}
 	return i.start(ctx, start{
 		source:     "run",
 		origin:     origin,
 		key:        "run:" + request.Key,
-		preset:     pipeline,
+		pipeline:   pipeline,
 		repo:       request.Vars[repoVar],
 		baseBranch: request.BaseBranch,
 		vars:       request.Vars,
@@ -97,87 +97,87 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (ticket
 // TriggerRequest starts a linked child job from a parent job's trigger step or
 // on_merge rule. Key makes it idempotent across retries.
 type TriggerRequest struct {
-	Key            string
-	Preset         string
-	Repo           string
-	Prompt         string
-	Vars           map[string]string
-	ParentTicketID string
-	MergeSHA       string
-	SourceURL      string
-	By             string
+	Key         string
+	Pipeline    string
+	Repo        string
+	Prompt      string
+	Vars        map[string]string
+	ParentJobID string
+	MergeSHA    string
+	SourceURL   string
+	By          string
 }
 
 // Trigger creates a linked child job idempotently with Source "trigger" and
-// Origin tickets.OriginTrigger. The bool reports whether this call created it.
-func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (tickets.Ticket, bool, error) {
+// Origin jobstore.OriginTrigger. The bool reports whether this call created it.
+func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
 	if request.Key == "" {
-		return tickets.Ticket{}, false, invalid("key is required")
+		return jobstore.Job{}, false, invalid("key is required")
 	}
-	if request.Preset == "" {
-		return tickets.Ticket{}, false, invalid("pipeline is required")
+	if request.Pipeline == "" {
+		return jobstore.Job{}, false, invalid("pipeline is required")
 	}
 	by := strings.TrimSpace(request.By)
 	if by == "" {
-		by = tickets.OriginTrigger
+		by = jobstore.OriginTrigger
 	}
 	return i.start(ctx, start{
-		source:         tickets.OriginTrigger,
-		origin:         tickets.OriginTrigger,
-		link:           request.SourceURL,
-		key:            request.Key,
-		preset:         request.Preset,
-		repo:           request.Repo,
-		prompt:         request.Prompt,
-		vars:           request.Vars,
-		parentTicketID: request.ParentTicketID,
-		mergeSHA:       request.MergeSHA,
-		by:             by,
+		source:      jobstore.OriginTrigger,
+		origin:      jobstore.OriginTrigger,
+		link:        request.SourceURL,
+		key:         request.Key,
+		pipeline:    request.Pipeline,
+		repo:        request.Repo,
+		prompt:      request.Prompt,
+		vars:        request.Vars,
+		parentJobID: request.ParentJobID,
+		mergeSHA:    request.MergeSHA,
+		by:          by,
 	})
 }
 
-// start is a job from any source that names its preset, repository and prompt.
+// start is a job from any source that names its pipeline, repository and prompt.
 // origin is where it came from, such as web or linear, and link is the URL
 // of the original issue or message, if there is one.
 type start struct {
-	source, origin, link, key, preset, repo, baseBranch, prompt, title, harness, model, by string
-	parentTicketID, mergeSHA                                                               string
-	vars                                                                                   map[string]string
-	runsOn                                                                                 []string
-	// preResolved skips re-looking up the preset and resolving its vars when
+	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, harness, model, by string
+	parentJobID, mergeSHA                                                                    string
+	vars                                                                                     map[string]string
+	runsOn                                                                                   []string
+	// preResolved skips re-looking up the pipeline and resolving its vars when
 	// the caller (such as Poller) has already validated against Intake.
 	preResolved  bool
 	resolvedVars map[string]string
 }
 
-func (i *Intake) start(ctx context.Context, job start) (tickets.Ticket, bool, error) {
-	if existing, err := i.Store.TicketBySourceKey(ctx, job.key); err == nil {
+func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, error) {
+	if existing, err := i.Store.JobBySourceKey(ctx, job.key); err == nil {
 		return existing, false, nil
-	} else if !errors.Is(err, tickets.ErrNotFound) {
-		return tickets.Ticket{}, false, err
+	} else if !errors.Is(err, jobstore.ErrNotFound) {
+		return jobstore.Job{}, false, err
 	}
-	var preset factory.Preset
+	var pipeline factory.Pipeline
 	if !job.preResolved {
-		// A one-off job names no preset and gets the default one.
-		defaultPreset, presets := i.presetConfig()
-		if job.preset == "" {
-			job.preset = defaultPreset
+		// A one-off job names no pipeline and gets the default one.
+		defaultPipeline, pipelines := i.pipelineConfig()
+		if job.pipeline == "" {
+			job.pipeline = defaultPipeline
 		}
-		if presets == nil {
-			return tickets.Ticket{}, false, invalid("pipeline %q does not exist", job.preset)
+		if pipelines == nil {
+			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
 		}
 		var ok bool
-		preset, ok = presets(job.preset)
+		pipeline, ok = pipelines(job.pipeline)
 		if !ok {
-			return tickets.Ticket{}, false, invalid("pipeline %q does not exist", job.preset)
+			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
 		}
 	}
 	repository, connected, err := i.repository(ctx, job.repo)
 	if err != nil {
-		return tickets.Ticket{}, false, err
+		return jobstore.Job{}, false, err
 	}
 	if !connected {
-		return tickets.Ticket{}, false, invalid("repository %q is not connected", job.repo)
+		return jobstore.Job{}, false, invalid("repository %q is not connected", job.repo)
 	}
 	resolvedVars := job.resolvedVars
 	if !job.preResolved {
@@ -191,36 +191,36 @@ func (i *Intake) start(ctx context.Context, job start) (tickets.Ticket, bool, er
 			}
 			inputVars[name] = value
 		}
-		resolvedVars, err = preset.ResolveVars(inputVars)
+		resolvedVars, err = pipeline.ResolveVars(inputVars)
 		if err != nil {
-			return tickets.Ticket{}, false, invalid("%v", err)
+			return jobstore.Job{}, false, invalid("%v", err)
 		}
 	}
 	prompt := strings.TrimSpace(job.prompt)
 	if prompt == "" {
-		return tickets.Ticket{}, false, invalid("prompt is required")
+		return jobstore.Job{}, false, invalid("prompt is required")
 	}
 	jobTitle := title(job.title)
 	if jobTitle == "" {
 		jobTitle = title(prompt)
 	}
-	return i.Store.CreateTicket(ctx, tickets.NewTicket{
-		Source:         job.source,
-		Origin:         job.origin,
-		SourceURL:      job.link,
-		Repo:           repository,
-		BaseBranch:     job.baseBranch,
-		Title:          jobTitle,
-		Body:           prompt,
-		Agent:          job.preset,
-		Harness:        job.harness,
-		Model:          job.model,
-		RunsOn:         job.runsOn,
-		Vars:           resolvedVars,
-		ParentTicketID: job.parentTicketID,
-		MergeSHA:       job.mergeSHA,
-		CreatedBy:      job.by,
-		SourceKey:      job.key,
+	return i.Store.CreateJob(ctx, jobstore.NewJob{
+		Source:      job.source,
+		Origin:      job.origin,
+		SourceURL:   job.link,
+		Repo:        repository,
+		BaseBranch:  job.baseBranch,
+		Title:       jobTitle,
+		Body:        prompt,
+		Agent:       job.pipeline,
+		Harness:     job.harness,
+		Model:       job.model,
+		RunsOn:      job.runsOn,
+		Vars:        resolvedVars,
+		ParentJobID: job.parentJobID,
+		MergeSHA:    job.mergeSHA,
+		CreatedBy:   job.by,
+		SourceKey:   job.key,
 	})
 }
 

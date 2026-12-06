@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const maxRequestIDBytes = 200
@@ -35,26 +35,26 @@ type AssignRequest struct {
 	RunsOn  []string
 }
 
-// Intake is the one way the Assign box, the run API and schedules create tickets.
+// Intake is the one way the Assign box, the run API and schedules create jobs.
 type Intake struct {
 	// Forges read the issues a request names.
 	Forges forge.Forges
-	Store  *tickets.Store
+	Store  *jobstore.Store
 	// FactoryStore holds the repositories added in the web app.
-	FactoryStore  *factory.Store
-	DefaultPreset string
-	Repositories  []string
-	// Presets looks up a preset by name.
-	Presets func(name string) (factory.Preset, bool)
-	mu      sync.RWMutex
+	FactoryStore    *factory.Store
+	DefaultPipeline string
+	Repositories    []string
+	// Pipelines looks up a pipeline by name.
+	Pipelines func(name string) (factory.Pipeline, bool)
+	mu        sync.RWMutex
 }
 
 // Update replaces the reloadable intake settings atomically.
-func (i *Intake) Update(defaultPreset string, repositories []string, presets func(name string) (factory.Preset, bool)) {
+func (i *Intake) Update(defaultPipeline string, repositories []string, pipelines func(name string) (factory.Pipeline, bool)) {
 	i.mu.Lock()
-	i.DefaultPreset = defaultPreset
+	i.DefaultPipeline = defaultPipeline
 	i.Repositories = slices.Clone(repositories)
-	i.Presets = presets
+	i.Pipelines = pipelines
 	i.mu.Unlock()
 }
 
@@ -78,10 +78,10 @@ func (i *Intake) ConfigRepositories() []string {
 	return slices.Clone(i.Repositories)
 }
 
-func (i *Intake) presetConfig() (string, func(name string) (factory.Preset, bool)) {
+func (i *Intake) pipelineConfig() (string, func(name string) (factory.Pipeline, bool)) {
 	i.mu.RLock()
 	defer i.mu.RUnlock()
-	return i.DefaultPreset, i.Presets
+	return i.DefaultPipeline, i.Pipelines
 }
 
 func invalid(format string, arguments ...any) error {
@@ -126,73 +126,73 @@ func (i *Intake) Connected(ctx context.Context) ([]string, error) {
 // Assign returns the job for an issue. A repeated key, or an issue that already
 // has an active job, returns the existing one. The bool reports whether this
 // call created it.
-func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (tickets.Ticket, bool, error) {
+func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (jobstore.Job, bool, error) {
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
-		return tickets.Ticket{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
+		return jobstore.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
 	}
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	repository, connected, err := i.repository(ctx, request.Repo)
 	if err != nil {
-		return tickets.Ticket{}, false, err
+		return jobstore.Job{}, false, err
 	}
 	if !connected {
-		return tickets.Ticket{}, false, invalid("repository %q is not connected", request.Repo)
+		return jobstore.Job{}, false, invalid("repository %q is not connected", request.Repo)
 	}
 	if request.IssueNumber <= 0 {
-		return tickets.Ticket{}, false, invalid("issue_number must be positive")
+		return jobstore.Job{}, false, invalid("issue_number must be positive")
 	}
 	harnessName := strings.TrimSpace(request.Harness)
 	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
 	if err != nil {
-		return tickets.Ticket{}, false, invalid("runs_on: %v", err)
+		return jobstore.Job{}, false, invalid("runs_on: %v", err)
 	}
 	key := "api:" + request.Key
 	selected := strings.TrimSpace(request.Pipeline)
-	defaultPreset, presets := i.presetConfig()
+	defaultPipeline, pipelines := i.pipelineConfig()
 	if selected == "" {
-		selected = defaultPreset
+		selected = defaultPipeline
 	}
 	var resolvedVars map[string]string
-	if presets != nil {
-		if preset, ok := presets(selected); ok {
-			if resolvedVars, err = preset.ResolveVars(request.Inputs); err != nil {
-				return tickets.Ticket{}, false, invalid("%v", err)
+	if pipelines != nil {
+		if pipeline, ok := pipelines(selected); ok {
+			if resolvedVars, err = pipeline.ResolveVars(request.Inputs); err != nil {
+				return jobstore.Job{}, false, invalid("%v", err)
 			}
 		} else if request.Pipeline != "" {
-			return tickets.Ticket{}, false, invalid("pipeline %q does not exist", selected)
+			return jobstore.Job{}, false, invalid("pipeline %q does not exist", selected)
 		}
 	} else if request.Pipeline != "" {
-		return tickets.Ticket{}, false, invalid("pipeline %q does not exist", selected)
+		return jobstore.Job{}, false, invalid("pipeline %q does not exist", selected)
 	}
 	if existing, found, err := i.existing(ctx, key, repository, request.IssueNumber); err != nil || found {
 		return existing, false, err
 	}
 	host, repo, err := i.forges().Resolve(repository)
 	if err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	issue, err := host.Issue(ctx, repo, request.IssueNumber)
 	if forge.IsNotFound(err) {
-		return tickets.Ticket{}, false, invalid("%s has no issue %d", repository, request.IssueNumber)
+		return jobstore.Job{}, false, invalid("%s has no issue %d", repository, request.IssueNumber)
 	}
 	if err != nil {
-		return tickets.Ticket{}, false, err
+		return jobstore.Job{}, false, err
 	}
 	if issue.IsPR {
-		return tickets.Ticket{}, false, invalid("%d is a pull request, not an issue", request.IssueNumber)
+		return jobstore.Job{}, false, invalid("%d is a pull request, not an issue", request.IssueNumber)
 	}
 	jobTitle := title(request.Title)
 	if jobTitle == "" {
 		jobTitle = issue.Title
 	}
-	return i.Store.CreateTicket(ctx, tickets.NewTicket{
+	return i.Store.CreateJob(ctx, jobstore.NewJob{
 		Source:      "api",
-		Origin:      tickets.OriginAPI,
+		Origin:      jobstore.OriginAPI,
 		SourceURL:   host.IssueURL(repo, request.IssueNumber),
 		Repo:        repository,
 		BaseBranch:  request.BaseBranch,
@@ -209,18 +209,18 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	})
 }
 
-// existing finds a ticket before reading GitHub, so a retry costs no GitHub call.
-func (i *Intake) existing(ctx context.Context, key, repository string, issue int) (tickets.Ticket, bool, error) {
-	ticket, err := i.Store.TicketBySourceKey(ctx, key)
+// existing finds a job before reading GitHub, so a retry costs no GitHub call.
+func (i *Intake) existing(ctx context.Context, key, repository string, issue int) (jobstore.Job, bool, error) {
+	job, err := i.Store.JobBySourceKey(ctx, key)
 	if err == nil {
-		return ticket, true, nil
+		return job, true, nil
 	}
-	if !errors.Is(err, tickets.ErrNotFound) {
-		return tickets.Ticket{}, false, err
+	if !errors.Is(err, jobstore.ErrNotFound) {
+		return jobstore.Job{}, false, err
 	}
-	ticket, err = i.Store.ActiveTicketFor(ctx, repository, issue)
-	if errors.Is(err, tickets.ErrNotFound) {
-		return tickets.Ticket{}, false, nil
+	job, err = i.Store.ActiveJobFor(ctx, repository, issue)
+	if errors.Is(err, jobstore.ErrNotFound) {
+		return jobstore.Job{}, false, nil
 	}
-	return ticket, err == nil, err
+	return job, err == nil, err
 }

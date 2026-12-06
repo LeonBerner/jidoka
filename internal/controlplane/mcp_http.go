@@ -21,10 +21,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
@@ -104,7 +104,7 @@ var mcpTools = []mcpTool{
 				"repo":   map[string]any{"type": "string", "description": "Filter by repository in owner/name format."},
 				"state":  map[string]any{"type": "string", "description": "Filter by job state: queued, running, waiting, waiting_for_ci, needs_you, done, failed, or cancelled."},
 				"source": map[string]any{"type": "string", "description": "Filter by job source (e.g. web, api, mcp, schedule, trigger, linear)."},
-				"limit":  map[string]any{"type": "integer", "description": "Maximum number of jobs to return (1-200, default 50).", "minimum": 1, "maximum": tickets.MaxTicketLimit},
+				"limit":  map[string]any{"type": "integer", "description": "Maximum number of jobs to return (1-200, default 50).", "minimum": 1, "maximum": jobstore.MaxJobLimit},
 			},
 			"additionalProperties": false,
 		},
@@ -487,25 +487,25 @@ type mcpMergeGate struct {
 	Reason   string `json:"reason,omitempty"`
 }
 
-func mcpMergeGateForTicket(ticket tickets.Ticket) *mcpMergeGate {
-	if ticket.MergeGateDecision == "" && ticket.MergeGateRisk == "" && ticket.MergeGateReason == "" {
+func mcpMergeGateForJob(job jobstore.Job) *mcpMergeGate {
+	if job.MergeGateDecision == "" && job.MergeGateRisk == "" && job.MergeGateReason == "" {
 		return nil
 	}
 	return &mcpMergeGate{
-		Decision: ticket.MergeGateDecision,
-		Risk:     ticket.MergeGateRisk,
-		Reason:   ticket.MergeGateReason,
+		Decision: job.MergeGateDecision,
+		Risk:     job.MergeGateRisk,
+		Reason:   job.MergeGateReason,
 	}
 }
 
-// isWaitingForCI reports whether a pr_ready ticket is waiting on CI checks to
+// isWaitingForCI reports whether a pr_ready job is waiting on CI checks to
 // auto-merge rather than held for human review. A JSON-encoded ship.Watch with
 // an empty or absent hold means Jidoka will merge once checks pass.
-func isWaitingForCI(ticket tickets.Ticket) bool {
-	if ticket.State != jobs.PRReady {
+func isWaitingForCI(job jobstore.Job) bool {
+	if job.State != jobs.PRReady {
 		return false
 	}
-	raw := strings.TrimSpace(ticket.Shipping)
+	raw := strings.TrimSpace(job.Shipping)
 	if raw == "" || raw[0] != '{' {
 		return false
 	}
@@ -529,10 +529,10 @@ const (
 	JobCancelled = "cancelled"
 )
 
-// jobState maps a ticket to an MCP job state. A ticket with an open pull
+// jobState maps a job to an MCP job state. A job with an open pull
 // request and nothing running is done. Its pull request's own state is pr_state.
-func jobState(ticket tickets.Ticket, history []runstore.Run) string {
-	switch ticket.State {
+func jobState(job jobstore.Job, history []runstore.Run) string {
+	switch job.State {
 	case jobs.Working:
 		for _, run := range history {
 			if run.Status == runs.Running {
@@ -551,41 +551,41 @@ func jobState(ticket tickets.Ticket, history []runstore.Run) string {
 	}
 }
 
-// mcpJobState maps a ticket to its MCP job state, distinguishing pr_ready jobs
+// mcpJobState maps a job to its MCP job state, distinguishing pr_ready jobs
 // waiting on CI auto-merge ("waiting_for_ci") and held/unshipped PRs
 // ("needs_you") from merged/finished jobs ("done").
-func mcpJobState(ticket tickets.Ticket, history []runstore.Run) string {
-	if ticket.State == jobs.PRReady {
-		if isWaitingForCI(ticket) {
+func mcpJobState(job jobstore.Job, history []runstore.Run) string {
+	if job.State == jobs.PRReady {
+		if isWaitingForCI(job) {
 			return mcpJobWaitingForCI
 		}
 		return mcpJobNeedsYou
 	}
-	return jobState(ticket, history)
+	return jobState(job, history)
 }
 
 type mcpJobSummary struct {
-	ID          string        `json:"id"`
-	Title       string        `json:"title"`
-	Repo        string        `json:"repo"`
-	BaseBranch  string        `json:"base_branch,omitempty"`
-	Pipeline    string        `json:"pipeline"`
-	Preset      string        `json:"preset"`
-	Harness     string        `json:"harness,omitempty"`
-	Model       string        `json:"model,omitempty"`
-	Source      string        `json:"source"`
-	SourceURL   string        `json:"source_url,omitempty"`
-	State       string        `json:"state"`
-	Gate        *jobs.Gate    `json:"gate,omitempty"`
-	ParentID    string        `json:"parent_id,omitempty"`
-	CurrentStep string        `json:"current_step,omitempty"`
-	PRNumber    int           `json:"pr_number,omitempty"`
-	PRState     string        `json:"pr_state,omitempty"`
-	PRURL       string        `json:"pr_url,omitempty"`
-	MergeGate   *mcpMergeGate `json:"merge_gate,omitempty"`
-	CreatedBy   string        `json:"created_by"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
+	ID           string        `json:"id"`
+	Title        string        `json:"title"`
+	Repo         string        `json:"repo"`
+	BaseBranch   string        `json:"base_branch,omitempty"`
+	Pipeline     string        `json:"pipeline"`
+	LegacyPreset string        `json:"preset"`
+	Harness      string        `json:"harness,omitempty"`
+	Model        string        `json:"model,omitempty"`
+	Source       string        `json:"source"`
+	SourceURL    string        `json:"source_url,omitempty"`
+	State        string        `json:"state"`
+	Gate         *jobs.Gate    `json:"gate,omitempty"`
+	ParentID     string        `json:"parent_id,omitempty"`
+	CurrentStep  string        `json:"current_step,omitempty"`
+	PRNumber     int           `json:"pr_number,omitempty"`
+	PRState      string        `json:"pr_state,omitempty"`
+	PRURL        string        `json:"pr_url,omitempty"`
+	MergeGate    *mcpMergeGate `json:"merge_gate,omitempty"`
+	CreatedBy    string        `json:"created_by"`
+	CreatedAt    time.Time     `json:"created_at"`
+	UpdatedAt    time.Time     `json:"updated_at"`
 }
 
 type mcpJobStep struct {
@@ -601,7 +601,7 @@ type mcpJobDetail struct {
 	Repo          string            `json:"repo"`
 	BaseBranch    string            `json:"base_branch,omitempty"`
 	Pipeline      string            `json:"pipeline"`
-	Preset        string            `json:"preset"`
+	LegacyPreset  string            `json:"preset"`
 	Harness       string            `json:"harness,omitempty"`
 	Model         string            `json:"model,omitempty"`
 	Vars          map[string]string `json:"vars,omitempty"`
@@ -645,17 +645,17 @@ type mcpAutomationJob struct {
 }
 
 type mcpAutomation struct {
-	Name       string            `json:"name"`
-	Repo       string            `json:"repo"`
-	BaseBranch string            `json:"base_branch,omitempty"`
-	Pipeline   string            `json:"pipeline"`
-	Preset     string            `json:"preset"`
-	Harness    string            `json:"harness,omitempty"`
-	Model      string            `json:"model,omitempty"`
-	Schedule   string            `json:"schedule"`
-	Timezone   string            `json:"timezone"`
-	NextDue    *time.Time        `json:"next_due,omitempty"`
-	LastJob    *mcpAutomationJob `json:"last_job,omitempty"`
+	Name         string            `json:"name"`
+	Repo         string            `json:"repo"`
+	BaseBranch   string            `json:"base_branch,omitempty"`
+	Pipeline     string            `json:"pipeline"`
+	LegacyPreset string            `json:"preset"`
+	Harness      string            `json:"harness,omitempty"`
+	Model        string            `json:"model,omitempty"`
+	Schedule     string            `json:"schedule"`
+	Timezone     string            `json:"timezone"`
+	NextDue      *time.Time        `json:"next_due,omitempty"`
+	LastJob      *mcpAutomationJob `json:"last_job,omitempty"`
 }
 
 type mcpStepOutput struct {
@@ -689,10 +689,10 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 	if limit == 0 {
 		limit = mcpDefaultJobLimit
 	}
-	if limit < 1 || limit > tickets.MaxTicketLimit {
-		return nil, fmt.Errorf("limit must be between 1 and %d", tickets.MaxTicketLimit)
+	if limit < 1 || limit > jobstore.MaxJobLimit {
+		return nil, fmt.Errorf("limit must be between 1 and %d", jobstore.MaxJobLimit)
 	}
-	filter := tickets.TicketFilter{
+	filter := jobstore.JobFilter{
 		Repo:   strings.TrimSpace(args.Repo),
 		Source: strings.TrimSpace(args.Source),
 		Limit:  limit,
@@ -710,80 +710,80 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 		}
 	}
 
-	var matched []tickets.Ticket
+	var matched []jobstore.Job
 	var total int
 	var hasMore bool
 	if prReadySubstate != "" {
 		wantCI := prReadySubstate == mcpJobWaitingForCI
 		scanFilter := filter
-		scanFilter.Limit = tickets.MaxTicketLimit
+		scanFilter.Limit = jobstore.MaxJobLimit
 		scanFilter.Offset = 0
 		for {
-			page, err := s.store.ListTicketsPage(ctx, scanFilter)
+			page, err := s.store.ListJobsPage(ctx, scanFilter)
 			if err != nil {
 				return nil, err
 			}
-			for _, ticket := range page.Tickets {
-				if isWaitingForCI(ticket) != wantCI {
+			for _, job := range page.Jobs {
+				if isWaitingForCI(job) != wantCI {
 					continue
 				}
 				total++
 				if len(matched) < limit {
-					matched = append(matched, ticket)
+					matched = append(matched, job)
 				}
 			}
-			if !page.HasMore || len(page.Tickets) == 0 {
+			if !page.HasMore || len(page.Jobs) == 0 {
 				break
 			}
-			scanFilter.Offset += len(page.Tickets)
+			scanFilter.Offset += len(page.Jobs)
 		}
 		hasMore = total > len(matched)
 	} else {
-		page, err := s.store.ListTicketsPage(ctx, filter)
+		page, err := s.store.ListJobsPage(ctx, filter)
 		if err != nil {
 			return nil, err
 		}
-		matched = page.Tickets
+		matched = page.Jobs
 		total = page.Total
 		hasMore = page.HasMore
 	}
 
 	forges := s.state().forges
 	jobs := make([]mcpJobSummary, 0, len(matched))
-	for _, ticket := range matched {
-		history, err := s.runs.ForJob(ctx, ticket.ID)
+	for _, job := range matched {
+		history, err := s.runs.ForJob(ctx, job.ID)
 		if err != nil {
 			return nil, err
 		}
-		state := mcpJobState(ticket, history)
+		state := mcpJobState(job, history)
 		var currentStep string
 		if state == JobRunning {
-			if currentStep, err = s.runs.CurrentStep(ctx, ticket.ID); err != nil {
+			if currentStep, err = s.runs.CurrentStep(ctx, job.ID); err != nil {
 				return nil, err
 			}
 		}
 		jobs = append(jobs, mcpJobSummary{
-			ID:          ticket.ID,
-			Title:       ticket.Title,
-			Repo:        ticket.Repo,
-			BaseBranch:  ticket.BaseBranch,
-			Pipeline:    ticket.Agent,
-			Preset:      ticket.Agent,
-			Harness:     ticket.Harness,
-			Model:       ticket.Model,
-			Source:      ticket.Origin,
-			SourceURL:   ticket.SourceURL,
-			State:       state,
-			Gate:        ticket.Gate,
-			ParentID:    ticket.ParentTicketID,
-			CurrentStep: currentStep,
-			PRNumber:    ticket.PRNumber,
-			PRState:     string(ticket.PRState),
-			PRURL:       forges.PRURL(ticket.Repo, ticket.PRNumber),
-			MergeGate:   mcpMergeGateForTicket(ticket),
-			CreatedBy:   ticket.CreatedBy,
-			CreatedAt:   ticket.CreatedAt,
-			UpdatedAt:   ticket.UpdatedAt,
+			ID:           job.ID,
+			Title:        job.Title,
+			Repo:         job.Repo,
+			BaseBranch:   job.BaseBranch,
+			Pipeline:     job.Agent,
+			LegacyPreset: job.Agent,
+			Harness:      job.Harness,
+			Model:        job.Model,
+			Source:       job.Origin,
+			SourceURL:    job.SourceURL,
+			State:        state,
+			Gate:         job.Gate,
+			ParentID:     job.ParentJobID,
+			CurrentStep:  currentStep,
+			PRNumber:     job.PRNumber,
+			PRState:      string(job.PRState),
+			PRURL:        forges.PRURL(job.Repo, job.PRNumber),
+			MergeGate:    mcpMergeGateForJob(job),
+			CreatedBy:    job.CreatedBy,
+			CreatedAt:    job.CreatedAt,
+			UpdatedAt:    job.UpdatedAt,
 		})
 	}
 	return map[string]any{
@@ -805,31 +805,31 @@ func (s *Server) mcpListAutomations(ctx context.Context, raw []byte) (any, error
 	automations := make([]mcpAutomation, 0, len(statuses))
 	for _, status := range statuses {
 		item := mcpAutomation{
-			Name:       status.Name,
-			Repo:       status.Repo,
-			BaseBranch: status.BaseBranch,
-			Pipeline:   status.Agent,
-			Preset:     status.Agent,
-			Harness:    status.Harness,
-			Model:      status.Model,
-			Schedule:   status.Schedule,
-			Timezone:   status.Timezone,
-			NextDue:    status.NextDue,
+			Name:         status.Name,
+			Repo:         status.Repo,
+			BaseBranch:   status.BaseBranch,
+			Pipeline:     status.Agent,
+			LegacyPreset: status.Agent,
+			Harness:      status.Harness,
+			Model:        status.Model,
+			Schedule:     status.Schedule,
+			Timezone:     status.Timezone,
+			NextDue:      status.NextDue,
 		}
-		if status.LastTicket != nil {
-			history, err := s.runs.ForJob(ctx, status.LastTicket.ID)
+		if status.LastJob != nil {
+			history, err := s.runs.ForJob(ctx, status.LastJob.ID)
 			if err != nil {
 				return nil, err
 			}
 			item.LastJob = &mcpAutomationJob{
-				ID:        status.LastTicket.ID,
-				State:     mcpJobState(status.LastTicket.Ticket, history),
-				PRNumber:  status.LastTicket.PRNumber,
-				PRState:   string(status.LastTicket.PRState),
-				PRURL:     s.state().forges.PRURL(status.LastTicket.Repo, status.LastTicket.PRNumber),
-				Outcome:   status.LastTicket.Outcome,
-				CreatedAt: status.LastTicket.CreatedAt,
-				UpdatedAt: status.LastTicket.UpdatedAt,
+				ID:        status.LastJob.ID,
+				State:     mcpJobState(status.LastJob.Job, history),
+				PRNumber:  status.LastJob.PRNumber,
+				PRState:   string(status.LastJob.PRState),
+				PRURL:     s.state().forges.PRURL(status.LastJob.Repo, status.LastJob.PRNumber),
+				Outcome:   status.LastJob.Outcome,
+				CreatedAt: status.LastJob.CreatedAt,
+				UpdatedAt: status.LastJob.UpdatedAt,
 			}
 		}
 		automations = append(automations, item)
@@ -847,16 +847,16 @@ func newMCPKey() (string, error) {
 
 func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
-		Automation string            `json:"automation"`
-		Repo       string            `json:"repo"`
-		BaseBranch string            `json:"base_branch"`
-		Prompt     string            `json:"prompt"`
-		Pipeline   string            `json:"pipeline"`
-		Preset     string            `json:"preset"`
-		Vars       map[string]string `json:"vars"`
-		Harness    string            `json:"harness"`
-		Model      string            `json:"model"`
-		Key        string            `json:"key"`
+		Automation   string            `json:"automation"`
+		Repo         string            `json:"repo"`
+		BaseBranch   string            `json:"base_branch"`
+		Prompt       string            `json:"prompt"`
+		Pipeline     string            `json:"pipeline"`
+		LegacyPreset string            `json:"preset"`
+		Vars         map[string]string `json:"vars"`
+		Harness      string            `json:"harness"`
+		Model        string            `json:"model"`
+		Key          string            `json:"key"`
 	}
 	if err := decodeMCPArgs(raw, &args); err != nil {
 		return nil, err
@@ -867,7 +867,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 	automation := strings.TrimSpace(args.Automation)
 	repo := strings.TrimSpace(args.Repo)
 	prompt := strings.TrimSpace(args.Prompt)
-	pipeline, err := sources.ResolvePipelineAlias(args.Pipeline, args.Preset)
+	pipeline, err := sources.ResolvePipelineAlias(args.Pipeline, args.LegacyPreset)
 	if err != nil {
 		return nil, err
 	}
@@ -876,7 +876,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 	key := strings.TrimSpace(args.Key)
 
 	ctx := r.Context()
-	var ticket tickets.Ticket
+	var job jobstore.Job
 	var created bool
 	if automation != "" {
 		if repo != "" || prompt != "" || pipeline != "" || key != "" || len(args.Vars) > 0 {
@@ -898,8 +898,8 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 			overrides.Model = model
 			overrides.OverrideModel = true
 		}
-		ticket, created, err = s.schedule.RunNow(ctx, automation, auth.Name, overrides)
-		if errors.Is(err, tickets.ErrNotFound) {
+		job, created, err = s.schedule.RunNow(ctx, automation, auth.Name, overrides)
+		if errors.Is(err, jobstore.ErrNotFound) {
 			return nil, fmt.Errorf("automation %q not found", automation)
 		}
 		if err != nil {
@@ -920,7 +920,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 		vars := make(map[string]string, len(args.Vars)+1)
 		maps.Copy(vars, args.Vars)
 		vars["repo"] = repo
-		ticket, created, err = s.intake.Run(ctx, sources.RunRequest{
+		job, created, err = s.intake.Run(ctx, sources.RunRequest{
 			Key:        key,
 			Pipeline:   pipeline,
 			BaseBranch: args.BaseBranch,
@@ -928,7 +928,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 			Prompt:     prompt,
 			Harness:    harnessName,
 			Model:      model,
-			Origin:     tickets.OriginMCP,
+			Origin:     jobstore.OriginMCP,
 		}, auth.Name)
 		if err != nil {
 			return nil, err
@@ -936,10 +936,10 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 	}
 
 	if created {
-		s.audit(r, "job.started", auth.ID, auth.Name, ticket.ID, "succeeded")
+		s.audit(r, "job.started", auth.ID, auth.Name, job.ID, "succeeded")
 	}
 
-	detail, err := s.mcpJobDetail(ctx, ticket)
+	detail, err := s.mcpJobDetail(ctx, job)
 	if err != nil {
 		return nil, err
 	}
@@ -957,14 +957,14 @@ func (s *Server) mcpGetJob(ctx context.Context, raw []byte) (any, error) {
 	if id == "" {
 		return nil, errors.New("id is required")
 	}
-	ticket, err := s.store.Ticket(ctx, id)
-	if errors.Is(err, tickets.ErrNotFound) {
+	job, err := s.store.Job(ctx, id)
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return s.mcpJobDetail(ctx, ticket)
+	return s.mcpJobDetail(ctx, job)
 }
 
 func (s *Server) mcpCancelJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
@@ -979,8 +979,8 @@ func (s *Server) mcpCancelJob(r *http.Request, auth identity.TokenAuth, raw []by
 		return nil, errors.New("id is required")
 	}
 	ctx := r.Context()
-	ticket, err := s.store.Cancel(ctx, id, auth.Name)
-	if errors.Is(err, tickets.ErrNotFound) {
+	job, err := s.store.Cancel(ctx, id, auth.Name)
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrEnded) {
@@ -989,8 +989,8 @@ func (s *Server) mcpCancelJob(r *http.Request, auth identity.TokenAuth, raw []by
 	if err != nil {
 		return nil, err
 	}
-	s.audit(r, "job.cancelled", auth.ID, auth.Name, ticket.ID, "succeeded")
-	return s.mcpJobDetail(ctx, ticket)
+	s.audit(r, "job.cancelled", auth.ID, auth.Name, job.ID, "succeeded")
+	return s.mcpJobDetail(ctx, job)
 }
 
 func (s *Server) mcpApproveJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
@@ -1007,8 +1007,8 @@ func (s *Server) mcpApproveJob(r *http.Request, auth identity.TokenAuth, raw []b
 	}
 	reason := normalizeGateReason(args.Reason)
 	ctx := r.Context()
-	ticket, err := s.approveGate(ctx, id, auth.Name, reason)
-	if errors.Is(err, tickets.ErrNotFound) {
+	job, err := s.approveGate(ctx, id, auth.Name, reason)
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrNotWaiting) {
@@ -1017,8 +1017,8 @@ func (s *Server) mcpApproveJob(r *http.Request, auth identity.TokenAuth, raw []b
 	if err != nil {
 		return nil, err
 	}
-	s.audit(r, "gate.approved", auth.ID, auth.Name, ticket.ID, "succeeded")
-	return s.mcpJobDetail(ctx, ticket)
+	s.audit(r, "gate.approved", auth.ID, auth.Name, job.ID, "succeeded")
+	return s.mcpJobDetail(ctx, job)
 }
 
 func (s *Server) mcpDenyJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
@@ -1035,8 +1035,8 @@ func (s *Server) mcpDenyJob(r *http.Request, auth identity.TokenAuth, raw []byte
 	}
 	reason := normalizeGateReason(args.Reason)
 	ctx := r.Context()
-	ticket, err := s.denyGate(ctx, id, auth.Name, reason)
-	if errors.Is(err, tickets.ErrNotFound) {
+	job, err := s.denyGate(ctx, id, auth.Name, reason)
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrNotWaiting) {
@@ -1045,8 +1045,8 @@ func (s *Server) mcpDenyJob(r *http.Request, auth identity.TokenAuth, raw []byte
 	if err != nil {
 		return nil, err
 	}
-	s.audit(r, "gate.denied", auth.ID, auth.Name, ticket.ID, "succeeded")
-	return s.mcpJobDetail(ctx, ticket)
+	s.audit(r, "gate.denied", auth.ID, auth.Name, job.ID, "succeeded")
+	return s.mcpJobDetail(ctx, job)
 }
 
 func (s *Server) mcpRerunJob(ctx context.Context, auth identity.TokenAuth, raw []byte) (any, error) {
@@ -1060,8 +1060,8 @@ func (s *Server) mcpRerunJob(ctx context.Context, auth identity.TokenAuth, raw [
 	if id == "" {
 		return nil, errors.New("job_id is required")
 	}
-	ticket, err := s.store.Rerun(ctx, id, auth.Name)
-	if errors.Is(err, tickets.ErrNotFound) {
+	job, err := s.store.Rerun(ctx, id, auth.Name)
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrStillWorking) {
@@ -1070,7 +1070,7 @@ func (s *Server) mcpRerunJob(ctx context.Context, auth identity.TokenAuth, raw [
 	if err != nil {
 		return nil, err
 	}
-	return s.mcpJobDetail(ctx, ticket)
+	return s.mcpJobDetail(ctx, job)
 }
 
 func (s *Server) mcpGetStats(ctx context.Context, raw []byte) (any, error) {
@@ -1091,44 +1091,44 @@ func (s *Server) mcpGetStats(ctx context.Context, raw []byte) (any, error) {
 	return s.store.Stats(ctx, days, strings.TrimSpace(args.Repo))
 }
 
-func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJobDetail, error) {
-	history, err := s.runs.ForJob(ctx, ticket.ID)
+func (s *Server) mcpJobDetail(ctx context.Context, job jobstore.Job) (mcpJobDetail, error) {
+	history, err := s.runs.ForJob(ctx, job.ID)
 	if err != nil {
 		return mcpJobDetail{}, err
 	}
-	latestMessage, err := s.store.LatestMessage(ctx, ticket.ID)
+	latestMessage, err := s.store.LatestMessage(ctx, job.ID)
 	if err != nil {
 		return mcpJobDetail{}, err
 	}
-	children, err := s.childJobViews(ctx, ticket.ID, mcpJobState)
+	children, err := s.childJobViews(ctx, job.ID, mcpJobState)
 	if err != nil {
 		return mcpJobDetail{}, err
 	}
-	state := mcpJobState(ticket, history)
+	state := mcpJobState(job, history)
 	detail := mcpJobDetail{
-		ID:            ticket.ID,
-		Title:         ticket.Title,
-		Repo:          ticket.Repo,
-		BaseBranch:    ticket.BaseBranch,
-		Pipeline:      ticket.Agent,
-		Preset:        ticket.Agent,
-		Harness:       ticket.Harness,
-		Model:         ticket.Model,
-		Vars:          maps.Clone(ticket.Vars),
-		Source:        ticket.Origin,
-		SourceURL:     ticket.SourceURL,
+		ID:            job.ID,
+		Title:         job.Title,
+		Repo:          job.Repo,
+		BaseBranch:    job.BaseBranch,
+		Pipeline:      job.Agent,
+		LegacyPreset:  job.Agent,
+		Harness:       job.Harness,
+		Model:         job.Model,
+		Vars:          maps.Clone(job.Vars),
+		Source:        job.Origin,
+		SourceURL:     job.SourceURL,
 		State:         state,
-		Gate:          ticket.Gate,
-		ParentID:      ticket.ParentTicketID,
+		Gate:          job.Gate,
+		ParentID:      job.ParentJobID,
 		Children:      children,
-		PRNumber:      ticket.PRNumber,
-		PRState:       string(ticket.PRState),
-		PRURL:         s.state().forges.PRURL(ticket.Repo, ticket.PRNumber),
-		MergeGate:     mcpMergeGateForTicket(ticket),
+		PRNumber:      job.PRNumber,
+		PRState:       string(job.PRState),
+		PRURL:         s.state().forges.PRURL(job.Repo, job.PRNumber),
+		MergeGate:     mcpMergeGateForJob(job),
 		LatestMessage: latestMessage,
-		CreatedBy:     ticket.CreatedBy,
-		CreatedAt:     ticket.CreatedAt,
-		UpdatedAt:     ticket.UpdatedAt,
+		CreatedBy:     job.CreatedBy,
+		CreatedAt:     job.CreatedAt,
+		UpdatedAt:     job.UpdatedAt,
 	}
 	for _, run := range history {
 		if run.Tokens != nil {
@@ -1169,16 +1169,16 @@ func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJo
 			}
 		}
 	}
-	detail.Steps = buildMCPSteps(s.presetStepsForJob(ctx, ticket, history), latestRun, startedSteps)
+	detail.Steps = buildMCPSteps(s.pipelineStepsForJob(ctx, job, history), latestRun, startedSteps)
 	return detail, nil
 }
 
-// buildMCPSteps merges the preset's planned steps with the latest run's
+// buildMCPSteps merges the pipeline's planned steps with the latest run's
 // recorded stages (once finished) or started step events (while running).
-func buildMCPSteps(preset []stepView, latestRun *runstore.Run, started []string) []mcpJobStep {
+func buildMCPSteps(pipeline []stepView, latestRun *runstore.Run, started []string) []mcpJobStep {
 	if latestRun == nil {
-		steps := make([]mcpJobStep, 0, len(preset))
-		for _, step := range preset {
+		steps := make([]mcpJobStep, 0, len(pipeline))
+		for _, step := range pipeline {
 			steps = append(steps, mcpJobStep{Name: step.Name, State: "pending"})
 		}
 		return steps
@@ -1209,28 +1209,28 @@ func buildMCPSteps(preset []stepView, latestRun *runstore.Run, started []string)
 		}
 	}
 
-	planned := make(map[string]bool, len(preset))
-	for _, step := range preset {
+	planned := make(map[string]bool, len(pipeline))
+	for _, step := range pipeline {
 		planned[step.Name] = true
 	}
 	seen := make(map[string]mcpJobStep, len(ran))
-	allInPreset := true
+	allInPipeline := true
 	for _, step := range ran {
 		seen[step.Name] = step
 		if !planned[step.Name] {
-			allInPreset = false
+			allInPipeline = false
 		}
 	}
 
-	if len(preset) == 0 || (len(ran) > 0 && !allInPreset) {
+	if len(pipeline) == 0 || (len(ran) > 0 && !allInPipeline) {
 		return ran
 	}
 	unreached := "skipped"
 	if going {
 		unreached = "pending"
 	}
-	steps := make([]mcpJobStep, 0, len(preset))
-	for _, step := range preset {
+	steps := make([]mcpJobStep, 0, len(pipeline))
+	for _, step := range pipeline {
 		if existing, ok := seen[step.Name]; ok {
 			steps = append(steps, existing)
 		} else {
@@ -1266,8 +1266,8 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 		return nil, fmt.Errorf("max_bytes must be between 1 and %d", mcpMaxOutputBytes)
 	}
 
-	ticket, err := s.store.Ticket(ctx, id)
-	if errors.Is(err, tickets.ErrNotFound) {
+	job, err := s.store.Job(ctx, id)
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if err != nil {
@@ -1277,9 +1277,9 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	state := mcpJobState(ticket, history)
+	state := mcpJobState(job, history)
 	if len(history) == 0 {
-		return mcpJobOutput{JobID: ticket.ID, State: state, Cursor: args.After}, nil
+		return mcpJobOutput{JobID: job.ID, State: state, Cursor: args.After}, nil
 	}
 
 	var run *runstore.Run
@@ -1291,7 +1291,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 			}
 		}
 		if run == nil {
-			return nil, fmt.Errorf("run %q not found for job %q", runID, ticket.ID)
+			return nil, fmt.Errorf("run %q not found for job %q", runID, job.ID)
 		}
 	} else {
 		run = &history[len(history)-1]
@@ -1390,7 +1390,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 	}
 
 	return mcpJobOutput{
-		JobID:     ticket.ID,
+		JobID:     job.ID,
 		RunID:     run.ID,
 		State:     state,
 		RunStatus: string(run.Status),

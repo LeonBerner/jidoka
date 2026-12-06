@@ -17,15 +17,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type onMergeTestEnv struct {
-	store  *tickets.Store
+	store  *jobstore.Store
 	intake *sources.Intake
 	eng    *engine.Engine
 	pr     *forge.PR
@@ -37,10 +37,10 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"feature": {
 				Name:        "feature",
 				Description: "Feature preset that deploys on merge.",
@@ -50,7 +50,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 					"parent_only": {Description: "Parent only", Default: strPtr("keep-out")},
 				},
 				OnMerge: []factory.TriggerSpec{
-					{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
 				Steps: []runnerv1.Step{
 					{Name: "work", Run: "true"},
@@ -64,9 +64,9 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 					"region": {Description: "Region", Default: strPtr("us-east-1")},
 				},
 				OnMerge: []factory.TriggerSpec{
-					{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
-					{Preset: "deploy", Vars: map[string]string{"environment": "production"}},
-					{Preset: "notify"},
+					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
+					{Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
+					{Pipeline: "notify"},
 				},
 				Steps: []runnerv1.Step{
 					{Name: "work", Run: "true"},
@@ -97,11 +97,11 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	}
 
 	intake := &sources.Intake{
-		Store:         store,
-		FactoryStore:  factory.NewStore(db, runStore),
-		DefaultPreset: "feature",
-		Repositories:  []string{"owner/repo"},
-		Presets:       fac.Preset,
+		Store:           store,
+		FactoryStore:    factory.NewStore(db, runStore),
+		DefaultPipeline: "feature",
+		Repositories:    []string{"owner/repo"},
+		Pipelines:       fac.Pipeline,
 	}
 
 	env := &onMergeTestEnv{
@@ -138,34 +138,34 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		AutoMerge:  true,
 		PublicURL:  "https://jidoka.example.com",
 		Forges:     env.forge.Forges(),
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
-				Key:            req.Key,
-				Preset:         req.Preset,
-				Repo:           req.Repo,
-				Prompt:         req.Prompt,
-				Vars:           req.Vars,
-				ParentTicketID: req.ParentTicketID,
-				MergeSHA:       req.MergeSHA,
-				SourceURL:      req.SourceURL,
-				By:             req.By,
+				Key:         req.Key,
+				Pipeline:    req.Pipeline,
+				Repo:        req.Repo,
+				Prompt:      req.Prompt,
+				Vars:        req.Vars,
+				ParentJobID: req.ParentJobID,
+				MergeSHA:    req.MergeSHA,
+				SourceURL:   req.SourceURL,
+				By:          req.By,
 			})
 		},
 	})
 	return env
 }
 
-func (e *onMergeTestEnv) startParent(t *testing.T, key, preset string, vars map[string]string, prompt string) (tickets.Ticket, *runnerv1.RunRequest) {
+func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars map[string]string, prompt string) (jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	ctx := t.Context()
 	fullVars := map[string]string{"repo": "owner/repo"}
 	maps.Copy(fullVars, vars)
 	parent, created, err := e.intake.Run(ctx, sources.RunRequest{
-		Key:    key,
-		Preset: preset,
-		Vars:   fullVars,
-		Prompt: prompt,
-		Origin: tickets.OriginAPI,
+		Key:          key,
+		LegacyPreset: pipeline,
+		Vars:         fullVars,
+		Prompt:       prompt,
+		Origin:       jobstore.OriginAPI,
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
@@ -174,7 +174,7 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, preset string, vars map[
 		t.Fatalf("Tick: %v", err)
 	}
 	req, err := e.eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || req == nil || req.TicketID != parent.ID {
+	if err != nil || req == nil || req.JobID != parent.ID {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
 	return parent, req
@@ -201,7 +201,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}
 
 	// Open PR must not fire on_merge yet.
-	children, err := env.store.ChildTickets(ctx, parent.ID)
+	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("open PR fired on_merge early: %+v (err=%v)", children, err)
 	}
@@ -211,16 +211,16 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("CheckPRs auto-merge: %v", err)
 	}
 
-	children, err = env.store.ChildTickets(ctx, parent.ID)
+	children, err = env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after auto-merge = %+v (err=%v), want 1", children, err)
 	}
 	child := children[0]
-	if child.Origin != tickets.OriginTrigger || child.Source != tickets.OriginTrigger {
+	if child.Origin != jobstore.OriginTrigger || child.Source != jobstore.OriginTrigger {
 		t.Fatalf("child origin/source = %q/%q, want trigger/trigger", child.Origin, child.Source)
 	}
-	if child.ParentTicketID != parent.ID {
-		t.Fatalf("child.ParentTicketID = %q, want %q", child.ParentTicketID, parent.ID)
+	if child.ParentJobID != parent.ID {
+		t.Fatalf("child.ParentTicketID = %q, want %q", child.ParentJobID, parent.ID)
 	}
 	if child.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child.SourceURL = %q", child.SourceURL)
@@ -246,18 +246,18 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("second CheckPRs: %v", err)
 	}
 	dup, created, err := env.intake.Trigger(ctx, sources.TriggerRequest{
-		Key:            "on_merge:" + parent.ID + ":0:deploy",
-		Preset:         "deploy",
-		Repo:           "owner/repo",
-		Prompt:         "Ship billing v2",
-		Vars:           map[string]string{"environment": "staging"},
-		ParentTicketID: parent.ID,
-		MergeSHA:       env.pull.MergeSHA,
+		Key:         "on_merge:" + parent.ID + ":0:deploy",
+		Pipeline:    "deploy",
+		Repo:        "owner/repo",
+		Prompt:      "Ship billing v2",
+		Vars:        map[string]string{"environment": "staging"},
+		ParentJobID: parent.ID,
+		MergeSHA:    env.pull.MergeSHA,
 	})
 	if err != nil || created || dup.ID != child.ID {
 		t.Fatalf("idempotent Trigger = (%s, %v, %v), want (%s, false, nil)", dup.ID, created, err, child.ID)
 	}
-	children, err = env.store.ChildTickets(ctx, parent.ID)
+	children, err = env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after duplicate poll/retry = %d, want 1 (err=%v)", len(children), err)
 	}
@@ -267,11 +267,11 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("Tick child: %v", err)
 	}
 	childReq, err := env.eng.Assign(ctx, "runner-deploy", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || childReq == nil || childReq.TicketID != child.ID {
+	if err != nil || childReq == nil || childReq.JobID != child.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
-	if childReq.MergeSHA != env.pull.MergeSHA || childReq.ParentTicketID != parent.ID {
-		t.Fatalf("childReq MergeSHA=%q ParentTicketID=%q", childReq.MergeSHA, childReq.ParentTicketID)
+	if childReq.MergeSHA != env.pull.MergeSHA || childReq.ParentJobID != parent.ID {
+		t.Fatalf("childReq MergeSHA=%q ParentTicketID=%q", childReq.MergeSHA, childReq.ParentJobID)
 	}
 	ws, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
 		Request:     *childReq,
@@ -319,7 +319,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}
-	children, err := env.store.ChildTickets(ctx, parent.ID)
+	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 || children[0].MergeSHA != "fallbacksha2222222222222222222222222222" {
 		t.Fatalf("children = %+v (err=%v)", children, err)
 	}
@@ -343,7 +343,7 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 	if err := env.eng.CheckPRs(ctx); err != nil {
 		t.Fatalf("CheckPRs open: %v", err)
 	}
-	if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+	if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 		t.Fatalf("open PR children = %+v (err=%v)", children, err)
 	}
 
@@ -358,7 +358,7 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 		t.Fatalf("CheckPRs repeat: %v", err)
 	}
 
-	children, err := env.store.ChildTickets(ctx, parent.ID)
+	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
 	}
@@ -382,11 +382,11 @@ func TestOnMergeAlreadyMergedOnCompleteFiresOnce(t *testing.T) {
 		t.Fatalf("Complete: %v", err)
 	}
 
-	children, err := env.store.ChildTickets(ctx, parent.ID)
+	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
 	}
-	if children[0].MergeSHA != alreadySHA || children[0].ParentTicketID != parent.ID || children[0].Origin != tickets.OriginTrigger {
+	if children[0].MergeSHA != alreadySHA || children[0].ParentJobID != parent.ID || children[0].Origin != jobstore.OriginTrigger {
 		t.Fatalf("child = %+v", children[0])
 	}
 }
@@ -411,12 +411,12 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 		t.Fatalf("CheckPRs: %v", err)
 	}
 
-	children, err := env.store.ChildTickets(ctx, parent.ID)
+	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 3 {
 		t.Fatalf("children count = %d (err=%v), want 3", len(children), err)
 	}
 
-	// Verify each entry's preset, vars, parent link, merge SHA, and idempotent source key.
+	// Verify each entry's pipeline, vars, parent link, merge SHA, and idempotent source key.
 	if children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" || children[0].Vars["region"] != "us-west-2" || children[0].MergeSHA != multiSHA {
 		t.Fatalf("child[0] = %+v", children[0])
 	}
@@ -426,9 +426,9 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 	if children[2].Agent != "notify" || len(children[2].Vars) != 0 || children[2].MergeSHA != multiSHA {
 		t.Fatalf("child[2] = %+v", children[2])
 	}
-	for idx, wantPreset := range []string{"deploy", "deploy", "notify"} {
-		key := "on_merge:" + parent.ID + ":" + string(rune('0'+idx)) + ":" + wantPreset
-		got, err := env.store.TicketBySourceKey(ctx, key)
+	for idx, wantPipeline := range []string{"deploy", "deploy", "notify"} {
+		key := "on_merge:" + parent.ID + ":" + string(rune('0'+idx)) + ":" + wantPipeline
+		got, err := env.store.JobBySourceKey(ctx, key)
 		if err != nil || got.ID != children[idx].ID {
 			t.Fatalf("TicketBySourceKey(%q) = %+v, err=%v (want %s)", key, got, err, children[idx].ID)
 		}
@@ -447,7 +447,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("no-PR job started children: %+v (err=%v)", children, err)
 		}
 	})
@@ -467,7 +467,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		if err := env.eng.CheckPRs(ctx); err != nil {
 			t.Fatalf("CheckPRs: %v", err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("closed PR started children: %+v (err=%v)", children, err)
 		}
 	})
@@ -490,11 +490,11 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		if err := env.eng.CheckPRs(ctx); err != nil {
 			t.Fatalf("CheckPRs: %v", err)
 		}
-		got, err := env.store.Ticket(ctx, parent.ID)
+		got, err := env.store.Job(ctx, parent.ID)
 		if err != nil || got.State != jobs.Cancelled || got.PRState != jobs.PRMerged {
 			t.Fatalf("cancelled parent after merge = %+v (err=%v)", got, err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("cancelled parent started children: %+v (err=%v)", children, err)
 		}
 	})
@@ -513,7 +513,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("cancelled-while-running parent started children: %+v (err=%v)", children, err)
 		}
 	})
@@ -529,7 +529,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("failed run on Complete started children: %+v (err=%v)", children, err)
 		}
 	})
@@ -575,10 +575,10 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		// Fail the first target transiently while allowing targets 1 and 2 to succeed.
 		baseTrigger := env.eng.Trigger
 		var failedOnce bool
-		env.eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		env.eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			if !failedOnce && strings.Contains(req.Key, ":0:") {
 				failedOnce = true
-				return tickets.Ticket{}, false, errors.New("transient store failure")
+				return jobstore.Job{}, false, errors.New("transient store failure")
 			}
 			return baseTrigger(ctx, req)
 		}
@@ -588,7 +588,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		// Targets 1 and 2 were created immediately; target 0 is still pending.
-		children, err := env.store.ChildTickets(ctx, parent.ID)
+		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 2 {
 			t.Fatalf("children after partial failure = %d (err=%v), want 2", len(children), err)
 		}
@@ -597,7 +597,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		if err := env.eng.Tick(ctx); err != nil {
 			t.Fatalf("Tick recovery: %v", err)
 		}
-		children, err = env.store.ChildTickets(ctx, parent.ID)
+		children, err = env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 3 {
 			t.Fatalf("children after Tick recovery = %d (err=%v), want 3", len(children), err)
 		}
@@ -611,7 +611,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		if err := env.eng.Tick(ctx); err != nil {
 			t.Fatalf("second Tick: %v", err)
 		}
-		children, err = env.store.ChildTickets(ctx, parent.ID)
+		children, err = env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 3 {
 			t.Fatalf("children after second Tick = %d (err=%v), want 3", len(children), err)
 		}
@@ -631,8 +631,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		baseTrigger := env.eng.Trigger
-		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (tickets.Ticket, bool, error) {
-			return tickets.Ticket{}, false, context.Canceled
+		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
+			return jobstore.Job{}, false, context.Canceled
 		}
 
 		const sha = "humanretry111111111111111111111111111111"
@@ -640,7 +640,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		if err := env.eng.CheckPRs(ctx); err != nil {
 			t.Fatalf("CheckPRs merged: %v", err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("children after cancelled Trigger = %+v (err=%v), want 0", children, err)
 		}
 
@@ -657,7 +657,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		if err := restarted.Tick(ctx); err != nil {
 			t.Fatalf("restarted Tick: %v", err)
 		}
-		children, err := env.store.ChildTickets(ctx, parent.ID)
+		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].MergeSHA != sha {
 			t.Fatalf("children after restart = %+v (err=%v), want 1 with SHA %s", children, err, sha)
 		}
@@ -669,8 +669,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		parent, req := env.startParent(t, "onmerge-complete-retry", "feature", nil, "Complete merged retry")
 		baseTrigger := env.eng.Trigger
-		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (tickets.Ticket, bool, error) {
-			return tickets.Ticket{}, false, errors.New("db hiccup")
+		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
+			return jobstore.Job{}, false, errors.New("db hiccup")
 		}
 
 		const sha = "completeretry222222222222222222222222222"
@@ -681,7 +681,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
-		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
+		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("children after failed delivery = %+v (err=%v), want 0", children, err)
 		}
 
@@ -689,7 +689,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		if err := env.eng.Tick(ctx); err != nil {
 			t.Fatalf("Tick recovery: %v", err)
 		}
-		children, err := env.store.ChildTickets(ctx, parent.ID)
+		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].MergeSHA != sha {
 			t.Fatalf("children after Tick = %+v (err=%v), want 1 with SHA %s", children, err, sha)
 		}
@@ -700,10 +700,10 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	ctx := t.Context()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"feature": {
 				Name:        "feature",
 				Description: "Feature preset inheriting environment to on_merge deploy.",
@@ -711,7 +711,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 					"environment": {Description: "Env", Default: strPtr("staging")},
 				},
 				OnMerge: []factory.TriggerSpec{
-					{Preset: "deploy"},
+					{Pipeline: "deploy"},
 				},
 				Steps: []runnerv1.Step{
 					{Name: "work", Run: "true"},
@@ -732,30 +732,30 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}
 
 	intake := &sources.Intake{
-		Store:         store,
-		FactoryStore:  factory.NewStore(db, runStore),
-		DefaultPreset: "feature",
-		Repositories:  []string{"owner/repo"},
-		Presets:       fac.Preset,
+		Store:           store,
+		FactoryStore:    factory.NewStore(db, runStore),
+		DefaultPipeline: "feature",
+		Repositories:    []string{"owner/repo"},
+		Pipelines:       fac.Pipeline,
 	}
 
 	// Empty caller override for inherited required input is rejected up front instead
 	// of producing a parent job that silently drops its on_merge child.
 	if _, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "onmerge-empty-env",
-		Preset: "feature",
-		Vars:   map[string]string{"repo": "owner/repo", "environment": ""},
-		Prompt: "Empty env should fail",
+		Key:          "onmerge-empty-env",
+		LegacyPreset: "feature",
+		Vars:         map[string]string{"repo": "owner/repo", "environment": ""},
+		Prompt:       "Empty env should fail",
 	}, "alice"); !errors.Is(err, sources.ErrInvalidRequest) {
 		t.Fatalf("Run with empty inherited input err = %v, want ErrInvalidRequest", err)
 	}
 
 	// Default value is preserved and delivered cleanly to the on_merge child.
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:    "onmerge-default-env",
-		Preset: "feature",
-		Vars:   map[string]string{"repo": "owner/repo"},
-		Prompt: "Default env should trigger deploy",
+		Key:          "onmerge-default-env",
+		LegacyPreset: "feature",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Default env should trigger deploy",
 	}, "alice")
 	if err != nil {
 		t.Fatalf("Run with default env: %v", err)
@@ -771,17 +771,17 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
 		Forges:     mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}),
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
-				Key:            req.Key,
-				Preset:         req.Preset,
-				Repo:           req.Repo,
-				Prompt:         req.Prompt,
-				Vars:           req.Vars,
-				ParentTicketID: req.ParentTicketID,
-				MergeSHA:       req.MergeSHA,
-				SourceURL:      req.SourceURL,
-				By:             req.By,
+				Key:         req.Key,
+				Pipeline:    req.Pipeline,
+				Repo:        req.Repo,
+				Prompt:      req.Prompt,
+				Vars:        req.Vars,
+				ParentJobID: req.ParentJobID,
+				MergeSHA:    req.MergeSHA,
+				SourceURL:   req.SourceURL,
+				By:          req.By,
 			})
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, errors.Join(engine.ErrPermanentTrigger, err)
@@ -799,7 +799,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
-	children, err := store.ChildTickets(ctx, parent.ID)
+	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" {
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)
 	}

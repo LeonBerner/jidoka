@@ -23,8 +23,8 @@ func waitDeadline(t *testing.T) time.Time {
 	return time.Now().Add(10 * time.Minute)
 }
 
-// stateReached says whether a ticket in state has reached want. It returns an
-// error when the ticket has ended in another final state, since it will not
+// stateReached says whether a job in state has reached want. It returns an
+// error when the job has ended in another final state, since it will not
 // move again without a person.
 func stateReached(state, want jobs.State) (bool, error) {
 	if state == want {
@@ -48,7 +48,7 @@ func eventually(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-func TestStateReachedWaitsOnlyWhileTheTicketCanStillMove(t *testing.T) {
+func TestStateReachedWaitsOnlyWhileTheJobCanStillMove(t *testing.T) {
 	for _, test := range []struct {
 		state, want jobs.State
 		reached     bool

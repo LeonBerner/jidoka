@@ -38,8 +38,8 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	runID := "run_" + hex.EncodeToString(random)
 	result := executor.Execute(ctx, runnerv1.RunRequest{
 		RunID:         runID,
-		TicketID:      "check",
-		Preset:        "check",
+		JobID:         "check",
+		Pipeline:      "check",
 		Repository:    repo.String(),
 		Branch:        "jidoka/check-" + hex.EncodeToString(random[:4]),
 		Vars:          map[string]string{"repo": repo.String()},

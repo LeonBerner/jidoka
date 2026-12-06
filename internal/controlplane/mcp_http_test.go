@@ -13,8 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -198,7 +198,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	loaded := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name: "default",
 				Steps: []runnerv1.Step{
@@ -219,7 +219,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 		"prompt": "Add MCP support\n\nInclude scope checks.",
 		"key":    "slack:C1:100",
 	}))
-	if !created.Created || created.State != JobQueued || created.Repo != "owner/repo" || created.Source != tickets.OriginMCP || created.CreatedBy != "grokbot" {
+	if !created.Created || created.State != JobQueued || created.Repo != "owner/repo" || created.Source != jobstore.OriginMCP || created.CreatedBy != "grokbot" {
 		t.Fatalf("created = %+v", created)
 	}
 	if len(created.Steps) != 3 || created.Steps[0].Name != "checkout" || created.Steps[0].State != "pending" {
@@ -382,7 +382,7 @@ func TestMCPAutomationsListAndRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly-deps", Repo: "owner/repo", Preset: "default", Prompt: "Update dependencies", Cron: cron},
+		{Name: "nightly-deps", Repo: "owner/repo", Pipeline: "default", Prompt: "Update dependencies", Cron: cron},
 	}
 	botToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
@@ -390,13 +390,13 @@ func TestMCPAutomationsListAndRun(t *testing.T) {
 	before := decodeMCPToolJSON[struct {
 		Automations []mcpAutomation `json:"automations"`
 	}](t, f.mcpTool(t, botToken, "list_automations", nil))
-	if len(before.Automations) != 1 || before.Automations[0].Name != "nightly-deps" || before.Automations[0].Repo != "owner/repo" || before.Automations[0].Preset != "default" || before.Automations[0].LastJob != nil {
+	if len(before.Automations) != 1 || before.Automations[0].Name != "nightly-deps" || before.Automations[0].Repo != "owner/repo" || before.Automations[0].LegacyPreset != "default" || before.Automations[0].LastJob != nil {
 		t.Fatalf("before = %+v", before)
 	}
 
 	// run_job with automation name starts the automation.
 	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{"automation": "nightly-deps"}))
-	if !started.Created || started.State != JobQueued || started.Source != tickets.OriginSchedule || started.CreatedBy != "grokbot" {
+	if !started.Created || started.State != JobQueued || started.Source != jobstore.OriginSchedule || started.CreatedBy != "grokbot" {
 		t.Fatalf("started = %+v", started)
 	}
 
@@ -436,7 +436,7 @@ func TestMCPScopeChecksAndTokenRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Check deps", Cron: cron},
+		{Name: "nightly", Repo: "owner/repo", Pipeline: "default", Prompt: "Check deps", Cron: cron},
 	}
 
 	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
@@ -538,7 +538,7 @@ func TestMCPPRReadyStatesAndMergeGate(t *testing.T) {
 	f.connect(t)
 	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
 
-	// Create tickets covering waiting_for_ci, held needs_you, unshipped needs_you,
+	// Create jobs covering waiting_for_ci, held needs_you, unshipped needs_you,
 	// non-object shipping needs_you, and done.
 	waiting := f.assign(t, "mcp-ci")
 	if _, _, err := f.store.Apply(t.Context(), waiting.ID, prOpened(101, `{"since":"2026-11-27T15:00:00Z","head":"abc123"}`, &jobs.MergeGate{
@@ -707,17 +707,17 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 	}))
 
 	// get_stats works with read scope, defaults to 14 days, and supports days & repo filters.
-	defaultStats := decodeMCPToolJSON[tickets.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
+	defaultStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
 	if defaultStats.Days != 14 || defaultStats.Repo != "" || defaultStats.Jobs.Total != 2 {
 		t.Fatalf("defaultStats = %+v", defaultStats)
 	}
 
-	repoStats := decodeMCPToolJSON[tickets.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
+	repoStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
 	if repoStats.Days != 7 || repoStats.Repo != "owner/repo" || repoStats.Jobs.Total != 1 {
 		t.Fatalf("repoStats = %+v", repoStats)
 	}
 
-	thirtyStats := decodeMCPToolJSON[tickets.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
+	thirtyStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
 	if thirtyStats.Days != 30 || thirtyStats.Jobs.Total != 2 {
 		t.Fatalf("thirtyStats = %+v", thirtyStats)
 	}
@@ -730,11 +730,11 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 	}
 }
 
-func TestMCPRunJobSupportsPresetVars(t *testing.T) {
+func TestMCPRunJobSupportsPipelineVars(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	regionDefault := "us-east-1"
-	f.server.factory.Presets["deploy"] = factory.Preset{
+	f.server.factory.Pipelines["deploy"] = factory.Pipeline{
 		Name:        "deploy",
 		Description: "Deploy service.",
 		Inputs: map[string]factory.Input{
@@ -744,11 +744,11 @@ func TestMCPRunJobSupportsPresetVars(t *testing.T) {
 		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 	}
 	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Check"},
+		{Name: "nightly", Repo: "owner/repo", Pipeline: "default", Prompt: "Check"},
 	}
 	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
-	// Valid custom job with preset inputs applies defaults and persists vars.
+	// Valid custom job with pipeline inputs applies defaults and persists vars.
 	created := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
 		"repo":   "owner/repo",
 		"preset": "deploy",
@@ -785,7 +785,7 @@ func TestMCPRunJobAcceptsHarnessAndModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly-review", Repo: "owner/repo", Preset: "default", Prompt: "Review open PRs", Cron: cron},
+		{Name: "nightly-review", Repo: "owner/repo", Pipeline: "default", Prompt: "Review open PRs", Cron: cron},
 	}
 	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
@@ -946,7 +946,7 @@ func TestMCPRunAndCancelJobAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly-deps", Repo: "owner/repo", Preset: "default", Prompt: "Update dependencies", Cron: cron},
+		{Name: "nightly-deps", Repo: "owner/repo", Pipeline: "default", Prompt: "Update dependencies", Cron: cron},
 	}
 
 	runToken := f.newScopedToken(t, "mcp-runner", identity.ScopeRun)

@@ -17,7 +17,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 type fakeGitHubOAuth struct {
@@ -91,7 +91,7 @@ func (fg *fakeGitHubOAuth) setIdentity(id int64, login, name, avatar string, ema
 
 type oauthFixture struct {
 	server   *Server
-	store    *tickets.Store
+	store    *jobstore.Store
 	identity *identity.Store
 	h        http.Handler
 	gh       *fakeGitHubOAuth
@@ -102,7 +102,7 @@ func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	t.Helper()
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 
 	gh := newFakeGitHubOAuth(t)
 	logs := &bytes.Buffer{}

@@ -25,7 +25,7 @@ var (
 
 // canCheckpointStep reports whether a failure at failedIndex can save a
 // resumable checkpoint: at least one earlier step must have succeeded, and if
-// the preset has a checkout step, the failed step must come after checkout.
+// the pipeline has a checkout step, the failed step must come after checkout.
 func canCheckpointStep(steps []runnerv1.Step, failedIndex int) bool {
 	if failedIndex <= 0 || failedIndex >= len(steps) {
 		return false

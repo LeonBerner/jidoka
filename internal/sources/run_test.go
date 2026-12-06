@@ -23,32 +23,32 @@ func TestTitleIsTheFirstLineCutToFit(t *testing.T) {
 
 func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 	intake, _ := newIntake(t)
-	intake.Presets = func(name string) (factory.Preset, bool) {
-		return factory.Preset{Name: name}, name == "default"
+	intake.Pipelines = func(name string) (factory.Pipeline, bool) {
+		return factory.Pipeline{Name: name}, name == "default"
 	}
 
-	// Valid harness and model are trimmed and stored on the ticket.
-	ticket, created, err := intake.Run(t.Context(), RunRequest{
-		Key:     "k-override",
-		Preset:  "default",
-		Vars:    map[string]string{"repo": "owner/repo"},
-		Prompt:  "Use codex for this task",
-		Harness: "  codex ",
-		Model:   "  gpt-5-codex  ",
+	// Valid harness and model are trimmed and stored on the job.
+	job, created, err := intake.Run(t.Context(), RunRequest{
+		Key:          "k-override",
+		LegacyPreset: "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Use codex for this task",
+		Harness:      "  codex ",
+		Model:        "  gpt-5-codex  ",
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	if ticket.Harness != "codex" || ticket.Model != "gpt-5-codex" {
-		t.Fatalf("ticket harness/model = (%q, %q), want (codex, gpt-5-codex)", ticket.Harness, ticket.Model)
+	if job.Harness != "codex" || job.Model != "gpt-5-codex" {
+		t.Fatalf("ticket harness/model = (%q, %q), want (codex, gpt-5-codex)", job.Harness, job.Model)
 	}
 
-	// Empty harness and model use preset defaults.
+	// Empty harness and model use pipeline defaults.
 	plain, created, err := intake.Run(t.Context(), RunRequest{
-		Key:    "k-default",
-		Preset: "default",
-		Vars:   map[string]string{"repo": "owner/repo"},
-		Prompt: "Use preset defaults",
+		Key:          "k-default",
+		LegacyPreset: "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Use preset defaults",
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
@@ -59,11 +59,11 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 
 	// Model-only override without harness is accepted.
 	modelOnly, created, err := intake.Run(t.Context(), RunRequest{
-		Key:    "k-model-only",
-		Preset: "default",
-		Vars:   map[string]string{"repo": "owner/repo"},
-		Prompt: "Override model only",
-		Model:  " opus ",
+		Key:          "k-model-only",
+		LegacyPreset: "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Override model only",
+		Model:        " opus ",
 	}, "alice")
 	if err != nil || !created || modelOnly.Harness != "" || modelOnly.Model != "opus" {
 		t.Fatalf("modelOnly = %+v, created = %v, err = %v", modelOnly, created, err)
@@ -71,11 +71,11 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 
 	// Invalid harness is rejected as ErrInvalidRequest.
 	_, _, err = intake.Run(t.Context(), RunRequest{
-		Key:     "k-bad-harness",
-		Preset:  "default",
-		Vars:    map[string]string{"repo": "owner/repo"},
-		Prompt:  "Try unknown harness",
-		Harness: "cursor",
+		Key:          "k-bad-harness",
+		LegacyPreset: "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Try unknown harness",
+		Harness:      "cursor",
 	}, "alice")
 	if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "harness must be one of") {
 		t.Fatalf("invalid harness err = %v, want ErrInvalidRequest", err)
@@ -84,8 +84,8 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 
 func TestRunAndScheduleRejectEmptyInheritedRequiredInputs(t *testing.T) {
 	dir := t.TempDir()
-	presetsDir := filepath.Join(dir, "presets")
-	if err := os.MkdirAll(presetsDir, 0o755); err != nil {
+	pipelinesDir := filepath.Join(dir, "presets")
+	if err := os.MkdirAll(pipelinesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]string{
@@ -131,7 +131,7 @@ steps:
 `,
 	}
 	for name, body := range files {
-		if err := os.WriteFile(filepath.Join(presetsDir, name), []byte(body), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(pipelinesDir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -141,43 +141,43 @@ steps:
 	}
 
 	intake, _ := newIntake(t)
-	intake.Update("trigger-parent", []string{"owner/repo"}, loaded.Preset)
+	intake.Update("trigger-parent", []string{"owner/repo"}, loaded.Pipeline)
 
-	for _, presetName := range []string{"trigger-parent", "onmerge-parent", "extended-parent", "chained-parent"} {
-		t.Run("Run rejects empty "+presetName, func(t *testing.T) {
+	for _, pipelineName := range []string{"trigger-parent", "onmerge-parent", "extended-parent", "chained-parent"} {
+		t.Run("Run rejects empty "+pipelineName, func(t *testing.T) {
 			_, _, err := intake.Run(t.Context(), RunRequest{
-				Key:    "empty-" + presetName,
-				Preset: presetName,
-				Vars:   map[string]string{"repo": "owner/repo", "environment": ""},
-				Prompt: "Should fail validation",
+				Key:          "empty-" + pipelineName,
+				LegacyPreset: pipelineName,
+				Vars:         map[string]string{"repo": "owner/repo", "environment": ""},
+				Prompt:       "Should fail validation",
 			}, "alice")
 			if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "must not be empty") {
-				t.Fatalf("Run(%s, environment=\"\") err = %v, want ErrInvalidRequest must not be empty", presetName, err)
+				t.Fatalf("Run(%s, environment=\"\") err = %v, want ErrInvalidRequest must not be empty", pipelineName, err)
 			}
 		})
 
-		t.Run("Run accepts default "+presetName, func(t *testing.T) {
+		t.Run("Run accepts default "+pipelineName, func(t *testing.T) {
 			tk, created, err := intake.Run(t.Context(), RunRequest{
-				Key:    "default-" + presetName,
-				Preset: presetName,
-				Vars:   map[string]string{"repo": "owner/repo"},
-				Prompt: "Use non-empty default",
+				Key:          "default-" + pipelineName,
+				LegacyPreset: pipelineName,
+				Vars:         map[string]string{"repo": "owner/repo"},
+				Prompt:       "Use non-empty default",
 			}, "alice")
 			if err != nil || !created {
-				t.Fatalf("Run(%s, default) = (%+v, %v, %v)", presetName, tk, created, err)
+				t.Fatalf("Run(%s, default) = (%+v, %v, %v)", pipelineName, tk, created, err)
 			}
 			if tk.Vars["environment"] == "" {
-				t.Fatalf("Run(%s, default) resolved empty environment: %+v", presetName, tk.Vars)
+				t.Fatalf("Run(%s, default) resolved empty environment: %+v", pipelineName, tk.Vars)
 			}
 		})
 	}
 
 	// Optional input not inherited by any required downstream input still allows "".
 	tk, created, err := intake.Run(t.Context(), RunRequest{
-		Key:    "empty-notes-ok",
-		Preset: "trigger-parent",
-		Vars:   map[string]string{"repo": "owner/repo", "notes": ""},
-		Prompt: "Empty optional notes is fine",
+		Key:          "empty-notes-ok",
+		LegacyPreset: "trigger-parent",
+		Vars:         map[string]string{"repo": "owner/repo", "notes": ""},
+		Prompt:       "Empty optional notes is fine",
 	}, "alice")
 	if err != nil || !created || tk.Vars["environment"] != "staging" || tk.Vars["notes"] != "" {
 		t.Fatalf("Run(notes=\"\") = (%+v, %v, %v)", tk, created, err)
@@ -185,10 +185,10 @@ steps:
 
 	// Schedule.RunNow rejects empty override for inherited required input.
 	schedule := NewSchedule(intake.Store, intake.FactoryStore, []factory.Automation{{
-		Name:   "nightly",
-		Repo:   "owner/repo",
-		Preset: "trigger-parent",
-		Prompt: "Run nightly",
+		Name:     "nightly",
+		Repo:     "owner/repo",
+		Pipeline: "trigger-parent",
+		Prompt:   "Run nightly",
 	}}, nil)
 	schedule.Intake = intake
 	if _, _, err := schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{

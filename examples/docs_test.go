@@ -194,7 +194,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if !slices.Equal(gotFeatureSteps, wantFeatureSteps) {
 		t.Fatalf("feature steps = %v, want %v", gotFeatureSteps, wantFeatureSteps)
 	}
-	if len(feature.OnMerge) != 1 || feature.OnMerge[0].Preset != "deploy" {
+	if len(feature.OnMerge) != 1 || feature.OnMerge[0].Pipeline != "deploy" {
 		t.Fatalf("feature.OnMerge = %+v, want [{Preset:deploy}]", feature.OnMerge)
 	}
 	if feature.Steps[2].Gate == nil || feature.Steps[2].Gate.Details != "spec.md" {
@@ -334,7 +334,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if !ok {
 		t.Fatal("ship-and-deploy pipeline missing")
 	}
-	if len(shipDeploy.OnMerge) != 1 || shipDeploy.OnMerge[0].Preset != "staged-deploy" {
+	if len(shipDeploy.OnMerge) != 1 || shipDeploy.OnMerge[0].Pipeline != "staged-deploy" {
 		t.Fatalf("ship-and-deploy.OnMerge = %+v, want [{Preset:staged-deploy}]", shipDeploy.OnMerge)
 	}
 	stagedDeploy, ok := loaded.Pipeline("staged-deploy")
@@ -357,7 +357,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("release-cut.RequiredInputs() = %v, want [release_tag]", releaseCut.RequiredInputs())
 	}
 	lastStep := releaseCut.Steps[len(releaseCut.Steps)-1]
-	if lastStep.Trigger == nil || lastStep.Trigger.Preset != "staged-deploy" {
+	if lastStep.Trigger == nil || lastStep.Trigger.Pipeline != "staged-deploy" {
 		t.Fatalf("release-cut last step trigger = %+v, want staged-deploy", lastStep.Trigger)
 	}
 

@@ -10,7 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// A failed job runs its preset again from the first step when someone asks.
+// A failed job runs its pipeline again from the first step when someone asks.
 func TestRerunStartsAFailedJobAgain(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran-once")
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {

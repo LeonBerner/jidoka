@@ -22,13 +22,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func gatedFactory() *factory.Factory {
 	return &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name: "default",
 				Steps: []runnerv1.Step{
@@ -45,15 +45,15 @@ func gatedFactory() *factory.Factory {
 }
 
 // pauseJobAtGate creates a job, runs it, and completes the run at the gate step
-// with a saved checkpoint and gate details so the ticket enters StateWaiting.
-func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticket {
+// with a saved checkpoint and gate details so the job enters StateWaiting.
+func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job {
 	t.Helper()
 	created := f.run(t, key)
 	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
-	if err != nil || runReq == nil || runReq.TicketID != created.Id {
+	if err != nil || runReq == nil || runReq.JobID != created.Id {
 		t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Id, err)
 	}
 	completion := runnerv1.Completion{
@@ -79,7 +79,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticke
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete waiting status = %d: %s", resp.StatusCode, body)
 	}
-	tk, err := f.store.Ticket(t.Context(), created.Id)
+	tk, err := f.store.Job(t.Context(), created.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 	if err != nil || resumed == nil {
 		t.Fatalf("resumed assign = %+v, err = %v", resumed, err)
 	}
-	if resumed.TicketID != waiting1.ID || resumed.ResumeFromStep != "implement" || resumed.Checkpoint == nil || string(resumed.Checkpoint.Patch) != "spec-patch" {
+	if resumed.JobID != waiting1.ID || resumed.ResumeFromStep != "implement" || resumed.Checkpoint == nil || string(resumed.Checkpoint.Patch) != "spec-patch" {
 		t.Fatalf("resumed run = %+v", resumed)
 	}
 
@@ -353,7 +353,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 			t.Fatal(err)
 		}
 		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", []string{runnerv1.StepsHarness}, nil, false)
-		if err != nil || runReq == nil || runReq.TicketID != created.Job.ID {
+		if err != nil || runReq == nil || runReq.JobID != created.Job.ID {
 			t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Job.ID, err)
 		}
 		if err := of.server.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
@@ -418,18 +418,18 @@ func TestGateApproveAfterReloadChanges(t *testing.T) {
 	fakegh.Install(t, "jidoka-bot")
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
-	presetsDir := filepath.Join(factoryDir, "presets")
-	if err := os.MkdirAll(presetsDir, 0o755); err != nil {
+	pipelinesDir := filepath.Join(factoryDir, "presets")
+	if err := os.MkdirAll(pipelinesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writePreset := func(name, content string) {
+	writePipeline := func(name, content string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(presetsDir, name+".yaml"), []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(pipelinesDir, name+".yaml"), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	writePreset("default", "description: Default\nsteps:\n  - name: work\n    run: true\n")
-	writePreset("feature", `description: Feature with gate
+	writePipeline("default", "description: Default\nsteps:\n  - name: work\n    run: true\n")
+	writePipeline("feature", `description: Feature with gate
 steps:
   - name: checkout
     run: true
@@ -456,7 +456,7 @@ steps:
 		t.Fatal(err)
 	}
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	var auditBuf bytes.Buffer
 	srv, err := New(cfg, stores, loaded, "v1.2.3", &auditBuf)
 	if err != nil {
@@ -470,7 +470,7 @@ steps:
 	t.Cleanup(web.Close)
 	f := &fixture{server: srv, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
 
-	pauseFeature := func(key string) tickets.Ticket {
+	pauseFeature := func(key string) jobstore.Job {
 		t.Helper()
 		request := promptJob(key)
 		request.Pipeline = "feature"
@@ -495,20 +495,20 @@ steps:
 		}); err != nil {
 			t.Fatal(err)
 		}
-		tk, err := store.Ticket(t.Context(), created.Id)
+		tk, err := store.Job(t.Context(), created.Id)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return tk
 	}
 
-	// Start three waiting jobs on preset "feature".
+	// Start three waiting jobs on pipeline "feature".
 	tUpdated := pauseFeature("reload-updated")
 	tDeletedStep := pauseFeature("reload-deleted-step")
-	tDeletedPreset := pauseFeature("reload-deleted-preset")
+	tDeletedPipeline := pauseFeature("reload-deleted-preset")
 
 	// Reload 1: keep gate step "approve-spec", rename following step to "build".
-	writePreset("feature", `description: Feature with updated next step
+	writePipeline("feature", `description: Feature with updated next step
 steps:
   - name: checkout
     run: true
@@ -538,8 +538,8 @@ steps:
 		t.Fatalf("ResumeFromStep = %q, want build", resumed.ResumeFromStep)
 	}
 
-	// Reload 2: remove the gate step "approve-spec" from preset "feature".
-	writePreset("feature", `description: Feature without gate
+	// Reload 2: remove the gate step "approve-spec" from pipeline "feature".
+	writePipeline("feature", `description: Feature without gate
 steps:
   - name: checkout
     run: true
@@ -552,7 +552,7 @@ steps:
 	if _, err := f.approveGate(t, tDeletedStep.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "approve-spec") {
 		t.Fatalf("approve after gate step removed: err = %v", err)
 	}
-	stillWaiting, err := store.Ticket(t.Context(), tDeletedStep.ID)
+	stillWaiting, err := store.Job(t.Context(), tDeletedStep.ID)
 	if err != nil || stillWaiting.State != jobs.Waiting {
 		t.Fatalf("ticket should stay waiting after failed approve: %+v, err=%v", stillWaiting, err)
 	}
@@ -564,17 +564,17 @@ steps:
 		t.Fatalf("deny after gate step removed: %v", err)
 	}
 
-	// Reload 3: delete preset "feature" entirely.
-	if err := os.Remove(filepath.Join(presetsDir, "feature.yaml")); err != nil {
+	// Reload 3: delete pipeline "feature" entirely.
+	if err := os.Remove(filepath.Join(pipelinesDir, "feature.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.Reload(t.Context()); err != nil {
 		t.Fatalf("reload 3: %v", err)
 	}
-	if _, err := f.approveGate(t, tDeletedPreset.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "feature") {
+	if _, err := f.approveGate(t, tDeletedPipeline.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "feature") {
 		t.Fatalf("approve after preset removed: err = %v", err)
 	}
-	stillWaiting, err = store.Ticket(t.Context(), tDeletedPreset.ID)
+	stillWaiting, err = store.Job(t.Context(), tDeletedPipeline.ID)
 	if err != nil || stillWaiting.State != jobs.Waiting {
 		t.Fatalf("ticket should stay waiting after missing-preset approve: %+v, err=%v", stillWaiting, err)
 	}

@@ -230,7 +230,7 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 	return nil
 }
 
-// harnessCheck says whether an online runner has the harnesses each preset's
+// harnessCheck says whether an online runner has the harnesses each pipeline's
 // agents need. A runner that did not report harnesses, such as a Kubernetes
 // runner, may have any of them. There is no check while no runner is online.
 func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
@@ -239,17 +239,17 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 		return nil, false
 	}
 	check := &jidokav1.SetupCheck{Name: "Agents", Ok: true, Detail: "Every pipeline can run on an online runner."}
-	names := make([]string, 0, len(loaded.Presets))
-	for name := range loaded.Presets {
+	names := make([]string, 0, len(loaded.Pipelines))
+	for name := range loaded.Pipelines {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	var stuck []string
 	var missingHarness, missingLabel bool
 	for _, name := range names {
-		preset := loaded.Presets[name]
-		needs := loaded.Needs(preset)
-		missingH, missingL := missingRequirements(online, needs, preset.RunsOn)
+		pipeline := loaded.Pipelines[name]
+		needs := loaded.Needs(pipeline)
+		missingH, missingL := missingRequirements(online, needs, pipeline.RunsOn)
 		if len(missingH) > 0 || len(missingL) > 0 {
 			var parts []string
 			if len(missingH) > 0 {
@@ -259,10 +259,10 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 			if len(missingL) > 0 {
 				missingLabel = true
 				word := "label"
-				if len(preset.RunsOn) > 1 {
+				if len(pipeline.RunsOn) > 1 {
 					word = "labels"
 				}
-				parts = append(parts, word+" "+strings.Join(preset.RunsOn, " and "))
+				parts = append(parts, word+" "+strings.Join(pipeline.RunsOn, " and "))
 			}
 			stuck = append(stuck, fmt.Sprintf("%s needs %s", name, strings.Join(parts, " and ")))
 		}

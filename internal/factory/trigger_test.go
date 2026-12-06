@@ -65,20 +65,20 @@ steps:
 			t.Fatalf("Load() unexpected error: %v", err)
 		}
 
-		def := loaded.Presets["default"]
+		def := loaded.Pipelines["default"]
 		if len(def.Steps) != 4 {
 			t.Fatalf("default steps = %d, want 4", len(def.Steps))
 		}
-		if got := def.Steps[1].Trigger; got == nil || got.Preset != "gpu-tests" || len(got.Vars) != 0 {
+		if got := def.Steps[1].Trigger; got == nil || got.Pipeline != "gpu-tests" || len(got.Vars) != 0 {
 			t.Fatalf("shorthand trigger = %+v, want preset=gpu-tests", got)
 		}
 		if def.Steps[1].Harness != "" || def.Steps[1].Model != "" {
 			t.Fatalf("trigger step should not inherit harness/model: %+v", def.Steps[1])
 		}
-		if got := def.Steps[2].Trigger; got == nil || got.Preset != "deploy" || len(got.Vars) != 0 {
+		if got := def.Steps[2].Trigger; got == nil || got.Pipeline != "deploy" || len(got.Vars) != 0 {
 			t.Fatalf("parent-input trigger = %+v", got)
 		}
-		if got := def.Steps[3].Trigger; got == nil || got.Preset != "deploy" || !maps.Equal(got.Vars, map[string]string{"environment": "production", "release_tag": "v1.2.3"}) {
+		if got := def.Steps[3].Trigger; got == nil || got.Pipeline != "deploy" || !maps.Equal(got.Vars, map[string]string{"environment": "production", "release_tag": "v1.2.3"}) {
 			t.Fatalf("explicit-vars trigger = %+v", got)
 		}
 
@@ -86,20 +86,20 @@ steps:
 		if overridden.Steps[1].Harness != "" || overridden.Steps[1].Model != "" || overridden.Steps[1].Trigger == nil {
 			t.Fatalf("WithOverride mutated trigger step: %+v", overridden.Steps[1])
 		}
-		// Ensure clone isolation between preset and overridden copy.
+		// Ensure clone isolation between pipeline and overridden copy.
 		overridden.Steps[3].Trigger.Vars["environment"] = "mutated"
 		if def.Steps[3].Trigger.Vars["environment"] != "production" {
 			t.Fatalf("WithOverride aliased trigger vars map")
 		}
 
-		child := loaded.Presets["staging-only"]
+		child := loaded.Pipelines["staging-only"]
 		if len(child.Steps) != 5 {
 			t.Fatalf("staging-only steps = %d, want 5", len(child.Steps))
 		}
-		if child.Steps[1].Name != "extra-gpu" || child.Steps[1].Trigger == nil || child.Steps[1].Trigger.Preset != "gpu-tests" {
+		if child.Steps[1].Name != "extra-gpu" || child.Steps[1].Trigger == nil || child.Steps[1].Trigger.Pipeline != "gpu-tests" {
 			t.Fatalf("inserted trigger step = %+v", child.Steps[1])
 		}
-		if got := child.Steps[4].Trigger; got == nil || got.Preset != "deploy" || got.Vars["environment"] != "staging" || got.Vars["release_tag"] != "v1.2.3" {
+		if got := child.Steps[4].Trigger; got == nil || got.Pipeline != "deploy" || got.Vars["environment"] != "staging" || got.Vars["release_tag"] != "v1.2.3" {
 			t.Fatalf("merged trigger vars = %+v", got)
 		}
 	})
@@ -367,22 +367,22 @@ on_merge: null
 			t.Fatalf("Load() unexpected error: %v", err)
 		}
 
-		single := loaded.Presets["single"]
-		if len(single.OnMerge) != 1 || single.OnMerge[0].Preset != "deploy" || len(single.OnMerge[0].Vars) != 0 {
+		single := loaded.Pipelines["single"]
+		if len(single.OnMerge) != 1 || single.OnMerge[0].Pipeline != "deploy" || len(single.OnMerge[0].Vars) != 0 {
 			t.Fatalf("single.OnMerge = %+v", single.OnMerge)
 		}
 
-		multi := loaded.Presets["multi"]
+		multi := loaded.Pipelines["multi"]
 		if len(multi.OnMerge) != 3 {
 			t.Fatalf("multi.OnMerge len = %d, want 3", len(multi.OnMerge))
 		}
-		if multi.OnMerge[0].Preset != "deploy" || !maps.Equal(multi.OnMerge[0].Vars, map[string]string{"environment": "staging"}) {
+		if multi.OnMerge[0].Pipeline != "deploy" || !maps.Equal(multi.OnMerge[0].Vars, map[string]string{"environment": "staging"}) {
 			t.Fatalf("multi.OnMerge[0] = %+v", multi.OnMerge[0])
 		}
-		if multi.OnMerge[1].Preset != "deploy" || !maps.Equal(multi.OnMerge[1].Vars, map[string]string{"environment": "production", "region": "eu-west-1"}) {
+		if multi.OnMerge[1].Pipeline != "deploy" || !maps.Equal(multi.OnMerge[1].Vars, map[string]string{"environment": "production", "region": "eu-west-1"}) {
 			t.Fatalf("multi.OnMerge[1] = %+v", multi.OnMerge[1])
 		}
-		if multi.OnMerge[2].Preset != "notify" || len(multi.OnMerge[2].Vars) != 0 {
+		if multi.OnMerge[2].Pipeline != "notify" || len(multi.OnMerge[2].Vars) != 0 {
 			t.Fatalf("multi.OnMerge[2] = %+v", multi.OnMerge[2])
 		}
 
@@ -394,22 +394,22 @@ on_merge: null
 		}
 
 		// extends inherits parent's on_merge when omitted.
-		inherited := loaded.Presets["child-inherit"]
-		if len(inherited.OnMerge) != 1 || inherited.OnMerge[0].Preset != "deploy" {
+		inherited := loaded.Pipelines["child-inherit"]
+		if len(inherited.OnMerge) != 1 || inherited.OnMerge[0].Pipeline != "deploy" {
 			t.Fatalf("child-inherit.OnMerge = %+v", inherited.OnMerge)
 		}
 
 		// extends replaces parent's on_merge when set.
-		replaced := loaded.Presets["child-replace"]
-		if len(replaced.OnMerge) != 1 || replaced.OnMerge[0].Preset != "notify" {
+		replaced := loaded.Pipelines["child-replace"]
+		if len(replaced.OnMerge) != 1 || replaced.OnMerge[0].Pipeline != "notify" {
 			t.Fatalf("child-replace.OnMerge = %+v", replaced.OnMerge)
 		}
 
 		// extends clears parent's on_merge with [] or null.
-		if got := loaded.Presets["child-clear-list"].OnMerge; len(got) != 0 {
+		if got := loaded.Pipelines["child-clear-list"].OnMerge; len(got) != 0 {
 			t.Fatalf("child-clear-list.OnMerge = %+v, want empty", got)
 		}
-		if got := loaded.Presets["child-clear-null"].OnMerge; len(got) != 0 {
+		if got := loaded.Pipelines["child-clear-null"].OnMerge; len(got) != 0 {
 			t.Fatalf("child-clear-null.OnMerge = %+v, want empty", got)
 		}
 	})
@@ -665,47 +665,47 @@ inputs:
 	}
 
 	// Default resolution (omitting environment) succeeds with the non-empty default.
-	for _, presetName := range []string{"default", "middle", "entry-chained", "child-extends"} {
-		preset, ok := loaded.Preset(presetName)
+	for _, pipelineName := range []string{"default", "middle", "entry-chained", "child-extends"} {
+		pipeline, ok := loaded.Pipeline(pipelineName)
 		if !ok {
-			t.Fatalf("Preset(%q) not found", presetName)
+			t.Fatalf("Preset(%q) not found", pipelineName)
 		}
-		if len(preset.RequiredInputs()) != 0 {
-			t.Fatalf("%s.RequiredInputs() = %v, want empty", presetName, preset.RequiredInputs())
+		if len(pipeline.RequiredInputs()) != 0 {
+			t.Fatalf("%s.RequiredInputs() = %v, want empty", pipelineName, pipeline.RequiredInputs())
 		}
-		resolved, err := preset.ResolveVars(nil)
+		resolved, err := pipeline.ResolveVars(nil)
 		if err != nil {
-			t.Fatalf("%s.ResolveVars(nil) unexpected err = %v", presetName, err)
+			t.Fatalf("%s.ResolveVars(nil) unexpected err = %v", pipelineName, err)
 		}
 		if resolved["environment"] == "" {
-			t.Fatalf("%s.ResolveVars(nil) resolved empty environment", presetName)
+			t.Fatalf("%s.ResolveVars(nil) resolved empty environment", pipelineName)
 		}
 		// Non-empty explicit override succeeds.
-		resolved, err = preset.ResolveVars(map[string]string{"environment": "production"})
+		resolved, err = pipeline.ResolveVars(map[string]string{"environment": "production"})
 		if err != nil || resolved["environment"] != "production" {
-			t.Fatalf("%s.ResolveVars(production) = %v, %v", presetName, resolved, err)
+			t.Fatalf("%s.ResolveVars(production) = %v, %v", pipelineName, resolved, err)
 		}
 		// Explicit empty string for inherited required input is rejected.
-		if _, err := preset.ResolveVars(map[string]string{"environment": ""}); err == nil || !strings.Contains(err.Error(), "must not be empty") {
-			t.Fatalf("%s.ResolveVars(environment=\"\") err = %v, want must not be empty", presetName, err)
+		if _, err := pipeline.ResolveVars(map[string]string{"environment": ""}); err == nil || !strings.Contains(err.Error(), "must not be empty") {
+			t.Fatalf("%s.ResolveVars(environment=\"\") err = %v, want must not be empty", pipelineName, err)
 		}
 	}
 
 	// Optional input with default: "" that is NOT required downstream still accepts "".
-	def, _ := loaded.Preset("default")
+	def, _ := loaded.Pipeline("default")
 	resolved, err := def.ResolveVars(map[string]string{"notes": ""})
 	if err != nil || resolved["environment"] != "staging" || resolved["notes"] != "" {
 		t.Fatalf("default.ResolveVars(notes=\"\") = %v, %v", resolved, err)
 	}
 
 	// Explicit trigger vars override decouples parent input from downstream requirement.
-	explicit, _ := loaded.Preset("explicit-override")
+	explicit, _ := loaded.Pipeline("explicit-override")
 	if resolved, err := explicit.ResolveVars(map[string]string{"environment": ""}); err != nil || resolved["environment"] != "" {
 		t.Fatalf("explicit-override.ResolveVars(environment=\"\") = %v, %v", resolved, err)
 	}
 
 	// Clearing on_merge via extends removes the inherited non-empty requirement.
-	cleared, _ := loaded.Preset("child-cleared")
+	cleared, _ := loaded.Pipeline("child-cleared")
 	if resolved, err := cleared.ResolveVars(map[string]string{"environment": ""}); err != nil || resolved["environment"] != "" {
 		t.Fatalf("child-cleared.ResolveVars(environment=\"\") = %v, %v", resolved, err)
 	}
@@ -724,8 +724,8 @@ inputs:
 		t.Fatalf("Validate(autoDir) err = %v, want vars must not be empty for environment and region", err)
 	}
 
-	// Child preset overriding an empty base default to non-empty while adding a trigger is valid,
-	// and the base preset without triggers continues to allow empty values.
+	// Child pipeline overriding an empty base default to non-empty while adding a trigger is valid,
+	// and the base pipeline without triggers continues to allow empty values.
 	overrideDir := writeFiles(t, map[string]string{
 		"presets/deploy.yaml": "description: Deploy.\ninputs:\n  environment:\n    description: Env\nsteps:\n  - name: deploy\n    run: true\n",
 		"presets/base.yaml":   "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",
@@ -735,12 +735,12 @@ inputs:
 	if err != nil {
 		t.Fatalf("Load(overrideDir) unexpected error: %v", err)
 	}
-	basePreset, _ := overrideLoaded.Preset("base")
-	if resolved, err := basePreset.ResolveVars(map[string]string{"environment": ""}); err != nil || resolved["environment"] != "" {
+	basePipeline, _ := overrideLoaded.Pipeline("base")
+	if resolved, err := basePipeline.ResolveVars(map[string]string{"environment": ""}); err != nil || resolved["environment"] != "" {
 		t.Fatalf("base.ResolveVars(environment=\"\") = %v, %v", resolved, err)
 	}
-	childPreset, _ := overrideLoaded.Preset("child")
-	if _, err := childPreset.ResolveVars(map[string]string{"environment": ""}); err == nil || !strings.Contains(err.Error(), "must not be empty") {
+	childPipeline, _ := overrideLoaded.Pipeline("child")
+	if _, err := childPipeline.ResolveVars(map[string]string{"environment": ""}); err == nil || !strings.Contains(err.Error(), "must not be empty") {
 		t.Fatalf("child.ResolveVars(environment=\"\") err = %v, want must not be empty", err)
 	}
 }

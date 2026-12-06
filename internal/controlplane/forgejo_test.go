@@ -29,7 +29,7 @@ func newForgejoFixture(t *testing.T) (*fixture, *fakeforgejo.Server) {
 	cfg := testConfig()
 	cfg.Forges = []config.Forge{{Host: "forgejo.test", Kind: config.ForgeKindForgejo, Handle: "jidoka", Repositories: []string{"forgejo.test/owner/app"}, APIURL: forgejo.APIURL(), Token: "forgejo-token"}}
 	stores := openTestStores(t)
-	store := stores.Tickets
+	store := stores.Jobs
 	server, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ forges:
 	}
 	on := pollers[0]
 	if on.Tracker.Name() != "forgejo" || on.Tracker.Scope() != "forgejo.test" || on.Interval != 15*time.Second || on.MaxJobsPerHour != 10 ||
-		on.Rules.Preset != "default" || !slices.Equal(on.Rules.Repositories, []string{"forgejo.test/owner/site"}) || !slices.Equal(on.Rules.AllowedUsers, []string{"alice"}) {
+		on.Rules.DefaultPipeline != "default" || !slices.Equal(on.Rules.Repositories, []string{"forgejo.test/owner/site"}) || !slices.Equal(on.Rules.AllowedUsers, []string{"alice"}) {
 		t.Fatalf("poller = %+v, rules = %+v", on, on.Rules)
 	}
 

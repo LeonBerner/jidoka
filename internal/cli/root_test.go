@@ -301,12 +301,12 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err := loaded.Validate("default", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.Presets["default"].Steps) != 5 || len(loaded.Presets) != 1 || len(loaded.Automations) != 0 {
+	if len(loaded.Pipelines["default"].Steps) != 5 || len(loaded.Pipelines) != 1 || len(loaded.Automations) != 0 {
 		t.Fatalf("factory = %+v", loaded)
 	}
-	// A GitHub App token lasts an hour, and the control plane refuses a preset
+	// A GitHub App token lasts an hour, and the control plane refuses a pipeline
 	// that could outlive it.
-	if timeout := loaded.Presets["default"].Timeout; timeout == 0 || timeout > githubapp.TokenLifetime {
+	if timeout := loaded.Pipelines["default"].Timeout; timeout == 0 || timeout > githubapp.TokenLifetime {
 		t.Fatalf("default preset timeout = %s, want at most %s", timeout, githubapp.TokenLifetime)
 	}
 	jidokaConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))

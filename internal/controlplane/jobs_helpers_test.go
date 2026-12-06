@@ -7,7 +7,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // listJobsPath is a plain GET of ListJobs with an empty request, a read any
@@ -194,8 +194,8 @@ func (f *fixture) getRunPatch(t *testing.T, runID, token string) (*jidokav1.GetR
 	return response.Msg, nil
 }
 
-// assign starts a job on a prompt with the title "T" and returns its ticket.
-func (f *fixture) assign(t *testing.T, key string) tickets.Ticket {
+// assign starts a job on a prompt with the title "T" and returns its job.
+func (f *fixture) assign(t *testing.T, key string) jobstore.Job {
 	t.Helper()
 	f.connect(t)
 	request := promptJob(key)
@@ -205,11 +205,11 @@ func (f *fixture) assign(t *testing.T, key string) tickets.Ticket {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := f.store.Ticket(t.Context(), created.Job.Id)
+	job, err := f.store.Job(t.Context(), created.Job.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ticket
+	return job
 }
 
 // pipelineStepNames are the names of the steps GetJob shows for a job's pipeline.

@@ -162,10 +162,10 @@ func parse(sources map[string]string) (*Factory, error) {
 		return nil, err
 	}
 	factory := &Factory{
-		Presets: map[string]Preset{},
-		Agents:  map[string]harness.Agent{},
-		Files:   map[string]string{},
-		Sources: maps.Clone(sources),
+		Pipelines: map[string]Pipeline{},
+		Agents:    map[string]harness.Agent{},
+		Files:     map[string]string{},
+		Sources:   maps.Clone(sources),
 	}
 	if err := eachSource(sources, agentsKind, func(name, body string) error {
 		agent, err := harness.ParseAgent(name, body)
@@ -177,7 +177,7 @@ func parse(sources map[string]string) (*Factory, error) {
 	}); err != nil {
 		return nil, err
 	}
-	rawPresets := map[string]rawPreset{}
+	rawPipelines := map[string]rawPipeline{}
 	pipelineSources := map[string]string{}
 	for _, kind := range pipelineKinds {
 		if err := eachSource(sources, kind, func(name, body string) error {
@@ -185,25 +185,25 @@ func parse(sources map[string]string) (*Factory, error) {
 			if prev, exists := pipelineSources[name]; exists {
 				return fmt.Errorf("duplicate pipeline %q defined in both %s and %s", name, prev, relPath)
 			}
-			preset, err := parsePreset(name, body, factory.Agents)
+			pipeline, err := parsePipeline(name, body, factory.Agents)
 			if err != nil {
 				return err
 			}
-			rawPresets[name] = preset
+			rawPipelines[name] = pipeline
 			pipelineSources[name] = relPath
 			return nil
 		}); err != nil {
 			return nil, err
 		}
 	}
-	if len(rawPresets) == 0 {
+	if len(rawPipelines) == 0 {
 		return nil, errNoPipelines
 	}
-	presets, err := resolvePresets(rawPresets)
+	pipelines, err := resolvePipelines(rawPipelines)
 	if err != nil {
 		return nil, fmt.Errorf("pipeline: %w", err)
 	}
-	factory.Presets = presets
+	factory.Pipelines = pipelines
 	total := 0
 	for path, body := range sources {
 		if directory, _, _ := strings.Cut(path, "/"); directory == "agents" || directory == "prompts" || directory == "scripts" {

@@ -11,8 +11,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 var errShippingStopped = errors.New("job is no longer shipping")
@@ -22,8 +22,8 @@ var errShippingStopped = errors.New("job is no longer shipping")
 // forge.
 type guardedPull struct {
 	inner   forge.Pull
-	store   *tickets.Store
-	ticket  tickets.Ticket
+	store   *jobstore.Store
+	job     jobstore.Job
 	stopped bool
 }
 
@@ -42,7 +42,7 @@ func (g *guardedPull) Checks(ctx context.Context) ([]forge.Check, error) {
 }
 
 func (g *guardedPull) checkStillShipping(ctx context.Context) error {
-	ok, err := g.store.StillShipping(ctx, g.ticket)
+	ok, err := g.store.StillShipping(ctx, g.job)
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func (e *Engine) CheckPRs(ctx context.Context) error {
 	if e.forges() == nil {
 		return nil
 	}
-	open, err := e.Store.TicketsWithOpenPRs(ctx)
+	open, err := e.Store.JobsWithOpenPRs(ctx)
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func (e *Engine) CheckPRs(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
+func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {
 		return fmt.Errorf("job %s (%s): %w", listed.ID, listed.Repo, err)
@@ -164,7 +164,7 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 	if at.IsZero() {
 		at = e.now()
 	}
-	update := tickets.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
+	update := jobstore.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
 	if state == jobs.PRMerged {
 		reviews, err := e.humanReviews(ctx, listed.Repo, pr.Number, at)
 		if err != nil {
@@ -175,7 +175,7 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 	if state == jobs.PRMerged && listed.State != jobs.Cancelled {
 		update.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), listed, pr.MergeSHA)
 	}
-	ticket, same, err := e.Store.SetPRState(ctx, listed, update)
+	job, same, err := e.Store.SetPRState(ctx, listed, update)
 	if err != nil {
 		return fmt.Errorf("job %s (%s): %w", listed.ID, listed.Repo, err)
 	}
@@ -185,9 +185,9 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 		return nil
 	}
 	if state != jobs.PROpen {
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", ticket.ID, pr.Number, state)
-		if state == jobs.PRMerged && ticket.State != jobs.Cancelled && len(update.Triggers) > 0 {
-			e.deliverTriggersBestEffort(ctx, ticket.ID)
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
+		if state == jobs.PRMerged && job.State != jobs.Cancelled && len(update.Triggers) > 0 {
+			e.deliverTriggersBestEffort(ctx, job.ID)
 		}
 		return nil
 	}
@@ -195,9 +195,9 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 	// is recorded against its newest pull request result. Terminal jobs
 	// (failed or cancelled) only reconcile PR state and never run shipping
 	// checks, auto-merge, or PR Steward.
-	if ticket.State == jobs.PRReady && ticket.Shipping != "" {
-		if err := e.lookAt(ctx, ticket, pr.Number); err != nil {
-			return fmt.Errorf("job %s (%s): pull request #%d: %w", ticket.ID, listed.Repo, pr.Number, err)
+	if job.State == jobs.PRReady && job.Shipping != "" {
+		if err := e.lookAt(ctx, job, pr.Number); err != nil {
+			return fmt.Errorf("job %s (%s): pull request #%d: %w", job.ID, listed.Repo, pr.Number, err)
 		}
 	}
 	return nil
@@ -216,25 +216,25 @@ func (e *Engine) startWatch(request runnerv1.Ship) string {
 // the pull request once every check passed, when the watch allows it, and
 // fails the job when a check failed. A check still running waits for the
 // next look.
-func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) error {
+func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error {
 	forges := e.forges()
-	if forges == nil || ticket.State != jobs.PRReady {
+	if forges == nil || job.State != jobs.PRReady {
 		return nil
 	}
-	host, repo, err := forges.Resolve(ticket.Repo)
+	host, repo, err := forges.Resolve(job.Repo)
 	if err != nil {
 		return err
 	}
 	var watch ship.Watch
-	if err := json.Unmarshal([]byte(ticket.Shipping), &watch); err != nil {
+	if err := json.Unmarshal([]byte(job.Shipping), &watch); err != nil {
 		// What an older Jidoka kept cannot be read, so leave the pull
 		// request for a person rather than guess.
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: stopped waiting for checks: %v\n", ticket.ID, number, err)
-		return e.setShipping(ctx, ticket, tickets.Shipped{})
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: stopped waiting for checks: %v\n", job.ID, number, err)
+		return e.setShipping(ctx, job, jobstore.Shipped{})
 	}
 	watchForLook := watch
-	if watchForLook.BaseBranch == "" && ticket.BaseBranch != "" {
-		watchForLook.BaseBranch = ticket.BaseBranch
+	if watchForLook.BaseBranch == "" && job.BaseBranch != "" {
+		watchForLook.BaseBranch = job.BaseBranch
 	}
 	autoMergeTurnedOff := !e.autoMerge() && watchForLook.Hold == ""
 	if autoMergeTurnedOff {
@@ -243,7 +243,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		// merging, while still failing the job if a check fails.
 		watchForLook.Hold = "auto-merge is off"
 	}
-	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, ticket: ticket}
+	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job}
 	look, err := ship.LookOnce(ctx, guarded, watchForLook, e.now())
 	if guarded.stopped || errors.Is(err, errShippingStopped) {
 		return nil
@@ -257,17 +257,17 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 				look.Watch.Hold = watch.Hold
 			}
 			if body, marshalErr := json.Marshal(look.Watch); marshalErr == nil {
-				_ = e.setShipping(ctx, ticket, tickets.Shipped{Shipping: string(body), At: e.now()})
+				_ = e.setShipping(ctx, job, jobstore.Shipped{Shipping: string(body), At: e.now()})
 			}
 		}
 		return err
 	}
 	if look.Steward != nil {
 		maxRetries := e.stewardRetries()
-		if maxRetries > 0 && ticket.StewardRetries < maxRetries {
-			attempt := ticket.StewardRetries + 1
-			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, ticket.BaseBranch, look.Steward)
-			_, requeued, err := e.Store.StewardRequeue(ctx, ticket, tickets.StewardRequeueRequest{
+		if maxRetries > 0 && job.StewardRetries < maxRetries {
+			attempt := job.StewardRetries + 1
+			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, job.BaseBranch, look.Steward)
+			_, requeued, err := e.Store.StewardRequeue(ctx, job, jobstore.StewardRequeueRequest{
 				MaxRetries: maxRetries,
 				Prompt:     prompt,
 			})
@@ -276,30 +276,30 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 			}
 			if requeued {
 				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward attempt %d/%d: %s; requeueing\n",
-					ticket.ID, number, attempt, maxRetries, stewardLogReason(look.Steward))
+					job.ID, number, attempt, maxRetries, stewardLogReason(look.Steward))
 				return nil
 			}
-			current, loadErr := e.Store.Ticket(ctx, ticket.ID)
+			current, loadErr := e.Store.Job(ctx, job.ID)
 			if loadErr != nil ||
 				current.State != jobs.PRReady ||
 				current.Shipping == "" ||
-				!sameTime(current.PRStateAt, ticket.PRStateAt) ||
+				!sameTime(current.PRStateAt, job.PRStateAt) ||
 				current.StewardRetries < maxRetries {
 				return nil
 			}
-			ticket = current
+			job = current
 		}
-		if maxRetries > 0 && ticket.StewardRetries >= maxRetries {
+		if maxRetries > 0 && job.StewardRetries >= maxRetries {
 			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward retries exhausted (%d/%d): %s\n",
-				ticket.ID, number, ticket.StewardRetries, maxRetries, look.Log)
-			look.Message = stewardExhaustedMessage(look.Message, ticket.StewardRetries, maxRetries)
+				job.ID, number, job.StewardRetries, maxRetries, look.Log)
+			look.Message = stewardExhaustedMessage(look.Message, job.StewardRetries, maxRetries)
 			look.Log = ""
 		}
 	}
 	if look.Log != "" {
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s\n", ticket.ID, number, look.Log)
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s\n", job.ID, number, look.Log)
 	}
-	shipped := tickets.Shipped{Message: look.Message, At: e.now()}
+	shipped := jobstore.Shipped{Message: look.Message, At: e.now()}
 	mergeSHA := ""
 	switch look.Outcome {
 	case ship.Settled:
@@ -321,21 +321,21 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 	case ship.Merged:
 		shipped.Merged = true
 		mergeSHA = look.MergeSHA
-		if mergeSHA == "" && e.hasOnMerge(ticket.Agent) {
-			if found, findErr := host.FindPR(ctx, repo, ticket.Branch()); findErr == nil && found != nil && found.Merged {
+		if mergeSHA == "" && e.hasOnMerge(job.Agent) {
+			if found, findErr := host.FindPR(ctx, repo, job.Branch()); findErr == nil && found != nil && found.Merged {
 				mergeSHA = found.MergeSHA
 			}
 		}
-		if reviews, err := e.humanReviews(ctx, ticket.Repo, number, shipped.At); err != nil {
-			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: reviews: %v\n", ticket.ID, number, err)
+		if reviews, err := e.humanReviews(ctx, job.Repo, number, shipped.At); err != nil {
+			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: reviews: %v\n", job.ID, number, err)
 		} else {
 			shipped.Reviews = &reviews
 		}
-		shipped.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), ticket, mergeSHA)
+		shipped.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), job, mergeSHA)
 	case ship.CheckFailed:
 		shipped.Failed = true
 	}
-	updated, changed, err := e.setShippingWithResult(ctx, ticket, shipped)
+	updated, changed, err := e.setShippingWithResult(ctx, job, shipped)
 	if err != nil {
 		return err
 	}
@@ -346,12 +346,12 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 }
 
 // lookUpPR finds the pull request on a job's branch, or nil when it has none.
-func (e *Engine) lookUpPR(ctx context.Context, ticket tickets.Ticket) (*forge.PR, error) {
-	host, repo, err := e.forges().Resolve(ticket.Repo)
+func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, error) {
+	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
 		return nil, err
 	}
-	return host.FindPR(ctx, repo, ticket.Branch())
+	return host.FindPR(ctx, repo, job.Branch())
 }
 
 // humanReviews counts the reviews people submitted on a pull request up to

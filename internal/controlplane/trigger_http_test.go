@@ -17,10 +17,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // childStepSummary is what a test compares of a child's step.
@@ -40,22 +40,22 @@ func childSteps(child *jidokav1.ChildJob) []childStepSummary {
 }
 
 func TestStepsFitInATokenSkipsTriggers(t *testing.T) {
-	preset := factory.Preset{
+	pipeline := factory.Pipeline{
 		Name:    "release",
 		Timeout: 2 * time.Hour,
 		Steps: []runnerv1.Step{
 			{Name: "build", Run: "build.sh", TimeoutMillis: (30 * time.Minute).Milliseconds()},
-			{Name: "trigger-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+			{Name: "trigger-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
 		},
 	}
-	if err := stepsFitInAToken("release", preset, 2*time.Hour); err != nil {
+	if err := stepsFitInAToken("release", pipeline, 2*time.Hour); err != nil {
 		t.Fatalf("stepsFitInAToken rejected preset with trigger step: %v", err)
 	}
 }
 
-func TestPresetsEqualComparesTriggerValues(t *testing.T) {
-	makePreset := func(trigger *runnerv1.Trigger) factory.Preset {
-		return factory.Preset{
+func TestPipelinesEqualComparesTriggerValues(t *testing.T) {
+	makePipeline := func(trigger *runnerv1.Trigger) factory.Pipeline {
+		return factory.Pipeline{
 			Name:        "release",
 			Description: "Release.",
 			Steps: []runnerv1.Step{
@@ -65,75 +65,75 @@ func TestPresetsEqualComparesTriggerValues(t *testing.T) {
 		}
 	}
 
-	a := makePreset(&runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}})
-	b := makePreset(&runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}})
-	if !presetsEqual(a, b) {
+	a := makePipeline(&runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}})
+	b := makePipeline(&runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}})
+	if !pipelinesEqual(a, b) {
 		t.Fatal("distinct *runnerv1.Trigger pointers with equal values should compare equal")
 	}
 
-	c := makePreset(&runnerv1.Trigger{Preset: "deploy-v2", Vars: map[string]string{"environment": "staging"}})
-	if presetsEqual(a, c) {
+	c := makePipeline(&runnerv1.Trigger{Pipeline: "deploy-v2", Vars: map[string]string{"environment": "staging"}})
+	if pipelinesEqual(a, c) {
 		t.Fatal("presetsEqual failed to detect trigger preset change")
 	}
 
-	d := makePreset(&runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "production"}})
-	if presetsEqual(a, d) {
+	d := makePipeline(&runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "production"}})
+	if pipelinesEqual(a, d) {
 		t.Fatal("presetsEqual failed to detect trigger vars change")
 	}
 
-	e := makePreset(nil)
-	if presetsEqual(a, e) {
+	e := makePipeline(nil)
+	if pipelinesEqual(a, e) {
 		t.Fatal("presetsEqual failed to detect trigger vs nil difference")
 	}
 
-	omA := factory.Preset{
+	omA := factory.Pipeline{
 		Name:        "feature",
 		Description: "Feature.",
 		OnMerge: []factory.TriggerSpec{
-			{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 		Steps: []runnerv1.Step{{Name: "build", Run: "build.sh"}},
 	}
-	omB := factory.Preset{
+	omB := factory.Pipeline{
 		Name:        "feature",
 		Description: "Feature.",
 		OnMerge: []factory.TriggerSpec{
-			{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 		Steps: []runnerv1.Step{{Name: "build", Run: "build.sh"}},
 	}
-	if !presetsEqual(omA, omB) {
+	if !pipelinesEqual(omA, omB) {
 		t.Fatal("equal OnMerge slices should compare equal")
 	}
-	omDiffPreset := omB
-	omDiffPreset.OnMerge = []factory.TriggerSpec{{Preset: "deploy-v2", Vars: map[string]string{"environment": "staging"}}}
-	if presetsEqual(omA, omDiffPreset) {
+	omDiffPipeline := omB
+	omDiffPipeline.OnMerge = []factory.TriggerSpec{{Pipeline: "deploy-v2", Vars: map[string]string{"environment": "staging"}}}
+	if pipelinesEqual(omA, omDiffPipeline) {
 		t.Fatal("presetsEqual failed to detect OnMerge preset change")
 	}
 	omDiffVars := omB
-	omDiffVars.OnMerge = []factory.TriggerSpec{{Preset: "deploy", Vars: map[string]string{"environment": "production"}}}
-	if presetsEqual(omA, omDiffVars) {
+	omDiffVars.OnMerge = []factory.TriggerSpec{{Pipeline: "deploy", Vars: map[string]string{"environment": "production"}}}
+	if pipelinesEqual(omA, omDiffVars) {
 		t.Fatal("presetsEqual failed to detect OnMerge vars change")
 	}
 	omEmpty := omB
 	omEmpty.OnMerge = nil
-	if presetsEqual(omA, omEmpty) {
+	if pipelinesEqual(omA, omEmpty) {
 		t.Fatal("presetsEqual failed to detect OnMerge removal")
 	}
 }
 
 func TestListPipelinesIncludesTriggerOnStep(t *testing.T) {
 	loaded := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"release": {
 				Name:        "release",
 				Description: "Release.",
 				OnMerge: []factory.TriggerSpec{
-					{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
 				Steps: []runnerv1.Step{
 					{Name: "build", Run: "build.sh"},
-					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
 				},
 			},
 		},
@@ -151,7 +151,7 @@ func TestListPipelinesIncludesTriggerOnStep(t *testing.T) {
 func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	defaultEnv := "dev"
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:        "default",
 				Description: "Parent preset.",
@@ -160,7 +160,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 				},
 				Steps: []runnerv1.Step{
 					{Name: "build", Run: "true"},
-					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy", Vars: map[string]string{"environment": "staging"}}},
+					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
 				},
 			},
 			"deploy": {
@@ -180,7 +180,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = fac
 	f.server.engine.Factory = fac
-	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
+	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
 	// Start parent job through CreateJob.
 	f.connect(t)
@@ -198,7 +198,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
@@ -219,12 +219,12 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 
 	// 2. GetJob of the child links to its parent, came from a trigger and has the trigger's inputs.
 	childJob := f.getJob(t, child.Id)
-	if childJob.ParentId != parentJob.Id || childJob.Source != tickets.OriginTrigger || childJob.Inputs["environment"] != "staging" {
+	if childJob.ParentId != parentJob.Id || childJob.Source != jobstore.OriginTrigger || childJob.Inputs["environment"] != "staging" {
 		t.Fatalf("child job = %v", childJob)
 	}
-	childTicket, err := f.store.Ticket(t.Context(), child.Id)
-	if err != nil || childTicket.ParentTicketID != parentJob.Id {
-		t.Fatalf("child ticket = %+v, err = %v", childTicket, err)
+	childRecord, err := f.store.Job(t.Context(), child.Id)
+	if err != nil || childRecord.ParentJobID != parentJob.Id {
+		t.Fatalf("child ticket = %+v, err = %v", childRecord, err)
 	}
 
 	// 3. The parent is listed, and so is the child with its parent.
@@ -240,23 +240,23 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 
 	// 4. Check MCP get_job on parent and child.
 	mcpParentDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": parentJob.Id}))
-	if len(mcpParentDetail.Children) != 1 || mcpParentDetail.Children[0].ID != child.Id || mcpParentDetail.Children[0].Preset != "deploy" || mcpParentDetail.Children[0].State != JobQueued {
+	if len(mcpParentDetail.Children) != 1 || mcpParentDetail.Children[0].ID != child.Id || mcpParentDetail.Children[0].LegacyPreset != "deploy" || mcpParentDetail.Children[0].State != JobQueued {
 		t.Fatalf("MCP get_job parent children = %+v", mcpParentDetail.Children)
 	}
 
 	mcpChildDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": child.Id}))
-	if mcpChildDetail.ParentID != parentJob.Id || mcpChildDetail.Source != tickets.OriginTrigger {
+	if mcpChildDetail.ParentID != parentJob.Id || mcpChildDetail.Source != jobstore.OriginTrigger {
 		t.Fatalf("MCP get_job child = %+v", mcpChildDetail)
 	}
 }
 
 func TestReloadRejectsTriggerCycle(t *testing.T) {
 	f := newReloadFixture(t)
-	presetsDir := filepath.Join(f.factoryDir, "presets")
-	if err := os.WriteFile(filepath.Join(presetsDir, "a.yaml"), []byte("description: A.\nsteps:\n  - name: to-b\n    trigger: b\n"), 0o600); err != nil {
+	pipelinesDir := filepath.Join(f.factoryDir, "presets")
+	if err := os.WriteFile(filepath.Join(pipelinesDir, "a.yaml"), []byte("description: A.\nsteps:\n  - name: to-b\n    trigger: b\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(presetsDir, "b.yaml"), []byte("description: B.\nsteps:\n  - name: to-a\n    trigger: a\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(pipelinesDir, "b.yaml"), []byte("description: B.\nsteps:\n  - name: to-a\n    trigger: a\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.server.Reload(t.Context())
@@ -267,11 +267,11 @@ func TestReloadRejectsTriggerCycle(t *testing.T) {
 
 func TestReloadRejectsCombinedTriggerAndOnMergeCycle(t *testing.T) {
 	f := newReloadFixture(t)
-	presetsDir := filepath.Join(f.factoryDir, "presets")
-	if err := os.WriteFile(filepath.Join(presetsDir, "a.yaml"), []byte("description: A.\non_merge:\n  preset: b\nsteps:\n  - name: work\n    run: true\n"), 0o600); err != nil {
+	pipelinesDir := filepath.Join(f.factoryDir, "presets")
+	if err := os.WriteFile(filepath.Join(pipelinesDir, "a.yaml"), []byte("description: A.\non_merge:\n  preset: b\nsteps:\n  - name: work\n    run: true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(presetsDir, "b.yaml"), []byte("description: B.\nsteps:\n  - name: to-a\n    trigger: a\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(pipelinesDir, "b.yaml"), []byte("description: B.\nsteps:\n  - name: to-a\n    trigger: a\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.server.Reload(t.Context())
@@ -284,10 +284,10 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	rf := newReloadFixture(t)
 	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
-	// Install parent preset with a trigger step and child deploy preset.
-	presetsDir := filepath.Join(rf.factoryDir, "presets")
-	writeFile(t, filepath.Join(presetsDir, "deploy.yaml"), "description: Deploy.\ninputs:\n  env:\n    description: Target env\nsteps:\n  - name: deploy\n    run: echo deploy\n")
-	writeFile(t, filepath.Join(presetsDir, "default.yaml"), "description: Default with trigger.\nsteps:\n  - name: build\n    run: echo build\n  - name: start-deploy\n    trigger:\n      preset: deploy\n      vars:\n        env: staging\n")
+	// Install parent pipeline with a trigger step and child deploy pipeline.
+	pipelinesDir := filepath.Join(rf.factoryDir, "presets")
+	writeFile(t, filepath.Join(pipelinesDir, "deploy.yaml"), "description: Deploy.\ninputs:\n  env:\n    description: Target env\nsteps:\n  - name: deploy\n    run: echo deploy\n")
+	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), "description: Default with trigger.\nsteps:\n  - name: build\n    run: echo build\n  - name: start-deploy\n    trigger:\n      preset: deploy\n      vars:\n        env: staging\n")
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("initial reload = %d %q", status, errMsg)
 	}
@@ -307,7 +307,7 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	}
 
 	// Reload mid-run: remove the trigger step from default.yaml.
-	writeFile(t, filepath.Join(presetsDir, "default.yaml"), "description: Default without trigger.\nsteps:\n  - name: build\n    run: echo build-v2\n")
+	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), "description: Default without trigger.\nsteps:\n  - name: build\n    run: echo build-v2\n")
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("mid-run reload = %d %q", status, errMsg)
 	}
@@ -317,13 +317,13 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"env": "staging"}},
+			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"env": "staging"}},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", resp.StatusCode, body)
 	}
 
-	children, err := rf.store.ChildTickets(t.Context(), parent.Id)
+	children, err := rf.store.ChildJobs(t.Context(), parent.Id)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["env"] != "staging" {
 		t.Fatalf("children after mid-run reload = %+v (err=%v), want 1 deploy child", children, err)
 	}
@@ -331,12 +331,12 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 
 func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:        "default",
 				Description: "Feature with on_merge.",
 				OnMerge: []factory.TriggerSpec{
-					{Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
+					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
 				Steps: []runnerv1.Step{
 					{Name: "build", Run: "true"},
@@ -361,16 +361,16 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.server.factory = fac
 	f.server.engine.Factory = fac
 	f.server.engine.AutoMerge = true
-	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
+	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
 	// Start parent job and hand over PR #7 to control-plane auto-merge via fakegh.
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "on-merge-e2e-auto", "default", "owner/repo", "Auto-merge deploy test", nil)
-	parentTicket, err := f.store.Ticket(t.Context(), parentJob.Id)
+	parentRecord, err := f.store.Job(t.Context(), parentJob.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.github.SetBranchPR(parentTicket.Branch(), 7, "OPEN", false)
+	f.github.SetBranchPR(parentRecord.Branch(), 7, "OPEN", false)
 	f.github.SetMergeSHA(7, "e2eautomerge1234567890")
 
 	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil); err != nil {
@@ -392,7 +392,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	if err := f.server.engine.CheckPRs(t.Context()); err != nil {
 		t.Fatalf("CheckPRs: %v", err)
 	}
-	children, err := f.store.ChildTickets(t.Context(), parentJob.Id)
+	children, err := f.store.ChildJobs(t.Context(), parentJob.Id)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
 	}
@@ -415,13 +415,13 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 
 func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:        "default",
 				Description: "Parent preset.",
 				Steps: []runnerv1.Step{
 					{Name: "build", Run: "true"},
-					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Preset: "deploy"}},
+					{Name: "start-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy"}},
 				},
 			},
 			"deploy": {
@@ -441,7 +441,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = fac
 	f.server.engine.Factory = fac
-	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
+	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
 	deployToken1, err := f.identity.CreateToken(t.Context(), "vm-deploy-1", identity.RoleAll)
 	if err != nil {
@@ -465,7 +465,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
 		State:    string(runs.Succeeded),
 		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
-		Triggers: []runnerv1.TriggerRequest{{Step: "start-deploy", Preset: "deploy"}},
+		Triggers: []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy"}},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
 	}
@@ -583,13 +583,13 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 
 func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	fac := &factory.Factory{
-		Presets: map[string]factory.Preset{
+		Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:        "default",
 				Description: "Parent preset.",
 				Steps: []runnerv1.Step{
-					{Name: "trigger-a", Trigger: &runnerv1.Trigger{Preset: "gated"}},
-					{Name: "trigger-b", Trigger: &runnerv1.Trigger{Preset: "simple"}},
+					{Name: "trigger-a", Trigger: &runnerv1.Trigger{Pipeline: "gated"}},
+					{Name: "trigger-b", Trigger: &runnerv1.Trigger{Pipeline: "simple"}},
 				},
 			},
 			"gated": {
@@ -615,7 +615,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = fac
 	f.server.engine.Factory = fac
-	f.server.intake.Update("default", []string{"owner/repo"}, fac.Preset)
+	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "child-denied-failed-parent", "default", "owner/repo", "Check denied and failed children", nil)
@@ -630,14 +630,14 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Triggered children."},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "trigger-a", Preset: "gated"},
-			{Step: "trigger-b", Preset: "simple"},
+			{Step: "trigger-a", Pipeline: "gated"},
+			{Step: "trigger-b", Pipeline: "simple"},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
 	}
 
-	children, err := f.store.ChildTickets(t.Context(), parentJob.Id)
+	children, err := f.store.ChildJobs(t.Context(), parentJob.Id)
 	if err != nil || len(children) != 2 {
 		t.Fatalf("ChildTickets = %+v (err=%v), want 2", children, err)
 	}
@@ -713,7 +713,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 }
 
 func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testing.T) {
-	preset := []stepView{
+	pipeline := []stepView{
 		{Name: "plan"},
 		{Name: "approve"},
 		{Name: "apply"},
@@ -730,7 +730,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		},
 	}
 
-	resumingChild := tickets.Ticket{Job: jobs.Job{
+	resumingChild := jobstore.Job{Job: jobs.Job{
 		State: jobs.Working,
 		Gate:  &jobs.Gate{Step: "approve", Decision: jobs.Approved},
 	}}
@@ -739,11 +739,11 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		{Name: "approve", State: "approved"},
 		{Name: "apply", State: "pending"},
 	}
-	if got := buildChildSteps(preset, resumingChild, runs, nil, JobQueued); !slices.Equal(got, wantResuming) {
+	if got := buildChildSteps(pipeline, resumingChild, runs, nil, JobQueued); !slices.Equal(got, wantResuming) {
 		t.Fatalf("resuming child steps = %+v, want %+v", got, wantResuming)
 	}
 
-	cancelledChild := tickets.Ticket{Job: jobs.Job{
+	cancelledChild := jobstore.Job{Job: jobs.Job{
 		State: jobs.Cancelled,
 		Gate:  &jobs.Gate{Step: "approve", Decision: jobs.Approved},
 	}}
@@ -752,20 +752,20 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		{Name: "approve", State: "approved"},
 		{Name: "apply", State: "skipped"},
 	}
-	if got := buildChildSteps(preset, cancelledChild, runs, nil, JobCancelled); !slices.Equal(got, wantCancelled) {
+	if got := buildChildSteps(pipeline, cancelledChild, runs, nil, JobCancelled); !slices.Equal(got, wantCancelled) {
 		t.Fatalf("cancelled-after-approval child steps = %+v, want %+v", got, wantCancelled)
 	}
 }
 
 func TestReloadAndHTTPRejectEmptyInheritedTriggerAndOnMergeInputs(t *testing.T) {
 	rf := newReloadFixture(t)
-	presetsDir := filepath.Join(rf.factoryDir, "presets")
+	pipelinesDir := filepath.Join(rf.factoryDir, "presets")
 	automationsDir := filepath.Join(rf.factoryDir, "automations")
 	if err := os.MkdirAll(automationsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	writeFile(t, filepath.Join(presetsDir, "deploy.yaml"), `description: Deploy target.
+	writeFile(t, filepath.Join(pipelinesDir, "deploy.yaml"), `description: Deploy target.
 inputs:
   environment:
     description: Required target environment
@@ -775,7 +775,7 @@ steps:
 `)
 
 	// 1. Reload rejects empty inherited default for trigger step.
-	writeFile(t, filepath.Join(presetsDir, "default.yaml"), `description: Default with empty inherited default.
+	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), `description: Default with empty inherited default.
 inputs:
   environment:
     default: ""
@@ -790,7 +790,7 @@ steps:
 	}
 
 	// 2. Reload rejects empty inherited default for on_merge rule.
-	writeFile(t, filepath.Join(presetsDir, "default.yaml"), `description: Default with empty inherited on_merge default.
+	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), `description: Default with empty inherited on_merge default.
 inputs:
   environment:
     default: ""
@@ -805,7 +805,7 @@ steps:
 	}
 
 	// 3. Reload accepts optional parent inputs with non-empty defaults (trigger, on_merge, extends, chained).
-	writeFile(t, filepath.Join(presetsDir, "default.yaml"), `description: Default with trigger and on_merge inheriting staging.
+	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), `description: Default with trigger and on_merge inheriting staging.
 inputs:
   environment:
     default: staging
@@ -819,9 +819,9 @@ steps:
   - name: kick-deploy
     trigger: deploy
 `)
-	writeFile(t, filepath.Join(presetsDir, "extended.yaml"), `extends: default
+	writeFile(t, filepath.Join(pipelinesDir, "extended.yaml"), `extends: default
 `)
-	writeFile(t, filepath.Join(presetsDir, "chained.yaml"), `description: Chained entry preset.
+	writeFile(t, filepath.Join(pipelinesDir, "chained.yaml"), `description: Chained entry preset.
 inputs:
   environment:
     default: dev
@@ -844,7 +844,7 @@ steps:
 	}
 
 	// 5. CreateJob rejects empty caller override on default (both explicit and omitted),
-	//    extended, and chained presets.
+	//    extended, and chained pipelines.
 	for _, pipeline := range []string{"", "default", "extended", "chained"} {
 		_, err := rf.runWith(t, "empty-override-"+pipeline, pipeline, "owner/alpha", "Empty override should be rejected", map[string]string{"environment": ""})
 		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {
@@ -900,12 +900,12 @@ steps:
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		Triggers: []runnerv1.TriggerRequest{
-			{Step: "kick-deploy", Preset: "deploy"},
+			{Step: "kick-deploy", Pipeline: "deploy"},
 		},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = (%d, %s)", resp.StatusCode, body)
 	}
-	children, err := rf.store.ChildTickets(t.Context(), parent.Id)
+	children, err := rf.store.ChildJobs(t.Context(), parent.Id)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" {
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)
 	}

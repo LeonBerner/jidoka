@@ -9,10 +9,10 @@ import (
 	"testing/fstest"
 )
 
-func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
+func TestLoadPipelinesDirectoryAndLegacyPipelinesFallback(t *testing.T) {
 	t.Run("pipelines directory only", func(t *testing.T) {
 		dir := writeFiles(t, map[string]string{
-			"pipelines/default.yaml": defaultPreset,
+			"pipelines/default.yaml": defaultPipeline,
 			"pipelines/fast.yaml":    "description: Fast pipeline.\nextends: default\n",
 			"automations/nightly.md": "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: owner/repo\npipeline: fast\n---\nCheck the repo.\n",
 		})
@@ -26,7 +26,7 @@ func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
 		if p, ok := loaded.Pipeline("fast"); !ok || p.Extends != "default" {
 			t.Fatalf("Pipeline(fast) = %+v, %v", p, ok)
 		}
-		if len(loaded.Automations) != 1 || loaded.Automations[0].Preset != "fast" {
+		if len(loaded.Automations) != 1 || loaded.Automations[0].Pipeline != "fast" {
 			t.Fatalf("Automations = %+v", loaded.Automations)
 		}
 		if err := loaded.Validate("default", []string{"owner/repo"}); err != nil {
@@ -36,7 +36,7 @@ func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
 
 	t.Run("merges disjoint pipelines and legacy presets including extends", func(t *testing.T) {
 		dir := writeFiles(t, map[string]string{
-			"presets/default.yaml": defaultPreset,
+			"presets/default.yaml": defaultPipeline,
 			"pipelines/fast.yaml":  "description: Fast pipeline extending legacy preset.\nextends: default\n",
 		})
 		loaded, err := Load(dir)
@@ -54,8 +54,8 @@ func TestLoadPipelinesDirectoryAndLegacyPresetsFallback(t *testing.T) {
 
 	t.Run("rejects duplicate name defined in both pipelines and presets", func(t *testing.T) {
 		dir := writeFiles(t, map[string]string{
-			"pipelines/default.yaml": defaultPreset,
-			"presets/default.yaml":   defaultPreset,
+			"pipelines/default.yaml": defaultPipeline,
+			"presets/default.yaml":   defaultPipeline,
 		})
 		_, err := Load(dir)
 		if err == nil || !strings.Contains(err.Error(), `duplicate pipeline "default"`) || !strings.Contains(err.Error(), "pipelines/default.yaml") || !strings.Contains(err.Error(), "presets/default.yaml") {
@@ -118,14 +118,14 @@ Run nightly pipeline.
 		if err != nil {
 			t.Fatalf("Load() error = %v", err)
 		}
-		def := loaded.Presets["default"]
-		if len(def.OnMerge) != 2 || def.OnMerge[0].Preset != "deploy" || def.OnMerge[1].Preset != "notify" {
+		def := loaded.Pipelines["default"]
+		if len(def.OnMerge) != 2 || def.OnMerge[0].Pipeline != "deploy" || def.OnMerge[1].Pipeline != "notify" {
 			t.Fatalf("OnMerge = %+v", def.OnMerge)
 		}
-		if got := def.Steps[1].Trigger; got == nil || got.Preset != "deploy" || got.Vars["environment"] != "prod" {
+		if got := def.Steps[1].Trigger; got == nil || got.Pipeline != "deploy" || got.Vars["environment"] != "prod" {
 			t.Fatalf("Trigger = %+v", got)
 		}
-		if len(loaded.Automations) != 1 || loaded.Automations[0].Preset != "default" {
+		if len(loaded.Automations) != 1 || loaded.Automations[0].Pipeline != "default" {
 			t.Fatalf("Automations = %+v", loaded.Automations)
 		}
 	})
@@ -198,7 +198,7 @@ steps:
 	}
 }
 
-func TestShippedCheckAndUpgradeSupportPipelinesAndLegacyPresets(t *testing.T) {
+func TestShippedCheckAndUpgradeSupportPipelinesAndLegacyPipelines(t *testing.T) {
 	// Shipped() exposes starter pipeline under pipelines/default.yaml.
 	shipped := Shipped()
 	if _, err := fs.Stat(shipped, "pipelines/default.yaml"); err != nil {

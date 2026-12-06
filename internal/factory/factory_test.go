@@ -25,7 +25,7 @@ func writeFiles(t *testing.T, files map[string]string) string {
 	return root
 }
 
-const defaultPreset = `description: >
+const defaultPipeline = `description: >
   Clone the repository
   and run the tests.
 timeout: 30m
@@ -45,30 +45,30 @@ const nightly = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: owner/repo\n
 
 func validFactory() map[string]string {
 	return map[string]string{
-		"presets/default.yaml":   defaultPreset,
+		"presets/default.yaml":   defaultPipeline,
 		"automations/nightly.md": nightly,
 		"prompts/plan.md":        "Write a plan.\n",
 		"scripts/agent.sh":       "#!/bin/sh\nclaude\n",
 	}
 }
 
-func TestLoadReadsPresetsAndAutomations(t *testing.T) {
+func TestLoadReadsPipelinesAndAutomations(t *testing.T) {
 	factory, err := Load(writeFiles(t, validFactory()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	preset, ok := factory.Preset("default")
-	if !ok || preset.Name != "default" || preset.Description != "Clone the repository and run the tests." || preset.Timeout != 30*time.Minute || len(preset.Steps) != 2 {
-		t.Fatalf("preset = %+v", preset)
+	pipeline, ok := factory.Pipeline("default")
+	if !ok || pipeline.Name != "default" || pipeline.Description != "Clone the repository and run the tests." || pipeline.Timeout != 30*time.Minute || len(pipeline.Steps) != 2 {
+		t.Fatalf("preset = %+v", pipeline)
 	}
-	if preset.Steps[0] != (runnerv1.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || preset.Steps[1] != (runnerv1.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
-		t.Fatalf("steps = %+v", preset.Steps)
+	if pipeline.Steps[0] != (runnerv1.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || pipeline.Steps[1] != (runnerv1.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
+		t.Fatalf("steps = %+v", pipeline.Steps)
 	}
-	if _, ok := factory.Preset("missing"); ok {
+	if _, ok := factory.Pipeline("missing"); ok {
 		t.Fatal("found a preset that is not in the factory")
 	}
 	automation := factory.Automations[0]
-	if automation.Name != "nightly" || automation.Repo != "owner/repo" || automation.Preset != "default" || automation.Prompt != "Check the repo." || automation.Cron == nil {
+	if automation.Name != "nightly" || automation.Repo != "owner/repo" || automation.Pipeline != "default" || automation.Prompt != "Check the repo." || automation.Cron == nil {
 		t.Fatalf("automation = %+v", automation)
 	}
 	if err := factory.Validate("default", []string{"owner/repo"}); err != nil {
@@ -87,7 +87,7 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if step := factory.Presets["default"].Steps[0]; step.Run != "jidoka agent review" {
+	if step := factory.Pipelines["default"].Steps[0]; step.Run != "jidoka agent review" {
 		t.Fatalf("step = %+v", step)
 	}
 	if agent := factory.Agents["review"]; agent.Harness != "codex" || agent.Model != "gpt-5" || agent.Prompt != "Review the branch." {
@@ -98,13 +98,13 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 	}
 }
 
-func TestPresetTimeoutIsOptional(t *testing.T) {
+func TestPipelineTimeoutIsOptional(t *testing.T) {
 	factory, err := Load(writeFiles(t, map[string]string{"presets/quick.yaml": "description: Quick.\nsteps:\n  - name: only\n    run: \"true\"\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if preset := factory.Presets["quick"]; preset.Timeout != 0 || preset.Steps[0].TimeoutMillis != 0 {
-		t.Fatalf("preset = %+v", preset)
+	if pipeline := factory.Pipelines["quick"]; pipeline.Timeout != 0 || pipeline.Steps[0].TimeoutMillis != 0 {
+		t.Fatalf("preset = %+v", pipeline)
 	}
 }
 
@@ -226,7 +226,7 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsSymlinkedPreset(t *testing.T) {
+func TestLoadRejectsSymlinkedPipeline(t *testing.T) {
 	root := writeFiles(t, validFactory())
 	path := filepath.Join(root, "presets", "default.yaml")
 	if err := os.Remove(path); err != nil {
@@ -251,29 +251,29 @@ func TestValidateChecksConfigurationReferences(t *testing.T) {
 	if err := factory.Validate("default", []string{"owner/other"}); err == nil || !strings.Contains(err.Error(), "github.repositories") {
 		t.Fatalf("error = %v", err)
 	}
-	factory.Automations[0].Preset = "ghost"
+	factory.Automations[0].Pipeline = "ghost"
 	if err := factory.Validate("default", []string{"owner/repo"}); err == nil || !strings.Contains(err.Error(), "ghost") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-// The default preset merges only when github.auto_merge is on, so its
+// The default pipeline merges only when github.auto_merge is on, so its
 // description must not promise a merge.
-func TestShippedDefaultPresetSaysMergingNeedsAutoMerge(t *testing.T) {
+func TestShippedDefaultPipelineSaysMergingNeedsAutoMerge(t *testing.T) {
 	factory, err := Load(filepath.Join("..", "..", "examples", "factory"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	preset, ok := factory.Preset("default")
+	pipeline, ok := factory.Pipeline("default")
 	if !ok {
 		t.Fatal("no default preset")
 	}
-	if !strings.Contains(preset.Description, "when github.auto_merge is on") {
-		t.Fatalf("description = %q", preset.Description)
+	if !strings.Contains(pipeline.Description, "when github.auto_merge is on") {
+		t.Fatalf("description = %q", pipeline.Description)
 	}
 }
 
-func TestPresetExtendsAndOverrides(t *testing.T) {
+func TestPipelineExtendsAndOverrides(t *testing.T) {
 	files := map[string]string{
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
 		"agents/review.md":    "---\nharness: claude\nmodel: sonnet\n---\nReview.\n",
@@ -312,8 +312,8 @@ steps:
   - name: verify
     run: go test ./...
 `,
-		// Base with preset-level override and a pinned step, extended by a child
-		// with a different preset-level override.
+		// Base with pipeline-level override and a pinned step, extended by a child
+		// with a different pipeline-level override.
 		"presets/base-pinned.yaml": `description: Base pinned.
 harness: claude
 model: sonnet
@@ -337,7 +337,7 @@ model: gemini-4-neon-high
 		t.Fatal(err)
 	}
 
-	neon, ok := loaded.Preset("aaa-neon")
+	neon, ok := loaded.Pipeline("aaa-neon")
 	if !ok {
 		t.Fatal("missing aaa-neon preset")
 	}
@@ -356,7 +356,7 @@ model: gemini-4-neon-high
 		t.Fatalf("neon steps = %+v", neon.Steps)
 	}
 
-	cross, ok := loaded.Preset("cross-model")
+	cross, ok := loaded.Pipeline("cross-model")
 	if !ok {
 		t.Fatal("missing cross-model preset")
 	}
@@ -370,7 +370,7 @@ model: gemini-4-neon-high
 	if s := cross.Steps[2]; s.Name != "review" || s.Run != "review.sh" || s.TimeoutMillis != (15*time.Minute).Milliseconds() || s.Harness != "claude" || s.Model != "opus" {
 		t.Fatalf("review step = %+v", s)
 	}
-	// Switching harness on a step without naming a model drops the preset's model.
+	// Switching harness on a step without naming a model drops the pipeline's model.
 	if s := cross.Steps[3]; s.Name != "publish" || s.Run != "publish.sh" || s.Harness != "codex" || s.Model != "" {
 		t.Fatalf("publish step = %+v", s)
 	}
@@ -378,7 +378,7 @@ model: gemini-4-neon-high
 		t.Fatalf("verify step = %+v", s)
 	}
 
-	childPinned, ok := loaded.Preset("child-pinned")
+	childPinned, ok := loaded.Pipeline("child-pinned")
 	if !ok {
 		t.Fatal("missing child-pinned preset")
 	}
@@ -390,7 +390,7 @@ model: gemini-4-neon-high
 	}
 }
 
-func TestPresetExtendsHarnessSwitchClearsInheritedModelOnlyStepOverride(t *testing.T) {
+func TestPipelineExtendsHarnessSwitchClearsInheritedModelOnlyStepOverride(t *testing.T) {
 	files := map[string]string{
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
 		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
@@ -448,7 +448,7 @@ model: gemini-4-neon-high
 		t.Fatal(err)
 	}
 
-	switchWithModel := loaded.Presets["switch-with-model"]
+	switchWithModel := loaded.Pipelines["switch-with-model"]
 	if s := switchWithModel.Steps[0]; s.Name != "implement" || s.Harness != "agy" || s.Model != "gemini-4-neon-high" {
 		t.Fatalf("switch-with-model implement = %+v", s)
 	}
@@ -459,17 +459,17 @@ model: gemini-4-neon-high
 		t.Fatalf("switch-with-model publish should keep explicit harness+model override: %+v", s)
 	}
 
-	switchDefault := loaded.Presets["switch-default-model"]
+	switchDefault := loaded.Pipelines["switch-default-model"]
 	if s := switchDefault.Steps[1]; s.Name != "review" || s.Harness != "agy" || s.Model != "" {
 		t.Fatalf("switch-default-model review should clear inherited model: %+v", s)
 	}
 
-	switchStepOverride := loaded.Presets["switch-step-override"]
+	switchStepOverride := loaded.Pipelines["switch-step-override"]
 	if s := switchStepOverride.Steps[1]; s.Name != "review" || s.Harness != "agy" || s.Model != "gemini-4-neon-low" {
 		t.Fatalf("switch-step-override review should apply child step model: %+v", s)
 	}
 
-	sameHarness := loaded.Presets["same-harness"]
+	sameHarness := loaded.Pipelines["same-harness"]
 	if s := sameHarness.Steps[0]; s.Name != "implement" || s.Harness != "claude" || s.Model != "haiku" {
 		t.Fatalf("same-harness implement = %+v", s)
 	}
@@ -477,14 +477,14 @@ model: gemini-4-neon-high
 		t.Fatalf("same-harness review should keep model-only step override: %+v", s)
 	}
 
-	noHarnessChild := loaded.Presets["no-harness-child"]
+	noHarnessChild := loaded.Pipelines["no-harness-child"]
 	if s := noHarnessChild.Steps[0]; s.Name != "review" || s.Harness != "agy" || s.Model != "gemini-4-neon-high" {
 		t.Fatalf("no-harness-child review should drop inherited model-only override: %+v", s)
 	}
 }
 
-func TestPresetWithOverridePreservesClearedStepModel(t *testing.T) {
-	preset := Preset{
+func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
+	pipeline := Pipeline{
 		Name:    "mixed",
 		Harness: "codex",
 		Model:   "gpt-5-codex",
@@ -493,7 +493,7 @@ func TestPresetWithOverridePreservesClearedStepModel(t *testing.T) {
 			{Name: "review", Run: "jidoka agent review", Harness: "claude", Model: "opus"},
 		},
 	}
-	overridden := preset.WithOverride("codex", "")
+	overridden := pipeline.WithOverride("codex", "")
 	if got := overridden.EffectiveStep(overridden.Steps[0]); got.Harness != "codex" || got.Model != "gpt-5-codex" {
 		t.Fatalf("implement step = %+v, want codex/gpt-5-codex", got)
 	}
@@ -502,7 +502,7 @@ func TestPresetWithOverridePreservesClearedStepModel(t *testing.T) {
 	}
 }
 
-func TestPresetRunsOnInheritanceOverrideAndValidation(t *testing.T) {
+func TestPipelineRunsOnInheritanceOverrideAndValidation(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
 		"presets/base.yaml": `description: Base iOS build.
 runs_on: [" MacOS ", arm64, macos]
@@ -534,23 +534,23 @@ Run nightly checks.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(loaded.Presets["base"].RunsOn, ","); got != "arm64,macos" {
+	if got := strings.Join(loaded.Pipelines["base"].RunsOn, ","); got != "arm64,macos" {
 		t.Fatalf("base runs_on = %q, want arm64,macos", got)
 	}
-	if got := strings.Join(loaded.Presets["inherited"].RunsOn, ","); got != "arm64,macos" {
+	if got := strings.Join(loaded.Pipelines["inherited"].RunsOn, ","); got != "arm64,macos" {
 		t.Fatalf("inherited runs_on = %q, want arm64,macos", got)
 	}
-	if got := strings.Join(loaded.Presets["overridden"].RunsOn, ","); got != "gpu,linux" {
+	if got := strings.Join(loaded.Pipelines["overridden"].RunsOn, ","); got != "gpu,linux" {
 		t.Fatalf("overridden runs_on = %q, want gpu,linux", got)
 	}
-	if got := loaded.Presets["cleared"].RunsOn; len(got) != 0 {
+	if got := loaded.Pipelines["cleared"].RunsOn; len(got) != 0 {
 		t.Fatalf("cleared runs_on = %v, want empty", got)
 	}
 	if len(loaded.Automations) != 1 || strings.Join(loaded.Automations[0].RunsOn, ",") != "gpu,vpc" {
 		t.Fatalf("automations = %+v", loaded.Automations)
 	}
 
-	badPresetDir := writeFiles(t, map[string]string{
+	badPipelineDir := writeFiles(t, map[string]string{
 		"presets/bad.yaml": `description: Bad label.
 runs_on: ["bad label"]
 steps:
@@ -558,7 +558,7 @@ steps:
     run: echo hi
 `,
 	})
-	if _, err := Load(badPresetDir); err == nil || !strings.Contains(err.Error(), "invalid label") {
+	if _, err := Load(badPipelineDir); err == nil || !strings.Contains(err.Error(), "invalid label") {
 		t.Fatalf("bad preset runs_on err = %v, want invalid label", err)
 	}
 
@@ -581,7 +581,7 @@ Run it.
 	}
 }
 
-func TestPresetInputsParsingExtendsAndValidation(t *testing.T) {
+func TestPipelineInputsParsingExtendsAndValidation(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
 		"presets/default.yaml": `description: Default preset with optional inputs only.
 inputs:
@@ -640,7 +640,7 @@ Deploy staging.
 		t.Fatalf("Validate(default) = %v", err)
 	}
 
-	def := loaded.Presets["default"]
+	def := loaded.Pipelines["default"]
 	if len(def.Inputs) != 2 || def.Inputs["branch"].Required() || *def.Inputs["branch"].Default != "main" {
 		t.Fatalf("default inputs = %+v", def.Inputs)
 	}
@@ -648,7 +648,7 @@ Deploy staging.
 		t.Fatalf("empty-string default should be optional with empty default: %+v", def.Inputs["notes"])
 	}
 
-	deploy := loaded.Presets["deploy"]
+	deploy := loaded.Pipelines["deploy"]
 	if !deploy.Inputs["environment"].Required() || deploy.Inputs["environment"].Description != "Target deployment environment." {
 		t.Fatalf("deploy environment input = %+v", deploy.Inputs["environment"])
 	}
@@ -656,7 +656,7 @@ Deploy staging.
 		t.Fatalf("deploy region input = %+v", deploy.Inputs["region"])
 	}
 
-	eu := loaded.Presets["deploy-eu"]
+	eu := loaded.Pipelines["deploy-eu"]
 	if len(eu.Inputs) != 4 {
 		t.Fatalf("deploy-eu inputs = %+v", eu.Inputs)
 	}
@@ -672,9 +672,9 @@ Deploy staging.
 	if *eu.Inputs["cluster"].Default != "primary" {
 		t.Fatalf("deploy-eu cluster = %+v", eu.Inputs["cluster"])
 	}
-	// Base preset must not be mutated by child overrides.
-	if *loaded.Presets["deploy"].Inputs["region"].Default != "us-east-1" {
-		t.Fatalf("base deploy region mutated: %+v", loaded.Presets["deploy"].Inputs["region"])
+	// Base pipeline must not be mutated by child overrides.
+	if *loaded.Pipelines["deploy"].Inputs["region"].Default != "us-east-1" {
+		t.Fatalf("base deploy region mutated: %+v", loaded.Pipelines["deploy"].Inputs["region"])
 	}
 
 	// default_preset must be rejected when it declares any required input.
@@ -683,7 +683,7 @@ Deploy staging.
 	}
 }
 
-func TestPresetInputsRejectReservedBadNamesAndValueLimits(t *testing.T) {
+func TestPipelineInputsRejectReservedBadNamesAndValueLimits(t *testing.T) {
 	for _, tc := range []struct {
 		name, yaml, want string
 	}{
@@ -736,7 +736,7 @@ func TestPresetInputsRejectReservedBadNamesAndValueLimits(t *testing.T) {
 }
 
 func TestAutomationFrontMatterVarsValidation(t *testing.T) {
-	basePreset := "description: Deploy.\ninputs:\n  environment:\n    description: Env\n  region:\n    default: us-east-1\nsteps:\n  - name: deploy\n    run: true\n"
+	basePipeline := "description: Deploy.\ninputs:\n  environment:\n    description: Env\n  region:\n    default: us-east-1\nsteps:\n  - name: deploy\n    run: true\n"
 	defaultYAML := "description: Default.\nsteps:\n  - name: work\n    run: true\n"
 
 	for _, tc := range []struct {
@@ -766,7 +766,7 @@ func TestAutomationFrontMatterVarsValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			loaded, err := Load(writeFiles(t, map[string]string{
 				"presets/default.yaml":   defaultYAML,
-				"presets/deploy.yaml":    basePreset,
+				"presets/deploy.yaml":    basePipeline,
 				"automations/nightly.md": tc.auto,
 			}))
 			if err != nil {
@@ -834,7 +834,7 @@ steps:
 		t.Fatalf("Load() err = %v", err)
 	}
 
-	stepNames := func(p Preset) []string {
+	stepNames := func(p Pipeline) []string {
 		out := make([]string, len(p.Steps))
 		for i, s := range p.Steps {
 			out[i] = s.Name
@@ -842,7 +842,7 @@ steps:
 		return out
 	}
 
-	feature := loaded.Presets["feature"]
+	feature := loaded.Pipelines["feature"]
 	if got := strings.Join(stepNames(feature), ","); got != "checkout,spec,approve-spec,implement,test" {
 		t.Fatalf("feature steps = %q, want checkout,spec,approve-spec,implement,test", got)
 	}
@@ -851,12 +851,12 @@ steps:
 		t.Fatalf("gateStep = %+v", gateStep)
 	}
 
-	afterOrder := loaded.Presets["after-order"]
+	afterOrder := loaded.Pipelines["after-order"]
 	if got := strings.Join(stepNames(afterOrder), ","); got != "checkout,lint,audit,extra-after-checkout,implement,pre-test,test" {
 		t.Fatalf("after-order steps = %q, want checkout,lint,audit,extra-after-checkout,implement,pre-test,test", got)
 	}
 
-	grandchild := loaded.Presets["grandchild"]
+	grandchild := loaded.Pipelines["grandchild"]
 	if got := strings.Join(stepNames(grandchild), ","); got != "checkout,spec,review-spec,approve-spec,implement,test" {
 		t.Fatalf("grandchild steps = %q, want checkout,spec,review-spec,approve-spec,implement,test", got)
 	}
@@ -1030,7 +1030,7 @@ steps:
 			t.Fatalf("Load() err = %v", err)
 		}
 
-		deploy := loaded.Presets["deploy"]
+		deploy := loaded.Pipelines["deploy"]
 		shortGate := deploy.Steps[2]
 		if shortGate.Gate == nil || shortGate.Gate.Message != "Promote to staging check?" || shortGate.Gate.TimeoutMillis != 0 || shortGate.Gate.Details != "" {
 			t.Fatalf("shortGate = %+v", shortGate)
@@ -1049,25 +1049,25 @@ steps:
 		}
 
 		// Override only timeout preserves message and details.
-		fastGate := loaded.Presets["deploy-fast"].Steps[4].Gate
+		fastGate := loaded.Pipelines["deploy-fast"].Steps[4].Gate
 		if fastGate == nil || fastGate.Message != "Promote to production?" || fastGate.TimeoutMillis != (2*time.Hour).Milliseconds() || fastGate.Details != "smoke-test.md" {
 			t.Fatalf("fastGate = %+v", fastGate)
 		}
 
 		// Short-form override updates message while preserving timeout and details.
-		customGate := loaded.Presets["deploy-custom"].Steps[4].Gate
+		customGate := loaded.Pipelines["deploy-custom"].Steps[4].Gate
 		if customGate == nil || customGate.Message != "Ship production release?" || customGate.TimeoutMillis != (24*time.Hour).Milliseconds() || customGate.Details != "smoke-test.md" {
 			t.Fatalf("customGate = %+v", customGate)
 		}
 
 		// Null timeout and empty details clear inherited fields.
-		clearGate := loaded.Presets["deploy-clear"].Steps[4].Gate
+		clearGate := loaded.Pipelines["deploy-clear"].Steps[4].Gate
 		if clearGate == nil || clearGate.Message != "Promote to production?" || clearGate.TimeoutMillis != 0 || clearGate.Details != "" {
 			t.Fatalf("clearGate = %+v", clearGate)
 		}
 
 		// Gate without checkout is valid when not first or last.
-		if g := loaded.Presets["no-checkout"].Steps[1].Gate; g == nil || g.Message != "Continue?" {
+		if g := loaded.Pipelines["no-checkout"].Steps[1].Gate; g == nil || g.Message != "Continue?" {
 			t.Fatalf("no-checkout gate = %+v", g)
 		}
 	})

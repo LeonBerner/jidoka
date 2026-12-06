@@ -24,7 +24,7 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "127.0.0.1:7331" || server.DefaultPreset != "default" || server.RunDeadline() != time.Hour {
+	if server.Listen != "127.0.0.1:7331" || server.LegacyDefaultPreset != "default" || server.RunDeadline() != time.Hour {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.Database != filepath.Join(directory, ".jidoka", "tickets.db") || server.Factory != filepath.Join(directory, "factory") {
@@ -89,7 +89,7 @@ notify:
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPreset != "maintainer" || server.RunDeadline() != 15*time.Minute {
+	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.LegacyDefaultPreset != "maintainer" || server.RunDeadline() != 15*time.Minute {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
@@ -187,7 +187,7 @@ func TestExampleConfigurationLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Server.DefaultPreset != "default" || loaded.GitHub.Handle == "" {
+	if loaded.Server.LegacyDefaultPreset != "default" || loaded.GitHub.Handle == "" {
 		t.Fatalf("example = %+v", loaded)
 	}
 }
@@ -545,7 +545,7 @@ github_issues:
 		t.Fatalf("explicit github_issues: %v", err)
 	}
 	gi = loaded.GitHubIssues
-	if gi.Label != "auto-fix" || gi.InProgressLabel != "working" || gi.Preset != "fast" || gi.PollSeconds != 30 || gi.MaxJobsPerHour != 5 {
+	if gi.Label != "auto-fix" || gi.InProgressLabel != "working" || gi.LegacyPreset != "fast" || gi.PollSeconds != 30 || gi.MaxJobsPerHour != 5 {
 		t.Fatalf("explicit github_issues = %+v", gi)
 	}
 	if strings.Join(gi.Repositories, ",") != "owner/two" {

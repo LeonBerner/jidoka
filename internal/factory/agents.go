@@ -9,13 +9,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// Needs lists the harnesses a preset's agents run, sorted, so the control
+// Needs lists the harnesses a pipeline's agents run, sorted, so the control
 // plane sends its jobs only to a runner that has them. An agent that names its
 // own program is left out: a runner cannot tell whether it has that program.
-func (f *Factory) Needs(preset Preset) []string {
+func (f *Factory) Needs(pipeline Pipeline) []string {
 	seen := map[string]bool{}
-	for _, step := range preset.Steps {
-		for _, agent := range f.stepResolvedAgents(preset.EffectiveStep(step)) {
+	for _, step := range pipeline.Steps {
+		for _, agent := range f.stepResolvedAgents(pipeline.EffectiveStep(step)) {
 			if agent.Program == "" {
 				seen[agent.Harness] = true
 			}

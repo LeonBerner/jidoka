@@ -66,35 +66,35 @@ func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.Rel
 
 // pipelineMessages is every pipeline of the factory, by name.
 func pipelineMessages(loaded *factory.Factory) []*jidokav1.Pipeline {
-	pipelines := make([]*jidokav1.Pipeline, 0, len(loaded.Presets))
-	for name, preset := range loaded.Presets {
+	pipelines := make([]*jidokav1.Pipeline, 0, len(loaded.Pipelines))
+	for name, definition := range loaded.Pipelines {
 		pipeline := &jidokav1.Pipeline{
 			Name:        name,
-			Description: preset.Description,
-			Extends:     preset.Extends,
-			Harness:     preset.Harness,
-			Model:       preset.Model,
-			RunsOn:      slices.Clone(preset.RunsOn),
-			Timeout:     millis(preset.Timeout.Milliseconds()),
+			Description: definition.Description,
+			Extends:     definition.Extends,
+			Harness:     definition.Harness,
+			Model:       definition.Model,
+			RunsOn:      slices.Clone(definition.RunsOn),
+			Timeout:     millis(definition.Timeout.Milliseconds()),
 		}
-		for _, inputName := range slices.Sorted(maps.Keys(preset.Inputs)) {
-			spec := preset.Inputs[inputName]
+		for _, inputName := range slices.Sorted(maps.Keys(definition.Inputs)) {
+			spec := definition.Inputs[inputName]
 			pipeline.Inputs = append(pipeline.Inputs, &jidokav1.PipelineInput{Name: inputName, Description: spec.Description, DefaultValue: spec.Default})
 		}
-		for _, spec := range preset.OnMerge {
-			pipeline.OnMerge = append(pipeline.OnMerge, &jidokav1.PipelineTrigger{Pipeline: spec.Preset, Inputs: maps.Clone(spec.Vars)})
+		for _, spec := range definition.OnMerge {
+			pipeline.OnMerge = append(pipeline.OnMerge, &jidokav1.PipelineTrigger{Pipeline: spec.Pipeline, Inputs: maps.Clone(spec.Vars)})
 		}
-		pipeline.Steps = stepDefinitions(loaded, preset)
+		pipeline.Steps = stepDefinitions(loaded, definition)
 		pipelines = append(pipelines, pipeline)
 	}
 	slices.SortFunc(pipelines, func(a, b *jidokav1.Pipeline) int { return strings.Compare(a.Name, b.Name) })
 	return pipelines
 }
 
-func stepDefinitions(loaded *factory.Factory, preset factory.Preset) []*jidokav1.StepDefinition {
-	steps := make([]*jidokav1.StepDefinition, 0, len(preset.Steps))
-	for _, step := range preset.Steps {
-		effective := preset.EffectiveStep(step)
+func stepDefinitions(loaded *factory.Factory, pipeline factory.Pipeline) []*jidokav1.StepDefinition {
+	steps := make([]*jidokav1.StepDefinition, 0, len(pipeline.Steps))
+	for _, step := range pipeline.Steps {
+		effective := pipeline.EffectiveStep(step)
 		definition := &jidokav1.StepDefinition{
 			Name:        step.Name,
 			Run:         strings.TrimRight(step.Run, "\n"),
@@ -106,7 +106,7 @@ func stepDefinitions(loaded *factory.Factory, preset factory.Preset) []*jidokav1
 			definition.Gate = &jidokav1.StepGate{Message: gate.Message, Timeout: millis(gate.TimeoutMillis), Details: gate.Details}
 		}
 		if trigger := effective.Trigger; trigger != nil {
-			definition.Trigger = &jidokav1.PipelineTrigger{Pipeline: trigger.Preset, Inputs: maps.Clone(trigger.Vars)}
+			definition.Trigger = &jidokav1.PipelineTrigger{Pipeline: trigger.Pipeline, Inputs: maps.Clone(trigger.Vars)}
 		}
 		for _, script := range loaded.StepScripts(effective) {
 			definition.Scripts = append(definition.Scripts, &jidokav1.StepScript{Path: script.Path, Content: script.Content})

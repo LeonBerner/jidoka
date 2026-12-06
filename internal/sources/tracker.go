@@ -14,7 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // maxBackoff caps how long a failing tracker waits between polls.
@@ -48,7 +48,7 @@ type Assignment struct {
 	// inside a repository, such as GitHub Issues.
 	Repo string
 	// Labels are the issue's label names. A pipeline:<name> (or legacy
-	// preset:<name>) label overrides the source's configured default pipeline.
+	// pipeline:<name>) label overrides the source's configured default pipeline.
 	Labels []string
 	// Actor is the user who made the assignment. Empty means it could not be
 	// found, and the assignment is ignored.
@@ -84,7 +84,7 @@ type IssueState struct {
 // agent, writes to it: the agent reads issue text that anyone in the tracker
 // may have written, so it never gets a way to change the tracker.
 type Tracker interface {
-	// Name is the tracker's ticket source, such as linear.
+	// Name is the tracker's job source, such as linear.
 	Name() string
 	// Scope tells apart trackers that share a Name, such as one per Forgejo
 	// host. Each keeps its own cursors and reports only on jobs whose issue
@@ -124,7 +124,7 @@ type TrackerRules struct {
 	// CaseInsensitiveUsers compares AllowedUsers case-insensitively (e.g. for
 	// GitHub logins).
 	CaseInsensitiveUsers bool
-	Preset               string
+	DefaultPipeline      string
 	// Repositories are allowed direct repositories for trackers whose issues
 	// already belong to a repository (Assignment.Repo), such as GitHub Issues.
 	Repositories []string
@@ -203,7 +203,7 @@ func (rules TrackerRules) Pipeline(assignment Assignment) (string, bool, string)
 	if selected != "" {
 		return selected, true, ""
 	}
-	return rules.Preset, false, ""
+	return rules.DefaultPipeline, false, ""
 }
 
 // pipelineFromLabels extracts an explicit pipeline name from issue labels
@@ -258,11 +258,11 @@ func (rules TrackerRules) Decide(assignment Assignment) (start, string) {
 	if reason := rules.checkActor(assignment.Actor); reason != "" {
 		return start{}, reason
 	}
-	preset, _, reason := rules.Pipeline(assignment)
+	pipeline, _, reason := rules.Pipeline(assignment)
 	if reason != "" {
 		return start{}, reason
 	}
-	return start{key: assignment.Key, link: assignment.URL, preset: preset, repo: repository, prompt: trackerPrompt(assignment)}, ""
+	return start{key: assignment.Key, link: assignment.URL, pipeline: pipeline, repo: repository, prompt: trackerPrompt(assignment)}, ""
 }
 
 func trackerPrompt(assignment Assignment) string {
@@ -282,7 +282,7 @@ type Poller struct {
 	Tracker Tracker
 	Rules   TrackerRules
 	Intake  *Intake
-	Store   *tickets.Store
+	Store   *jobstore.Store
 	// Interval is the time between polls while the tracker answers.
 	Interval time.Duration
 	// MaxJobsPerHour caps the jobs the tracker can start in any hour.
@@ -437,8 +437,8 @@ func (p *Poller) replies(ctx context.Context) error {
 	batches := map[string][]jobs.Comment{}
 	first := map[string]time.Time{}
 	for _, reply := range replies {
-		ticket, err := p.Store.TicketBySourceKey(ctx, reply.Key)
-		if errors.Is(err, tickets.ErrNotFound) {
+		record, err := p.Store.JobBySourceKey(ctx, reply.Key)
+		if errors.Is(err, jobstore.ErrNotFound) {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
 		}
@@ -446,26 +446,26 @@ func (p *Poller) replies(ctx context.Context) error {
 			return err
 		}
 		key := name + "-comment:" + reply.ID
-		if _, err := p.Store.TicketBySourceKey(ctx, key); err == nil {
+		if _, err := p.Store.JobBySourceKey(ctx, key); err == nil {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
-		} else if !errors.Is(err, tickets.ErrNotFound) {
+		} else if !errors.Is(err, jobstore.ErrNotFound) {
 			return err
 		}
 		switch {
-		case !reply.CreatedAt.After(ticket.CreatedAt):
+		case !reply.CreatedAt.After(record.CreatedAt):
 			// Discussion from before Jidoka had the issue.
 		case !p.Rules.isAllowed(reply.Author):
-			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s ignored: user %q may not start jobs\n", name, ticket.ID, reply.Author)
-		case ticket.State == jobs.Working || ticket.State == jobs.Waiting:
+			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s ignored: user %q may not start jobs\n", name, record.ID, reply.Author)
+		case record.State == jobs.Working || record.State == jobs.Waiting:
 			cursor = minTime(cursor, reply.CreatedAt.Add(-time.Nanosecond))
 			return p.runReplies(ctx, order, batches, first, cursor)
 		default:
-			if _, seen := batches[ticket.ID]; !seen {
-				order = append(order, ticket.ID)
-				first[ticket.ID] = reply.CreatedAt
+			if _, seen := batches[record.ID]; !seen {
+				order = append(order, record.ID)
+				first[record.ID] = reply.CreatedAt
 			}
-			batches[ticket.ID] = append(batches[ticket.ID], jobs.Comment{Body: strings.TrimSpace(reply.Body), Key: key})
+			batches[record.ID] = append(batches[record.ID], jobs.Comment{Body: strings.TrimSpace(reply.Body), Key: key})
 		}
 		cursor = maxTime(cursor, reply.CreatedAt)
 	}
@@ -477,16 +477,16 @@ func (p *Poller) replies(ctx context.Context) error {
 // keeps its replies for a later poll: the cursor moves back before them.
 func (p *Poller) runReplies(ctx context.Context, order []string, batches map[string][]jobs.Comment, first map[string]time.Time, cursor time.Time) error {
 	name := p.Tracker.Name()
-	for _, ticketID := range order {
+	for _, jobID := range order {
 		wait := func(reason string) {
-			cursor = minTime(cursor, first[ticketID].Add(-time.Nanosecond))
-			fmt.Fprintf(p.log(), "jidoka: %s replies on job %s wait: %s\n", name, ticketID, reason)
+			cursor = minTime(cursor, first[jobID].Add(-time.Nanosecond))
+			fmt.Fprintf(p.log(), "jidoka: %s replies on job %s wait: %s\n", name, jobID, reason)
 		}
 		if !p.allow(p.clock()) {
 			wait(fmt.Sprintf("%d jobs started in the last hour", p.MaxJobsPerHour))
 			continue
 		}
-		_, err := p.Store.Reply(ctx, ticketID, name, batches[ticketID])
+		_, err := p.Store.Reply(ctx, jobID, name, batches[jobID])
 		switch {
 		case errors.Is(err, jobs.ErrStillWorking):
 			p.unallow()
@@ -494,7 +494,7 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 		case err != nil:
 			return err
 		default:
-			fmt.Fprintf(p.log(), "jidoka: %s replies ran job %s again\n", name, ticketID)
+			fmt.Fprintf(p.log(), "jidoka: %s replies ran job %s again\n", name, jobID)
 		}
 	}
 	return p.Store.SetCursor(ctx, name, p.repliesKey(), cursor)
@@ -542,17 +542,17 @@ func (p *Poller) handle(ctx context.Context, assignment Assignment) (handled, er
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s ignored: %s\n", name, assignment.Identifier, actorReason)
 		return handledSkipped, nil
 	}
-	if _, err := p.Store.TicketBySourceKey(ctx, assignment.Key); err == nil {
+	if _, err := p.Store.JobBySourceKey(ctx, assignment.Key); err == nil {
 		return handledSkipped, nil
-	} else if !errors.Is(err, tickets.ErrNotFound) {
+	} else if !errors.Is(err, jobstore.ErrNotFound) {
 		return handledLater, err
 	}
-	preset, fromLabel, pipelineReason := p.Rules.Pipeline(assignment)
+	pipeline, fromLabel, pipelineReason := p.Rules.Pipeline(assignment)
 	if pipelineReason != "" {
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s ignored: %s\n", name, assignment.Identifier, pipelineReason)
 		return handledSkipped, p.invalidPipeline(ctx, assignment, pipelineReason, fromLabel)
 	}
-	resolvedPreset, resolvedVars, validationReason := p.validatePipeline(preset)
+	resolvedPipeline, resolvedVars, validationReason := p.validatePipeline(pipeline)
 	if validationReason != "" {
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s ignored: %s\n", name, assignment.Identifier, validationReason)
 		return handledSkipped, p.invalidPipeline(ctx, assignment, validationReason, fromLabel)
@@ -569,13 +569,13 @@ func (p *Poller) handle(ctx context.Context, assignment Assignment) (handled, er
 		by:           name,
 		key:          assignment.Key,
 		link:         assignment.URL,
-		preset:       resolvedPreset,
+		pipeline:     resolvedPipeline,
 		repo:         repository,
 		prompt:       trackerPrompt(assignment),
 		preResolved:  true,
 		resolvedVars: resolvedVars,
 	}
-	ticket, created, err := p.Intake.start(ctx, job)
+	record, created, err := p.Intake.start(ctx, job)
 	if errors.Is(err, ErrInvalidRequest) {
 		p.unallow()
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s ignored: %v\n", name, assignment.Identifier, err)
@@ -589,32 +589,32 @@ func (p *Poller) handle(ctx context.Context, assignment Assignment) (handled, er
 		p.unallow()
 		return handledSkipped, nil
 	}
-	fmt.Fprintf(p.log(), "jidoka: %s issue %s started job %s\n", name, assignment.Identifier, ticket.ID)
+	fmt.Fprintf(p.log(), "jidoka: %s issue %s started job %s\n", name, assignment.Identifier, record.ID)
 	return handledStarted, nil
 }
 
 // validatePipeline checks that selected exists in the currently loaded factory
 // (respecting live jidoka reload) and can run without interactive inputs.
 func (p *Poller) validatePipeline(selected string) (string, map[string]string, string) {
-	var defaultPreset string
-	var presets func(string) (factory.Preset, bool)
+	var defaultPipeline string
+	var pipelines func(string) (factory.Pipeline, bool)
 	if p.Intake != nil {
-		defaultPreset, presets = p.Intake.presetConfig()
+		defaultPipeline, pipelines = p.Intake.pipelineConfig()
 	}
 	if selected == "" {
-		selected = defaultPreset
+		selected = defaultPipeline
 	}
-	if presets == nil {
+	if pipelines == nil {
 		return "", nil, fmt.Sprintf("pipeline %q does not exist", selected)
 	}
-	preset, ok := presets(selected)
+	pipeline, ok := pipelines(selected)
 	if !ok {
 		return "", nil, fmt.Sprintf("pipeline %q does not exist", selected)
 	}
-	if required := preset.RequiredInputs(); len(required) > 0 {
+	if required := pipeline.RequiredInputs(); len(required) > 0 {
 		return "", nil, fmt.Sprintf("pipeline %q declares required inputs (%s) with no default", selected, strings.Join(required, ", "))
 	}
-	resolvedVars, err := preset.ResolveVars(nil)
+	resolvedVars, err := pipeline.ResolveVars(nil)
 	if err != nil {
 		return "", nil, fmt.Sprintf("pipeline %q cannot run without inputs: %v", selected, err)
 	}
@@ -716,7 +716,7 @@ func (p *Poller) sync(ctx context.Context) error {
 		return err
 	}
 	var failures []error
-	watched := map[string]tickets.TrackerJob{}
+	watched := map[string]jobstore.TrackerJob{}
 	for _, job := range found {
 		issue, ok := strings.CutPrefix(job.SourceKey, name+":")
 		if !ok || !p.owns(issue) {
@@ -745,7 +745,7 @@ func (p *Poller) owns(issue string) bool {
 	return scope == "" || strings.HasPrefix(issue, scope+"/")
 }
 
-func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJob) error {
+func (p *Poller) syncJob(ctx context.Context, issue string, job jobstore.TrackerJob) error {
 	report := func(kind jobs.Milestone, write func() error) error {
 		if job.Reported[kind] {
 			return nil
@@ -753,7 +753,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 		if err := write(); err != nil {
 			return err
 		}
-		return p.Store.MarkReported(ctx, job.TicketID, kind)
+		return p.Store.MarkReported(ctx, job.JobID, kind)
 	}
 	if job.State == jobs.Working || job.State == jobs.Waiting {
 		if err := report(jobs.MilestoneStarted, func() error { return p.Tracker.Start(ctx, issue) }); err != nil {
@@ -761,7 +761,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 		}
 	}
 	if job.State == jobs.Waiting {
-		comment := gateComment(job.TicketID, job.GateMessage, p.PublicURL)
+		comment := gateComment(job.JobID, job.GateMessage, p.PublicURL)
 		if err := report(jobs.MilestoneGate, func() error { return p.Tracker.Comment(ctx, issue, comment) }); err != nil {
 			return fmt.Errorf("comment the gate: %w", err)
 		}
@@ -786,7 +786,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 		}
 	}
 	if job.State == jobs.Done && job.PRNumber == 0 {
-		result, err := p.Store.LatestMessage(ctx, job.TicketID)
+		result, err := p.Store.LatestMessage(ctx, job.JobID)
 		if err != nil {
 			return err
 		}
@@ -796,7 +796,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 		}
 	}
 	if job.State == jobs.Failed {
-		reason, err := p.Store.LatestMessage(ctx, job.TicketID)
+		reason, err := p.Store.LatestMessage(ctx, job.JobID)
 		if err != nil {
 			return err
 		}
@@ -823,18 +823,18 @@ func clip(text, fallback string) string {
 // gateComment builds the comment posted to a tracker when a job pauses at an
 // approval gate. Only the static gate message and job link are included; gate
 // details are never posted to external trackers.
-func gateComment(ticketID, message, publicURL string) string {
+func gateComment(jobID, message, publicURL string) string {
 	msg := clip(message, "Approval required.")
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
-		link := base + "/#/jobs/" + url.PathEscape(ticketID)
+		link := base + "/#/jobs/" + url.PathEscape(jobID)
 		return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny this job in Jidoka: " + link
 	}
-	return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny job " + ticketID + " in Jidoka."
+	return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny job " + jobID + " in Jidoka."
 }
 
 // cancelMoved cancels each job whose issue was unassigned from Jidoka or
 // moved out of In Progress.
-func (p *Poller) cancelMoved(ctx context.Context, watched map[string]tickets.TrackerJob) error {
+func (p *Poller) cancelMoved(ctx context.Context, watched map[string]jobstore.TrackerJob) error {
 	if len(watched) == 0 {
 		return nil
 	}
@@ -854,10 +854,10 @@ func (p *Poller) cancelMoved(ctx context.Context, watched map[string]tickets.Tra
 			continue
 		}
 		job := watched[issue]
-		if _, err := p.Store.Cancel(ctx, job.TicketID, name); err != nil && !errors.Is(err, jobs.ErrEnded) {
+		if _, err := p.Store.Cancel(ctx, job.JobID, name); err != nil && !errors.Is(err, jobs.ErrEnded) {
 			return err
 		}
-		fmt.Fprintf(p.log(), "jidoka: %s issue %s left In Progress or Jidoka; cancelled job %s\n", name, issue, job.TicketID)
+		fmt.Fprintf(p.log(), "jidoka: %s issue %s left In Progress or Jidoka; cancelled job %s\n", name, issue, job.JobID)
 	}
 	return nil
 }
