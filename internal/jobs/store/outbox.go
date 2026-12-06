@@ -14,7 +14,7 @@ import (
 
 // The kinds of message the outbox holds.
 const (
-	// DeliverTrigger starts a linked job. Its payload is a PendingTrigger.
+	// DeliverTrigger starts a linked job. Its payload is a Trigger.
 	DeliverTrigger = "trigger"
 	// DeliverMessage is Jidoka's message on a job's issue. Its payload is an IssueMessage.
 	DeliverMessage = "message"

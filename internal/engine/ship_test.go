@@ -480,20 +480,10 @@ func TestMergeGateVerdictPersistsOnJobFromShipRequest(t *testing.T) {
 	}
 }
 
-type recordingNotifier struct {
-	notified []jobstore.Job
-}
-
-func (r *recordingNotifier) Notify(job jobstore.Job) {
-	r.notified = append(r.notified, job)
-}
-
 func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	log := &bytes.Buffer{}
-	notifier := &recordingNotifier{}
 	e.Log = log
-	e.Notify = notifier
 	e.StewardRetries = 2
 
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
@@ -503,8 +493,8 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	if got.State != jobs.Working || got.Shipping != "" || got.StewardRetries != 1 || got.PRNumber != 42 {
 		t.Fatalf("after steward requeue: job = %+v", got)
 	}
-	if len(notifier.notified) != 0 {
-		t.Fatalf("steward requeue should not notify a person: %+v", notifier.notified)
+	if notified := notices(t, e, job.ID); len(notified) != 0 {
+		t.Fatalf("steward requeue should not notify a person: %+v", notified)
 	}
 	if !strings.Contains(log.String(), "jidoka: job "+job.ID+": pull request #42: steward attempt 1/2:") {
 		t.Fatalf("log = %q", log.String())
@@ -609,8 +599,6 @@ func TestPRStewardRequeuesMergeConflicts(t *testing.T) {
 func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 	t.Run("CI failure exhausts retries and fails", func(t *testing.T) {
 		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-		notifier := &recordingNotifier{}
-		e.Notify = notifier
 		e.StewardRetries = 2
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/fail"}}
 
@@ -639,15 +627,13 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		if msg := lastMessage(t, e, job.ID); !strings.Contains(msg, `check "test" failed`) || !strings.Contains(msg, "PR Steward exhausted 2/2 retries") {
 			t.Fatalf("message = %q", msg)
 		}
-		if len(notifier.notified) != 1 || notifier.notified[0].State != jobs.Failed {
-			t.Fatalf("notified = %+v", notifier.notified)
+		if notified := notices(t, e, job.ID); len(notified) != 1 || notified[0].State != jobs.Failed {
+			t.Fatalf("notified = %+v", notified)
 		}
 	})
 
 	t.Run("merge conflict exhausts retries and leaves PR open", func(t *testing.T) {
 		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-		notifier := &recordingNotifier{}
-		e.Notify = notifier
 		e.StewardRetries = 1
 		pull.PR.MergeState = forge.MergeConflicting
 
@@ -669,8 +655,8 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		if msg := lastMessage(t, e, job.ID); !strings.Contains(msg, "merge conflicts") || !strings.Contains(msg, "PR Steward exhausted 1/1 retries") {
 			t.Fatalf("message = %q", msg)
 		}
-		if len(notifier.notified) != 1 || notifier.notified[0].State != jobs.PRReady {
-			t.Fatalf("notified = %+v", notifier.notified)
+		if notified := notices(t, e, job.ID); len(notified) != 1 || notified[0].State != jobs.PRReady {
+			t.Fatalf("notified = %+v", notified)
 		}
 	})
 }

@@ -87,18 +87,3 @@ type Outbox struct {
 	LastError     string
 	DeliveredAt   sql.NullString
 }
-
-type PendingTrigger struct {
-	ID          int64
-	SourceKey   string
-	ParentJobID string
-	Pipeline    string
-	Repo        string
-	Prompt      string
-	Vars        string
-	MergeSha    string
-	SourceUrl   string
-	CreatedBy   string
-	CreatedAt   string
-	DeliveredAt sql.NullString
-}

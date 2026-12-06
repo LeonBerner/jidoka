@@ -37,7 +37,6 @@ type Querier interface {
 	DeleteJobEvents(ctx context.Context, jobID string) error
 	DeleteJobOutbox(ctx context.Context, jobID string) error
 	DeleteJobReports(ctx context.Context, jobID string) error
-	DeleteParentPendingTriggers(ctx context.Context, parentJobID string) error
 	// Forgets that the tracker was told a JSON array of kinds about a job.
 	DeleteReports(ctx context.Context, arg DeleteReportsParams) error
 	DeleteTouches(ctx context.Context, jobID string) error
@@ -59,7 +58,6 @@ type Querier interface {
 	InsertJob(ctx context.Context, arg InsertJobParams) error
 	// A row whose key is there already is the same effect written again, so it adds none.
 	InsertOutbox(ctx context.Context, arg InsertOutboxParams) error
-	InsertPendingTrigger(ctx context.Context, arg InsertPendingTriggerParams) error
 	InsertReport(ctx context.Context, arg InsertReportParams) error
 	InsertTouch(ctx context.Context, arg InsertTouchParams) error
 	// The seq of a job's newest event, or 0 when it has none.
@@ -93,8 +91,6 @@ type Querier interface {
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
 	// The jobs whose pull request was open when it was last looked at.
 	ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) ([]Job, error)
-	ListParentPendingTriggers(ctx context.Context, parentJobID string) ([]PendingTrigger, error)
-	ListPendingTriggers(ctx context.Context) ([]PendingTrigger, error)
 	// The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
 	// Every repository a job was made for, which the dashboard offers as a filter.
@@ -107,7 +103,6 @@ type Querier interface {
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)
 	// What the tracker has been told about each of a JSON array of jobs.
 	ListTrackerReports(ctx context.Context, jobIds string) ([]ListTrackerReportsRow, error)
-	ListUnpostedMessages(ctx context.Context, kind string) ([]ListUnpostedMessagesRow, error)
 	// Locks the row until the transaction ends, so two changes to one job queue up one behind
 	// the other. A job is locked before its runs are.
 	LockJob(ctx context.Context, id string) (Job, error)
@@ -117,8 +112,6 @@ type Querier interface {
 	LockJobsForPrune(ctx context.Context, arg LockJobsForPruneParams) ([]LockJobsForPruneRow, error)
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
 	MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error
-	MarkPosted(ctx context.Context, arg MarkPostedParams) error
-	MarkTriggerDelivered(ctx context.Context, arg MarkTriggerDeliveredParams) error
 	// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
 	// has no row, and an update of every column but its seq otherwise.
 	RestoreJob(ctx context.Context, arg RestoreJobParams) error

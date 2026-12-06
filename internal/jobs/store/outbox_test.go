@@ -110,19 +110,19 @@ func TestTriggerRowsAreKeyedBySourceKey(t *testing.T) {
 	store := openStore(t)
 	parent := createJob(t, store, "pt-outbox")
 	claim := claimRun(t, store, parent)
-	trigger := PendingTrigger{
+	trigger := Trigger{
 		SourceKey: "trigger:" + claim.Run.ID + ":deploy", ParentJobID: parent.ID, Pipeline: "deploy", Repo: parent.Repo,
 		Prompt: "Deploy", Vars: map[string]string{"environment": "staging"}, SourceURL: "https://example.test/#/jobs/" + parent.ID, CreatedBy: OriginTrigger,
 	}
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
-		jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []PendingTrigger{trigger}, nil); err != nil {
+		jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil); err != nil {
 		t.Fatal(err)
 	}
 	rows := deliveries(t, store, parent.ID)
 	if len(rows) != 1 || rows[0].Kind != DeliverTrigger || rows[0].Key != trigger.SourceKey {
 		t.Fatalf("rows = %+v", rows)
 	}
-	var got PendingTrigger
+	var got Trigger
 	if err := rows[0].Decode(&got); err != nil {
 		t.Fatal(err)
 	}

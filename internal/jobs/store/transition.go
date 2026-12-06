@@ -15,8 +15,8 @@ import (
 // ended, and the linked jobs it may start.
 type linked struct {
 	run     string
-	step    []PendingTrigger
-	onMerge []PendingTrigger
+	step    []Trigger
+	onMerge []Trigger
 }
 
 // decide asks jobs.Decide what event makes of job, records the answer,
@@ -48,7 +48,7 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 		case jobs.Append:
 			logged = &effect
 		case jobs.Post:
-			err = insertMessage(ctx, tx, job, effect.Body, now)
+			err = insertEntry(ctx, tx, job.ID, EntryMessage, authorJidoka, effect.Body, "", now)
 			if job.IssueNumber != 0 {
 				owed = append(owed, outbound{effect: i, kind: DeliverMessage, payload: IssueMessage{Repo: job.Repo, Number: job.IssueNumber, Body: effect.Body}})
 			}
@@ -75,7 +75,6 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			if effect.OnMerge {
 				triggers = with.onMerge
 			}
-			err = insertPendingTriggers(ctx, tx, triggers, now)
 			for _, trigger := range triggers {
 				owed = append(owed, outbound{effect: i, kind: DeliverTrigger, key: trigger.SourceKey, payload: trigger})
 			}

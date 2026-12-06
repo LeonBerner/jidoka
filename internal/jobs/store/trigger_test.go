@@ -97,10 +97,27 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 	}
 }
 
-func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing.T) {
+// triggersOf is the child jobs a job's outbox holds, delivered or not, oldest first.
+func triggersOf(t *testing.T, store *Store, jobID string) []Trigger {
+	t.Helper()
+	var triggers []Trigger
+	for _, row := range deliveries(t, store, jobID) {
+		if row.Kind != DeliverTrigger {
+			continue
+		}
+		var trigger Trigger
+		if err := row.Decode(&trigger); err != nil {
+			t.Fatal(err)
+		}
+		triggers = append(triggers, trigger)
+	}
+	return triggers
+}
+
+func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T) {
 	ctx := t.Context()
 
-	t.Run("CompleteRun persists triggers atomically and MarkTriggerDelivered is idempotent", func(t *testing.T) {
+	t.Run("CompleteRun writes triggers with the run's end", func(t *testing.T) {
 		store := openStore(t)
 		parent := createJob(t, store, "pt-complete")
 		claim := claimRun(t, store, parent)
@@ -112,7 +129,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}, jobs.RunEnded{
 			Report:       &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"},
 			StepTriggers: true,
-		}, []PendingTrigger{
+		}, []Trigger{
 			{
 				SourceKey:   "trigger:" + claim.Run.ID + ":step-b",
 				ParentJobID: parent.ID,
@@ -137,9 +154,9 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 
 		// Insertion order is preserved (step-b before step-a).
-		pending, err := store.PendingTriggers(ctx)
-		if err != nil || len(pending) != 2 {
-			t.Fatalf("PendingTriggers = %+v, err = %v", pending, err)
+		pending := triggersOf(t, store, parent.ID)
+		if len(pending) != 2 {
+			t.Fatalf("triggers = %+v", pending)
 		}
 		if pending[0].SourceKey != "trigger:"+claim.Run.ID+":step-b" || !maps.Equal(pending[0].Vars, wantVars) || pending[0].SourceURL != "https://example.test/#/jobs/"+parent.ID {
 			t.Fatalf("pending[0] = %+v", pending[0])
@@ -148,22 +165,12 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			t.Fatalf("pending[1] = %+v", pending[1])
 		}
 
-		// Mark first delivered; only second remains.
-		if err := store.MarkTriggerDelivered(ctx, pending[0].SourceKey); err != nil {
-			t.Fatalf("MarkTriggerDelivered: %v", err)
-		}
-		remaining, err := store.PendingTriggersForParent(ctx, parent.ID)
-		if err != nil || len(remaining) != 1 || remaining[0].SourceKey != pending[1].SourceKey {
-			t.Fatalf("remaining = %+v, err = %v", remaining, err)
-		}
-
-		// DeleteJob removes remaining pending triggers for the deleted parent.
+		// DeleteJob removes the parent's triggers.
 		if err := store.DeleteJob(ctx, parent.ID); err != nil {
 			t.Fatalf("DeleteJob: %v", err)
 		}
-		afterDelete, err := store.PendingTriggers(ctx)
-		if err != nil || len(afterDelete) != 0 {
-			t.Fatalf("PendingTriggers after DeleteJob = %+v, err = %v", afterDelete, err)
+		if afterDelete := triggersOf(t, store, parent.ID); len(afterDelete) != 0 {
+			t.Fatalf("triggers after DeleteJob = %+v", afterDelete)
 		}
 	})
 
@@ -184,7 +191,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			Number: 10,
 			State:  jobs.PRMerged,
 			At:     now,
-			Triggers: []PendingTrigger{{
+			Triggers: []Trigger{{
 				SourceKey:   "on_merge:" + tk1.ID + ":0:deploy",
 				ParentJobID: tk1.ID,
 				Pipeline:    "deploy",
@@ -214,7 +221,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			Number: 11,
 			State:  jobs.PRMerged,
 			At:     now,
-			Triggers: []PendingTrigger{{
+			Triggers: []Trigger{{
 				SourceKey:   "on_merge:" + tk2.ID + ":0:deploy",
 				ParentJobID: tk2.ID,
 				Pipeline:    "deploy",
@@ -240,7 +247,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			Number: 12,
 			State:  jobs.PRClosed,
 			At:     now,
-			Triggers: []PendingTrigger{{
+			Triggers: []Trigger{{
 				SourceKey:   "on_merge:" + tk3.ID + ":0:deploy",
 				ParentJobID: tk3.ID,
 				Pipeline:    "deploy",
@@ -253,9 +260,14 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			t.Fatalf("SetPRState closed: same=%v err=%v", same, err)
 		}
 
-		pending, err := store.PendingTriggers(ctx)
-		if err != nil || len(pending) != 1 || pending[0].ParentJobID != tk1.ID || pending[0].MergeSHA != "deadbeef" {
-			t.Fatalf("PendingTriggers = %+v, err = %v", pending, err)
+		pending := triggersOf(t, store, tk1.ID)
+		if len(pending) != 1 || pending[0].ParentJobID != tk1.ID || pending[0].MergeSHA != "deadbeef" {
+			t.Fatalf("triggers = %+v", pending)
+		}
+		for _, id := range []string{tk2.ID, tk3.ID} {
+			if got := triggersOf(t, store, id); len(got) != 0 {
+				t.Fatalf("triggers of %s = %+v, want none", id, got)
+			}
 		}
 	})
 
@@ -278,7 +290,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		_, changed, err := store.SetShipping(ctx, listed, Shipped{
 			Merged: true,
 			At:     now,
-			Triggers: []PendingTrigger{{
+			Triggers: []Trigger{{
 				SourceKey:   "on_merge:" + tk.ID + ":0:deploy",
 				ParentJobID: tk.ID,
 				Pipeline:    "deploy",
@@ -292,9 +304,9 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 			t.Fatalf("SetShipping merged: changed=%v err=%v", changed, err)
 		}
 
-		pending, err := store.PendingTriggers(ctx)
-		if err != nil || len(pending) != 1 || pending[0].MergeSHA != "cafebabe" {
-			t.Fatalf("PendingTriggers = %+v, err = %v", pending, err)
+		pending := triggersOf(t, store, tk.ID)
+		if len(pending) != 1 || pending[0].MergeSHA != "cafebabe" {
+			t.Fatalf("triggers = %+v", pending)
 		}
 	})
 }

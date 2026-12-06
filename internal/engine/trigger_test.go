@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,6 +21,15 @@ import (
 )
 
 func strPtr(s string) *string { return &s }
+
+// deliverOutbox runs one pass of the outbox worker, which starts the linked jobs
+// that triggers asked for.
+func deliverOutbox(t *testing.T, eng *engine.Engine) {
+	t.Helper()
+	if err := eng.Deliver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // triggerFactorySources is a parent pipeline that triggers a deploy pipeline
 // and then waits at a gate.
@@ -166,6 +176,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Verify child job was created with parent's repo, initial prompt, matching parent inputs overlaid with trigger vars.
+	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil {
 		t.Fatalf("ChildJobs: %v", err)
@@ -241,6 +252,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Complete resumed run: %v", err)
 	}
+	deliverOutbox(t, eng)
 	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after gate resume = %d, want 1 (err=%v)", len(children), err)
@@ -272,6 +284,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Complete rerun: %v", err)
 	}
+	deliverOutbox(t, eng)
 	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 2 {
 		t.Fatalf("children after full rerun = %d, want 2 (err=%v)", len(children), err)
@@ -320,6 +333,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("failed run should not fire triggers, got %+v (err=%v)", children, err)
@@ -465,6 +479,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
 			t.Fatalf("forged triggers should be rejected, got %+v (err=%v)", children, err)
@@ -489,6 +504,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
 			t.Fatalf("unknown/non-trigger steps should be rejected, got %+v (err=%v)", children, err)
@@ -532,6 +548,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				}); err != nil {
 					t.Fatalf("Complete: %v", err)
 				}
+				deliverOutbox(t, eng)
 				children, err := store.ChildJobs(t.Context(), parent.ID)
 				if err != nil || len(children) != 0 {
 					t.Fatalf("mismatched trigger %+v should be rejected, got %+v (err=%v)", tc.trig, children, err)
@@ -558,6 +575,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete RunWaiting: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 {
 			t.Fatalf("children after RunWaiting = %+v (err=%v), want 1 (pre-trigger only)", children, err)
@@ -598,6 +616,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete resumed run: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children, err = store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 2 {
 			t.Fatalf("children after resumed run = %+v (err=%v), want 2", children, err)
@@ -618,6 +637,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
 			t.Fatalf("post-gate trigger on unresumed RunSucceeded should be rejected, got %+v (err=%v)", children, err)
@@ -641,6 +661,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete two-gates: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children1, err := store.ChildJobs(t.Context(), parent1.ID)
 		if err != nil || len(children1) != 0 {
 			t.Fatalf("skipped-gate RunWaiting should reject triggers, got %+v (err=%v)", children1, err)
@@ -661,6 +682,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete non-gate: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children2, err := store.ChildJobs(t.Context(), parent2.ID)
 		if err != nil || len(children2) != 0 {
 			t.Fatalf("non-gate RunWaiting should reject triggers, got %+v (err=%v)", children2, err)
@@ -685,6 +707,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
+		deliverOutbox(t, eng)
 		if got := triggerCalls - callsBefore; got != 1 {
 			t.Fatalf("Trigger callback calls = %d, want 1", got)
 		}
@@ -756,6 +779,7 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 			if got.State != jobs.Failed {
 				t.Fatalf("job state = %q, want failed", got.State)
 			}
+			deliverOutbox(t, eng)
 			children, err := store.ChildJobs(ctx, parent.ID)
 			if err != nil || len(children) != 0 {
 				t.Fatalf("RunSucceeded transitioning to failed must not fire triggers, got %+v (err=%v)", children, err)
@@ -797,7 +821,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
 
-	// Complete succeeds even though immediate trigger delivery fails transiently.
+	// Complete succeeds, and delivery fails transiently afterwards.
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
 		GateStep: "approve",
@@ -812,20 +836,25 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
+	if attempts != 0 {
+		t.Fatalf("Complete delivered the trigger itself: %d attempts", attempts)
+	}
 
-	// No child yet after transient failure.
+	// No child yet after the first failure, and no second attempt before its backoff has passed.
+	deliverOutbox(t, eng)
+	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
-	if err != nil || len(children) != 0 {
-		t.Fatalf("children immediately after transient failure = %+v (err=%v), want 0", children, err)
+	if err != nil || len(children) != 0 || attempts != 1 {
+		t.Fatalf("after the first failure: children = %+v (err=%v), attempts = %d, want 0 children and 1 attempt", children, err, attempts)
 	}
 
-	// First leader tick retries and fails again (attempt 2).
-	if err := eng.Tick(ctx); err == nil {
-		t.Fatal("first retry Tick unexpectedly succeeded without reporting trigger failure")
-	}
+	// The next attempt fails again.
+	later := time.Now().Add(time.Minute)
+	eng.SetClock(func() time.Time { return later })
+	deliverOutbox(t, eng)
 	children, err = store.ChildJobs(ctx, parent.ID)
-	if err != nil || len(children) != 0 {
-		t.Fatalf("children after second failure = %+v (err=%v), want 0", children, err)
+	if err != nil || len(children) != 0 || attempts != 2 {
+		t.Fatalf("after the second failure: children = %+v (err=%v), attempts = %d, want 0 children and 2 attempts", children, err, attempts)
 	}
 
 	// Simulate a control-plane restart: brand-new Engine on the same Store.
@@ -837,12 +866,10 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
 		PublicURL:  "https://jidoka.example.com",
-		Trigger:    baseTrigger,
+		Trigger:    eng.Trigger,
 	})
-	if err := restarted.Tick(ctx); err != nil {
-		t.Fatalf("restarted Tick: %v", err)
-	}
-
+	restarted.SetClock(func() time.Time { return later.Add(time.Hour) })
+	deliverOutbox(t, restarted)
 	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after restart recovery = %+v (err=%v), want 1", children, err)
@@ -852,21 +879,14 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("recovered child = %+v", children[0])
 	}
 
-	// Subsequent ticks must not create duplicates or re-invoke Trigger.
-	var extraCalls int
-	restarted.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-		extraCalls++
-		return baseTrigger(ctx, req)
-	}
-	if err := restarted.Tick(ctx); err != nil {
-		t.Fatalf("subsequent Tick: %v", err)
-	}
-	if extraCalls != 0 {
-		t.Fatalf("subsequent Tick invoked Trigger %d times, want 0", extraCalls)
+	// Later passes must not create duplicates or invoke Trigger again.
+	deliverOutbox(t, restarted)
+	if attempts != 3 {
+		t.Fatalf("Trigger was invoked %d times, want 3", attempts)
 	}
 	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
-		t.Fatalf("children after subsequent Tick = %d (err=%v), want 1", len(children), err)
+		t.Fatalf("children after another pass = %d (err=%v), want 1", len(children), err)
 	}
 }
 
@@ -926,6 +946,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 		t.Fatalf("Complete after mid-run reload: %v", err)
 	}
 
+	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children after mid-run reload = %+v (err=%v), want 1", children, err)
@@ -982,6 +1003,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			t.Fatalf("Complete: %v", err)
 		}
 
+		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].Agent != "deploy" {
 			t.Fatalf("children = %+v (err=%v), want 1 deploy child", children, err)
@@ -1040,6 +1062,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		}); err != nil {
 			t.Fatalf("restarted Complete: %v", err)
 		}
+		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 1 || children[0].Agent != "deploy" {
 			t.Fatalf("children = %+v (err=%v), want 1 deploy child", children, err)
@@ -1087,20 +1110,28 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
+	if calls != 0 {
+		t.Fatalf("Complete delivered the trigger itself: calls = %d", calls)
+	}
+	deliverOutbox(t, eng)
 	if calls != 1 {
 		t.Fatalf("calls = %d, want 1", calls)
 	}
-	// Permanent failure was marked delivered; subsequent Tick must not retry it.
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick after permanent drop: %v", err)
-	}
+	// A permanent failure ends the row, so later passes must not retry it.
+	deliverOutbox(t, eng)
 	if calls != 1 {
-		t.Fatalf("calls after Tick = %d, want 1 (must not retry permanent failure)", calls)
+		t.Fatalf("calls after another pass = %d, want 1 (must not retry permanent failure)", calls)
 	}
-	pending, err := store.PendingTriggers(ctx)
-	if err != nil || len(pending) != 0 {
-		t.Fatalf("PendingTriggers = %+v, err = %v", pending, err)
+	rows, err := store.Deliveries(ctx, parent.ID)
+	if err != nil || len(rows) < 1 {
+		t.Fatalf("rows = %+v, err = %v", rows, err)
 	}
+	for _, row := range rows {
+		if row.Kind == jobstore.DeliverTrigger && (row.DeliveredAt == nil || !strings.Contains(row.LastError, "pipeline removed")) {
+			t.Fatalf("row = %+v, want it dropped with its reason", row)
+		}
+	}
+	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("children = %+v, err = %v", children, err)

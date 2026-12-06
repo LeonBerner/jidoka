@@ -10,24 +10,13 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-const (
-	defaultNotifyTimeout = 10 * time.Second
-	maxNotifyInFlight    = 16
-)
-
-// Notifier tells someone when a job needs a person: when it pauses at an
-// approval gate, its pull request waits for a person, or the job fails.
-// Implementations must not block the caller or fail the job.
-type Notifier interface {
-	Notify(job jobstore.Job)
-}
+const defaultNotifyTimeout = 10 * time.Second
 
 // Notification is the JSON message posted to notify.webhook when a job needs a
 // person. Only job metadata (and the static gate message from the pipeline) is
@@ -43,27 +32,27 @@ type Notification struct {
 	URL       string `json:"url,omitempty"`
 }
 
-// BuildNotification turns a job into the JSON payload sent to a webhook.
-// Without publicURL, the link is omitted from both the url field and text.
-func BuildNotification(job jobstore.Job, publicURL string) Notification {
+// BuildNotification turns what a job's webhook row holds into the JSON payload sent to
+// a webhook. Without publicURL, the link is omitted from both the url field and text.
+func BuildNotification(notice jobstore.Notice, publicURL string) Notification {
 	jobURL := ""
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
-		jobURL = base + "/#/jobs/" + url.PathEscape(job.ID)
+		jobURL = base + "/#/jobs/" + url.PathEscape(notice.JobID)
 	}
 	return Notification{
-		Text:      notificationText(job, jobURL),
-		JobID:     job.ID,
-		Title:     job.Title,
-		Repo:      job.Repo,
-		State:     string(job.State),
-		CreatedBy: job.CreatedBy,
+		Text:      notificationText(notice, jobURL),
+		JobID:     notice.JobID,
+		Title:     notice.Title,
+		Repo:      notice.Repo,
+		State:     string(notice.State),
+		CreatedBy: notice.CreatedBy,
 		URL:       jobURL,
 	}
 }
 
-func notificationText(job jobstore.Job, jobURL string) string {
-	action := string(job.State)
-	switch job.State {
+func notificationText(notice jobstore.Notice, jobURL string) string {
+	action := string(notice.State)
+	switch notice.State {
 	case jobs.PRReady:
 		action = "PR ready"
 	case jobs.Waiting:
@@ -72,24 +61,24 @@ func notificationText(job jobstore.Job, jobURL string) string {
 		action = "failed"
 	}
 	var b strings.Builder
-	if job.Repo != "" {
+	if notice.Repo != "" {
 		b.WriteByte('[')
-		b.WriteString(job.Repo)
+		b.WriteString(notice.Repo)
 		b.WriteString("] ")
 	}
 	b.WriteString(action)
-	if title := strings.TrimSpace(job.Title); title != "" {
+	if title := strings.TrimSpace(notice.Title); title != "" {
 		b.WriteString(": ")
 		b.WriteString(title)
 	}
-	if job.State == jobs.Waiting && job.Gate != nil {
-		if message := strings.TrimSpace(job.Gate.Message); message != "" {
+	if notice.State == jobs.Waiting {
+		if message := strings.TrimSpace(notice.GateMessage); message != "" {
 			b.WriteString(" — ")
 			b.WriteString(message)
 		}
 	}
-	meta := []string{job.ID}
-	if by := strings.TrimSpace(job.CreatedBy); by != "" {
+	meta := []string{notice.JobID}
+	if by := strings.TrimSpace(notice.CreatedBy); by != "" {
 		meta = append(meta, "assigned by "+by)
 	}
 	b.WriteString(" (")
@@ -102,142 +91,31 @@ func notificationText(job jobstore.Job, jobURL string) string {
 	return b.String()
 }
 
-// needsPerson reports whether job is now waiting on a person: paused at an
-// approval gate, failed, or pr_ready with no control-plane auto-merge / check
-// watch still running.
-func needsPerson(job jobstore.Job) bool {
-	return job.State == jobs.Waiting ||
-		job.State == jobs.Failed ||
-		(job.State == jobs.PRReady && job.Shipping == "")
-}
-
-// WebhookNotifier posts one JSON message per qualifying transition to a webhook
-// URL, asynchronously and without retries. Failed posts are logged.
-type WebhookNotifier struct {
-	URL       string
-	PublicURL string
-	Client    *http.Client
-	Log       io.Writer
-
-	initOnce sync.Once
-	sem      chan struct{}
-	wg       sync.WaitGroup
-	logMu    sync.Mutex
-}
-
-// NewWebhookNotifier returns a WebhookNotifier for webhookURL, or nil when
-// webhookURL is empty.
-func NewWebhookNotifier(webhookURL, publicURL string, log io.Writer) *WebhookNotifier {
-	webhookURL = strings.TrimSpace(webhookURL)
-	if webhookURL == "" {
+// sendWebhook posts a job that needs a person to notify.webhook, with the row's key as
+// its Idempotency-Key. A Slack hook ignores the key, so a crash between the post and its
+// record posts the message twice at most. Without a webhook the row is delivered as a no-op.
+func (e *Engine) sendWebhook(ctx context.Context, row jobstore.Delivery) error {
+	target := strings.TrimSpace(e.NotifyWebhook)
+	if target == "" {
 		return nil
 	}
-	if log == nil {
-		log = io.Discard
+	var notice jobstore.Notice
+	if err := row.Decode(&notice); err != nil {
+		return err
 	}
-	return &WebhookNotifier{
-		URL:       webhookURL,
-		PublicURL: strings.TrimRight(strings.TrimSpace(publicURL), "/"),
-		Client:    &http.Client{Timeout: defaultNotifyTimeout},
-		Log:       log,
-	}
-}
-
-func (n *WebhookNotifier) init() {
-	n.initOnce.Do(func() {
-		n.sem = make(chan struct{}, maxNotifyInFlight)
-	})
-}
-
-// Notify queues an asynchronous POST to the webhook. It never blocks the caller
-// and never retries on failure.
-func (n *WebhookNotifier) Notify(job jobstore.Job) {
-	if n == nil || strings.TrimSpace(n.URL) == "" {
-		return
-	}
-	n.init()
-	select {
-	case n.sem <- struct{}{}:
-	default:
-		n.logf("jidoka: notify %s: too many notifications in flight, dropping\n", job.ID)
-		return
-	}
-	n.wg.Add(1)
-	go func() {
-		defer n.wg.Done()
-		defer func() { <-n.sem }()
-		ctx, cancel := context.WithTimeout(context.Background(), n.timeout())
-		defer cancel()
-		if err := n.post(ctx, job); err != nil {
-			n.logf("jidoka: notify %s: %v\n", job.ID, redactURLError(err))
-		}
-	}()
-}
-
-// Wait blocks until all in-flight webhook posts have finished.
-func (n *WebhookNotifier) Wait() {
-	if n == nil {
-		return
-	}
-	n.wg.Wait()
-}
-
-// WaitContext blocks until all in-flight webhook posts have finished or ctx ends.
-func (n *WebhookNotifier) WaitContext(ctx context.Context) error {
-	if n == nil {
-		return nil
-	}
-	done := make(chan struct{})
-	go func() {
-		n.wg.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-// WaitNotifications waits for in-flight notifications to finish until ctx ends.
-func (e *Engine) WaitNotifications(ctx context.Context) error {
-	if e == nil || e.Notify == nil {
-		return nil
-	}
-	if waiter, ok := e.Notify.(interface{ WaitContext(context.Context) error }); ok {
-		return waiter.WaitContext(ctx)
-	}
-	return nil
-}
-
-func (n *WebhookNotifier) timeout() time.Duration {
-	if n.Client != nil && n.Client.Timeout > 0 {
-		return n.Client.Timeout
-	}
-	return defaultNotifyTimeout
-}
-
-func (n *WebhookNotifier) httpClient() *http.Client {
-	if n.Client != nil {
-		return n.Client
-	}
-	return &http.Client{Timeout: defaultNotifyTimeout}
-}
-
-func (n *WebhookNotifier) post(ctx context.Context, job jobstore.Job) error {
-	payload, err := json.Marshal(BuildNotification(job, n.PublicURL))
+	payload, err := json.Marshal(BuildNotification(notice, e.PublicURL))
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, n.URL, bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
 	if err != nil {
-		return err
+		return redactURLError(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := n.httpClient().Do(request)
+	request.Header.Set("Idempotency-Key", row.Key)
+	response, err := e.webhookClient().Do(request)
 	if err != nil {
-		return err
+		return redactURLError(err)
 	}
 	defer response.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
@@ -247,17 +125,15 @@ func (n *WebhookNotifier) post(ctx context.Context, job jobstore.Job) error {
 	return nil
 }
 
-func (n *WebhookNotifier) logf(format string, args ...any) {
-	if n.Log == nil {
-		return
+func (e *Engine) webhookClient() *http.Client {
+	if e.WebhookClient != nil {
+		return e.WebhookClient
 	}
-	n.logMu.Lock()
-	defer n.logMu.Unlock()
-	fmt.Fprintf(n.Log, format, args...)
+	return &http.Client{Timeout: defaultNotifyTimeout}
 }
 
 // redactURLError strips the webhook URL from *url.Error so secret webhook paths
-// are never written to logs.
+// are never written to logs, or kept in the outbox.
 func redactURLError(err error) error {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) && urlErr.Err != nil {

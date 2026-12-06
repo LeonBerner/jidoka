@@ -69,11 +69,11 @@ SELECT DISTINCT origin FROM jobs WHERE origin <> '' AND (CAST(sqlc.arg(repo) AS 
 DELETE FROM jobs WHERE id = sqlc.arg(id);
 
 -- name: InsertEntry :exec
-INSERT INTO job_entries(job_id, kind, author, body, source_key, created_at, posted_at)
-VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(author), sqlc.arg(body), sqlc.arg(source_key), sqlc.arg(created_at), sqlc.arg(posted_at));
+INSERT INTO job_entries(job_id, kind, author, body, source_key, created_at)
+VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(author), sqlc.arg(body), sqlc.arg(source_key), sqlc.arg(created_at));
 
 -- name: ListJobEntries :many
-SELECT id, job_id, kind, author, body, created_at, consumed_by_run, posted_at FROM job_entries WHERE job_id = sqlc.arg(job_id) ORDER BY id;
+SELECT id, job_id, kind, author, body, created_at, consumed_by_run FROM job_entries WHERE job_id = sqlc.arg(job_id) ORDER BY id;
 
 -- name: GetKeyedEntryJob :one
 SELECT job_id FROM job_entries WHERE source_key = CAST(sqlc.arg(source_key) AS TEXT);
@@ -97,14 +97,6 @@ WHERE job_id = sqlc.arg(job_id) AND consumed_by_run IS NULL AND kind IN (sqlc.ar
 -- name: MarkInputRead :exec
 UPDATE job_entries SET consumed_by_run = sqlc.arg(run)
 WHERE job_id = sqlc.arg(job_id) AND consumed_by_run IS NULL AND kind IN (sqlc.arg(request), sqlc.arg(comment), sqlc.arg(review), sqlc.arg(ci));
-
--- name: ListUnpostedMessages :many
-SELECT e.id, j.repo, j.issue_number, e.body FROM job_entries e JOIN jobs j ON j.id = e.job_id
-WHERE e.kind = sqlc.arg(kind) AND e.posted_at IS NULL AND j.issue_number IS NOT NULL
-ORDER BY e.id;
-
--- name: MarkPosted :exec
-UPDATE job_entries SET posted_at = sqlc.arg(posted_at) WHERE id = sqlc.arg(id);
 
 -- name: DeleteJobEntries :exec
 DELETE FROM job_entries WHERE job_id = sqlc.arg(job_id);
@@ -156,23 +148,6 @@ WHERE j.source = sqlc.arg(source) AND (j.state IN (sqlc.arg(working), sqlc.arg(w
   OR (j.pr_state = CAST(sqlc.arg(pr_closed) AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(closed_reported)))
   OR (j.state = sqlc.arg(done) AND COALESCE(j.pr_number, 0) = 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(finished_reported))))
 ORDER BY j.created_at;
-
--- name: InsertPendingTrigger :exec
-INSERT INTO pending_triggers(source_key, parent_job_id, pipeline, repo, prompt, vars, merge_sha, source_url, created_by, created_at)
-VALUES(sqlc.arg(source_key), sqlc.arg(parent_job_id), sqlc.arg(pipeline), sqlc.arg(repo), sqlc.arg(prompt), sqlc.arg(vars), sqlc.arg(merge_sha), sqlc.arg(source_url), sqlc.arg(created_by), sqlc.arg(created_at))
-ON CONFLICT(source_key) DO NOTHING;
-
--- name: ListPendingTriggers :many
-SELECT * FROM pending_triggers WHERE delivered_at IS NULL ORDER BY id ASC;
-
--- name: ListParentPendingTriggers :many
-SELECT * FROM pending_triggers WHERE delivered_at IS NULL AND parent_job_id = sqlc.arg(parent_job_id) ORDER BY id ASC;
-
--- name: MarkTriggerDelivered :exec
-UPDATE pending_triggers SET delivered_at = sqlc.arg(delivered_at) WHERE source_key = sqlc.arg(source_key) AND delivered_at IS NULL;
-
--- name: DeleteParentPendingTriggers :exec
-DELETE FROM pending_triggers WHERE parent_job_id = sqlc.arg(parent_job_id);
 
 -- name: GetCursor :one
 SELECT cursor FROM source_cursors WHERE source = sqlc.arg(source) AND repo = sqlc.arg(repo);

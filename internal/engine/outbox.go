@@ -5,18 +5,51 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const (
 	// GitHub refuses a comment over 65536 characters.
 	maxPostBytes = 60000
-	// deliverBackoff keeps a GitHub outage to a few failed calls a minute.
-	deliverBackoff = 30 * time.Second
+	// deliveryHold is how long a worker keeps the rows it claimed. It outlasts
+	// deliveryTimeout, so a worker that is still sending holds its row.
+	deliveryHold = 2 * time.Minute
+	// deliveryTimeout bounds one send.
+	deliveryTimeout = time.Minute
+	// deliveryPage is how many rows of a kind one pass takes.
+	deliveryPage = 50
+	// A failed row is tried again after retryFloor, then after twice as long
+	// each time, up to retryCeiling.
+	retryFloor   = time.Second
+	retryCeiling = time.Hour
 )
 
+// retryAfter is how long a row waits for its next attempt after its failures-th failure.
+func retryAfter(failures int) time.Duration {
+	wait := retryFloor
+	for range max(failures-1, 0) {
+		if wait *= 2; wait >= retryCeiling {
+			return retryCeiling
+		}
+	}
+	return wait
+}
+
+// Wake asks the delivery loop to look for due rows now. The jobs store's OnChange hook
+// calls it after a commit, so a message or a linked job does not wait for the next tick.
+// It never blocks.
+func (e *Engine) Wake() {
+	select {
+	case e.wake <- struct{}{}:
+	default:
+	}
+}
+
+// runDeliveries is the one loop that delivers the outbox. It runs on the leader.
 func (e *Engine) runDeliveries(ctx context.Context) {
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
@@ -25,54 +58,126 @@ func (e *Engine) runDeliveries(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			e.deliverDue(ctx)
+		case <-e.wake:
+		}
+		if err := e.Deliver(ctx); err != nil && ctx.Err() == nil {
+			fmt.Fprintf(e.Log, "jidoka: deliver: %v\n", err)
 		}
 	}
 }
 
-func (e *Engine) deliverDue(ctx context.Context) {
-	if e.now().Before(e.deliverNext) {
-		return
+// sender delivers one outbox row. A nil error ends the row. An error that
+// permanent reports ends it too, with the error kept, and any other error
+// tries it again later.
+type sender func(ctx context.Context, row jobstore.Delivery) error
+
+// senders are the kinds of row that can be delivered now. A kind with no sender
+// waits: a row is claimed only when something can send it.
+func (e *Engine) senders() map[string]sender {
+	senders := map[string]sender{jobstore.DeliverWebhook: e.sendWebhook}
+	if e.Trigger != nil {
+		senders[jobstore.DeliverTrigger] = e.sendTrigger
 	}
-	if err := e.Deliver(ctx); err != nil && ctx.Err() == nil {
-		e.deliverNext = e.now().Add(deliverBackoff)
-		fmt.Fprintf(e.Log, "jidoka: post messages: %v\n", err)
+	if e.forges() != nil {
+		senders[jobstore.DeliverMessage] = e.sendMessage
 	}
+	return senders
 }
 
-// Deliver posts every waiting message. One failure does not hold up the rest. A
-// crash between posting and recording can post a message twice.
+// Deliver sends every due row of the outbox once. Each kind goes on its own, so a
+// slow forge does not hold up a linked job. A failed row waits for its next attempt
+// and does not hold up the rest. It returns what it could not record.
 func (e *Engine) Deliver(ctx context.Context) error {
-	forges := e.forges()
-	if forges == nil {
-		return nil
-	}
-	messages, err := e.Store.UnpostedMessages(ctx)
-	if err != nil {
-		return err
-	}
-	var failures []error
-	for _, message := range messages {
-		body := message.Body
-		if len(body) > maxPostBytes {
-			body = strings.ToValidUTF8(body[:maxPostBytes], "") + "\n[truncated]"
-		}
-		if err := postComment(ctx, forges, message.Repo, message.Number, body); err != nil {
-			if forge.IsPermanent(err) {
-				fmt.Fprintf(e.Log, "jidoka: drop unpostable message for %s#%d: %v\n", message.Repo, message.Number, err)
-				if markErr := e.Store.MarkPosted(ctx, message.EntryID); markErr != nil {
-					failures = append(failures, markErr)
-				}
-				continue
+	senders := e.senders()
+	failures := make([]error, 0, len(senders))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for kind, send := range senders {
+		wg.Go(func() {
+			if err := e.deliverKind(ctx, kind, send); err != nil {
+				mu.Lock()
+				failures = append(failures, err)
+				mu.Unlock()
 			}
-			failures = append(failures, fmt.Errorf("%s#%d: %w", message.Repo, message.Number, err))
-			continue
+		})
+	}
+	wg.Wait()
+	return errors.Join(failures...)
+}
+
+func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) error {
+	rows, err := e.Store.ClaimDeliveries(ctx, kind, e.now(), deliveryHold, deliveryPage)
+	if err != nil {
+		return fmt.Errorf("claim %s rows: %w", kind, err)
+	}
+	for _, row := range rows {
+		if ctx.Err() != nil {
+			// The claim lapses and the row is sent again by whoever runs next.
+			return nil
 		}
-		if err := e.Store.MarkPosted(ctx, message.EntryID); err != nil {
-			failures = append(failures, err)
+		sendCtx, cancel := context.WithTimeout(ctx, deliveryTimeout)
+		err := send(sendCtx, row)
+		cancel()
+		switch {
+		case err == nil:
+			if err := e.Store.MarkDelivered(ctx, row.ID); err != nil {
+				return fmt.Errorf("mark %s row %d delivered: %w", kind, row.ID, err)
+			}
+		case ctx.Err() != nil:
+			return nil
+		case permanent(err):
+			fmt.Fprintf(e.Log, "jidoka: drop %s %s for job %s: %v\n", kind, row.Key, row.JobID, err)
+			if err := e.Store.DropDelivery(ctx, row.ID, err.Error()); err != nil {
+				return fmt.Errorf("drop %s row %d: %w", kind, row.ID, err)
+			}
+		default:
+			fmt.Fprintf(e.Log, "jidoka: deliver %s %s for job %s (attempt %d): %v\n", kind, row.Key, row.JobID, row.Attempts+1, err)
+			if err := e.Store.RetryDelivery(ctx, row.ID, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
+				return fmt.Errorf("retry %s row %d: %w", kind, row.ID, err)
+			}
 		}
 	}
-	return errors.Join(failures...)
+	return nil
+}
+
+// permanent reports an error that no later attempt can fix.
+func permanent(err error) bool {
+	return errors.Is(err, ErrPermanentTrigger) || forge.IsPermanent(err)
+}
+
+// sendTrigger starts a linked job. Its key is the child's source key, so intake
+// makes a second delivery of the same trigger a no-op.
+func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
+	var trigger jobstore.Trigger
+	if err := row.Decode(&trigger); err != nil {
+		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)
+	}
+	_, _, err := e.Trigger(ctx, TriggerRequest{
+		Key:         trigger.SourceKey,
+		Pipeline:    trigger.Pipeline,
+		Repo:        trigger.Repo,
+		Prompt:      trigger.Prompt,
+		Vars:        trigger.Vars,
+		ParentJobID: trigger.ParentJobID,
+		MergeSHA:    trigger.MergeSHA,
+		SourceURL:   trigger.SourceURL,
+		By:          trigger.CreatedBy,
+	})
+	return err
+}
+
+// sendMessage comments on a job's issue. GitHub and Forgejo take no idempotency key
+// on a comment, so a crash between the post and its record posts it twice.
+func (e *Engine) sendMessage(ctx context.Context, row jobstore.Delivery) error {
+	var message jobstore.IssueMessage
+	if err := row.Decode(&message); err != nil {
+		return forge.Classify(forge.Permanent, err)
+	}
+	body := message.Body
+	if len(body) > maxPostBytes {
+		body = strings.ToValidUTF8(body[:maxPostBytes], "") + "\n[truncated]"
+	}
+	return postComment(ctx, e.forges(), message.Repo, message.Number, body)
 }
 
 // postComment comments on an issue or pull request. A repository no forge serves

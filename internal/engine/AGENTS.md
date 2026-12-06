@@ -6,7 +6,8 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 
 - `internal/engine`: assigning runs to runners, leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
-  factory snapshot each run keeps, posting stored messages, and the `notify.webhook` post.
+  factory snapshot each run keeps, and the worker that delivers the outbox: child-job
+  triggers, Jidoka's messages on issues and the `notify.webhook` post.
   It owns no table: it works through the jobs store, the runs store and the factory store.
 
 ## Invariants
@@ -20,8 +21,16 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   the job is still shipping, and names the head commit whose checks passed.
 - A notification carries job metadata and the static gate message only, never prompts, gate
   details or agent output, and it never blocks or fails a job (`notify_test.go`).
-- A message is posted from a stored row and then marked posted. A crash between the two can
-  post it twice.
+- The outbox has one worker, which only the leader runs (`outbox.go`). It claims due rows by
+  moving `next_attempt_at` out by `deliveryHold` in one conditional update, so two processes
+  never send a row at once. A send that succeeds marks the row delivered. One that fails
+  records `attempts` and `last_error` and waits 1 s, doubling to 1 h. A permanent failure ends
+  the row and keeps its error. A crash between a send and its mark sends the row again once the
+  claim runs out, so a trigger is idempotent through its source key, a webhook carries the
+  row's key as `Idempotency-Key`, and a comment can be posted twice at most (`crash_test.go`).
+  The store's `OnChange` hook calls `Wake`, so a commit that wrote a row is delivered at once.
+  A kind with no sender is not claimed, and a webhook row with no `notify.webhook` is delivered
+  as a no-op.
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 
