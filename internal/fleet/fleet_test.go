@@ -16,7 +16,7 @@ import (
 // runs counts the running runs of each runner, as the run data would.
 type runs map[string]int
 
-func (r runs) RunningOn(_ context.Context, _ database.Querier, runner string) (int, error) {
+func (r runs) RunningOn(_ context.Context, _ *sql.Tx, runner string) (int, error) {
 	return r[runner], nil
 }
 

@@ -3,12 +3,11 @@ package runstore
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // NewRun is a run to queue.
@@ -28,32 +27,54 @@ type NewRun struct {
 // returns it. The caller holds the row of the job in the same transaction and
 // has checked that the job may take a run, so a job that was cancelled a
 // moment ago gets none.
-func (s *Store) Enqueue(ctx context.Context, tx database.Querier, run NewRun, now time.Time) (Run, error) {
+func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Time) (Run, error) {
 	id, err := randomHex(12)
 	if err != nil {
 		return Run{}, err
 	}
 	id = "run_" + id
-	if _, err = tx.ExecContext(ctx, `INSERT INTO runs(id,job_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-		id, run.JobID, KindAgent, "", run.Harness, runs.Queued, run.ResumeFromStep, run.CheckpointRunID, run.FactorySnapshot, database.Stamp(now)); err != nil {
+	queries := s.bind(tx)
+	if err = queries.InsertRun(ctx, sqlitedb.InsertRunParams{
+		ID:              id,
+		JobID:           run.JobID,
+		Kind:            KindAgent,
+		Harness:         run.Harness,
+		Status:          string(runs.Queued),
+		ResumeFromStep:  run.ResumeFromStep,
+		CheckpointRunID: run.CheckpointRunID,
+		FactorySnapshot: run.FactorySnapshot,
+		QueuedAt:        stamp(now),
+	}); err != nil {
 		return Run{}, err
 	}
-	return get(ctx, tx, id)
+	return get(ctx, queries, id)
 }
 
 // Queued returns one page of the queued agent runs that need one of these
 // harnesses, oldest first.
 func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(harnesses)), ",")
-	arguments := []any{runs.Queued}
-	for _, harness := range harnesses {
-		arguments = append(arguments, harness)
-	}
-	rows, err := s.q().QueryContext(ctx, `SELECT `+columns+` FROM runs WHERE status=? AND kind='agent' AND harness IN (`+placeholders+`) ORDER BY seq ASC, id ASC`+fmt.Sprintf(" LIMIT %d OFFSET %d", limit, offset), arguments...)
+	wanted, err := names(harnesses)
 	if err != nil {
 		return nil, err
 	}
-	return scanAll(rows)
+	rows, err := s.pool.ListQueuedRuns(ctx, sqlitedb.ListQueuedRunsParams{
+		Status:     string(runs.Queued),
+		Harnesses:  wanted,
+		PageLimit:  int64(limit),
+		PageOffset: int64(offset),
+	})
+	if err != nil {
+		return nil, err
+	}
+	found := make([]Run, 0, len(rows))
+	for _, row := range rows {
+		run, err := newRun(sqlitedb.GetRunRow(row))
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, run)
+	}
+	return found, nil
 }
 
 // Claim gives a queued run to runner under a lease, inside the caller's
@@ -61,16 +82,19 @@ func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset in
 // run's job in the same transaction, so a cancel that ended the run's job
 // commits before it or after it. It returns ErrContended when the run is no
 // longer queued.
-func (s *Store) Claim(ctx context.Context, tx database.Querier, runID, runner string, leaseUntil, now time.Time) error {
-	res, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,runner=?,lease_expires_at=?,started_at=? WHERE id=? AND status=?`, runs.Next(runs.Queued, runs.Claimed{}), runner, database.Stamp(leaseUntil), database.Stamp(now), runID, runs.Queued)
+func (s *Store) Claim(ctx context.Context, tx *sql.Tx, runID, runner string, leaseUntil, now time.Time) error {
+	claimed, err := s.bind(tx).ClaimRun(ctx, sqlitedb.ClaimRunParams{
+		Status:         string(runs.Next(runs.Queued, runs.Claimed{})),
+		Runner:         runner,
+		LeaseExpiresAt: stamp(leaseUntil),
+		StartedAt:      stamp(now),
+		ID:             runID,
+		FromStatus:     string(runs.Queued),
+	})
 	if err != nil {
 		return err
 	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
+	if claimed == 0 {
 		return ErrContended
 	}
 	return nil
@@ -78,30 +102,39 @@ func (s *Store) Claim(ctx context.Context, tx database.Querier, runID, runner st
 
 // Renew extends a run's lease, inside the caller's transaction tx. The caller
 // holds the run, from LockRunning.
-func (s *Store) Renew(ctx context.Context, tx database.Querier, runID string, leaseUntil time.Time) error {
-	_, err := tx.ExecContext(ctx, `UPDATE runs SET lease_expires_at=? WHERE id=?`, database.Stamp(leaseUntil), runID)
-	return err
+func (s *Store) Renew(ctx context.Context, tx *sql.Tx, runID string, leaseUntil time.Time) error {
+	return s.bind(tx).RenewLease(ctx, sqlitedb.RenewLeaseParams{LeaseExpiresAt: stamp(leaseUntil), ID: runID})
 }
 
 // ExpireLeases marks running runs whose lease has passed as interrupted.
 func (s *Store) ExpireLeases(ctx context.Context) (int64, error) {
-	now := database.Stamp(s.now())
-	result, err := s.q().ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE status=? AND lease_expires_at<=?`, runs.Next(runs.Running, runs.LeaseLost{}), now, runs.Running, now)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	now := stamp(s.now())
+	return s.pool.ExpireLeases(ctx, sqlitedb.ExpireLeasesParams{
+		Status:     string(runs.Next(runs.Running, runs.LeaseLost{})),
+		EndedAt:    now,
+		FromStatus: string(runs.Running),
+		Now:        now,
+	})
 }
 
 // StopForJob cancels a job's queued runs and asks its running run to stop,
 // inside the caller's transaction tx. The caller holds the job's row, so no
 // run of the job becomes active until the transaction ends.
-func (s *Store) StopForJob(ctx context.Context, tx database.Querier, jobID string, now time.Time) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE job_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), database.Stamp(now), jobID, runs.Queued); err != nil {
+func (s *Store) StopForJob(ctx context.Context, tx *sql.Tx, jobID string, now time.Time) error {
+	queries := s.bind(tx)
+	if err := queries.CancelQueuedRuns(ctx, sqlitedb.CancelQueuedRunsParams{
+		Status:     string(runs.Next(runs.Queued, runs.Cancel{})),
+		EndedAt:    stamp(now),
+		JobID:      jobID,
+		FromStatus: string(runs.Queued),
+	}); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE job_id=? AND status=? AND cancel_requested_at IS NULL`, database.Stamp(now), jobID, runs.Running)
-	return err
+	return queries.RequestRunStop(ctx, sqlitedb.RequestRunStopParams{
+		CancelRequestedAt: stamp(now),
+		JobID:             jobID,
+		Status:            string(runs.Running),
+	})
 }
 
 // Queue is the runs no runner has taken yet.
@@ -123,13 +156,11 @@ type HarnessWait struct {
 
 // QueueStats counts the runs no runner has taken yet and dates the oldest.
 func (s *Store) QueueStats(ctx context.Context) (Queue, error) {
-	var queue Queue
-	var oldest sql.NullString
-	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*),MIN(queued_at) FROM runs WHERE status=?`, runs.Queued).Scan(&queue.Waiting, &oldest); err != nil {
+	row, err := s.pool.GetQueueStats(ctx, string(runs.Queued))
+	if err != nil {
 		return Queue{}, err
 	}
-	queue.Oldest = database.ParseTime(oldest)
-	return queue, nil
+	return Queue{Waiting: int(row.Waiting), Oldest: database.ParseTime(sql.NullString{String: row.Oldest, Valid: row.Oldest != ""})}, nil
 }
 
 // RunningRun is a run a runner holds, with the step it is on and the last
@@ -150,53 +181,40 @@ type RunningRun struct {
 // Running returns every running run with the runner that holds it, oldest
 // first.
 func (s *Store) Running(ctx context.Context) ([]RunningRun, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT r.runner,r.id,r.job_id,r.kind,r.reviewer,r.started_at,
-  COALESCE(p.step,''),p.step_started_at,COALESCE(p.action,'')
-  FROM runs r LEFT JOIN run_progress p ON p.run=r.id WHERE r.status=? ORDER BY r.started_at`, runs.Running)
+	rows, err := s.pool.ListRunning(ctx, string(runs.Running))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var running []RunningRun
-	for rows.Next() {
-		var run RunningRun
-		var started, stepStarted sql.NullString
-		if err := rows.Scan(&run.Runner, &run.RunID, &run.JobID, &run.Kind, &run.Reviewer, &started, &run.Step, &stepStarted, &run.Action); err != nil {
-			return nil, err
+	for _, row := range rows {
+		run := RunningRun{
+			Runner:        row.Runner,
+			RunID:         row.ID,
+			JobID:         row.JobID,
+			Kind:          row.Kind,
+			Reviewer:      row.Reviewer,
+			Step:          row.Step.String,
+			StepStartedAt: database.ParseTime(row.StepStartedAt),
+			Action:        row.Action.String,
 		}
-		run.StepStartedAt = database.ParseTime(stepStarted)
-		if at := database.ParseTime(started); at != nil {
+		if at := database.ParseTime(row.StartedAt); at != nil {
 			run.StartedAt = *at
 		}
 		running = append(running, run)
 	}
-	return running, rows.Err()
+	return running, nil
 }
 
 // RunningOn counts the runs that runner holds in the running state, on tx. It
 // implements fleet.Runs.
-func (s *Store) RunningOn(ctx context.Context, tx database.Querier, runner string) (int, error) {
-	var running int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE runner=? AND status=?`, runner, runs.Running).Scan(&running)
-	return running, err
+func (s *Store) RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, error) {
+	running, err := s.bind(tx).CountRunningOn(ctx, sqlitedb.CountRunningOnParams{Runner: runner, Status: string(runs.Running)})
+	return int(running), err
 }
 
 // SnapshotsInUse lists the hashes of the factory snapshots that queued or
 // running runs were queued with, on tx. It implements factory.Runs, so a prune
 // leaves those snapshots alone.
-func (s *Store) SnapshotsInUse(ctx context.Context, tx database.Querier) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT factory_snapshot FROM runs WHERE factory_snapshot<>'' AND status IN (?,?)`, runs.Queued, runs.Running)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var hashes []string
-	for rows.Next() {
-		var hash string
-		if err := rows.Scan(&hash); err != nil {
-			return nil, err
-		}
-		hashes = append(hashes, hash)
-	}
-	return hashes, rows.Err()
+func (s *Store) SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, error) {
+	return s.bind(tx).ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }

@@ -68,7 +68,7 @@ func TestPruneDeletesSnapshotsNothingNeedsAnymore(t *testing.T) {
 
 type failingRuns struct{ err error }
 
-func (r failingRuns) SnapshotsInUse(context.Context, database.Querier) ([]string, error) {
+func (r failingRuns) SnapshotsInUse(context.Context, *sql.Tx) ([]string, error) {
 	return nil, r.err
 }
 

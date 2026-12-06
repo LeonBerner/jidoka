@@ -74,7 +74,7 @@ func (s *Store) SetPRState(ctx context.Context, listed Ticket, update PRUpdate) 
 func (s *Store) watch(ctx context.Context, ticketID string, event jobs.Event, with linked, unchanged bool) (Ticket, bool, error) {
 	var current Ticket
 	var taken bool
-	err := s.inTx(ctx, func(tx querier) error {
+	err := s.inTx(ctx, func(tx transaction) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
 		if err != nil {
 			return err
@@ -145,7 +145,7 @@ type StewardRequeueRequest struct {
 func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request StewardRequeueRequest) (Ticket, bool, error) {
 	var current Ticket
 	var requeued bool
-	err := s.inTx(ctx, func(tx querier) error {
+	err := s.inTx(ctx, func(tx transaction) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, listed.ID)
 		if err != nil {
 			return err
@@ -182,7 +182,7 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request Stewa
 // fetched is not mutated on GitHub.
 func (s *Store) StillShipping(ctx context.Context, listed Ticket) (bool, error) {
 	var ok bool
-	err := s.inTx(ctx, func(tx querier) error {
+	err := s.inTx(ctx, func(tx transaction) error {
 		ticket, err := loadTicket(ctx, tx, listed.ID)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {

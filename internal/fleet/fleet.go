@@ -5,6 +5,7 @@ package fleet
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -26,7 +27,7 @@ type Runs interface {
 	// RunningOn counts the runs that runner holds in the running state, inside
 	// fleet's transaction tx, so the count and the removal that follows it are
 	// one atomic step.
-	RunningOn(ctx context.Context, tx database.Querier, runner string) (int, error)
+	RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, error)
 }
 
 // Runner is one machine or cluster that asks for work, as it last described

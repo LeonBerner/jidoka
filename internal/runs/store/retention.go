@@ -2,11 +2,11 @@ package runstore
 
 import (
 	"context"
-	"strings"
+	"database/sql"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // Pruning says which payload blobs of finished runs have aged out.
@@ -36,44 +36,26 @@ func (r PruneResult) Total() int64 {
 
 // PruneBlobs deletes the aged activity events, patches and progress of
 // finished runs, inside the caller's transaction tx, keeping the runs and their
-// stages. The caller names the jobs that keep theirs. The list may not be so
-// long that the engine cannot bind it. No run resumes from these blobs, so the
-// caller need not hold the jobs' rows.
-func (s *Store) PruneBlobs(ctx context.Context, tx database.Querier, p Pruning) (PruneResult, error) {
-	query := `SELECT r.id FROM runs r
-  WHERE r.status NOT IN (?,?)
-    AND r.ended_at IS NOT NULL
-    AND r.ended_at < ?`
-	args := []any{runs.Queued, runs.Running, database.Stamp(p.BlobsBefore)}
-	if len(p.ProtectedJobs) > 0 {
-		query += `
-    AND r.job_id NOT IN (` + placeholders(len(p.ProtectedJobs)) + `)`
-		args = append(args, toAny(p.ProtectedJobs)...)
+// stages. The caller names the jobs that keep theirs. No run resumes from these
+// blobs, so the caller need not hold the jobs' rows.
+func (s *Store) PruneBlobs(ctx context.Context, tx *sql.Tx, p Pruning) (PruneResult, error) {
+	protected, err := names(p.ProtectedJobs)
+	if err != nil {
+		return PruneResult{}, err
 	}
-	query += `
-    AND NOT EXISTS (
-      SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (?,?)
-    )`
-	args = append(args, runs.Queued, runs.Running)
+	queries := s.bind(tx)
+	queued, running := string(runs.Queued), string(runs.Running)
+	before := stamp(p.BlobsBefore)
 
 	var result PruneResult
-	for _, target := range []struct {
-		table string
-		count *int64
-	}{
-		{"run_activity_events", &result.ActivityEvents},
-		{"run_patches", &result.Patches},
-		{"run_progress", &result.Progress},
-	} {
-		res, err := tx.ExecContext(ctx, `DELETE FROM `+target.table+` WHERE run IN (`+query+`)`, args...)
-		if err != nil {
-			return result, err
-		}
-		if *target.count, err = res.RowsAffected(); err != nil {
-			return result, err
-		}
+	if result.ActivityEvents, err = queries.PruneEvents(ctx, sqlitedb.PruneEventsParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
+		return result, err
 	}
-	return result, nil
+	if result.Patches, err = queries.PrunePatches(ctx, sqlitedb.PrunePatchesParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
+		return result, err
+	}
+	result.Progress, err = queries.PruneProgress(ctx, sqlitedb.PruneProgressParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected})
+	return result, err
 }
 
 // ExpiredCheckpoint is a saved checkpoint old enough to prune, and the job
@@ -88,51 +70,26 @@ type ExpiredCheckpoint struct {
 // It is only where to look. Whether a job will still resume from one is for the
 // job's owner to say once it holds the job's row, because the list is stale as
 // soon as it is read. Pass the runs that are still free to DeleteCheckpoints.
-func (s *Store) ExpiredCheckpoints(ctx context.Context, tx database.Querier, cutoff time.Time) ([]ExpiredCheckpoint, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.job_id FROM runs r
-  JOIN run_checkpoints c ON c.run = r.id
-  WHERE r.status NOT IN (?,?)
-    AND r.ended_at IS NOT NULL
-    AND r.ended_at < ?
-    AND NOT EXISTS (
-      SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (?,?)
-    )`, runs.Queued, runs.Running, database.Stamp(cutoff), runs.Queued, runs.Running)
+func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, cutoff time.Time) ([]ExpiredCheckpoint, error) {
+	rows, err := s.bind(tx).ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(cutoff)})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var expired []ExpiredCheckpoint
-	for rows.Next() {
-		var c ExpiredCheckpoint
-		if err := rows.Scan(&c.RunID, &c.JobID); err != nil {
-			return nil, err
-		}
-		expired = append(expired, c)
+	expired := make([]ExpiredCheckpoint, len(rows))
+	for i, row := range rows {
+		expired[i] = ExpiredCheckpoint{RunID: row.ID, JobID: row.JobID}
 	}
-	return expired, rows.Err()
+	return expired, nil
 }
 
 // DeleteCheckpoints deletes the checkpoints of the given runs, inside the
 // caller's transaction tx, and returns how many it deleted. The caller holds the
 // row of the job of every run it names, as LatestCheckpointTx requires, and has
 // seen that no job will resume from them.
-func (s *Store) DeleteCheckpoints(ctx context.Context, tx database.Querier, runIDs []string) (int64, error) {
-	if len(runIDs) == 0 {
-		return 0, nil
-	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (`+placeholders(len(runIDs))+`)`, toAny(runIDs)...)
+func (s *Store) DeleteCheckpoints(ctx context.Context, tx *sql.Tx, runIDs []string) (int64, error) {
+	list, err := names(runIDs)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
-}
-
-func placeholders(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
-
-func toAny(values []string) []any {
-	converted := make([]any, len(values))
-	for i, value := range values {
-		converted[i] = value
-	}
-	return converted
+	return s.bind(tx).DeleteCheckpoints(ctx, list)
 }

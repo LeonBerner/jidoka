@@ -2,12 +2,14 @@ package runstore
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // IngestEvents stores a running run's activity in order and returns the highest
@@ -19,14 +21,16 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 		return 0, errors.New("event batch too large")
 	}
 	var cursor int64
-	err := s.db.InTx(ctx, func(tx database.Querier) error {
+	err := s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error {
 		if _, err := s.LockRunning(ctx, tx, runID); err != nil {
 			return err
 		}
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence),0) FROM run_activity_events WHERE run=?`, runID).Scan(&cursor); err != nil {
+		queries := s.bind(tx)
+		var err error
+		if cursor, err = queries.GetLastEventSequence(ctx, runID); err != nil {
 			return err
 		}
-		now, err := loadProgress(ctx, tx, runID)
+		now, err := loadProgress(ctx, queries, runID)
 		if err != nil {
 			return err
 		}
@@ -36,8 +40,8 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 				return errors.New("invalid run event")
 			}
 			if event.Sequence <= cursor {
-				var previous string
-				if err = tx.QueryRowContext(ctx, `SELECT body FROM run_activity_events WHERE run=? AND sequence=?`, runID, event.Sequence).Scan(&previous); err != nil {
+				previous, err := queries.GetEventBody(ctx, sqlitedb.GetEventBodyParams{Run: runID, Sequence: event.Sequence})
+				if err != nil {
 					return err
 				}
 				var left, right any
@@ -53,13 +57,13 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 			if event.Sequence != cursor+1 {
 				return fmt.Errorf("event sequence gap after %d", cursor)
 			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO run_activity_events(run,sequence,body) VALUES(?,?,?)`, runID, event.Sequence, string(raw)); err != nil {
+			if err = queries.InsertEvent(ctx, sqlitedb.InsertEventParams{Run: runID, Sequence: event.Sequence, Body: string(raw)}); err != nil {
 				return err
 			}
 			cursor = event.Sequence
 			now.note(event)
 		}
-		return saveProgress(ctx, tx, runID, now)
+		return saveProgress(ctx, queries, runID, now)
 	})
 	return cursor, err
 }
@@ -67,17 +71,13 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 // Events returns one page of a run's activity after a cursor.
 func (s *Store) Events(ctx context.Context, runID string, after int64) (runnerv1.RunEventPage, error) {
 	page := runnerv1.RunEventPage{Cursor: after, Events: []json.RawMessage{}}
-	rows, err := s.q().QueryContext(ctx, `SELECT sequence,body FROM run_activity_events WHERE run=? AND sequence>? ORDER BY sequence LIMIT 128`, runID, after)
+	rows, err := s.pool.ListEvents(ctx, sqlitedb.ListEventsParams{Run: runID, After: after})
 	if err != nil {
 		return page, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var body string
-		if err = rows.Scan(&page.Cursor, &body); err != nil {
-			return page, err
-		}
-		page.Events = append(page.Events, json.RawMessage(body))
+	for _, row := range rows {
+		page.Cursor = row.Sequence
+		page.Events = append(page.Events, json.RawMessage(row.Body))
 	}
-	return page, rows.Err()
+	return page, nil
 }
