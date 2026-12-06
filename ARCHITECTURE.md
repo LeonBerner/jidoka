@@ -170,10 +170,11 @@ the pipeline's `timeout` or `server.run_timeout`. A step that prints nothing for
 records tokens and cost reported by agents, but does not enforce a spend cap. Use your model
 provider's spend limits.
 
-A job's lifecycle is one pure function, `jobs.Decide(job, event)`, which returns the job it
-becomes and its effects (messages, log entries, checkpoints to drop, linked jobs to start).
-It does no I/O: storage loads the job, asks `Decide`, and records the answer. A run's
-lifecycle is the same, in `runs.Decide`. The common moves:
+A job's lifecycle is one pure function, `jobs.Decide`. It takes a job and an event and
+returns the job that results, with its effects, such as messages, log entries, checkpoints
+to drop and linked jobs to start. `Decide` does no I/O. Storage loads the job, calls
+`Decide` and records the result. `runs.Decide` does the same for a run. The table lists the
+common moves:
 
 | From | Event | To |
 | --- | --- | --- |
@@ -210,13 +211,14 @@ lifecycle is the same, in `runs.Decide`. The common moves:
 | done | run again | working |
 | cancelled | run again | working |
 
-A run is refused when the control plane cannot start it: its pipeline is gone, its run
-timeout is used up, its repository or token cannot be reached, or its checkpoint cannot be
-loaded. A job the control plane cannot run at all (its pipeline is gone, or its runner was
-lost three times) fails with `cannot run`. Every other state and event, including the moves
-a job cannot make, is in
-[`internal/jobs/testdata/decide.golden`](internal/jobs/testdata/decide.golden), and a test
-checks each row above against it.
+The control plane refuses a run that a runner has claimed when the run's pipeline is gone,
+its run timeout is used up, its repository or token cannot be reached, or its checkpoint
+cannot be loaded. A job fails with `cannot run` before a run is queued, when its pipeline
+is gone or its runner was lost three times. The golden table in
+[`internal/jobs/testdata/decide.golden`](internal/jobs/testdata/decide.golden) lists every
+state against every event, including the moves a job cannot make. A test checks each row
+of the table above against it.
+
 
 ## Intake
 
