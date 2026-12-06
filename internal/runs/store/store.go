@@ -1,10 +1,8 @@
 // Package runstore stores runs: the attempts to carry out a job on a runner,
 // and what each leaves behind. It owns the runs table and the tables of a
 // run's activity events, progress, stages, patch and checkpoint, and no other
-// module writes them. Package jobstore reads them in joins with its jobs in
-// two places only: the ledger and the stats, in ledger.go and stats.go. That
-// SQL is hand-written until #120 moves it to the insights module, and it is the
-// only code outside tests that still runs SQL through database.DB.Q.
+// module queries them. The reads in ended.go answer what the insights module
+// asks about runs, and it joins them to the jobs in Go.
 // The store knows no job. The core in package runs decides what becomes of a
 // run; this package records it.
 //

@@ -161,3 +161,26 @@ SELECT cursor FROM source_cursors WHERE source = sqlc.arg(source) AND repo = sql
 -- name: SetCursor :exec
 INSERT INTO source_cursors(source, repo, cursor) VALUES(sqlc.arg(source), sqlc.arg(repo), sqlc.arg(cursor))
 ON CONFLICT(source, repo) DO UPDATE SET cursor = excluded.cursor;
+
+-- name: ListRepos :many
+-- Every repository a job was made for, which the dashboard offers as a filter.
+SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo;
+
+-- name: ListJobsMovedSince :many
+-- The facts of the jobs that were created, changed, opened a pull request or merged at or
+-- after a time, in the order they were made. An empty repo matches all.
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE (created_at >= CAST(sqlc.arg(since) AS TEXT) OR updated_at >= CAST(sqlc.arg(since) AS TEXT)
+    OR pr_opened_at >= CAST(sqlc.arg(since) AS TEXT) OR merged_at >= CAST(sqlc.arg(since) AS TEXT))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+ORDER BY seq;
+
+-- name: ListMergedJobs :many
+-- The facts of the jobs whose pull request merged at or after a time, in the order they were
+-- made. An empty repo matches all.
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE merged_at >= CAST(sqlc.arg(since) AS TEXT)
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+ORDER BY seq;

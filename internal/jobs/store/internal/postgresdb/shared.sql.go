@@ -792,6 +792,119 @@ func (q *Queries) ListJobsInState(ctx context.Context, state string) ([]Job, err
 	return items, nil
 }
 
+const listJobsMovedSince = `-- name: ListJobsMovedSince :many
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE (created_at >= CAST($1 AS TEXT) OR updated_at >= CAST($1 AS TEXT)
+    OR pr_opened_at >= CAST($1 AS TEXT) OR merged_at >= CAST($1 AS TEXT))
+  AND (CAST($2 AS TEXT) = '' OR repo = $2)
+ORDER BY seq
+`
+
+type ListJobsMovedSinceParams = sqlitedb.ListJobsMovedSinceParams
+
+type ListJobsMovedSinceRow = sqlitedb.ListJobsMovedSinceRow
+
+// The facts of the jobs that were created, changed, opened a pull request or merged at or
+// after a time, in the order they were made. An empty repo matches all.
+func (q *Queries) ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJobsMovedSince, arg.Since, arg.Repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobsMovedSinceRow
+	for rows.Next() {
+		var i ListJobsMovedSinceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.Origin,
+			&i.Repo,
+			&i.Agent,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrOpenedAt,
+			&i.MergedAt,
+			&i.FirstReviewAt,
+			&i.PrState,
+			&i.HumanReviews,
+			&i.HumanCommits,
+			&i.StewardRetries,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMergedJobs = `-- name: ListMergedJobs :many
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE merged_at >= CAST($1 AS TEXT)
+  AND (CAST($2 AS TEXT) = '' OR repo = $2)
+ORDER BY seq
+`
+
+type ListMergedJobsParams = sqlitedb.ListMergedJobsParams
+
+type ListMergedJobsRow = sqlitedb.ListMergedJobsRow
+
+// The facts of the jobs whose pull request merged at or after a time, in the order they were
+// made. An empty repo matches all.
+func (q *Queries) ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMergedJobs, arg.Since, arg.Repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMergedJobsRow
+	for rows.Next() {
+		var i ListMergedJobsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.Origin,
+			&i.Repo,
+			&i.Agent,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrOpenedAt,
+			&i.MergedAt,
+			&i.FirstReviewAt,
+			&i.PrState,
+			&i.HumanReviews,
+			&i.HumanCommits,
+			&i.StewardRetries,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenPRJobs = `-- name: ListOpenPRJobs :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha FROM jobs
 WHERE state IN ($1, $2, $3) AND COALESCE(pr_number, 0) > 0 AND (COALESCE(pr_state, '') = '' OR pr_state = CAST($4 AS TEXT))
@@ -977,6 +1090,34 @@ func (q *Queries) ListProtectedJobs(ctx context.Context, arg ListProtectedJobsPa
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRepos = `-- name: ListRepos :many
+SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo
+`
+
+// Every repository a job was made for, which the dashboard offers as a filter.
+func (q *Queries) ListRepos(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listRepos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var repo string
+		if err := rows.Scan(&repo); err != nil {
+			return nil, err
+		}
+		items = append(items, repo)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

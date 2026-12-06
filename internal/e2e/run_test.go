@@ -31,6 +31,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -488,7 +489,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 1 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
-	if figures, err := s.store.JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
+	if figures, err := insights.New(s.store, s.runs).JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
 	// jidoka pr open created the pull request once against the default
@@ -656,7 +657,7 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	if err != nil || got.StewardRetries != 1 {
 		t.Fatalf("job = %+v, err = %v", got, err)
 	}
-	stats, err := s.store.Stats(t.Context(), 7, "")
+	stats, err := insights.New(s.store, s.runs).Stats(t.Context(), 7, "")
 	if err != nil || stats.Touches.Reruns != 0 {
 		t.Fatalf("stats.Touches = %+v, err = %v", stats.Touches, err)
 	}

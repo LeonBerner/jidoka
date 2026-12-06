@@ -26,6 +26,9 @@ func openStore(t *testing.T) *Store {
 	return New(db, runstore.New(db))
 }
 
+// q runs the SQL a test uses to set up or check a table directly.
+func (s *Store) q() databasetest.Querier { return databasetest.SQL(s.db) }
+
 func request(key string) NewJob {
 	return NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key}
 }

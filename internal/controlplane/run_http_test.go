@@ -13,6 +13,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -207,9 +208,9 @@ func TestJobCostMatchesJobFigures(t *testing.T) {
 		}
 	}
 	// stored is what the job's figures say, read from the store.
-	stored := func() jobstore.Figures {
+	stored := func() insights.Figures {
 		t.Helper()
-		figures, err := f.store.JobFigures(t.Context(), created.Id)
+		figures, err := f.server.insights.JobFigures(t.Context(), created.Id)
 		if err != nil {
 			t.Fatal(err)
 		}

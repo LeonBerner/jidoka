@@ -53,6 +53,7 @@ var controlPlane = []string{
 	"internal/identity/...",
 	"internal/fleet/...",
 	"internal/jobs/store/...",
+	"internal/insights/...",
 	"internal/sources/...",
 	"internal/factory/...",
 	"internal/triggers/...",
@@ -126,6 +127,11 @@ var rules = []rule{
 		from:    []string{"internal/jobs/store/..."},
 		mayOnly: append(append([]string{"internal/database/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
 		why:     "the jobs store records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
+	},
+	{
+		from:    []string{"internal/insights/..."},
+		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
+		why:     "insights owns no table: it reads facts from the jobs store and the runs store and joins them itself, so it holds no SQL and never imports the database",
 	},
 
 	{

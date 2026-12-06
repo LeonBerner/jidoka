@@ -1,4 +1,4 @@
-package jobstore
+package insights
 
 import (
 	"math"
@@ -6,16 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // timedRun queues a run at start, starts it waitMinutes later and ends it
 // runMinutes after that, moving the job to state.
-func timedRun(t *testing.T, store *Store, at *time.Time, job Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
+func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 	timedRun(t, store, &at, second, runs.Failed, jobs.Failed, 3, 2)
 	createJob(t, store, "api:waiting")
 
-	stats, err := store.Stats(t.Context(), 7, "")
+	stats, err := store.insights.Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,25 +75,66 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 	if len(stats.Repos) != 2 || stats.Repos[0].Name != "owner/repo" {
 		t.Fatalf("repos = %+v", stats.Repos)
 	}
-	if len(stats.Sources) != 2 || stats.Sources[0].Name != OriginAPI || stats.Sources[0].Total != 2 || stats.Sources[1].Name != "linear" || stats.Sources[1].Done != 1 || *stats.Sources[1].RunMillis != 10*60_000 {
+	if len(stats.Sources) != 2 || stats.Sources[0].Name != jobstore.OriginAPI || stats.Sources[0].Total != 2 || stats.Sources[1].Name != "linear" || stats.Sources[1].Done != 1 || *stats.Sources[1].RunMillis != 10*60_000 {
 		t.Fatalf("sources = %+v", stats.Sources)
 	}
 }
 
 func TestStatsWithNothingHasNoRates(t *testing.T) {
-	stats, err := openStore(t).Stats(t.Context(), 14, "")
+	stats, err := openStore(t).insights.Stats(t.Context(), 14, "")
 	if err != nil || stats.SuccessRate != nil || stats.RunMillis.Median != nil || len(stats.Daily) != 14 || stats.Pipelines == nil || stats.Sources == nil || stats.Models == nil || stats.ModelSteps == nil || stats.Repositories == nil || stats.CostPerMergedPR != nil || stats.MonthSpend.CostPerMergedPR != nil || stats.Steward != (StewardStats{}) || stats.MergeGate != (StatsMergeGate{}) {
 		t.Fatalf("stats = %+v, err = %v", stats, err)
 	}
 }
 
+// A run that paused at a gate did not fail, so it does not count against the
+// success rate, and its job is waiting rather than done.
+func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
+	store := openStore(t)
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return now })
+
+	succeeded := createJob(t, store, "api:stats-ok")
+	timedRun(t, store, &now, succeeded, runs.Succeeded, jobs.Done, 1, 5)
+
+	waiting := createJob(t, store, "api:stats-wait")
+	if _, err := store.QueueRun(t.Context(), waiting.ID, "claude", nil); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID })
+	if err != nil || claim == nil {
+		t.Fatalf("claim = %v, err = %v", claim, err)
+	}
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Waiting}, endedAs(jobs.Waiting), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	failed := createJob(t, store, "api:stats-fail")
+	timedRun(t, store, &now, failed, runs.Failed, jobs.Failed, 1, 2)
+	createJob(t, store, "api:stats-active")
+
+	stats, err := store.insights.Stats(t.Context(), 7, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (JobCounts{Total: 4, Active: 1, Waiting: 1, Done: 1, Failed: 1}); stats.Jobs != want {
+		t.Fatalf("jobs = %+v, want %+v", stats.Jobs, want)
+	}
+	if want := (RunCounts{Total: 3, Succeeded: 1, Failed: 1}); stats.Runs != want {
+		t.Fatalf("runs = %+v, want %+v", stats.Runs, want)
+	}
+	if stats.SuccessRate == nil || *stats.SuccessRate != 0.5 {
+		t.Fatalf("success rate = %v, want 0.5", stats.SuccessRate)
+	}
+}
+
 // runTo claims the job's next run and ends it with end and stages.
-func runTo(t *testing.T, store *Store, job Job, end runEnd, stages ...runnerv1.StageResult) {
+func runTo(t *testing.T, store fixture, job jobstore.Job, end runEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
 	runWithStatus(t, store, job, runs.Succeeded, end, stages...)
 }
 
-func runWithStatus(t *testing.T, store *Store, job Job, status runs.State, end runEnd, stages ...runnerv1.StageResult) {
+func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.State, end runEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
 		t.Fatal(err)
@@ -147,7 +188,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	}
 	reviewed := clock(11, 0)
 	at = clock(12, 1)
-	if _, _, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 7, State: jobs.PRMerged, At: clock(12, 0), OpenedAt: opened, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, listed[0], jobstore.PRUpdate{Number: 7, State: jobs.PRMerged, At: clock(12, 0), OpenedAt: opened, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -165,7 +206,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		runnerv1.StageResult{Name: "merge", State: string(runs.Succeeded)})
 	createJob(t, store, "api:no-pr")
 
-	stats, err := store.Stats(ctx, 7, "")
+	stats, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +238,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	if _, err := store.Rerun(ctx, merged.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if stats, err = store.Stats(ctx, 7, ""); err != nil || stats.PRs.Opened != 1 || stats.Cycle.Merged != 0 || stats.Touches.PerPR != nil || stats.Cycle.ToMerge.Median != nil {
+	if stats, err = store.insights.Stats(ctx, 7, ""); err != nil || stats.PRs.Opened != 1 || stats.Cycle.Merged != 0 || stats.Touches.PerPR != nil || stats.Cycle.ToMerge.Median != nil {
 		t.Fatalf("stats = %+v, err = %v", stats, err)
 	}
 	// When the rerun's new pull request merges, only the new generation's
@@ -209,17 +250,17 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rerunJob Job
+	var rerunJob jobstore.Job
 	for _, item := range listed {
 		if item.ID == merged.ID {
 			rerunJob = item
 		}
 	}
 	at = clock(16, 0)
-	if _, _, err := store.SetPRState(ctx, rerunJob, PRUpdate{Number: 9, State: jobs.PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &jobs.Reviews{}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, rerunJob, jobstore.PRUpdate{Number: 9, State: jobs.PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &jobs.Reviews{}}); err != nil {
 		t.Fatal(err)
 	}
-	if stats, err = store.Stats(ctx, 7, ""); err != nil || stats.Touches.Replies != 0 || stats.Touches.Reruns != 1 || stats.Touches.Reviews != 0 || stats.Touches.PerPR == nil || *stats.Touches.PerPR != 1 {
+	if stats, err = store.insights.Stats(ctx, 7, ""); err != nil || stats.Touches.Replies != 0 || stats.Touches.Reruns != 1 || stats.Touches.Reviews != 0 || stats.Touches.PerPR == nil || *stats.Touches.PerPR != 1 {
 		t.Fatalf("touches after rerun merge = %+v, err = %v", stats.Touches, err)
 	}
 }
@@ -263,7 +304,7 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}})
 
 	// 7-day stats on May 20: rolling window is May 14..20, MTD is May 1..20.
-	stats, err := store.Stats(ctx, 7, "")
+	stats, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +333,7 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	}
 
 	// Filtering to the purely unmetered repo must NEVER report $0.00 as CostPerMergedPR.
-	unmeteredStats, err := store.Stats(ctx, 7, "owner/unmetered")
+	unmeteredStats, err := store.insights.Stats(ctx, 7, "owner/unmetered")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +380,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	}
 	at = at.Add(30 * time.Minute)
 	reviewedAt := at.Add(-10 * time.Minute)
-	if _, _, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 10, State: jobs.PRMerged, At: at, OpenedAt: openedA1, Reviews: &jobs.Reviews{Count: 1, First: &reviewedAt}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, listed[0], jobstore.PRUpdate{Number: 10, State: jobs.PRMerged, At: at, OpenedAt: openedA1, Reviews: &jobs.Reviews{Count: 1, First: &reviewedAt}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -374,7 +415,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: int64Ptr(8_000), Cost: float64Ptr(0.80), Agents: claude})
 
 	// Unfiltered stats: sees both repos.
-	all, err := store.Stats(ctx, 7, "")
+	all, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +484,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	}
 
 	// Filtered to owner/app: excludes owner/api everywhere, while keeping Repositories unfiltered.
-	filtered, err := store.Stats(ctx, 7, "owner/app")
+	filtered, err := store.insights.Stats(ctx, 7, "owner/app")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +506,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	stewardRetry := func(job Job, pr int, attempt int, at *time.Time) Job {
+	stewardRetry := func(job jobstore.Job, pr int, attempt int, at *time.Time) jobstore.Job {
 		t.Helper()
 		*at = at.Add(time.Minute)
 		if _, _, err := store.Apply(ctx, job.ID, runEnd{
@@ -480,7 +521,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 			t.Fatal(err)
 		}
 		*at = at.Add(time.Minute)
-		updated, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+		updated, requeued, err := store.StewardRequeue(ctx, listed, jobstore.StewardRequeueRequest{
 			MaxRetries: 5,
 			Prompt:     "PR Steward fix",
 		})
@@ -561,7 +602,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := store.Stats(ctx, 7, "")
+	all, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +610,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatalf("all steward = %+v, want {Retries:4 Rescued:2}", all.Steward)
 	}
 
-	app, err := store.Stats(ctx, 7, "owner/app")
+	app, err := store.insights.Stats(ctx, 7, "owner/app")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +618,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatalf("app steward = %+v, want {Retries:3 Rescued:1}", app.Steward)
 	}
 
-	apiStats, err := store.Stats(ctx, 7, "owner/api")
+	apiStats, err := store.insights.Stats(ctx, 7, "owner/api")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -590,7 +631,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	createInRepo := func(key, repo string) Job {
+	createInRepo := func(key, repo string) jobstore.Job {
 		t.Helper()
 		req := request(key)
 		req.Repo = repo
@@ -705,14 +746,14 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	}
 	for _, tk := range listed {
 		if tk.ID == apiAuto.ID {
-			if _, _, err := store.SetPRState(ctx, tk, PRUpdate{Number: 10, State: jobs.PRMerged, At: at.Add(40 * time.Minute), OpenedAt: at, Reviews: &jobs.Reviews{}}); err != nil {
+			if _, _, err := store.SetPRState(ctx, tk, jobstore.PRUpdate{Number: 10, State: jobs.PRMerged, At: at.Add(40 * time.Minute), OpenedAt: at, Reviews: &jobs.Reviews{}}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 
 	// Unfiltered 7-day window.
-	all7, err := store.Stats(ctx, 7, "")
+	all7, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -731,7 +772,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	}
 
 	// Filtered to owner/app (7d).
-	app7, err := store.Stats(ctx, 7, "owner/app")
+	app7, err := store.insights.Stats(ctx, 7, "owner/app")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -750,7 +791,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	}
 
 	// Filtered to owner/api (7d).
-	api7, err := store.Stats(ctx, 7, "owner/api")
+	api7, err := store.insights.Stats(ctx, 7, "owner/api")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -769,7 +810,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	}
 
 	// Unfiltered 30-day window includes the June 1 job.
-	all30, err := store.Stats(ctx, 30, "")
+	all30, err := store.insights.Stats(ctx, 30, "")
 	if err != nil {
 		t.Fatal(err)
 	}

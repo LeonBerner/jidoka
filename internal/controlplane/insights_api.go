@@ -10,7 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/insights"
 )
 
 // usageDays is how far back the usage charts on Home look, and how far the
@@ -31,7 +31,7 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 	if days < 1 || days > maxStatsDays {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("days must be a whole number from 1 to 90"))
 	}
-	stats, err := a.server.store.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository))
+	stats, err := a.server.insights.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository))
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -62,7 +62,7 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 	if request.Msg.Since != nil {
 		since = request.Msg.Since.AsTime()
 	}
-	ledger, err := a.server.store.Ledger(ctx, request.Msg.Repository, since)
+	ledger, err := a.server.insights.Ledger(ctx, request.Msg.Repository, since)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -84,11 +84,11 @@ func measured(milliseconds *int64) *durationpb.Duration {
 	return durationpb.New(time.Duration(*milliseconds) * time.Millisecond)
 }
 
-func spreadMessage(spread jobstore.Spread) *jidokav1.DurationSpread {
+func spreadMessage(spread insights.Spread) *jidokav1.DurationSpread {
 	return &jidokav1.DurationSpread{Median: measured(spread.Median), P90: measured(spread.P90)}
 }
 
-func jobTotals(counts jobstore.JobCounts) *jidokav1.JobTotals {
+func jobTotals(counts insights.JobCounts) *jidokav1.JobTotals {
 	return &jidokav1.JobTotals{
 		Total:     int32(counts.Total),
 		Active:    int32(counts.Active),
@@ -99,7 +99,7 @@ func jobTotals(counts jobstore.JobCounts) *jidokav1.JobTotals {
 	}
 }
 
-func statsGroups(groups []jobstore.StatsGroup) []*jidokav1.StatsGroup {
+func statsGroups(groups []insights.StatsGroup) []*jidokav1.StatsGroup {
 	messages := make([]*jidokav1.StatsGroup, 0, len(groups))
 	for _, group := range groups {
 		messages = append(messages, &jidokav1.StatsGroup{
@@ -117,7 +117,7 @@ func statsGroups(groups []jobstore.StatsGroup) []*jidokav1.StatsGroup {
 	return messages
 }
 
-func modelStats(models []jobstore.ModelStats) []*jidokav1.ModelStats {
+func modelStats(models []insights.ModelStats) []*jidokav1.ModelStats {
 	messages := make([]*jidokav1.ModelStats, 0, len(models))
 	for _, model := range models {
 		messages = append(messages, &jidokav1.ModelStats{
@@ -146,7 +146,7 @@ func modelStats(models []jobstore.ModelStats) []*jidokav1.ModelStats {
 	return messages
 }
 
-func statsMessage(stats jobstore.Stats) *jidokav1.GetStatsResponse {
+func statsMessage(stats insights.Stats) *jidokav1.GetStatsResponse {
 	response := &jidokav1.GetStatsResponse{
 		Days:            int32(stats.Days),
 		Repository:      stats.Repo,

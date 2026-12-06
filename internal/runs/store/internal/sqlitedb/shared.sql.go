@@ -609,6 +609,120 @@ func (q *Queries) ListActiveAgentJobs(ctx context.Context, arg ListActiveAgentJo
 	return items, nil
 }
 
+const listEndedAgentStages = `-- name: ListEndedAgentStages :many
+SELECT s.run, s.name, s.state, s.tokens, s.cost, CAST(s.cost_unknown AS BIGINT) AS cost_unknown, s.duration_millis, s.agents
+FROM run_stages s JOIN runs r ON r.id = s.run
+WHERE r.ended_at >= ?1 AND s.state <> ?2 AND s.agents <> ''
+ORDER BY r.seq, r.id, s.position
+`
+
+type ListEndedAgentStagesParams struct {
+	Since   sql.NullString
+	Skipped string
+}
+
+type ListEndedAgentStagesRow struct {
+	Run            string
+	Name           string
+	State          string
+	Tokens         sql.NullInt64
+	Cost           sql.NullFloat64
+	CostUnknown    int64
+	DurationMillis int64
+	Agents         string
+}
+
+// The stages that ran an agent and were not skipped, of the runs ListEndedRuns lists, in
+// the same order.
+func (q *Queries) ListEndedAgentStages(ctx context.Context, arg ListEndedAgentStagesParams) ([]ListEndedAgentStagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEndedAgentStages, arg.Since, arg.Skipped)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEndedAgentStagesRow
+	for rows.Next() {
+		var i ListEndedAgentStagesRow
+		if err := rows.Scan(
+			&i.Run,
+			&i.Name,
+			&i.State,
+			&i.Tokens,
+			&i.Cost,
+			&i.CostUnknown,
+			&i.DurationMillis,
+			&i.Agents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEndedRuns = `-- name: ListEndedRuns :many
+SELECT r.id, r.job_id, r.status, r.queued_at, r.started_at, r.ended_at,
+  CAST(COALESCE(r.tokens, (SELECT SUM(s.tokens) FROM run_stages s WHERE s.run = r.id), 0) AS BIGINT) AS tokens,
+  COALESCE(r.cost, (SELECT SUM(s.cost) FROM run_stages s WHERE s.run = r.id)) AS cost,
+  EXISTS (SELECT 1 FROM run_stages s WHERE s.run = r.id AND s.cost_unknown <> 0) AS cost_unknown
+FROM runs r
+WHERE r.ended_at >= ?1
+ORDER BY r.seq, r.id
+`
+
+type ListEndedRunsRow struct {
+	ID          string
+	JobID       string
+	Status      string
+	QueuedAt    sql.NullString
+	StartedAt   sql.NullString
+	EndedAt     sql.NullString
+	Tokens      int64
+	Cost        sql.NullFloat64
+	CostUnknown bool
+}
+
+// The runs that ended since a time, oldest first, with what each used. A run that
+// reported no tokens or cost takes the sum of its stages'.
+func (q *Queries) ListEndedRuns(ctx context.Context, since sql.NullString) ([]ListEndedRunsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEndedRuns, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEndedRunsRow
+	for rows.Next() {
+		var i ListEndedRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Status,
+			&i.QueuedAt,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Tokens,
+			&i.Cost,
+			&i.CostUnknown,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEvents = `-- name: ListEvents :many
 SELECT sequence, body FROM run_activity_events WHERE run = ?1 AND sequence > ?2 ORDER BY sequence LIMIT 128
 `
@@ -843,6 +957,39 @@ func (q *Queries) ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJo
 			return nil, err
 		}
 		items = append(items, job_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunTimes = `-- name: ListRunTimes :many
+SELECT started_at, ended_at FROM runs WHERE job_id = ?1 AND started_at IS NOT NULL
+`
+
+type ListRunTimesRow struct {
+	StartedAt sql.NullString
+	EndedAt   sql.NullString
+}
+
+// When each started run of a job started and ended. A run that is still going has no end.
+func (q *Queries) ListRunTimes(ctx context.Context, jobID string) ([]ListRunTimesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRunTimes, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRunTimesRow
+	for rows.Next() {
+		var i ListRunTimesRow
+		if err := rows.Scan(&i.StartedAt, &i.EndedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

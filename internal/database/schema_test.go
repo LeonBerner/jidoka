@@ -52,7 +52,7 @@ func TestEnginesShareOneMigrationHistory(t *testing.T) {
 
 func TestDatabaseEnforcesForeignKeys(t *testing.T) {
 	db := databasetest.Open(t)
-	_, err := db.Q().ExecContext(t.Context(), `INSERT INTO sessions(id,token_hash,auth_method,user_id,created_at,last_seen_at,idle_expires_at,expires_at)
+	_, err := databasetest.SQL(db).ExecContext(t.Context(), `INSERT INTO sessions(id,token_hash,auth_method,user_id,created_at,last_seen_at,idle_expires_at,expires_at)
   VALUES('s','h','github','nobody','t','t','t','t')`)
 	if err == nil {
 		t.Fatal("a session for a user that does not exist was stored")
@@ -146,7 +146,7 @@ func newShape() schemaShape {
 
 func queryStrings(t *testing.T, db *database.DB, query string, args ...any) []string {
 	t.Helper()
-	rows, err := db.Q().QueryContext(t.Context(), query, args...)
+	rows, err := databasetest.SQL(db).QueryContext(t.Context(), query, args...)
 	if err != nil {
 		t.Fatalf("%s: %v", query, err)
 	}
@@ -178,7 +178,7 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 	}
 	tables := queryStrings(t, db, `SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'goose_db_version'`)
 	for _, table := range tables {
-		rows, err := db.Q().QueryContext(t.Context(), `SELECT name,type,"notnull",COALESCE(dflt_value,''),pk FROM pragma_table_info(?) ORDER BY pk`, table)
+		rows, err := databasetest.SQL(db).QueryContext(t.Context(), `SELECT name,type,"notnull",COALESCE(dflt_value,''),pk FROM pragma_table_info(?) ORDER BY pk`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -210,7 +210,7 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 			shape.PrimaryKeys[table] = strings.Join(key, ", ")
 		}
 
-		rows, err = db.Q().QueryContext(t.Context(), `SELECT name,"unique",origin,partial FROM pragma_index_list(?) WHERE origin<>'pk'`, table)
+		rows, err = databasetest.SQL(db).QueryContext(t.Context(), `SELECT name,"unique",origin,partial FROM pragma_index_list(?) WHERE origin<>'pk'`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +229,7 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 		rows.Close()
 		for _, found := range indexes {
 			var columns []string
-			rows, err := db.Q().QueryContext(t.Context(), `SELECT cid,COALESCE(name,''),"desc" FROM pragma_index_xinfo(?) WHERE key=1 ORDER BY seqno`, found.name)
+			rows, err := databasetest.SQL(db).QueryContext(t.Context(), `SELECT cid,COALESCE(name,''),"desc" FROM pragma_index_xinfo(?) WHERE key=1 ORDER BY seqno`, found.name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -256,7 +256,7 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 			shape.Indexes[name] = indexDefinition(table, found.unique, found.partial, columns)
 		}
 
-		rows, err = db.Q().QueryContext(t.Context(), `SELECT "from","table","to" FROM pragma_foreign_key_list(?)`, table)
+		rows, err = databasetest.SQL(db).QueryContext(t.Context(), `SELECT "from","table","to" FROM pragma_foreign_key_list(?)`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +278,7 @@ var postgresDefault = regexp.MustCompile(`::[a-z ]+$`)
 func postgresShape(t *testing.T, db *database.DB) schemaShape {
 	t.Helper()
 	shape := newShape()
-	rows, err := db.Q().QueryContext(t.Context(), `SELECT table_name,column_name,data_type,is_nullable='NO',COALESCE(column_default,''),is_identity='YES'
+	rows, err := databasetest.SQL(db).QueryContext(t.Context(), `SELECT table_name,column_name,data_type,is_nullable='NO',COALESCE(column_default,''),is_identity='YES'
   FROM information_schema.columns c
   WHERE table_schema=current_schema() AND table_name<>'goose_db_version'`)
 	if err != nil {
@@ -299,7 +299,7 @@ func postgresShape(t *testing.T, db *database.DB) schemaShape {
 	}
 	rows.Close()
 
-	rows, err = db.Q().QueryContext(t.Context(), `SELECT t.relname,string_agg(a.attname, ', ' ORDER BY array_position(i.indkey::int2[], a.attnum))
+	rows, err = databasetest.SQL(db).QueryContext(t.Context(), `SELECT t.relname,string_agg(a.attname, ', ' ORDER BY array_position(i.indkey::int2[], a.attnum))
   FROM pg_index i
   JOIN pg_class t ON t.oid=i.indrelid
   JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
@@ -317,7 +317,7 @@ func postgresShape(t *testing.T, db *database.DB) schemaShape {
 	}
 	rows.Close()
 
-	rows, err = db.Q().QueryContext(t.Context(), `SELECT c.relname,t.relname,i.indisunique,i.indpred IS NOT NULL,con.contype IS NOT NULL,
+	rows, err = databasetest.SQL(db).QueryContext(t.Context(), `SELECT c.relname,t.relname,i.indisunique,i.indpred IS NOT NULL,con.contype IS NOT NULL,
     string_agg(CASE WHEN i.indkey[k-1]=0 THEN '<expression>' ELSE pg_get_indexdef(i.indexrelid, k, true) END
       || CASE WHEN i.indoption[k-1] & 1 = 1 THEN ' DESC' ELSE '' END, ', ' ORDER BY k)
   FROM pg_index i
@@ -343,7 +343,7 @@ func postgresShape(t *testing.T, db *database.DB) schemaShape {
 	}
 	rows.Close()
 
-	rows, err = db.Q().QueryContext(t.Context(), `SELECT t.relname,a.attname,f.relname,fa.attname
+	rows, err = databasetest.SQL(db).QueryContext(t.Context(), `SELECT t.relname,a.attname,f.relname,fa.attname
   FROM pg_constraint con
   JOIN pg_class t ON t.oid=con.conrelid
   JOIN pg_attribute a ON a.attrelid=con.conrelid AND a.attnum=con.conkey[1]

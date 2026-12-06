@@ -476,12 +476,17 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	if totalRuns < 7 || totalTokens < 4000 {
 		t.Fatalf("Usage totals after prune = (runs=%d, tokens=%d), expected historical totals intact", totalRuns, totalTokens)
 	}
-	stats, err := store.Stats(ctx, 60, "")
+	since := now.AddDate(0, 0, -60)
+	created, err := store.MovedSince(ctx, since, "")
 	if err != nil {
-		t.Fatalf("Stats: %v", err)
+		t.Fatalf("MovedSince: %v", err)
 	}
-	if stats.Jobs.Total != 8 || stats.Runs.Total < 7 {
-		t.Fatalf("Stats after prune = (jobs=%+v, runs=%+v), expected historical counts intact", stats.Jobs, stats.Runs)
+	ended, err := store.runs.Ended(ctx, since)
+	if err != nil {
+		t.Fatalf("Ended: %v", err)
+	}
+	if len(created) != 8 || len(ended) < 7 {
+		t.Fatalf("after prune: %d jobs and %d ended runs, expected historical counts intact", len(created), len(ended))
 	}
 
 	// Running prune again immediately is a no-op.

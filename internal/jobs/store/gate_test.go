@@ -488,39 +488,30 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 	}
 }
 
-func TestWaitingJobCountsBoardAndStatsSuccessRate(t *testing.T) {
-	store := openStore(t)
-	ctx := t.Context()
-	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	store.SetClock(func() time.Time { return now })
-
-	// 1 succeeded job, 1 waiting job (via runs.Waiting), 1 failed job, 1 active job.
-	succeeded := createJob(t, store, "api:stats-ok")
-	timedRun(t, store, &now, succeeded, runs.Succeeded, jobs.Done, 1, 5)
-
-	waiting := createJob(t, store, "api:stats-wait")
-	pauseAtGate(t, store, waiting, jobs.Gate{Step: "approve", Message: "Go?"}, nil, true)
-
-	failed := createJob(t, store, "api:stats-fail")
-	timedRun(t, store, &now, failed, runs.Failed, jobs.Failed, 1, 2)
-
-	_ = createJob(t, store, "api:stats-active")
-
-	// Stats: JobCounts.Waiting == 1 (not in Done), and runs.Waiting does NOT count as failed in SuccessRate.
-	stats, err := store.Stats(ctx, 7, "")
-	if err != nil {
+// finishJob runs a job's next run to the end, which leaves the job in state.
+func finishJob(t *testing.T, store *Store, job Job, status runs.State, state jobs.State) {
+	t.Helper()
+	claim := claimRun(t, store, job)
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status}, endedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	wantJobs := JobCounts{Total: 4, Active: 1, Waiting: 1, Done: 1, Failed: 1}
-	if stats.Jobs != wantJobs {
-		t.Fatalf("stats.Jobs = %+v, want %+v", stats.Jobs, wantJobs)
-	}
-	if stats.Runs.Succeeded != 1 || stats.Runs.Failed != 1 || stats.Runs.Total != 3 {
-		t.Fatalf("stats.Runs = %+v, want total=3 succeeded=1 failed=1", stats.Runs)
-	}
-	if stats.SuccessRate == nil || *stats.SuccessRate != 0.5 {
-		t.Fatalf("SuccessRate = %v, want 0.5 (runs.Waiting must not count as failed)", stats.SuccessRate)
-	}
+}
+
+func TestWaitingJobCountsOnTheBoard(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+
+	// 1 succeeded job, 1 waiting job (via runs.Waiting), 1 failed job, 1 active job.
+	succeeded := createJob(t, store, "api:board-ok")
+	finishJob(t, store, succeeded, runs.Succeeded, jobs.Done)
+
+	waiting := createJob(t, store, "api:board-wait")
+	pauseAtGate(t, store, waiting, jobs.Gate{Step: "approve", Message: "Go?"}, nil, true)
+
+	failed := createJob(t, store, "api:board-fail")
+	finishJob(t, store, failed, runs.Failed, jobs.Failed)
+
+	_ = createJob(t, store, "api:board-active")
 
 	// FilterCounts and ListBoardJobs treat waiting as active/needs_person, NOT Done.
 	page, err := store.ListBoardJobs(ctx, JobFilter{}, 1)

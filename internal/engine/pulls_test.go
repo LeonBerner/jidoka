@@ -14,6 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
@@ -165,7 +166,7 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 	if len(asked) != 1 || asked[0] != "owner/repo#42" {
 		t.Fatalf("reviews read for %v", asked)
 	}
-	stats, err := e.Store.Stats(t.Context(), 7, "")
+	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,7 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	stats, err := e.Store.Stats(t.Context(), 7, "")
+	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +212,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Merged")); err != nil {
 		t.Fatal(err)
 	}
-	stats, err := e.Store.Stats(t.Context(), 7, "")
+	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +354,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	if reviewCalls != 1 {
 		t.Fatalf("reviewCalls = %d, want 1", reviewCalls)
 	}
-	stats, err := e.Store.Stats(t.Context(), 7, "")
+	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}

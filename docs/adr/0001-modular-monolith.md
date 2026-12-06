@@ -38,7 +38,7 @@ time.
   - **intake:** turning a request from any job source into one job, once
   - **identity:** users, sessions, invites, tokens and roles
   - **fleet:** runners, their labels and harnesses, and matching runs to them
-  - **insights:** stats, usage and cost
+  - **insights:** stats, the ledger and each job's figures, read through the jobs and runs stores (daily usage stays with the runs)
 
   Folders named `domain/`, `application/` or `adapters/` that hold every
   feature are not used.

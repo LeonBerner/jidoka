@@ -1079,7 +1079,7 @@ func (s *Server) mcpGetStats(ctx context.Context, raw []byte) (any, error) {
 		}
 		days = *args.Days
 	}
-	return s.store.Stats(ctx, days, strings.TrimSpace(args.Repo))
+	return s.insights.Stats(ctx, days, strings.TrimSpace(args.Repo))
 }
 
 func (s *Server) mcpJobDetail(ctx context.Context, job jobstore.Job) (mcpJobDetail, error) {

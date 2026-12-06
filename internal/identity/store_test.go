@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
@@ -21,7 +20,7 @@ func (f *fleet) ForgetRunner(_ context.Context, _ *sql.Tx, name string) error {
 }
 
 // q runs the hand-written SQL that tests use to set up and inspect tables.
-func (s *Store) q() database.Querier { return s.db.Q() }
+func (s *Store) q() databasetest.Querier { return databasetest.SQL(s.db) }
 
 func openStore(t *testing.T) *Store {
 	t.Helper()

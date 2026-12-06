@@ -29,6 +29,7 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -56,6 +57,8 @@ type Server struct {
 	config   config.Config
 	store    *jobstore.Store
 	runs     *runstore.Store
+	// insights measures what the jobs and runs in store and runs did.
+	insights *insights.Insights
 	// leases elect the leader that runs the background workers.
 	leases   *database.Leases
 	identity *identity.Store
@@ -280,6 +283,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		config:               jidokaConfig,
 		store:                store,
 		runs:                 stores.Runs,
+		insights:             insights.New(stores.Jobs, stores.Runs),
 		leases:               stores.Leases,
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,

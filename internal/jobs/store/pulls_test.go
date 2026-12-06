@@ -322,12 +322,8 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	if _, _, err := store.SetShipping(ctx, listed, Shipped{Merged: true, At: now, Message: "Merged"}); err != nil {
 		t.Fatal(err)
 	}
-	stats, err := store.Stats(ctx, 7, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stats.Touches.Reruns != 0 || stats.Touches.Replies != 0 {
-		t.Fatalf("human touches inflated by steward: %+v", stats.Touches)
+	if touches, err := store.TouchesOf(ctx, []string{job.ID}); err != nil || len(touches) != 0 {
+		t.Fatalf("human touches inflated by steward: %+v, err = %v", touches, err)
 	}
 
 	// A human rerun resets steward_retries to 0.
@@ -575,12 +571,9 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if updated.State != jobs.Done || updated.PRState != jobs.PRMerged || updated.PRStateAt == nil || !updated.PRStateAt.Equal(merged) || updated.MergedAt == nil || !updated.MergedAt.Equal(merged) || updated.Shipping != "" {
 			t.Fatalf("updated = %+v", updated)
 		}
-		stats, err := store.Stats(ctx, 7, "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if stats.Cycle.Merged != 1 || stats.Cycle.Reviewed != 1 || stats.Touches.Reviews != 2 {
-			t.Fatalf("stats: cycle = %+v, touches = %+v", stats.Cycle, stats.Touches)
+		landed, err := store.MergedSince(ctx, time.Time{}, "")
+		if err != nil || len(landed) != 1 || landed[0].HumanReviews != 2 || landed[0].FirstReviewAt == nil || !landed[0].FirstReviewAt.Equal(reviewed) {
+			t.Fatalf("merged = %+v, err = %v", landed, err)
 		}
 		remaining, err := store.JobsWithOpenPRs(ctx)
 		if err != nil || len(remaining) != 0 {

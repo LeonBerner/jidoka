@@ -12,6 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -707,17 +708,17 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 	}))
 
 	// get_stats works with read scope, defaults to 14 days, and supports days & repo filters.
-	defaultStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
+	defaultStats := decodeMCPToolJSON[insights.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
 	if defaultStats.Days != 14 || defaultStats.Repo != "" || defaultStats.Jobs.Total != 2 {
 		t.Fatalf("defaultStats = %+v", defaultStats)
 	}
 
-	repoStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
+	repoStats := decodeMCPToolJSON[insights.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
 	if repoStats.Days != 7 || repoStats.Repo != "owner/repo" || repoStats.Jobs.Total != 1 {
 		t.Fatalf("repoStats = %+v", repoStats)
 	}
 
-	thirtyStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
+	thirtyStats := decodeMCPToolJSON[insights.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
 	if thirtyStats.Days != 30 || thirtyStats.Jobs.Total != 2 {
 		t.Fatalf("thirtyStats = %+v", thirtyStats)
 	}

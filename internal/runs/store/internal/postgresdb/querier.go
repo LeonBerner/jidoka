@@ -44,16 +44,27 @@ type Querier interface {
 	InsertRun(ctx context.Context, arg InsertRunParams) error
 	InsertStage(ctx context.Context, arg InsertStageParams) error
 	ListActiveAgentJobs(ctx context.Context, arg ListActiveAgentJobsParams) ([]string, error)
+	// The stages that ran an agent and were not skipped, of the runs ListEndedRuns lists, in
+	// the same order.
+	ListEndedAgentStages(ctx context.Context, arg ListEndedAgentStagesParams) ([]ListEndedAgentStagesRow, error)
+	// The runs that ended since a time, oldest first, with what each used. A run that
+	// reported no tokens or cost takes the sum of its stages'.
+	ListEndedRuns(ctx context.Context, since sql.NullString) ([]ListEndedRunsRow, error)
 	ListEvents(ctx context.Context, arg ListEventsParams) ([]ListEventsRow, error)
 	// The checkpoints of the runs that ended before a time, whose job has no active
 	// run, with their jobs. A job's owner says which of them are still free.
 	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
 	ListJobRunStages(ctx context.Context, jobID string) ([]ListJobRunStagesRow, error)
 	ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error)
+	// The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
+	// of the runs reported a cost. The cost means nothing when none did.
+	ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTotalsRow, error)
 	// The job of each queued agent run. A job has at most one, so each job is listed once.
 	ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJobsParams) ([]string, error)
 	// A page of the queued agent runs that need one of the harnesses, a JSON array of names.
 	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
+	// When each started run of a job started and ended. A run that is still going has no end.
+	ListRunTimes(ctx context.Context, jobID string) ([]ListRunTimesRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)
 	ListRunningJobs(ctx context.Context, status string) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
