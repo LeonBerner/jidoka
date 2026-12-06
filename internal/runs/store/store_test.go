@@ -513,7 +513,7 @@ func TestDeleteForJobRemovesItsRunsAndWhatTheySaved(t *testing.T) {
 	f.tx(func(tx *sql.Tx) error { return f.store.DeleteForJob(t.Context(), tx, "job-1") })
 	for table, column := range map[string]string{"runs": "id", "run_activity_events": "run", "run_progress": "run", "run_stages": "run", "run_patches": "run", "run_checkpoints": "run"} {
 		var n int
-		if err := f.db.Q().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM `+table+` WHERE `+column+`=?`, doomed).Scan(&n); err != nil || n != 0 {
+		if err := databasetest.SQL(f.db).QueryRowContext(t.Context(), `SELECT COUNT(*) FROM `+table+` WHERE `+column+`=?`, doomed).Scan(&n); err != nil || n != 0 {
 			t.Fatalf("%s still has %d rows of the deleted job, err = %v", table, n, err)
 		}
 	}
@@ -581,7 +581,7 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 	count := func(table, id string) int {
 		t.Helper()
 		var n int
-		if err := f.db.Q().QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE run=?`, id).Scan(&n); err != nil {
+		if err := databasetest.SQL(f.db).QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE run=?`, id).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n

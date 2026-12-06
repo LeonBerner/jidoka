@@ -79,18 +79,13 @@ func (d *DB) Close() error { return d.sql.Close() }
 // Engine says which database d talks to.
 func (d *DB) Engine() Engine { return d.engine }
 
-// Q runs hand-written queries on the pool, written with '?' placeholders that
-// it rebinds for the engine. Only the ledger and the stats of the jobs store
-// still use it, until #120 generates their queries and deletes dialect.go.
-func (d *DB) Q() Querier { return rebinding{on: d.sql, engine: d.engine} }
-
-// Pool is the connection pool itself, for generated queries that already carry
-// the placeholders of d's engine. Nothing rebinds them.
+// Pool is the connection pool itself, which the generated queries of each
+// module run on. They carry the placeholders of d's engine, and nothing
+// rewrites them on the way to the driver.
 func (d *DB) Pool() *sql.DB { return d.sql }
 
 // InTx runs work in a transaction and commits it unless work returns an error.
-// work gets the transaction itself, which generated queries run on. Nothing
-// rebinds its placeholders.
+// work gets the transaction itself, which generated queries run on.
 func (d *DB) InTx(ctx context.Context, work func(*sql.Tx) error) error {
 	return d.inTx(ctx, nil, work)
 }

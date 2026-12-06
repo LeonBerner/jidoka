@@ -17,7 +17,7 @@ func TestPostgresMigrationsIdempotent(t *testing.T) {
 	applied := func() int {
 		t.Helper()
 		var count int
-		if err := first.Q().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&count); err != nil {
+		if err := databasetest.SQL(first).QueryRowContext(t.Context(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&count); err != nil {
 			t.Fatalf("count applied migrations: %v", err)
 		}
 		return count
