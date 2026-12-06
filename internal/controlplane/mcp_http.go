@@ -133,7 +133,6 @@ var mcpTools = []mcpTool{
 				"base_branch": map[string]any{"type": "string", "description": "Optional target base branch (e.g. develop or release/1.2) to fork from and target with the pull request. Defaults to the repository's default branch."},
 				"prompt":      map[string]any{"type": "string", "description": "Work instructions for a custom job."},
 				"pipeline":    map[string]any{"type": "string", "description": "Optional factory pipeline name for a custom job (defaults to the configured default pipeline)."},
-				"preset":      map[string]any{"type": "string", "description": "Legacy alias for pipeline."},
 				"vars":        map[string]any{"type": "object", "description": "Optional pipeline input values for a custom job (string key-value map).", "additionalProperties": map[string]any{"type": "string"}},
 				"harness":     map[string]any{"type": "string", "description": "Optional agent harness override (agy, claude, codex, or pi)."},
 				"model":       map[string]any{"type": "string", "description": "Optional model override."},
@@ -565,27 +564,26 @@ func mcpJobState(job jobstore.Job, history []runstore.Run) string {
 }
 
 type mcpJobSummary struct {
-	ID           string        `json:"id"`
-	Title        string        `json:"title"`
-	Repo         string        `json:"repo"`
-	BaseBranch   string        `json:"base_branch,omitempty"`
-	Pipeline     string        `json:"pipeline"`
-	LegacyPreset string        `json:"preset"`
-	Harness      string        `json:"harness,omitempty"`
-	Model        string        `json:"model,omitempty"`
-	Source       string        `json:"source"`
-	SourceURL    string        `json:"source_url,omitempty"`
-	State        string        `json:"state"`
-	Gate         *jobs.Gate    `json:"gate,omitempty"`
-	ParentID     string        `json:"parent_id,omitempty"`
-	CurrentStep  string        `json:"current_step,omitempty"`
-	PRNumber     int           `json:"pr_number,omitempty"`
-	PRState      string        `json:"pr_state,omitempty"`
-	PRURL        string        `json:"pr_url,omitempty"`
-	MergeGate    *mcpMergeGate `json:"merge_gate,omitempty"`
-	CreatedBy    string        `json:"created_by"`
-	CreatedAt    time.Time     `json:"created_at"`
-	UpdatedAt    time.Time     `json:"updated_at"`
+	ID          string        `json:"id"`
+	Title       string        `json:"title"`
+	Repo        string        `json:"repo"`
+	BaseBranch  string        `json:"base_branch,omitempty"`
+	Pipeline    string        `json:"pipeline"`
+	Harness     string        `json:"harness,omitempty"`
+	Model       string        `json:"model,omitempty"`
+	Source      string        `json:"source"`
+	SourceURL   string        `json:"source_url,omitempty"`
+	State       string        `json:"state"`
+	Gate        *jobs.Gate    `json:"gate,omitempty"`
+	ParentID    string        `json:"parent_id,omitempty"`
+	CurrentStep string        `json:"current_step,omitempty"`
+	PRNumber    int           `json:"pr_number,omitempty"`
+	PRState     string        `json:"pr_state,omitempty"`
+	PRURL       string        `json:"pr_url,omitempty"`
+	MergeGate   *mcpMergeGate `json:"merge_gate,omitempty"`
+	CreatedBy   string        `json:"created_by"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
 }
 
 type mcpJobStep struct {
@@ -601,7 +599,6 @@ type mcpJobDetail struct {
 	Repo          string            `json:"repo"`
 	BaseBranch    string            `json:"base_branch,omitempty"`
 	Pipeline      string            `json:"pipeline"`
-	LegacyPreset  string            `json:"preset"`
 	Harness       string            `json:"harness,omitempty"`
 	Model         string            `json:"model,omitempty"`
 	Vars          map[string]string `json:"vars,omitempty"`
@@ -645,17 +642,16 @@ type mcpAutomationJob struct {
 }
 
 type mcpAutomation struct {
-	Name         string            `json:"name"`
-	Repo         string            `json:"repo"`
-	BaseBranch   string            `json:"base_branch,omitempty"`
-	Pipeline     string            `json:"pipeline"`
-	LegacyPreset string            `json:"preset"`
-	Harness      string            `json:"harness,omitempty"`
-	Model        string            `json:"model,omitempty"`
-	Schedule     string            `json:"schedule"`
-	Timezone     string            `json:"timezone"`
-	NextDue      *time.Time        `json:"next_due,omitempty"`
-	LastJob      *mcpAutomationJob `json:"last_job,omitempty"`
+	Name       string            `json:"name"`
+	Repo       string            `json:"repo"`
+	BaseBranch string            `json:"base_branch,omitempty"`
+	Pipeline   string            `json:"pipeline"`
+	Harness    string            `json:"harness,omitempty"`
+	Model      string            `json:"model,omitempty"`
+	Schedule   string            `json:"schedule"`
+	Timezone   string            `json:"timezone"`
+	NextDue    *time.Time        `json:"next_due,omitempty"`
+	LastJob    *mcpAutomationJob `json:"last_job,omitempty"`
 }
 
 type mcpStepOutput struct {
@@ -763,27 +759,26 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 			}
 		}
 		jobs = append(jobs, mcpJobSummary{
-			ID:           job.ID,
-			Title:        job.Title,
-			Repo:         job.Repo,
-			BaseBranch:   job.BaseBranch,
-			Pipeline:     job.Agent,
-			LegacyPreset: job.Agent,
-			Harness:      job.Harness,
-			Model:        job.Model,
-			Source:       job.Origin,
-			SourceURL:    job.SourceURL,
-			State:        state,
-			Gate:         job.Gate,
-			ParentID:     job.ParentJobID,
-			CurrentStep:  currentStep,
-			PRNumber:     job.PRNumber,
-			PRState:      string(job.PRState),
-			PRURL:        forges.PRURL(job.Repo, job.PRNumber),
-			MergeGate:    mcpMergeGateForJob(job),
-			CreatedBy:    job.CreatedBy,
-			CreatedAt:    job.CreatedAt,
-			UpdatedAt:    job.UpdatedAt,
+			ID:          job.ID,
+			Title:       job.Title,
+			Repo:        job.Repo,
+			BaseBranch:  job.BaseBranch,
+			Pipeline:    job.Agent,
+			Harness:     job.Harness,
+			Model:       job.Model,
+			Source:      job.Origin,
+			SourceURL:   job.SourceURL,
+			State:       state,
+			Gate:        job.Gate,
+			ParentID:    job.ParentJobID,
+			CurrentStep: currentStep,
+			PRNumber:    job.PRNumber,
+			PRState:     string(job.PRState),
+			PRURL:       forges.PRURL(job.Repo, job.PRNumber),
+			MergeGate:   mcpMergeGateForJob(job),
+			CreatedBy:   job.CreatedBy,
+			CreatedAt:   job.CreatedAt,
+			UpdatedAt:   job.UpdatedAt,
 		})
 	}
 	return map[string]any{
@@ -805,16 +800,15 @@ func (s *Server) mcpListAutomations(ctx context.Context, raw []byte) (any, error
 	automations := make([]mcpAutomation, 0, len(statuses))
 	for _, status := range statuses {
 		item := mcpAutomation{
-			Name:         status.Name,
-			Repo:         status.Repo,
-			BaseBranch:   status.BaseBranch,
-			Pipeline:     status.Agent,
-			LegacyPreset: status.Agent,
-			Harness:      status.Harness,
-			Model:        status.Model,
-			Schedule:     status.Schedule,
-			Timezone:     status.Timezone,
-			NextDue:      status.NextDue,
+			Name:       status.Name,
+			Repo:       status.Repo,
+			BaseBranch: status.BaseBranch,
+			Pipeline:   status.Agent,
+			Harness:    status.Harness,
+			Model:      status.Model,
+			Schedule:   status.Schedule,
+			Timezone:   status.Timezone,
+			NextDue:    status.NextDue,
 		}
 		if status.LastJob != nil {
 			history, err := s.runs.ForJob(ctx, status.LastJob.ID)
@@ -847,16 +841,15 @@ func newMCPKey() (string, error) {
 
 func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
-		Automation   string            `json:"automation"`
-		Repo         string            `json:"repo"`
-		BaseBranch   string            `json:"base_branch"`
-		Prompt       string            `json:"prompt"`
-		Pipeline     string            `json:"pipeline"`
-		LegacyPreset string            `json:"preset"`
-		Vars         map[string]string `json:"vars"`
-		Harness      string            `json:"harness"`
-		Model        string            `json:"model"`
-		Key          string            `json:"key"`
+		Automation string            `json:"automation"`
+		Repo       string            `json:"repo"`
+		BaseBranch string            `json:"base_branch"`
+		Prompt     string            `json:"prompt"`
+		Pipeline   string            `json:"pipeline"`
+		Vars       map[string]string `json:"vars"`
+		Harness    string            `json:"harness"`
+		Model      string            `json:"model"`
+		Key        string            `json:"key"`
 	}
 	if err := decodeMCPArgs(raw, &args); err != nil {
 		return nil, err
@@ -867,10 +860,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 	automation := strings.TrimSpace(args.Automation)
 	repo := strings.TrimSpace(args.Repo)
 	prompt := strings.TrimSpace(args.Prompt)
-	pipeline, err := sources.ResolvePipelineAlias(args.Pipeline, args.LegacyPreset)
-	if err != nil {
-		return nil, err
-	}
+	pipeline := strings.TrimSpace(args.Pipeline)
 	harnessName := strings.TrimSpace(args.Harness)
 	model := strings.TrimSpace(args.Model)
 	key := strings.TrimSpace(args.Key)
@@ -878,6 +868,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 	ctx := r.Context()
 	var job jobstore.Job
 	var created bool
+	var err error
 	if automation != "" {
 		if repo != "" || prompt != "" || pipeline != "" || key != "" || len(args.Vars) > 0 {
 			return nil, errors.New("specify either automation, or repo and prompt, not both")
@@ -1111,7 +1102,6 @@ func (s *Server) mcpJobDetail(ctx context.Context, job jobstore.Job) (mcpJobDeta
 		Repo:          job.Repo,
 		BaseBranch:    job.BaseBranch,
 		Pipeline:      job.Agent,
-		LegacyPreset:  job.Agent,
 		Harness:       job.Harness,
 		Model:         job.Model,
 		Vars:          maps.Clone(job.Vars),

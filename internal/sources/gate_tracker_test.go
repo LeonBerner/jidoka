@@ -41,7 +41,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 
 	listed := p.jobs(t)
 	if len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	job := listed[0]
 	pauseLinearJobAtGate(t, p, job, "Build this spec?", "SECRET AGENT SPEC OUTPUT")
@@ -57,7 +57,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.State != jobs.Waiting || got.Gate == nil || got.Gate.Step != "approve-spec" {
-		t.Fatalf("ticket after reply while waiting = %+v", got)
+		t.Fatalf("job after reply while waiting = %+v", got)
 	}
 
 	// Approve and finish the job; next poll delivers the deferred reply.
@@ -118,7 +118,7 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 			p.poll(t)
 			got, err := p.store.Job(t.Context(), job.ID)
 			if err != nil || got.State != jobs.Waiting {
-				t.Fatalf("ticket before move = (%+v, %v), want waiting", got, err)
+				t.Fatalf("job before move = (%+v, %v), want waiting", got, err)
 			}
 
 			// Unassign or move out of In Progress -> waiting job is cancelled.
@@ -127,7 +127,7 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 			p.poll(t)
 			got, err = p.store.Job(t.Context(), job.ID)
 			if err != nil || got.State != jobs.Cancelled {
-				t.Fatalf("ticket after %s = (%+v, %v), want cancelled", tc.name, got, err)
+				t.Fatalf("job after %s = (%+v, %v), want cancelled", tc.name, got, err)
 			}
 		})
 	}

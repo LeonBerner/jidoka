@@ -27,7 +27,7 @@ const (
 	// StateDir holds what Jidoka writes at run time, next to the
 	// configuration. It is kept out of git.
 	StateDir          = ".jidoka"
-	defaultDatabase   = StateDir + "/tickets.db"
+	defaultDatabase   = StateDir + "/jobs.db"
 	defaultFactoryDir = "factory"
 
 	// DefaultStewardRetries is how many times PR Steward automatically requeues
@@ -112,7 +112,6 @@ type Server struct {
 	Database                string `yaml:"database"`
 	Factory                 string `yaml:"factory"`
 	DefaultPipeline         string `yaml:"default_pipeline"`
-	LegacyDefaultPreset     string `yaml:"default_preset"`
 	RunTimeout              string `yaml:"run_timeout"`
 	RetentionDays           *int   `yaml:"retention_days"`
 	CheckpointRetentionDays *int   `yaml:"checkpoint_retention_days"`
@@ -122,14 +121,10 @@ type Server struct {
 	configDir               string
 }
 
-// EffectiveDefaultPipeline returns the configured default pipeline name,
-// resolving default_pipeline or legacy default_preset and falling back to
-// "default" when neither is set.
+// EffectiveDefaultPipeline returns the configured default pipeline name, or
+// "default" when none is set.
 func (s Server) EffectiveDefaultPipeline() string {
 	if value := strings.TrimSpace(s.DefaultPipeline); value != "" {
-		return value
-	}
-	if value := strings.TrimSpace(s.LegacyDefaultPreset); value != "" {
 		return value
 	}
 	return defaultPipeline
@@ -216,8 +211,6 @@ type Linear struct {
 	AllowedUsers []string `yaml:"allowed_users"`
 	// Pipeline is the pipeline Linear jobs use. It defaults to server.default_pipeline.
 	Pipeline string `yaml:"pipeline"`
-	// LegacyPreset is a backwards-compatible alias for Pipeline.
-	LegacyPreset string `yaml:"preset"`
 	// Projects maps a Linear project, by name or ID, to the repository its
 	// jobs work in. It wins over the issue's team.
 	Projects map[string]string `yaml:"projects"`
@@ -243,14 +236,9 @@ type Linear struct {
 // UsesClientCredentials reports whether Jidoka gets its own Linear token.
 func (l Linear) UsesClientCredentials() bool { return l.ClientID != "" }
 
-// EffectivePipeline returns the configured Linear pipeline name, resolving
-// pipeline or legacy preset. Empty means fall back to server.default_pipeline.
-func (l Linear) EffectivePipeline() string {
-	if value := strings.TrimSpace(l.Pipeline); value != "" {
-		return value
-	}
-	return strings.TrimSpace(l.LegacyPreset)
-}
+// EffectivePipeline returns the configured Linear pipeline name. Empty means
+// fall back to server.default_pipeline.
+func (l Linear) EffectivePipeline() string { return strings.TrimSpace(l.Pipeline) }
 
 // Enabled reports whether Jidoka takes work from Linear.
 func (l Linear) Enabled() bool { return len(l.Projects) > 0 || len(l.Teams) > 0 }
@@ -310,8 +298,6 @@ type GitHubIssues struct {
 	Repositories []string `yaml:"repositories"`
 	// Pipeline is the pipeline GitHub Issues jobs use. Defaults to server.default_pipeline.
 	Pipeline string `yaml:"pipeline"`
-	// LegacyPreset is a backwards-compatible alias for Pipeline.
-	LegacyPreset string `yaml:"preset"`
 	// PollSeconds is how often Jidoka polls GitHub Issues, in seconds. Defaults to 60.
 	PollSeconds int `yaml:"poll_seconds"`
 	// MaxJobsPerHour caps the jobs GitHub Issues can start in any hour. Defaults to 10.
@@ -323,14 +309,9 @@ type GitHubIssues struct {
 // Enabled reports whether Jidoka takes work from GitHub Issues.
 func (g GitHubIssues) Enabled() bool { return len(g.AllowedUsers) > 0 }
 
-// EffectivePipeline returns the configured GitHub Issues pipeline name,
-// resolving pipeline or legacy preset. Empty means fall back to server.default_pipeline.
-func (g GitHubIssues) EffectivePipeline() string {
-	if value := strings.TrimSpace(g.Pipeline); value != "" {
-		return value
-	}
-	return strings.TrimSpace(g.LegacyPreset)
-}
+// EffectivePipeline returns the configured GitHub Issues pipeline name. Empty
+// means fall back to server.default_pipeline.
+func (g GitHubIssues) EffectivePipeline() string { return strings.TrimSpace(g.Pipeline) }
 
 // EffectiveLabel returns the configured trigger label, or the default ("jidoka").
 func (g GitHubIssues) EffectiveLabel() string {
@@ -564,19 +545,9 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 		return Server{}, fmt.Errorf("server.trusted_proxy_hops must be between 0 and %d", MaxTrustedProxyHops)
 	}
 	server.DefaultPipeline = strings.TrimSpace(server.DefaultPipeline)
-	server.LegacyDefaultPreset = strings.TrimSpace(server.LegacyDefaultPreset)
-	if server.DefaultPipeline != "" && server.LegacyDefaultPreset != "" {
-		return Server{}, errors.New("server: cannot set both default_pipeline and default_preset")
+	if server.DefaultPipeline == "" {
+		server.DefaultPipeline = defaultPipeline
 	}
-	effectiveDefault := server.DefaultPipeline
-	if effectiveDefault == "" {
-		effectiveDefault = server.LegacyDefaultPreset
-	}
-	if effectiveDefault == "" {
-		effectiveDefault = defaultPipeline
-	}
-	server.DefaultPipeline = effectiveDefault
-	server.LegacyDefaultPreset = effectiveDefault
 	server.runTimeout = defaultRunTimeout
 	if server.RunTimeout != "" {
 		timeout, err := time.ParseDuration(server.RunTimeout)
@@ -657,7 +628,6 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 		ghIssues.AllowedUsers != nil ||
 		ghIssues.Repositories != nil ||
 		ghIssues.Pipeline != "" ||
-		ghIssues.LegacyPreset != "" ||
 		ghIssues.PollSeconds != 0 ||
 		ghIssues.MaxJobsPerHour != 0
 	if !configured {
@@ -689,16 +659,6 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 		return GitHubIssues{}, errors.New("github_issues: in_progress_label must differ from label")
 	}
 	ghIssues.Pipeline = strings.TrimSpace(ghIssues.Pipeline)
-	ghIssues.LegacyPreset = strings.TrimSpace(ghIssues.LegacyPreset)
-	if ghIssues.Pipeline != "" && ghIssues.LegacyPreset != "" {
-		return GitHubIssues{}, errors.New("github_issues: cannot set both pipeline and preset")
-	}
-	effectivePipeline := ghIssues.Pipeline
-	if effectivePipeline == "" {
-		effectivePipeline = ghIssues.LegacyPreset
-	}
-	ghIssues.Pipeline = effectivePipeline
-	ghIssues.LegacyPreset = effectivePipeline
 
 	if ghIssues.PollSeconds < 0 {
 		return GitHubIssues{}, fmt.Errorf("github_issues: poll_seconds must be at least %d", minGitHubIssuesPollSeconds)
@@ -763,22 +723,12 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 
 func applyLinearDefaults(linear Linear, getenv func(string) string) (Linear, error) {
 	linear.Pipeline = strings.TrimSpace(linear.Pipeline)
-	linear.LegacyPreset = strings.TrimSpace(linear.LegacyPreset)
-	if linear.Pipeline != "" && linear.LegacyPreset != "" {
-		return Linear{}, errors.New("linear: cannot set both pipeline and preset")
-	}
 	if !linear.Enabled() {
-		if linear.AppUserID != "" || linear.Pipeline != "" || linear.LegacyPreset != "" || len(linear.AllowedUsers) > 0 {
+		if linear.AppUserID != "" || linear.Pipeline != "" || len(linear.AllowedUsers) > 0 {
 			return Linear{}, errors.New("linear: set projects or teams to take work from Linear, or remove the linear section")
 		}
 		return linear, nil
 	}
-	effectivePipeline := linear.Pipeline
-	if effectivePipeline == "" {
-		effectivePipeline = linear.LegacyPreset
-	}
-	linear.Pipeline = effectivePipeline
-	linear.LegacyPreset = effectivePipeline
 	// The credentials are read here and checked by CheckCredentials when the
 	// control plane starts. Commands that only open the database, such as
 	// token create, run in shells that do not have them.

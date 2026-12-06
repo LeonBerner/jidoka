@@ -24,10 +24,10 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "127.0.0.1:7331" || server.LegacyDefaultPreset != "default" || server.RunDeadline() != time.Hour {
+	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour {
 		t.Fatalf("server = %+v", server)
 	}
-	if server.Database != filepath.Join(directory, ".jidoka", "tickets.db") || server.Factory != filepath.Join(directory, "factory") {
+	if server.Database != filepath.Join(directory, ".jidoka", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
 		t.Fatalf("paths = %q, %q", server.Database, server.Factory)
 	}
 	if loaded.Path() != path {
@@ -66,9 +66,9 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
 	writeTestFile(t, path, `server:
   listen: 10.0.0.5:7331
   public_url: https://jidoka.example.com/
-  database: data/tickets.db
+  database: data/jobs.db
   factory: factory
-  default_preset: maintainer
+  default_pipeline: maintainer
   run_timeout: 15m
   retention_days: 14
   checkpoint_retention_days: 3
@@ -89,7 +89,7 @@ notify:
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.LegacyDefaultPreset != "maintainer" || server.RunDeadline() != 15*time.Minute {
+	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
@@ -98,7 +98,7 @@ notify:
 	if server.EffectiveCheckpointRetentionDays() != 3 || server.CheckpointRetention() != 3*24*time.Hour {
 		t.Fatalf("checkpoint retention = (%d, %s)", server.EffectiveCheckpointRetentionDays(), server.CheckpointRetention())
 	}
-	for got, want := range map[string]string{server.Database: "data/tickets.db", server.Factory: "factory", server.TLSCert: "tls.crt", server.TLSKey: "tls.key"} {
+	for got, want := range map[string]string{server.Database: "data/jobs.db", server.Factory: "factory", server.TLSCert: "tls.crt", server.TLSKey: "tls.key"} {
 		if got != filepath.Join(directory, filepath.FromSlash(want)) {
 			t.Fatalf("path = %q, want it under %q", got, directory)
 		}
@@ -187,7 +187,7 @@ func TestExampleConfigurationLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Server.LegacyDefaultPreset != "default" || loaded.GitHub.Handle == "" {
+	if loaded.Server.DefaultPipeline != "default" || loaded.GitHub.Handle == "" {
 		t.Fatalf("example = %+v", loaded)
 	}
 }
@@ -360,10 +360,10 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 			t.Fatalf("RedactDatabaseURL(%q) leaked password: %q", dsn, redacted)
 		}
 	}
-	if IsPostgresURL(".jidoka/tickets.db") || IsPostgresURL("/var/lib/jidoka/tickets.db") {
+	if IsPostgresURL(".jidoka/jobs.db") || IsPostgresURL("/var/lib/jidoka/jobs.db") {
 		t.Fatal("IsPostgresURL matched sqlite file path")
 	}
-	if got := RedactDatabaseURL(".jidoka/tickets.db"); got != ".jidoka/tickets.db" {
+	if got := RedactDatabaseURL(".jidoka/jobs.db"); got != ".jidoka/jobs.db" {
 		t.Fatalf("RedactDatabaseURL sqlite path = %q", got)
 	}
 	// Malformed URL with unescaped special characters in password must still redact cleanly.
@@ -386,7 +386,7 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 func TestDatabaseURLEnvOverridesConfigAndSkipsPathResolution(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	writeTestFile(t, path, "server:\n  database: .jidoka/tickets.db\ngithub:\n  handle: bot\n")
+	writeTestFile(t, path, "server:\n  database: .jidoka/jobs.db\ngithub:\n  handle: bot\n")
 
 	wantDSN := "postgres://jidoka:pass@/jidoka?host=/cloudsql/proj:region:inst"
 	t.Setenv(DatabaseURLEnv, wantDSN)
@@ -536,7 +536,7 @@ github_issues:
   in_progress_label: working
   allowed_users: [alice]
   repositories: [Owner/Two, owner/two]
-  preset: fast
+  pipeline: fast
   poll_seconds: 30
   max_jobs_per_hour: 5
 `)
@@ -545,7 +545,7 @@ github_issues:
 		t.Fatalf("explicit github_issues: %v", err)
 	}
 	gi = loaded.GitHubIssues
-	if gi.Label != "auto-fix" || gi.InProgressLabel != "working" || gi.LegacyPreset != "fast" || gi.PollSeconds != 30 || gi.MaxJobsPerHour != 5 {
+	if gi.Label != "auto-fix" || gi.InProgressLabel != "working" || gi.Pipeline != "fast" || gi.PollSeconds != 30 || gi.MaxJobsPerHour != 5 {
 		t.Fatalf("explicit github_issues = %+v", gi)
 	}
 	if strings.Join(gi.Repositories, ",") != "owner/two" {

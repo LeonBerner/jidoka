@@ -189,7 +189,7 @@ func (e *Engine) Tick(ctx context.Context) error {
 	}
 	for _, job := range waiting {
 		if err := e.advance(ctx, job); err != nil {
-			failures = append(failures, fmt.Errorf("ticket %s: %w", job.ID, err))
+			failures = append(failures, fmt.Errorf("job %s: %w", job.ID, err))
 		}
 	}
 	return errors.Join(failures...)
@@ -220,7 +220,7 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 }
 
 func missingPipelineMessage(pipeline string) string {
-	return fmt.Sprintf("Preset %q is not in the factory.", pipeline)
+	return fmt.Sprintf("Pipeline %q is not in the factory.", pipeline)
 }
 
 // EffectiveRunsOn returns the host labels a job requires: job-level runs_on
@@ -451,7 +451,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	for _, trig := range completion.Triggers {
 		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Pipeline) == "" {
-			return fmt.Errorf("%w: trigger step and preset are required", ErrInvalidCompletion)
+			return fmt.Errorf("%w: trigger step and pipeline are required", ErrInvalidCompletion)
 		}
 	}
 	reason := completion.Error
@@ -590,14 +590,14 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	}
 	parentPipeline, ok := fac.Pipeline(parent.Agent)
 	if !ok {
-		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: parent preset %q not found\n", parent.ID, run.ID, parent.Agent)
+		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: parent pipeline %q not found\n", parent.ID, run.ID, parent.Agent)
 		return nil
 	}
 	minStepIdx := 0
 	if run.ResumeFromStep != "" {
 		minStepIdx = pipelineStepIndex(parentPipeline.Steps, run.ResumeFromStep)
 		if minStepIdx < 0 {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: resume step %q not in preset %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: resume step %q not in pipeline %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
 			return nil
 		}
 	}
@@ -611,11 +611,11 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	if runStatus == runs.Waiting {
 		gateIdx := pipelineStepIndex(parentPipeline.Steps, gateStepName)
 		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(parentPipeline.Steps) || parentPipeline.Steps[gateIdx].Gate == nil {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in preset %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in pipeline %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
 			return nil
 		}
 		if gateIdx != maxStepIdx {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in preset %q\n", parent.ID, run.ID, gateStepName, parentPipeline.Steps[maxStepIdx].Name, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in pipeline %q\n", parent.ID, run.ID, gateStepName, parentPipeline.Steps[maxStepIdx].Name, parent.Agent)
 			return nil
 		}
 	}
@@ -638,16 +638,16 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		seen[trig.Step] = struct{}{}
 		declared, ok := allowed[trig.Step]
 		if !ok {
-			fmt.Fprintf(e.Log, "jidoka: ignoring unauthorized trigger step %q for job %s run %s (preset %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring unauthorized trigger step %q for job %s run %s (pipeline %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
 			continue
 		}
 		if trig.Pipeline != declared.Pipeline || !maps.Equal(trig.Vars, declared.Vars) {
-			fmt.Fprintf(e.Log, "jidoka: ignoring mismatched trigger step %q for job %s run %s (got preset %q, want %q)\n", trig.Step, parent.ID, run.ID, trig.Pipeline, declared.Pipeline)
+			fmt.Fprintf(e.Log, "jidoka: ignoring mismatched trigger step %q for job %s run %s (got pipeline %q, want %q)\n", trig.Step, parent.ID, run.ID, trig.Pipeline, declared.Pipeline)
 			continue
 		}
 		targetPipeline, ok := fac.Pipeline(declared.Pipeline)
 		if !ok {
-			fmt.Fprintf(e.Log, "jidoka: ignoring trigger step %q for job %s run %s: target preset %q not found\n", trig.Step, parent.ID, run.ID, declared.Pipeline)
+			fmt.Fprintf(e.Log, "jidoka: ignoring trigger step %q for job %s run %s: target pipeline %q not found\n", trig.Step, parent.ID, run.ID, declared.Pipeline)
 			continue
 		}
 		if !promptLoaded {
@@ -693,7 +693,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	for idx, spec := range parentPipeline.OnMerge {
 		targetPipeline, ok := fac.Pipeline(spec.Pipeline)
 		if !ok {
-			fmt.Fprintf(e.Log, "jidoka: ignoring on_merge[%d] for job %s: target preset %q not found\n", idx, parent.ID, spec.Pipeline)
+			fmt.Fprintf(e.Log, "jidoka: ignoring on_merge[%d] for job %s: target pipeline %q not found\n", idx, parent.ID, spec.Pipeline)
 			continue
 		}
 		childVars := buildChildVars(parent.Vars, targetPipeline, spec.Vars)
@@ -763,13 +763,13 @@ func (e *Engine) deliverPendingTriggers(ctx context.Context, pending []jobstore.
 		})
 		if err != nil {
 			if errors.Is(err, ErrPermanentTrigger) {
-				fmt.Fprintf(e.Log, "jidoka: drop invalid trigger %s -> preset %s for job %s: %v\n", item.SourceKey, item.Pipeline, item.ParentJobID, err)
+				fmt.Fprintf(e.Log, "jidoka: drop invalid trigger %s -> pipeline %s for job %s: %v\n", item.SourceKey, item.Pipeline, item.ParentJobID, err)
 				if markErr := e.Store.MarkTriggerDelivered(ctx, item.SourceKey); markErr != nil {
 					failures = append(failures, fmt.Errorf("mark dropped trigger %s: %w", item.SourceKey, markErr))
 				}
 				continue
 			}
-			fmt.Fprintf(e.Log, "jidoka: trigger %s -> preset %s for job %s: %v\n", item.SourceKey, item.Pipeline, item.ParentJobID, err)
+			fmt.Fprintf(e.Log, "jidoka: trigger %s -> pipeline %s for job %s: %v\n", item.SourceKey, item.Pipeline, item.ParentJobID, err)
 			failures = append(failures, fmt.Errorf("trigger %s: %w", item.SourceKey, err))
 			continue
 		}

@@ -390,7 +390,7 @@ func TestMCPAutomationsListAndRun(t *testing.T) {
 	before := decodeMCPToolJSON[struct {
 		Automations []mcpAutomation `json:"automations"`
 	}](t, f.mcpTool(t, botToken, "list_automations", nil))
-	if len(before.Automations) != 1 || before.Automations[0].Name != "nightly-deps" || before.Automations[0].Repo != "owner/repo" || before.Automations[0].LegacyPreset != "default" || before.Automations[0].LastJob != nil {
+	if len(before.Automations) != 1 || before.Automations[0].Name != "nightly-deps" || before.Automations[0].Repo != "owner/repo" || before.Automations[0].Pipeline != "default" || before.Automations[0].LastJob != nil {
 		t.Fatalf("before = %+v", before)
 	}
 
@@ -750,10 +750,10 @@ func TestMCPRunJobSupportsPipelineVars(t *testing.T) {
 
 	// Valid custom job with pipeline inputs applies defaults and persists vars.
 	created := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"preset": "deploy",
-		"prompt": "Deploy staging",
-		"vars":   map[string]string{"environment": "staging"},
+		"repo":     "owner/repo",
+		"pipeline": "deploy",
+		"prompt":   "Deploy staging",
+		"vars":     map[string]string{"environment": "staging"},
 	}))
 	if !created.Created || created.Vars["environment"] != "staging" || created.Vars["region"] != "us-east-1" || len(created.Vars) != 2 {
 		t.Fatalf("created = %+v", created)
@@ -765,9 +765,9 @@ func TestMCPRunJobSupportsPipelineVars(t *testing.T) {
 
 	// Missing required var, unknown var, reserved repo in vars, and vars with automation all return tool errors.
 	for name, args := range map[string]map[string]any{
-		"missing required": {"repo": "owner/repo", "preset": "deploy", "prompt": "Deploy"},
-		"unknown var":      {"repo": "owner/repo", "preset": "deploy", "prompt": "Deploy", "vars": map[string]string{"environment": "staging", "bogus": "1"}},
-		"reserved repo":    {"repo": "owner/repo", "preset": "deploy", "prompt": "Deploy", "vars": map[string]string{"repo": "owner/other", "environment": "staging"}},
+		"missing required": {"repo": "owner/repo", "pipeline": "deploy", "prompt": "Deploy"},
+		"unknown var":      {"repo": "owner/repo", "pipeline": "deploy", "prompt": "Deploy", "vars": map[string]string{"environment": "staging", "bogus": "1"}},
+		"reserved repo":    {"repo": "owner/repo", "pipeline": "deploy", "prompt": "Deploy", "vars": map[string]string{"repo": "owner/other", "environment": "staging"}},
 		"with automation":  {"automation": "nightly", "vars": map[string]string{"environment": "staging"}},
 	} {
 		res := f.mcpTool(t, runToken, "run_job", args)

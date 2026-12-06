@@ -180,7 +180,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 	})
 
 	t.Run("cancel, deny gate, expire gate, apply done/cancelled, and PR merge delete checkpoints", func(t *testing.T) {
-		t.Run("cancel waiting ticket", func(t *testing.T) {
+		t.Run("cancel waiting job", func(t *testing.T) {
 			store := openStore(t)
 			job := createJob(t, store, "api:cancel-wait")
 			_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
@@ -233,7 +233,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			assertCheckpointExists(t, store, claim.Run.ID, false)
 		})
 
-		t.Run("SetPRState merges failed ticket to done", func(t *testing.T) {
+		t.Run("SetPRState merges failed job to done", func(t *testing.T) {
 			store := openStore(t)
 			now := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 			store.SetClock(func() time.Time { return now })
@@ -250,7 +250,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			assertCheckpointExists(t, store, claim.Run.ID, true)
 			openJobs, err := store.JobsWithOpenPRs(ctx)
 			if err != nil || len(openJobs) != 1 {
-				t.Fatalf("TicketsWithOpenPRs = (%d, %v)", len(openJobs), err)
+				t.Fatalf("JobsWithOpenPRs = (%d, %v)", len(openJobs), err)
 			}
 			updated, same, err := store.SetPRState(ctx, openJobs[0], PRUpdate{Number: 77, State: jobs.PRMerged, At: now.Add(time.Minute)})
 			if err != nil || !same || updated.State != jobs.Done {
@@ -408,7 +408,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	}
 	for _, jobID := range []string{oldDone.ID, oldCancelled.ID, oldFailed.ID} {
 		if _, err := store.Job(ctx, jobID); err != nil {
-			t.Fatalf("ticket %s missing after prune: %v", jobID, err)
+			t.Fatalf("job %s missing after prune: %v", jobID, err)
 		}
 		runs, err := store.runs.ForJob(ctx, jobID)
 		if err != nil || len(runs) != 1 || len(runs[0].Stages) != 1 {

@@ -60,7 +60,7 @@ func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingM
 }
 
 func TestGatePersistAcrossReopen(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tickets.db")
+	path := filepath.Join(t.TempDir(), "jobs.db")
 	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +214,7 @@ func TestApproveGateRequiresCheckpoint(t *testing.T) {
 	}
 	got := reload(t, store, job.ID)
 	if got.State != jobs.Waiting {
-		t.Fatalf("ticket state changed on failed ApproveGate: %q", got.State)
+		t.Fatalf("job state changed on failed ApproveGate: %q", got.State)
 	}
 }
 
@@ -295,7 +295,7 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 		t.Fatalf("Reply while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 	if err := store.DeleteJob(ctx, job.ID); !errors.Is(err, jobs.ErrStillWorking) {
-		t.Fatalf("DeleteTicket while waiting = %v, want jobs.ErrStillWorking", err)
+		t.Fatalf("DeleteJob while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 
 	// Cancel cancels a waiting job and clears active wait fields.
@@ -335,11 +335,11 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		req2.IssueNumber = 42
 		dup, created, err := store.CreateJob(ctx, req2)
 		if err != nil || created || dup.ID != first.ID {
-			t.Fatalf("second ticket for waiting issue = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
+			t.Fatalf("second job for waiting issue = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
 		}
 		active, err := store.ActiveJobFor(ctx, "owner/repo", 42)
 		if err != nil || active.ID != first.ID {
-			t.Fatalf("ActiveTicketFor waiting issue = (%+v, %v)", active, err)
+			t.Fatalf("ActiveJobFor waiting issue = (%+v, %v)", active, err)
 		}
 	})
 
@@ -358,7 +358,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		req2.Source = "schedule:deploy"
 		dup, created, err := store.CreateJob(ctx, req2)
 		if err != nil || created || dup.ID != first.ID {
-			t.Fatalf("second ticket for waiting schedule = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
+			t.Fatalf("second job for waiting schedule = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
 		}
 
 		// A pr_ready job on the same schedule cannot return to working via AddInput while another is waiting.
@@ -375,7 +375,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		waitingReq.Source = "schedule:deploy-pr"
 		waitingJob, created, err := store.CreateJob(ctx, waitingReq)
 		if err != nil || !created {
-			t.Fatalf("create waiting schedule ticket = (%+v, %v, %v)", waitingJob, created, err)
+			t.Fatalf("create waiting schedule job = (%+v, %v, %v)", waitingJob, created, err)
 		}
 		pauseAtGate(t, store, waitingJob, jobs.Gate{Step: "approve", Message: "Deploy?", TimeoutAt: &timeoutAt}, nil, true)
 
@@ -385,7 +385,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 			Body:      "Follow up",
 			SourceKey: "sched:pr:comment",
 		}); !errors.Is(err, jobs.ErrStillWorking) || added {
-			t.Fatalf("AddInput while another schedule ticket is waiting = (added=%v, err=%v), want (false, jobs.ErrStillWorking)", added, err)
+			t.Fatalf("AddInput while another schedule job is waiting = (added=%v, err=%v), want (false, jobs.ErrStillWorking)", added, err)
 		}
 	})
 }
@@ -431,10 +431,10 @@ func TestExpireGatesTransitionsExpiredOnlyAtomically(t *testing.T) {
 
 	// Other two jobs remain waiting.
 	if reload(t, store, futureJob.ID).State != jobs.Waiting {
-		t.Fatal("futureTicket should still be waiting")
+		t.Fatal("futureJob should still be waiting")
 	}
 	if reload(t, store, noTimeoutJob.ID).State != jobs.Waiting {
-		t.Fatal("noTimeoutTicket should still be waiting")
+		t.Fatal("noTimeoutJob should still be waiting")
 	}
 
 	// Second sweep at same timestamp is idempotent.
@@ -543,7 +543,7 @@ func TestWaitingJobCountsBoardAndStatsSuccessRate(t *testing.T) {
 		}
 	}
 	if !foundWaiting {
-		t.Fatalf("waiting ticket %s missing from ListBoardTickets: %+v", waiting.ID, page.Jobs)
+		t.Fatalf("waiting job %s missing from ListBoardJobs: %+v", waiting.ID, page.Jobs)
 	}
 }
 

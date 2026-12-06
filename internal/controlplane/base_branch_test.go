@@ -42,7 +42,7 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 	}
 	stored, err := f.store.Job(t.Context(), customJob.Id)
 	if err != nil || stored.BaseBranch != "release/1.2" {
-		t.Fatalf("stored ticket = %+v, err = %v", stored, err)
+		t.Fatalf("stored job = %+v, err = %v", stored, err)
 	}
 
 	// Runner poll receives BaseBranch on RunRequest.
@@ -62,7 +62,7 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 		t.Fatalf("decode RunRequest: %v", err)
 	}
 	if assigned.JobID != customJob.Id || assigned.BaseBranch != "release/1.2" {
-		t.Fatalf("assigned = {TicketID:%q BaseBranch:%q}, want {%q %q}", assigned.JobID, assigned.BaseBranch, customJob.Id, "release/1.2")
+		t.Fatalf("assigned = {JobID:%q BaseBranch:%q}, want {%q %q}", assigned.JobID, assigned.BaseBranch, customJob.Id, "release/1.2")
 	}
 
 	// Invalid base_branch values are INVALID_ARGUMENT.

@@ -43,32 +43,32 @@ func TestUnifiedDiff(t *testing.T) {
 
 func TestCheckClassifiesUneditedEditedCustomizedAndMissing(t *testing.T) {
 	shippedV1 := fstest.MapFS{
-		"presets/default.yaml": {Data: []byte("v1 default\n")},
-		"agents/publish.md":    {Data: []byte("v1 publish\n")},
-		"agents/review.md":     {Data: []byte("v1 review\n")},
-		"scripts/publish.sh":   {Data: []byte("#!/bin/sh\necho v1\n")},
+		"pipelines/default.yaml": {Data: []byte("v1 default\n")},
+		"agents/publish.md":      {Data: []byte("v1 publish\n")},
+		"agents/review.md":       {Data: []byte("v1 review\n")},
+		"scripts/publish.sh":     {Data: []byte("#!/bin/sh\necho v1\n")},
 	}
 	shippedV2 := fstest.MapFS{
-		"presets/default.yaml": {Data: []byte("v2 default\n")},
-		"agents/publish.md":    {Data: []byte("v2 publish\n")},
-		"agents/review.md":     {Data: []byte("v1 review\n")}, // unchanged in v2
-		"scripts/publish.sh":   {Data: []byte("#!/bin/sh\necho v2\n")},
-		"scripts/new.sh":       {Data: []byte("#!/bin/sh\necho new\n")},
+		"pipelines/default.yaml": {Data: []byte("v2 default\n")},
+		"agents/publish.md":      {Data: []byte("v2 publish\n")},
+		"agents/review.md":       {Data: []byte("v1 review\n")}, // unchanged in v2
+		"scripts/publish.sh":     {Data: []byte("#!/bin/sh\necho v2\n")},
+		"scripts/new.sh":         {Data: []byte("#!/bin/sh\necho new\n")},
 	}
 
 	dir := writeFiles(t, map[string]string{
-		"presets/default.yaml": "v2 default\n",          // already matches v2 -> current
-		"agents/publish.md":    "team custom publish\n", // edited on top of v1, v2 changed -> edited
-		"agents/review.md":     "team custom review\n",  // edited on top of v1, v2 unchanged -> customized
-		"scripts/publish.sh":   "#!/bin/sh\necho v1\n",  // matches v1 manifest, v2 changed -> outdated
-		"presets/custom.yaml":  "team extra preset\n",   // not a shipped file -> ignored
+		"pipelines/default.yaml": "v2 default\n",          // already matches v2 -> current
+		"agents/publish.md":      "team custom publish\n", // edited on top of v1, v2 changed -> edited
+		"agents/review.md":       "team custom review\n",  // edited on top of v1, v2 unchanged -> customized
+		"scripts/publish.sh":     "#!/bin/sh\necho v1\n",  // matches v1 manifest, v2 changed -> outdated
+		"pipelines/custom.yaml":  "team extra pipeline\n", // not a shipped file -> ignored
 		// scripts/new.sh is missing -> missing
 	})
 	if err := WriteManifest(dir, Manifest{Files: map[string]string{
-		"presets/default.yaml": HashBytes(shippedV1["presets/default.yaml"].Data),
-		"agents/publish.md":    HashBytes(shippedV1["agents/publish.md"].Data),
-		"agents/review.md":     HashBytes(shippedV1["agents/review.md"].Data),
-		"scripts/publish.sh":   HashBytes(shippedV1["scripts/publish.sh"].Data),
+		"pipelines/default.yaml": HashBytes(shippedV1["pipelines/default.yaml"].Data),
+		"agents/publish.md":      HashBytes(shippedV1["agents/publish.md"].Data),
+		"agents/review.md":       HashBytes(shippedV1["agents/review.md"].Data),
+		"scripts/publish.sh":     HashBytes(shippedV1["scripts/publish.sh"].Data),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -113,33 +113,33 @@ func TestCheckWithoutManifestTreatsDifferingFilesAsEditedAndMissingAsMissing(t *
 
 func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing.T) {
 	shippedV1 := fstest.MapFS{
-		"presets/default.yaml": {Data: []byte("v1 default\n")},
-		"agents/publish.md":    {Data: []byte("line 1\nv1 publish\nline 3\n")},
-		"agents/review.md":     {Data: []byte("v1 review\n")},
-		"scripts/publish.sh":   {Data: []byte("#!/bin/sh\necho v1\n")},
-		"scripts/removed.sh":   {Data: []byte("#!/bin/sh\necho removed\n")},
+		"pipelines/default.yaml": {Data: []byte("v1 default\n")},
+		"agents/publish.md":      {Data: []byte("line 1\nv1 publish\nline 3\n")},
+		"agents/review.md":       {Data: []byte("v1 review\n")},
+		"scripts/publish.sh":     {Data: []byte("#!/bin/sh\necho v1\n")},
+		"scripts/removed.sh":     {Data: []byte("#!/bin/sh\necho removed\n")},
 	}
 	shippedV2 := fstest.MapFS{
-		"presets/default.yaml": {Data: []byte("v2 default\n")},
-		"agents/publish.md":    {Data: []byte("line 1\nv2 publish\nline 3\n")},
-		"agents/review.md":     {Data: []byte("v1 review\n")},
-		"scripts/publish.sh":   {Data: []byte("#!/bin/sh\necho v2\n")},
-		"scripts/new.sh":       {Data: []byte("#!/bin/sh\necho new\n")},
+		"pipelines/default.yaml": {Data: []byte("v2 default\n")},
+		"agents/publish.md":      {Data: []byte("line 1\nv2 publish\nline 3\n")},
+		"agents/review.md":       {Data: []byte("v1 review\n")},
+		"scripts/publish.sh":     {Data: []byte("#!/bin/sh\necho v2\n")},
+		"scripts/new.sh":         {Data: []byte("#!/bin/sh\necho new\n")},
 	}
 
 	dir := writeFiles(t, map[string]string{
-		"presets/default.yaml": "v1 default\n",                   // unedited outdated
-		"agents/publish.md":    "line 1\nteam publish\nline 3\n", // edited outdated
-		"agents/review.md":     "team review\n",                  // customized on unchanged shipped file
-		"scripts/publish.sh":   "#!/bin/sh\necho v1\n",           // unedited outdated script
-		"presets/extra.yaml":   "keep me\n",                      // extra team file
+		"pipelines/default.yaml": "v1 default\n",                   // unedited outdated
+		"agents/publish.md":      "line 1\nteam publish\nline 3\n", // edited outdated
+		"agents/review.md":       "team review\n",                  // customized on unchanged shipped file
+		"scripts/publish.sh":     "#!/bin/sh\necho v1\n",           // unedited outdated script
+		"pipelines/extra.yaml":   "keep me\n",                      // extra team file
 	})
 	if err := WriteManifest(dir, Manifest{Files: map[string]string{
-		"presets/default.yaml": HashBytes(shippedV1["presets/default.yaml"].Data),
-		"agents/publish.md":    HashBytes(shippedV1["agents/publish.md"].Data),
-		"agents/review.md":     HashBytes(shippedV1["agents/review.md"].Data),
-		"scripts/publish.sh":   HashBytes(shippedV1["scripts/publish.sh"].Data),
-		"scripts/removed.sh":   HashBytes(shippedV1["scripts/removed.sh"].Data),
+		"pipelines/default.yaml": HashBytes(shippedV1["pipelines/default.yaml"].Data),
+		"agents/publish.md":      HashBytes(shippedV1["agents/publish.md"].Data),
+		"agents/review.md":       HashBytes(shippedV1["agents/review.md"].Data),
+		"scripts/publish.sh":     HashBytes(shippedV1["scripts/publish.sh"].Data),
+		"scripts/removed.sh":     HashBytes(shippedV1["scripts/removed.sh"].Data),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -159,8 +159,8 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 	for _, entry := range result.Entries {
 		byPath[entry.Path] = entry
 	}
-	if e := byPath["presets/default.yaml"]; e.Action != ActionUpdated || e.Status != FileOutdated {
-		t.Fatalf("presets/default.yaml = %+v", e)
+	if e := byPath["pipelines/default.yaml"]; e.Action != ActionUpdated || e.Status != FileOutdated {
+		t.Fatalf("pipelines/default.yaml = %+v", e)
 	}
 	if e := byPath["scripts/publish.sh"]; e.Action != ActionUpdated || e.Status != FileOutdated {
 		t.Fatalf("scripts/publish.sh = %+v", e)
@@ -191,12 +191,12 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 			t.Fatalf("%s perm = %o, want %o", rel, info.Mode().Perm(), wantPerm)
 		}
 	}
-	assertContent("presets/default.yaml", "v2 default\n", 0o600)
+	assertContent("pipelines/default.yaml", "v2 default\n", 0o600)
 	assertContent("scripts/publish.sh", "#!/bin/sh\necho v2\n", 0o700)
 	assertContent("scripts/new.sh", "#!/bin/sh\necho new\n", 0o700)
 	assertContent("agents/publish.md", "line 1\nteam publish\nline 3\n", 0)
 	assertContent("agents/review.md", "team review\n", 0)
-	assertContent("presets/extra.yaml", "keep me\n", 0)
+	assertContent("pipelines/extra.yaml", "keep me\n", 0)
 
 	// Manifest pruned removed.sh and kept v1 hash for skipped agents/publish.md.
 	manifest, exists, err := LoadManifest(dir)

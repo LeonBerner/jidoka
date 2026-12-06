@@ -27,7 +27,7 @@ func TestStepsFitInATokenSkipsGates(t *testing.T) {
 		},
 	}
 	if err := stepsFitInAToken("deploy", pipeline, 2*time.Hour); err != nil {
-		t.Fatalf("stepsFitInAToken rejected preset with 72h gate: %v", err)
+		t.Fatalf("stepsFitInAToken rejected pipeline with 72h gate: %v", err)
 	}
 
 	// Non-gate step without its own timeout still fails when run timeout > 1h.
@@ -58,22 +58,22 @@ func TestPipelinesEqualComparesGateValues(t *testing.T) {
 
 	c := makePipeline(&runnerv1.Gate{Message: "Promote now?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
 	if pipelinesEqual(a, c) {
-		t.Fatal("presetsEqual failed to detect gate message change")
+		t.Fatal("pipelinesEqual failed to detect gate message change")
 	}
 
 	d := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (12 * time.Hour).Milliseconds(), Details: "smoke.md"})
 	if pipelinesEqual(a, d) {
-		t.Fatal("presetsEqual failed to detect gate timeout change")
+		t.Fatal("pipelinesEqual failed to detect gate timeout change")
 	}
 
 	e := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "other.md"})
 	if pipelinesEqual(a, e) {
-		t.Fatal("presetsEqual failed to detect gate details change")
+		t.Fatal("pipelinesEqual failed to detect gate details change")
 	}
 
 	f := makePipeline(nil)
 	if pipelinesEqual(a, f) {
-		t.Fatal("presetsEqual failed to detect gate vs nil gate difference")
+		t.Fatal("pipelinesEqual failed to detect gate vs nil gate difference")
 	}
 }
 

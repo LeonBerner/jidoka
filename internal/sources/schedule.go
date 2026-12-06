@@ -321,22 +321,21 @@ type LastJob struct {
 
 // AutomationStatus is one automation as the UI shows it.
 type AutomationStatus struct {
-	Name         string            `json:"name"`
-	Repo         string            `json:"repo"`
-	BaseBranch   string            `json:"base_branch,omitempty"`
-	Agent        string            `json:"agent"`
-	Pipeline     string            `json:"pipeline"`
-	LegacyPreset string            `json:"preset"`
-	Harness      string            `json:"harness,omitempty"`
-	Model        string            `json:"model,omitempty"`
-	RunsOn       []string          `json:"runs_on,omitempty"`
-	Vars         map[string]string `json:"vars,omitempty"`
-	Schedule     string            `json:"schedule"`
-	Timezone     string            `json:"timezone"`
-	NextDue      *time.Time        `json:"next_due,omitempty"`
-	Prompt       string            `json:"prompt"`
-	Editable     bool              `json:"editable"`
-	LastJob      *LastJob          `json:"last_ticket,omitempty"`
+	Name       string            `json:"name"`
+	Repo       string            `json:"repo"`
+	BaseBranch string            `json:"base_branch,omitempty"`
+	Agent      string            `json:"agent"`
+	Pipeline   string            `json:"pipeline"`
+	Harness    string            `json:"harness,omitempty"`
+	Model      string            `json:"model,omitempty"`
+	RunsOn     []string          `json:"runs_on,omitempty"`
+	Vars       map[string]string `json:"vars,omitempty"`
+	Schedule   string            `json:"schedule"`
+	Timezone   string            `json:"timezone"`
+	NextDue    *time.Time        `json:"next_due,omitempty"`
+	Prompt     string            `json:"prompt"`
+	Editable   bool              `json:"editable"`
+	LastJob    *LastJob          `json:"last_job,omitempty"`
 }
 
 // Status lists each automation with its next due time and last job.
@@ -349,18 +348,17 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 	for _, item := range all {
 		automation := item.Automation
 		status := AutomationStatus{
-			Name:         automation.Name,
-			Repo:         automation.Repo,
-			BaseBranch:   automation.BaseBranch,
-			Agent:        automation.Pipeline,
-			Pipeline:     automation.Pipeline,
-			LegacyPreset: automation.Pipeline,
-			Harness:      automation.Harness,
-			Model:        automation.Model,
-			RunsOn:       slices.Clone(automation.RunsOn),
-			Vars:         maps.Clone(automation.Vars),
-			Prompt:       automation.Prompt,
-			Editable:     item.editable,
+			Name:       automation.Name,
+			Repo:       automation.Repo,
+			BaseBranch: automation.BaseBranch,
+			Agent:      automation.Pipeline,
+			Pipeline:   automation.Pipeline,
+			Harness:    automation.Harness,
+			Model:      automation.Model,
+			RunsOn:     slices.Clone(automation.RunsOn),
+			Vars:       maps.Clone(automation.Vars),
+			Prompt:     automation.Prompt,
+			Editable:   item.editable,
 		}
 		if automation.Cron != nil {
 			status.Schedule = automation.Cron.Expression()

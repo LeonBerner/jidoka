@@ -1024,7 +1024,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 
 	result := c.Execute(t.Context(), req, dataDir)
 	if gotRequest.ParentJobID != "t_parent_docker" {
-		t.Fatalf("sandbox received ParentTicketID = %q, want t_parent_docker", gotRequest.ParentJobID)
+		t.Fatalf("sandbox received ParentJobID = %q, want t_parent_docker", gotRequest.ParentJobID)
 	}
 	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Pipeline != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
 		t.Fatalf("sandbox received trigger step = %+v", gotRequest.Steps)

@@ -41,7 +41,7 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 	}
 	job, err := f.store.Job(t.Context(), created.Job.Id)
 	if err != nil || job.IssueNumber != 5 {
-		t.Fatalf("ticket = %+v, err = %v", job, err)
+		t.Fatalf("job = %+v, err = %v", job, err)
 	}
 	if detail := f.jobDetail(t, created.Job.Id); len(detail.History) == 0 || !strings.Contains(detail.History[0].Body, "Login fails on Safari") {
 		t.Fatalf("history = %v", detail.History)

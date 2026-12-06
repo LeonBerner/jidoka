@@ -14,7 +14,7 @@ type RunnerJob struct {
 	// Runner is the name of the runner that holds the run.
 	Runner        string     `json:"runner"`
 	RunID         string     `json:"run_id"`
-	JobID         string     `json:"ticket_id"`
+	JobID         string     `json:"job_id"`
 	Title         string     `json:"title"`
 	Kind          string     `json:"kind"`
 	Reviewer      string     `json:"reviewer,omitempty"`
@@ -24,7 +24,7 @@ type RunnerJob struct {
 	Action        string     `json:"action,omitempty"`
 	// Pipeline is the job's pipeline. The control plane fills in Agents, the
 	// agents its current step runs, from the factory.
-	Pipeline string           `json:"preset"`
+	Pipeline string           `json:"pipeline"`
 	Harness  string           `json:"harness,omitempty"`
 	Model    string           `json:"model,omitempty"`
 	Agents   []runnerv1.Agent `json:"agents,omitempty"`

@@ -14,7 +14,7 @@ import (
 func TestUserCLILifecycle(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	dbPath := filepath.Join(dir, ".jidoka", "tickets.db")
+	dbPath := filepath.Join(dir, ".jidoka", "jobs.db")
 	cfgYAML := "github:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatal(err)

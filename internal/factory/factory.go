@@ -87,7 +87,7 @@ func cloneInputs(inputs map[string]Input) map[string]Input {
 
 // TriggerSpec describes a downstream pipeline triggered automatically (such as on_merge).
 type TriggerSpec struct {
-	Pipeline string            `json:"preset"`
+	Pipeline string            `json:"pipeline"`
 	Vars     map[string]string `json:"vars,omitempty"`
 }
 
@@ -572,7 +572,7 @@ type rawTriggerYAML struct {
 }
 
 func unmarshalTriggerMapping(value *yaml.Node, fieldName string) (pipeline string, hasPipeline bool, vars map[string]string, hasVars bool, err error) {
-	var hasPipelineKey, hasLegacyPresetKey bool
+	var hasPipelineKey bool
 	for i := 0; i < len(value.Content); i += 2 {
 		keyNode := value.Content[i]
 		valNode := value.Content[i+1]
@@ -584,27 +584,11 @@ func unmarshalTriggerMapping(value *yaml.Node, fieldName string) (pipeline strin
 			if hasPipelineKey {
 				return "", false, nil, false, fmt.Errorf("line %d: duplicate %s key %q", keyNode.Line, fieldName, keyNode.Value)
 			}
-			if hasLegacyPresetKey {
-				return "", false, nil, false, fmt.Errorf("line %d: %s cannot set both pipeline and preset", keyNode.Line, fieldName)
-			}
 			if valNode.Kind != yaml.ScalarNode || valNode.Tag != "!!str" {
 				return "", false, nil, false, fmt.Errorf("line %d: %s pipeline must be a string", valNode.Line, fieldName)
 			}
 			pipeline = valNode.Value
 			hasPipelineKey = true
-			hasPipeline = true
-		case "preset":
-			if hasLegacyPresetKey {
-				return "", false, nil, false, fmt.Errorf("line %d: duplicate %s key %q", keyNode.Line, fieldName, keyNode.Value)
-			}
-			if hasPipelineKey {
-				return "", false, nil, false, fmt.Errorf("line %d: %s cannot set both pipeline and preset", keyNode.Line, fieldName)
-			}
-			if valNode.Kind != yaml.ScalarNode || valNode.Tag != "!!str" {
-				return "", false, nil, false, fmt.Errorf("line %d: %s preset must be a string", valNode.Line, fieldName)
-			}
-			pipeline = valNode.Value
-			hasLegacyPresetKey = true
 			hasPipeline = true
 		case "vars":
 			if hasVars {
@@ -1490,29 +1474,20 @@ func parseAutomation(name, body string) (Automation, error) {
 		return Automation{}, errors.New("front matter is not closed with ---")
 	}
 	var settings struct {
-		Schedule     string            `yaml:"schedule"`
-		Timezone     string            `yaml:"timezone"`
-		Repo         string            `yaml:"repo"`
-		BaseBranch   string            `yaml:"base_branch"`
-		Pipeline     *string           `yaml:"pipeline"`
-		LegacyPreset *string           `yaml:"preset"`
-		Harness      string            `yaml:"harness"`
-		Model        string            `yaml:"model"`
-		RunsOn       []string          `yaml:"runs_on"`
-		Vars         map[string]string `yaml:"vars"`
+		Schedule   string            `yaml:"schedule"`
+		Timezone   string            `yaml:"timezone"`
+		Repo       string            `yaml:"repo"`
+		BaseBranch string            `yaml:"base_branch"`
+		Pipeline   string            `yaml:"pipeline"`
+		Harness    string            `yaml:"harness"`
+		Model      string            `yaml:"model"`
+		RunsOn     []string          `yaml:"runs_on"`
+		Vars       map[string]string `yaml:"vars"`
 	}
 	if err := config.DecodeStrict(name, []byte(front), &settings); err != nil {
 		return Automation{}, err
 	}
-	if settings.Pipeline != nil && settings.LegacyPreset != nil {
-		return Automation{}, errors.New("cannot set both pipeline and preset")
-	}
-	var pipeline string
-	if settings.Pipeline != nil {
-		pipeline = strings.TrimSpace(*settings.Pipeline)
-	} else if settings.LegacyPreset != nil {
-		pipeline = strings.TrimSpace(*settings.LegacyPreset)
-	}
+	pipeline := strings.TrimSpace(settings.Pipeline)
 	if settings.Repo == "" || pipeline == "" {
 		return Automation{}, errors.New("repo and pipeline are required")
 	}

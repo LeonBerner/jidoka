@@ -113,7 +113,7 @@ func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
 			}
 			got, _ := e.Store.Job(t.Context(), job.ID)
 			if got.State != jobs.Cancelled || lastMessage(t, e, job.ID) != "Cancelled by alice" {
-				t.Fatalf("ticket = %+v, message = %q", got, lastMessage(t, e, job.ID))
+				t.Fatalf("job = %+v, message = %q", got, lastMessage(t, e, job.ID))
 			}
 			if running != "" {
 				if cancel, err := e.Heartbeat(t.Context(), running); err != nil || !cancel {
@@ -141,6 +141,6 @@ func TestEndedJobIgnoresEveryEvent(t *testing.T) {
 	}
 	got, _ := e.Store.Job(t.Context(), job.ID)
 	if got.State != jobs.Cancelled || got.MergedAt != nil || len(messages(t, e, job.ID)) != before {
-		t.Fatalf("ticket = %+v", got)
+		t.Fatalf("job = %+v", got)
 	}
 }

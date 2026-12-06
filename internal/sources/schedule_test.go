@@ -62,13 +62,13 @@ func TestFirstSightWaitsForTheNextOccurrence(t *testing.T) {
 	c.now = c.now.Add(30 * time.Minute)
 	c.poll(t)
 	if got := c.jobs(t); len(got) != 0 {
-		t.Fatalf("tickets = %+v", got)
+		t.Fatalf("jobs = %+v", got)
 	}
 	c.now = time.Date(2026, 3, 1, 9, 0, 10, 0, time.UTC)
 	c.poll(t)
 	got := c.jobs(t)
 	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != jobstore.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
-		t.Fatalf("tickets = %+v", got)
+		t.Fatalf("jobs = %+v", got)
 	}
 	entries, _ := c.store.Entries(t.Context(), got[0].ID)
 	if entries[0].Body != "THE PROMPT" {
@@ -96,7 +96,7 @@ func TestMissedOccurrencesCollapseIntoOne(t *testing.T) {
 	endAll(t, c)
 	c.poll(t)
 	if got := c.jobs(t); len(got) != 1 {
-		t.Fatalf("tickets = %+v", got)
+		t.Fatalf("jobs = %+v", got)
 	}
 }
 
@@ -108,7 +108,7 @@ func TestNoJobStartsWhileTheLastIsActive(t *testing.T) {
 	c.now = c.now.Add(48 * time.Hour)
 	c.poll(t)
 	if got := c.jobs(t); len(got) != 1 {
-		t.Fatalf("tickets = %+v", got)
+		t.Fatalf("jobs = %+v", got)
 	}
 	endAll(t, c)
 	c.poll(t)
@@ -125,7 +125,7 @@ func TestRepeatedPollCreatesOneJob(t *testing.T) {
 		c.poll(t)
 	}
 	if got := c.jobs(t); len(got) != 1 {
-		t.Fatalf("tickets = %+v", got)
+		t.Fatalf("jobs = %+v", got)
 	}
 }
 
@@ -133,11 +133,11 @@ func TestRunNowReturnsTheActiveJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	first, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
 	if err != nil || !created || first.CreatedBy != "alice" {
-		t.Fatalf("ticket = %+v, created = %v, err = %v", first, created, err)
+		t.Fatalf("job = %+v, created = %v, err = %v", first, created, err)
 	}
 	again, created, err := c.schedule.RunNow(t.Context(), "nightly", "bob", RunOverrides{})
 	if err != nil || created || again.ID != first.ID {
-		t.Fatalf("ticket = %+v, created = %v, err = %v", again, created, err)
+		t.Fatalf("job = %+v, created = %v, err = %v", again, created, err)
 	}
 	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", RunOverrides{}); !errors.Is(err, jobstore.ErrNotFound) {
 		t.Fatalf("error = %v", err)
@@ -148,7 +148,7 @@ func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	custom, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{Prompt: "ONE-OFF PROMPT"})
 	if err != nil || !created {
-		t.Fatalf("ticket = %+v, created = %v, err = %v", custom, created, err)
+		t.Fatalf("job = %+v, created = %v, err = %v", custom, created, err)
 	}
 	entries, err := c.store.Entries(t.Context(), custom.ID)
 	if err != nil || len(entries) != 1 || entries[0].Body != "ONE-OFF PROMPT" {
@@ -163,7 +163,7 @@ func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 	}
 	saved, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
 	if err != nil || !created {
-		t.Fatalf("ticket = %+v, created = %v, err = %v", saved, created, err)
+		t.Fatalf("job = %+v, created = %v, err = %v", saved, created, err)
 	}
 	entries, err = c.store.Entries(t.Context(), saved.ID)
 	if err != nil || len(entries) != 1 || entries[0].Body != "THE PROMPT" {
@@ -237,7 +237,7 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 		t.Fatalf("run = %+v, %v, %v", job, created, err)
 	}
 	if job.Repo != "owner/other" || job.Agent != "neon" || job.Harness != "codex" || job.Model != "" || !slices.Equal(job.RunsOn, []string{"gpu", "vpc"}) {
-		t.Fatalf("ticket overrides = %+v", job)
+		t.Fatalf("job overrides = %+v", job)
 	}
 }
 
@@ -272,12 +272,12 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 		t.Fatalf("Poll err = %v, want ErrInvalidRequest", err)
 	}
 	if got := c.jobs(t); len(got) != 0 {
-		t.Fatalf("disconnected scheduled poll created tickets: %+v", got)
+		t.Fatalf("disconnected scheduled poll created jobs: %+v", got)
 	}
 	if _, _, err := c.schedule.RunNow(t.Context(), "nightly-dynamic", "alice", RunOverrides{}); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("RunNow err = %v, want ErrInvalidRequest", err)
 	}
 	if got := c.jobs(t); len(got) != 0 {
-		t.Fatalf("disconnected RunNow created tickets: %+v", got)
+		t.Fatalf("disconnected RunNow created jobs: %+v", got)
 	}
 }

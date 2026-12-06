@@ -41,11 +41,11 @@ steps:
       go test ./...
 `
 
-const nightly = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: owner/repo\npreset: default\n---\nCheck the repo.\n"
+const nightly = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: owner/repo\npipeline: default\n---\nCheck the repo.\n"
 
 func validFactory() map[string]string {
 	return map[string]string{
-		"presets/default.yaml":   defaultPipeline,
+		"pipelines/default.yaml": defaultPipeline,
 		"automations/nightly.md": nightly,
 		"prompts/plan.md":        "Write a plan.\n",
 		"scripts/agent.sh":       "#!/bin/sh\nclaude\n",
@@ -59,13 +59,13 @@ func TestLoadReadsPipelinesAndAutomations(t *testing.T) {
 	}
 	pipeline, ok := factory.Pipeline("default")
 	if !ok || pipeline.Name != "default" || pipeline.Description != "Clone the repository and run the tests." || pipeline.Timeout != 30*time.Minute || len(pipeline.Steps) != 2 {
-		t.Fatalf("preset = %+v", pipeline)
+		t.Fatalf("pipeline = %+v", pipeline)
 	}
 	if pipeline.Steps[0] != (runnerv1.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || pipeline.Steps[1] != (runnerv1.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
 		t.Fatalf("steps = %+v", pipeline.Steps)
 	}
 	if _, ok := factory.Pipeline("missing"); ok {
-		t.Fatal("found a preset that is not in the factory")
+		t.Fatal("found a pipeline that is not in the factory")
 	}
 	automation := factory.Automations[0]
 	if automation.Name != "nightly" || automation.Repo != "owner/repo" || automation.Pipeline != "default" || automation.Prompt != "Check the repo." || automation.Cron == nil {
@@ -82,7 +82,7 @@ func TestLoadReadsPipelinesAndAutomations(t *testing.T) {
 func TestAgentStepRunsTheAgent(t *testing.T) {
 	files := validFactory()
 	files["agents/review.md"] = "---\nharness: codex\nmodel: gpt-5\n---\nReview the branch.\n"
-	files["presets/default.yaml"] = "description: Review.\nsteps:\n  - name: review\n    agent: review\n"
+	files["pipelines/default.yaml"] = "description: Review.\nsteps:\n  - name: review\n    agent: review\n"
 	factory, err := Load(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
@@ -99,12 +99,12 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 }
 
 func TestPipelineTimeoutIsOptional(t *testing.T) {
-	factory, err := Load(writeFiles(t, map[string]string{"presets/quick.yaml": "description: Quick.\nsteps:\n  - name: only\n    run: \"true\"\n"}))
+	factory, err := Load(writeFiles(t, map[string]string{"pipelines/quick.yaml": "description: Quick.\nsteps:\n  - name: only\n    run: \"true\"\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pipeline := factory.Pipelines["quick"]; pipeline.Timeout != 0 || pipeline.Steps[0].TimeoutMillis != 0 {
-		t.Fatalf("preset = %+v", pipeline)
+		t.Fatalf("pipeline = %+v", pipeline)
 	}
 }
 
@@ -124,41 +124,41 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		name, want string
 		change     func(map[string]string)
 	}{
-		{"no presets", "no pipelines", func(files map[string]string) { delete(files, "presets/default.yaml") }},
-		{"no steps", "at least one step", func(files map[string]string) { files["presets/default.yaml"] = "timeout: 5m\n" }},
+		{"no pipelines", "no pipelines", func(files map[string]string) { delete(files, "pipelines/default.yaml") }},
+		{"no steps", "at least one step", func(files map[string]string) { files["pipelines/default.yaml"] = "timeout: 5m\n" }},
 		{"bad step name", "invalid name", func(files map[string]string) {
-			files["presets/default.yaml"] = steps("  - name: Build It\n    run: \"true\"\n")
+			files["pipelines/default.yaml"] = steps("  - name: Build It\n    run: \"true\"\n")
 		}},
 		{"step twice", "listed twice", func(files map[string]string) {
-			files["presets/default.yaml"] = steps("  - name: build\n    run: \"true\"\n  - name: build\n    run: \"true\"\n")
+			files["pipelines/default.yaml"] = steps("  - name: build\n    run: \"true\"\n  - name: build\n    run: \"true\"\n")
 		}},
 		{"empty run", "give it agent or run", func(files map[string]string) {
-			files["presets/default.yaml"] = steps("  - name: build\n    run: \" \"\n")
+			files["pipelines/default.yaml"] = steps("  - name: build\n    run: \" \"\n")
 		}},
 		{"bad timeout", "positive duration", func(files map[string]string) {
-			files["presets/default.yaml"] = "timeout: soon\n" + steps("  - name: b\n    run: \"true\"\n")
+			files["pipelines/default.yaml"] = "timeout: soon\n" + steps("  - name: b\n    run: \"true\"\n")
 		}},
 		{"agent and run", "agent or run, not both", func(files map[string]string) {
 			files["agents/work.md"] = "---\nharness: claude\n---\nWork.\n"
-			files["presets/default.yaml"] = steps("  - name: b\n    agent: work\n    run: \"true\"\n")
+			files["pipelines/default.yaml"] = steps("  - name: b\n    agent: work\n    run: \"true\"\n")
 		}},
 		{"missing agent", `agent "work" is not in agents/`, func(files map[string]string) {
-			files["presets/default.yaml"] = steps("  - name: b\n    agent: work\n")
+			files["pipelines/default.yaml"] = steps("  - name: b\n    agent: work\n")
 		}},
 		{"unknown harness", "harness must be one of agy, claude, codex, pi", func(files map[string]string) {
 			files["agents/work.md"] = "---\nharness: gemini\n---\nWork.\n"
 		}},
 		{"no description", "add a description", func(files map[string]string) {
-			files["presets/default.yaml"] = "steps:\n  - name: b\n    run: \"true\"\n"
+			files["pipelines/default.yaml"] = "steps:\n  - name: b\n    run: \"true\"\n"
 		}},
 		{"bad step timeout", "step b: timeout", func(files map[string]string) {
-			files["presets/default.yaml"] = steps("  - name: b\n    run: \"true\"\n    timeout: -1m\n")
+			files["pipelines/default.yaml"] = steps("  - name: b\n    run: \"true\"\n    timeout: -1m\n")
 		}},
 		{"unknown key", "unknown key needs", func(files map[string]string) {
-			files["presets/default.yaml"] = steps("  - name: b\n    run: \"true\"\n    needs: a\n")
+			files["pipelines/default.yaml"] = steps("  - name: b\n    run: \"true\"\n    needs: a\n")
 		}},
-		{"old TOML preset", "is TOML, and Jidoka now reads YAML", func(files map[string]string) {
-			files["presets/old.toml"] = "[[steps]]\nname = \"b\"\nrun = \"true\"\n"
+		{"old TOML pipeline", "is TOML, and Jidoka now reads YAML", func(files map[string]string) {
+			files["pipelines/old.toml"] = "[[steps]]\nname = \"b\"\nrun = \"true\"\n"
 		}},
 		{"no front matter", "front matter", func(files map[string]string) { files["automations/nightly.md"] = "Just a prompt\n" }},
 		{"TOML front matter", "Jidoka now reads YAML between --- lines", func(files map[string]string) {
@@ -166,16 +166,16 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		}},
 		{"unclosed front matter", "not closed", func(files map[string]string) { files["automations/nightly.md"] = "---\nrepo: x\n" }},
 		{"bad cron", "", func(files map[string]string) {
-			files["automations/nightly.md"] = automation("schedule: nope\ntimezone: UTC\nrepo: o/r\npreset: default\n")
+			files["automations/nightly.md"] = automation("schedule: nope\ntimezone: UTC\nrepo: o/r\npipeline: default\n")
 		}},
 		{"no repo", "repo and pipeline", func(files map[string]string) {
-			files["automations/nightly.md"] = automation("schedule: \"0 6 * * 1\"\ntimezone: UTC\npreset: default\n")
+			files["automations/nightly.md"] = automation("schedule: \"0 6 * * 1\"\ntimezone: UTC\npipeline: default\n")
 		}},
 		{"old agent key", "unknown key agent", func(files map[string]string) {
 			files["automations/nightly.md"] = automation("schedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\nagent: default\n")
 		}},
 		{"empty automation prompt", "prompt is empty", func(files map[string]string) {
-			files["automations/nightly.md"] = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\npreset: default\n---\n\n"
+			files["automations/nightly.md"] = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\npipeline: default\n---\n\n"
 		}},
 		{"bad script name", "invalid file name", func(files map[string]string) { files["scripts/.hidden"] = "x" }},
 		{"script directory", "regular file", func(files map[string]string) { files["scripts/nested/run.sh"] = "x" }},
@@ -185,35 +185,35 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 			}
 		}},
 		{"unknown extends base", `extends unknown pipeline "missing"`, func(files map[string]string) {
-			files["presets/neon.yaml"] = "description: Neon.\nextends: missing\n"
+			files["pipelines/neon.yaml"] = "description: Neon.\nextends: missing\n"
 		}},
 		{"self extends cycle", "extends cycle: loop -> loop", func(files map[string]string) {
-			files["presets/loop.yaml"] = "description: Loop.\nextends: loop\n"
+			files["pipelines/loop.yaml"] = "description: Loop.\nextends: loop\n"
 		}},
-		{"two-preset extends cycle", "extends cycle: a -> b -> a", func(files map[string]string) {
-			files["presets/a.yaml"] = "description: A.\nextends: b\n"
-			files["presets/b.yaml"] = "description: B.\nextends: a\n"
+		{"two-pipeline extends cycle", "extends cycle: a -> b -> a", func(files map[string]string) {
+			files["pipelines/a.yaml"] = "description: A.\nextends: b\n"
+			files["pipelines/b.yaml"] = "description: B.\nextends: a\n"
 		}},
-		{"three-preset extends cycle", "extends cycle: a -> b -> c -> a", func(files map[string]string) {
-			files["presets/a.yaml"] = "description: A.\nextends: b\n"
-			files["presets/b.yaml"] = "description: B.\nextends: c\n"
-			files["presets/c.yaml"] = "description: C.\nextends: a\n"
+		{"three-pipeline extends cycle", "extends cycle: a -> b -> c -> a", func(files map[string]string) {
+			files["pipelines/a.yaml"] = "description: A.\nextends: b\n"
+			files["pipelines/b.yaml"] = "description: B.\nextends: c\n"
+			files["pipelines/c.yaml"] = "description: C.\nextends: a\n"
 		}},
-		{"invalid preset harness", "harness must be one of agy, claude, codex, pi", func(files map[string]string) {
-			files["presets/default.yaml"] = "description: Bad.\nharness: gemini\n" + steps("  - name: b\n    run: \"true\"\n")
+		{"invalid pipeline harness", "harness must be one of agy, claude, codex, pi", func(files map[string]string) {
+			files["pipelines/default.yaml"] = "description: Bad.\nharness: gemini\n" + steps("  - name: b\n    run: \"true\"\n")
 		}},
 		{"invalid step harness", "step b: harness must be one of agy, claude, codex, pi", func(files map[string]string) {
-			files["presets/default.yaml"] = "description: Bad.\n" + steps("  - name: b\n    run: \"true\"\n    harness: gemini\n")
+			files["pipelines/default.yaml"] = "description: Bad.\n" + steps("  - name: b\n    run: \"true\"\n    harness: gemini\n")
 		}},
 		{"extends step override not in base", `step typo: not in base pipeline "default"`, func(files map[string]string) {
-			files["presets/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: typo\n    harness: agy\n"
+			files["pipelines/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: typo\n    harness: agy\n"
 		}},
 		{"extends step empty run", "step checkout: give it agent or run", func(files map[string]string) {
-			files["presets/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: checkout\n    run: \" \"\n"
+			files["pipelines/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: checkout\n    run: \" \"\n"
 		}},
 		{"extends step agent and run", "step checkout: give it agent or run, not both", func(files map[string]string) {
 			files["agents/work.md"] = "---\nharness: claude\n---\nWork.\n"
-			files["presets/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: checkout\n    agent: work\n    run: \"true\"\n"
+			files["pipelines/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: checkout\n    agent: work\n    run: \"true\"\n"
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 
 func TestLoadRejectsSymlinkedPipeline(t *testing.T) {
 	root := writeFiles(t, validFactory())
-	path := filepath.Join(root, "presets", "default.yaml")
+	path := filepath.Join(root, "pipelines", "default.yaml")
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestShippedDefaultPipelineSaysMergingNeedsAutoMerge(t *testing.T) {
 	}
 	pipeline, ok := factory.Pipeline("default")
 	if !ok {
-		t.Fatal("no default preset")
+		t.Fatal("no default pipeline")
 	}
 	if !strings.Contains(pipeline.Description, "when github.auto_merge is on") {
 		t.Fatalf("description = %q", pipeline.Description)
@@ -280,7 +280,7 @@ func TestPipelineExtendsAndOverrides(t *testing.T) {
 		"agents/publish.md":   "---\nharness: claude\n---\nPublish.\n",
 		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
 		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
-		"presets/default.yaml": `description: Default pipeline.
+		"pipelines/default.yaml": `description: Default pipeline.
 timeout: 60m
 steps:
   - name: checkout
@@ -296,13 +296,13 @@ steps:
     run: publish.sh
 `,
 		// Alphabetically before "default" to verify load-order independence.
-		"presets/aaa-neon.yaml": `description: Default pipeline on Antigravity (Gemini 4 Neon).
+		"pipelines/aaa-neon.yaml": `description: Default pipeline on Antigravity (Gemini 4 Neon).
 extends: default
 harness: agy
 model: gemini-4-neon-high
 `,
 		// Multi-level extends with cross-model review step override and a new step.
-		"presets/cross-model.yaml": `extends: aaa-neon
+		"pipelines/cross-model.yaml": `extends: aaa-neon
 steps:
   - name: review
     harness: claude
@@ -314,7 +314,7 @@ steps:
 `,
 		// Base with pipeline-level override and a pinned step, extended by a child
 		// with a different pipeline-level override.
-		"presets/base-pinned.yaml": `description: Base pinned.
+		"pipelines/base-pinned.yaml": `description: Base pinned.
 harness: claude
 model: sonnet
 steps:
@@ -325,7 +325,7 @@ steps:
     harness: codex
     model: gpt-5
 `,
-		"presets/child-pinned.yaml": `description: Child overrides unpinned steps.
+		"pipelines/child-pinned.yaml": `description: Child overrides unpinned steps.
 extends: base-pinned
 harness: agy
 model: gemini-4-neon-high
@@ -339,7 +339,7 @@ model: gemini-4-neon-high
 
 	neon, ok := loaded.Pipeline("aaa-neon")
 	if !ok {
-		t.Fatal("missing aaa-neon preset")
+		t.Fatal("missing aaa-neon pipeline")
 	}
 	if neon.Extends != "default" || neon.Description != "Default pipeline on Antigravity (Gemini 4 Neon)." || neon.Timeout != 60*time.Minute || neon.Harness != "agy" || neon.Model != "gemini-4-neon-high" {
 		t.Fatalf("neon = %+v", neon)
@@ -358,7 +358,7 @@ model: gemini-4-neon-high
 
 	cross, ok := loaded.Pipeline("cross-model")
 	if !ok {
-		t.Fatal("missing cross-model preset")
+		t.Fatal("missing cross-model pipeline")
 	}
 	// Omitting description inherits the parent's description; Extends records the direct parent.
 	if cross.Extends != "aaa-neon" || cross.Description != neon.Description || cross.Timeout != 60*time.Minute || len(cross.Steps) != 5 {
@@ -380,7 +380,7 @@ model: gemini-4-neon-high
 
 	childPinned, ok := loaded.Pipeline("child-pinned")
 	if !ok {
-		t.Fatal("missing child-pinned preset")
+		t.Fatal("missing child-pinned pipeline")
 	}
 	if s := childPinned.Steps[0]; s.Name != "implement" || s.Harness != "agy" || s.Model != "gemini-4-neon-high" {
 		t.Fatalf("child-pinned implement = %+v", s)
@@ -395,7 +395,7 @@ func TestPipelineExtendsHarnessSwitchClearsInheritedModelOnlyStepOverride(t *tes
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
 		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
 		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
-		"presets/base.yaml": `description: Base with preset harness and model-only step override.
+		"pipelines/base.yaml": `description: Base with pipeline harness and model-only step override.
 harness: claude
 model: sonnet
 steps:
@@ -409,16 +409,16 @@ steps:
     harness: codex
     model: gpt-5
 `,
-		"presets/switch-with-model.yaml": `description: Switch harness with preset model.
+		"pipelines/switch-with-model.yaml": `description: Switch harness with pipeline model.
 extends: base
 harness: agy
 model: gemini-4-neon-high
 `,
-		"presets/switch-default-model.yaml": `description: Switch harness without preset model.
+		"pipelines/switch-default-model.yaml": `description: Switch harness without pipeline model.
 extends: base
 harness: agy
 `,
-		"presets/switch-step-override.yaml": `description: Switch harness and set new step model.
+		"pipelines/switch-step-override.yaml": `description: Switch harness and set new step model.
 extends: base
 harness: agy
 model: gemini-4-neon-high
@@ -426,17 +426,17 @@ steps:
   - name: review
     model: gemini-4-neon-low
 `,
-		"presets/same-harness.yaml": `description: Change preset model without switching harness.
+		"pipelines/same-harness.yaml": `description: Change pipeline model without switching harness.
 extends: base
 model: haiku
 `,
-		"presets/no-harness-base.yaml": `description: Base without preset harness but with model-only step override.
+		"pipelines/no-harness-base.yaml": `description: Base without pipeline harness but with model-only step override.
 steps:
   - name: review
     run: review.sh
     model: opus
 `,
-		"presets/no-harness-child.yaml": `description: Child sets harness over base without preset harness.
+		"pipelines/no-harness-child.yaml": `description: Child sets harness over base without pipeline harness.
 extends: no-harness-base
 harness: agy
 model: gemini-4-neon-high
@@ -504,26 +504,26 @@ func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
 
 func TestPipelineRunsOnInheritanceOverrideAndValidation(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"presets/base.yaml": `description: Base iOS build.
+		"pipelines/base.yaml": `description: Base iOS build.
 runs_on: [" MacOS ", arm64, macos]
 steps:
   - name: build
     run: echo build
 `,
-		"presets/inherited.yaml": `description: Inherits runs_on from base.
+		"pipelines/inherited.yaml": `description: Inherits runs_on from base.
 extends: base
 `,
-		"presets/overridden.yaml": `description: Overrides runs_on.
+		"pipelines/overridden.yaml": `description: Overrides runs_on.
 extends: base
 runs_on: [GPU, linux]
 `,
-		"presets/cleared.yaml": `description: Clears inherited runs_on to match any runner.
+		"pipelines/cleared.yaml": `description: Clears inherited runs_on to match any runner.
 extends: base
 runs_on: []
 `,
 		"automations/nightly.md": `---
 repo: owner/repo
-preset: base
+pipeline: base
 runs_on: [VPC, "  GPU "]
 ---
 Run nightly checks.
@@ -551,7 +551,7 @@ Run nightly checks.
 	}
 
 	badPipelineDir := writeFiles(t, map[string]string{
-		"presets/bad.yaml": `description: Bad label.
+		"pipelines/bad.yaml": `description: Bad label.
 runs_on: ["bad label"]
 steps:
   - name: build
@@ -559,18 +559,18 @@ steps:
 `,
 	})
 	if _, err := Load(badPipelineDir); err == nil || !strings.Contains(err.Error(), "invalid label") {
-		t.Fatalf("bad preset runs_on err = %v, want invalid label", err)
+		t.Fatalf("bad pipeline runs_on err = %v, want invalid label", err)
 	}
 
 	badAutoDir := writeFiles(t, map[string]string{
-		"presets/default.yaml": `description: Default.
+		"pipelines/default.yaml": `description: Default.
 steps:
   - name: build
     run: echo hi
 `,
 		"automations/bad.md": `---
 repo: owner/repo
-preset: default
+pipeline: default
 runs_on: [-bad]
 ---
 Run it.
@@ -583,7 +583,7 @@ Run it.
 
 func TestPipelineInputsParsingExtendsAndValidation(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"presets/default.yaml": `description: Default preset with optional inputs only.
+		"pipelines/default.yaml": `description: Default pipeline with optional inputs only.
 inputs:
   branch:
     description: Optional base branch
@@ -595,7 +595,7 @@ steps:
   - name: work
     run: echo ok
 `,
-		"presets/deploy.yaml": `description: Deploy preset with required and optional inputs.
+		"pipelines/deploy.yaml": `description: Deploy pipeline with required and optional inputs.
 inputs:
   environment:
     description: >
@@ -611,7 +611,7 @@ steps:
   - name: deploy
     run: echo deploy
 `,
-		"presets/deploy-eu.yaml": `description: EU deploy preset extending deploy.
+		"pipelines/deploy-eu.yaml": `description: EU deploy pipeline extending deploy.
 extends: deploy
 inputs:
   region:
@@ -624,7 +624,7 @@ inputs:
 `,
 		"automations/deploy-staging.md": `---
 repo: owner/repo
-preset: deploy-eu
+pipeline: deploy-eu
 vars:
   environment: staging
 ---
@@ -677,9 +677,9 @@ Deploy staging.
 		t.Fatalf("base deploy region mutated: %+v", loaded.Pipelines["deploy"].Inputs["region"])
 	}
 
-	// default_preset must be rejected when it declares any required input.
+	// default_pipeline must be rejected when it declares any required input.
 	if err := loaded.Validate("deploy", []string{"owner/repo"}); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
-		t.Fatalf("Validate(deploy as default_preset) = %v", err)
+		t.Fatalf("Validate(deploy as default_pipeline) = %v", err)
 	}
 }
 
@@ -719,7 +719,7 @@ func TestPipelineInputsRejectReservedBadNamesAndValueLimits(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := writeFiles(t, map[string]string{"presets/default.yaml": tc.yaml})
+			dir := writeFiles(t, map[string]string{"pipelines/default.yaml": tc.yaml})
 			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("Load() err = %v, want %q", err, tc.want)
 			}
@@ -728,7 +728,7 @@ func TestPipelineInputsRejectReservedBadNamesAndValueLimits(t *testing.T) {
 
 	// Exact 1024-byte UTF-8 default is allowed.
 	exactDir := writeFiles(t, map[string]string{
-		"presets/default.yaml": "description: Exact.\ninputs:\n  env:\n    default: \"" + strings.Repeat("a", MaxInputBytes) + "\"\nsteps:\n  - name: work\n    run: true\n",
+		"pipelines/default.yaml": "description: Exact.\ninputs:\n  env:\n    default: \"" + strings.Repeat("a", MaxInputBytes) + "\"\nsteps:\n  - name: work\n    run: true\n",
 	})
 	if _, err := Load(exactDir); err != nil {
 		t.Fatalf("exact 1024-byte default failed: %v", err)
@@ -744,29 +744,29 @@ func TestAutomationFrontMatterVarsValidation(t *testing.T) {
 	}{
 		{
 			name: "missing required var",
-			auto: "---\nrepo: owner/repo\npreset: deploy\n---\nDeploy.\n",
+			auto: "---\nrepo: owner/repo\npipeline: deploy\n---\nDeploy.\n",
 			want: "missing required vars: environment",
 		},
 		{
 			name: "unknown var",
-			auto: "---\nrepo: owner/repo\npreset: deploy\nvars:\n  environment: staging\n  extra: nope\n---\nDeploy.\n",
+			auto: "---\nrepo: owner/repo\npipeline: deploy\nvars:\n  environment: staging\n  extra: nope\n---\nDeploy.\n",
 			want: "unknown vars: extra",
 		},
 		{
 			name: "oversize var value",
-			auto: "---\nrepo: owner/repo\npreset: deploy\nvars:\n  environment: \"" + strings.Repeat("x", MaxInputBytes+1) + "\"\n---\nDeploy.\n",
+			auto: "---\nrepo: owner/repo\npipeline: deploy\nvars:\n  environment: \"" + strings.Repeat("x", MaxInputBytes+1) + "\"\n---\nDeploy.\n",
 			want: "at most 1024 bytes",
 		},
 		{
 			name: "NUL var value",
-			auto: "---\nrepo: owner/repo\npreset: deploy\nvars:\n  environment: \"bad\\0val\"\n---\nDeploy.\n",
+			auto: "---\nrepo: owner/repo\npipeline: deploy\nvars:\n  environment: \"bad\\0val\"\n---\nDeploy.\n",
 			want: "NUL",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			loaded, err := Load(writeFiles(t, map[string]string{
-				"presets/default.yaml":   defaultYAML,
-				"presets/deploy.yaml":    basePipeline,
+				"pipelines/default.yaml": defaultYAML,
+				"pipelines/deploy.yaml":  basePipeline,
 				"automations/nightly.md": tc.auto,
 			}))
 			if err != nil {
@@ -782,7 +782,7 @@ func TestAutomationFrontMatterVarsValidation(t *testing.T) {
 func TestExtendsBeforeAfterStepPositioning(t *testing.T) {
 	files := map[string]string{
 		"agents/spec.md": "---\nharness: claude\n---\nWrite a spec.\n",
-		"presets/base.yaml": `description: Base preset.
+		"pipelines/base.yaml": `description: Base pipeline.
 steps:
   - name: checkout
     run: checkout.sh
@@ -791,7 +791,7 @@ steps:
   - name: test
     run: test.sh
 `,
-		"presets/feature.yaml": `description: Feature preset with before placement.
+		"pipelines/feature.yaml": `description: Feature pipeline with before placement.
 extends: base
 steps:
   - name: spec
@@ -804,7 +804,7 @@ steps:
       details: spec.md
       timeout: 72h
 `,
-		"presets/after-order.yaml": `description: Multiple after steps preserve declaration order.
+		"pipelines/after-order.yaml": `description: Multiple after steps preserve declaration order.
 extends: base
 steps:
   - name: lint
@@ -820,7 +820,7 @@ steps:
     after: checkout
     run: extra.sh
 `,
-		"presets/grandchild.yaml": `description: Targets a step added by the merged parent preset.
+		"pipelines/grandchild.yaml": `description: Targets a step added by the merged parent pipeline.
 extends: feature
 steps:
   - name: review-spec
@@ -881,7 +881,7 @@ steps:
 			want: "before or after, not both",
 		},
 		{
-			name:      "before on non-extending preset",
+			name:      "before on non-extending pipeline",
 			noExtends: true,
 			child: `description: Standalone.
 steps:
@@ -894,7 +894,7 @@ steps:
 			want: "only allowed in pipelines using extends",
 		},
 		{
-			name:      "after on non-extending preset",
+			name:      "after on non-extending pipeline",
 			noExtends: true,
 			child: `description: Standalone.
 steps:
@@ -961,11 +961,11 @@ steps:
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			files := map[string]string{"presets/base.yaml": base}
+			files := map[string]string{"pipelines/base.yaml": base}
 			if tc.noExtends {
-				files = map[string]string{"presets/default.yaml": tc.child}
+				files = map[string]string{"pipelines/default.yaml": tc.child}
 			} else {
-				files["presets/child.yaml"] = tc.child
+				files["pipelines/child.yaml"] = tc.child
 			}
 			if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("Load() err = %v, want %q", err, tc.want)
@@ -977,7 +977,7 @@ steps:
 func TestGateParsingOverridesAndValidation(t *testing.T) {
 	t.Run("short form, full form, and extends overrides", func(t *testing.T) {
 		files := map[string]string{
-			"presets/deploy.yaml": `description: Deploy with approval gates.
+			"pipelines/deploy.yaml": `description: Deploy with approval gates.
 harness: claude
 model: sonnet
 steps:
@@ -997,25 +997,25 @@ steps:
   - name: deploy-prod
     run: deploy.sh prod
 `,
-			"presets/deploy-fast.yaml": `extends: deploy
+			"pipelines/deploy-fast.yaml": `extends: deploy
 steps:
   - name: approve-prod
     gate:
       timeout: 2h
 `,
-			"presets/deploy-custom.yaml": `extends: deploy
+			"pipelines/deploy-custom.yaml": `extends: deploy
 steps:
   - name: approve-prod
     gate: Ship production release?
 `,
-			"presets/deploy-clear.yaml": `extends: deploy
+			"pipelines/deploy-clear.yaml": `extends: deploy
 steps:
   - name: approve-prod
     gate:
       timeout: null
       details: ""
 `,
-			"presets/no-checkout.yaml": `description: Gate without checkout step.
+			"pipelines/no-checkout.yaml": `description: Gate without checkout step.
 steps:
   - name: prepare
     run: prepare.sh
@@ -1036,7 +1036,7 @@ steps:
 			t.Fatalf("shortGate = %+v", shortGate)
 		}
 		if shortGate.Harness != "" || shortGate.Model != "" {
-			t.Fatalf("gate step should not inherit preset harness/model: %+v", shortGate)
+			t.Fatalf("gate step should not inherit pipeline harness/model: %+v", shortGate)
 		}
 		fullGate := deploy.Steps[4]
 		if fullGate.Gate == nil || fullGate.Gate.Message != "Promote to production?" || fullGate.Gate.TimeoutMillis != (24*time.Hour).Milliseconds() || fullGate.Gate.Details != "smoke-test.md" {
@@ -1149,8 +1149,8 @@ steps:
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				files := map[string]string{
-					"agents/work.md":       "---\nharness: claude\n---\nWork.\n",
-					"presets/default.yaml": tc.yaml,
+					"agents/work.md":         "---\nharness: claude\n---\nWork.\n",
+					"pipelines/default.yaml": tc.yaml,
 				}
 				if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("Load() err = %v, want %q", err, tc.want)

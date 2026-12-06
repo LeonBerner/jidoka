@@ -66,7 +66,7 @@ type Completion struct {
 // or pauses at a gate, so sandboxed runners never call the API mid-run.
 type TriggerRequest struct {
 	Step     string            `json:"step"`
-	Pipeline string            `json:"preset"`
+	Pipeline string            `json:"pipeline"`
 	Vars     map[string]string `json:"vars,omitempty"`
 }
 

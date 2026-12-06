@@ -34,7 +34,7 @@ func insertPendingTriggers(ctx context.Context, q queries, triggers []PendingTri
 	stamped := database.Stamp(now)
 	for _, trigger := range triggers {
 		if trigger.SourceKey == "" || trigger.Pipeline == "" {
-			return fmt.Errorf("pending trigger requires source_key and preset")
+			return fmt.Errorf("pending trigger requires source_key and pipeline")
 		}
 		encodedVars, err := encodeVars(trigger.Vars)
 		if err != nil {

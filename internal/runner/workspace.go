@@ -173,7 +173,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"GIT_AUTHOR_NAME="+request.GitName, "GIT_COMMITTER_NAME="+request.GitName,
 		"GIT_AUTHOR_EMAIL="+request.GitEmail, "GIT_COMMITTER_EMAIL="+request.GitEmail,
 		"JIDOKA_JOB_ID="+request.JobID,
-		"JIDOKA_PRESET="+request.Pipeline,
+		"JIDOKA_PIPELINE="+request.Pipeline,
 		"JIDOKA_BRANCH="+request.Branch,
 		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
 		"JIDOKA_BASE_REF="+runnerv1.BaseRef(request.BaseBranch),
@@ -225,7 +225,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		return RunResult{State: StateFailed, Error: fmt.Sprintf("invalid run ID %q", request.RunID)}
 	}
 	if len(request.Steps) == 0 {
-		return RunResult{State: StateFailed, Error: "the preset has no steps"}
+		return RunResult{State: StateFailed, Error: "the pipeline has no steps"}
 	}
 	runDirectory := filepath.Join(dataDirectory, "runs", request.RunID)
 	if err := createDurableDirectory(runDirectory); err != nil {
@@ -256,7 +256,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		resumeIdx = stepIndex(request.Steps, request.ResumeFromStep)
 		if resumeIdx < 0 {
 			_ = log.close()
-			return RunResult{State: StateFailed, Error: fmt.Sprintf("resume step %q is not in the preset", request.ResumeFromStep), Stages: results}
+			return RunResult{State: StateFailed, Error: fmt.Sprintf("resume step %q is not in the pipeline", request.ResumeFromStep), Stages: results}
 		}
 		checkoutIdx = stepIndex(request.Steps, "checkout")
 	}
@@ -343,7 +343,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				break
 			}
 			_ = log.append("step.started", "", "name="+step.Name)
-			intent := fmt.Sprintf("Trigger preset %s", step.Trigger.Pipeline)
+			intent := fmt.Sprintf("Trigger pipeline %s", step.Trigger.Pipeline)
 			if len(step.Trigger.Vars) > 0 {
 				parts := make([]string, 0, len(step.Trigger.Vars))
 				for _, k := range slices.Sorted(maps.Keys(step.Trigger.Vars)) {

@@ -195,7 +195,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 		t.Fatalf("feature steps = %v, want %v", gotFeatureSteps, wantFeatureSteps)
 	}
 	if len(feature.OnMerge) != 1 || feature.OnMerge[0].Pipeline != "deploy" {
-		t.Fatalf("feature.OnMerge = %+v, want [{Preset:deploy}]", feature.OnMerge)
+		t.Fatalf("feature.OnMerge = %+v, want [{Pipeline:deploy}]", feature.OnMerge)
 	}
 	if feature.Steps[2].Gate == nil || feature.Steps[2].Gate.Details != "spec.md" {
 		t.Fatalf("approve-spec gate = %+v, want details=spec.md", feature.Steps[2].Gate)
@@ -335,7 +335,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatal("ship-and-deploy pipeline missing")
 	}
 	if len(shipDeploy.OnMerge) != 1 || shipDeploy.OnMerge[0].Pipeline != "staged-deploy" {
-		t.Fatalf("ship-and-deploy.OnMerge = %+v, want [{Preset:staged-deploy}]", shipDeploy.OnMerge)
+		t.Fatalf("ship-and-deploy.OnMerge = %+v, want [{Pipeline:staged-deploy}]", shipDeploy.OnMerge)
 	}
 	stagedDeploy, ok := loaded.Pipeline("staged-deploy")
 	if !ok {

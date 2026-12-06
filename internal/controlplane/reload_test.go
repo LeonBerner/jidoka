@@ -59,15 +59,15 @@ func newReloadFixture(t *testing.T) *reloadFixture {
 	writeFile(t, filepath.Join(factoryDir, "agents", "implement.md"), "---\nharness: claude\nmodel: sonnet\n---\nImplement v1.\n")
 	writeFile(t, filepath.Join(factoryDir, "prompts", "rules.md"), "Old rules v1.\n")
 	writeFile(t, filepath.Join(factoryDir, "scripts", "check.sh"), "#!/bin/sh\necho check-v1\n")
-	writeFile(t, filepath.Join(factoryDir, "presets", "default.yaml"), "description: Default v1.\nsteps:\n  - name: work\n    run: echo old-step\n")
-	writeFile(t, filepath.Join(factoryDir, "presets", "legacy.yaml"), "description: Legacy preset.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run\n")
+	writeFile(t, filepath.Join(factoryDir, "pipelines", "default.yaml"), "description: Default v1.\nsteps:\n  - name: work\n    run: echo old-step\n")
+	writeFile(t, filepath.Join(factoryDir, "pipelines", "legacy.yaml"), "description: Legacy pipeline.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run\n")
 
 	configPath := filepath.Join(dir, "config.yaml")
 	writeFile(t, configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -149,9 +149,9 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	// Update config.yaml and every part of the factory.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: fast
+  default_pipeline: fast
   run_timeout: 45m
 
 github:
@@ -172,9 +172,9 @@ linear:
 	writeFile(t, filepath.Join(rf.factoryDir, "agents", "review.md"), "---\nharness: claude\n---\nReview v1.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "scripts", "lint.sh"), "#!/bin/sh\necho lint\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "fast.yaml"), "description: Fast preset.\nsteps:\n  - name: work\n    agent: implement\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "automations", "nightly.md"), "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/beta\npreset: fast\n---\nRun nightly checks.\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "fast.yaml"), "description: Fast pipeline.\nsteps:\n  - name: work\n    agent: implement\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "automations", "nightly.md"), "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/beta\npipeline: fast\n---\nRun nightly checks.\n")
 
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK {
@@ -224,12 +224,12 @@ linear:
 		t.Fatalf("linear settings = %v", linear)
 	}
 
-	// Disable Linear and remove the automation & legacy preset, then reload again.
+	// Disable Linear and remove the automation & legacy pipeline, then reload again.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 45m
 
 github:
@@ -242,7 +242,7 @@ github:
 	if err := os.Remove(filepath.Join(rf.factoryDir, "automations", "nightly.md")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(rf.factoryDir, "presets", "legacy.yaml")); err != nil {
+	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "legacy.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	status, res, errMsg = rf.postReload(t, rf.token)
@@ -265,7 +265,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	origPipeline, err := os.ReadFile(filepath.Join(rf.factoryDir, "presets", "default.yaml"))
+	origPipeline, err := os.ReadFile(filepath.Join(rf.factoryDir, "pipelines", "default.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,9 +281,9 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 		}
 	}
 
-	t.Run("bad factory preset", func(t *testing.T) {
-		writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Broken.\nsteps:\n  - name: bad\n    agent: nonexistent-agent\n")
-		t.Cleanup(func() { writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), string(origPipeline)) })
+	t.Run("bad factory pipeline", func(t *testing.T) {
+		writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Broken.\nsteps:\n  - name: bad\n    agent: nonexistent-agent\n")
+		t.Cleanup(func() { writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), string(origPipeline)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "nonexistent-agent") {
 			t.Fatalf("status = %d, err = %q", status, errMsg)
@@ -313,7 +313,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 
 	t.Run("automation references removed repository", func(t *testing.T) {
 		autoPath := filepath.Join(rf.factoryDir, "automations", "bad.md")
-		writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/unknown\npreset: default\n---\nCheck things.\n")
+		writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/unknown\npipeline: default\n---\nCheck things.\n")
 		t.Cleanup(func() { _ = os.Remove(autoPath) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "owner/unknown") {
@@ -323,7 +323,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 	})
 
 	t.Run("missing github.handle", func(t *testing.T) {
-		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n")
+		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n")
 		t.Cleanup(func() { writeFile(t, rf.configPath, string(origConfig)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "github.handle") {
@@ -334,7 +334,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 
 	t.Run("github app rejects step longer than token lifetime", func(t *testing.T) {
 		keyPath := writeAppKey(t)
-		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n  run_timeout: 2h\n\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+keyPath+"\n")
+		writeFile(t, rf.configPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  run_timeout: 2h\n\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+keyPath+"\n")
 		t.Cleanup(func() { writeFile(t, rf.configPath, string(origConfig)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "GitHub App tokens last") {
@@ -355,7 +355,7 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
   listen: 127.0.0.1:9999
   database: .jidoka/other.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   tls_cert: cert.pem
   tls_key: key.pem
 
@@ -402,7 +402,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// Job 1: running before reload.
 	t1, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-1", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
+		Key: "job-1", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -422,9 +422,9 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("claimed %s, want %s", runningReq.JobID, t1.ID)
 	}
 
-	// Job 2: queued before reload using the "legacy" preset (which will be deleted in reload).
+	// Job 2: queued before reload using the "legacy" pipeline (which will be deleted in reload).
 	t2, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-2", LegacyPreset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
+		Key: "job-2", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -435,18 +435,18 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// Job 3: created before reload but not yet queued, using the "default" pipeline (which will be edited in reload).
 	t3, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-3", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
+		Key: "job-3", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Now edit config & factory and reload: edit default preset + rules.md, delete legacy preset, change auto_merge & run_timeout.
+	// Now edit config & factory and reload: edit default pipeline + rules.md, delete legacy pipeline, change auto_merge & run_timeout.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 15m
 
 github:
@@ -455,9 +455,9 @@ github:
   repositories:
     - owner/alpha
 `)
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work-v2\n    run: echo new-step\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work-v2\n    run: echo new-step\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
-	if err := os.Remove(filepath.Join(rf.factoryDir, "presets", "legacy.yaml")); err != nil {
+	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "legacy.yaml")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -477,7 +477,7 @@ github:
 		t.Fatalf("complete job-1 = %d %s", resp.StatusCode, body)
 	}
 
-	// Queued Job 2 (whose preset "legacy" was deleted) still shows its original steps and claims with its original definition.
+	// Queued Job 2 (whose pipeline "legacy" was deleted) still shows its original steps and claims with its original definition.
 	if names := rf.pipelineStepNames(t, t2.ID); !slices.Equal(names, []string{"legacy-step"}) {
 		t.Fatalf("job-2 steps = %v, want [legacy-step]", names)
 	}
@@ -512,7 +512,7 @@ github:
 
 	// A new job created AFTER reload gets the new definition.
 	t4, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-4", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
+		Key: "job-4", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -532,11 +532,11 @@ github:
 		t.Fatalf("job-4 did not get reloaded definition: %+v", req4)
 	}
 
-	// A new job requesting the removed "legacy" preset is rejected.
+	// A new job requesting the removed "legacy" pipeline is rejected.
 	if _, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-5", LegacyPreset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
+		Key: "job-5", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
 	}, "alice"); err == nil || !strings.Contains(err.Error(), `pipeline "legacy" does not exist`) {
-		t.Fatalf("expected missing preset error, got %v", err)
+		t.Fatalf("expected missing pipeline error, got %v", err)
 	}
 }
 
@@ -618,9 +618,9 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 		if i%2 == 0 {
 			writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
 
 github:
   handle: jidoka-bot
@@ -637,9 +637,9 @@ linear:
 		} else {
 			writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
 
 github:
   handle: jidoka-bot
@@ -700,9 +700,9 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		t.Helper()
 		writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 15m
 
 github:
@@ -711,7 +711,7 @@ github:
   repositories:
     - owner/alpha
 `)
-		writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work-v2\n    run: echo new-step\n")
+		writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work-v2\n    run: echo new-step\n")
 		writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	}
 
@@ -727,7 +727,7 @@ github:
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "rerun-http", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			Key: "rerun-http", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -777,7 +777,7 @@ github:
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "rerun-store", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			Key: "rerun-store", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -822,7 +822,7 @@ github:
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "race-reply", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			Key: "race-reply", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -884,9 +884,9 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	// - legacy: codex (will be removed on reload)
 	writeFile(t, filepath.Join(rf.factoryDir, "agents", "coder.md"), "---\nharness: claude\n---\nCode.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "agents", "reviewer.md"), "---\nharness: codex\n---\nReview.\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Default.\nsteps:\n  - name: code\n    agent: coder\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "review.yaml"), "description: Review.\nsteps:\n  - name: review\n    agent: reviewer\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "legacy.yaml"), "description: Legacy.\nsteps:\n  - name: legacy-review\n    agent: reviewer\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default.\nsteps:\n  - name: code\n    agent: coder\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "review.yaml"), "description: Review.\nsteps:\n  - name: review\n    agent: reviewer\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "legacy.yaml"), "description: Legacy.\nsteps:\n  - name: legacy-review\n    agent: reviewer\n")
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("initial reload failed: %d %q", status, errMsg)
 	}
@@ -906,19 +906,19 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 
 	// Queue three jobs before reload.
 	tReview, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-review", LegacyPreset: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
+		Key: "wf-review", Pipeline: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tLegacy, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-legacy", LegacyPreset: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Legacy",
+		Key: "wf-legacy", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Legacy",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-default", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Default",
+		Key: "wf-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Default",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -928,9 +928,9 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	}
 
 	// Reload: swap harness needs (default -> codex, review -> claude) and remove legacy.
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), "description: Default v2.\nsteps:\n  - name: code\n    agent: reviewer\n")
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "review.yaml"), "description: Review v2.\nsteps:\n  - name: review\n    agent: coder\n")
-	if err := os.Remove(filepath.Join(rf.factoryDir, "presets", "legacy.yaml")); err != nil {
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: code\n    agent: reviewer\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "review.yaml"), "description: Review v2.\nsteps:\n  - name: review\n    agent: coder\n")
+	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "legacy.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
@@ -967,12 +967,12 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		Harnesses: []string{runnerv1.StepsHarness, "claude"},
 		Probed:    true,
 	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("expected 204 while only tickets queued for codex remain, got %d %s", resp.StatusCode, body)
+		t.Fatalf("expected 204 while only jobs queued for codex remain, got %d %s", resp.StatusCode, body)
 	}
 
 	// A new post-reload default job uses the reloaded factory (needs codex).
 	tNewDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-new-default", LegacyPreset: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
+		Key: "wf-new-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -1016,9 +1016,9 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 func TestReloadDetectsRunsOnChanges(t *testing.T) {
 	rf := newReloadFixture(t)
 	autoPath := filepath.Join(rf.factoryDir, "automations", "nightly.md")
-	pipelinePath := filepath.Join(rf.factoryDir, "presets", "default.yaml")
+	pipelinePath := filepath.Join(rf.factoryDir, "pipelines", "default.yaml")
 
-	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: default\nruns_on:\n  - linux\n---\nRun nightly checks.\n")
+	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npipeline: default\nruns_on:\n  - linux\n---\nRun nightly checks.\n")
 	status, res, errMsg := rf.postReload(t, rf.token)
 	if status != http.StatusOK || !slices.Contains(res.Changed, "automation added: nightly") {
 		t.Fatalf("initial reload = %d %+v err=%q", status, res, errMsg)
@@ -1026,7 +1026,7 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 
 	// Change only runs_on on both the pipeline and the file automation.
 	writeFile(t, pipelinePath, "description: Default v1.\nruns_on:\n  - macos\nsteps:\n  - name: work\n    run: echo old-step\n")
-	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: default\nruns_on:\n  - gpu\n  - vpc\n---\nRun nightly checks.\n")
+	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npipeline: default\nruns_on:\n  - gpu\n  - vpc\n---\nRun nightly checks.\n")
 
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK {
@@ -1054,10 +1054,10 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 
 func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 	rf := newReloadFixture(t)
-	deployPath := filepath.Join(rf.factoryDir, "presets", "deploy.yaml")
+	deployPath := filepath.Join(rf.factoryDir, "pipelines", "deploy.yaml")
 	autoPath := filepath.Join(rf.factoryDir, "automations", "deploy-nightly.md")
 	writeFile(t, deployPath, "description: Deploy.\ninputs:\n  env:\n    description: Target env\n    default: staging\nsteps:\n  - name: deploy\n    run: echo deploy\n")
-	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: deploy\nvars:\n  env: staging\n---\nDeploy nightly.\n")
+	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npipeline: deploy\nvars:\n  env: staging\n---\nDeploy nightly.\n")
 
 	status, res, errMsg := rf.postReload(t, rf.token)
 	if status != http.StatusOK || !slices.Contains(res.Changed, "pipeline added: deploy") || !slices.Contains(res.Changed, "automation added: deploy-nightly") {
@@ -1072,14 +1072,14 @@ func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 
 	// Updating only pipeline input default and automation vars triggers pipeline & automation updated diffs.
 	writeFile(t, deployPath, "description: Deploy.\ninputs:\n  env:\n    description: Target env\n    default: prod\nsteps:\n  - name: deploy\n    run: echo deploy\n")
-	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npreset: deploy\nvars:\n  env: prod\n---\nDeploy nightly.\n")
+	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npipeline: deploy\nvars:\n  env: prod\n---\nDeploy nightly.\n")
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK || !slices.Contains(res.Changed, "pipeline updated: deploy") || !slices.Contains(res.Changed, "automation updated: deploy-nightly") {
 		t.Fatalf("updated reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Making default_preset declare a required input rejects reload cleanly.
-	defaultPath := filepath.Join(rf.factoryDir, "presets", "default.yaml")
+	// Making default_pipeline declare a required input rejects reload cleanly.
+	defaultPath := filepath.Join(rf.factoryDir, "pipelines", "default.yaml")
 	origDefault, err := os.ReadFile(defaultPath)
 	if err != nil {
 		t.Fatal(err)
@@ -1088,7 +1088,7 @@ func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 	t.Cleanup(func() { writeFile(t, defaultPath, string(origDefault)) })
 	status, _, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusBadRequest || !strings.Contains(errMsg, "required inputs (target)") {
-		t.Fatalf("reload default_preset with required input = %d %q", status, errMsg)
+		t.Fatalf("reload default_pipeline with required input = %d %q", status, errMsg)
 	}
 }
 
@@ -1101,9 +1101,9 @@ func TestReloadAppliesForges(t *testing.T) {
 	forges := func(handle string) string {
 		return `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:

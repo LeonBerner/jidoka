@@ -36,7 +36,7 @@ func TestCreateJobReportsWhetherItCreatedTheJob(t *testing.T) {
 	f := newFixture(t)
 	first := f.assign(t, "r1")
 	if first.CreatedBy != "runner-1" || first.State != jobs.Working || first.Title != "T" {
-		t.Fatalf("ticket = %+v", first)
+		t.Fatalf("job = %+v", first)
 	}
 	request := promptJob("r1")
 	request.Title = "T"

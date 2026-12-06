@@ -488,11 +488,11 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
-	if err := os.MkdirAll(filepath.Join(factoryDir, "presets"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(factoryDir, "pipelines"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	pipelineYAML := "description: test preset\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "presets", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
+	pipelineYAML := "description: test pipeline\nsteps:\n  - name: work\n    run: \"true\"\n"
+	if err := os.WriteFile(filepath.Join(factoryDir, "pipelines", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")
@@ -504,7 +504,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.Open(filepath.Join(dir, "tickets.db"))
+	db, err := database.Open(filepath.Join(dir, "jobs.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -551,7 +551,7 @@ func TestRunnerPollStillRequiresTypedTokenWithBearer(t *testing.T) {
 func TestCloudRunRefusesSQLiteDatabase(t *testing.T) {
 	t.Setenv("K_SERVICE", "jidoka-prod")
 	cfg := testConfig()
-	cfg.Server.Database = filepath.Join(t.TempDir(), "tickets.db")
+	cfg.Server.Database = filepath.Join(t.TempDir(), "jobs.db")
 	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
 		t.Fatalf("expected Cloud Run SQLite guardrail error, got: %v", err)
 	}
@@ -575,11 +575,11 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
-	if err := os.MkdirAll(filepath.Join(factoryDir, "presets"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(factoryDir, "pipelines"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	pipelineYAML := "description: test preset\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "presets", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
+	pipelineYAML := "description: test pipeline\nsteps:\n  - name: work\n    run: \"true\"\n"
+	if err := os.WriteFile(filepath.Join(factoryDir, "pipelines", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")

@@ -62,7 +62,7 @@ func TestPrepareWorkspaceIsEmptyAndThePromptIsBesideIt(t *testing.T) {
 
 func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 	result, workspace := run(t, stepsRequest(
-		runnerv1.Step{Name: "plan", Run: `printf '%s|%s|%s|%s|%s' "$JIDOKA_JOB_ID" "$JIDOKA_PRESET" "$JIDOKA_REPO" "$JIDOKA_BRANCH" "$GIT_AUTHOR_NAME" > PLAN.md`},
+		runnerv1.Step{Name: "plan", Run: `printf '%s|%s|%s|%s|%s' "$JIDOKA_JOB_ID" "$JIDOKA_PIPELINE" "$JIDOKA_REPO" "$JIDOKA_BRANCH" "$GIT_AUTHOR_NAME" > PLAN.md`},
 		runnerv1.Step{Name: "build", Run: `cat PLAN.md > out; printf '|' >> out; cat >> out`},
 	))
 	if result.State != StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != defaultSummary {
@@ -278,7 +278,7 @@ func TestControlFilesMustBeSmallRegularFiles(t *testing.T) {
 }
 
 func TestRunStepsRejectsNoStepsAndBadVars(t *testing.T) {
-	if result, _ := run(t, stepsRequest()); result.State != StateFailed || result.Error != "the preset has no steps" {
+	if result, _ := run(t, stepsRequest()); result.State != StateFailed || result.Error != "the pipeline has no steps" {
 		t.Fatalf("result = %+v", result)
 	}
 	request := stepsRequest(runnerv1.Step{Name: "x", Run: "true"})
@@ -523,7 +523,7 @@ func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
 func TestStepsReceivePipelineInputsWithoutCollidingWithBuiltins(t *testing.T) {
 	request := stepsRequest(runnerv1.Step{
 		Name: "inspect",
-		Run:  `printf '%s|%s|%s|%s|%s|%s|%s|%s' "$JIDOKA_REPO" "$JIDOKA_AUTO_MERGE" "$JIDOKA_BRANCH" "$JIDOKA_PRESET" "$JIDOKA_INPUT_ENVIRONMENT" "$JIDOKA_INPUT_BRANCH" "$JIDOKA_INPUT_AUTO_MERGE" "${JIDOKA_INPUT_EMPTY+set}:${JIDOKA_INPUT_EMPTY}" > out`,
+		Run:  `printf '%s|%s|%s|%s|%s|%s|%s|%s' "$JIDOKA_REPO" "$JIDOKA_AUTO_MERGE" "$JIDOKA_BRANCH" "$JIDOKA_PIPELINE" "$JIDOKA_INPUT_ENVIRONMENT" "$JIDOKA_INPUT_BRANCH" "$JIDOKA_INPUT_AUTO_MERGE" "${JIDOKA_INPUT_EMPTY+set}:${JIDOKA_INPUT_EMPTY}" > out`,
 	})
 	request.Vars["auto_merge"] = "false"
 	request.Inputs = map[string]string{

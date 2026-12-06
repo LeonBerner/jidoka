@@ -117,7 +117,7 @@ var events = []struct {
 	{"run ended: refused", func(Job) Event {
 		return RunEnded{Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run."}
 	}},
-	{"cannot run", func(Job) Event { return CannotRun{Reason: `Preset "fix" is not in the factory.`} }},
+	{"cannot run", func(Job) Event { return CannotRun{Reason: `Pipeline "fix" is not in the factory.`} }},
 	{"input added", func(Job) Event {
 		return InputAdded{Input: Input{Kind: "comment", By: "ana", Body: "Also fix the docs."}}
 	}},

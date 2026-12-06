@@ -49,16 +49,16 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if gotExpired.State != jobs.Cancelled || gotExpired.Gate == nil || gotExpired.Gate.Decision != jobs.TimedOut {
-		t.Fatalf("expired ticket = %+v", gotExpired)
+		t.Fatalf("expired job = %+v", gotExpired)
 	}
 	if msg := lastMessage(t, e, expired.ID); msg != "Gate timed out after 1h." {
 		t.Fatalf("expired message = %q, want %q", msg, "Gate timed out after 1h.")
 	}
 	if state(t, e, future.ID) != jobs.Waiting {
-		t.Fatalf("future ticket state = %q, want waiting", state(t, e, future.ID))
+		t.Fatalf("future job state = %q, want waiting", state(t, e, future.ID))
 	}
 	if state(t, e, noTimeout.ID) != jobs.Waiting {
-		t.Fatalf("noTimeout ticket state = %q, want waiting", state(t, e, noTimeout.ID))
+		t.Fatalf("noTimeout job state = %q, want waiting", state(t, e, noTimeout.ID))
 	}
 
 	// No run was queued for any of the waiting or timed-out jobs.
@@ -151,7 +151,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 }
 
 func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
-	t.Run("preset timeout", func(t *testing.T) {
+	t.Run("pipeline timeout", func(t *testing.T) {
 		e := newEngine(t)
 		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
@@ -233,7 +233,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		req3 := assignRun(t, e)
 		wantFull := (60 * time.Minute).Milliseconds()
 		if req3.TimeoutMillis != wantFull {
-			t.Fatalf("req3.TimeoutMillis = %d, want full preset timeout %d", req3.TimeoutMillis, wantFull)
+			t.Fatalf("req3.TimeoutMillis = %d, want full pipeline timeout %d", req3.TimeoutMillis, wantFull)
 		}
 		if req3.ResumeFromStep != "" || req3.Checkpoint != nil {
 			t.Fatalf("req3 resume = (%q, %+v), want empty", req3.ResumeFromStep, req3.Checkpoint)
@@ -480,7 +480,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.State != jobs.Waiting || got.Gate == nil {
-		t.Fatalf("ticket = %+v", got)
+		t.Fatalf("job = %+v", got)
 	}
 	if got.Gate.Step != "approve-spec" || got.Gate.Message != "Build this spec?" || got.Gate.Details != "# Spec\nBuild it." {
 		t.Fatalf("gate = %+v", got.Gate)
@@ -606,7 +606,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got.State != jobs.Waiting || got.Gate == nil {
-			t.Fatalf("ticket = %+v", got)
+			t.Fatalf("job = %+v", got)
 		}
 		if got.Gate.Step != "approve-prod" || got.Gate.Message != "Promote?" || got.Gate.Details != "smoke passed" {
 			t.Fatalf("gate = %+v", got.Gate)
@@ -760,7 +760,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatal(err)
 	}
 	if reloaded.State != jobs.Waiting || reloaded.Gate == nil || reloaded.Gate.Step != "approve-spec" || reloaded.Gate.Message != "Build this spec?" || !strings.Contains(reloaded.Gate.Details, "Ship feature.") {
-		t.Fatalf("reloaded ticket = %+v", reloaded)
+		t.Fatalf("reloaded job = %+v", reloaded)
 	}
 
 	// Approve the gate and let Runner B (a different runner with a fresh workspace) resume.
@@ -940,7 +940,7 @@ func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 		}
 		pause, ok := gates[request.JobID]
 		if !ok {
-			t.Fatalf("run %s is for ticket %s, which has no gate", request.RunID, request.JobID)
+			t.Fatalf("run %s is for job %s, which has no gate", request.RunID, request.JobID)
 		}
 		if _, _, err := e.Store.CompleteRun(t.Context(), runstore.Completion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
 			t.Fatal(err)

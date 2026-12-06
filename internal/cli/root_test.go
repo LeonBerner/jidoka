@@ -47,9 +47,6 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 		if strings.HasPrefix(name, "factory/pipelines/") && name != "factory/pipelines/default.yaml" {
 			t.Fatalf("init installed a pipeline besides default: %s", name)
 		}
-		if strings.HasPrefix(name, "factory/presets/") {
-			t.Fatalf("fresh init should not create legacy factory/presets file: %s", name)
-		}
 	}
 	assertStarterFactoryAndTokenWork(t, directory)
 	want, err := jidokaexamples.Files.ReadFile("config.yaml")
@@ -78,7 +75,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	if ignore, err := os.ReadFile(filepath.Join(directory, ".gitignore")); err != nil || string(ignore) != "/.jidoka/\n" {
 		t.Fatalf(".gitignore = %q, err = %v", ignore, err)
 	}
-	if _, err := os.Stat(filepath.Join(state, "tickets.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(state, "jobs.db")); err != nil {
 		t.Fatalf("database is not in the state directory: %v", err)
 	}
 	if _, err := config.LoadConfig(path); err != nil {
@@ -307,7 +304,7 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	// A GitHub App token lasts an hour, and the control plane refuses a pipeline
 	// that could outlive it.
 	if timeout := loaded.Pipelines["default"].Timeout; timeout == 0 || timeout > githubapp.TokenLifetime {
-		t.Fatalf("default preset timeout = %s, want at most %s", timeout, githubapp.TokenLifetime)
+		t.Fatalf("default pipeline timeout = %s, want at most %s", timeout, githubapp.TokenLifetime)
 	}
 	jidokaConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
 	if err != nil {

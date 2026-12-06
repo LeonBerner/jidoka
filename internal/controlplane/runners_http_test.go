@@ -125,7 +125,7 @@ func assertJobState(t *testing.T, f *fixture, run runnerv1.RunRequest, want stri
 	t.Helper()
 	job, err := f.store.Job(t.Context(), run.JobID)
 	if err != nil || job.State != jobs.State(want) {
-		t.Fatalf("ticket = %+v, err = %v", job, err)
+		t.Fatalf("job = %+v, err = %v", job, err)
 	}
 }
 
@@ -260,8 +260,8 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
-			"claude-preset": {Name: "claude-preset", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
-			"codex-preset":  {Name: "codex-preset", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
+			"claude-pipeline": {Name: "claude-pipeline", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
+			"codex-pipeline":  {Name: "codex-pipeline", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"coder":    {Name: "coder", Harness: "claude"},
@@ -273,7 +273,7 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	// Claude pipeline overridden to codex -> blocked when only claude runner is online.
 	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
-		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-preset", Harness: "codex",
+		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-pipeline", Harness: "codex",
 		CreatedBy: "alice", SourceKey: "override-to-codex",
 	}); err != nil {
 		t.Fatal(err)
@@ -281,7 +281,7 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	// Codex pipeline overridden to claude -> NOT blocked when claude runner is online.
 	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
-		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-preset", Harness: "claude",
+		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-pipeline", Harness: "claude",
 		CreatedBy: "alice", SourceKey: "override-to-claude",
 	}); err != nil {
 		t.Fatal(err)

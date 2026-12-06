@@ -30,7 +30,7 @@ func TestAssignFromIssueReadsIt(t *testing.T) {
 	github.SetIssue(5, "Broken login", "Login fails on Safari")
 	job, created, err := intake.Assign(t.Context(), AssignRequest{Key: "r1", Repo: "OWNER/repo", IssueNumber: 5}, "alice")
 	if err != nil || !created || job.IssueNumber != 5 || job.Title != "Broken login" || job.Repo != "owner/repo" {
-		t.Fatalf("ticket = %+v, created = %v, err = %v", job, created, err)
+		t.Fatalf("job = %+v, created = %v, err = %v", job, created, err)
 	}
 	if job.Origin != jobstore.OriginAPI || job.SourceURL != "https://github.com/owner/repo/issues/5" {
 		t.Fatalf("source = %q, link = %q", job.Origin, job.SourceURL)
@@ -108,7 +108,7 @@ func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 		t.Fatalf("connected = %v, err = %v", connected, err)
 	}
 	if job, created, err := intake.Assign(ctx, request, "alice"); err != nil || !created || job.Repo != "owner/added" {
-		t.Fatalf("ticket = %+v, created = %v, err = %v", job, created, err)
+		t.Fatalf("job = %+v, created = %v, err = %v", job, created, err)
 	}
 	if _, err := intake.FactoryStore.RemoveProject(ctx, "owner/added"); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestRunFromTextHasNoIssue(t *testing.T) {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
 	if job.Source != "run" || job.Origin != jobstore.OriginAPI || job.SourceURL != "" || job.IssueNumber != 0 || job.Title != "Add a thing" || job.CreatedBy != "alice" || job.Agent != "default" {
-		t.Fatalf("ticket = %+v", job)
+		t.Fatalf("job = %+v", job)
 	}
 	entries, err := intake.Store.Entries(t.Context(), job.ID)
 	if err != nil || len(entries) == 0 || !strings.Contains(entries[0].Body, "All the detail") {
@@ -220,7 +220,7 @@ func TestAssignAppliesPipelineTitleInputsHarnessModelAndRunsOn(t *testing.T) {
 	}
 	if job.Title != "Fix login" || job.Agent != "deploy" || job.BaseBranch != "release/1" || job.Harness != "codex" || job.Model != "gpt-5-codex" ||
 		strings.Join(job.RunsOn, ",") != "gpu,linux" || job.Vars["environment"] != "staging" || job.IssueNumber != 5 {
-		t.Fatalf("ticket = %+v", job)
+		t.Fatalf("job = %+v", job)
 	}
 }
 

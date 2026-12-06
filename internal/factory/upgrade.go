@@ -88,54 +88,6 @@ func Shipped() fs.FS {
 	return sub
 }
 
-func pipelinePathAlias(rel string) (string, bool) {
-	if rest, ok := strings.CutPrefix(rel, "pipelines/"); ok {
-		return "presets/" + rest, true
-	}
-	if rest, ok := strings.CutPrefix(rel, "presets/"); ok {
-		return "pipelines/" + rest, true
-	}
-	return "", false
-}
-
-// resolveInstalledShippedFile locates the installed path for a shipped file,
-// checking its pipelines/ <-> presets/ alias when the primary path does not
-// exist on disk so existing factory/presets/ installations continue to check
-// and upgrade seamlessly.
-func resolveInstalledShippedFile(directory, rel string, manifest Manifest) (string, string, error) {
-	target := filepath.Join(directory, filepath.FromSlash(rel))
-	if _, err := os.Lstat(target); err == nil {
-		recorded := manifest.Files[rel]
-		if recorded == "" {
-			if alt, ok := pipelinePathAlias(rel); ok {
-				recorded = manifest.Files[alt]
-			}
-		}
-		return rel, recorded, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return "", "", fmt.Errorf("inspect %s: %w", rel, err)
-	}
-	if alt, ok := pipelinePathAlias(rel); ok {
-		altTarget := filepath.Join(directory, filepath.FromSlash(alt))
-		if _, err := os.Lstat(altTarget); err == nil {
-			recorded := manifest.Files[alt]
-			if recorded == "" {
-				recorded = manifest.Files[rel]
-			}
-			return alt, recorded, nil
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return "", "", fmt.Errorf("inspect %s: %w", alt, err)
-		}
-	}
-	recorded := manifest.Files[rel]
-	if recorded == "" {
-		if alt, ok := pipelinePathAlias(rel); ok {
-			recorded = manifest.Files[alt]
-		}
-	}
-	return rel, recorded, nil
-}
-
 // HashBytes returns the manifest digest format for a file body.
 func HashBytes(body []byte) string {
 	sum := sha256.Sum256(body)
@@ -213,36 +165,27 @@ func InitManifestAgainst(directory string, shipped fs.FS) (bool, error) {
 	}
 	changed := !exists
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
-		installedRel, _, err := resolveInstalledShippedFile(directory, rel, manifest)
-		if err != nil {
-			return false, err
-		}
-		if _, already := manifest.Files[installedRel]; already {
+		if _, already := manifest.Files[rel]; already {
 			continue
 		}
-		if alt, ok := pipelinePathAlias(installedRel); ok {
-			if _, already := manifest.Files[alt]; already {
-				continue
-			}
-		}
-		target := filepath.Join(directory, filepath.FromSlash(installedRel))
+		target := filepath.Join(directory, filepath.FromSlash(rel))
 		info, err := os.Lstat(target)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return false, fmt.Errorf("inspect %s: %w", installedRel, err)
+			return false, fmt.Errorf("inspect %s: %w", rel, err)
 		}
 		if !info.Mode().IsRegular() {
-			return false, fmt.Errorf("%s is not a regular file", installedRel)
+			return false, fmt.Errorf("%s is not a regular file", rel)
 		}
 		body, err := os.ReadFile(target)
 		if err != nil {
-			return false, fmt.Errorf("read %s: %w", installedRel, err)
+			return false, fmt.Errorf("read %s: %w", rel, err)
 		}
 		shippedHash := HashBytes(files[rel])
 		if HashBytes(body) == shippedHash {
-			manifest.Files[installedRel] = shippedHash
+			manifest.Files[rel] = shippedHash
 			changed = true
 		}
 	}
@@ -274,17 +217,13 @@ func CheckAgainst(directory string, shipped fs.FS) ([]FileUpdate, error) {
 	}
 	var updates []FileUpdate
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
-		installedRel, recorded, err := resolveInstalledShippedFile(directory, rel, manifest)
-		if err != nil {
-			return nil, err
-		}
-		status, _, err := classifyFile(directory, installedRel, files[rel], recorded)
+		status, _, err := classifyFile(directory, rel, files[rel], manifest.Files[rel])
 		if err != nil {
 			return nil, err
 		}
 		switch status {
 		case FileOutdated, FileEdited, FileMissing:
-			updates = append(updates, FileUpdate{Path: installedRel, Status: status})
+			updates = append(updates, FileUpdate{Path: rel, Status: status})
 		}
 	}
 	slices.SortFunc(updates, func(a, b FileUpdate) int {
@@ -326,74 +265,71 @@ func UpgradeAgainst(directory string, shipped fs.FS, force bool) (UpgradeResult,
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		shippedBody := files[rel]
 		shippedHash := HashBytes(shippedBody)
-		installedRel, recorded, err := resolveInstalledShippedFile(directory, rel, manifest)
+		recorded := manifest.Files[rel]
+		activeKeys[rel] = true
+		status, diskBody, err := classifyFile(directory, rel, shippedBody, recorded)
 		if err != nil {
 			return UpgradeResult{}, err
 		}
-		activeKeys[installedRel] = true
-		status, diskBody, err := classifyFile(directory, installedRel, shippedBody, recorded)
-		if err != nil {
-			return UpgradeResult{}, err
-		}
-		target := filepath.Join(directory, filepath.FromSlash(installedRel))
+		target := filepath.Join(directory, filepath.FromSlash(rel))
 
 		switch status {
 		case FileCurrent:
-			next.Files[installedRel] = shippedHash
-			if manifest.Files[installedRel] != shippedHash {
+			next.Files[rel] = shippedHash
+			if manifest.Files[rel] != shippedHash {
 				dirty = true
 			}
 		case FileCustomized:
-			next.Files[installedRel] = shippedHash
-			if manifest.Files[installedRel] != shippedHash {
+			next.Files[rel] = shippedHash
+			if manifest.Files[rel] != shippedHash {
 				dirty = true
 			}
 		case FileOutdated:
-			if err := writeShippedFile(target, installedRel, shippedBody); err != nil {
+			if err := writeShippedFile(target, rel, shippedBody); err != nil {
 				return UpgradeResult{}, err
 			}
-			next.Files[installedRel] = shippedHash
+			next.Files[rel] = shippedHash
 			dirty = true
 			result.Entries = append(result.Entries, UpgradeEntry{
-				Path:   installedRel,
+				Path:   rel,
 				Status: status,
 				Action: ActionUpdated,
 			})
 		case FileMissing:
-			if err := writeShippedFile(target, installedRel, shippedBody); err != nil {
+			if err := writeShippedFile(target, rel, shippedBody); err != nil {
 				return UpgradeResult{}, err
 			}
-			next.Files[installedRel] = shippedHash
+			next.Files[rel] = shippedHash
 			dirty = true
 			result.Entries = append(result.Entries, UpgradeEntry{
-				Path:   installedRel,
+				Path:   rel,
 				Status: status,
 				Action: ActionCreated,
 			})
 		case FileEdited:
 			if force {
-				if err := writeShippedFile(target, installedRel, shippedBody); err != nil {
+				if err := writeShippedFile(target, rel, shippedBody); err != nil {
 					return UpgradeResult{}, err
 				}
-				next.Files[installedRel] = shippedHash
+				next.Files[rel] = shippedHash
 				dirty = true
 				result.Entries = append(result.Entries, UpgradeEntry{
-					Path:   installedRel,
+					Path:   rel,
 					Status: status,
 					Action: ActionUpdated,
 				})
 			} else {
 				if recorded != "" {
-					next.Files[installedRel] = recorded
-					if manifest.Files[installedRel] != recorded {
+					next.Files[rel] = recorded
+					if manifest.Files[rel] != recorded {
 						dirty = true
 					}
 				}
 				result.Entries = append(result.Entries, UpgradeEntry{
-					Path:   installedRel,
+					Path:   rel,
 					Status: status,
 					Action: ActionSkipped,
-					Diff:   UnifiedDiff(installedRel+" (installed)", installedRel+" (shipped)", string(diskBody), string(shippedBody)),
+					Diff:   UnifiedDiff(rel+" (installed)", rel+" (shipped)", string(diskBody), string(shippedBody)),
 				})
 			}
 		}

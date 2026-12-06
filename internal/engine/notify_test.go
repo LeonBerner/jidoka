@@ -202,7 +202,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		notifier.Wait()
 		if posts := spy.snapshot(); len(posts) != 0 {
-			t.Fatalf("expected no notification for done ticket, got %+v", posts)
+			t.Fatalf("expected no notification for done job, got %+v", posts)
 		}
 	})
 
@@ -221,7 +221,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		notifier.Wait()
 		if posts := spy.snapshot(); len(posts) != 0 {
-			t.Fatalf("expected no notification for merged ticket, got %+v", posts)
+			t.Fatalf("expected no notification for merged job, got %+v", posts)
 		}
 	})
 
@@ -241,7 +241,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 	})
 
-	t.Run("cancelled ticket", func(t *testing.T) {
+	t.Run("cancelled job", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		notifier := NewWebhookNotifier(spy.server.URL, "https://jidoka.example.com", io.Discard)
 		e := newEngine(t)
@@ -256,7 +256,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		notifier.Wait()
 		if posts := spy.snapshot(); len(posts) != 0 {
-			t.Fatalf("expected no notification for cancelled ticket, got %+v", posts)
+			t.Fatalf("expected no notification for cancelled job, got %+v", posts)
 		}
 	})
 
@@ -276,7 +276,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		notifier.Wait()
 		if posts := spy.snapshot(); len(posts) != 0 {
-			t.Fatalf("expected no notification when new input returned ticket to working, got %+v", posts)
+			t.Fatalf("expected no notification when new input returned job to working, got %+v", posts)
 		}
 	})
 }
@@ -364,12 +364,12 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 }
 
 func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
-	t.Run("missing preset in Tick", func(t *testing.T) {
+	t.Run("missing pipeline in Tick", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		notifier := NewWebhookNotifier(spy.server.URL, "", io.Discard)
 		e := newEngine(t)
 		e.Notify = notifier
-		job := newPrivateJob(t, e, "Missing preset")
+		job := newPrivateJob(t, e, "Missing pipeline")
 		delete(e.Factory.Pipelines, "default")
 		if err := e.Tick(t.Context()); err != nil {
 			t.Fatal(err)
@@ -458,7 +458,7 @@ func TestFailingWebhookIsLoggedNotRetriedAndNeverBlocksOrFailsJob(t *testing.T) 
 		}
 	})
 
-	t.Run("unreachable webhook is logged with redacted URL and does not fail ticket", func(t *testing.T) {
+	t.Run("unreachable webhook is logged with redacted URL and does not fail job", func(t *testing.T) {
 		closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 		webhookURL := closed.URL + "/services/T000/SECRET_TOKEN"
 		closed.Close()

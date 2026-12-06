@@ -513,7 +513,7 @@ func TestCreateJobAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if stored.Harness != "codex" || stored.Model != "gpt-5-codex" {
-		t.Fatalf("stored ticket = %+v", stored)
+		t.Fatalf("stored job = %+v", stored)
 	}
 	listed := 0
 	for _, job := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {
