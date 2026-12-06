@@ -9,8 +9,8 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.{js,ts,tsx}"],
-    setupFiles: ["./src/test-setup.js"],
+    include: ["src/**/*.test.ts"],
+    setupFiles: ["./src/test-setup.ts"],
     restoreMocks: true,
     // The browser gate's fixtures are plain Node modules that locate their JSON
     // with new URL(..., import.meta.url), which Vite would rewrite into an asset

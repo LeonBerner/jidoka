@@ -44,14 +44,15 @@ The web app's source is TypeScript. `tsconfig.json` turns `strict` on and `allow
 `tsc --noEmit` checks every source file under `src/`, and the generated client with them. Components
 take typed props, and data from the API has its generated message type.
 
-The unit tests in `src/*.test.js`, their helpers and `e2e/` are JavaScript. Node cannot run the
-generated enums, so the tests load the generated modules through Vite at run time to build their
-messages. TypeScript cannot see the types of modules loaded that way, so converting the tests would
-only add casts.
+The unit tests run on Vitest in the jsdom environment (`npm test`), share `vite.config.ts` and the
+`@/` alias with the app, and are TypeScript too. `tsc --noEmit` checks them with the source, and
+`src/test-fixtures.ts` builds their messages from the generated types, so renaming a field in a
+`.proto` file fails the build in a test that sets it. Only `e2e/`, the browser gate that runs as
+plain Node, stays JavaScript.
 
 Every method needs an `option (jidoka.v1.access) = ...;` naming the access it requires, and a Go
 test fails without one. Renaming a field in a `.proto` file makes `npm run build` fail where the web
-app reads it, because `tsc --noEmit` runs before `vite build`.
+app or a test reads it, because `tsc --noEmit` runs before `vite build`.
 
 ## Change a query
 
