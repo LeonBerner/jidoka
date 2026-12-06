@@ -5,7 +5,7 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 ## Owns
 
 - `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `runner`,
-  `token`, `invite`, `user`, `factory`, `update`, `kubernetes`), the commands a step runs inside
+  `token`, `invite`, `user`, `admin`, `factory`, `update`, `kubernetes`), the commands a step runs inside
   a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`), and the
   hidden `sandbox` commands a Kubernetes run uses inside its Job.
 

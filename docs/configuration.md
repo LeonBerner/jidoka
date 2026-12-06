@@ -227,6 +227,20 @@ and report on its own runs, and gets 403 anywhere else. `init` makes the `local`
 runner token. A token made before tokens had roles shows as `any` in `jidoka token list`
 and can do both; replace it with one of each.
 
+## Rebuilding the job tables
+
+The jobs table and the human touches that the board, the job page and the stats read come from
+each job's event log, and Jidoka can rebuild them from it:
+
+```sh
+jidoka admin rebuild-projections
+```
+
+It writes each job whose row or touches differ from its log to match it, and prints how many jobs
+it checked, changed and skipped. A job whose log was written before events carried the job is
+skipped. It opens the database directly, like the commands above, and is safe to run while the
+server runs. A second run changes nothing.
+
 ## API
 
 Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except `GET /healthz`,
