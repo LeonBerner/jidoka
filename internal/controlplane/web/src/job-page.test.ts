@@ -58,6 +58,23 @@ test("a failed job says why at the top, and a result's links can be clicked", as
   expect(done, "a job that passed shows no failure").not.toMatch(/data-job-failure/);
 });
 
+test("a failed read of a run's events says so, and Retry reads it again, as no timer does", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let failing = true;
+  const api = mockApi().on(RunService.method.listRunEvents, () => failing ? connectFailure("internal", "the control plane is struggling") : runEvents({ events: [] }));
+  const view = detail({ state: JobState.FAILED }, { runs: [run({ id: "run_1", state: RunState.FAILED, startedAt: now, endedAt: now })] });
+  await render(React.createElement(JobView, { detail: view }));
+  await eventually(() => expect(query("[data-attempt] [data-slot=error-banner]").textContent).toMatch(/the control plane is struggling/));
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(api.calls(RunService.method.listRunEvents), "nothing asks again on a timer").toHaveLength(1);
+
+  failing = false;
+  await click(buttonNamed("Retry", query("[data-attempt] [data-slot=error-banner]")));
+  await eventually(() => expect(document.querySelector("[data-attempt] [data-slot=error-banner]")).toBe(null));
+  expect(api.calls(RunService.method.listRunEvents).map(call => call.wire), "it asks from the start again").toStrictEqual([{ runId: "run_1" }, { runId: "run_1" }]);
+});
+
 test("a run that failed before any step started says no steps ran", async () => {
   const api = jobApi();
   const fetched = vi.spyOn(globalThis, "fetch");
