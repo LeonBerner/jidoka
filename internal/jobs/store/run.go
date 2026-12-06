@@ -91,6 +91,9 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 			CheckpointRunID: job.ResumeCheckpointRun,
 			FactorySnapshot: hash,
 		}, s.now())
+		if err == nil {
+			tx.changed(jobID, run.ID)
+		}
 		return err
 	})
 	return run, err
@@ -182,6 +185,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 				return err
 			}
 			claim = &Claim{Run: run, Job: job, Entries: entries}
+			tx.changed(candidate.JobID, candidate.ID)
 			return nil
 		})
 		if errors.Is(err, runstore.ErrContended) {
@@ -273,6 +277,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		if err = s.runs.Finish(ctx, tx.Tx, finished, now); err != nil {
 			return err
 		}
+		tx.changed(jobID, completion.RunID)
 		if !isTurn {
 			return nil
 		}

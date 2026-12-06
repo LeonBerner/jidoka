@@ -44,10 +44,11 @@ var (
 
 // Store is the run data in one database.
 type Store struct {
-	db   *database.DB
-	bind func(conn) queries
-	pool queries
-	now  func() time.Time
+	db       *database.DB
+	bind     func(conn) queries
+	pool     queries
+	now      func() time.Time
+	onOutput func(job, run string)
 }
 
 // New returns the store of runs in db. The caller opened db and closes it.
@@ -58,6 +59,13 @@ func New(db *database.DB) *Store {
 
 // SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
+
+// OnOutput calls hook with the IDs of a job and its run after IngestEvents
+// commits at least one new event of the run. The store knows no job beyond its
+// ID; the hook says only that the run has output to read. hook runs on the
+// ingesting goroutine, so it must return quickly. Set it before the store is
+// used; it does not synchronise.
+func (s *Store) OnOutput(hook func(job, run string)) { s.onOutput = hook }
 
 // Run is one run of a job. Stages is filled only by ForJob.
 type Run struct {

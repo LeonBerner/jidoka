@@ -14,18 +14,24 @@ import (
 // IngestEvents stores a running run's activity in order and returns the highest
 // stored sequence. Repeats of stored events are accepted. It returns
 // ErrNotFound for a run that does not exist and ErrNotActive for one that is
-// not running.
+// not running. After the transaction commits with at least one new event, it
+// calls the hook OnOutput set.
 func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
 	if len(events) > runnerv1.MaxRunEventBatch {
 		return 0, errors.New("event batch too large")
 	}
 	var cursor int64
+	var jobID string
+	stored := false
 	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.LockRunning(ctx, tx, runID); err != nil {
 			return err
 		}
 		queries := s.bind(tx)
 		var err error
+		if jobID, err = s.JobOf(ctx, tx, runID); err != nil {
+			return err
+		}
 		if cursor, err = queries.GetLastEventSequence(ctx, runID); err != nil {
 			return err
 		}
@@ -60,10 +66,14 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 				return err
 			}
 			cursor = event.Sequence
+			stored = true
 			now.note(event)
 		}
 		return saveProgress(ctx, queries, runID, now)
 	})
+	if err == nil && stored && s.onOutput != nil {
+		s.onOutput(jobID, runID)
+	}
 	return cursor, err
 }
 

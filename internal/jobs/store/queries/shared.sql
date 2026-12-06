@@ -123,6 +123,14 @@ FROM job_events WHERE job_id = sqlc.arg(job_id);
 -- name: ListJobEvents :many
 SELECT * FROM job_events WHERE job_id = sqlc.arg(job_id) ORDER BY seq;
 
+-- name: ListJobEventsAfter :many
+-- One page of a job's log after a seq, oldest first, for a stream that follows the log.
+SELECT * FROM job_events WHERE job_id = sqlc.arg(job_id) AND seq > sqlc.arg(after) ORDER BY seq LIMIT CAST(sqlc.arg(page) AS BIGINT);
+
+-- name: LastJobEventSeq :one
+-- The seq of a job's newest event, or 0 when it has none.
+SELECT CAST(COALESCE(MAX(seq), 0) AS BIGINT) FROM job_events WHERE job_id = sqlc.arg(job_id);
+
 -- name: DeleteJobEvents :exec
 DELETE FROM job_events WHERE job_id = sqlc.arg(job_id);
 
