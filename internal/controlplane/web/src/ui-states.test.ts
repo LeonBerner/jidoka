@@ -1,4 +1,4 @@
-import { beforeEach, expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import React from "react";
 import { AutomationsPage } from "@/automations/automations-page";
 import { DashboardPage } from "@/dashboard/dashboard-page";
@@ -18,7 +18,6 @@ import { connectFailure, mockApi } from "./test-api";
 import { active, buttonNamed, click, deferred, eventually, found, openApp, press, query, queryAll, render, setValue, unmount, visit } from "./test-dom";
 
 // The Settings pages keep what they loaded in module state, so every test starts with none.
-beforeEach(clearSettingsCache);
 
 test("NewJobPage disables all sibling inputs with spinner while starting, and retries failed page load", async () => {
   let pipelineCalls = 0;

@@ -2,19 +2,17 @@
 // people and sessions in Tables, every change that takes something away asked
 // in place first, sessions named by their device, and nothing drawn outside
 // the tokens.
-import { beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import React from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { AccountPage } from "@/settings/account/account-page";
 import { accountLine, deviceName, displayRole, inviteTarget, teamLine } from "@/settings/people";
 import { TeamPage } from "@/settings/team/team-page";
-import { clearSettingsCache } from "@/settings/use-resource";
 import { browserSession, create, GetMeResponseSchema, IdentityService, ProfileSchema, TeamService, teamInvite, teamMember, UserRole } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
-import { appStyles } from "./test-files";
+import { appStyles, scanned } from "./test-files";
 import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue } from "./test-dom";
 
-beforeEach(clearSettingsCache);
 
 // signedInAs is the GetMeResponse the shell hands a page: a GitHub account
 // with a role, or a token.
@@ -105,7 +103,7 @@ test("changing a role asks first: Escape takes the old role back and the focus t
   expect(question.textContent).toMatch(/Dev becomes a viewer/);
   await click(buttonNamed("Change role", question));
   await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
-  expect(api.writes()).toStrictEqual([["UpdateMember", { id: "usr_2", role: "USER_ROLE_VIEWER" }]]);
+  expect(api.writes()).toStrictEqual([["TeamService/UpdateMember", { id: "usr_2", role: "USER_ROLE_VIEWER" }]]);
 });
 
 test("disabling a member and revoking an invite each ask first, and Keep puts the focus back on the button", async () => {
@@ -133,7 +131,7 @@ test("disabling a member and revoking an invite each ask first, and Keep puts th
   await click(buttonNamed("Revoke invite", query("[data-confirm-row]")));
   await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
 
-  expect(api.writes()).toStrictEqual([["UpdateMember", { id: "usr_2", disabled: true }], ["RevokeInvite", { id: "inv_1" }]]);
+  expect(api.writes()).toStrictEqual([["TeamService/UpdateMember", { id: "usr_2", disabled: true }], ["TeamService/RevokeInvite", { id: "inv_1" }]]);
 });
 
 test("a new link for an invite replaces the one shown, and a failed one keeps it and says why", async () => {
@@ -226,7 +224,7 @@ test("signing out this browser warns first, Escape keeps it, and the answer sign
   await click(signOut());
   await click(buttonNamed("Sign out here", query("[data-confirm-row]")));
   await eventually(() => expect(signedOut).toBe(1));
-  expect(api.writes()).toStrictEqual([["RevokeMySession", { id: "ses_1" }]]);
+  expect(api.writes()).toStrictEqual([["IdentityService/RevokeMySession", { id: "ses_1" }]]);
 });
 
 test("an account with no sessions says what shows there", async () => {
@@ -247,9 +245,10 @@ test("sessions that fail to load say why with Retry, and the profile still shows
 });
 
 test("Team and My Account draw on the tokens alone: no legacy class, colour literal or length in their JSX", () => {
-  const sources = import.meta.glob<string>(["./settings/team/*", "./settings/account/*", "./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts"], { query: "?raw", import: "default", eager: true });
+  const sources = scanned(import.meta.glob<string>(["./settings/team/*", "./settings/account/*", "./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts"], { query: "?raw", import: "default", eager: true }),
+    "./settings/team/", "./settings/account/", "./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts");
   const legacy = /\b(?:pill|data-table|table-scroll|page-note|ticket-meta|form-error|panel|label|skeleton-[\w-]+|team-[\w-]+|session-[\w-]+|account-[\w-]+|role-select|field-control|state-working)\b/;
-  for (const [file, source] of Object.entries(sources)) {
+  for (const [file, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
     expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);

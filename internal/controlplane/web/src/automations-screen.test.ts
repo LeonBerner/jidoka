@@ -4,7 +4,6 @@
 // cannot be closed mid-request.
 import { expect, test } from "vitest";
 import React, { act, type ComponentProps } from "react";
-import type { DescMessage, DescMethodUnary } from "@bufbuild/protobuf";
 import { AutomationList } from "@/automations/automation-list";
 import { AutomationsPage } from "@/automations/automations-page";
 import { automation, AutomationService, job, JobState, pipelineSpec, PipelineService, SetupService, type Automation } from "./test-fixtures";
@@ -100,12 +99,6 @@ async function showAutomations() {
   await eventually(() => expect(document.querySelector("tr[data-automation]")).toBeTruthy());
 }
 
-// writes are the calls that changed something, with the message as it was sent.
-function writes(api: ReturnType<typeof serve>) {
-  const sent = <I extends DescMessage>(method: DescMethodUnary<I>) => api.calls(method).map(call => ({ procedure: method.name, message: call.wire }));
-  return [...sent(updateAutomation), ...sent(deleteAutomation), ...sent(runAutomation)];
-}
-
 const dialog = () => document.querySelector('[role="dialog"]');
 const openDialog = () => query('[role="dialog"]');
 
@@ -154,8 +147,7 @@ test("while a request is out the dialog cannot be closed, and it closes once the
   await eventually(() => expect(document.querySelectorAll("#automation-edit-repo option").length).toBe(2));
 
   await click(query('button[type="submit"]', openDialog()));
-  await eventually(() => expect(writes(api).length).toBe(1));
-  expect(writes(api)[0].procedure).toBe("UpdateAutomation");
+  await eventually(() => expect(api.writes().map(([name]) => name)).toStrictEqual(["AutomationService/UpdateAutomation"]));
   const submit = query<HTMLButtonElement>('button[type="submit"]', openDialog());
   expect(submit.disabled).toBe(true);
   expect(submit.getAttribute("aria-busy")).toBe("true");
@@ -181,7 +173,7 @@ test("a run that starts after the page has gone does not pull the person to its 
   await click(query('button[aria-label="Run triage"]'));
   await eventually(() => expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2));
   await click(query('button[type="submit"]', openDialog()));
-  await eventually(() => expect(writes(api).length).toBe(1));
+  await eventually(() => expect(api.writes().map(([name]) => name)).toStrictEqual(["AutomationService/RunAutomation"]));
 
   window.location.hash = "#/runners";
   await unmount();
@@ -218,17 +210,17 @@ test("Delete asks in place with ConfirmInline, Escape keeps the automation and r
   expect(row().querySelector('button[aria-label="Run triage"]'), "it takes the place of the row's buttons").toBe(null);
   const keep = buttonNamed("Keep", asking());
   expect(document.activeElement === keep, "focus goes to the way back").toBeTruthy();
-  expect(writes(api), "nothing is deleted yet").toStrictEqual([]);
+  expect(api.writes(), "nothing is deleted yet").toStrictEqual([]);
 
   await press(keep, "Escape");
   await eventually(() => expect(confirm()).toBe(null));
   await eventually(() => expect(document.activeElement === row().querySelector(`button[aria-label="Delete triage"]`)).toBeTruthy());
-  expect(writes(api)).toStrictEqual([]);
+  expect(api.writes()).toStrictEqual([]);
 
   await click(query('button[aria-label="Delete triage"]', row()));
   await eventually(() => expect(confirm()).toBeTruthy());
   await click(buttonNamed("Delete", asking()));
-  await eventually(() => expect(writes(api)).toStrictEqual([{ procedure: "DeleteAutomation", message: { name: "triage" } }]));
+  await eventually(() => expect(api.writes()).toStrictEqual([["AutomationService/DeleteAutomation", { name: "triage" }]]));
   await eventually(() => expect(rowOrNull(), "the row goes once the list reloads").toBe(null));
   expect(document.querySelector('tr[data-automation="nightly-review"]')).toBeTruthy();
 });

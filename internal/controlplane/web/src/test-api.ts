@@ -8,19 +8,9 @@
 //     .on(JobService.method.cancelJob, () => connectFailure("failed_precondition", "job has already ended"));
 //   ...
 //   expect(api.calls(JobService.method.cancelJob).map(call => call.wire)).toStrictEqual([{ jobId: "t_1" }]);
-import { create, fromJson, toJson, type DescMessage, type DescMethodUnary, type JsonObject, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
-import { vi } from "vitest";
-import { AgentService } from "@/gen/jidoka/v1/agents_pb";
-import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
-import { IdentityService } from "@/gen/jidoka/v1/identity_pb";
-import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
-import { JobService, JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";
-import { PipelineService } from "@/gen/jidoka/v1/pipelines_pb";
-import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
-import { RunService } from "@/gen/jidoka/v1/runs_pb";
-import { SetupService } from "@/gen/jidoka/v1/setup_pb";
-import { TeamService } from "@/gen/jidoka/v1/team_pb";
-import { TokenService } from "@/gen/jidoka/v1/tokens_pb";
+import { create, fromJson, toJson, type DescMessage, type DescMethodUnary, type DescService, type JsonObject, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
+import { onTestFinished, vi } from "vitest";
+import { JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";
 
 // connectReply answers a Connect call with message, written as protobuf JSON:
 // camelCase names and RFC 3339 timestamps.
@@ -39,39 +29,68 @@ export function connectFailure(code: string, message: string): Response {
 // A call the app made: its request, parsed by the method's input schema, and the
 // message as the control plane got it, in protobuf JSON, where a field left at
 // its default is not (so a call with no reason sends no reason). Also the HTTP
-// method (a read is a GET), the address, the signal that aborts it, and the name
-// of the method it was made to.
-export type Call<I extends DescMessage = DescMessage> = { procedure: string; request: MessageShape<I>; wire: JsonObject; http: string; url: string; signal: AbortSignal | null | undefined };
+// method (a read is a GET), the address, the signal that aborts it, the name of
+// the method it was made to, and that name with its service's, as Service/Method.
+export type Call<I extends DescMessage = DescMessage> = { procedure: string; label: string; request: MessageShape<I>; wire: JsonObject; http: string; url: string; signal: AbortSignal | null | undefined };
 
 // What a handler answers with: the reply, or what it is made from, or a Response
 // for a failure. It may take its time.
 type Answer<O extends DescMessage> = MessageInitShape<O> | Response;
 export type Handler<I extends DescMessage, O extends DescMessage> = (request: MessageShape<I>, call: Call<I>) => Answer<O> | Promise<Answer<O>>;
 
-const services = [AgentService, AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService, TokenService];
-const methods = new Map<string, DescMethodUnary>(services.flatMap(service => service.methods.filter((method): method is DescMethodUnary => method.methodKind === "unary").map(method => [`/api/${service.typeName}/${method.name}`, method])));
+// Every service the app's generated clients expose, read from the generated
+// descriptors, so a service added to the API is known here without a list to keep.
+const generated = import.meta.glob<Record<string, unknown>>("./gen/jidoka/v1/*_pb.ts", { eager: true });
+const isService = (value: unknown): value is DescService => typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "service";
+const services = Object.values(generated).flatMap(module => Object.values(module).filter(isService));
+const methods = new Map<string, { method: DescMethodUnary; label: string }>(services.flatMap(service => service.methods.filter((method): method is DescMethodUnary => method.methodKind === "unary").map(method => [`/api/${service.typeName}/${method.name}`, { method, label: `${service.name}/${method.name}` }] as const)));
 
-// mockApi puts a fake control plane in place of fetch for the test. A call to a
-// method with no handler fails the call, as an internal error that says which.
+// mockApi puts a fake control plane in place of fetch for the test. What it
+// cannot answer fails the test, naming what was asked: a call to an address
+// that is no method of any service, a request its method's schema rejects (the
+// message names the field), a handler that throws and a reply its schema
+// rejects. The app is answered with an error meanwhile, and the failure
+// surfaces on the next calls() or writes() and again when the test ends. A call
+// to a method with no handler is answered with an internal error that says which.
 export function mockApi() {
   const handlers = new Map<DescMethodUnary, Handler<DescMessage, DescMessage>>();
   const received = new Map<DescMethodUnary, Call[]>();
   const everyCall: Call[] = [];
+  const problems: string[] = [];
+
+  const surface = () => {
+    if (problems.length) throw new Error(`mockApi could not answer the app:\n${problems.map(problem => `  ${problem}`).join("\n")}`);
+  };
+  onTestFinished(surface);
+  const fail = (code: string, problem: string) => {
+    problems.push(problem);
+    return connectFailure(code, problem);
+  };
 
   vi.stubGlobal("fetch", async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = String(input);
-    const method = methods.get(url.split("?")[0]);
-    if (!method) return connectFailure("internal", `unexpected ${url}`);
-    const wire: JsonObject = init.body
-      ? JSON.parse(typeof init.body === "string" ? init.body : new TextDecoder().decode(init.body as BufferSource))
-      : JSON.parse(new URL(url, "http://localhost").searchParams.get("message") ?? "{}");
-    const call: Call = { procedure: method.name, request: fromJson(method.input, wire), wire, http: init.method ?? "GET", url, signal: init.signal };
+    const known = methods.get(url.split("?")[0]);
+    if (!known) return fail("internal", `unexpected call to ${url}: no method of any service`);
+    const { method, label } = known;
+    let call: Call;
+    try {
+      const wire: JsonObject = init.body
+        ? JSON.parse(typeof init.body === "string" ? init.body : new TextDecoder().decode(init.body as BufferSource))
+        : JSON.parse(new URL(url, "http://localhost").searchParams.get("message") ?? "{}");
+      call = { procedure: method.name, label, request: fromJson(method.input, wire), wire, http: init.method ?? "GET", url, signal: init.signal };
+    } catch (error) {
+      return fail("invalid_argument", `${label} was sent a request its schema rejects: ${error instanceof Error ? error.message : error}`);
+    }
     received.set(method, [...(received.get(method) ?? []), call]);
     everyCall.push(call);
     const handler = handlers.get(method);
     if (!handler) return connectFailure("internal", `no handler for ${method.name}`);
-    const answer = await handler(call.request, call);
-    return answer instanceof Response ? answer : connectReply(toJson(method.output, create(method.output, answer)));
+    try {
+      const answer = await handler(call.request, call);
+      return answer instanceof Response ? answer : connectReply(toJson(method.output, create(method.output, answer)));
+    } catch (error) {
+      return fail("internal", `the handler for ${label} failed: ${error instanceof Error ? error.message : error}`);
+    }
   });
 
   const api = {
@@ -82,10 +101,14 @@ export function mockApi() {
     },
     // calls are those made to method, oldest first.
     calls<I extends DescMessage>(method: DescMethodUnary<I>): Call<I>[] {
+      surface();
       return (received.get(method as DescMethodUnary) ?? []) as Call<I>[];
     },
-    // writes are the calls that change something, as [method name, message], oldest first.
-    writes: () => everyCall.filter(call => call.http !== "GET").map(call => [call.procedure, call.wire] as const),
+    // writes are the calls that change something, as [Service/Method, message], oldest first.
+    writes: () => {
+      surface();
+      return everyCall.filter(call => call.http !== "GET").map(call => [call.label, call.wire] as const);
+    },
   };
   return api;
 }

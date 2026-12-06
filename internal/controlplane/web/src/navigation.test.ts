@@ -63,6 +63,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
       await oldJob.promise;
       return c.getJob({ job: older });
     }
+    if (jobId !== "t_new") throw new Error(`asked for job ${jobId}, which this test never opens`);
     return c.getJob({
       job: done,
       history: [c.historyEntry({ id: 1n, kind: HistoryKind.REQUEST, author: "alice", body: "Center the toasts\n\nThey sit off to the right.", createdAt: now })],

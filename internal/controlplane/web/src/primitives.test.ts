@@ -32,8 +32,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toolbar } from "@/components/ui/toolbar";
 import { focusRing } from "@/lib/utils";
 import { active, click, eventually, found, markup, openApp, press, query, queryAll, render } from "./test-dom";
+import { scanned } from "./test-files";
 
-const primitives = Object.entries(import.meta.glob<string>("./components/ui/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }))
+// Only .ts and .tsx files are primitives, and nothing else is in the folder.
+const primitiveSources = () => scanned(import.meta.glob<string>("./components/ui/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }), "./components/ui/", "./components/ui/button.tsx", "./components/ui/status.ts")
   .map(([path, source]) => ({ name: basename(path), source }));
 
 // An id React makes (":r1:") is no selector, so the element is found by comparing ids.
@@ -48,7 +50,7 @@ test("primitives use tokens: no colour literal, no px or rem, nothing off the 4p
     [/\d(?:px|rem)\b/, "a px or rem length"],
     [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
   ];
-  for (const { name, source } of [...primitives, { name: "gallery.tsx", source: gallery }]) {
+  for (const { name, source } of [...primitiveSources(), { name: "gallery.tsx", source: gallery }]) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
   }
@@ -227,7 +229,7 @@ test("a banner is a status on its state's tint: an icon, a title, and what to do
 // from it would go unseen.
 test("the gallery shows every primitive", () => {
   const imported = new Set([...gallery.matchAll(/import \{([^}]+)\} from "@\/components\/ui\//g)].flatMap(m => m[1].split(",").map(name => name.trim())));
-  for (const { name, source } of primitives) {
+  for (const { name, source } of primitiveSources()) {
     if (name === "brand.tsx") continue; // the mark has its own page, docs/design-system/mark.html
     for (const [, exported] of source.matchAll(/export (?:function|const) (\w+)/g)) {
       if (/Variants$|^controlBase$/.test(exported)) continue;

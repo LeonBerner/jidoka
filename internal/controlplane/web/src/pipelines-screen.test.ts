@@ -1,20 +1,18 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import React, { act } from "react";
 import { loadScenario, respond } from "../e2e/fixtures.js";
 import { agentSections } from "@/settings/pipelines/agent-sections";
 import { PipelinesPage } from "@/settings/pipelines/pipelines-page";
 import type { StepKind } from "@/settings/pipelines/pipelines";
 import { kindOf, stepKinds } from "@/settings/pipelines/step-kinds";
-import { clearSettingsCache } from "@/settings/use-resource";
 import mainSource from "./main.tsx?raw";
 import settingsSource from "./settings.ts?raw";
 import shellSource from "./settings/shell.tsx?raw";
 import { agent, create, PipelineService, StepDefinitionSchema, type StepDefinition } from "./test-fixtures";
 import { connectReply } from "./test-api";
-import { appStyles } from "./test-files";
+import { appStyles, scanned } from "./test-files";
 import { active, buttonNamed, click, deferred, eventually, focus, found, press, query, queryAll, render } from "./test-dom";
 
-beforeEach(clearSettingsCache);
 
 const listPipelines = `/api/${PipelineService.typeName}/${PipelineService.method.listPipelines.name}`;
 
@@ -260,9 +258,10 @@ test("while the factory loads the page shows its own layout: pipeline panels wit
 });
 
 test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", () => {
-  const sources = import.meta.glob<string>(["./settings/pipelines/*", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx"], { query: "?raw", import: "default", eager: true });
+  const sources = scanned(import.meta.glob<string>(["./settings/pipelines/*", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx"], { query: "?raw", import: "default", eager: true }),
+    "./settings/pipelines/", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx");
   const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|ticket-meta|label|panel|preset-[\w-]+|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
-  for (const [file, source] of Object.entries(sources)) {
+  for (const [file, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
     expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);

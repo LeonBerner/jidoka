@@ -6,6 +6,7 @@ import React from "react";
 import { JobsPage } from "@/jobs/jobs-page";
 import { job as buildJob, JobState, PullRequestState } from "./test-fixtures";
 import { buttonNamed, click, query, queryAll, render, setValue, unmount, visit } from "./test-dom";
+import { scanned } from "./test-files";
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
@@ -113,7 +114,7 @@ test("on a phone each job is one row of its title, state, repository and age", a
 // class names its old styles.css block defined may come back, and no colour
 // or length may be written into it by hand.
 test("the jobs screen uses none of its old classes and no raw colour or size", async () => {
-  const sources = import.meta.glob<string>("./jobs/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
+  const sources = scanned(import.meta.glob<string>("./jobs/*", { query: "?raw", import: "default", eager: true }), "./jobs/", "./jobs/jobs-page.tsx");
   const retired = ["jobs", "job-title", "job-detail", "job-updated", "job-pr", "job-risk", "job-preset", "job-source", "job-filters", "quick-filters", "filter-chip", "filter-chip-count", "source-filter", "link-button", "page-actions", "board", "board-column", "board-column-head", "board-dot", "board-count", "board-card", "board-card-title", "board-card-foot", "gate-badge", "preset-badge", "pagination", "pill", "page", "page-head", "empty", "list-card", "jobs-skeleton", "page-refresh", "page-updating", "state-working"];
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
@@ -121,7 +122,7 @@ test("the jobs screen uses none of its old classes and no raw colour or size", a
     [/\d(?:px|rem)\b/, "a px or rem length"],
     [/\bstyle=\{/, "an inline style"],
   ];
-  for (const [name, source] of Object.entries(sources)) {
+  for (const [name, source] of sources) {
     const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{[^}]*?"([^"]*)")/g)].flatMap(match => (match[1] ?? match[2]).split(/\s+/));
     for (const retiredClass of retired) expect(!classes.includes(retiredClass), `${name} uses the retired class ${retiredClass}`).toBeTruthy();
     const code = source.replace(/\/\/.*$/gm, "");

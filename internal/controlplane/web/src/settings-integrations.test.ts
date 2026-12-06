@@ -9,7 +9,7 @@ import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/proto
 import { create, GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchema, githubSettings, linearSettings, RepositoryAccessSchema } from "./test-fixtures";
 import { loadScenario } from "../e2e/fixtures.js";
 import { branchProblems, fixes, githubLine, githubWarnings, linearLine, onGitHub, protection, routingNote } from "@/settings/integrations";
-import { appStyles } from "./test-files";
+import { appStyles, scanned } from "./test-files";
 import { markup, query, queryAll } from "./test-dom";
 import { Branches } from "@/settings/github/branches";
 import { Connection } from "@/settings/github/connection";
@@ -189,7 +189,8 @@ test("Linear off: the steps that turn it on, then the setup guide", () => {
   expect(query("a", howto).getAttribute("href")).toBe(settings.docs);
 });
 
-const screens = import.meta.glob<string>(["./settings/github/*.tsx", "./settings/linear/*.tsx", "./settings/facts.tsx", "./settings/panel-skeleton.tsx"], { query: "?raw", import: "default", eager: true });
+const screens = () => scanned(import.meta.glob<string>(["./settings/github/*", "./settings/linear/*", "./settings/facts.tsx", "./settings/panel-skeleton.tsx"], { query: "?raw", import: "default", eager: true }),
+  "./settings/github/", "./settings/linear/", "./settings/facts.tsx", "./settings/panel-skeleton.tsx");
 
 test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", () => {
   const retired = /^(settings-(?:fact|facts|inline|link|values|warnings|map|howto|section|row|row-main|skeleton|body)|page-note|page-sub|pill(?:-\w+)?|skeleton(?:-\w+)?|form-error|ticket-meta|chart-title|list|empty)$/;
@@ -199,14 +200,14 @@ test("the screen is drawn from primitives and tokens: no retired class, no raw c
     [/\d(?:px|rem|em)\b/, "a raw length"],
     [/style=\{/, "an inline style"],
   ];
-  for (const [file, code] of Object.entries(screens)) {
+  for (const [file, code] of screens()) {
     const source = code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, classes] of source.matchAll(/className="([^"]*)"/g)) {
       for (const name of classes.split(/\s+/)) expect(name, `${file} uses the retired class ${name}`).not.toMatch(retired);
     }
     for (const [pattern, what] of banned) expect(source, `${file} has ${what}`).not.toMatch(pattern);
   }
-  for (const [file, code] of Object.entries(screens)) expect(code.split("\n").length <= 300, `${file} stays under 300 lines`).toBeTruthy();
+  for (const [file, code] of screens()) expect(code.split("\n").length <= 300, `${file} stays under 300 lines`).toBeTruthy();
 });
 
 test("the GitHub and Linear block is gone from styles.css", () => {

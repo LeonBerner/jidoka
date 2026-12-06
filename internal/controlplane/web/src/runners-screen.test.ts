@@ -6,6 +6,7 @@ import React, { type ComponentProps } from "react";
 import { RunnersPage } from "@/runners/runners-page";
 import { runner, runQueue, UserRole } from "./test-fixtures";
 import { active, click, markup, press, query, queryAll, render } from "./test-dom";
+import { scanned } from "./test-files";
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
@@ -91,7 +92,7 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
 // class names its old styles.css block defined may come back, and no colour
 // or length may be written into it by hand.
 test("the runners screen uses none of its old classes and no raw colour or size", () => {
-  const sources = import.meta.glob<string>("./runners/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
+  const sources = scanned(import.meta.glob<string>("./runners/*", { query: "?raw", import: "default", eager: true }), "./runners/", "./runners/runners-page.tsx", "./runners/runner-layout.ts");
   const retired = ["runner-row", "runner-actions", "runner-slots", "slot-meter", "slot-meter-bar", "live-dot", "runner-name", "runner-harnesses", "runner-labels", "runner-label", "runner-jobs", "runner-job-step", "runners-head", "runners-skeleton", "skeleton-runner-row", "page", "page-head", "page-head-main", "page-sub", "page-warning", "page-skeleton", "skeleton", "skeleton-sub", "settings-sub-spacer", "list", "pill", "pill-success", "pill-warning", "ticket-meta", "token-confirm", "form-error", "state-working", "text-danger"];
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
@@ -100,7 +101,7 @@ test("the runners screen uses none of its old classes and no raw colour or size"
     [/\bstyle=\{/, "an inline style"],
     [/components\/legacy\//, "a legacy component"],
   ];
-  for (const [name, source] of Object.entries(sources)) {
+  for (const [name, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "");
     // Every string may hold classes (runner-layout.js keeps them in an object), save an ARIA role.
     const classes = [...code.replace(/role="\w+"/g, "").matchAll(/"([^"]*)"/g)].flatMap(match => match[1].split(/\s+/));

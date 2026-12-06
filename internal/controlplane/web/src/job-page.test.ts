@@ -9,6 +9,7 @@ import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
 import { connectFailure, mockApi } from "./test-api";
 import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, visit } from "./test-dom";
+import { scanned } from "./test-files";
 import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, runEvents, stepStarted, processOutput, at, utf8, type ChildJobSchema, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
 const now = new Date().toISOString();
@@ -1066,7 +1067,7 @@ test("a job with no attempt yet says so, and shows the pipeline it will run", as
 // The token layer is styles.css. A job screen that writes its own colour or
 // length has stepped outside it, as the primitives may not either.
 test("the job screen draws from the tokens: no colour literal, no px or rem, nothing off the grid", () => {
-  const sources = import.meta.glob<string>("./job/*.{js,jsx,ts,tsx}", { query: "?raw", import: "default", eager: true });
+  const sources = scanned(import.meta.glob<string>("./job/*.{js,jsx,ts,tsx}", { query: "?raw", import: "default", eager: true }), "./job/", "./job/page.tsx");
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
     [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function"],
@@ -1075,7 +1076,7 @@ test("the job screen draws from the tokens: no colour literal, no px or rem, not
     [/\bstyle=\{/, "an inline style"],
     [/className="(?:[^"]*\s)?(?:text-(?:success|warning|danger|info|muted-foreground|faint)|pill|panel|label|prose|page|back-link|page-note|page-warning)(?=[\s"])/, "a legacy class"],
   ];
-  for (const [path, source] of Object.entries(sources)) {
+  for (const [path, source] of sources) {
     const name = path.slice("./".length);
     const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);

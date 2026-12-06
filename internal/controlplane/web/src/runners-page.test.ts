@@ -47,7 +47,9 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   const panel = query('[data-slot="empty-state"]');
   expect(panel, "expected structured runners-empty panel").toBeTruthy();
   expect(panel.querySelector('a[href="#/settings/tokens"]'), "admin sees Tokens CTA").toBeTruthy();
-  expect(panel.textContent).toMatch(`control_plane: ${window.location.origin}`);
+  // The whole value, up to the next line, so an origin that only starts like this one does not pass.
+  const controlPlane = `control_plane: ${window.location.origin}\ntoken_file:`;
+  expect(panel.textContent).toContain(controlPlane);
   expect(panel.textContent).toMatch(/jidoka runner start/);
 
   const copyYamlBtn = query('button[aria-label="Copy runner.yaml"]', panel);
@@ -57,7 +59,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   await click(copyYamlBtn);
   await click(copyStartBtn);
   expect(copied.length).toBe(2);
-  expect(copied[0]).toMatch(`control_plane: ${window.location.origin}`);
+  expect(copied[0]).toContain(controlPlane);
   expect(copied[1]).toBe("jidoka runner start");
   expect(copyYamlBtn.getAttribute("aria-label")).toBe("Copied");
   expect(copyStartBtn.getAttribute("aria-label")).toBe("Copied");

@@ -4,10 +4,7 @@
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { onTestFinished, vi } from "vitest";
-
-// React's act() warns unless the environment says it wraps the updates a test makes.
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { vi } from "vitest";
 
 // found is what a search turned up, or a failure that names the miss.
 export function found<T>(item: T | null | undefined, what = "match"): T {
@@ -93,56 +90,63 @@ export function markup(element: ReactElement): HTMLElement {
   return container;
 }
 
-// The page a test put on screen. The environment gives a test file one
-// document, so a test that shows a page takes it down when it ends, and leaves
-// the document, address and storage as it found them.
-let page: Root | undefined;
-let started = false;
+// The page a test put on screen, and whether a component or the whole app is on
+// it. The environment gives a test file one document, so what a test showed is
+// taken down when it ends: see resetDocument, which the setup file runs after
+// every test.
+let page: { root: Root; of: "component" | "app" } | undefined;
 
-function start() {
-  if (started) return;
-  started = true;
-  onTestFinished(async () => {
-    await act(async () => page?.unmount());
-    page = undefined;
-    started = false;
-    document.body.replaceChildren();
-    window.history.replaceState(null, "", "/");
-    localStorage.clear();
-    sessionStorage.clear();
-  });
-  document.body.innerHTML = '<div id="root"></div>';
+function ensureRoot() {
+  if (!document.getElementById("root")) document.body.innerHTML = '<div id="root"></div>';
 }
 
 // render puts element on screen. Rendering again in the same test replaces the
 // page, as new props would.
 export async function render(element: ReactElement) {
-  start();
-  page ??= createRoot(query("#root"));
-  const shown = page;
+  if (page?.of === "app") throw new Error("render: the app is already on screen, from openApp");
+  ensureRoot();
+  page ??= { root: createRoot(query("#root")), of: "component" };
+  const shown = page.root;
   await act(async () => shown.render(element));
 }
 
 // unmount takes the page off the screen before the test ends.
 export async function unmount() {
-  const shown = found(page, "page on screen");
+  const shown = found(page, "page on screen").root;
   page = undefined;
   await act(async () => shown.unmount());
 }
 
 // visit is the address the next page is shown at, such as "#/jobs".
 export function visit(hash: string) {
-  start();
+  ensureRoot();
   window.history.replaceState(null, "", hash);
 }
 
 // openApp loads the whole app at hash, as a person opening it would. The app
 // mounts itself when its module loads, so it loads anew.
 export async function openApp(hash: string) {
+  if (page) throw new Error("openApp: a page is already on screen in this test");
   visit(hash);
   vi.resetModules();
   // The app's first render is not in act, and need not be.
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  ({ appRoot: page } = await import("@/main"));
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    const { appRoot } = await import("@/main");
+    page = { root: appRoot, of: "app" };
+  } finally {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  }
+}
+
+// resetDocument takes down what a test put on screen and leaves the document,
+// address and storage as the next test finds them.
+export async function resetDocument() {
+  const shown = page;
+  page = undefined;
+  await act(async () => shown?.root.unmount());
+  document.body.replaceChildren();
+  window.history.replaceState(null, "", "/");
+  localStorage.clear();
+  sessionStorage.clear();
 }

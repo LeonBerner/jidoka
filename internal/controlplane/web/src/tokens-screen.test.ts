@@ -2,16 +2,14 @@
 // Table, the one-time secret on the attention tint with a CopyButton,
 // regenerating and revoking asked in place with what stops working, loading,
 // empty and error states, and nothing drawn outside the tokens.
-import { beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import React from "react";
-import { clearSettingsCache } from "@/settings/use-resource";
 import { TokensPage } from "@/settings/tokens/tokens-page";
 import { at, apiToken, create, TokenRole, TokenSchema, TokenScope, TokenService } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
-import { appStyles } from "./test-files";
+import { appStyles, scanned } from "./test-files";
 import { buttonNamed, click, eventually, query, queryAll, render } from "./test-dom";
 
-beforeEach(clearSettingsCache);
 
 const mount = () => render(React.createElement(TokensPage, { onSignedOut: () => {} }));
 const rows = () => queryAll('table[aria-label="Tokens"] tbody tr[data-token]');
@@ -93,13 +91,13 @@ test("a failed regenerate keeps the question open and says why; revoking a token
   await click(buttonNamed("Revoke token", query('[aria-label="Revoke build-02?"]')));
   await eventually(() => expect(rows().length).toBe(1));
   expect(document.querySelector("[data-token-secret]"), "a revoked token's secret is no use, so it goes").toBe(null);
-  expect(api.writes()).toStrictEqual([["RegenerateToken", { name: "build-02" }], ["RegenerateToken", { name: "build-02" }], ["RevokeToken", { name: "build-02" }]]);
+  expect(api.writes()).toStrictEqual([["TokenService/RegenerateToken", { name: "build-02" }], ["TokenService/RegenerateToken", { name: "build-02" }], ["TokenService/RevokeToken", { name: "build-02" }]]);
 });
 
 test("Tokens draws on the tokens alone: no legacy class, colour literal or length in its JSX", () => {
-  const sources = import.meta.glob<string>("./settings/tokens/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
+  const sources = scanned(import.meta.glob<string>("./settings/tokens/*", { query: "?raw", import: "default", eager: true }), "./settings/tokens/", "./settings/tokens/tokens-page.tsx");
   const legacy = /\b(?:pill|list|empty|page-note|page-sub|ticket-meta|form-error|panel|field-label|field-control|skeleton|skeleton-[\w-]+|settings-[\w-]+|token-[\w-]+|state-working|text-danger)\b/;
-  for (const [file, source] of Object.entries(sources)) {
+  for (const [file, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
     expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);

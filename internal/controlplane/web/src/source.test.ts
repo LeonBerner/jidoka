@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InsightsService, create, getJob, job, JobSchema, JobState, type Job, PullRequestState, stats } from "./test-fixtures";
@@ -15,7 +15,7 @@ const fromLinear = job({ id: "t_lin", title: "Fix the toasts", repository: "owne
 const fromCurl = job({ id: "t_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
 
 test("the jobs list shows each job's source and its pull request as a chip", () => {
-  vi.stubGlobal("localStorage", { getItem: () => "list", setItem() {} });
+  localStorage.setItem("jidoka-jobs-view", "list");
   const list = renderToStaticMarkup(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl], runners: [], loaded: true }));
 
   const rows = [...list.matchAll(/<tr [^>]*data-job-row[^>]*>(.*?)<\/tr>/g)].map(match => match[1]);
