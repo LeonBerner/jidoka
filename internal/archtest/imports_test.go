@@ -50,6 +50,7 @@ var controlPlane = []string{
 	"internal/engine/...",
 	"internal/database/...",
 	"internal/identity/...",
+	"internal/fleet/...",
 	"internal/tickets/...",
 	"internal/sources/...",
 	"internal/factory/...",
@@ -104,6 +105,11 @@ var rules = []rule{
 		from:    []string{"internal/identity/..."},
 		mayOnly: append([]string{"internal/database/...", "internal/identity/..."}, shared...),
 		why:     "identity owns its tables and reaches another module only through an interface it defines",
+	},
+	{
+		from:    []string{"internal/fleet/..."},
+		mayOnly: append([]string{"internal/database/...", "internal/fleet/..."}, shared...),
+		why:     "fleet owns the runners table and reaches run data only through an interface it defines",
 	},
 	{
 		from:    []string{"internal/tickets/..."},

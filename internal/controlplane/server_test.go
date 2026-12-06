@@ -20,6 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -32,6 +33,7 @@ type fixture struct {
 	server   *Server
 	store    *tickets.Store
 	identity *identity.Store
+	fleet    *fleet.Store
 	http     *httptest.Server
 	token    string
 	github   *fakegh.GitHub
@@ -52,7 +54,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	web := httptest.NewServer(server.Handler())
 	t.Cleanup(web.Close)
-	return &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token, github: github}
+	return &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
 }
 
 func testConfig() config.Config {
@@ -158,8 +160,8 @@ func TestListRepositoriesNamesTheConnectedRepositories(t *testing.T) {
 func TestHeartbeatKeepsABusyRunnerInTheList(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	contact := func() tickets.Runner {
-		runners, _, err := f.store.Fleet(t.Context())
+	contact := func() fleet.Runner {
+		runners, err := f.fleet.Runners(t.Context())
 		if err != nil || len(runners) != 1 {
 			t.Fatalf("runners = %+v, err = %v", runners, err)
 		}
@@ -312,7 +314,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	}
 	web := httptest.NewServer(server.Handler())
 	defer web.Close()
-	f := &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token}
+	f := &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
 
 	run := f.queueRun(t)
 	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{

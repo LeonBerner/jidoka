@@ -11,6 +11,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -18,13 +19,13 @@ import (
 type runnerAPI struct{ server *Server }
 
 func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.ListRunnersRequest]) (*connect.Response[jidokav1.ListRunnersResponse], error) {
-	runners, queue, err := a.server.fleet(ctx)
+	view, err := a.server.fleetView(ctx)
 	if err != nil {
 		return nil, apiError(err)
 	}
-	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(queue)}
-	for _, runner := range runners {
-		response.Runners = append(response.Runners, runnerMessage(runner))
+	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(view.Queue)}
+	for _, runner := range view.Runners {
+		response.Runners = append(response.Runners, runnerMessage(runner, view.Jobs[runner.Name]))
 	}
 	return connect.NewResponse(response), nil
 }
@@ -34,13 +35,13 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[jidokav1.RemoveRunnerRequest]) (*connect.Response[jidokav1.RemoveRunnerResponse], error) {
 	s := a.server
 	name := request.Msg.GetName()
-	err := s.store.RemoveRunner(ctx, name, s.now().Add(-runnerWindow))
+	err := s.fleet.RemoveRunner(ctx, name, s.now().Add(-runnerWindow))
 	switch {
-	case errors.Is(err, tickets.ErrNotFound):
+	case errors.Is(err, fleet.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no runner is named %q", name))
-	case errors.Is(err, tickets.ErrRunnerBusy):
+	case errors.Is(err, fleet.ErrRunnerBusy):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("runner %q has running jobs, so it cannot be removed until they end", name))
-	case errors.Is(err, tickets.ErrRunnerOnline):
+	case errors.Is(err, fleet.ErrRunnerOnline):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("runner %q is online, so it cannot be removed; stop it first", name))
 	case err != nil:
 		return nil, apiError(err)
@@ -50,7 +51,7 @@ func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[ji
 	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
 }
 
-func runnerMessage(runner tickets.Runner) *jidokav1.Runner {
+func runnerMessage(runner fleet.Runner, jobs []tickets.RunnerJob) *jidokav1.Runner {
 	message := &jidokav1.Runner{
 		Name:        runner.Name,
 		Kind:        runner.Kind,
@@ -60,7 +61,7 @@ func runnerMessage(runner tickets.Runner) *jidokav1.Runner {
 		Slots:       int32(runner.Slots),
 		LastContact: timestamp(runner.LastContact),
 	}
-	for _, job := range runner.Jobs {
+	for _, job := range jobs {
 		message.Jobs = append(message.Jobs, &jidokav1.RunnerJob{
 			RunId:         job.RunID,
 			JobId:         job.TicketID,

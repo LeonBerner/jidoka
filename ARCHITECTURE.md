@@ -318,6 +318,7 @@ internal/jobs          a job's lifecycle as one pure state machine, Decide, with
 internal/runs          a run's lifecycle as one pure state machine
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and runs queries and transactions on either; it owns no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
+internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
 internal/tickets       stores jobs (tickets), runs, automations and leases, recording what Decide returns
 internal/engine        run queue, leases, PR Steward, webhooks and posted messages; turns what runners and forges report into events
 

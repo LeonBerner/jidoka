@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -43,9 +44,11 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			people := identityOn(db)
+			store := tickets.New(db)
+			runners := fleet.New(db, store)
+			people := identity.New(db, runners)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: tickets.New(db), Identity: people}, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Identity: people, Fleet: runners}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}

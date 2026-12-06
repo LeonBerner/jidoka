@@ -13,9 +13,9 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // githubApp is what the setup page asks of the GitHub App.
@@ -65,7 +65,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	setup.Checks = append(setup.Checks, github)
 	setup.Checks = append(setup.Checks, s.forgeChecks(ctx)...)
 
-	runners, _, err := s.store.Fleet(ctx)
+	runners, err := s.fleet.Runners(ctx)
 	if err != nil {
 		return setup, err
 	}
@@ -233,7 +233,7 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 // harnessCheck says whether an online runner has the harnesses each preset's
 // agents need. A runner that did not report harnesses, such as a Kubernetes
 // runner, may have any of them. There is no check while no runner is online.
-func (s *Server) harnessCheck(loaded *factory.Factory, runners []tickets.Runner) (*jidokav1.SetupCheck, bool) {
+func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
 	online := s.onlineRunners(runners)
 	if len(online) == 0 || loaded == nil {
 		return nil, false

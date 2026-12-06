@@ -202,7 +202,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		response.Runs = append(response.Runs, runMessage(run))
 	}
 	if len(history) > 0 && history[len(history)-1].Status == runs.Queued {
-		runners, _, err := s.store.Fleet(ctx)
+		runners, err := s.fleet.Runners(ctx)
 		if err != nil {
 			return nil, apiError(err)
 		}

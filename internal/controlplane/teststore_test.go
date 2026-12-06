@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -15,5 +16,6 @@ func openTestStores(t *testing.T) Stores {
 	t.Helper()
 	db := databasetest.Open(t)
 	store := tickets.New(db)
-	return Stores{Tickets: store, Identity: identity.New(db, store)}
+	runners := fleet.New(db, store)
+	return Stores{Tickets: store, Identity: identity.New(db, runners), Fleet: runners}
 }
