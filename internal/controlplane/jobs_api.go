@@ -170,7 +170,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	id := request.Msg.GetJobId()
 	record, err := s.store.Job(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", id, err)
 	}
 	entries, err := s.store.Entries(ctx, id)
 	if err != nil {
@@ -223,7 +223,7 @@ func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1
 	caller, _ := principalFromContext(ctx)
 	record, err := s.store.Cancel(ctx, request.Msg.GetJobId(), caller.Name)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "job.cancelled", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -238,7 +238,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	caller, _ := principalFromContext(ctx)
 	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, strings.TrimSpace(request.Msg.GetFromStep()))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "job.rerun", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -253,7 +253,7 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidoka
 	caller, _ := principalFromContext(ctx)
 	record, err := s.approveGate(ctx, request.Msg.GetJobId(), caller.Name, normalizeGateReason(request.Msg.GetReason()))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "gate.approved", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -268,7 +268,7 @@ func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.
 	caller, _ := principalFromContext(ctx)
 	record, err := s.denyGate(ctx, request.Msg.GetJobId(), caller.Name, normalizeGateReason(request.Msg.GetReason()))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "gate.denied", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -282,7 +282,7 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	s := a.server
 	id := request.Msg.GetJobId()
 	if err := s.store.DeleteJob(ctx, id); err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", id, err)
 	}
 	s.auditAPI(ctx, request, "job.deleted", id)
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil

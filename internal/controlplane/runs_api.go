@@ -33,7 +33,7 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
 	}
 	if _, err := s.runs.Get(ctx, id); err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("run", id, err)
 	}
 	page, err := s.runs.Events(ctx, id, after)
 	if err != nil {
@@ -65,7 +65,7 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	}
 	run, err := s.runs.Get(ctx, msg.GetRunId())
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("run", msg.GetRunId(), err)
 	}
 	step, err := s.runs.StepAt(ctx, run.ID, after)
 	if err != nil {
@@ -179,7 +179,7 @@ func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidoka
 	s := a.server
 	run, err := s.runs.Get(ctx, request.Msg.GetRunId())
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("run", request.Msg.GetRunId(), err)
 	}
 	patch, err := s.runs.Patch(ctx, run.ID)
 	if err != nil {

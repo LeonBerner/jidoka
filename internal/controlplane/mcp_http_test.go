@@ -386,7 +386,7 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	}
 
 	// An error of the procedure comes back as its Connect code and message.
-	if text := mcpFailure(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": "j_missing"})); !strings.HasPrefix(text, "not_found: ") {
+	if text := mcpFailure(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": "j_missing"})); text != `not_found: job "j_missing" not found` {
 		t.Fatalf("missing job: %s", text)
 	}
 

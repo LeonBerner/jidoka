@@ -160,6 +160,16 @@ func apiError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
 
+// lookupError is apiError for the lookup of the job or run a request names. The
+// stores' ErrNotFound does not say what was missing, so a NOT_FOUND error names
+// the kind and the ID.
+func lookupError(kind, id string, err error) error {
+	if errors.Is(err, jobstore.ErrNotFound) || errors.Is(err, runstore.ErrNotFound) {
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s %q not found", kind, id))
+	}
+	return apiError(err)
+}
+
 // viaTLSKey holds whether a call arrived over a TLS connection. A Connect
 // handler is not given the connection, and the cookies it sets depend on it.
 type viaTLSKey struct{}
