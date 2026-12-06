@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@connectrpc/connect-query";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { onlineHarnessSet } from "../automations";
-import { automations as automationsClient, described, describeError, SignedOutError } from "../client";
-import { createStatusLoader } from "../status-loader";
+import { errorText, pollEvery, useRetry, useWrite } from "../query";
 import { AutomationEditorDialog } from "./automation-editor-dialog";
 import { AutomationList } from "./automation-list";
 import { AutomationsEmpty } from "./automations-empty";
@@ -16,46 +16,12 @@ import { RunAutomationDialog } from "./run-automation-dialog";
 
 const pollMillis = 2000;
 
-// useAutomations is the list, polled while the screen is open. refresh asks
-// for it now, and returns when it has arrived.
-function useAutomations(onSignedOut?: () => void) {
-  const [automations, setAutomations] = useState<Automation[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  const onSignedOutRef = useRef(onSignedOut);
-  onSignedOutRef.current = onSignedOut;
-  const loaderRef = useRef<ReturnType<typeof createStatusLoader> | null>(null);
-
-  useEffect(() => {
-    let stopped = false;
-    let timer: number | undefined;
-    const loader = createStatusLoader({
-      request: async () => (await described(automationsClient.listAutomations({}))).automations,
-      apply: result => {
-        if (result.kind === "success") {
-          setAutomations(result.status);
-          setNow(Date.now());
-          setLoadError("");
-          setLoaded(true);
-        } else if (result.message === new SignedOutError().message) {
-          onSignedOutRef.current?.();
-        } else {
-          setLoadError(result.message);
-        }
-      },
-    });
-    loaderRef.current = loader;
-    const load = async () => {
-      await loader.refresh();
-      if (!stopped) timer = window.setTimeout(load, pollMillis);
-    };
-    load();
-    return () => { stopped = true; loader.cancel(); window.clearTimeout(timer); };
-  }, []);
-
-  const refresh = useCallback(() => loaderRef.current?.refresh(), []);
-  return { automations, loaded, loadError, now, refresh };
+// useAutomations is the list, polled while the screen is open. now is when the
+// list last arrived, which the relative times in it are read against.
+function useAutomations() {
+  const list = useQuery(AutomationService.method.listAutomations, {}, { refetchInterval: pollEvery(pollMillis) });
+  const { retry, retrying } = useRetry(list.refetch);
+  return { automations: list.data?.automations ?? [], loaded: list.data !== undefined, loadError: errorText(list.error), now: list.dataUpdatedAt, retry, retrying };
 }
 
 // AutomationsView is the list of automations and the dialogs that act on one:
@@ -64,38 +30,27 @@ function useAutomations(onSignedOut?: () => void) {
 type AutomationsViewProps = {
   runners?: Runner[];
   role?: UserRole;
-  onSignedOut?: () => void;
   createOpen?: boolean;
   onCloseCreate?: () => void;
   onOpenCreate?: () => void;
 };
 
-export function AutomationsView({ runners = [], role = UserRole.ADMIN, onSignedOut, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
+export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
   const canRun = role !== UserRole.VIEWER;
   const onlineHarnesses = onlineHarnessSet(runners);
-  const { automations, loaded, loadError, now, refresh } = useAutomations(onSignedOut);
+  const { automations, loaded, loadError, now, retry, retrying } = useAutomations();
   const [actionError, setActionError] = useState("");
-  const [retrying, setRetrying] = useState(false);
   const [selected, setSelected] = useState<Automation | null>(null);
   const [editing, setEditing] = useState<Automation | null>(null);
-
-  async function retry() {
-    setRetrying(true);
-    try {
-      await refresh();
-    } finally {
-      setRetrying(false);
-    }
-  }
+  // A deleted automation leaves the list once the list has been asked again.
+  const removeAutomation = useWrite(AutomationService.method.deleteAutomation);
 
   async function deleteAutomation(automation: Automation) {
     setActionError("");
     try {
-      await automationsClient.deleteAutomation({ name: automation.name });
-      await refresh();
+      await removeAutomation.mutateAsync({ name: automation.name });
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setActionError(describeError(failure));
+      setActionError(errorText(failure));
     }
   }
 
@@ -121,15 +76,12 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, onSignedO
       automation={selectedLive}
       onlineHarnesses={onlineHarnesses}
       onClose={() => setSelected(null)}
-      onSignedOut={onSignedOut}
     />}
     {(createOpen || editing) && <AutomationEditorDialog
       key={editing ? `edit:${editing.name}` : "new"}
       automation={editing}
       onlineHarnesses={onlineHarnesses}
       onClose={() => { setEditing(null); onCloseCreate?.(); }}
-      onSaved={refresh}
-      onSignedOut={onSignedOut}
     />}
   </>;
 }
@@ -137,7 +89,7 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, onSignedO
 // AutomationsPage is every automation the control plane runs, from files in
 // the repository and saved in Jidoka, and for anyone who may, the way to make
 // one.
-export function AutomationsPage({ runners = [], role = UserRole.ADMIN, onSignedOut }: { runners?: Runner[]; role?: UserRole; onSignedOut?: () => void }) {
+export function AutomationsPage({ runners = [], role = UserRole.ADMIN }: { runners?: Runner[]; role?: UserRole }) {
   const canRun = role !== UserRole.VIEWER;
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -149,7 +101,6 @@ export function AutomationsPage({ runners = [], role = UserRole.ADMIN, onSignedO
     <AutomationsView
       runners={runners}
       role={role}
-      onSignedOut={onSignedOut}
       createOpen={createOpen}
       onOpenCreate={() => setCreateOpen(true)}
       onCloseCreate={() => setCreateOpen(false)}

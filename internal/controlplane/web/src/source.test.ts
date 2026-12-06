@@ -1,9 +1,8 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { InsightsService, create, getJob, job, JobSchema, JobState, type Job, PullRequestState, stats } from "./test-fixtures";
 import { mockApi } from "./test-api";
-import { click, eventually, query, queryAll, render, setValue } from "./test-dom";
+import { click, eventually, query, queryAll, render, setValue, staticHtml } from "./test-dom";
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 import { DashboardPage } from "@/dashboard/dashboard-page";
@@ -16,7 +15,7 @@ const fromCurl = job({ id: "t_api", title: "Bump the deps", repository: "owner/r
 
 test("the jobs list shows each job's source and its pull request as a chip", () => {
   localStorage.setItem("jidoka-jobs-view", "list");
-  const list = renderToStaticMarkup(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl], runners: [], loaded: true }));
+  const list = staticHtml(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl], runners: [], loaded: true }));
 
   const rows = [...list.matchAll(/<tr [^>]*data-job-row[^>]*>(.*?)<\/tr>/g)].map(match => match[1]);
   const linear = rows.find(row => row.includes("Fix the toasts"));
@@ -33,7 +32,7 @@ test("the jobs list shows each job's source and its pull request as a chip", () 
 });
 
 test("a job from Linear links to its issue, and one from curl links nowhere", () => {
-  const page = (found: Job) => renderToStaticMarkup(React.createElement(JobView, { detail: getJob({ job: found }) }));
+  const page = (found: Job) => staticHtml(React.createElement(JobView, { detail: getJob({ job: found }) }));
 
   const linear = page(fromLinear);
   expect(linear).toMatch(/<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a data-slot="text-link" href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer"[^>]*>Open in Linear/);
@@ -82,7 +81,7 @@ test("the dashboard breaks jobs down by source", async () => {
 });
 
 test("a job from Forgejo issues shows the Forgejo mark and label", () => {
-  const mark = renderToStaticMarkup(React.createElement(Source, { source: "forgejo" }));
+  const mark = staticHtml(React.createElement(Source, { source: "forgejo" }));
   expect(mark).toMatch(/^<span data-slot="badge" class="[^"]*\bsource" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
   expect(orderSources(["forgejo", "api", "github"])).toStrictEqual(["api", "github", "forgejo"]);
 });

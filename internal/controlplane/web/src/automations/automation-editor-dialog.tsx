@@ -3,9 +3,9 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
 import { automationSpec, canSaveAutomation } from "../automations";
-import { automations } from "../client";
+import { useWrite } from "../query";
 import { AutomationFields } from "./automation-fields";
 import { useAutomationForm, useSubmit } from "./use-automation-form";
 
@@ -15,17 +15,18 @@ type AutomationEditorDialogProps = {
   automation: Automation | null;
   onlineHarnesses: Set<string>;
   onClose: () => void;
-  onSaved?: () => void;
-  onSignedOut?: () => void;
 };
 
 // AutomationEditorDialog creates an automation, or edits one saved in Jidoka.
 // The dialog traps focus, Escape closes it, and focus goes back to the button
 // that opened it. While the request is out it cannot be closed, so the save
 // is not abandoned half seen.
-export function AutomationEditorDialog({ automation, onlineHarnesses, onClose, onSaved, onSignedOut }: AutomationEditorDialogProps) {
-  const flow = useAutomationForm(automation, onSignedOut);
-  const { pending, error, submit } = useSubmit(onSignedOut);
+export function AutomationEditorDialog({ automation, onlineHarnesses, onClose }: AutomationEditorDialogProps) {
+  const flow = useAutomationForm(automation);
+  const { pending, error, submit } = useSubmit();
+  // A saved automation refreshes the list behind the dialog before it closes.
+  const createAutomation = useWrite(AutomationService.method.createAutomation);
+  const updateAutomation = useWrite(AutomationService.method.updateAutomation);
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const { form, inputs, selectedPipeline, loadError, retrying, retry } = flow;
@@ -38,13 +39,10 @@ export function AutomationEditorDialog({ automation, onlineHarnesses, onClose, o
     const spec = automationSpec(form, { pipelineInputs: selectedPipeline ? inputs : undefined, runsOn: automation?.spec?.runsOn });
     submit(
       async () => {
-        if (automation) await automations.updateAutomation({ name: automation.name, spec });
-        else await automations.createAutomation({ name: form.name.trim(), spec });
+        if (automation) await updateAutomation.mutateAsync({ name: automation.name, spec });
+        else await createAutomation.mutateAsync({ name: form.name.trim(), spec });
       },
-      () => {
-        onSaved?.();
-        onClose();
-      },
+      onClose,
     );
   }
 

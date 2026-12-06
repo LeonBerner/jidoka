@@ -1,6 +1,5 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { LucideIcon } from "lucide-react";
 import * as jobPage from "@/job/page";
 import { JobPage, JobView, formatCountdown, pollJob, resumableStep } from "@/job/page";
@@ -8,7 +7,7 @@ import { jobAndon, stepAndon } from "@/job/states";
 import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
 import { connectFailure, mockApi } from "./test-api";
-import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, visit } from "./test-dom";
+import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, staticHtml, visit } from "./test-dom";
 import { scanned } from "./test-files";
 import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, runEvents, stepStarted, processOutput, at, utf8, type ChildJobSchema, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
@@ -22,7 +21,7 @@ const entry = (id: number, kind: HistoryKind, body: string, author = "jidoka", c
 const ok = (state: StepState, name: string, duration?: number, extra: Friendly<typeof StepResultSchema> = {}) => step({ name, state, duration, ...extra });
 const pullRequest = (number: number, init: Friendly<typeof PullRequestSchema> = {}) => ({ number, url: `https://github.com/owner/repo/pull/${number}`, state: PullRequestState.OPEN, stateChangedAt: now, ...init });
 
-const staticView = (view: GetJobResponse, role?: UserRole) => renderToStaticMarkup(React.createElement(JobView, { detail: view, role }));
+const staticView = (view: GetJobResponse, role?: UserRole) => staticHtml(React.createElement(JobView, { detail: view, role }));
 
 // jobApi is the control plane for the job page, where a run's events are empty
 // unless the test gives them, by run ID.
