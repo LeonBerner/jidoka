@@ -113,7 +113,7 @@ func (s *Store) RequestKey(ctx context.Context, ticketID string) (string, error)
 // run is running or it has not started a step.
 func (s *Store) CurrentStep(ctx context.Context, ticketID string) (string, error) {
 	var step string
-	err := s.q().QueryRowContext(ctx, `SELECT p.step FROM runs r JOIN run_progress p ON p.run=r.id WHERE r.ticket_id=? AND r.status=? ORDER BY r.seq DESC, r.id DESC LIMIT 1`, ticketID, runs.Running).Scan(&step)
+	err := s.q().QueryRowContext(ctx, `SELECT p.step FROM runs r JOIN run_progress p ON p.run=r.id WHERE r.job_id=? AND r.status=? ORDER BY r.seq DESC, r.id DESC LIMIT 1`, ticketID, runs.Running).Scan(&step)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}

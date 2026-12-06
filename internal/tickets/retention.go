@@ -39,7 +39,7 @@ func (r PruneResult) Total() int64 {
 }
 
 const expiredRunBlobSubquery = `SELECT r.id FROM runs r
-  JOIN tickets t ON t.id = r.ticket_id
+  JOIN tickets t ON t.id = r.job_id
   WHERE r.status NOT IN (?,?)
     AND r.ended_at IS NOT NULL
     AND r.ended_at < ?
@@ -47,11 +47,11 @@ const expiredRunBlobSubquery = `SELECT r.id FROM runs r
     AND t.gate_waiting_since IS NULL
     AND t.gate_step = ''
     AND NOT EXISTS (
-      SELECT 1 FROM runs ar WHERE ar.ticket_id = t.id AND ar.status IN (?,?)
+      SELECT 1 FROM runs ar WHERE ar.job_id = t.id AND ar.status IN (?,?)
     )`
 
 const expiredCheckpointSubquery = `SELECT r.id FROM runs r
-  JOIN tickets t ON t.id = r.ticket_id
+  JOIN tickets t ON t.id = r.job_id
   WHERE r.status NOT IN (?,?)
     AND r.ended_at IS NOT NULL
     AND r.ended_at < ?
@@ -60,7 +60,7 @@ const expiredCheckpointSubquery = `SELECT r.id FROM runs r
     AND t.gate_step = ''
     AND t.resume_checkpoint_run <> r.id
     AND NOT EXISTS (
-      SELECT 1 FROM runs ar WHERE ar.ticket_id = t.id AND ar.status IN (?,?)
+      SELECT 1 FROM runs ar WHERE ar.job_id = t.id AND ar.status IN (?,?)
     )`
 
 // PruneRunBlobs deletes aged payload blobs (run_activity_events, run_patches,

@@ -59,9 +59,9 @@ func (s *Store) RunningOn(ctx context.Context, tx database.Querier, runner strin
 // RunningJobs returns every running run with the runner that holds it, oldest
 // first.
 func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT r.runner,r.id,r.ticket_id,t.title,t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),r.kind,r.reviewer,r.started_at,
+	rows, err := s.q().QueryContext(ctx, `SELECT r.runner,r.id,r.job_id,t.title,t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),r.kind,r.reviewer,r.started_at,
   COALESCE(p.step,''),p.step_started_at,COALESCE(p.action,'')
-  FROM runs r JOIN tickets t ON t.id=r.ticket_id LEFT JOIN run_progress p ON p.run=r.id WHERE r.status=? ORDER BY r.started_at`, runs.Running)
+  FROM runs r JOIN tickets t ON t.id=r.job_id LEFT JOIN run_progress p ON p.run=r.id WHERE r.status=? ORDER BY r.started_at`, runs.Running)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ type QueuedSpec struct {
 // QueuedSpecs counts the agent runs no runner has taken yet by preset and
 // ticket-level harness/model/runs_on overrides.
 func (s *Store) QueuedSpecs(ctx context.Context) ([]QueuedSpec, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,''),COUNT(*) FROM runs r JOIN tickets t ON t.id=r.ticket_id WHERE r.status=? AND r.kind=? GROUP BY t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,'')`, runs.Queued, RunKindAgent)
+	rows, err := s.q().QueryContext(ctx, `SELECT t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,''),COUNT(*) FROM runs r JOIN tickets t ON t.id=r.job_id WHERE r.status=? AND r.kind=? GROUP BY t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,'')`, runs.Queued, RunKindAgent)
 	if err != nil {
 		return nil, err
 	}

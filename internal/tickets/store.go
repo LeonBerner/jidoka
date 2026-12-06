@@ -451,7 +451,7 @@ func (s *Store) ChildTickets(ctx context.Context, parentID string) ([]Ticket, er
 	return children, rows.Err()
 }
 
-const runColumns = `id,ticket_id,kind,reviewer,harness,runner,status,tokens,cost,report,started_at,ended_at,
+const runColumns = `id,job_id,kind,reviewer,harness,runner,status,tokens,cost,report,started_at,ended_at,
   EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run=runs.id),
   EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run=runs.id),
   COALESCE(failed_step,''),COALESCE(resume_from_step,''),COALESCE(checkpoint_run_id,''),
@@ -532,7 +532,7 @@ func (s *Store) RunCheckpoint(ctx context.Context, runID string) (*runnerv1.Chec
 func latestCheckpoint(ctx context.Context, q querier, ticketID string) (string, *runnerv1.Checkpoint, error) {
 	var runID string
 	var status runs.State
-	err := q.QueryRowContext(ctx, `SELECT id,status FROM runs WHERE ticket_id=? ORDER BY seq DESC, id DESC LIMIT 1`, ticketID).Scan(&runID, &status)
+	err := q.QueryRowContext(ctx, `SELECT id,status FROM runs WHERE job_id=? ORDER BY seq DESC, id DESC LIMIT 1`, ticketID).Scan(&runID, &status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, jobs.ErrNoCheckpoint
 	}
@@ -560,7 +560,7 @@ func (s *Store) LatestCheckpoint(ctx context.Context, ticketID string) (string, 
 
 // Runs lists a ticket's runs with their stages, oldest first.
 func (s *Store) Runs(ctx context.Context, ticketID string) ([]Run, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+runColumns+` FROM runs WHERE ticket_id=? ORDER BY seq, id`, ticketID)
+	rows, err := s.q().QueryContext(ctx, `SELECT `+runColumns+` FROM runs WHERE job_id=? ORDER BY seq, id`, ticketID)
 	if err != nil {
 		return nil, err
 	}
@@ -577,7 +577,7 @@ func (s *Store) Runs(ctx context.Context, ticketID string) ([]Run, error) {
 		return nil, err
 	}
 	stages, err := s.q().QueryContext(ctx, `SELECT run,name,kind,state,outcome,tokens,cost,cost_unknown,duration_millis,error,agents FROM run_stages
-	  WHERE run IN (SELECT id FROM runs WHERE ticket_id=?) ORDER BY run,position`, ticketID)
+	  WHERE run IN (SELECT id FROM runs WHERE job_id=?) ORDER BY run,position`, ticketID)
 	if err != nil {
 		return nil, err
 	}
@@ -636,7 +636,7 @@ func loadEntries(ctx context.Context, q querier, ticketID string) ([]Entry, erro
 
 // RunningTicketIDs returns the IDs of the tickets that have a run running.
 func (s *Store) RunningTicketIDs(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT DISTINCT ticket_id FROM runs WHERE status=?`, runs.Running)
+	rows, err := s.q().QueryContext(ctx, `SELECT DISTINCT job_id FROM runs WHERE status=?`, runs.Running)
 	if err != nil {
 		return nil, err
 	}
@@ -787,7 +787,7 @@ func busy(ctx context.Context, q querier, ticket Ticket) (bool, error) {
 		return otherWorking, err
 	}
 	var active int
-	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND status IN (?,?)`, ticket.ID, runs.Queued, runs.Running).Scan(&active)
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE job_id=? AND status IN (?,?)`, ticket.ID, runs.Queued, runs.Running).Scan(&active)
 	return active > 0, err
 }
 
@@ -887,7 +887,7 @@ type TicketPage struct {
 	Sources   []string     `json:"sources"`
 }
 
-const runningTicketExpr = `EXISTS(SELECT 1 FROM runs WHERE runs.ticket_id=tickets.id AND runs.status='running')`
+const runningTicketExpr = `EXISTS(SELECT 1 FROM runs WHERE runs.job_id=tickets.id AND runs.status='running')`
 
 func ticketWhere(filter TicketFilter) (string, []any) {
 	clauses := []string{}
@@ -1267,19 +1267,19 @@ func (s *Store) DeleteTicket(ctx context.Context, ticketID string) error {
 			return jobs.ErrStillWorking
 		}
 		var active int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND status IN (?,?)`, ticketID, runs.Queued, runs.Running).Scan(&active); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE job_id=? AND status IN (?,?)`, ticketID, runs.Queued, runs.Running).Scan(&active); err != nil {
 			return err
 		}
 		if active > 0 {
 			return jobs.ErrStillWorking
 		}
 		for _, stmt := range []string{
-			`DELETE FROM run_activity_events WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_progress WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_stages WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_patches WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`,
-			`DELETE FROM runs WHERE ticket_id=?`,
+			`DELETE FROM run_activity_events WHERE run IN (SELECT id FROM runs WHERE job_id=?)`,
+			`DELETE FROM run_progress WHERE run IN (SELECT id FROM runs WHERE job_id=?)`,
+			`DELETE FROM run_stages WHERE run IN (SELECT id FROM runs WHERE job_id=?)`,
+			`DELETE FROM run_patches WHERE run IN (SELECT id FROM runs WHERE job_id=?)`,
+			`DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id=?)`,
+			`DELETE FROM runs WHERE job_id=?`,
 			`DELETE FROM ticket_entries WHERE ticket_id=?`,
 			`DELETE FROM tracker_reports WHERE ticket_id=?`,
 			`DELETE FROM human_touches WHERE ticket_id=?`,
@@ -1350,10 +1350,10 @@ func resumableRun(ctx context.Context, q querier, ticketID string) (string, erro
 
 // stopRuns cancels a ticket's queued runs and asks its running run to stop.
 func stopRuns(ctx context.Context, q querier, ticketID string, now time.Time) error {
-	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE ticket_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), database.Stamp(now), ticketID, runs.Queued); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE runs SET status=?,ended_at=? WHERE job_id=? AND status=?`, runs.Next(runs.Queued, runs.Cancel{}), database.Stamp(now), ticketID, runs.Queued); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE ticket_id=? AND status=? AND cancel_requested_at IS NULL`, database.Stamp(now), ticketID, runs.Running)
+	_, err := q.ExecContext(ctx, `UPDATE runs SET cancel_requested_at=? WHERE job_id=? AND status=? AND cancel_requested_at IS NULL`, database.Stamp(now), ticketID, runs.Running)
 	return err
 }
 
@@ -1374,23 +1374,23 @@ func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewe
 		return "", err
 	}
 	id = "run_" + id
-	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
+	insertQuery := `INSERT INTO runs(id,job_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
 	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, database.Stamp(now))
 	return id, err
 }
 
 func deleteTicketCheckpoints(ctx context.Context, q querier, ticketID, keepRunID string) error {
 	if keepRunID == "" {
-		_, err := q.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE ticket_id=?)`, ticketID)
+		_, err := q.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id=?)`, ticketID)
 		return err
 	}
-	_, err := q.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE ticket_id=? AND id<>?)`, ticketID, keepRunID)
+	_, err := q.ExecContext(ctx, `DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id=? AND id<>?)`, ticketID, keepRunID)
 	return err
 }
 
 // TicketsAwaitingRun lists working tickets with no queued or running agent run.
 func (s *Store) TicketsAwaitingRun(ctx context.Context) ([]Ticket, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets t WHERE state=? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.ticket_id=t.id AND r.kind=? AND r.status IN (?,?)) ORDER BY created_at`, jobs.Working, RunKindAgent, runs.Queued, runs.Running)
+	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets t WHERE state=? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.job_id=t.id AND r.kind=? AND r.status IN (?,?)) ORDER BY created_at`, jobs.Working, RunKindAgent, runs.Queued, runs.Running)
 	if err != nil {
 		return nil, err
 	}
@@ -1419,7 +1419,7 @@ func turnsSinceHuman(ctx context.Context, q querier, ticketID string) (int, erro
 		return 0, err
 	}
 	var count int
-	err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND kind=? AND seq>=(SELECT seq FROM runs WHERE id=?)`, ticketID, RunKindAgent, consumed.String).Scan(&count)
+	err = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE job_id=? AND kind=? AND seq>=(SELECT seq FROM runs WHERE id=?)`, ticketID, RunKindAgent, consumed.String).Scan(&count)
 	return count, err
 }
 
@@ -1605,7 +1605,7 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 	cancel := false
 	err := s.inTx(ctx, func(tx querier) error {
 		var ticketID string
-		if err := tx.QueryRowContext(ctx, `SELECT ticket_id FROM runs WHERE id=?`, runID).Scan(&ticketID); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT job_id FROM runs WHERE id=?`, runID).Scan(&ticketID); errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
 			return err
@@ -1648,7 +1648,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion RunCompletion, ended
 	var transitioned bool
 	err := s.inTx(ctx, func(tx querier) error {
 		var ticketID string
-		if err := tx.QueryRowContext(ctx, `SELECT ticket_id FROM runs WHERE id=?`, completion.RunID).Scan(&ticketID); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT job_id FROM runs WHERE id=?`, completion.RunID).Scan(&ticketID); errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
 			return err

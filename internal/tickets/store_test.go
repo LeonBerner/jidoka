@@ -1241,7 +1241,7 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 				arg         any
 			}{
 				{"tickets", `SELECT COUNT(*) FROM tickets WHERE id=?`, victim.ID},
-				{"runs", `SELECT COUNT(*) FROM runs WHERE ticket_id=?`, victim.ID},
+				{"runs", `SELECT COUNT(*) FROM runs WHERE job_id=?`, victim.ID},
 				{"run_activity_events", `SELECT COUNT(*) FROM run_activity_events WHERE run=?`, victimRunID},
 				{"run_progress", `SELECT COUNT(*) FROM run_progress WHERE run=?`, victimRunID},
 				{"run_stages", `SELECT COUNT(*) FROM run_stages WHERE run=?`, victimRunID},
@@ -1264,7 +1264,7 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 				name, query string
 				arg         any
 			}{
-				{"runs", `SELECT COUNT(*) FROM runs WHERE ticket_id=?`, survivor.ID},
+				{"runs", `SELECT COUNT(*) FROM runs WHERE job_id=?`, survivor.ID},
 				{"run_activity_events", `SELECT COUNT(*) FROM run_activity_events WHERE run=?`, survivorRunID},
 				{"run_progress", `SELECT COUNT(*) FROM run_progress WHERE run=?`, survivorRunID},
 				{"run_stages", `SELECT COUNT(*) FROM run_stages WHERE run=?`, survivorRunID},
