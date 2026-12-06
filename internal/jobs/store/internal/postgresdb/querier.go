@@ -53,6 +53,8 @@ type Querier interface {
 	InsertPendingTrigger(ctx context.Context, arg InsertPendingTriggerParams) error
 	InsertReport(ctx context.Context, arg InsertReportParams) error
 	InsertTouch(ctx context.Context, arg InsertTouchParams) error
+	// The seq of a job's newest event, or 0 when it has none.
+	LastJobEventSeq(ctx context.Context, jobID string) (int64, error)
 	// The jobs of a filter that are working, waiting or in review, oldest first.
 	ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error)
 	ListChildJobs(ctx context.Context, parentJobID string) ([]Job, error)
@@ -62,6 +64,8 @@ type Querier interface {
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]ListJobEntriesRow, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
+	// One page of a job's log after a seq, oldest first, for a stream that follows the log.
+	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)
 	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)

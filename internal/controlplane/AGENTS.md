@@ -20,6 +20,18 @@ The control plane's HTTP server, and the web app it embeds.
 - MCP has no actions of its own: a method with `(jidoka.v1.mcp_tool) = true` is a tool that runs
   that procedure. `docs/mcp.md` lists every tool (`TestMCPDocListsEveryTool`), and each example
   in `docs/run-api.md` parses into its message (`TestRunAPIDocExamples`).
+- `WatchJobs` and `WatchJob` are server streams fed by `feed`
+  ([ADR 0008](../../docs/adr/0008-live-job-streams.md)). `New` connects `jobstore.Store.OnChange`
+  and `runstore.Store.OnOutput` to it, and the stores call them only after a commit. The feed
+  only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
+  sent, and subscribes before it reads, so a reconnect with the last seq has no gap and no
+  duplicate. A stream sends at most one batch per `watchBatchInterval` (250 ms), and `publish`
+  never blocks.
+- A server-streaming procedure lives past `httpReadTimeout` and `httpWriteTimeout`
+  (`outliveTimeouts`), and each message has its own write deadline. It ends when `feed.close`
+  runs on shutdown, because `http.Server.Shutdown` waits for handlers. A new wrapper around
+  `http.ResponseWriter` must pass `Flush` and `Unwrap` through; `TestAStreamSendsEachMessageAtOnceWhileItStaysOpen`
+  catches one that does not.
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
 - Screens follow [the design system](../../docs/design-system.md): only state has colour, and a

@@ -41,6 +41,7 @@ func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 				return err
 			}
 		}
+		tx.changed(jobID, "")
 		return nil
 	})
 }

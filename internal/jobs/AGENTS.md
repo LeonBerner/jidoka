@@ -19,6 +19,12 @@ A job's lifecycle, and the store that records it.
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a
   row it just inserted). A row is deleted only with its job. The bodies and their versioning
   rules are in `api/events/v1` ([ADR 0007](../../docs/adr/0007-job-event-log.md)).
+- `Store.OnChange` is called once for each change a transaction made, only after it commits and
+  never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
+  run), and `DeleteJob` (job). A change that writes the job's log or a run's lifecycle marks the
+  transaction in the same place, so a new write path cannot forget the stream
+  ([ADR 0008](../../docs/adr/0008-live-job-streams.md)). The hook only says "this committed". The
+  store owns no fan-out, and a hook returns at once.
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff.

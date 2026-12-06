@@ -42,11 +42,12 @@ var (
 )
 
 type Store struct {
-	db   *database.DB
-	runs *runstore.Store
-	bind func(conn) queries
-	pool queries
-	now  func() time.Time
+	db       *database.DB
+	runs     *runstore.Store
+	bind     func(conn) queries
+	pool     queries
+	now      func() time.Time
+	onChange func(job, run string)
 }
 
 // New returns the store of jobs and the rest of what it owns, in db. It
@@ -63,20 +64,43 @@ func (s *Store) SetClock(now func() time.Time) {
 	s.runs.SetClock(now)
 }
 
+// OnChange calls hook after a transaction commits a change to a job's event
+// log, a run's lifecycle or a job's deletion, with the job's ID and the run's,
+// or "" when no run changed. A transaction that rolls back calls it never.
+// hook runs on the committing goroutine, so it must return quickly. Set it
+// before the store is used; it does not synchronise.
+func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }
+
+// change is one job, and the run of it that changed, if any.
+type change struct{ job, run string }
+
 // transaction is one database transaction. The job statements run on it
 // through the embedded queries, and the runs store takes Tx, the transaction
-// itself.
+// itself. changes collects what OnChange reports once the transaction commits.
 type transaction struct {
 	queries
-	Tx *sql.Tx
+	Tx      *sql.Tx
+	changes *[]change
 }
 
+// changed records that the transaction changed job, and its run when run is
+// not empty.
+func (t transaction) changed(job, run string) { *t.changes = append(*t.changes, change{job, run}) }
+
 func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
-	return s.db.InTx(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx}) })
+	var changes []change
+	err := s.db.InTx(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx, &changes}) })
+	if err == nil && s.onChange != nil {
+		for _, c := range changes {
+			s.onChange(c.job, c.run)
+		}
+	}
+	return err
 }
 
 func (s *Store) inTxReadOnly(ctx context.Context, work func(transaction) error) error {
-	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx}) })
+	var changes []change
+	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx, &changes}) })
 }
 
 func randomHex(bytes int) (string, error) {
