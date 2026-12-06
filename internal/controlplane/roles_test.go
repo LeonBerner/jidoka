@@ -9,13 +9,13 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (f *fixture) newToken(t *testing.T, name, role string) string {
 	t.Helper()
-	token, err := f.store.CreateToken(t.Context(), name, role)
+	token, err := f.identity.CreateToken(t.Context(), name, role)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func (f *fixture) newToken(t *testing.T, name, role string) string {
 
 func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
 	t.Helper()
-	token, err := f.store.CreateScopedToken(t.Context(), name, tickets.RoleOperator, scope)
+	token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +35,8 @@ func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
 // and a runner's token cannot use the API or sign in.
 func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	f := newFixture(t)
-	operator := f.newToken(t, "alice", tickets.RoleOperator)
-	runner := f.newToken(t, "runner-2", tickets.RoleRunner)
+	operator := f.newToken(t, "alice", identity.RoleOperator)
+	runner := f.newToken(t, "runner-2", identity.RoleRunner)
 	for _, test := range []struct {
 		name, method, path, token string
 		body                      any
@@ -67,7 +67,7 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	other := f.newToken(t, "runner-2", tickets.RoleRunner)
+	other := f.newToken(t, "runner-2", identity.RoleRunner)
 	for _, path := range []string{"/heartbeat", "/events", "/complete"} {
 		var body any = struct{}{}
 		switch path {
@@ -110,7 +110,7 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	if err := json.Unmarshal(body, &reply); err != nil || response.StatusCode != http.StatusOK || reply.Token != "fresh-for-owner/repo" {
 		t.Fatalf("status = %d, body = %s, err = %v", response.StatusCode, body, err)
 	}
-	other := f.newToken(t, "runner-2", tickets.RoleRunner)
+	other := f.newToken(t, "runner-2", identity.RoleRunner)
 	if response, body := f.call(t, http.MethodPost, path, other, struct{}{}); response.StatusCode != http.StatusForbidden {
 		t.Fatalf("another runner = %d: %s", response.StatusCode, body)
 	}
@@ -125,9 +125,9 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 func TestScopedTokensLimitHTTPRoutes(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	readToken := f.newScopedToken(t, "watcher", tickets.ScopeRead)
-	runToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
-	operatorToken := f.newToken(t, "alice", tickets.RoleOperator)
+	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
+	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
+	operatorToken := f.newToken(t, "alice", identity.RoleOperator)
 
 	for _, test := range []struct {
 		name, method, path, token string

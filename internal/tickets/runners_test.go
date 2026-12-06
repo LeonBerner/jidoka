@@ -9,6 +9,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func fleet(t *testing.T, store *Store) ([]Runner, Queue) {
@@ -110,19 +112,51 @@ func TestFleetShowsRunningJobsAndTheQueue(t *testing.T) {
 	}
 }
 
+// openStoreWithIdentity opens identity beside tickets on one database, as the
+// control plane does: identity tells the fleet when a token ends.
+func openStoreWithIdentity(t *testing.T) (*Store, *identity.Store) {
+	t.Helper()
+	db := databasetest.Open(t)
+	store := New(db)
+	return store, identity.New(db, store)
+}
+
 func TestRevokingATokenRemovesItsRunner(t *testing.T) {
-	store := openStore(t)
-	if _, err := store.CreateToken(t.Context(), "runner-1", RoleAll); err != nil {
+	store, people := openStoreWithIdentity(t)
+	if _, err := people.CreateToken(t.Context(), "runner-1", identity.RoleAll); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.RecordRunner(t.Context(), "runner-1", "local", []string{"claude"}, nil, 1, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RevokeToken(t.Context(), "runner-1"); err != nil {
+	if err := people.RevokeToken(t.Context(), "runner-1"); err != nil {
 		t.Fatal(err)
 	}
 	if runners, _ := fleet(t, store); len(runners) != 0 {
 		t.Fatalf("runners = %+v", runners)
+	}
+}
+
+func TestRegeneratingATokenRemovesItsRunner(t *testing.T) {
+	store, people := openStoreWithIdentity(t)
+	if _, err := people.CreateToken(t.Context(), "vm-1", identity.RoleRunner); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RecordRunner(t.Context(), "vm-1", "local", []string{"claude"}, nil, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := people.RegenerateToken(t.Context(), "vm-1"); err != nil {
+		t.Fatal(err)
+	}
+	if runners, _ := fleet(t, store); len(runners) != 0 {
+		t.Fatalf("runners after regenerate = %+v", runners)
+	}
+}
+
+func TestForgettingAMissingRunnerIsNotAnError(t *testing.T) {
+	store := openStore(t)
+	if err := store.ForgetRunner(t.Context(), store.q(), "nobody"); err != nil {
+		t.Fatal(err)
 	}
 }
 

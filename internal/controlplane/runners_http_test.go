@@ -14,6 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -164,7 +165,7 @@ func TestHeartbeatTellsRunnerToCancel(t *testing.T) {
 func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	operator := f.newToken(t, "alice", tickets.RoleOperator)
+	operator := f.newToken(t, "alice", identity.RoleOperator)
 	if _, err := f.removeRunner(t, "runner-1", operator); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "online") {
 		t.Fatalf("removing an online runner = %v", err)
 	}

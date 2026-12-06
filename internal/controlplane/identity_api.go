@@ -11,7 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // identityAPI serves jidoka.v1.IdentityService.
@@ -56,8 +56,8 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 	if !cfg.Auth.TokenSigninEnabled() {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("token sign-in is disabled on this instance"))
 	}
-	auth, err := s.store.Authenticate(ctx, request.Msg.Token)
-	if errors.Is(err, tickets.ErrNotFound) {
+	auth, err := s.identity.Authenticate(ctx, request.Msg.Token)
+	if errors.Is(err, identity.ErrNotFound) {
 		s.audit(r, "auth.login.denied", "", "", "token", "denied", slog.String("reason", "invalid_token"))
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid token"))
 	}
@@ -68,16 +68,16 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", reason))
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
-	if auth.Role == tickets.RoleAll && publicAuthActive(cfg) {
+	if auth.Role == identity.RoleAll && publicAuthActive(cfg) {
 		return nil, deny("legacy_role_all", errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator token"))
 	}
-	if !tickets.Allows(auth.Role, tickets.RoleOperator) {
+	if !identity.Allows(auth.Role, identity.RoleOperator) {
 		return nil, deny("runner_token", errors.New("this is a runner's token; sign in with your own, from jidoka token create <your-name>"))
 	}
-	if !tickets.AllowsScope(auth.Role, auth.Scope, tickets.ScopeAll) {
+	if !identity.AllowsScope(auth.Role, auth.Scope, identity.ScopeAll) {
 		return nil, deny("insufficient_scope", fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from jidoka token create <your-name>", auth.Scope))
 	}
-	secret, _, err := s.store.CreateTokenSession(ctx, auth.ID, r.UserAgent(), ip)
+	secret, _, err := s.identity.CreateTokenSession(ctx, auth.ID, r.UserAgent(), ip)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -90,7 +90,7 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 func (a identityAPI) SignOut(ctx context.Context, request *connect.Request[jidokav1.SignOutRequest]) (*connect.Response[jidokav1.SignOutResponse], error) {
 	s := a.server
 	if caller, ok := principalFromContext(ctx); ok && caller.SessionID != "" {
-		_ = s.store.RevokeSession(ctx, caller.SessionID)
+		_ = s.identity.RevokeSession(ctx, caller.SessionID)
 	}
 	reply := connect.NewResponse(&jidokav1.SignOutResponse{})
 	reply.Header().Add("Set-Cookie", s.sessionCookie(callRequest(ctx, request), "", -time.Second).String())
@@ -107,7 +107,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 		Role:       userRoles.value(caller.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
 		Version:    a.server.version,
 	}
-	if caller.AuthMethod == tickets.AuthMethodGitHub {
+	if caller.AuthMethod == identity.AuthMethodGitHub {
 		response.Identity = &jidokav1.GetMeResponse_User{User: &jidokav1.Profile{
 			Id:          caller.UserID,
 			GithubLogin: caller.GitHubLogin,
@@ -134,13 +134,13 @@ func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jido
 		return nil, errNoSession
 	}
 	var (
-		sessions []tickets.Session
+		sessions []identity.Session
 		err      error
 	)
 	if caller.UserID != "" {
-		sessions, err = s.store.ListActiveSessionsForUser(ctx, caller.UserID)
+		sessions, err = s.identity.ListActiveSessionsForUser(ctx, caller.UserID)
 	} else {
-		sessions, err = s.store.ListActiveSessionsForToken(ctx, caller.TokenID)
+		sessions, err = s.identity.ListActiveSessionsForToken(ctx, caller.TokenID)
 	}
 	if err != nil {
 		return nil, apiError(err)
@@ -169,7 +169,7 @@ func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Reque
 		return nil, errNoSession
 	}
 	id := request.Msg.Id
-	if err := s.store.RevokeSessionForOwner(ctx, id, caller.UserID, caller.TokenID); errors.Is(err, tickets.ErrNotFound) {
+	if err := s.identity.RevokeSessionForOwner(ctx, id, caller.UserID, caller.TokenID); errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))
 	} else if err != nil {
 		return nil, apiError(err)
@@ -191,8 +191,8 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 	if !cfg.Auth.GitHub.Enabled {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("GitHub OAuth is not enabled on this instance"))
 	}
-	invite, err := s.store.ValidateInviteSecret(ctx, request.Msg.Token)
-	if errors.Is(err, tickets.ErrNotFound) {
+	invite, err := s.identity.ValidateInviteSecret(ctx, request.Msg.Token)
+	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("that invite link is invalid or has expired"))
 	}
 	if err != nil {
@@ -200,7 +200,7 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 	}
 	// The invite goes in an OAuth transaction cookie, so /auth/github/start picks
 	// it up without ever placing the invite's secret in a URL or a log.
-	cookieSecret, err := s.store.CreateOAuthTransaction(ctx, "github", "", "", "/", invite.ID)
+	cookieSecret, err := s.identity.CreateOAuthTransaction(ctx, "github", "", "", "/", invite.ID)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -213,7 +213,7 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 		TargetHint: hint,
 		StartUrl:   "/auth/github/start",
 	})
-	reply.Header().Add("Set-Cookie", s.oauthTransactionCookie(r, cookieSecret, tickets.OAuthTransactionTTL).String())
+	reply.Header().Add("Set-Cookie", s.oauthTransactionCookie(r, cookieSecret, identity.OAuthTransactionTTL).String())
 	noStore(reply.Header())
 	return reply, nil
 }

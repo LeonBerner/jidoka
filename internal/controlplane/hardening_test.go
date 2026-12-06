@@ -22,12 +22,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 	f := newFixture(t)
-	opToken := f.newToken(t, "alice", tickets.RoleOperator)
+	opToken := f.newToken(t, "alice", identity.RoleOperator)
 	f.server.config.Server.PublicURL = "https://jidoka.example.com"
 
 	// Over a plain-HTTP backend connection (like Cloud Run behind TLS termination),
@@ -48,7 +49,7 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 	if cookie == nil || cookie.Name != secureSessionCookie || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.Domain != "" {
 		t.Fatalf("cookie = %+v, want __Host- Secure HttpOnly Lax Path=/", cookie)
 	}
-	if !strings.HasPrefix(cookie.Value, tickets.SessionPrefix) {
+	if !strings.HasPrefix(cookie.Value, identity.SessionPrefix) {
 		t.Fatalf("cookie value = %q, want mses_ prefix", cookie.Value)
 	}
 	if got := resp.Header.Get("Strict-Transport-Security"); !strings.Contains(got, "max-age=31536000") {
@@ -83,14 +84,14 @@ func TestHealthzOmitsVersionOnPublicNonLoopback(t *testing.T) {
 
 func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	// 1. Loopback listener behind local Caddy/nginx proxy: allows BOTH loopback and public_url host.
 	cfg := testConfig()
 	cfg.Server.Listen = "127.0.0.1:7331"
 	cfg.Server.PublicURL = "https://jidoka.example.com"
 	cfg.Auth.AllowTokenOnlyPublic = true
-	srv, err := New(cfg, store, testFactory(), "v1.2.3", io.Discard)
+	srv, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	// 2. Non-loopback listener (Cloud Run) with public_url: redirects *.run.app on GET /,
 	// rejects *.run.app on /api/v1/* and /auth/github/callback, exempts /healthz.
 	cfg.Server.Listen = "0.0.0.0:8080"
-	srv2, err := New(cfg, store, testFactory(), "v1.2.3", io.Discard)
+	srv2, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,17 +236,17 @@ func TestRunnerRoutesIgnoreSessionCookies(t *testing.T) {
 
 func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
-	legacyToken, err := store.CreateToken(t.Context(), "legacy", tickets.RoleAll)
+	legacyToken, err := stores.Identity.CreateToken(t.Context(), "legacy", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opToken, err := store.CreateToken(t.Context(), "alice", tickets.RoleOperator)
+	opToken, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runToken, err := store.CreateToken(t.Context(), "vm-1", tickets.RoleRunner)
+	runToken, err := stores.Identity.CreateToken(t.Context(), "vm-1", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +255,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	cfg := testConfig()
 	cfg.Server.PublicURL = "https://jidoka.example.com"
 	cfg.Auth.AllowTokenOnlyPublic = true
-	srv, err := New(cfg, store, testFactory(), "v1.2.3", &logs)
+	srv, err := New(cfg, stores, testFactory(), "v1.2.3", &logs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +314,7 @@ func TestDisableTokenSigninBlocksSignIn(t *testing.T) {
 
 func TestSignOutAllowedForReadScopedToken(t *testing.T) {
 	f := newFixture(t)
-	readToken := f.newScopedToken(t, "viewer-tok", tickets.ScopeRead)
+	readToken := f.newScopedToken(t, "viewer-tok", identity.ScopeRead)
 	_, err := f.identityClient().SignOut(t.Context(), withToken(connect.NewRequest(&jidokav1.SignOutRequest{}), readToken))
 	if err != nil {
 		t.Fatalf("read-scoped sign-out: %v", err)
@@ -446,10 +447,10 @@ func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 
 	t.Run("authLimiter enforces burst despite rotating spoofed first header", func(t *testing.T) {
 		fakegh.Install(t, testConfig().GitHub.Handle)
-		store := openTestStore(t)
+		stores := openTestStores(t)
 		cfg := testConfig()
 		cfg.Server.TrustedProxyHops = 1
-		srv, err := New(cfg, store, testFactory(), "v1.2.3", io.Discard)
+		srv, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -505,8 +506,9 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := tickets.New(db)
+	stores := Stores{Tickets: store, Identity: identity.New(db, store)}
 	t.Cleanup(func() { _ = db.Close() })
-	srv, err := New(loadedCfg, store, testFactory(), "v1.2.3", io.Discard)
+	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +536,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 
 func TestRunnerPollStillRequiresTypedTokenWithBearer(t *testing.T) {
 	f := newFixture(t)
-	runnerTok := f.newToken(t, "vm-2", tickets.RoleRunner)
+	runnerTok := f.newToken(t, "vm-2", identity.RoleRunner)
 	resp, _ := f.call(t, http.MethodPost, "/api/v1/runners/poll", runnerTok, runnerv1.PollRequest{})
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("runner poll = %d, want 204", resp.StatusCode)
@@ -545,18 +547,18 @@ func TestCloudRunRefusesSQLiteDatabase(t *testing.T) {
 	t.Setenv("K_SERVICE", "jidoka-prod")
 	cfg := testConfig()
 	cfg.Server.Database = filepath.Join(t.TempDir(), "tickets.db")
-	if _, err := New(cfg, nil, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
 		t.Fatalf("expected Cloud Run SQLite guardrail error, got: %v", err)
 	}
 	// With PostgreSQL URL but empty public_url and allow_token_only_public=false, refuse startup.
 	cfg.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
-	if _, err := New(cfg, nil, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
+	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
 		t.Fatalf("expected Cloud Run empty public_url guardrail error, got: %v", err)
 	}
 	// With Postgres + explicit allow_token_only_public, startup succeeds and redacts DSN in logs.
 	cfg.Auth.AllowTokenOnlyPublic = true
 	var logs bytes.Buffer
-	if _, err := New(cfg, nil, testFactory(), "v1.0.0", &logs); err != nil {
+	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", &logs); err != nil {
 		t.Fatalf("unexpected error with postgres URL: %v", err)
 	}
 	if strings.Contains(logs.String(), "secret") || !strings.Contains(logs.String(), "storage backend: postgres") {
@@ -584,8 +586,8 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := openTestStore(t)
-	srv, err := New(loadedCfg, store, testFactory(), "v1.2.3", io.Discard)
+	stores := openTestStores(t)
+	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

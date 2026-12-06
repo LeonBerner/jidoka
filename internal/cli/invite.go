@@ -9,7 +9,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -35,10 +35,10 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 
 			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), githubLogin, email, "cli")
-			if errors.Is(err, tickets.ErrInviteConflict) {
+			if errors.Is(err, identity.ErrInviteConflict) {
 				return errors.New("a user matching that target already exists; update or re-enable them with jidoka user")
 			}
 			if err != nil {
@@ -53,7 +53,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			return nil
 		},
 	}
-	create.Flags().StringVar(&role, "role", tickets.UserRoleMember, "role for the invited user: admin, member, or viewer")
+	create.Flags().StringVar(&role, "role", identity.UserRoleMember, "role for the invited user: admin, member, or viewer")
 	create.Flags().StringVar(&githubLogin, "github", "", "GitHub username to invite")
 	create.Flags().StringVar(&email, "email", "", "verified email address to invite")
 	root.AddCommand(create)
@@ -68,7 +68,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			invites, err := store.ListPendingInvites(command.Context())
 			if err != nil {
 				return err
@@ -96,9 +96,9 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			err = store.RevokeInvite(command.Context(), args[0])
-			if errors.Is(err, tickets.ErrNotFound) {
+			if errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("no pending invite %q", args[0])
 			}
 			if err != nil {

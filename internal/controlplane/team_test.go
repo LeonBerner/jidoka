@@ -8,7 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // Invites go through the generated client as an admin token sends them, and a
@@ -23,7 +23,7 @@ func TestTeamServiceManagesInvitesForAnAdminToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(created.Msg.InviteUrl, "/#/invite#"+tickets.InvitePrefix) {
+	if created.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(created.Msg.InviteUrl, "/#/invite#"+identity.InvitePrefix) {
 		t.Fatalf("invite = %v, Cache-Control = %q", created.Msg, created.Header().Get("Cache-Control"))
 	}
 	if invite := created.Msg.Invite; invite.Role != jidokav1.UserRole_USER_ROLE_MEMBER || invite.GithubLogin != "dev" || invite.CreatedBy == "" || invite.ExpiresAt == nil || invite.CreatedAt == nil {

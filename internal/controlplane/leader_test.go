@@ -14,7 +14,7 @@ import (
 
 func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	var activeCount atomic.Int32
 	var maxActive atomic.Int32
@@ -37,11 +37,11 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 	}
 
 	cfg := testConfig()
-	s1, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s1, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s2, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,15 +112,15 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 
 func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	// Simulate s1 stuck on shutdown: s1 must NOT release lease, so s2 waits until TTL expires.
 	cfg := testConfig()
-	s1, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s1, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := New(cfg, store, testFactory(), "v1", io.Discard)
+	s2, err := New(cfg, stores, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)
 
-	s, err := New(testConfig(), tickets.New(db), testFactory(), "v1", io.Discard)
+	s, err := New(testConfig(), Stores{Tickets: tickets.New(db)}, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

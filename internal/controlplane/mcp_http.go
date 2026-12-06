@@ -19,6 +19,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -107,7 +108,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{ReadOnlyHint: true},
-		scope:       tickets.ScopeRead,
+		scope:       identity.ScopeRead,
 	},
 	{
 		Name:        "list_automations",
@@ -118,7 +119,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{ReadOnlyHint: true},
-		scope:       tickets.ScopeRead,
+		scope:       identity.ScopeRead,
 	},
 	{
 		Name:        "run_job",
@@ -140,7 +141,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{},
-		scope:       tickets.ScopeRun,
+		scope:       identity.ScopeRun,
 	},
 	{
 		Name:        "get_job",
@@ -154,7 +155,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{ReadOnlyHint: true},
-		scope:       tickets.ScopeRead,
+		scope:       identity.ScopeRead,
 	},
 	{
 		Name:        "get_job_output",
@@ -172,7 +173,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{ReadOnlyHint: true},
-		scope:       tickets.ScopeRead,
+		scope:       identity.ScopeRead,
 	},
 	{
 		Name:        "cancel_job",
@@ -186,7 +187,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{DestructiveHint: true},
-		scope:       tickets.ScopeRun,
+		scope:       identity.ScopeRun,
 	},
 	{
 		Name:        "approve_job",
@@ -201,7 +202,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{},
-		scope:       tickets.ScopeRun,
+		scope:       identity.ScopeRun,
 	},
 	{
 		Name:        "deny_job",
@@ -216,7 +217,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{DestructiveHint: true},
-		scope:       tickets.ScopeRun,
+		scope:       identity.ScopeRun,
 	},
 	{
 		Name:        "rerun_job",
@@ -230,7 +231,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{},
-		scope:       tickets.ScopeRun,
+		scope:       identity.ScopeRun,
 	},
 	{
 		Name:        "get_stats",
@@ -244,7 +245,7 @@ var mcpTools = []mcpTool{
 			"additionalProperties": false,
 		},
 		Annotations: &mcpToolAnnotation{ReadOnlyHint: true},
-		scope:       tickets.ScopeRead,
+		scope:       identity.ScopeRead,
 	},
 }
 
@@ -266,8 +267,8 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, errors.New("a bearer token is required"))
 		return
 	}
-	auth, err := s.store.Authenticate(r.Context(), token)
-	if errors.Is(err, tickets.ErrNotFound) {
+	auth, err := s.identity.Authenticate(r.Context(), token)
+	if errors.Is(err, identity.ErrNotFound) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeError(w, http.StatusUnauthorized, errors.New("invalid token"))
 		return
@@ -276,11 +277,11 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if auth.Role == tickets.RoleAll && publicAuthActive(s.state().config) {
+	if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
 		writeError(w, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator token"))
 		return
 	}
-	if !tickets.AllowsScope(auth.Role, auth.Scope, tickets.ScopeRead) {
+	if !identity.AllowsScope(auth.Role, auth.Scope, identity.ScopeRead) {
 		writeError(w, http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot use MCP", auth.Name, auth.Role))
 		return
 	}
@@ -342,7 +343,7 @@ func jsonRPCErrorResponse(id *json.RawMessage, code int, message string) jsonRPC
 	}
 }
 
-func (s *Server) dispatchMCPRaw(r *http.Request, auth tickets.TokenAuth, raw []byte) (jsonRPCResponse, bool) {
+func (s *Server) dispatchMCPRaw(r *http.Request, auth identity.TokenAuth, raw []byte) (jsonRPCResponse, bool) {
 	var request jsonRPCRequest
 	if err := json.Unmarshal(raw, &request); err != nil {
 		return jsonRPCErrorResponse(nil, jsonRPCParseError, fmt.Sprintf("invalid JSON: %v", err)), true
@@ -357,7 +358,7 @@ func (s *Server) dispatchMCPRaw(r *http.Request, auth tickets.TokenAuth, raw []b
 	return s.dispatchMCPRequest(r, auth, request), true
 }
 
-func (s *Server) dispatchMCPRequest(r *http.Request, auth tickets.TokenAuth, request jsonRPCRequest) jsonRPCResponse {
+func (s *Server) dispatchMCPRequest(r *http.Request, auth identity.TokenAuth, request jsonRPCRequest) jsonRPCResponse {
 	switch request.Method {
 	case "initialize":
 		var params struct {
@@ -395,7 +396,7 @@ func (s *Server) dispatchMCPRequest(r *http.Request, auth tickets.TokenAuth, req
 	}
 }
 
-func (s *Server) handleMCPToolCall(r *http.Request, auth tickets.TokenAuth, request jsonRPCRequest) jsonRPCResponse {
+func (s *Server) handleMCPToolCall(r *http.Request, auth identity.TokenAuth, request jsonRPCRequest) jsonRPCResponse {
 	var params struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -407,7 +408,7 @@ func (s *Server) handleMCPToolCall(r *http.Request, auth tickets.TokenAuth, requ
 	if !ok {
 		return jsonRPCErrorResponse(request.ID, jsonRPCInvalidParams, fmt.Sprintf("unknown tool %q", params.Name))
 	}
-	if !tickets.AllowsScope(auth.Role, auth.Scope, tool.scope) {
+	if !identity.AllowsScope(auth.Role, auth.Scope, tool.scope) {
 		return jsonRPCResponse{
 			JSONRPC: "2.0",
 			ID:      request.ID,
@@ -843,7 +844,7 @@ func newMCPKey() (string, error) {
 	return "mcp-" + hex.EncodeToString(buf), nil
 }
 
-func (s *Server) mcpRunJob(r *http.Request, auth tickets.TokenAuth, raw []byte) (any, error) {
+func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
 		Automation string            `json:"automation"`
 		Repo       string            `json:"repo"`
@@ -965,7 +966,7 @@ func (s *Server) mcpGetJob(ctx context.Context, raw []byte) (any, error) {
 	return s.mcpJobDetail(ctx, ticket)
 }
 
-func (s *Server) mcpCancelJob(r *http.Request, auth tickets.TokenAuth, raw []byte) (any, error) {
+func (s *Server) mcpCancelJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
 		ID string `json:"id"`
 	}
@@ -991,7 +992,7 @@ func (s *Server) mcpCancelJob(r *http.Request, auth tickets.TokenAuth, raw []byt
 	return s.mcpJobDetail(ctx, ticket)
 }
 
-func (s *Server) mcpApproveJob(r *http.Request, auth tickets.TokenAuth, raw []byte) (any, error) {
+func (s *Server) mcpApproveJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
 		ID     string `json:"id"`
 		Reason string `json:"reason"`
@@ -1019,7 +1020,7 @@ func (s *Server) mcpApproveJob(r *http.Request, auth tickets.TokenAuth, raw []by
 	return s.mcpJobDetail(ctx, ticket)
 }
 
-func (s *Server) mcpDenyJob(r *http.Request, auth tickets.TokenAuth, raw []byte) (any, error) {
+func (s *Server) mcpDenyJob(r *http.Request, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
 		ID     string `json:"id"`
 		Reason string `json:"reason"`
@@ -1047,7 +1048,7 @@ func (s *Server) mcpDenyJob(r *http.Request, auth tickets.TokenAuth, raw []byte)
 	return s.mcpJobDetail(ctx, ticket)
 }
 
-func (s *Server) mcpRerunJob(ctx context.Context, auth tickets.TokenAuth, raw []byte) (any, error) {
+func (s *Server) mcpRerunJob(ctx context.Context, auth identity.TokenAuth, raw []byte) (any, error) {
 	var args struct {
 		JobID string `json:"job_id"`
 	}

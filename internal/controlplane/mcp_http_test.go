@@ -11,6 +11,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -90,7 +91,7 @@ func stepEvent(seq int64, name string) json.RawMessage {
 
 func TestMCPHandshakeAndProtocol(t *testing.T) {
 	f := newFixture(t)
-	runToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
+	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
 	// initialize negotiates protocol version and exposes tools capability.
 	resp, body := f.mcpCall(t, runToken, map[string]any{
@@ -210,7 +211,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	}
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
-	botToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
+	botToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
 	// 1. run_job starts a custom job with repo and prompt.
 	created := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{
@@ -383,7 +384,7 @@ func TestMCPAutomationsListAndRun(t *testing.T) {
 	f.server.schedule.Automations = []factory.Automation{
 		{Name: "nightly-deps", Repo: "owner/repo", Preset: "default", Prompt: "Update dependencies", Cron: cron},
 	}
-	botToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
+	botToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
 	// list_automations returns the configured automation.
 	before := decodeMCPToolJSON[struct {
@@ -438,10 +439,10 @@ func TestMCPScopeChecksAndTokenRevocation(t *testing.T) {
 		{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Check deps", Cron: cron},
 	}
 
-	readToken := f.newScopedToken(t, "watcher", tickets.ScopeRead)
-	runToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
-	operatorToken := f.newToken(t, "alice", tickets.RoleOperator)
-	runnerToken := f.newToken(t, "vm-runner", tickets.RoleRunner)
+	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
+	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
+	operatorToken := f.newToken(t, "alice", identity.RoleOperator)
+	runnerToken := f.newToken(t, "vm-runner", identity.RoleRunner)
 
 	// Start a job using the run-scoped token.
 	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
@@ -506,7 +507,7 @@ func TestMCPScopeChecksAndTokenRevocation(t *testing.T) {
 	}
 
 	// Revoking grokbot immediately blocks grokbot on /mcp with 401 while watcher still works.
-	if err := f.store.RevokeToken(t.Context(), "grokbot"); err != nil {
+	if err := f.identity.RevokeToken(t.Context(), "grokbot"); err != nil {
 		t.Fatal(err)
 	}
 	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
@@ -535,7 +536,7 @@ func TestMCPScopeChecksAndTokenRevocation(t *testing.T) {
 func TestMCPPRReadyStatesAndMergeGate(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	readToken := f.newScopedToken(t, "watcher", tickets.ScopeRead)
+	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
 
 	// Create tickets covering waiting_for_ci, held needs_you, unshipped needs_you,
 	// non-object shipping needs_you, and done.
@@ -657,8 +658,8 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 	if err := f.store.AddProject(t.Context(), "owner/other", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	runToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
-	readToken := f.newScopedToken(t, "watcher", tickets.ScopeRead)
+	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
+	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
 
 	// Start a job on owner/repo and transition it to held pr_ready with a merge-gate verdict.
 	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
@@ -745,7 +746,7 @@ func TestMCPRunJobSupportsPresetVars(t *testing.T) {
 	f.server.schedule.Automations = []factory.Automation{
 		{Name: "nightly", Repo: "owner/repo", Preset: "default", Prompt: "Check"},
 	}
-	runToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
+	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
 	// Valid custom job with preset inputs applies defaults and persists vars.
 	created := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
@@ -786,7 +787,7 @@ func TestMCPRunJobAcceptsHarnessAndModel(t *testing.T) {
 	f.server.schedule.Automations = []factory.Automation{
 		{Name: "nightly-review", Repo: "owner/repo", Preset: "default", Prompt: "Review open PRs", Cron: cron},
 	}
-	runToken := f.newScopedToken(t, "grokbot", tickets.ScopeRun)
+	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
 	// Custom job with harness and model overrides.
 	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
@@ -841,8 +842,8 @@ func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
 
-	readToken := f.newScopedToken(t, "mcp-reader", tickets.ScopeRead)
-	runToken := f.newScopedToken(t, "mcp-operator", tickets.ScopeRun)
+	readToken := f.newScopedToken(t, "mcp-reader", identity.ScopeRead)
+	runToken := f.newScopedToken(t, "mcp-operator", identity.ScopeRun)
 
 	plain := f.run(t, "mcp-plain")
 	waiting1 := pauseJobAtGate(t, f, "mcp-gate-1", "# Spec 1\nDetails for gate 1")
@@ -948,8 +949,8 @@ func TestMCPRunAndCancelJobAudit(t *testing.T) {
 		{Name: "nightly-deps", Repo: "owner/repo", Preset: "default", Prompt: "Update dependencies", Cron: cron},
 	}
 
-	runToken := f.newScopedToken(t, "mcp-runner", tickets.ScopeRun)
-	auth, err := f.store.Authenticate(t.Context(), runToken)
+	runToken := f.newScopedToken(t, "mcp-runner", identity.ScopeRun)
+	auth, err := f.identity.Authenticate(t.Context(), runToken)
 	if err != nil {
 		t.Fatal(err)
 	}

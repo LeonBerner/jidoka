@@ -13,7 +13,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // runnerClient is the generated Connect client for RunnerService, reads as GET.
@@ -78,11 +78,11 @@ func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
 
 func TestRunnerServiceFollowsTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
-	reader, err := f.store.CreateScopedToken(t.Context(), "ci-read", tickets.RoleOperator, tickets.ScopeRead)
+	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := f.newToken(t, "vm", tickets.RoleRunner)
+	runner := f.newToken(t, "vm", identity.RoleRunner)
 	list := func(token string) connect.Code {
 		_, err := f.runnerClient().ListRunners(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunnersRequest{}), token))
 		return codeOf(err)
@@ -159,10 +159,10 @@ func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
 	// The public methods are limited by address, which a table of callers passes.
 	f.server.authLimiter = newIPRateLimiter(1000, 1000, 1000, nil)
-	reader := f.newScopedToken(t, "ci-read", tickets.ScopeRead)
-	runner := f.newScopedToken(t, "ci-run", tickets.ScopeRun)
-	operator := f.newScopedToken(t, "ci-full", tickets.ScopeAll)
-	vm := f.newToken(t, "vm", tickets.RoleRunner)
+	reader := f.newScopedToken(t, "ci-read", identity.ScopeRead)
+	runner := f.newScopedToken(t, "ci-run", identity.ScopeRun)
+	operator := f.newScopedToken(t, "ci-full", identity.ScopeAll)
+	vm := f.newToken(t, "vm", identity.RoleRunner)
 
 	type caller struct {
 		name, token string

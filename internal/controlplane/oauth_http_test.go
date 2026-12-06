@@ -16,6 +16,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -89,17 +90,19 @@ func (fg *fakeGitHubOAuth) setIdentity(id int64, login, name, avatar string, ema
 }
 
 type oauthFixture struct {
-	server *Server
-	store  *tickets.Store
-	h      http.Handler
-	gh     *fakeGitHubOAuth
-	logs   *bytes.Buffer
+	server   *Server
+	store    *tickets.Store
+	identity *identity.Store
+	h        http.Handler
+	gh       *fakeGitHubOAuth
+	logs     *bytes.Buffer
 }
 
 func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	t.Helper()
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 
 	gh := newFakeGitHubOAuth(t)
 	logs := &bytes.Buffer{}
@@ -110,7 +113,7 @@ func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	cfg.Auth.GitHub.ClientID = "gh-client-id"
 	cfg.Auth.GitHub.ClientSecret = "gh-client-secret"
 
-	srv, err := New(cfg, store, testFactory(), "v1.2.3", logs)
+	srv, err := New(cfg, stores, testFactory(), "v1.2.3", logs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +122,7 @@ func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	srv.oauthHTTPClient = gh.server.Client()
 	srv.authLimiter = newIPRateLimiter(1000, 1000, 1000, nil)
 
-	return &oauthFixture{server: srv, store: store, h: srv.Handler(), gh: gh, logs: logs}
+	return &oauthFixture{server: srv, store: store, identity: stores.Identity, h: srv.Handler(), gh: gh, logs: logs}
 }
 
 func (of *oauthFixture) doOAuthLogin(t *testing.T, returnTo string, preCookie *http.Cookie) (*http.Response, *http.Cookie) {
@@ -174,29 +177,29 @@ func (of *oauthFixture) doOAuthLogin(t *testing.T, returnTo string, preCookie *h
 
 func TestFailClosedPublicStartupValidation(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
 
 	// 1. Non-loopback public_url without auth.github.enabled fails closed.
 	cfg := testConfig()
 	cfg.Server.PublicURL = "https://jidoka.example.com"
-	if _, err := New(cfg, store, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "allow_token_only_public") {
+	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "allow_token_only_public") {
 		t.Fatalf("expected fail-closed startup error, got %v", err)
 	}
 
 	// 2. Explicit allow_token_only_public: true allows starting.
 	cfg.Auth.AllowTokenOnlyPublic = true
-	if _, err := New(cfg, store, testFactory(), "v1", io.Discard); err != nil {
+	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err != nil {
 		t.Fatalf("explicit allow_token_only_public failed: %v", err)
 	}
 
 	// 3. auth.github.enabled requires public_url and OAuth env secrets.
 	cfg = testConfig()
 	cfg.Auth.GitHub.Enabled = true
-	if _, err := New(cfg, store, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "public_url") {
+	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "public_url") {
 		t.Fatalf("expected public_url error, got %v", err)
 	}
 	cfg.Server.PublicURL = "https://jidoka.example.com"
-	if _, err := New(cfg, store, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "GITHUB_OAUTH_CLIENT_ID") {
+	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "GITHUB_OAUTH_CLIENT_ID") {
 		t.Fatalf("expected OAuth credentials error, got %v", err)
 	}
 }
@@ -238,7 +241,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 
 	// 2. Regenerating/revoking a workspace token with the SAME name as the OAuth admin
 	// must NEVER clobber the admin's OAuth session cookie!
-	if _, err := of.store.CreateToken(t.Context(), "OctoCat", tickets.RoleOperator); err != nil {
+	if _, err := of.identity.CreateToken(t.Context(), "OctoCat", identity.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
 	regenRec := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/RegenerateToken", adminCookie, "", map[string]string{"name": "OctoCat"})
@@ -274,7 +277,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	}
 
 	// 4. Targeted invite via email (verified only) + fragment prepare flow.
-	_, secret, err := of.store.CreateInvite(t.Context(), tickets.UserRoleMember, "", "alice@team.example", "cli")
+	_, secret, err := of.identity.CreateInvite(t.Context(), identity.UserRoleMember, "", "alice@team.example", "cli")
 	if err != nil {
 		t.Fatal(err)
 	}

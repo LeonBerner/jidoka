@@ -15,7 +15,8 @@ import (
 // repositories in config.yaml.
 func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
 	t.Helper()
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	return &sources.Intake{Store: store, Repositories: repositories}
 }
 

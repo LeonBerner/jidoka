@@ -7,7 +7,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -24,7 +24,7 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			users, err := store.ListUsers(command.Context())
 			if err != nil {
 				return err
@@ -49,7 +49,7 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(command *cobra.Command, args []string) error {
 			role := strings.TrimSpace(args[1])
-			if !tickets.ValidUserRole(role) {
+			if !identity.ValidUserRole(role) {
 				return fmt.Errorf("invalid role %q; must be admin, member, or viewer", role)
 			}
 			db, err := openDatabase(options)
@@ -57,9 +57,9 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			user, err := store.FindUserByIDOrLogin(command.Context(), args[0])
-			if errors.Is(err, tickets.ErrNotFound) {
+			if errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("no user matching %q", args[0])
 			}
 			if err != nil {
@@ -84,9 +84,9 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			user, err := store.FindUserByIDOrLogin(command.Context(), args[0])
-			if errors.Is(err, tickets.ErrNotFound) {
+			if errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("no user matching %q", args[0])
 			}
 			if err != nil {
@@ -112,9 +112,9 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			user, err := store.FindUserByIDOrLogin(command.Context(), args[0])
-			if errors.Is(err, tickets.ErrNotFound) {
+			if errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("no user matching %q", args[0])
 			}
 			if err != nil {

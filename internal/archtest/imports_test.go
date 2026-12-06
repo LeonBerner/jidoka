@@ -49,6 +49,7 @@ var controlPlane = []string{
 	"internal/controlplane/...",
 	"internal/engine/...",
 	"internal/database/...",
+	"internal/identity/...",
 	"internal/tickets/...",
 	"internal/sources/...",
 	"internal/factory/...",
@@ -98,6 +99,11 @@ var rules = []rule{
 		from:    []string{"internal/database/..."},
 		mayOnly: append([]string{"internal/database/..."}, shared...),
 		why:     "the database is plumbing: it opens and migrates, and knows no module",
+	},
+	{
+		from:    []string{"internal/identity/..."},
+		mayOnly: append([]string{"internal/database/...", "internal/identity/..."}, shared...),
+		why:     "identity owns its tables and reaches another module only through an interface it defines",
 	},
 	{
 		from:    []string{"internal/tickets/..."},

@@ -118,7 +118,8 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 
 func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	ctx := t.Context()
 
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
@@ -140,7 +141,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	}
 
 	var standbyLog syncBuffer
-	standby, err := New(cfg, store, testFactory(), "v1", &standbyLog)
+	standby, err := New(cfg, stores, testFactory(), "v1", &standbyLog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +181,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	}
 
 	var leaderLog syncBuffer
-	leader, err := New(cfg, store, testFactory(), "v1", &leaderLog)
+	leader, err := New(cfg, stores, testFactory(), "v1", &leaderLog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,8 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 
 func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	ctx := t.Context()
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return base })
@@ -260,7 +262,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	}
 	store.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
 
-	server, err := New(testConfig(), store, testFactory(), "v1", &syncBuffer{})
+	server, err := New(testConfig(), stores, testFactory(), "v1", &syncBuffer{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,8 +292,8 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := openTestStore(t)
-	srv, err := New(loadedCfg, store, loadedFactory, "v1", io.Discard)
+	stores := openTestStores(t)
+	srv, err := New(loadedCfg, stores, loadedFactory, "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

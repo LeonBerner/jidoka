@@ -9,6 +9,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
@@ -21,6 +22,12 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 		return nil, err
 	}
 	return database.Open(jidokaConfig.Server.Database)
+}
+
+// identityOn is the identity store on db. A token that ends takes its runner
+// out of the fleet, which is why it needs the tickets store too.
+func identityOn(db *database.DB) *identity.Store {
+	return identity.New(db, tickets.New(db))
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {
@@ -44,10 +51,10 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
-			role := tickets.RoleOperator
+			store := identityOn(db)
+			role := identity.RoleOperator
 			if runner {
-				role = tickets.RoleRunner
+				role = identity.RoleRunner
 			}
 			token, err := store.CreateScopedToken(command.Context(), args[0], role, scope)
 			if err != nil {
@@ -70,7 +77,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			tokens, err := store.ListTokens(command.Context())
 			if err != nil {
 				return err
@@ -93,9 +100,9 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := tickets.New(db)
+			store := identityOn(db)
 			err = store.RevokeToken(command.Context(), args[0])
-			if errors.Is(err, tickets.ErrNotFound) {
+			if errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("no active token named %q", args[0])
 			}
 			if err != nil {
@@ -110,7 +117,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 
 // displayRole names a token's role. A token from before roles can do both.
 func displayRole(role string) string {
-	if role == tickets.RoleAll {
+	if role == identity.RoleAll {
 		return "any"
 	}
 	return role
@@ -119,10 +126,10 @@ func displayRole(role string) string {
 // displayScope names a token's scope. Runner tokens have no scope; operator
 // tokens without a scope have full access.
 func displayScope(role, scope string) string {
-	if role == tickets.RoleRunner {
+	if role == identity.RoleRunner {
 		return "-"
 	}
-	if scope == tickets.ScopeAll {
+	if scope == identity.ScopeAll {
 		return "full"
 	}
 	return scope

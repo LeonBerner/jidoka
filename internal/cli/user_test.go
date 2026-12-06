@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func TestUserCLILifecycle(t *testing.T) {
@@ -25,14 +25,14 @@ func TestUserCLILifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
-	if _, err := store.ResolveGitHubLogin(t.Context(), tickets.GitHubProfile{ID: "1", Login: "octo", Name: "Octo", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github:octo", ""); err != nil {
+	store := identityOn(db)
+	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "octo", Name: "Octo", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github:octo", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CreateInvite(t.Context(), tickets.UserRoleMember, "alice", "", "cli"); err != nil {
+	if _, _, err := store.CreateInvite(t.Context(), identity.UserRoleMember, "alice", "", "cli"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ResolveGitHubLogin(t.Context(), tickets.GitHubProfile{ID: "2", Login: "alice", Name: "Alice", PrimaryEmail: "a@e.com", VerifiedEmails: []string{"a@e.com"}}, "", ""); err != nil {
+	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "2", Login: "alice", Name: "Alice", PrimaryEmail: "a@e.com", VerifiedEmails: []string{"a@e.com"}}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.Close()

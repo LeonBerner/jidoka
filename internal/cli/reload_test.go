@@ -17,7 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 type listenNotifier struct {
@@ -173,8 +173,8 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
-	opToken, err := store.CreateToken(ctx, "ops", tickets.RoleOperator)
+	store := identityOn(db)
+	opToken, err := store.CreateToken(ctx, "ops", identity.RoleOperator)
 	if err != nil {
 		t.Fatal(err)
 	}

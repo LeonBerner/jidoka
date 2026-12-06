@@ -20,6 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -313,18 +314,18 @@ func TestGateRBACAndTokens(t *testing.T) {
 
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, adminCookie := of.doOAuthLogin(t, "/", nil)
-	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", tickets.UserRoleMember)
-	_, viewerCookie := of.createUserWithSession(t, 3, "obs", "obs@team.example", tickets.UserRoleViewer)
+	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleMember)
+	_, viewerCookie := of.createUserWithSession(t, 3, "obs", "obs@team.example", identity.UserRoleViewer)
 
-	readTok, err := of.store.CreateScopedToken(t.Context(), "ci-read", tickets.RoleOperator, tickets.ScopeRead)
+	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runTok, err := of.store.CreateScopedToken(t.Context(), "ci-run", tickets.RoleOperator, tickets.ScopeRun)
+	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runnerTok, err := of.store.CreateToken(t.Context(), "vm-runner", tickets.RoleRunner)
+	runnerTok, err := of.identity.CreateToken(t.Context(), "vm-runner", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,19 +455,20 @@ steps:
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := openTestStore(t)
+	stores := openTestStores(t)
+	store := stores.Tickets
 	var auditBuf bytes.Buffer
-	srv, err := New(cfg, store, loaded, "v1.2.3", &auditBuf)
+	srv, err := New(cfg, stores, loaded, "v1.2.3", &auditBuf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := store.CreateToken(t.Context(), "admin", tickets.RoleAll)
+	token, err := stores.Identity.CreateToken(t.Context(), "admin", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
 	web := httptest.NewServer(srv.Handler())
 	t.Cleanup(web.Close)
-	f := &fixture{server: srv, store: store, http: web, token: token}
+	f := &fixture{server: srv, store: store, identity: stores.Identity, http: web, token: token}
 
 	pauseFeature := func(key string) tickets.Ticket {
 		t.Helper()

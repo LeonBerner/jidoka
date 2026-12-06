@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // newForgejoFixture is a control plane with a GitHub App installed on
@@ -28,19 +28,20 @@ func newForgejoFixture(t *testing.T) (*fixture, *fakeforgejo.Server) {
 	forgejo.AddRepo("owner", "other")
 	cfg := testConfig()
 	cfg.Forges = []config.Forge{{Host: "forgejo.test", Kind: config.ForgeKindForgejo, Handle: "jidoka", Repositories: []string{"forgejo.test/owner/app"}, APIURL: forgejo.APIURL(), Token: "forgejo-token"}}
-	store := openTestStore(t)
-	server, err := New(cfg, store, testFactory(), "v1.2.3", io.Discard)
+	stores := openTestStores(t)
+	store := stores.Tickets
+	server, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server.app = fakeApp{installed: map[string]bool{"owner/repo": true}}
-	token, err := store.CreateToken(t.Context(), "runner-1", tickets.RoleAll)
+	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
 	web := httptest.NewServer(server.Handler())
 	t.Cleanup(web.Close)
-	return &fixture{server: server, store: store, http: web, token: token, github: github}, forgejo
+	return &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token, github: github}, forgejo
 }
 
 func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {

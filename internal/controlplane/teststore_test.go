@@ -4,12 +4,16 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
-// openTestStore opens a fresh SQLite store by default, or an isolated
-// per-test PostgreSQL schema when TEST_POSTGRES_URL is set.
-func openTestStore(t *testing.T) *tickets.Store {
+// openTestStores opens the modules the control plane serves on one fresh
+// SQLite database by default, or on an isolated per-test PostgreSQL schema when
+// TEST_POSTGRES_URL is set.
+func openTestStores(t *testing.T) Stores {
 	t.Helper()
-	return tickets.New(databasetest.Open(t))
+	db := databasetest.Open(t)
+	store := tickets.New(db)
+	return Stores{Tickets: store, Identity: identity.New(db, store)}
 }

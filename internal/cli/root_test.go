@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // inTempDirectory runs the test from an empty directory, with an empty home.
@@ -317,13 +317,13 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := tickets.New(db)
+	store := identityOn(db)
 	defer db.Close()
 	token, err := os.ReadFile(filepath.Join(directory, ".jidoka", "runner.token"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name, role, err := store.TokenName(t.Context(), strings.TrimSpace(string(token))); err != nil || name != "local" || role != tickets.RoleRunner {
+	if name, role, err := store.TokenName(t.Context(), strings.TrimSpace(string(token))); err != nil || name != "local" || role != identity.RoleRunner {
 		t.Fatalf("name = %q, err = %v", name, err)
 	}
 	info, err := os.Stat(filepath.Join(directory, ".jidoka", "runner.token"))

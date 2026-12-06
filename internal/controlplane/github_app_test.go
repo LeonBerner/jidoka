@@ -53,7 +53,7 @@ func appConfig(t *testing.T, timeout string) config.Config {
 }
 
 func TestNewLoadsTheGitHubApp(t *testing.T) {
-	server, err := New(appConfig(t, ""), nil, testFactory(), "v", io.Discard)
+	server, err := New(appConfig(t, ""), Stores{}, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestNewRejectsAGitHubAppItCannotUse(t *testing.T) {
 	if err := os.WriteFile(loaded.GitHub.App.PrivateKeyFile, []byte("not a key"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := New(loaded, nil, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "private key") {
+	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "private key") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -99,7 +99,7 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 		{"a step timeout longer than a token", "", preset(3*time.Hour, 30*time.Minute, 2*time.Hour), `pipeline "default" step "step2" may run 2h0m0s (its own timeout)`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := New(appConfig(t, test.runTimeout), nil, test.loaded, "v", io.Discard)
+			_, err := New(appConfig(t, test.runTimeout), Stores{}, test.loaded, "v", io.Discard)
 			if err == nil || !strings.Contains(err.Error(), test.want) || !strings.Contains(err.Error(), "GitHub App tokens last 1h0m0s") {
 				t.Fatalf("error = %v, want %q", err, test.want)
 			}
@@ -114,12 +114,12 @@ func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
 		{Name: "work", Run: "true", TimeoutMillis: time.Hour.Milliseconds()},
 		{Name: "review", Run: "true", TimeoutMillis: 45 * time.Minute.Milliseconds()},
 	}}}}
-	if _, err := New(appConfig(t, "4h"), nil, long, "v", io.Discard); err != nil {
+	if _, err := New(appConfig(t, "4h"), Stores{}, long, "v", io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	// A step timeout past the end of the run is cut to the run.
 	short := &factory.Factory{Presets: map[string]factory.Preset{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runnerv1.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
-	if _, err := New(appConfig(t, ""), nil, short, "v", io.Discard); err != nil {
+	if _, err := New(appConfig(t, ""), Stores{}, short, "v", io.Discard); err != nil {
 		t.Fatal(err)
 	}
 }

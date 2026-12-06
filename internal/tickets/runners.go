@@ -87,6 +87,14 @@ func (s *Store) TouchRunner(ctx context.Context, name string) error {
 	return err
 }
 
+// ForgetRunner removes a runner from the fleet inside the caller's
+// transaction tx. It is no error when there is none: a runner that asks for
+// work again comes back.
+func (s *Store) ForgetRunner(ctx context.Context, tx database.Querier, name string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM runners WHERE name=?`, name)
+	return err
+}
+
 var (
 	// ErrRunnerBusy means a runner still holds running jobs.
 	ErrRunnerBusy = errors.New("the runner has running jobs")

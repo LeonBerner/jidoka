@@ -22,7 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -199,12 +199,12 @@ func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken 
 			return err
 		}
 		defer db.Close()
-		store := tickets.New(db)
+		store := identityOn(db)
 		ephemeralName, err := newReloadTokenName()
 		if err != nil {
 			return err
 		}
-		created, err := store.CreateToken(ctx, ephemeralName, tickets.RoleOperator)
+		created, err := store.CreateToken(ctx, ephemeralName, identity.RoleOperator)
 		if err != nil {
 			return fmt.Errorf("create reload token: %w", err)
 		}

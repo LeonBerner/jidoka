@@ -10,7 +10,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // revokeToken revokes a token by name as a token, and returns the response.
@@ -25,11 +25,11 @@ func (f *fixture) regenerateToken(name, token string) (*connect.Response[jidokav
 
 func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 	f := newFixture(t)
-	runnerToken, err := f.store.CreateToken(t.Context(), "vm-runner", tickets.RoleRunner)
+	runnerToken, err := f.identity.CreateToken(t.Context(), "vm-runner", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.CreateToken(t.Context(), "alice", tickets.RoleOperator); err != nil {
+	if _, err := f.identity.CreateToken(t.Context(), "alice", identity.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
 	list, err := f.tokenClient().ListTokens(t.Context(), withToken(connect.NewRequest(&jidokav1.ListTokensRequest{}), f.token))
@@ -41,7 +41,7 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 		t.Fatalf("tokens = %v", found)
 	}
 	me, vm, alice := found[0], found[1], found[2]
-	prefix := func(secret string) string { return secret[:len(tickets.TokenPrefix)+4] }
+	prefix := func(secret string) string { return secret[:len(identity.TokenPrefix)+4] }
 	if me.Name != "runner-1" || me.Role != jidokav1.TokenRole_TOKEN_ROLE_ANY || me.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || !me.Current || me.LastUsedAt == nil || me.Prefix != prefix(f.token) || me.CreatedAt == nil || me.RevokedAt != nil {
 		t.Fatalf("the caller's token = %v", me)
 	}
@@ -156,7 +156,7 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	if response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("Cache-Control = %q", response.Header().Get("Cache-Control"))
 	}
-	if !strings.HasPrefix(created.Secret, tickets.TokenPrefix) || created.Token.Name != "bob" || created.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || created.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || created.Token.Prefix != created.Secret[:len(tickets.TokenPrefix)+4] {
+	if !strings.HasPrefix(created.Secret, identity.TokenPrefix) || created.Token.Name != "bob" || created.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || created.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || created.Token.Prefix != created.Secret[:len(identity.TokenPrefix)+4] {
 		t.Fatalf("created = %v", created)
 	}
 	if len(created.Tokens) != 2 || tokenByName(created.Tokens, "bob") == nil {
@@ -183,7 +183,7 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 
 	// Creating a runner token gives it the runner role and no scope.
 	runnerCreated := f.mustCreateToken(t, "mac-mini", jidokav1.TokenRole_TOKEN_ROLE_RUNNER, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
-	if runnerCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || runnerCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED || !strings.HasPrefix(runnerCreated.Secret, tickets.TokenPrefix) {
+	if runnerCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || runnerCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED || !strings.HasPrefix(runnerCreated.Secret, identity.TokenPrefix) {
 		t.Fatalf("runnerCreated = %v", runnerCreated)
 	}
 
@@ -196,7 +196,7 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 		t.Fatalf("Cache-Control = %q", regenerated.Header().Get("Cache-Control"))
 	}
 	again := regenerated.Msg
-	if again.Secret == runnerCreated.Secret || !strings.HasPrefix(again.Secret, tickets.TokenPrefix) || again.Token.Name != "mac-mini" || again.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || again.Token.Prefix != again.Secret[:len(tickets.TokenPrefix)+4] {
+	if again.Secret == runnerCreated.Secret || !strings.HasPrefix(again.Secret, identity.TokenPrefix) || again.Token.Name != "mac-mini" || again.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || again.Token.Prefix != again.Secret[:len(identity.TokenPrefix)+4] {
 		t.Fatalf("regenerated = %v", again)
 	}
 	if sessionCookieIn(regenerated.Header()) != nil {
@@ -228,7 +228,7 @@ func TestRegeneratingTheSignedInTokenMovesTheBrowserToANewSession(t *testing.T) 
 		t.Fatalf("self regen = %v, Cache-Control = %q", response.Msg, response.Header().Get("Cache-Control"))
 	}
 	cookie := sessionCookieIn(response.Header())
-	if cookie == nil || !strings.HasPrefix(cookie.Value, tickets.SessionPrefix) || cookie.Value == initialCookie.Value || cookie.Value == response.Msg.Secret {
+	if cookie == nil || !strings.HasPrefix(cookie.Value, identity.SessionPrefix) || cookie.Value == initialCookie.Value || cookie.Value == response.Msg.Secret {
 		t.Fatalf("rotated cookie = %+v, want fresh opaque session secret", cookie)
 	}
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.MaxAge != int(sessionMaxAge.Seconds()) {
@@ -248,7 +248,7 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 
 	// Create a run-scoped and a read-scoped bot token.
 	runCreated := f.mustCreateToken(t, "grokbot", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_RUN)
-	if runCreated.Token.Name != "grokbot" || runCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || runCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_RUN || !strings.HasPrefix(runCreated.Secret, tickets.TokenPrefix) {
+	if runCreated.Token.Name != "grokbot" || runCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || runCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_RUN || !strings.HasPrefix(runCreated.Secret, identity.TokenPrefix) {
 		t.Fatalf("runCreated = %v", runCreated)
 	}
 	readCreated := f.mustCreateToken(t, "watcher", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_READ)
