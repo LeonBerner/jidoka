@@ -184,7 +184,7 @@ steps:
 	}
 
 	// Schedule.RunNow rejects empty override for inherited required input.
-	schedule := NewSchedule(intake.Store, []factory.Automation{{
+	schedule := NewSchedule(intake.Store, intake.FactoryStore, []factory.Automation{{
 		Name:   "nightly",
 		Repo:   "owner/repo",
 		Preset: "trigger-parent",

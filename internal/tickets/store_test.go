@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -1333,4 +1334,34 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatalf("deleted ticket lookup = %v, want ErrNotFound", err)
 		}
 	})
+}
+
+func TestTicketHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+
+	ticket, createdTicket, err := store.CreateTicket(ctx, NewTicket{
+		Source:    "schedule:audit-deps",
+		Origin:    OriginSchedule,
+		Repo:      "owner/api",
+		Title:     "audit-deps",
+		Body:      "Audit dependencies.",
+		Agent:     "neon",
+		Harness:   "codex",
+		Model:     "gpt-5-codex",
+		RunsOn:    []string{"GPU", "linux", "gpu"},
+		Vars:      map[string]string{"environment": "staging", "notes": ""},
+		CreatedBy: "alice",
+		SourceKey: "schedule:audit-deps:manual:1",
+	})
+	if err != nil || !createdTicket {
+		t.Fatalf("create ticket = %+v, %v, %v", ticket, createdTicket, err)
+	}
+	if ticket.Harness != "codex" || ticket.Model != "gpt-5-codex" || len(ticket.RunsOn) != 2 || ticket.RunsOn[0] != "gpu" || ticket.RunsOn[1] != "linux" || !maps.Equal(ticket.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("ticket overrides = harness:%q model:%q runs_on:%v vars:%v", ticket.Harness, ticket.Model, ticket.RunsOn, ticket.Vars)
+	}
+	reloaded, err := store.Ticket(ctx, ticket.ID)
+	if err != nil || reloaded.Harness != "codex" || reloaded.Model != "gpt-5-codex" || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("reloaded ticket = %+v, %v", reloaded, err)
+	}
 }

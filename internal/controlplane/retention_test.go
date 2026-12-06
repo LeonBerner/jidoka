@@ -15,6 +15,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -245,12 +246,16 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	ctx := t.Context()
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return base })
+	stores.Factory.SetClock(func() time.Time { return base })
 	for _, hash := range []string{"unused", "queued"} {
 		ticket, _, err := store.CreateTicket(ctx, tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, hash, []byte(hash)); err != nil {
+		keep := func(ctx context.Context, tx database.Querier) error {
+			return stores.Factory.UseSnapshot(ctx, tx, hash, []byte(hash))
+		}
+		if _, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, hash, keep); err != nil {
 			t.Fatal(err)
 		}
 		if hash == "unused" {
@@ -261,6 +266,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 		}
 	}
 	store.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
+	stores.Factory.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
 
 	server, err := New(testConfig(), stores, testFactory(), "v1", &syncBuffer{})
 	if err != nil {
@@ -268,10 +274,10 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	}
 	server.pruneRunBlobsOnce(ctx)
 
-	if _, err := store.FactorySnapshot(ctx, "unused"); !errors.Is(err, tickets.ErrNotFound) {
+	if _, err := stores.Factory.Snapshot(ctx, "unused"); !errors.Is(err, factory.ErrNotFound) {
 		t.Fatalf("unused snapshot = %v, want ErrNotFound", err)
 	}
-	if _, err := store.FactorySnapshot(ctx, "queued"); err != nil {
+	if _, err := stores.Factory.Snapshot(ctx, "queued"); err != nil {
 		t.Fatalf("snapshot of a queued run lost: %v", err)
 	}
 }

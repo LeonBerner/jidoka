@@ -38,8 +38,10 @@ type AssignRequest struct {
 // Intake is the one way the Assign box, the run API and schedules create tickets.
 type Intake struct {
 	// Forges read the issues a request names.
-	Forges        forge.Forges
-	Store         *tickets.Store
+	Forges forge.Forges
+	Store  *tickets.Store
+	// FactoryStore holds the repositories added in the web app.
+	FactoryStore  *factory.Store
 	DefaultPreset string
 	Repositories  []string
 	// Presets looks up a preset by name.
@@ -109,7 +111,7 @@ func (i *Intake) repository(ctx context.Context, name string) (string, bool, err
 // config.yaml, then the ones added in the web app.
 func (i *Intake) Connected(ctx context.Context) ([]string, error) {
 	repositories := i.ConfigRepositories()
-	projects, err := i.Store.Projects(ctx)
+	projects, err := i.FactoryStore.Projects(ctx)
 	if err != nil {
 		return nil, err
 	}

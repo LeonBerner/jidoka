@@ -324,7 +324,7 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 	if err != nil || tokenByName(tokens, "evil") != nil || tokenByName(tokens, "runner-1").RevokedAt != nil {
 		t.Fatalf("a refused cross-origin call changed the tokens: %v, err = %v", tokens, err)
 	}
-	if projects, err := f.store.Projects(t.Context()); err != nil || len(projects) != 0 {
+	if projects, err := f.server.factoryStore.Projects(t.Context()); err != nil || len(projects) != 0 {
 		t.Fatalf("projects = %v, err = %v", projects, err)
 	}
 	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusOK {

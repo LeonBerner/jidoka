@@ -308,7 +308,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 	loaded := gatedFactory()
 	of.server.factory = loaded
 	of.server.engine.Factory = loaded
-	if err := of.store.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
+	if err := of.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -17,20 +17,24 @@ import (
 type clockedSchedule struct {
 	schedule *Schedule
 	store    *tickets.Store
+	saved    *factory.Store
 	now      time.Time
 }
 
 func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	t.Helper()
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
+	saved := factory.NewStore(db, store)
 	cron, err := triggers.ParseCron(expression, "UTC")
 	if err != nil {
 		t.Fatal(err)
 	}
 	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Preset: "maintainer", Prompt: "THE PROMPT", Cron: cron}
-	c := &clockedSchedule{schedule: NewSchedule(store, []factory.Automation{automation}, nil), store: store, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
+	c := &clockedSchedule{schedule: NewSchedule(store, saved, []factory.Automation{automation}, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
 	c.schedule.now = func() time.Time { return c.now }
 	store.SetClock(c.schedule.now)
+	saved.SetClock(c.schedule.now)
 	return c
 }
 
@@ -189,14 +193,14 @@ func TestStatusShowsNextDueAndLastTicket(t *testing.T) {
 
 func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	if _, err := c.store.CreateAutomation(t.Context(), tickets.Automation{
-		Name:    "adhoc-audit",
-		Repo:    "owner/app",
-		Preset:  "default",
-		Harness: "claude",
-		Model:   "opus",
-		RunsOn:  []string{"gpu", "vpc"},
-		Prompt:  "Audit security.",
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.SavedAutomation{
+		Name:     "adhoc-audit",
+		Repo:     "owner/app",
+		Pipeline: "default",
+		Harness:  "claude",
+		Model:    "opus",
+		RunsOn:   []string{"gpu", "vpc"},
+		Prompt:   "Audit security.",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -238,15 +242,15 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	c.schedule.Automations = nil
-	c.schedule.Intake = &Intake{Store: c.store}
+	c.schedule.Intake = &Intake{Store: c.store, FactoryStore: c.saved}
 
-	if err := c.store.AddProject(t.Context(), "owner/dynamic", "alice"); err != nil {
+	if err := c.saved.AddProject(t.Context(), "owner/dynamic", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.store.CreateAutomation(t.Context(), tickets.Automation{
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.SavedAutomation{
 		Name:     "nightly-dynamic",
 		Repo:     "owner/dynamic",
-		Preset:   "default",
+		Pipeline: "default",
 		Prompt:   "Check dynamic repo.",
 		Schedule: "0 9 * * *",
 		Timezone: "UTC",
@@ -257,7 +261,7 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	// First poll seeds the cursor; removing the project before the next due
 	// occurrence must block both scheduled polls and manual runs.
 	c.poll(t)
-	if removed, err := c.store.RemoveProject(t.Context(), "owner/dynamic"); err != nil || !removed {
+	if removed, err := c.saved.RemoveProject(t.Context(), "owner/dynamic"); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
 	}
 

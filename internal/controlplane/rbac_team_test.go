@@ -61,7 +61,7 @@ func (of *oauthFixture) doReq(method, path string, cookie *http.Cookie, bearer s
 
 func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 	of := newOAuthFixture(t, "github:boss")
-	if err := of.store.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
+	if err := of.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +235,7 @@ func TestTheSoleAdminCannotBeDemotedOrDisabled(t *testing.T) {
 
 func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 	of := newOAuthFixture(t, "github:boss")
-	if err := of.store.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
+	if err := of.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
 		t.Fatal(err)
 	}
 	const (

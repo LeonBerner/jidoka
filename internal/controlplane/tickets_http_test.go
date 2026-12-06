@@ -297,7 +297,7 @@ func TestGetUsageCoversTheLastTwoWeeks(t *testing.T) {
 
 func TestAutomationRoutes(t *testing.T) {
 	f := newFixture(t)
-	if err := f.store.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
+	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
@@ -378,10 +378,10 @@ func TestAutomationRoutes(t *testing.T) {
 
 func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	f := newFixture(t)
-	if err := f.store.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
+	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.AddProject(t.Context(), "owner/other", "alice"); err != nil {
+	if err := f.server.factoryStore.AddProject(t.Context(), "owner/other", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
@@ -463,7 +463,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	// Disconnecting the automation's saved project blocks running it until updated or reconnected.
-	if removed, err := f.store.RemoveProject(t.Context(), "owner/other"); err != nil || !removed {
+	if removed, err := f.server.factoryStore.RemoveProject(t.Context(), "owner/other"); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
 	}
 	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit"}); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {

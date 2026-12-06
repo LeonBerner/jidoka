@@ -40,9 +40,9 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 	}
 	caller, _ := principalFromContext(ctx)
 	automation.CreatedBy = caller.Name
-	created, err := s.store.CreateAutomation(ctx, automation)
+	created, err := s.factoryStore.CreateAutomation(ctx, automation)
 	switch {
-	case errors.Is(err, tickets.ErrAutomationExists):
+	case errors.Is(err, factory.ErrAutomationExists):
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	case err != nil:
 		return nil, apiError(err)
@@ -64,7 +64,7 @@ func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Re
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.store.UpdateAutomation(ctx, automation)
+	updated, err := s.factoryStore.UpdateAutomation(ctx, automation)
 	if err != nil {
 		return nil, automationError(err, msg.Name)
 	}
@@ -81,12 +81,12 @@ func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Re
 	if s.schedule.HasFileAutomation(name) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("automations defined in factory/automations/ cannot be deleted here"))
 	}
-	removed, err := s.store.DeleteAutomation(ctx, name)
+	removed, err := s.factoryStore.DeleteAutomation(ctx, name)
 	if err != nil {
 		return nil, apiError(err)
 	}
 	if !removed {
-		return nil, automationError(tickets.ErrNotFound, name)
+		return nil, automationError(factory.ErrNotFound, name)
 	}
 	s.auditAPI(ctx, request, "automation.deleted", name)
 	return connect.NewResponse(&jidokav1.DeleteAutomationResponse{}), nil
@@ -116,7 +116,7 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 // automationError is apiError with a not-found message that names the
 // automation.
 func automationError(err error, name string) error {
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, factory.ErrNotFound) || errors.Is(err, tickets.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("no automation is named %q", name))
 	}
 	return apiError(err)
@@ -155,32 +155,32 @@ func (s *Server) loadedPipeline(name string) (factory.Preset, error) {
 
 // automationFromSpec checks what a request says an automation is and returns
 // the automation to save. Every fault is INVALID_ARGUMENT.
-func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (tickets.Automation, error) {
+func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (factory.SavedAutomation, error) {
 	name = strings.TrimSpace(name)
 	if !factory.ValidName(name) {
-		return tickets.Automation{}, invalidArgument("name must start with a letter or digit and contain only letters, digits, hyphens and underscores")
+		return factory.SavedAutomation{}, invalidArgument("name must start with a letter or digit and contain only letters, digits, hyphens and underscores")
 	}
 	repo := strings.TrimSpace(spec.GetRepository())
 	if repo == "" {
-		return tickets.Automation{}, invalidArgument("repository is required")
+		return factory.SavedAutomation{}, invalidArgument("repository is required")
 	}
 	canonicalRepo, err := s.connectedRepo(ctx, repo)
 	if err != nil {
-		return tickets.Automation{}, err
+		return factory.SavedAutomation{}, err
 	}
 	if err := runnerv1.ValidateBaseBranch(spec.GetBaseBranch()); err != nil {
-		return tickets.Automation{}, invalidArgument("%w", err)
+		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
 	pipeline := strings.TrimSpace(spec.GetPipeline())
 	if pipeline == "" {
-		return tickets.Automation{}, invalidArgument("pipeline is required")
+		return factory.SavedAutomation{}, invalidArgument("pipeline is required")
 	}
 	preset, err := s.loadedPipeline(pipeline)
 	if err != nil {
-		return tickets.Automation{}, err
+		return factory.SavedAutomation{}, err
 	}
 	if _, err := preset.ResolveVars(spec.GetInputs()); err != nil {
-		return tickets.Automation{}, invalidArgument("%w", err)
+		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
 	var inputs map[string]string
 	if len(spec.GetInputs()) > 0 {
@@ -188,15 +188,15 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	}
 	prompt := strings.TrimSpace(spec.GetPrompt())
 	if prompt == "" {
-		return tickets.Automation{}, invalidArgument("prompt is required")
+		return factory.SavedAutomation{}, invalidArgument("prompt is required")
 	}
 	harnessName := strings.TrimSpace(spec.GetHarness())
 	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
-		return tickets.Automation{}, invalidArgument("%w", err)
+		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
 	runsOn, err := config.NormalizeLabels(spec.GetRunsOn())
 	if err != nil {
-		return tickets.Automation{}, invalidArgument("runs_on: %w", err)
+		return factory.SavedAutomation{}, invalidArgument("runs_on: %w", err)
 	}
 	schedule := strings.TrimSpace(spec.GetSchedule())
 	timezone := strings.TrimSpace(spec.GetTimezone())
@@ -205,17 +205,16 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 			timezone = "UTC"
 		}
 		if _, err := triggers.ParseCron(schedule, timezone); err != nil {
-			return tickets.Automation{}, invalidArgument("%w", err)
+			return factory.SavedAutomation{}, invalidArgument("%w", err)
 		}
 	} else if timezone != "" {
-		return tickets.Automation{}, invalidArgument("timezone requires schedule")
+		return factory.SavedAutomation{}, invalidArgument("timezone requires schedule")
 	}
-	return tickets.Automation{
+	return factory.SavedAutomation{
 		Name:       name,
 		Repo:       canonicalRepo,
 		BaseBranch: spec.GetBaseBranch(),
 		Pipeline:   pipeline,
-		Preset:     pipeline,
 		Prompt:     prompt,
 		Schedule:   schedule,
 		Timezone:   timezone,
@@ -342,5 +341,5 @@ func (s *Server) automationMessage(ctx context.Context, name string) (*jidokav1.
 			return automation, nil
 		}
 	}
-	return nil, tickets.ErrNotFound
+	return nil, factory.ErrNotFound
 }

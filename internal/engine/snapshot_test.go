@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -50,7 +52,7 @@ func loadSources(t *testing.T, files map[string]string) *factory.Factory {
 // restartedOn is a fresh engine over e's store, the way a control plane
 // restart or a second replica sees it.
 func restartedOn(e *Engine, loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool) *Engine {
-	return New(Options{Store: e.Store, Factory: loaded, RunTimeout: runTimeout, Handle: handle, AutoMerge: autoMerge})
+	return New(Options{Store: e.Store, Snapshots: e.Snapshots, Factory: loaded, RunTimeout: runTimeout, Handle: handle, AutoMerge: autoMerge})
 }
 
 func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *Engine {
@@ -146,7 +148,10 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "no-such-hash", []byte("not a snapshot")); err != nil {
+	keep := func(ctx context.Context, tx database.Querier) error {
+		return e.Snapshots.UseSnapshot(ctx, tx, "no-such-hash", []byte("not a snapshot"))
+	}
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "no-such-hash", keep); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -220,14 +225,14 @@ func TestAFactoryWithoutSourcesHasNoSnapshot(t *testing.T) {
 func TestTheSnapshotIsSavedBeforeItsFirstRunIsQueued(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	cfg := e.currentConfig()
-	if _, err := e.Store.FactorySnapshot(t.Context(), cfg.hash); err == nil {
+	if _, err := e.Snapshots.Snapshot(t.Context(), cfg.hash); err == nil {
 		t.Fatal("the snapshot was saved before any run needed it")
 	}
 	newTicket(t, e, "api")
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	body, err := e.Store.FactorySnapshot(t.Context(), cfg.hash)
+	body, err := e.Snapshots.Snapshot(t.Context(), cfg.hash)
 	if err != nil || string(body) != string(cfg.body) {
 		t.Fatalf("stored snapshot = %q, err = %v", body, err)
 	}
@@ -246,7 +251,7 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	current := e.currentConfig()
-	e.Store.SetClock(func() time.Time { return time.Now().Add(2 * tickets.SnapshotGrace) })
+	e.Snapshots.SetClock(func() time.Time { return time.Now().Add(2 * factory.SnapshotGrace) })
 
 	if deleted, err := e.PruneSnapshots(t.Context()); err != nil || deleted != 0 {
 		t.Fatalf("pruned %d, err = %v, with both snapshots in use", deleted, err)
@@ -257,10 +262,10 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	if deleted, err := e.PruneSnapshots(t.Context()); err != nil || deleted != 1 {
 		t.Fatalf("pruned %d, err = %v, want the old snapshot", deleted, err)
 	}
-	if _, err := e.Store.FactorySnapshot(t.Context(), old.hash); !errors.Is(err, tickets.ErrNotFound) {
+	if _, err := e.Snapshots.Snapshot(t.Context(), old.hash); !errors.Is(err, factory.ErrNotFound) {
 		t.Fatalf("old snapshot = %v, want ErrNotFound", err)
 	}
-	if _, err := e.Store.FactorySnapshot(t.Context(), current.hash); err != nil {
+	if _, err := e.Snapshots.Snapshot(t.Context(), current.hash); err != nil {
 		t.Fatalf("current snapshot lost: %v", err)
 	}
 }
@@ -280,7 +285,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	if _, err := first.Store.Cancel(t.Context(), early.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	first.Store.SetClock(func() time.Time { return time.Now().Add(2 * tickets.SnapshotGrace) })
+	first.Snapshots.SetClock(func() time.Time { return time.Now().Add(2 * factory.SnapshotGrace) })
 	if deleted, err := second.PruneSnapshots(t.Context()); err != nil || deleted != 1 {
 		t.Fatalf("pruned %d, err = %v, want the first replica's snapshot", deleted, err)
 	}

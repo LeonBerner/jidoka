@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func multiPipelineFactory() *factory.Factory {
@@ -193,7 +192,7 @@ func TestMCPPipelineAliasesConflictsAndViews(t *testing.T) {
 	f.useMultiPipelineFactory()
 
 	// Seed an automation for list_automations.
-	if _, err := f.store.CreateAutomation(t.Context(), tickets.Automation{
+	if _, err := f.server.factoryStore.CreateAutomation(t.Context(), factory.SavedAutomation{
 		Name:     "nightly",
 		Repo:     "owner/repo",
 		Pipeline: "fast",

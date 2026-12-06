@@ -18,8 +18,9 @@ import (
 func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
-	store := tickets.New(databasetest.OpenSQLite(t))
-	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
+	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, store), DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
 }
 
 func TestAssignFromIssueReadsIt(t *testing.T) {
@@ -98,7 +99,7 @@ func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 	if _, _, err := intake.Assign(ctx, request, "alice"); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("before adding, err = %v", err)
 	}
-	if err := intake.Store.AddProject(ctx, "owner/added", "alice"); err != nil {
+	if err := intake.FactoryStore.AddProject(ctx, "owner/added", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if connected, err := intake.Connected(ctx); err != nil || strings.Join(connected, ",") != "owner/repo,owner/added" {
@@ -107,7 +108,7 @@ func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 	if ticket, created, err := intake.Assign(ctx, request, "alice"); err != nil || !created || ticket.Repo != "owner/added" {
 		t.Fatalf("ticket = %+v, created = %v, err = %v", ticket, created, err)
 	}
-	if _, err := intake.Store.RemoveProject(ctx, "owner/added"); err != nil {
+	if _, err := intake.FactoryStore.RemoveProject(ctx, "owner/added"); err != nil {
 		t.Fatal(err)
 	}
 	request.Key = "r2"

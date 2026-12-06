@@ -33,7 +33,8 @@ type onMergeTestEnv struct {
 
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -94,6 +95,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 
 	intake := &sources.Intake{
 		Store:         store,
+		FactoryStore:  factory.NewStore(db, store),
 		DefaultPreset: "feature",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -691,7 +693,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testing.T) {
 	ctx := t.Context()
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -724,6 +727,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 
 	intake := &sources.Intake{
 		Store:         store,
+		FactoryStore:  factory.NewStore(db, store),
 		DefaultPreset: "feature",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
