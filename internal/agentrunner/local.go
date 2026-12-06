@@ -15,7 +15,7 @@ import (
 // The only variables a step inherits from the runner, besides the runner's env.
 var environmentAllowlist = []string{"PATH", "LANG", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"}
 
-// A login run keeps the OS user's identity, so a tool can find its login.
+// An unsandboxed login run keeps the OS user's identity, so a tool can find its login.
 var loginAllowlist = []string{"USER", "LOGNAME"}
 
 // Local runs each step as a process on this machine, in a private directory.
@@ -37,7 +37,7 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
 		if local.getenv(name) == "" {
-			return nil, fmt.Errorf("env: %s is not set; export %s, remove it from env in runner.yaml, or set env: [] and login: true in runner.yaml to use a local CLI login", name, name)
+			return nil, fmt.Errorf("env: %s is not set; export %s, remove it from env in runner.yaml, or set env: [] and login: true in runner.yaml to use the logins on this machine", name, name)
 		}
 	}
 	if runnerConfig.Sandbox.Enabled {
@@ -75,14 +75,24 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string) (runn
 	}
 	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
 	options.Environment = append(l.environment(environmentAllowlist), l.environment(l.config.Env)...)
-	if l.config.Login {
-		options.Environment = append(options.Environment, l.environment(loginAllowlist)...)
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return options, fmt.Errorf("find user home directory: %w", err)
-		}
-		options.Home = home
+	if !l.config.Login.Enabled {
+		return options, nil
 	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return options, fmt.Errorf("find user home directory: %w", err)
+	}
+	if l.config.Sandbox.Enabled {
+		// The sandbox hides the real home, so the run's private home is seeded
+		// with the logins instead.
+		options.Seed = &runner.HomeSeed{From: home, Copy: l.config.Login.Copy}
+		return options, nil
+	}
+	// Without the sandbox a step runs as this user and can read the whole home
+	// anyway, so it gets the real one, and the identity a tool needs to find
+	// its login.
+	options.Home = home
+	options.Environment = append(options.Environment, l.environment(loginAllowlist)...)
 	return options, nil
 }
 

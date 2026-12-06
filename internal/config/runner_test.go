@@ -246,7 +246,6 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 	for _, test := range []struct{ host, body, want string }{
 		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
 		{"darwin", runnerBase + sandbox + "kubernetes:\n  secret: s\n", "sandbox: Kubernetes runners"},
-		{"darwin", runnerBase + sandbox + "login: true\n", "LeonBerner/jidoka#9"},
 		{"linux", runnerBase + sandbox, "sandbox: the sandbox needs macOS, and this host runs linux"},
 		{"darwin", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
 	} {

@@ -16,6 +16,9 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - Secrets come from the environment or from secret files, never from the YAML. Their fields are
   `yaml:"-"`, so a secret in the file is an unknown key (`TestForgesNeverReadATokenFromTheFile`).
 - Relative paths resolve from the config file's directory, not the working directory.
+- `login.copy` needs `sandbox.enabled`. Only a sandboxed login run has a private home to copy
+  into, so the setting is an error elsewhere instead of one with no effect
+  (`TestLoadRunnerRejectsLoginCopyWithoutTheSandbox`).
 - `examples/config.yaml` must load (`TestExampleConfigurationLoads`), and so must the Cloud Run
   example (`TestCloudRunConfigExampleLoads`). Change them with the types.
 - `config` is part of the shared kernel and imports only the kernel

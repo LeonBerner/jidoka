@@ -37,8 +37,10 @@ type WorkspaceOptions struct {
 	GitHubToken string
 	// Environment is the base environment: the allowlist and the runner's env.
 	Environment []string
-	// Home is private to the run unless the runner shares the user's login.
+	// Home is private to the run: no step gets the user's own home.
 	Home string
+	// Seed, when set, copies the user's logins into Home before any step runs.
+	Seed *HomeSeed
 	// Jidoka is the program steps run as jidoka. Empty is this process's own
 	// executable.
 	Jidoka string
@@ -72,6 +74,11 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	request := options.Request
 	if err := os.MkdirAll(options.Home, 0o700); err != nil {
 		return Workspace{}, err
+	}
+	if options.Seed != nil {
+		if err := seedHome(*options.Seed, options.Home); err != nil {
+			return Workspace{}, err
+		}
 	}
 	var paths [2]string
 	for index, name := range []string{"workspace", "control"} {
