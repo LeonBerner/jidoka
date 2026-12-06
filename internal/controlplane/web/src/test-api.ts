@@ -7,7 +7,7 @@
 //     .on(JobService.method.getJob, ({ jobId }) => ({ job: job({ id: jobId }) }))
 //     .on(JobService.method.cancelJob, () => connectFailure("failed_precondition", "job has already ended"));
 //   ...
-//   expect(api.calls(JobService.method.cancelJob).map(call => call.wire)).toStrictEqual([{ jobId: "t_1" }]);
+//   expect(api.calls(JobService.method.cancelJob).map(call => call.wire)).toStrictEqual([{ jobId: "j_1" }]);
 import { create, fromJson, toJson, type DescMessage, type DescMethodUnary, type DescService, type JsonObject, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { onTestFinished, vi } from "vitest";
 import { JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";

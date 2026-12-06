@@ -12,11 +12,11 @@ for (const [viewport, size] of Object.entries(viewports)) {
 
     test("a gate is approved from the inbox, with its reason", async ({ page }) => {
       await open(page, "#/inbox");
-      const gate = page.locator('[data-inbox-gate="t_gate"]');
+      const gate = page.locator('[data-inbox-gate="j_gate"]');
       await gate.getByRole("textbox", { name: /^Reason for/ }).fill("Checked the plan with the DBA");
       const posted = approval(page);
       await gate.getByRole("button", { name: "Approve" }).click();
-      expect((await posted).postDataJSON()).toEqual({ jobId: "t_gate", reason: "Checked the plan with the DBA" });
+      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate", reason: "Checked the plan with the DBA" });
     });
 
     test("a gate is approved from the palette, by keyboard alone", async ({ page }) => {
@@ -30,7 +30,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(page.getByRole("status").filter({ hasText: "2 results" }), "the gate, and its job").toBeAttached();
       const posted = approval(page);
       await page.keyboard.press("Enter");
-      expect((await posted).postDataJSON()).toEqual({ jobId: "t_gate" });
+      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate" });
       await expect(page.getByRole("status").filter({ hasText: /^Approved\./ })).toBeAttached();
     });
   });
@@ -62,7 +62,7 @@ test("every old address still lands on a page", async ({ page }) => {
     "#/settings": "#/settings/overview",
     "#/dashboard": "#/dashboard",
     "#/jobs": "#/jobs",
-    "#/jobs/t_gate": "#/jobs/t_gate",
+    "#/jobs/j_gate": "#/jobs/j_gate",
     "#/automations": "#/automations",
     "#/new": "#/new",
     "#/runners": "#/runners",

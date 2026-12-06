@@ -147,10 +147,10 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{
 				RunID:         fixtureRun,
-				JobID:         "t_1",
+				JobID:         "j_1",
 				Pipeline:      "default",
 				Repository:    "owner/repo",
-				Branch:        "jidoka/t_1",
+				Branch:        "jidoka/j_1",
 				Prompt:        "stream test",
 				Steps:         []runnerv1.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
 				TimeoutMillis: time.Minute.Milliseconds(),

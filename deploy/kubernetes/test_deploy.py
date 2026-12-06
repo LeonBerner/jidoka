@@ -15,7 +15,7 @@ deploy=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deploy)
 IMAGE='registry/image@sha256:'+'a'*64
 REVISION='a'*40
-STATE={'version':REVISION,'jobs':{'t_1':'pr_ready'},'active_runs':0}
+STATE={'version':REVISION,'jobs':{'j_1':'pr_ready'},'active_runs':0}
 RUNNER_CONFIG='control_plane: http://x\n\nkubernetes:\n  image: "old@sha256:'+'b'*64+'"\n  secret: keep-me\n'
 
 
@@ -41,7 +41,7 @@ class DeploymentTests(unittest.TestCase):
     def test_saved_jobs_must_survive_and_new_ones_are_allowed(self):
         after=copy.deepcopy(STATE);after['jobs']={}
         with self.assertRaises(RuntimeError):deploy.preserved(STATE,after)
-        after=copy.deepcopy(STATE);after['jobs']['t_2']='working'
+        after=copy.deepcopy(STATE);after['jobs']['j_2']='working'
         deploy.preserved(STATE,after)
 
     def test_snapshot_failure_never_changes_images_or_restarts_owner(self):
@@ -128,11 +128,11 @@ class DeploymentTests(unittest.TestCase):
     def test_status_reads_jobs_and_active_runs(self):
         with tempfile.TemporaryDirectory() as temp:
             with sqlite3.connect(Path(temp)/'jobs.db') as db:
-                db.execute('create table jobs(id text,state text)');db.execute("insert into jobs values ('t_1','done')")
+                db.execute('create table jobs(id text,state text)');db.execute("insert into jobs values ('j_1','done')")
                 db.execute('create table runs(status text)');db.executemany('insert into runs values (?)',[('running',),('queued',),('succeeded',)])
             result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/jidoka',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
-            self.assertEqual(json.loads(result.stdout),{'version':None,'jobs':{'t_1':'done'},'active_runs':2})
+            self.assertEqual(json.loads(result.stdout),{'version':None,'jobs':{'j_1':'done'},'active_runs':2})
 
     def test_status_with_no_database_is_empty(self):
         with tempfile.TemporaryDirectory() as temp:

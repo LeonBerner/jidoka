@@ -692,7 +692,7 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 		want string
 	}{
 		{map[string]any{"job_id": ""}, "job_id is required"},
-		{map[string]any{"job_id": "t_missing"}, "not found"},
+		{map[string]any{"job_id": "j_missing"}, "not found"},
 	} {
 		res := f.mcpTool(t, runToken, "rerun_job", tc.args)
 		if !res.IsError || !strings.Contains(res.Content[0].Text, tc.want) {
@@ -898,10 +898,10 @@ func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
 	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": plain.Id}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
 		t.Fatalf("deny_job on non-waiting = %+v", res)
 	}
-	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": "t_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {
+	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": "j_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {
 		t.Fatalf("approve_job on missing = %+v", res)
 	}
-	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": "t_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {
+	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": "j_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {
 		t.Fatalf("deny_job on missing = %+v", res)
 	}
 
@@ -1011,7 +1011,7 @@ func TestMCPRunAndCancelJobAudit(t *testing.T) {
 	if res := f.mcpTool(t, runToken, "cancel_job", map[string]any{"id": custom.ID}); !res.IsError {
 		t.Fatalf("expected error cancelling ended job, got %+v", res)
 	}
-	if res := f.mcpTool(t, runToken, "cancel_job", map[string]any{"id": "t_missing"}); !res.IsError {
+	if res := f.mcpTool(t, runToken, "cancel_job", map[string]any{"id": "j_missing"}); !res.IsError {
 		t.Fatalf("expected error cancelling missing job, got %+v", res)
 	}
 

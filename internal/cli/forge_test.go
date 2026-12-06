@@ -10,12 +10,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
-// stepOnBranch is a step's environment in a repository on jidoka/t_1, with
+// stepOnBranch is a step's environment in a repository on jidoka/j_1, with
 // the forge variables a GitHub run gets.
 func stepOnBranch(t *testing.T) {
 	t.Helper()
 	directory := t.TempDir()
-	for _, args := range [][]string{{"init", "--quiet", "--initial-branch=jidoka/t_1"}} {
+	for _, args := range [][]string{{"init", "--quiet", "--initial-branch=jidoka/j_1"}} {
 		command := exec.Command("git", args...)
 		command.Dir = directory
 		if output, err := command.CombinedOutput(); err != nil {
@@ -56,11 +56,11 @@ func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
 
 func TestPROpenSaysWhatTheForgeRefused(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
-	github.FailOn("pr create", "pull request create failed: GraphQL: No commits between main and jidoka/t_1")
+	github.FailOn("pr create", "pull request create failed: GraphQL: No commits between main and jidoka/j_1")
 	stepOnBranch(t)
 	var stdout, stderr bytes.Buffer
 	code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("B"), &stdout, &stderr, "test")
-	if code == 0 || stderr.String() != "jidoka: open the pull request: pull request create failed: GraphQL: No commits between main and jidoka/t_1\n" {
+	if code == 0 || stderr.String() != "jidoka: open the pull request: pull request create failed: GraphQL: No commits between main and jidoka/j_1\n" {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
 	}
 }
@@ -82,7 +82,7 @@ func TestPROpenOnForgejo(t *testing.T) {
 		}
 	}
 	server.Read(func() {
-		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17" || app.Pulls[0].Head != "jidoka/t_1" {
+		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17" || app.Pulls[0].Head != "jidoka/j_1" {
 			t.Fatalf("pulls = %+v", app.Pulls)
 		}
 	})

@@ -167,10 +167,10 @@ func TestGateApproveAndDeny(t *testing.T) {
 	if _, err := f.denyGate(t, plain.Id, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("deny of a working job: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if _, err := f.approveGate(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.approveGate(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("approve of a missing job: err = %v, want NOT_FOUND", err)
 	}
-	if _, err := f.denyGate(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.denyGate(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("deny of a missing job: err = %v, want NOT_FOUND", err)
 	}
 

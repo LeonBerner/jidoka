@@ -139,10 +139,10 @@ func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"find jidoka/t_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire"}
+	want := []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire"}
 	if !slices.Equal(gh.Calls, want) {
 		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
@@ -156,11 +156,11 @@ func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "sha2")
 	gh.PR.Labels = []string{"merge-gate:auto-merge", "bug"}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/t_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	// The unrelated bug label stays.
-	want := []string{"find jidoka/t_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire", "remove-label 7 merge-gate:auto-merge"}
+	want := []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire", "remove-label 7 merge-gate:auto-merge"}
 	if !slices.Equal(gh.Calls, want) {
 		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
@@ -182,7 +182,7 @@ func tripwireRepo(t *testing.T, path string, branch func(repo string)) []string 
 	write(t, filepath.Join(repo, path), skippedTestFile)
 	run(t, repo, "add", ".")
 	run(t, repo, "commit", "--quiet", "-m", "Start")
-	run(t, repo, "checkout", "--quiet", "-b", "jidoka/t_1")
+	run(t, repo, "checkout", "--quiet", "-b", "jidoka/j_1")
 	branch(repo)
 	run(t, repo, "add", "--all")
 	run(t, repo, "commit", "--quiet", "-m", "Change")

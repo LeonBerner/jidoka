@@ -684,7 +684,7 @@ func TestWebhookNotifierWaitContextBoundsWait(t *testing.T) {
 	})
 
 	notifier := NewWebhookNotifier(slow.URL, "", io.Discard)
-	notifier.Notify(jobstore.Job{ID: "t_wait_ctx", Job: jobs.Job{State: jobs.Failed}, Repo: "owner/repo", Title: "Slow"})
+	notifier.Notify(jobstore.Job{ID: "j_wait_ctx", Job: jobs.Job{State: jobs.Failed}, Repo: "owner/repo", Title: "Slow"})
 	<-started
 
 	shortCtx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)

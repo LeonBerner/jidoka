@@ -61,7 +61,7 @@ test("every control a keyboard reaches shows the focus ring", () => {
   const controls = {
     button: h(Button, null, "Start job"),
     "icon-button": h(IconButton, { label: "Retry step" }, "x"),
-    "copy-button": h(CopyButton, { value: "t_1" }),
+    "copy-button": h(CopyButton, { value: "j_1" }),
     input: h(Input),
     textarea: h(Textarea),
     select: h(Select, null, h("option", null, "ship")),

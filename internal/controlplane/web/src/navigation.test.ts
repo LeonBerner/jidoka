@@ -11,8 +11,8 @@ test("sign in, find a job, then read what its steps printed", async () => {
   const now = new Date().toISOString();
   const { IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, AgentService } = c;
   const { JobState, RunState, StepState, HistoryKind, PullRequestState } = c;
-  const done = c.job({ id: "t_new", state: JobState.DONE, repository: "owner/repo", pipeline: "coding", pullRequest: { number: 44, url: "https://github.com/owner/repo/pull/44", state: PullRequestState.OPEN }, title: "Center the toasts", createdBy: "alice", createdAt: now, updatedAt: now });
-  const older = c.create(c.JobSchema, { ...done, id: "t_old", title: "An older job", pullRequest: undefined, createdAt: c.at("2026-11-01T00:00:00Z") });
+  const done = c.job({ id: "j_new", state: JobState.DONE, repository: "owner/repo", pipeline: "coding", pullRequest: { number: 44, url: "https://github.com/owner/repo/pull/44", state: PullRequestState.OPEN }, title: "Center the toasts", createdBy: "alice", createdAt: now, updatedAt: now });
+  const older = c.create(c.JobSchema, { ...done, id: "j_old", title: "An older job", pullRequest: undefined, createdAt: c.at("2026-11-01T00:00:00Z") });
   const run = c.run({
     id: "run_1", runner: "runner-1", state: RunState.FAILED, startedAt: now, endedAt: now,
     steps: [{ name: "checkout", state: StepState.SUCCEEDED, duration: 5088 }, { name: "test", state: StepState.FAILED, duration: 900, error: "command exited with status 1" }, { name: "publish", state: StepState.SKIPPED }],
@@ -55,15 +55,15 @@ test("sign in, find a job, then read what its steps printed", async () => {
   whenSignedIn(AgentService.method.listAgents, () => ({ agents: [] }));
   whenSignedIn(JobService.method.createJob, async () => {
     await heldRun?.promise;
-    return { job: { id: "t_new", state: JobState.QUEUED }, created: true };
+    return { job: { id: "j_new", state: JobState.QUEUED }, created: true };
   });
   whenSignedIn(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }));
   whenSignedIn(JobService.method.getJob, async ({ jobId }) => {
-    if (jobId === "t_old") {
+    if (jobId === "j_old") {
       await oldJob.promise;
       return c.getJob({ job: older });
     }
-    if (jobId !== "t_new") throw new Error(`asked for job ${jobId}, which this test never opens`);
+    if (jobId !== "j_new") throw new Error(`asked for job ${jobId}, which this test never opens`);
     return c.getJob({
       job: done,
       history: [c.historyEntry({ id: 1n, kind: HistoryKind.REQUEST, author: "alice", body: "Center the toasts\n\nThey sit off to the right.", createdAt: now })],
@@ -95,7 +95,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(queryAll("[data-job-row] [data-job-title]").map(cell => cell.textContent)).toStrictEqual(["Center the toasts", "An older job"]);
   expect(query('nav a[aria-current="page"]').textContent).toBe("Jobs");
 
-  await click(query('a[href="#/jobs/t_new"]'));
+  await click(query('a[href="#/jobs/j_new"]'));
   await eventually(() => expect(query("h1").textContent).toBe("Center the toasts"));
   expect(query("[data-job-actions] [data-slot=status-badge]").textContent).toMatch(/Done/);
   expect(document.querySelector('a[href="https://github.com/owner/repo/pull/44"]')).toBeTruthy();
@@ -112,7 +112,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
   await eventually(() => expect(queryAll("[data-log]").some(pane => /Cloning into/.test(pane.textContent))).toBeTruthy());
   await click(buttonNamed("Run again"));
   await eventually(() => expect(api.calls(JobService.method.rerunJob).length).toBe(1));
-  expect(api.calls(JobService.method.rerunJob)[0].request.jobId).toBe("t_new");
+  expect(api.calls(JobService.method.rerunJob)[0].request.jobId).toBe("j_new");
 
   await navigate("#/dashboard");
   await eventually(() => expect(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent).toBe("2h 0m"));
@@ -183,9 +183,9 @@ test("sign in, find a job, then read what its steps printed", async () => {
   heldRun = undefined;
 
   // A reply for a job someone has left must not show under the next one.
-  await navigate("#/jobs/t_old");
-  await eventually(() => expect(api.calls(JobService.method.getJob).some(call => call.request.jobId === "t_old")).toBeTruthy());
-  await navigate("#/jobs/t_new");
+  await navigate("#/jobs/j_old");
+  await eventually(() => expect(api.calls(JobService.method.getJob).some(call => call.request.jobId === "j_old")).toBeTruthy());
+  await navigate("#/jobs/j_new");
   await eventually(() => expect(query("h1").textContent).toBe("Center the toasts"));
   await act(async () => { oldJob.resolve(); await new Promise(resolve => setTimeout(resolve, 50)); });
   expect(query("h1").textContent).toBe("Center the toasts");

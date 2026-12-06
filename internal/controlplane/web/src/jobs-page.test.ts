@@ -13,7 +13,7 @@ type JobFields = Omit<NonNullable<Parameters<typeof job>[0]>, "state"> & { state
 function makeJob(index: number, { state = "done", source = "api", minutesAgo = index, ...rest }: JobFields = {}) {
   const time = Date.UTC(2026, 10, 24, 12, 0, 0) - minutesAgo * 60_000;
   return job({
-    id: `t_${String(index).padStart(4, "0")}`,
+    id: `j_${String(index).padStart(4, "0")}`,
     title: `Job #${index}`,
     repository: "owner/repo",
     pipeline: "default",
@@ -250,7 +250,7 @@ test("Board cards show pipeline badges and Trigger source icon so parent and chi
 
   const jobs = [
     makeJob(1, { state: "done", source: "linear", minutesAgo: 2, title: "Ship billing v2", pipeline: "feature" }),
-    makeJob(2, { state: "working", source: "trigger", minutesAgo: 1, title: "Ship billing v2", pipeline: "deploy", parentId: "t_0001" }),
+    makeJob(2, { state: "working", source: "trigger", minutesAgo: 1, title: "Ship billing v2", pipeline: "deploy", parentId: "j_0001" }),
   ];
 
   await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));

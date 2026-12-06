@@ -34,16 +34,16 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
   const api = install()
     .on(JobService.method.listJobs, async (request, call) => {
       if (hold) await reopened.promise;
-      return listJobsFrom([c.job({ id: "t_1", title, state: JobState.RUNNING, repository: "owner/repo", pipeline: "coding", createdAt: now, updatedAt: now })])(request, call);
+      return listJobsFrom([c.job({ id: "j_1", title, state: JobState.RUNNING, repository: "owner/repo", pipeline: "coding", createdAt: now, updatedAt: now })])(request, call);
     })
-    .on(JobService.method.getJob, () => c.getJob({ job: c.job({ id: "t_1", title, state: JobState.RUNNING, repository: "owner/repo", pipeline: "coding", createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] }));
+    .on(JobService.method.getJob, () => c.getJob({ job: c.job({ id: "j_1", title, state: JobState.RUNNING, repository: "owner/repo", pipeline: "coding", createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] }));
   await openApp("#/jobs");
   await eventually(() => expect(cards()).toHaveLength(1));
   expect(cards()[0]).toContain("Center the toasts");
   expect(board(api), "the board is asked for once").toHaveLength(1);
 
   // Open the job. Jobs leaves the screen, but not the cache.
-  await click(query('a[href="#/jobs/t_1"]'));
+  await click(query('a[href="#/jobs/j_1"]'));
   await eventually(() => expect(query("h1").textContent).toBe("Center the toasts"));
 
   // The title changes while Jobs is not on screen, and Jobs is asked for again slowly.
@@ -67,7 +67,7 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
 test("approving a gate updates the job page, the inbox count and the inbox, and every Jobs board it was on, without a reload", async () => {
   let state = JobState.WAITING;
   const gate = { step: "approve-prod", message: "Promote to production?", waitingSince: now };
-  const gateJob = () => c.job({ id: "t_gate", title: "Promote the release", state, repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now, ...(state === JobState.WAITING ? { gate } : {}) });
+  const gateJob = () => c.job({ id: "j_gate", title: "Promote the release", state, repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now, ...(state === JobState.WAITING ? { gate } : {}) });
   const api = install()
     .on(JobService.method.listJobs, (request, call) => listJobsFrom([gateJob()])(request, call))
     .on(JobService.method.getJob, () => c.getJob({ job: gateJob(), runs: [c.run({ id: "run_1", state: state === JobState.WAITING ? c.RunState.WAITING : c.RunState.RUNNING, startedAt: now })] }))
@@ -82,7 +82,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(column("running"), "the job is not running yet").toBe(0);
 
   // Open the job, and decide its gate there.
-  await click(query('a[href="#/jobs/t_gate"]'));
+  await click(query('a[href="#/jobs/j_gate"]'));
   await eventually(() => expect(query("[data-gate]")));
   const reads = (method: Parameters<typeof api.calls>[0]) => api.calls(method).length;
   const jobReads = reads(JobService.method.getJob);
@@ -95,7 +95,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   await eventually(() => expect(inboxCount(), "the nav counts nothing waiting").toBe(""));
   expect(reads(JobService.method.getJob), "the job was read again once, by the write").toBe(jobReads + 1);
   expect(reads(JobService.method.listJobs), "and the inbox list with it").toBeGreaterThan(listReads);
-  expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "t_gate" }]]);
+  expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate" }]]);
 
   // The inbox shows the answer the shell already holds, and the board it was on reads it as running.
   await navigate("#/inbox");
@@ -111,8 +111,8 @@ test("an older answer cannot replace a newer one", async () => {
   // Only the page's poll timer is faked, so the test chooses when a poll fires.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });
-  const waiting = c.getJob({ job: c.job({ id: "t_1", title: "Promote the release", state: JobState.WAITING, gate: { step: "approve-prod", waitingSince: now }, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.WAITING, startedAt: now })] });
-  const running = c.getJob({ job: c.job({ id: "t_1", title: "Promote the release", state: JobState.RUNNING, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] });
+  const waiting = c.getJob({ job: c.job({ id: "j_1", title: "Promote the release", state: JobState.WAITING, gate: { step: "approve-prod", waitingSince: now }, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.WAITING, startedAt: now })] });
+  const running = c.getJob({ job: c.job({ id: "j_1", title: "Promote the release", state: JobState.RUNNING, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] });
   const slow = deferred<c.GetJobResponse>();
   let reads = 0;
   let approved = false;
@@ -124,7 +124,7 @@ test("an older answer cannot replace a newer one", async () => {
       if (reads === 2) return slow.promise;
       return approved ? running : waiting;
     });
-  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-gate]"));
 
   // The poll asks again, and the control plane is slow to answer: it still says waiting.
@@ -144,7 +144,7 @@ test("an older answer cannot replace a newer one", async () => {
 test("a read that failed shows its error, and an older answer arriving later does not hide it", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });
-  const view = c.getJob({ job: c.job({ id: "t_1", title: "Promote the release", state: JobState.RUNNING, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] });
+  const view = c.getJob({ job: c.job({ id: "j_1", title: "Promote the release", state: JobState.RUNNING, createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] });
   const slow = deferred<c.GetJobResponse>();
   let reads = 0;
   mockApi()
@@ -156,7 +156,7 @@ test("a read that failed shows its error, and an older answer arriving later doe
       if (reads === 2) return slow.promise;
       return connectFailure("internal", "the control plane is struggling");
     });
-  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-job-actions]"));
   await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
   expect(reads).toBe(2);

@@ -35,8 +35,8 @@ test("Runners shows where each runner runs, its slots and what it is doing", () 
   expect(runnerKindLabel("vm (seatbelt)")).toBe("");
   const runners = [
     runner({ name: "cluster", kind: "kubernetes", slots: 4, lastContact: ago(5), jobs: [
-      { runId: "r1", jobId: "t_1", title: "Add dark mode", startedAt: ago(120) },
-      { runId: "r2", jobId: "t_2", title: "Fix login", startedAt: ago(30) },
+      { runId: "r1", jobId: "j_1", title: "Add dark mode", startedAt: ago(120) },
+      { runId: "r2", jobId: "j_2", title: "Fix login", startedAt: ago(30) },
     ] }),
     runner({ name: "mac-mini", kind: "local", slots: 1, lastContact: ago(5), jobs: [] }),
     runner({ name: "docker-box", kind: "docker", slots: 2, lastContact: ago(5), jobs: [] }),
@@ -44,7 +44,7 @@ test("Runners shows where each runner runs, its slots and what it is doing", () 
     runner({ name: "sandboxed-mac", kind: "local (seatbelt)", slots: 1, lastContact: ago(5), jobs: [] }),
   ];
   const html = staticHtml(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 3, oldestQueuedAt: ago(250) }) }));
-  for (const want of [/Kubernetes/, /Local/, /Docker<\/span>/, /Docker \(runsc\)/, /Local \(seatbelt\)/, /2 of 4 slots busy/, /0 of 1 slot busy/, /5 of 5 online, 2 of 10 slots busy/, /href="#\/jobs\/t_1"/, /Add dark mode/, /Fix login/, /3 runs are waiting for a runner, the oldest for 4m 1\ds/]) expect(html).toMatch(want);
+  for (const want of [/Kubernetes/, /Local/, /Docker<\/span>/, /Docker \(runsc\)/, /Local \(seatbelt\)/, /2 of 4 slots busy/, /0 of 1 slot busy/, /5 of 5 online, 2 of 10 slots busy/, /href="#\/jobs\/j_1"/, /Add dark mode/, /Fix login/, /3 runs are waiting for a runner, the oldest for 4m 1\ds/]) expect(html).toMatch(want);
   expect(html).not.toMatch(/cannot start/);
 });
 

@@ -12,7 +12,7 @@ import { scanned } from "./test-files";
 import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, runEvents, stepStarted, processOutput, at, utf8, type ChildJobSchema, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
 const now = new Date().toISOString();
-const baseJob = { id: "t_1", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", createdAt: now, updatedAt: now };
+const baseJob = { id: "j_1", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", createdAt: now, updatedAt: now };
 
 // detail is a GetJob reply: the job, and what the call sends about it.
 const detail = (jobInit: Parameters<typeof job>[0] = {}, rest: Parameters<typeof getJob>[0] = {}) => getJob({ job: job({ ...baseJob, ...jobInit }), ...rest });
@@ -158,7 +158,7 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
   const api = jobApi()
     .on(JobService.method.getJob, () => view)
     .on(JobService.method.cancelJob, () => failCancel ? connectFailure("failed_precondition", "job has already ended") : {});
-  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-job-actions]"));
   // The page reads the job again after a change: the number of reads since it first loaded.
   const refreshes = () => api.calls(JobService.method.getJob).length - 1;
@@ -182,7 +182,7 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
 
   await click(cancelButton());
   await click(buttonNamed("Cancel job", query('[role="group"]')));
-  expect(cancels().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1" }]]);
+  expect(cancels().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1" }]]);
   await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
 
   failCancel = true;
@@ -208,11 +208,11 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
   const api = jobApi()
     .on(JobService.method.getJob, () => replies[Math.min(next++, replies.length - 1)])
     .on(JobService.method.rerunJob, () => ({}));
-  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await render(React.createElement(JobPage, { jobID: "j_1" }));
   const loads = () => api.calls(JobService.method.getJob).map(call => call.wire);
   const pass = (millis: number) => act(async () => { await vi.advanceTimersByTimeAsync(millis); });
 
-  expect(loads(), "the page asks for the job by its ID").toStrictEqual([{ jobId: "t_1" }]);
+  expect(loads(), "the page asks for the job by its ID").toStrictEqual([{ jobId: "j_1" }]);
   expect(api.calls(JobService.method.getJob)[0].http, "reading a job is a GET").toBe("GET");
 
   // Not before two seconds, then the job is asked for again and is terminal, done and merged.
@@ -227,7 +227,7 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
   const rerunButton = buttonNamed("Run again", query("[data-job-actions]"));
   expect(rerunButton, "expected Run again button on terminal job").toBeTruthy();
   await click(rerunButton);
-  expect(api.calls(JobService.method.rerunJob).map(call => call.wire)).toStrictEqual([{ jobId: "t_1" }]);
+  expect(api.calls(JobService.method.rerunJob).map(call => call.wire)).toStrictEqual([{ jobId: "j_1" }]);
   expect(loads().length).toBe(3);
   await pass(2000);
   expect(loads().length, "the job is running again, so it is polled again").toBe(4);
@@ -236,13 +236,13 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
 test("JobPage aborts the read of a job it leaves, and says what went wrong with a read that failed", async () => {
   let failing = true;
   const api = jobApi().on(JobService.method.getJob, () => failing ? connectFailure("not_found", "job not found") : detail({ state: JobState.DONE }));
-  await render(React.createElement(JobPage, { jobID: "t_gone" }));
+  await render(React.createElement(JobPage, { jobID: "j_gone" }));
   await eventually(() => query("[data-slot=error-banner]"));
   expect(query("[data-slot=error-banner]").textContent).toMatch(/job not found/);
   expect(query("[data-slot=error-banner]").textContent, "the code is not part of what a person reads").not.toMatch(/\[not_found\]/);
   expect(api.calls(JobService.method.getJob)[0].signal, "the read can be aborted").toBeTruthy();
   failing = false;
-  await render(React.createElement(JobPage, { key: "t_1", jobID: "t_1" }));
+  await render(React.createElement(JobPage, { key: "j_1", jobID: "j_1" }));
   await eventually(() => query("[data-job-head]"));
   expect(document.querySelector("[data-job-head]"), "the page shows the job it was given").toBeTruthy();
   expect(api.calls(JobService.method.getJob)[0].signal?.aborted, "leaving a job aborts its read").toBe(true);
@@ -358,20 +358,20 @@ test("clicking Retry from <step> asks RerunJob from that step and refreshes", as
     runs: [run({ id: "run_1", state: RunState.FAILED, failedStep: "review", hasCheckpoint: true, startedAt: now, endedAt: now })],
   });
   const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.rerunJob, () => ({}));
-  await render(React.createElement(JobPage, { jobID: "t_1" }));
+  await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-job-actions]"));
   const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
   const retryButton = buttonNamed("Retry from review", query("[data-job-actions]"));
   expect(retryButton, "expected Retry from review button").toBeTruthy();
   await click(retryButton);
-  expect(api.calls(JobService.method.rerunJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1", fromStep: "review" }]]);
+  expect(api.calls(JobService.method.rerunJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", fromStep: "review" }]]);
   await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
 
   const fullButton = buttonNamed("Run again", query("[data-job-actions]"));
   expect(fullButton, "expected Run again button").toBeTruthy();
   await click(fullButton);
-  expect(api.calls(JobService.method.rerunJob)[1].wire, "Run again names no step").toStrictEqual({ jobId: "t_1" });
+  expect(api.calls(JobService.method.rerunJob)[1].wire, "Run again names no step").toStrictEqual({ jobId: "j_1" });
   await eventually(() => expect(refreshes()).toBe(2));
 });
 
@@ -398,7 +398,7 @@ test("admin Delete job asks in place, then calls DeleteJob and navigates to #/jo
   let failDelete = false;
   const api = jobApi().on(JobService.method.deleteJob, () => failDelete ? connectFailure("failed_precondition", "the job is still running") : {});
   const view = detail({ state: JobState.PR_READY, pullRequest: pullRequest(12) }, { runs: [run({ id: "run_1", state: RunState.SUCCEEDED, startedAt: now, endedAt: now })] });
-  visit("#/jobs/t_1");
+  visit("#/jobs/j_1");
   await render(React.createElement(JobView, { detail: view, role: UserRole.ADMIN }));
 
   const question = '[data-job-actions] [role="group"][aria-label="Delete this job?"]';
@@ -427,13 +427,13 @@ test("admin Delete job asks in place, then calls DeleteJob and navigates to #/jo
   await click(found(deleteButton(), "Delete job button"));
   await click(found(confirmButton(), "Delete job confirmation"));
   expect(query('[data-job-actions] [role="alert"]').textContent).toMatch(/the job is still running/);
-  expect(window.location.hash).toBe("#/jobs/t_1");
+  expect(window.location.hash).toBe("#/jobs/j_1");
 
   // Confirmed delete succeeds and navigates back to #/jobs.
   failDelete = false;
   await click(found(deleteButton(), "Delete job button"));
   await click(found(confirmButton(), "Delete job confirmation"));
-  expect(api.calls(JobService.method.deleteJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1" }], ["POST", { jobId: "t_1" }]]);
+  expect(api.calls(JobService.method.deleteJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1" }], ["POST", { jobId: "j_1" }]]);
   expect(window.location.hash).toBe("#/jobs");
 });
 
@@ -524,7 +524,7 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
     runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve-prod", undefined, { kind: StepKind.GATE })] })],
   });
   const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
-  await render(React.createElement(JobPage, { jobID: "t_1", role: UserRole.MEMBER }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
   await eventually(() => query("[data-gate]"));
   const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
@@ -536,19 +536,19 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
   // Approve with a reason sends it and refreshes.
   await setValue(reasonInput(), "Looks good, ship it");
   await click(approveButton());
-  expect(approvals().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1", reason: "Looks good, ship it" }]]);
+  expect(approvals().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", reason: "Looks good, ship it" }]]);
   await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
   expect(reasonInput().value, "reason clears after successful decision").toBe("");
 
   // Deny with a reason sends it and refreshes.
   await setValue(reasonInput(), "Hold until after freeze");
   await click(denyButton());
-  expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_1", reason: "Hold until after freeze" }]]);
+  expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", reason: "Hold until after freeze" }]]);
   await eventually(() => expect(refreshes()).toBe(2));
 
   // Approve without a reason sends none.
   await click(approveButton());
-  expect(approvals()[1].wire).toStrictEqual({ jobId: "t_1" });
+  expect(approvals()[1].wire).toStrictEqual({ jobId: "j_1" });
   await eventually(() => expect(refreshes()).toBe(3));
 
   // Conflict error renders alert inside Gate panel.
@@ -563,7 +563,7 @@ test("JobView renders parent job link and inline chained pipeline cards below th
   const title = "Ship billing v2";
 
   const parentDetail = getJob({
-    job: job({ id: "t_parent", title, repository: "owner/repo", pipeline: "feature", state: JobState.DONE, source: "linear", createdBy: "alice", createdAt: stamp, updatedAt: stamp }),
+    job: job({ id: "j_parent", title, repository: "owner/repo", pipeline: "feature", state: JobState.DONE, source: "linear", createdBy: "alice", createdAt: stamp, updatedAt: stamp }),
     steps: pipelineOf("checkout", "build"),
     runs: [run({
       id: "run_parent",
@@ -575,7 +575,7 @@ test("JobView renders parent job link and inline chained pipeline cards below th
     })],
     children: [
       child({
-        id: "t_child_1",
+        id: "j_child_1",
         pipeline: "gpu-tests",
         state: JobState.RUNNING,
         title,
@@ -584,7 +584,7 @@ test("JobView renders parent job link and inline chained pipeline cards below th
         steps: [{ name: "checkout", state: StepState.SUCCEEDED, duration: 3000 }, { name: "benchmark", state: StepState.RUNNING }],
       }),
       child({
-        id: "t_child_2",
+        id: "j_child_2",
         pipeline: "deploy",
         state: JobState.WAITING,
         title,
@@ -595,7 +595,7 @@ test("JobView renders parent job link and inline chained pipeline cards below th
         steps: [{ name: "stage", state: StepState.SUCCEEDED, duration: 5000 }, { name: "approve-prod", state: StepState.WAITING }, { name: "prod", state: StepState.PENDING }],
       }),
       child({
-        id: "t_child_3",
+        id: "j_child_3",
         pipeline: "smoke",
         state: JobState.DONE,
         title,
@@ -611,28 +611,28 @@ test("JobView renders parent job link and inline chained pipeline cards below th
   expect(parentHTML).not.toMatch(/Parent job/);
   expect(parentHTML).toMatch(/<section data-slot="panel" aria-labelledby="[^"]+" class="[^"]*" data-chained="true">[\s\S]*?<h2 id="[^"]+"[^>]*>Chained pipelines<\/h2>/);
   expect(parentHTML.indexOf("Attempt 1") < parentHTML.indexOf("data-chained="), "chained pipelines appear connected below the parent pipeline").toBeTruthy();
-  expect(parentHTML).toMatch(/href="#\/jobs\/t_child_1"/);
+  expect(parentHTML).toMatch(/href="#\/jobs\/j_child_1"/);
   expect(parentHTML).toMatch(/data-chained-pipeline="true">gpu-tests<\/span>/);
-  expect(parentHTML).toMatch(/data-chained-job="t_child_1".*?data-andon="running"><svg[^>]*animate-spin-running[^>]*>.*?<\/svg>Running<\/span>/);
+  expect(parentHTML).toMatch(/data-chained-job="j_child_1".*?data-andon="running"><svg[^>]*animate-spin-running[^>]*>.*?<\/svg>Running<\/span>/);
   expect(parentHTML).toMatch(/From <code[^>]*>run-gpu<\/code>/);
   expect(parentHTML).toMatch(/On vm-gpu-1/);
   expect(parentHTML).toMatch(/aria-label="gpu-tests pipeline"/);
   expect(parentHTML).toMatch(/data-pipeline-name="true"[^>]*>benchmark<\/span><\/span><span data-pipeline-meta="true"[^>]*>Running<\/span>/);
 
-  expect(parentHTML).toMatch(/href="#\/jobs\/t_child_2"/);
+  expect(parentHTML).toMatch(/href="#\/jobs\/j_child_2"/);
   expect(parentHTML).toMatch(/data-chained-pipeline="true">deploy<\/span>/);
   expect(parentHTML).toMatch(/On merge/);
-  expect(parentHTML).toMatch(/data-chained-job="t_child_2".*?data-andon="attention"><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs approval<\/span>/);
+  expect(parentHTML).toMatch(/data-chained-job="j_child_2".*?data-andon="attention"><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs approval<\/span>/);
   expect(parentHTML).toMatch(/Waiting at <code[^>]*>approve-prod<\/code>: Promote to production\?/);
   expect(parentHTML).toMatch(/>Review gate<\/a>/);
   expect(parentHTML, "no em or en dashes in copy").not.toMatch(/[—–]/);
 
-  expect(parentHTML).toMatch(/href="#\/jobs\/t_child_3"/);
+  expect(parentHTML).toMatch(/href="#\/jobs\/j_child_3"/);
   expect(parentHTML).toMatch(/All 42 smoke checks passed\./);
 
   // pollJob keeps polling while any direct child is active (queued, running, waiting, waiting for checks)
   // and stops once all direct children finish (done, failed, cancelled, needs you).
-  const withChild = (init: Friendly<typeof ChildJobSchema>) => getJob({ job: parentDetail.job, runs: parentDetail.runs, children: [child({ id: "t_c", pipeline: "deploy", title: "Child", ...init })] });
+  const withChild = (init: Friendly<typeof ChildJobSchema>) => getJob({ job: parentDetail.job, runs: parentDetail.runs, children: [child({ id: "j_c", pipeline: "deploy", title: "Child", ...init })] });
   const active = { queued: { state: JobState.QUEUED }, running: { state: JobState.RUNNING }, waiting: { state: JobState.WAITING }, waiting_for_ci: { state: JobState.PR_READY, waitsForChecks: true } };
   for (const [name, init] of Object.entries(active)) expect(pollJob(withChild(init)), `pollJob must keep polling while child is ${name}`).toBe(true);
   const finished = { done: JobState.DONE, failed: JobState.FAILED, cancelled: JobState.CANCELLED, needs_you: JobState.PR_READY };
@@ -640,9 +640,9 @@ test("JobView renders parent job link and inline chained pipeline cards below th
 
   // Child job shows Parent job link and Trigger source, and omits chained pipelines when it has no children.
   const childHTML = staticView(
-    getJob({ job: job({ id: "t_child_1", title, repository: "owner/repo", pipeline: "deploy", state: JobState.RUNNING, source: "trigger", parentId: "t_parent", createdBy: "trigger", createdAt: stamp, updatedAt: stamp }) }),
+    getJob({ job: job({ id: "j_child_1", title, repository: "owner/repo", pipeline: "deploy", state: JobState.RUNNING, source: "trigger", parentId: "j_parent", createdBy: "trigger", createdAt: stamp, updatedAt: stamp }) }),
   );
-  expect(childHTML).toMatch(/<dt[^>]*>Parent job<\/dt><dd[^>]*><a data-slot="text-link" href="#\/jobs\/t_parent"[^>]*>t_parent<\/a><\/dd>/);
+  expect(childHTML).toMatch(/<dt[^>]*>Parent job<\/dt><dd[^>]*><a data-slot="text-link" href="#\/jobs\/j_parent"[^>]*>j_parent<\/a><\/dd>/);
   expect(childHTML).toMatch(/data-source="trigger".*?<span>Trigger<\/span>/);
   expect(childHTML).not.toMatch(/data-chained=/);
 });
@@ -654,7 +654,7 @@ test("gate-resumed runs render as one unified pipeline with pre-gate logs, resol
       stepStarted("spec", "2026-11-29T10:00:04Z"), processOutput("Wrote design spec\n"),
     ],
     run_2: [
-      stepStarted("checkout", "2026-11-29T10:20:00Z"), processOutput("Switched to a new branch 'jidoka/t_1'\n", "stderr"),
+      stepStarted("checkout", "2026-11-29T10:20:00Z"), processOutput("Switched to a new branch 'jidoka/j_1'\n", "stderr"),
       stepStarted("implement", "2026-11-29T10:20:02Z"), processOutput("Implemented feature\n"),
     ],
   });
@@ -884,7 +884,7 @@ test("the patch of a run that could not push is saved as a file from GetRunPatch
   let missing = false;
   const api = jobApi().on(RunService.method.getRunPatch, () => missing
     ? connectFailure("not_found", "run run_1 has no patch")
-    : { patch: utf8(text), fileName: "jidoka-t_1-run_1.patch" });
+    : { patch: utf8(text), fileName: "jidoka-j_1-run_1.patch" });
 
   const failed = (hasPatch: boolean) => detail({ state: JobState.FAILED }, { runs: [run({ id: "run_1", state: RunState.FAILED, hasPatch, startedAt: now, endedAt: now })] });
   expect(staticView(failed(true))).toMatch(/<button[^>]*>.*Download the change as a patch<\/button>/);
@@ -904,7 +904,7 @@ test("the patch of a run that could not push is saved as a file from GetRunPatch
   await click(download());
   await eventually(() => expect(saved.length).toBeGreaterThan(0));
   expect(api.calls(RunService.method.getRunPatch).map(call => [call.http, call.wire])).toStrictEqual([["GET", { runId: "run_1" }]]);
-  expect(saved, "it is saved under the name the control plane gave it").toStrictEqual([{ download: "jidoka-t_1-run_1.patch", href: "blob:patch", connected: true }]);
+  expect(saved, "it is saved under the name the control plane gave it").toStrictEqual([{ download: "jidoka-j_1-run_1.patch", href: "blob:patch", connected: true }]);
   expect(await blobs[0].text(), "with the patch's bytes").toBe(text);
   expect(document.querySelector("a[download]"), "the temporary link is removed").toBe(null);
 
@@ -923,14 +923,14 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
   });
   onTestFinished(() => { Reflect.deleteProperty(navigator, "clipboard"); });
 
-  const view = detail({ id: "t_copy123", title: "Ship copy button", state: JobState.DONE }, { runs: [] });
+  const view = detail({ id: "j_copy123", title: "Ship copy button", state: JobState.DONE }, { runs: [] });
 
   // Render as viewer too to verify read-only users still get the copy control.
   await render(React.createElement(JobView, { detail: view, role: UserRole.VIEWER }));
 
   const idValue = document.querySelector("[data-job-head] [data-job-id] code");
-  expect(idValue?.textContent).toBe("t_copy123");
-  const copyBtn = query('[data-job-head] button[aria-label="Copy job ID t_copy123"]');
+  expect(idValue?.textContent).toBe("j_copy123");
+  const copyBtn = query('[data-job-head] button[aria-label="Copy job ID j_copy123"]');
   expect(copyBtn, "expected accessible copy job ID button in job header").toBeTruthy();
   const status = () => query('[data-job-head] [data-slot="copy-status"][role="status"]').textContent;
   expect(status()).toBe("");
@@ -945,12 +945,12 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
 
   // 1. Primary Clipboard API path copies raw ID, shows Copied feedback, and resets after timeout.
   await click(copyBtn);
-  expect(copied).toStrictEqual(["t_copy123"]);
+  expect(copied).toStrictEqual(["j_copy123"]);
   expect(copyBtn.getAttribute("aria-label")).toBe("Copied");
   expect(status(), "a screen reader hears that it copied").toBe("Copied");
   expect(scheduled.length, "copied state must schedule a reset timer").toBe(1);
   await act(async () => scheduled[0]());
-  expect(copyBtn.getAttribute("aria-label")).toBe("Copy job ID t_copy123");
+  expect(copyBtn.getAttribute("aria-label")).toBe("Copy job ID j_copy123");
   expect(status()).toBe("");
 
   // 2. Fallback to document.execCommand("copy") when navigator.clipboard is unavailable.
@@ -967,18 +967,18 @@ test("JobView displays copyable job ID with Copied feedback, execCommand fallbac
   };
   onTestFinished(() => { Reflect.deleteProperty(document, "execCommand"); });
   const withID = (id: string) => detail({ id, title: "Ship copy button", state: JobState.DONE }, { runs: [] });
-  await render(React.createElement(JobView, { detail: withID("t_fallback9"), role: UserRole.ADMIN }));
-  const fallbackBtn = query('[data-job-head] button[aria-label="Copy job ID t_fallback9"]');
+  await render(React.createElement(JobView, { detail: withID("j_fallback9"), role: UserRole.ADMIN }));
+  const fallbackBtn = query('[data-job-head] button[aria-label="Copy job ID j_fallback9"]');
   expect(fallbackBtn, "switching job ID resets copy button state").toBeTruthy();
   await click(fallbackBtn);
   expect(execCount, "should fall back to document.execCommand('copy')").toBe(1);
-  expect(execCopiedText).toBe("t_fallback9");
+  expect(execCopiedText).toBe("j_fallback9");
   expect(fallbackBtn.getAttribute("aria-label")).toBe("Copied");
 
   // 3. When clipboard is completely unavailable, fails gracefully with an alert and no crash.
   document.execCommand = () => false;
-  await render(React.createElement(JobView, { detail: withID("t_nocopy"), role: UserRole.ADMIN }));
-  const failBtn = query('[data-job-head] button[aria-label="Copy job ID t_nocopy"]');
+  await render(React.createElement(JobView, { detail: withID("j_nocopy"), role: UserRole.ADMIN }));
+  const failBtn = query('[data-job-head] button[aria-label="Copy job ID j_nocopy"]');
   expect(failBtn).toBeTruthy();
   await click(failBtn);
   expect(failBtn.getAttribute("aria-label")).toBe("Couldn’t copy");

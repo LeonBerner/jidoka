@@ -574,7 +574,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 	if err != nil {
 		return Job{}, false, err
 	}
-	id = "t_" + id
+	id = "j_" + id
 	var job Job
 	created := false
 	err = s.inTx(ctx, func(tx transaction) error {

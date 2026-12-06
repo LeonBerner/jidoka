@@ -9,7 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 )
 
-var change = forge.PRChange{Head: "jidoka/t_1", Base: "release", Title: "Use Postgres", Body: "## Summary\n\nUses Postgres."}
+var change = forge.PRChange{Head: "jidoka/j_1", Base: "release", Title: "Use Postgres", Body: "## Summary\n\nUses Postgres."}
 
 func TestOpenPRCreatesThePullRequest(t *testing.T) {
 	host := &forgetest.Step{NextNumber: 7}
@@ -42,7 +42,7 @@ func TestOpenPRUpdatesTheOpenPullRequestInsteadOfOpeningAnother(t *testing.T) {
 	if len(host.Created) != 1 || !slices.Equal(host.Edited, []forge.PRChange{again}) {
 		t.Fatalf("created = %+v, edited = %+v", host.Created, host.Edited)
 	}
-	if want := []string{"find jidoka/t_1", "create jidoka/t_1", "find jidoka/t_1", "edit 7"}; !slices.Equal(host.Calls, want) {
+	if want := []string{"find jidoka/j_1", "create jidoka/j_1", "find jidoka/j_1", "edit 7"}; !slices.Equal(host.Calls, want) {
 		t.Fatalf("calls = %q, want %q", host.Calls, want)
 	}
 }
@@ -63,7 +63,7 @@ func TestOpenPROpensANewPullRequestWhenTheOldOneIsSettled(t *testing.T) {
 }
 
 func TestOpenPRSaysWhatTheForgeRefused(t *testing.T) {
-	refusal := errors.New("No commits between main and jidoka/t_1")
+	refusal := errors.New("No commits between main and jidoka/j_1")
 	host := &forgetest.Step{CreateErr: refusal}
 	_, err := OpenPR(t.Context(), host, testRepo, change)
 	if !errors.Is(err, refusal) || err.Error() != refusal.Error() {
@@ -72,7 +72,7 @@ func TestOpenPRSaysWhatTheForgeRefused(t *testing.T) {
 }
 
 func TestOpenPRNeedsABranchAndATitle(t *testing.T) {
-	for _, bad := range []forge.PRChange{{Title: "x"}, {Head: "jidoka/t_1"}} {
+	for _, bad := range []forge.PRChange{{Title: "x"}, {Head: "jidoka/j_1"}} {
 		host := &forgetest.Step{}
 		if _, err := OpenPR(t.Context(), host, testRepo, bad); err == nil || len(host.Calls) != 0 {
 			t.Fatalf("OpenPR(%+v) = %v, calls = %q", bad, err, host.Calls)

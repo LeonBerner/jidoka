@@ -149,7 +149,7 @@ var mcpTools = []mcpTool{
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"id": map[string]any{"type": "string", "description": "Job ID (e.g. t_...)."},
+				"id": map[string]any{"type": "string", "description": "Job ID (e.g. j_...)."},
 			},
 			"required":             []string{"id"},
 			"additionalProperties": false,
@@ -163,7 +163,7 @@ var mcpTools = []mcpTool{
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"id":        map[string]any{"type": "string", "description": "Job ID (e.g. t_...)."},
+				"id":        map[string]any{"type": "string", "description": "Job ID (e.g. j_...)."},
 				"step":      map[string]any{"type": "string", "description": "Optional step name to filter output to."},
 				"after":     map[string]any{"type": "integer", "description": "Event sequence cursor; return only output after this sequence.", "minimum": 0},
 				"run_id":    map[string]any{"type": "string", "description": "Optional run ID (defaults to the job's latest run)."},
@@ -181,7 +181,7 @@ var mcpTools = []mcpTool{
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"id": map[string]any{"type": "string", "description": "Job ID to cancel (e.g. t_...)."},
+				"id": map[string]any{"type": "string", "description": "Job ID to cancel (e.g. j_...)."},
 			},
 			"required":             []string{"id"},
 			"additionalProperties": false,
@@ -195,7 +195,7 @@ var mcpTools = []mcpTool{
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"id":     map[string]any{"type": "string", "description": "Job ID waiting at a gate (e.g. t_...)."},
+				"id":     map[string]any{"type": "string", "description": "Job ID waiting at a gate (e.g. j_...)."},
 				"reason": map[string]any{"type": "string", "description": "Optional approval note (trimmed and capped to 1024 bytes)."},
 			},
 			"required":             []string{"id"},
@@ -210,7 +210,7 @@ var mcpTools = []mcpTool{
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"id":     map[string]any{"type": "string", "description": "Job ID waiting at a gate (e.g. t_...)."},
+				"id":     map[string]any{"type": "string", "description": "Job ID waiting at a gate (e.g. j_...)."},
 				"reason": map[string]any{"type": "string", "description": "Optional denial reason (trimmed and capped to 1024 bytes)."},
 			},
 			"required":             []string{"id"},
@@ -225,7 +225,7 @@ var mcpTools = []mcpTool{
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"job_id": map[string]any{"type": "string", "description": "Job ID to rerun (e.g. t_...)."},
+				"job_id": map[string]any{"type": "string", "description": "Job ID to rerun (e.g. j_...)."},
 			},
 			"required":             []string{"job_id"},
 			"additionalProperties": false,

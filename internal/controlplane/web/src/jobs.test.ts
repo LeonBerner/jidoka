@@ -65,10 +65,10 @@ test("the board puts each job in Queued, Running, Review or Done", () => {
 });
 
 test("each running job carries the step it is on and its last action", () => {
-  const job = runnerJob({ jobId: "t_1", step: "work", action: "Run go test ./..." });
-  const found = runningJobs([runner({ jobs: [job] }), runner({ jobs: [{ jobId: "t_2" }] }), runner()]);
-  expect(found.get("t_1")).toBe(job);
-  expect([...found.keys()]).toStrictEqual(["t_1", "t_2"]);
+  const job = runnerJob({ jobId: "j_1", step: "work", action: "Run go test ./..." });
+  const found = runningJobs([runner({ jobs: [job] }), runner({ jobs: [{ jobId: "j_2" }] }), runner()]);
+  expect(found.get("j_1")).toBe(job);
+  expect([...found.keys()]).toStrictEqual(["j_1", "j_2"]);
 });
 
 test("a job's pull request says whether it is open, merged or closed", () => {

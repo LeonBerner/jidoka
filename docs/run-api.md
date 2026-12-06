@@ -72,7 +72,7 @@ The response is the job, and whether this call created it. A repeated key answer
 ```json
 {
   "job": {
-    "id": "t_cc205867de0efc0e",
+    "id": "j_cc205867de0efc0e",
     "title": "Deploy the latest release to staging.",
     "state": "JOB_STATE_QUEUED",
     "repository": "owner/name",
@@ -115,7 +115,7 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
 {
   "jobs": [
     {
-      "id": "t_cc205867de0efc0e",
+      "id": "j_cc205867de0efc0e",
       "title": "Deploy the latest release to staging.",
       "state": "JOB_STATE_WAITING",
       "repository": "owner/name",
@@ -129,7 +129,7 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
         "message": "Promote to production?",
         "waitingSince": "2026-11-22T15:02:00Z"
       },
-      "parentId": "t_aa104756cd9deb0d"
+      "parentId": "j_aa104756cd9deb0d"
     }
   ],
   "total": 1,
@@ -146,19 +146,19 @@ each step, the jobs it started (`children`), the pipeline's steps and what keeps
 curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
   -H "Authorization: Bearer $JIDOKA_TOKEN" \
   --data-urlencode "connect=v1" --data-urlencode "encoding=json" \
-  --data-urlencode 'message={"jobId": "t_cc205867de0efc0e"}'
+  --data-urlencode 'message={"jobId": "j_cc205867de0efc0e"}'
 ```
 
 <!-- jidoka.v1.JobService/GetJob request -->
 ```json
-{"jobId": "t_cc205867de0efc0e"}
+{"jobId": "j_cc205867de0efc0e"}
 ```
 
 <!-- jidoka.v1.JobService/GetJob response -->
 ```json
 {
   "job": {
-    "id": "t_cc205867de0efc0e",
+    "id": "j_cc205867de0efc0e",
     "title": "Deploy the latest release to staging.",
     "state": "JOB_STATE_PR_READY",
     "repository": "owner/name",
@@ -256,7 +256,7 @@ A run that could not push its change saves it as a patch (`hasPatch` on the run)
 
 <!-- jidoka.v1.RunService/GetRunPatch response -->
 ```json
-{"patch": "RnJvbSA3ZjNhMQo=", "fileName": "t_cc205867de0efc0e.patch"}
+{"patch": "RnJvbSA3ZjNhMQo=", "fileName": "j_cc205867de0efc0e.patch"}
 ```
 
 ```sh
@@ -278,27 +278,27 @@ or, for approval, the gate's step has left the pipeline.
 curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
   -H "Authorization: Bearer $JIDOKA_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"jobId": "t_cc205867de0efc0e", "reason": "Smoke tests look good."}'
+  -d '{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good."}'
 ```
 
 <!-- jidoka.v1.JobService/ApproveGate request -->
 ```json
-{"jobId": "t_cc205867de0efc0e", "reason": "Smoke tests look good."}
+{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good."}
 ```
 
 <!-- jidoka.v1.JobService/ApproveGate response -->
 ```json
-{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 <!-- jidoka.v1.JobService/DenyGate request -->
 ```json
-{"jobId": "t_cc205867de0efc0e", "reason": "Not before the freeze ends."}
+{"jobId": "j_cc205867de0efc0e", "reason": "Not before the freeze ends."}
 ```
 
 <!-- jidoka.v1.JobService/DenyGate response -->
 ```json
-{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 `jidoka.v1.JobService/CancelJob` stops a job that has not ended, or that holds a pull request for review. The pull request stays open.
@@ -306,12 +306,12 @@ It fails with `failed_precondition` for a job that ended.
 
 <!-- jidoka.v1.JobService/CancelJob request -->
 ```json
-{"jobId": "t_cc205867de0efc0e"}
+{"jobId": "j_cc205867de0efc0e"}
 ```
 
 <!-- jidoka.v1.JobService/CancelJob response -->
 ```json
-{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 `jidoka.v1.JobService/RerunJob` runs a job that ended again, on the same branch. With `fromStep` it carries on from
@@ -321,19 +321,19 @@ must come after `checkout` and not after the step that failed). It fails with `f
 
 <!-- jidoka.v1.JobService/RerunJob request -->
 ```json
-{"jobId": "t_cc205867de0efc0e", "fromStep": "implement"}
+{"jobId": "j_cc205867de0efc0e", "fromStep": "implement"}
 ```
 
 <!-- jidoka.v1.JobService/RerunJob response -->
 ```json
-{"job": {"id": "t_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 `jidoka.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It needs a full-scope token.
 
 <!-- jidoka.v1.JobService/DeleteJob request -->
 ```json
-{"jobId": "t_cc205867de0efc0e"}
+{"jobId": "j_cc205867de0efc0e"}
 ```
 
 <!-- jidoka.v1.JobService/DeleteJob response -->

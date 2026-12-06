@@ -170,7 +170,7 @@ func reload(t *testing.T, store *Store, id string) Job {
 func TestCreateJobHasIDBranchAndFirstEntry(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
-	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "t_") || job.State != jobs.Working || job.Branch() != "jidoka/"+job.ID {
+	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "j_") || job.State != jobs.Working || job.Branch() != "jidoka/"+job.ID {
 		t.Fatalf("job = %+v", job)
 	}
 	entries, err := store.Entries(t.Context(), job.ID)
@@ -987,7 +987,7 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	if turns, _ := store.TurnsSinceHuman(t.Context(), job.ID); turns != 0 {
 		t.Fatalf("turns = %d", turns)
 	}
-	if _, err := store.Rerun(t.Context(), "t_missing", "alice"); err != ErrNotFound {
+	if _, err := store.Rerun(t.Context(), "j_missing", "alice"); err != ErrNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
@@ -1290,7 +1290,7 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 
 	t.Run("missing", func(t *testing.T) {
 		store := openStore(t)
-		if err := store.DeleteJob(ctx, "t_missing"); !errors.Is(err, ErrNotFound) {
+		if err := store.DeleteJob(ctx, "j_missing"); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("missing job = %v, want ErrNotFound", err)
 		}
 	})

@@ -53,7 +53,7 @@ test("a key with a message answers the requests whose fields equal it, and the k
       "GET /api/jidoka.v1.JobService/ListJobs": answer("any"),
       'GET /api/jidoka.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD"}': answer("board"),
       'GET /api/jidoka.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD","states":["JOB_STATE_FAILED"]}': answer("failed board"),
-      'POST /api/jidoka.v1.JobService/CancelJob {"jobId":"t_1"}': answer("cancelled"),
+      'POST /api/jidoka.v1.JobService/CancelJob {"jobId":"j_1"}': answer("cancelled"),
     },
   };
   const list = (message: Record<string, JsonValue>) => respond(scenario, "GET", `/api/jidoka.v1.JobService/ListJobs?connect=v1&encoding=json&message=${encodeURIComponent(JSON.stringify(message))}`).body;
@@ -62,8 +62,8 @@ test("a key with a message answers the requests whose fields equal it, and the k
   expect(list({ view: "JOB_LIST_VIEW_BOARD", doneLimit: 20 })).toBe("board");
   expect(list({ view: "JOB_LIST_VIEW_BOARD", states: ["JOB_STATE_FAILED"] })).toBe("failed board");
   expect(list({ view: "JOB_LIST_VIEW_BOARD", states: ["JOB_STATE_DONE"] })).toBe("board");
-  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"t_1","extra":1}').body).toBe("cancelled");
-  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"t_2"}').status).toBe(404);
+  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"j_1","extra":1}').body).toBe("cancelled");
+  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"j_2"}').status).toBe(404);
 });
 
 test("a scenario that answers a procedure replaces everything its base answers for it", () => {

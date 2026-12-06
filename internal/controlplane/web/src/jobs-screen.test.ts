@@ -13,11 +13,11 @@ const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOStri
 const job = (id: string, title: string, fields: Parameters<typeof buildJob>[0]) => buildJob({ id, title, repository: "acme/api", pipeline: "default", source: "web", createdAt: at(5), updatedAt: at(5), ...fields });
 
 const jobs = [
-  job("t_gate", "Approve the deploy", { state: JobState.WAITING, gate: { step: "deploy", message: "Promote build 41?" } }),
-  job("t_review", "Review the schema change", { state: JobState.PR_READY, pullRequest: { number: 7, state: PullRequestState.OPEN, url: "https://github.com/acme/api/pull/7" } }),
-  job("t_fail", "Fix the flaky retry test", { state: JobState.FAILED, source: "linear" }),
-  job("t_done", "Rename the settings route", { state: JobState.DONE }),
-  job("t_queued", "Upgrade the Go toolchain", { state: JobState.QUEUED }),
+  job("j_gate", "Approve the deploy", { state: JobState.WAITING, gate: { step: "deploy", message: "Promote build 41?" } }),
+  job("j_review", "Review the schema change", { state: JobState.PR_READY, pullRequest: { number: 7, state: PullRequestState.OPEN, url: "https://github.com/acme/api/pull/7" } }),
+  job("j_fail", "Fix the flaky retry test", { state: JobState.FAILED, source: "linear" }),
+  job("j_done", "Rename the settings route", { state: JobState.DONE }),
+  job("j_queued", "Upgrade the Go toolchain", { state: JobState.QUEUED }),
 ];
 
 const jobsPage = () => React.createElement(JobsPage, { jobs, runners: [], loaded: true });
@@ -79,14 +79,14 @@ test("every row and card shows its state as an andon badge, and jobs waiting on 
     expect(badge, `${card.dataset.jobCard} has a status badge`).toBeTruthy();
     expect(attention.test(card.className), `${card.dataset.jobCard} is on the attention ground only if it waits on a person`).toBe(badge.dataset.andon === "attention");
   }
-  const gate = query('[data-job-card="t_gate"] [data-slot="status-badge"]');
+  const gate = query('[data-job-card="j_gate"] [data-slot="status-badge"]');
   expect(gate.textContent).toBe("Needs approval");
   expect(gate.title).toBe("Gate (deploy): Promote build 41?");
 
   await click(buttonNamed("List", query('[aria-label="Show jobs as"]')));
   const waiting = queryAll("[data-job-row]").filter(row => attention.test(row.className)).map(row => row.dataset.jobRow);
-  expect(waiting.sort()).toStrictEqual(["t_gate", "t_review"]);
-  const expected: Record<string, string> = { t_gate: "attention", t_review: "attention", t_fail: "stopped", t_done: "done", t_queued: "queued" };
+  expect(waiting.sort()).toStrictEqual(["j_gate", "j_review"]);
+  const expected: Record<string, string> = { j_gate: "attention", j_review: "attention", j_fail: "stopped", j_done: "done", j_queued: "queued" };
   for (const row of queryAll("[data-job-row]")) {
     const lead = query(":scope > :first-child", row);
     expect(lead.dataset.column, "the state leads each row").toBe("status");
@@ -101,8 +101,8 @@ test("on a phone each job is one row of its title, state, repository and age", a
   expect(query('[data-slot="table"]').className, "and the table is everyone else's").toMatch(/\bmax-sm:hidden\b/);
   const items = queryAll("[data-job-item]", stack);
   expect(items.length).toBe(jobs.length);
-  const gate = query('[data-job-item="t_gate"]', stack);
-  expect(query('a[href="#/jobs/t_gate"]', gate).textContent).toBe("Approve the deploy");
+  const gate = query('[data-job-item="j_gate"]', stack);
+  expect(query('a[href="#/jobs/j_gate"]', gate).textContent).toBe("Approve the deploy");
   expect(query("a", gate).className, "the title is never cut off").not.toMatch(/\btruncate\b|line-clamp/);
   expect(query('[data-slot="status-badge"]', gate).textContent).toBe("Needs approval");
   expect(gate.textContent).toMatch(/acme\/api/);

@@ -3,11 +3,11 @@ import { job, JobState, UserRole } from "./test-fixtures";
 import type { InboxItem } from "@/inbox";
 import { filterCommands, jobResultLimit, paletteCommands, type PaletteCommand } from "@/palette";
 
-const gate: InboxItem = { kind: "gate", since: undefined, job: job({ id: "t_gate", title: "Backfill the region column", repository: "acme/api", state: JobState.WAITING, gate: { step: "approve-migration" } }) };
-const failed: InboxItem = { kind: "failed", since: undefined, job: job({ id: "t_failed", title: "Backport the fix", repository: "acme/api", state: JobState.FAILED }) };
+const gate: InboxItem = { kind: "gate", since: undefined, job: job({ id: "j_gate", title: "Backfill the region column", repository: "acme/api", state: JobState.WAITING, gate: { step: "approve-migration" } }) };
+const failed: InboxItem = { kind: "failed", since: undefined, job: job({ id: "j_failed", title: "Backport the fix", repository: "acme/api", state: JobState.FAILED }) };
 const jobs = [
-  job({ id: "t_a1", title: "Add cursor pagination", repository: "acme/api" }),
-  job({ id: "t_b2", title: "Paginate the runners table", repository: "acme/web" }),
+  job({ id: "j_a1", title: "Add cursor pagination", repository: "acme/api" }),
+  job({ id: "j_b2", title: "Paginate the runners table", repository: "acme/web" }),
 ];
 const labels = (commands: PaletteCommand[]) => commands.map(command => command.label);
 
@@ -20,7 +20,7 @@ test("with no search the palette lists gates, actions, every page and each Setti
     "Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "Pipelines and agents", "My Account",
   ]);
   expect(commands.find(command => command.id === "new-job")?.keys, "the N shortcut shows beside its command").toStrictEqual(["N"]);
-  expect(commands[0]?.approve).toBe("t_gate");
+  expect(commands[0]?.approve).toBe("j_gate");
   expect(commands[0]?.detail).toBe("approve-migration in acme/api");
   expect(commands.find(command => command.label === "Overview")?.href).toBe("#/settings/overview");
 });
@@ -34,7 +34,7 @@ test("a viewer is offered no new job, and only the Settings pages a viewer has",
 test("jobs are found by title, ID or repository", () => {
   const commands = paletteCommands({ role: UserRole.ADMIN, jobs });
   expect(labels(filterCommands(commands, "cursor"))).toStrictEqual(["Add cursor pagination"]);
-  expect(labels(filterCommands(commands, "t_b2"))).toStrictEqual(["Paginate the runners table"]);
+  expect(labels(filterCommands(commands, "j_b2"))).toStrictEqual(["Paginate the runners table"]);
   expect(labels(filterCommands(commands, "acme/web"))).toStrictEqual(["Paginate the runners table"]);
   expect(labels(filterCommands(commands, "API cursor")), "every word must match, in any case").toStrictEqual(["Add cursor pagination"]);
 });
@@ -44,17 +44,17 @@ test("a match at the start of a name comes first in its group", () => {
 });
 
 test("a search lists at most a few jobs", () => {
-  const many = Array.from({ length: 20 }, (_, index) => job({ id: `t_${index}`, title: `Fix bug ${index}`, repository: "acme/api" }));
+  const many = Array.from({ length: 20 }, (_, index) => job({ id: `j_${index}`, title: `Fix bug ${index}`, repository: "acme/api" }));
   expect(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs: many }), "fix").length).toBe(jobResultLimit);
 });
 
 test("a job ID the palette has not loaded still opens", () => {
-  const results = filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), " t_zz9 ");
-  expect(results.map(command => [command.label, command.href])).toStrictEqual([["Open job t_zz9", "#/jobs/t_zz9"]]);
-  expect(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), "t_a1").length, "a loaded job is not offered twice").toBe(1);
+  const results = filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), " j_zz9 ");
+  expect(results.map(command => [command.label, command.href])).toStrictEqual([["Open job j_zz9", "#/jobs/j_zz9"]]);
+  expect(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), "j_a1").length, "a loaded job is not offered twice").toBe(1);
 });
 
 test("a gate is found by its job's title, step or ID", () => {
   const commands = paletteCommands({ role: UserRole.ADMIN, inbox: [gate] });
-  for (const query of ["approve", "region", "migration", "t_gate"]) expect(filterCommands(commands, query)[0].approve, query).toBe("t_gate");
+  for (const query of ["approve", "region", "migration", "j_gate"]) expect(filterCommands(commands, query)[0].approve, query).toBe("j_gate");
 });

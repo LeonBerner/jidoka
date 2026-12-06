@@ -111,7 +111,7 @@ func TestJobProceduresGetListAndCancel(t *testing.T) {
 	if got := f.getJob(t, created.Id); got.Id != created.Id {
 		t.Fatalf("job = %v", got)
 	}
-	if _, err := f.getJobAs(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.getJobAs(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing job: err = %v", err)
 	}
 

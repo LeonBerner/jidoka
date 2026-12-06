@@ -12,7 +12,7 @@ const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
 
 const fleet = [
-  runner({ name: "busy-box", kind: "docker", slots: 2, lastContact: ago(5), jobs: [{ runId: "r1", jobId: "t_1", title: "Add dark mode", step: "implement", startedAt: ago(120) }] }),
+  runner({ name: "busy-box", kind: "docker", slots: 2, lastContact: ago(5), jobs: [{ runId: "r1", jobId: "j_1", title: "Add dark mode", step: "implement", startedAt: ago(120) }] }),
   runner({ name: "idle-box", kind: "local", slots: 1, lastContact: ago(5), jobs: [] }),
   runner({ name: "lost-box", kind: "local", slots: 1, lastContact: ago(3600), jobs: [] }),
 ];
@@ -29,8 +29,8 @@ test("each runner leads with its state as an andon badge: busy is running, onlin
   ]);
   for (const row of queryAll("[data-runner]", screen)) expect(row.querySelector("[data-slot=meter]")?.textContent?.includes("busy"), "every runner shows its slots as a meter").toBe(true);
   expect(query('[data-runner="busy-box"] [data-slot=meter]', screen).textContent).toBe("1 of 2 slots busy");
-  const job = query('[data-runner="busy-box"] [data-runner-job="t_1"]', screen);
-  expect(query("a", job).getAttribute("href")).toBe("#/jobs/t_1");
+  const job = query('[data-runner="busy-box"] [data-runner-job="j_1"]', screen);
+  expect(query("a", job).getAttribute("href")).toBe("#/jobs/j_1");
   expect(query("[data-slot=code]", job).textContent).toBe("implement");
   expect(query("time", job).textContent).toBe("2m 0s");
 });

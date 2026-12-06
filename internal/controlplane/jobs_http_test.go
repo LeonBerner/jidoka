@@ -194,7 +194,7 @@ func TestGetJobReturnsHistoryRunsAndFigures(t *testing.T) {
 	if detail.History[0].Kind != jidokav1.HistoryKind_HISTORY_KIND_REQUEST || detail.History[0].Body != "Do it" || detail.Runs[0].State != jidokav1.RunState_RUN_STATE_RUNNING {
 		t.Fatalf("detail = %v", detail)
 	}
-	if _, err := f.getJobAs(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.getJobAs(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -209,7 +209,7 @@ func TestCancelConflictsOnceEnded(t *testing.T) {
 	if _, err := f.cancelJob(t, job.ID, f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("second cancel: err = %v", err)
 	}
-	if _, err := f.cancelJob(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.cancelJob(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
@@ -257,7 +257,7 @@ func TestARunsSavedPatchDownloads(t *testing.T) {
 }
 
 func TestPatchNameKeepsOnlySafeCharacters(t *testing.T) {
-	if got := patchName(`t_1"; x=y`); got != "t_1xy.patch" {
+	if got := patchName(`j_1"; x=y`); got != "j_1xy.patch" {
 		t.Fatalf("name = %q", got)
 	}
 	if got := patchName(`"`); got != "change.patch" {
@@ -500,7 +500,7 @@ func TestRerunJobAndPipelineSteps(t *testing.T) {
 	if _, err := f.rerunJob(t, job.ID, "", ""); codeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("no token: err = %v", err)
 	}
-	if _, err := f.rerunJob(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.rerunJob(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
@@ -884,15 +884,15 @@ func TestDeleteJob(t *testing.T) {
 	}
 
 	// A missing job is NOT_FOUND for an admin, PERMISSION_DENIED for any other token, UNAUTHENTICATED without one.
-	if err := f.deleteJob(t, "t_missing", ""); codeOf(err) != connect.CodeUnauthenticated {
+	if err := f.deleteJob(t, "j_missing", ""); codeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthenticated delete: err = %v", err)
 	}
 	for name, tok := range map[string]string{"run": runTok, "read": readTok, "runner": runnerTok} {
-		if err := f.deleteJob(t, "t_missing", tok); codeOf(err) != connect.CodePermissionDenied {
+		if err := f.deleteJob(t, "j_missing", tok); codeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("%s delete: err = %v, want PERMISSION_DENIED", name, err)
 		}
 	}
-	if err := f.deleteJob(t, "t_missing", adminTok); codeOf(err) != connect.CodeNotFound {
+	if err := f.deleteJob(t, "j_missing", adminTok); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("admin delete of a missing job: err = %v", err)
 	}
 

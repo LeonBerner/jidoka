@@ -78,7 +78,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 	if err != nil || figures.FeedbackRounds != 1 || figures.Tokens != 400 || *figures.HumanCommits != 3 || !figures.Merged || *figures.Cost != 4 {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
-	if _, err := store.JobFigures(ctx, "t_missing"); err != ErrNotFound {
+	if _, err := store.JobFigures(ctx, "j_missing"); err != ErrNotFound {
 		t.Fatalf("error = %v", err)
 	}
 }

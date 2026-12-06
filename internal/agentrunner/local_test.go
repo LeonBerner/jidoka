@@ -33,10 +33,10 @@ func newLocal(t *testing.T, runnerConfig config.Runner) (*Local, string) {
 func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
 		RunID:         localRun,
-		JobID:         "t_0123456789abcdef",
+		JobID:         "j_0123456789abcdef",
 		Pipeline:      "default",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/t_0123456789abcdef",
+		Branch:        "jidoka/j_0123456789abcdef",
 		Vars:          map[string]string{"repo": "owner/repo"},
 		Prompt:        "THE PROMPT",
 		Steps:         steps,
@@ -78,7 +78,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(data, "work", localRun)
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/t_0123456789abcdef", "JIDOKA_JOB_ID=t_0123456789abcdef", "GIT_AUTHOR_NAME=bot"} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/j_0123456789abcdef", "JIDOKA_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot"} {
 		if !strings.Contains(string(environment), want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}

@@ -19,9 +19,9 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 
 		req := runnerv1.RunRequest{
 			RunID:         runID,
-			JobID:         "t_parent",
+			JobID:         "j_parent",
 			Pipeline:      "build",
-			Branch:        "jidoka/t_parent",
+			Branch:        "jidoka/j_parent",
 			Prompt:        "Build and test",
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
@@ -100,9 +100,9 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 
 		req := runnerv1.RunRequest{
 			RunID:         runID,
-			JobID:         "t_parent",
+			JobID:         "j_parent",
 			Pipeline:      "pipeline",
-			Branch:        "jidoka/t_parent",
+			Branch:        "jidoka/j_parent",
 			Prompt:        "Pipeline",
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
@@ -162,11 +162,11 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		data := t.TempDir()
 		req := runnerv1.RunRequest{
 			RunID:         "run_111122223333444455556666",
-			JobID:         "t_child",
-			ParentJobID:   "t_parent_123",
+			JobID:         "j_child",
+			ParentJobID:   "j_parent_123",
 			MergeSHA:      "abc123def456",
 			Pipeline:      "deploy",
-			Branch:        "jidoka/t_child",
+			Branch:        "jidoka/j_child",
 			Prompt:        "Deploy",
 			TimeoutMillis: 30_000,
 			GitName:       "bot",
@@ -187,8 +187,8 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		if res.State != StateSucceeded {
 			t.Fatalf("State = %s, err = %q", res.State, res.Error)
 		}
-		if res.Report == nil || res.Report.Summary != "t_parent_123|abc123def456" {
-			t.Fatalf("Report = %+v, want t_parent_123|abc123def456", res.Report)
+		if res.Report == nil || res.Report.Summary != "j_parent_123|abc123def456" {
+			t.Fatalf("Report = %+v, want j_parent_123|abc123def456", res.Report)
 		}
 	})
 }

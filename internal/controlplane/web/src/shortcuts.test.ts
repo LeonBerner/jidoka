@@ -94,7 +94,7 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
     .on(c.PipelineService.method.listPipelines, () => ({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [{ name: "checkout", agents: [] }] }] }))
     .on(c.AgentService.method.listAgents, () => ({ agents: [] }))
     .on(c.AutomationService.method.listAutomations, () => ({ automations: [] }))
-    .on(c.JobService.method.getJob, () => ({ job: c.job({ id: "t_1", title: "Sample", state: c.JobState.DONE, repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: Date.now(), updatedAt: Date.now() }) }));
+    .on(c.JobService.method.getJob, () => ({ job: c.job({ id: "j_1", title: "Sample", state: c.JobState.DONE, repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: Date.now(), updatedAt: Date.now() }) }));
   await openApp("#/jobs");
 
   await eventually(() => expect(query("h1").textContent).toBe("Jobs"));

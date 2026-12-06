@@ -243,7 +243,7 @@ test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tu
   });
   const eventsByRun = {
     run_1: [started("checkout"), output("original clone\n"), started("plan"), output("wrote spec\n")],
-    run_2: [started("checkout"), output("Switched to a new branch 'jidoka/t_1'\n"), started("implement"), output("implemented feature\n"), started("publish"), output("opened PR\n")],
+    run_2: [started("checkout"), output("Switched to a new branch 'jidoka/j_1'\n"), started("implement"), output("implemented feature\n"), started("publish"), output("opened PR\n")],
   };
   const approved = job({ state: JobState.DONE, gate: { decision: GateDecision.APPROVED, decidedBy: "alice", reason: "Looks solid" } });
   const history = [historyEntry({ kind: HistoryKind.COMMENT, author: "alice", body: 'Approved gate "approve-plan": Looks solid', createdAt: "2026-11-29T11:59:55Z" })];
@@ -266,7 +266,7 @@ test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tu
   expect(stitched.list[2].restore?.runner).toBe("vm-2");
   expect(stitched.list[2].restore?.state).toBe("succeeded");
   expect(stitched.list[2].restore?.durationMillis).toBe(2000);
-  expect(stitched.list[2].restore?.output).toBe("Switched to a new branch 'jidoka/t_1'\n");
+  expect(stitched.list[2].restore?.output).toBe("Switched to a new branch 'jidoka/j_1'\n");
   expect(stitched.list[3].output).toBe("implemented feature\n");
   // Active duration sums 34s + 62s = 1m 36s, excluding the 2h gate pause.
   expect(executionDuration([run1, run2])).toBe("1m 36s");

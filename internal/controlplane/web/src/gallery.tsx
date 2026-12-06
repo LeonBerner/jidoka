@@ -52,11 +52,11 @@ const pullRequest = (state: PullRequestState) => create(JobSchema, { pullRequest
 const risk = (risk: MergeRisk, reason = "") => create(JobSchema, { mergeGate: { risk, reason } });
 
 const jobs: { id: string; title: string; state: AndonState; label: string; updated: string }[] = [
-  { id: "t_8f2c41", title: "Fix flaky retry test in the queue worker", state: "stopped", label: "Failed", updated: "4m ago" },
-  { id: "t_77ab09", title: "Approve the schema migration for billing", state: "attention", label: "Needs approval", updated: "9m ago" },
-  { id: "t_5d1e3a", title: "Upgrade the Go toolchain", state: "running", label: "Running", updated: "just now" },
-  { id: "t_2b9c70", title: "Add pagination to the runners API", state: "queued", label: "Queued", updated: "12m ago" },
-  { id: "t_19f4d2", title: "Rename the settings route", state: "done", label: "Merged", updated: "2h ago" },
+  { id: "j_8f2c41", title: "Fix flaky retry test in the queue worker", state: "stopped", label: "Failed", updated: "4m ago" },
+  { id: "j_77ab09", title: "Approve the schema migration for billing", state: "attention", label: "Needs approval", updated: "9m ago" },
+  { id: "j_5d1e3a", title: "Upgrade the Go toolchain", state: "running", label: "Running", updated: "just now" },
+  { id: "j_2b9c70", title: "Add pagination to the runners API", state: "queued", label: "Queued", updated: "12m ago" },
+  { id: "j_19f4d2", title: "Rename the settings route", state: "done", label: "Merged", updated: "2h ago" },
 ];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -86,7 +86,7 @@ function Buttons() {
       <IconButton label="Retry step" size="sm"><RefreshCw aria-hidden="true" /></IconButton>
       <IconButton label="Pipeline settings"><Settings2 aria-hidden="true" /></IconButton>
       <IconButton label="Delete runner" disabled><Trash2 aria-hidden="true" /></IconButton>
-      <CopyButton value="t_8f2c41" label="Copy job ID" />
+      <CopyButton value="j_8f2c41" label="Copy job ID" />
       <IconButton label="Open runners" href="#/gallery"><ChevronRight aria-hidden="true" /></IconButton>
     </Row>
     <Row label="Links">
@@ -383,7 +383,7 @@ function Drawings() {
 function Pipelines() {
   return <Section title="Pipeline strip">
     <Row label="A run: each node says how far its step got">
-      <PipelineStrip label="Pipeline of t_8f2c41" className="w-full">
+      <PipelineStrip label="Pipeline of j_8f2c41" className="w-full">
         <PipelineNode glyph={<StatusIcon state="done" />} name="checkout" nameClassName="font-medium text-text-primary" meta="4s" metaClassName="text-text-secondary" label="checkout: Done" />
         <PipelineNode glyph={<StatusIcon state="stopped" />} name="implement" nameClassName="font-medium text-text-primary" meta="Failed after 6m 12s" metaClassName="text-(--status-stopped-fg)" edge="stopped" label="implement: Failed"
           footer={<AgentBadges agents={[{ name: "implement", harness: "claude", model: "claude-opus-5-5" }]} step="implement" compact className="mt-1 w-full flex-col items-start" />} />
@@ -403,7 +403,7 @@ function Pipelines() {
 
 function Mono() {
   return <Section title="Code and disclosure">
-    <p className="text-base">Job <Code>t_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
+    <p className="text-base">Job <Code>j_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
     <CodeBlock>{`$ go test ./internal/queue/...
 --- FAIL: TestRetryBackoff (0.42s)
     retry_test.go:88: attempt 3 started before its backoff ended
@@ -412,7 +412,7 @@ FAIL	github.com/acme/api/internal/queue	1.204s`}</CodeBlock>
       <p className="pb-3 text-base text-pretty">Fix the flaky retry test in the queue worker.</p>
     </Disclosure>
     <Disclosure summary="Workspace restored on build-02" defaultOpen>
-      <CodeBlock>{`Switched to a new branch 'jidoka/t_8f2c41'`}</CodeBlock>
+      <CodeBlock>{`Switched to a new branch 'jidoka/j_8f2c41'`}</CodeBlock>
     </Disclosure>
   </Section>;
 }

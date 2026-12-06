@@ -19,10 +19,10 @@ const testRunID = "run_0123456789abcdef01234567"
 func stepsRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
 		RunID:         testRunID,
-		JobID:         "t_1",
+		JobID:         "j_1",
 		Pipeline:      "coding",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/t_1",
+		Branch:        "jidoka/j_1",
 		Vars:          map[string]string{"repo": "owner/repo"},
 		Prompt:        "THE PROMPT",
 		Steps:         steps,
@@ -69,7 +69,7 @@ func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 	out, err := os.ReadFile(filepath.Join(workspace.Directory, "out"))
-	if err != nil || string(out) != "t_1|coding|owner/repo|jidoka/t_1|jidoka-bot|THE PROMPT" {
+	if err != nil || string(out) != "j_1|coding|owner/repo|jidoka/j_1|jidoka-bot|THE PROMPT" {
 		t.Fatalf("out = %q, err = %v", out, err)
 	}
 	if len(result.Stages) != 2 || result.Stages[0].State != string(StateSucceeded) || result.Stages[1].Kind != "step" {
@@ -540,7 +540,7 @@ func TestStepsReceivePipelineInputsWithoutCollidingWithBuiltins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "owner/repo|false|jidoka/t_1|coding|staging|release/2026|true|set:"
+	want := "owner/repo|false|jidoka/j_1|coding|staging|release/2026|true|set:"
 	if string(out) != want {
 		t.Fatalf("out = %q, want %q", string(out), want)
 	}

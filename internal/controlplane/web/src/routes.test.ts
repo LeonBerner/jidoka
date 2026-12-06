@@ -23,7 +23,7 @@ test("Settings with no page, or one it does not have, opens the overview", () =>
 test("the old setup page redirects to the Settings overview", () => {
   expect(redirectFor("#/setup")).toBe("#/settings/overview");
   expect(redirectFor("#setup")).toBe("#/settings/overview");
-  for (const hash of ["", "#/", "#/jobs", "#/jobs/t_1", "#/dashboard"]) expect(redirectFor(hash), hash).toBe("");
+  for (const hash of ["", "#/", "#/jobs", "#/jobs/j_1", "#/dashboard"]) expect(redirectFor(hash), hash).toBe("");
 });
 
 test("the app opens on the dashboard, and unknown routes return to it", () => {
@@ -32,7 +32,7 @@ test("the app opens on the dashboard, and unknown routes return to it", () => {
 });
 
 test("a job has its own route", () => {
-  expect(routeFromHash("#/jobs/t_123")).toStrictEqual({ view: "job", jobID: "t_123" });
+  expect(routeFromHash("#/jobs/j_123")).toStrictEqual({ view: "job", jobID: "j_123" });
   expect(routeFromHash(jobHref("t/1"))).toStrictEqual({ view: "job", jobID: "t/1" });
 });
 
@@ -48,7 +48,7 @@ const addresses: [string, Route][] = [
   ["#/dashboard", { view: "dashboard", jobID: "" }],
   ["#/jobs", { view: "jobs", jobID: "" }],
   ["#/jobs/", { view: "jobs", jobID: "" }],
-  ["#/jobs/t_123", { view: "job", jobID: "t_123" }],
+  ["#/jobs/j_123", { view: "job", jobID: "j_123" }],
   ["#/automations", { view: "automations", jobID: "" }],
   ["#/new", { view: "new", jobID: "" }],
   ["#/runners", { view: "runners", jobID: "" }],
@@ -93,7 +93,7 @@ test("a nav item goes to its page, and Settings to the first one the role may se
   expect(navHref("inbox")).toBe("#/inbox");
   expect(navHref("settings", UserRole.ADMIN)).toBe("#/settings/overview");
   expect(navHref("settings", UserRole.VIEWER)).toBe("#/settings/account");
-  expect(navPage(routeFromHash("#/jobs/t_1"))).toBe("jobs");
+  expect(navPage(routeFromHash("#/jobs/j_1"))).toBe("jobs");
   expect(navPage(routeFromHash("#/new"))).toBe("jobs");
   expect(navPage(routeFromHash("#/settings/github"))).toBe("settings");
 });

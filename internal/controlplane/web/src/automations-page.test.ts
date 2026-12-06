@@ -41,7 +41,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
       spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Review open pull requests and summarize blockers." },
       nextDue: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
       editable: false,
-      lastJob: { job: job({ id: "t_last1", state: JobState.DONE, repository: "owner/app", pipeline: "default", title: "nightly-review", createdAt: updatedAt, updatedAt }), outcome: "Reviewed 2 PRs." },
+      lastJob: { job: job({ id: "j_last1", state: JobState.DONE, repository: "owner/app", pipeline: "default", title: "nightly-review", createdAt: updatedAt, updatedAt }), outcome: "Reviewed 2 PRs." },
     }),
     automation({
       name: "manual-codex-audit",
@@ -76,7 +76,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
         failNextRun = false;
         return connectFailure("invalid_argument", "prompt cannot be empty");
       }
-      return { job: { id: `t_run_${runs}`, state: JobState.QUEUED, repository: "owner/app", title: "nightly-review" }, created: true };
+      return { job: { id: `j_run_${runs}`, state: JobState.QUEUED, repository: "owner/app", title: "nightly-review" }, created: true };
     });
   const wires = <I extends DescMessage>(method: DescMethodUnary<I>) => api.calls(method).map(call => call.wire);
 
@@ -91,7 +91,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   expect(rows[0].textContent).toMatch(/File/);
   expect(rows[0].textContent).toMatch(/0 9 \* \* 1-5/);
   expect(rows[0].textContent).toMatch(/Done/);
-  expect(query("a[data-last-run]", rows[0]).getAttribute("href")).toBe("#/jobs/t_last1");
+  expect(query("a[data-last-run]", rows[0]).getAttribute("href")).toBe("#/jobs/j_last1");
   expect(rows[0].querySelector('button[aria-label="Edit nightly-review"]')).toBe(null);
 
   // Row 1: UI-managed manual automation with Codex override.
@@ -126,7 +126,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await submit();
   await eventually(() => expect(wires(runAutomation).length).toBe(1));
   expect(wires(runAutomation)[0], "a run left as saved overrides nothing").toStrictEqual({ name: "nightly-review" });
-  expect(window.location.hash).toBe("#/jobs/t_run_1");
+  expect(window.location.hash).toBe("#/jobs/j_run_1");
 
   // Reopen Run, override repo + pipeline + harness + model + prompt, verify Reset and submit override.
   window.location.hash = "#/automations";
@@ -154,7 +154,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     model: "gpt-5-codex",
     prompt: "Focus only on security PRs.",
   });
-  expect(window.location.hash).toBe("#/jobs/t_run_3");
+  expect(window.location.hash).toBe("#/jobs/j_run_3");
 
   // Edit UI-managed automation and verify runs_on labels are preserved on update.
   await click(query('button[aria-label="Edit manual-codex-audit"]'));
@@ -199,7 +199,7 @@ test("Automations dialogs edit and override pipeline inputs when the selected pi
       automations = [...automations, automation({ name, spec, editable: true })];
       return { automation: { name } };
     })
-    .on(runAutomation, () => ({ job: { id: "t_deploy_run", state: JobState.QUEUED }, created: true }));
+    .on(runAutomation, () => ({ job: { id: "j_deploy_run", state: JobState.QUEUED }, created: true }));
   await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
 
