@@ -2,12 +2,11 @@ package identity
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
 const (
@@ -42,15 +41,16 @@ func (s *Store) CreateOAuthTransaction(ctx context.Context, provider, state, pkc
 	if returnTo == "" {
 		returnTo = "/"
 	}
-	var inviteArg any
-	if inviteID != "" {
-		inviteArg = inviteID
-	}
-	_, err = s.q().ExecContext(ctx, `
-		INSERT INTO oauth_transactions(id_hash, provider, state, pkce_verifier, return_to, invite_id, expires_at, created_at)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
-		hashToken(secret), provider, state, pkceVerifier, returnTo, inviteArg, database.Stamp(exp), database.Stamp(now),
-	)
+	err = s.pool.InsertOAuthTransaction(ctx, sqlitedb.InsertOAuthTransactionParams{
+		IDHash:       hashToken(secret),
+		Provider:     provider,
+		State:        state,
+		PkceVerifier: pkceVerifier,
+		ReturnTo:     returnTo,
+		InviteID:     orNull(inviteID),
+		ExpiresAt:    database.Stamp(exp),
+		CreatedAt:    database.Stamp(now),
+	})
 	if err != nil {
 		return "", err
 	}
@@ -63,28 +63,20 @@ func (s *Store) ConsumeOAuthTransaction(ctx context.Context, secret string) (OAu
 	if !strings.HasPrefix(secret, OAuthCookiePrefix) {
 		return OAuthTransaction{}, ErrNotFound
 	}
-	hash := hashToken(secret)
-	nowStamp := database.Stamp(s.now().UTC())
-	var (
-		out        OAuthTransaction
-		inviteID   sql.NullString
-		expiresStr string
-		createdStr string
-	)
-	err := s.q().QueryRowContext(ctx, `
-		DELETE FROM oauth_transactions
-		WHERE id_hash = ? AND expires_at > ?
-		RETURNING provider, state, pkce_verifier, return_to, invite_id, expires_at, created_at`,
-		hash, nowStamp,
-	).Scan(&out.Provider, &out.State, &out.PKCEVerifier, &out.ReturnTo, &inviteID, &expiresStr, &createdStr)
-	if errors.Is(err, sql.ErrNoRows) {
-		return OAuthTransaction{}, ErrNotFound
-	}
+	row, err := s.pool.TakeOAuthTransaction(ctx, sqlitedb.TakeOAuthTransactionParams{
+		IDHash: hashToken(secret),
+		Now:    database.Stamp(s.now().UTC()),
+	})
 	if err != nil {
-		return OAuthTransaction{}, err
+		return OAuthTransaction{}, found(err)
 	}
-	out.InviteID = inviteID.String
-	out.ExpiresAt = *database.ParseTime(sql.NullString{String: expiresStr, Valid: true})
-	out.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-	return out, nil
+	return OAuthTransaction{
+		Provider:     row.Provider,
+		State:        row.State,
+		PKCEVerifier: row.PkceVerifier,
+		ReturnTo:     row.ReturnTo,
+		InviteID:     row.InviteID.String,
+		ExpiresAt:    parseStamp(row.ExpiresAt),
+		CreatedAt:    parseStamp(row.CreatedAt),
+	}, nil
 }

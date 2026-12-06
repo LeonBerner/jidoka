@@ -2,7 +2,6 @@ package identity
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
 const (
@@ -63,40 +63,7 @@ func (s *Store) CreateTokenSession(ctx context.Context, tokenID, userAgent, ipAd
 	if strings.TrimSpace(tokenID) == "" {
 		return "", Session{}, errors.New("token ID is required")
 	}
-	idHex, err := randomHex(16)
-	if err != nil {
-		return "", Session{}, err
-	}
-	secretHex, err := randomHex(32)
-	if err != nil {
-		return "", Session{}, err
-	}
-	id := "ses_" + idHex
-	secret := SessionPrefix + secretHex
-	now := s.now().UTC()
-	idleExp := now.Add(SessionIdleTTL)
-	absExp := now.Add(SessionAbsoluteTTL)
-	ua := truncateField(userAgent, 512)
-	ip := truncateField(ipAddress, 128)
-	_, err = s.q().ExecContext(ctx,
-		`INSERT INTO sessions(id,token_hash,auth_method,user_id,token_id,user_agent,ip_address,created_at,last_seen_at,idle_expires_at,expires_at)
-		 VALUES(?,?,?,NULL,?,?,?,?,?,?,?)`,
-		id, hashToken(secret), AuthMethodToken, tokenID, ua, ip, database.Stamp(now), database.Stamp(now), database.Stamp(idleExp), database.Stamp(absExp),
-	)
-	if err != nil {
-		return "", Session{}, err
-	}
-	return secret, Session{
-		ID:            id,
-		AuthMethod:    AuthMethodToken,
-		TokenID:       tokenID,
-		UserAgent:     ua,
-		IPAddress:     ip,
-		CreatedAt:     now,
-		LastSeenAt:    now,
-		IdleExpiresAt: idleExp,
-		ExpiresAt:     absExp,
-	}, nil
+	return s.createSession(ctx, Session{AuthMethod: AuthMethodToken, TokenID: tokenID}, userAgent, ipAddress)
 }
 
 // CreateUserSession creates a browser session backed by a human user account.
@@ -105,6 +72,12 @@ func (s *Store) CreateUserSession(ctx context.Context, userID, userAgent, ipAddr
 	if strings.TrimSpace(userID) == "" {
 		return "", Session{}, errors.New("user ID is required")
 	}
+	return s.createSession(ctx, Session{AuthMethod: AuthMethodGitHub, UserID: userID}, userAgent, ipAddress)
+}
+
+// createSession stores a session for the owner that session names, and returns
+// the cookie secret with the session.
+func (s *Store) createSession(ctx context.Context, session Session, userAgent, ipAddress string) (string, Session, error) {
 	idHex, err := randomHex(16)
 	if err != nil {
 		return "", Session{}, err
@@ -113,32 +86,32 @@ func (s *Store) CreateUserSession(ctx context.Context, userID, userAgent, ipAddr
 	if err != nil {
 		return "", Session{}, err
 	}
-	id := "ses_" + idHex
 	secret := SessionPrefix + secretHex
 	now := s.now().UTC()
-	idleExp := now.Add(SessionIdleTTL)
-	absExp := now.Add(SessionAbsoluteTTL)
-	ua := truncateField(userAgent, 512)
-	ip := truncateField(ipAddress, 128)
-	_, err = s.q().ExecContext(ctx,
-		`INSERT INTO sessions(id,token_hash,auth_method,user_id,token_id,user_agent,ip_address,created_at,last_seen_at,idle_expires_at,expires_at)
-		 VALUES(?,?,?,?,NULL,?,?,?,?,?,?)`,
-		id, hashToken(secret), AuthMethodGitHub, userID, ua, ip, database.Stamp(now), database.Stamp(now), database.Stamp(idleExp), database.Stamp(absExp),
-	)
+	session.ID = "ses_" + idHex
+	session.UserAgent = truncateField(userAgent, 512)
+	session.IPAddress = truncateField(ipAddress, 128)
+	session.CreatedAt = now
+	session.LastSeenAt = now
+	session.IdleExpiresAt = now.Add(SessionIdleTTL)
+	session.ExpiresAt = now.Add(SessionAbsoluteTTL)
+	err = s.pool.InsertSession(ctx, sqlitedb.InsertSessionParams{
+		ID:            session.ID,
+		TokenHash:     hashToken(secret),
+		AuthMethod:    session.AuthMethod,
+		UserID:        orNull(session.UserID),
+		TokenID:       orNull(session.TokenID),
+		UserAgent:     session.UserAgent,
+		IpAddress:     session.IPAddress,
+		CreatedAt:     database.Stamp(now),
+		LastSeenAt:    database.Stamp(now),
+		IdleExpiresAt: database.Stamp(session.IdleExpiresAt),
+		ExpiresAt:     database.Stamp(session.ExpiresAt),
+	})
 	if err != nil {
 		return "", Session{}, err
 	}
-	return secret, Session{
-		ID:            id,
-		AuthMethod:    AuthMethodGitHub,
-		UserID:        userID,
-		UserAgent:     ua,
-		IPAddress:     ip,
-		CreatedAt:     now,
-		LastSeenAt:    now,
-		IdleExpiresAt: idleExp,
-		ExpiresAt:     absExp,
-	}, nil
+	return secret, session, nil
 }
 
 // AuthenticateSession validates an opaque browser session cookie value, joins
@@ -151,87 +124,47 @@ func (s *Store) AuthenticateSession(ctx context.Context, secret string) (Session
 	now := s.now().UTC()
 	nowStamp := database.Stamp(now)
 	cutoff := database.Stamp(now.Add(-tokenUseInterval))
-	hash := hashToken(secret)
 
-	var (
-		auth       SessionAuth
-		userID     sql.NullString
-		tokenID    sql.NullString
-		expiresStr string
-		stale      bool
-		tName      sql.NullString
-		tRole      sql.NullString
-		tScope     sql.NullString
-		tRevoked   sql.NullString
-		uRole      sql.NullString
-		uLogin     sql.NullString
-		uEmail     sql.NullString
-		uName      sql.NullString
-		uAvatar    sql.NullString
-		uDisabled  sql.NullString
-	)
-	err := s.q().QueryRowContext(ctx, `
-		SELECT
-			s.id, s.auth_method, s.user_id, s.token_id, s.expires_at, (s.last_seen_at < ?),
-			t.name, t.role, t.scope, t.revoked_at,
-			u.role, u.github_login, u.email, u.name, u.avatar_url, u.disabled_at
-		FROM sessions s
-		LEFT JOIN tokens t ON s.token_id = t.id
-		LEFT JOIN users u ON s.user_id = u.id
-		WHERE s.token_hash = ?
-		  AND s.revoked_at IS NULL
-		  AND s.idle_expires_at > ?
-		  AND s.expires_at > ?`,
-		cutoff, hash, nowStamp, nowStamp,
-	).Scan(
-		&auth.SessionID, &auth.AuthMethod, &userID, &tokenID, &expiresStr, &stale,
-		&tName, &tRole, &tScope, &tRevoked,
-		&uRole, &uLogin, &uEmail, &uName, &uAvatar, &uDisabled,
-	)
-	if errors.Is(err, sql.ErrNoRows) {
-		return SessionAuth{}, ErrNotFound
-	}
+	row, err := s.pool.GetLiveSession(ctx, sqlitedb.GetLiveSessionParams{Cutoff: cutoff, TokenHash: hashToken(secret), Now: nowStamp})
 	if err != nil {
-		return SessionAuth{}, err
+		return SessionAuth{}, found(err)
 	}
+	auth := SessionAuth{SessionID: row.ID, AuthMethod: row.AuthMethod}
 
 	switch auth.AuthMethod {
 	case AuthMethodToken:
-		if !tokenID.Valid || !tName.Valid || tRevoked.Valid {
+		if !row.TokenID.Valid || !row.TokenName.Valid || row.TokenRevokedAt.Valid {
 			return SessionAuth{}, ErrNotFound
 		}
-		auth.TokenID = tokenID.String
-		auth.Name = tName.String
-		auth.TokenRole = tRole.String
-		auth.TokenScope = tScope.String
-		auth.Role = ScopeToUserRole(tScope.String)
+		auth.TokenID = row.TokenID.String
+		auth.Name = row.TokenName.String
+		auth.TokenRole = row.TokenRole.String
+		auth.TokenScope = row.TokenScope.String
+		auth.Role = ScopeToUserRole(row.TokenScope.String)
 	case AuthMethodGitHub:
-		if !userID.Valid || !uRole.Valid || uDisabled.Valid {
+		if !row.UserID.Valid || !row.UserRole.Valid || row.UserDisabledAt.Valid {
 			return SessionAuth{}, ErrNotFound
 		}
-		auth.UserID = userID.String
-		auth.Role = uRole.String
-		auth.GitHubLogin = uLogin.String
-		auth.Email = uEmail.String
-		auth.DisplayName = uName.String
-		auth.AvatarURL = uAvatar.String
-		auth.Name = uLogin.String
+		auth.UserID = row.UserID.String
+		auth.Role = row.UserRole.String
+		auth.GitHubLogin = row.UserGithubLogin.String
+		auth.Email = row.UserEmail.String
+		auth.DisplayName = row.UserName.String
+		auth.AvatarURL = row.UserAvatarUrl.String
+		auth.Name = row.UserGithubLogin.String
 		if auth.Name == "" {
-			auth.Name = uName.String
+			auth.Name = row.UserName.String
 		}
 	default:
 		return SessionAuth{}, fmt.Errorf("unknown session auth_method %q", auth.AuthMethod)
 	}
 
-	if stale {
+	if row.Stale {
 		newIdle := now.Add(SessionIdleTTL)
-		if absExp := database.ParseTime(sql.NullString{String: expiresStr, Valid: true}); absExp != nil && newIdle.After(*absExp) {
+		if absExp := database.ParseTime(orNull(row.ExpiresAt)); absExp != nil && newIdle.After(*absExp) {
 			newIdle = *absExp
 		}
-		_, err = s.q().ExecContext(ctx,
-			`UPDATE sessions SET last_seen_at=?, idle_expires_at=? WHERE id=? AND revoked_at IS NULL AND last_seen_at<?`,
-			nowStamp, database.Stamp(newIdle), auth.SessionID, cutoff,
-		)
+		err = s.pool.TouchSession(ctx, sqlitedb.TouchSessionParams{Now: nowStamp, IdleExpiresAt: database.Stamp(newIdle), ID: auth.SessionID, Cutoff: cutoff})
 		if err != nil {
 			return SessionAuth{}, err
 		}
@@ -241,15 +174,11 @@ func (s *Store) AuthenticateSession(ctx context.Context, secret string) (Session
 
 // RevokeSession marks a single session revoked immediately.
 func (s *Store) RevokeSession(ctx context.Context, sessionID string) error {
-	res, err := s.q().ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, database.Stamp(s.now()), sessionID)
+	revoked, err := s.pool.RevokeSession(ctx, sqlitedb.RevokeSessionParams{RevokedAt: orNull(database.Stamp(s.now())), ID: sessionID})
 	if err != nil {
 		return err
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
+	if revoked == 0 {
 		return ErrNotFound
 	}
 	return nil
@@ -259,26 +188,22 @@ func (s *Store) RevokeSession(ctx context.Context, sessionID string) error {
 // userID (for GitHub sessions) or tokenID (for token sessions).
 func (s *Store) RevokeSessionForOwner(ctx context.Context, sessionID, userID, tokenID string) error {
 	var (
-		res sql.Result
-		err error
+		revoked int64
+		err     error
 	)
-	now := database.Stamp(s.now())
+	now := orNull(database.Stamp(s.now()))
 	switch {
 	case userID != "":
-		res, err = s.q().ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE id=? AND user_id=? AND revoked_at IS NULL`, now, sessionID, userID)
+		revoked, err = s.pool.RevokeSessionOfUser(ctx, sqlitedb.RevokeSessionOfUserParams{RevokedAt: now, ID: sessionID, UserID: orNull(userID)})
 	case tokenID != "":
-		res, err = s.q().ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE id=? AND token_id=? AND revoked_at IS NULL`, now, sessionID, tokenID)
+		revoked, err = s.pool.RevokeSessionOfToken(ctx, sqlitedb.RevokeSessionOfTokenParams{RevokedAt: now, ID: sessionID, TokenID: orNull(tokenID)})
 	default:
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
+	if revoked == 0 {
 		return ErrNotFound
 	}
 	return nil
@@ -286,74 +211,54 @@ func (s *Store) RevokeSessionForOwner(ctx context.Context, sessionID, userID, to
 
 // ListActiveSessionsForToken lists active unexpired sessions belonging to tokenID.
 func (s *Store) ListActiveSessionsForToken(ctx context.Context, tokenID string) ([]Session, error) {
-	nowStamp := database.Stamp(s.now())
-	rows, err := s.q().QueryContext(ctx, `
-		SELECT id, auth_method, user_id, token_id, user_agent, ip_address, created_at, last_seen_at, idle_expires_at, expires_at
-		FROM sessions
-		WHERE token_id = ? AND revoked_at IS NULL AND idle_expires_at > ? AND expires_at > ?
-		ORDER BY last_seen_at DESC, id DESC`,
-		tokenID, nowStamp, nowStamp,
-	)
+	rows, err := s.pool.ListLiveSessionsOfToken(ctx, sqlitedb.ListLiveSessionsOfTokenParams{TokenID: orNull(tokenID), Now: database.Stamp(s.now())})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	return scanSessions(rows)
+	sessions := make([]Session, 0, len(rows))
+	for _, row := range rows {
+		// The two list queries select the same columns, so one struct converts to the other.
+		sessions = append(sessions, sessionFrom(sqlitedb.ListLiveSessionsOfUserRow(row)))
+	}
+	return sessions, nil
 }
 
 // ListActiveSessionsForUser lists active unexpired sessions belonging to userID.
 func (s *Store) ListActiveSessionsForUser(ctx context.Context, userID string) ([]Session, error) {
-	nowStamp := database.Stamp(s.now())
-	rows, err := s.q().QueryContext(ctx, `
-		SELECT id, auth_method, user_id, token_id, user_agent, ip_address, created_at, last_seen_at, idle_expires_at, expires_at
-		FROM sessions
-		WHERE user_id = ? AND revoked_at IS NULL AND idle_expires_at > ? AND expires_at > ?
-		ORDER BY last_seen_at DESC, id DESC`,
-		userID, nowStamp, nowStamp,
-	)
+	rows, err := s.pool.ListLiveSessionsOfUser(ctx, sqlitedb.ListLiveSessionsOfUserParams{UserID: orNull(userID), Now: database.Stamp(s.now())})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	return scanSessions(rows)
+	sessions := make([]Session, 0, len(rows))
+	for _, row := range rows {
+		sessions = append(sessions, sessionFrom(row))
+	}
+	return sessions, nil
 }
 
-func scanSessions(rows *sql.Rows) ([]Session, error) {
-	out := []Session{}
-	for rows.Next() {
-		var (
-			sess     Session
-			userID   sql.NullString
-			tokenID  sql.NullString
-			created  string
-			lastSeen string
-			idleExp  string
-			absExp   string
-		)
-		if err := rows.Scan(&sess.ID, &sess.AuthMethod, &userID, &tokenID, &sess.UserAgent, &sess.IPAddress, &created, &lastSeen, &idleExp, &absExp); err != nil {
-			return nil, err
-		}
-		sess.UserID = userID.String
-		sess.TokenID = tokenID.String
-		sess.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
-		sess.LastSeenAt = *database.ParseTime(sql.NullString{String: lastSeen, Valid: true})
-		sess.IdleExpiresAt = *database.ParseTime(sql.NullString{String: idleExp, Valid: true})
-		sess.ExpiresAt = *database.ParseTime(sql.NullString{String: absExp, Valid: true})
-		out = append(out, sess)
+func sessionFrom(row sqlitedb.ListLiveSessionsOfUserRow) Session {
+	return Session{
+		ID:            row.ID,
+		AuthMethod:    row.AuthMethod,
+		UserID:        row.UserID.String,
+		TokenID:       row.TokenID.String,
+		UserAgent:     row.UserAgent,
+		IPAddress:     row.IpAddress,
+		CreatedAt:     parseStamp(row.CreatedAt),
+		LastSeenAt:    parseStamp(row.LastSeenAt),
+		IdleExpiresAt: parseStamp(row.IdleExpiresAt),
+		ExpiresAt:     parseStamp(row.ExpiresAt),
 	}
-	return out, rows.Err()
 }
 
 // PruneExpiredAuth removes expired OAuth transactions and aged expired/revoked sessions.
 func (s *Store) PruneExpiredAuth(ctx context.Context) error {
 	now := s.now().UTC()
-	nowStamp := database.Stamp(now)
 	oldStamp := database.Stamp(now.Add(-sessionPruneRetention))
-	if _, err := s.q().ExecContext(ctx, `DELETE FROM oauth_transactions WHERE expires_at < ?`, nowStamp); err != nil {
+	if err := s.pool.DeleteOAuthTransactionsExpiredBefore(ctx, database.Stamp(now)); err != nil {
 		return err
 	}
-	_, err := s.q().ExecContext(ctx, `DELETE FROM sessions WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR expires_at < ?`, oldStamp, oldStamp)
-	return err
+	return s.pool.DeleteSessionsEndedBefore(ctx, orNull(oldStamp))
 }
 
 func truncateField(s string, maxBytes int) string {

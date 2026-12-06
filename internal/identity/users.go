@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
 const (
@@ -69,41 +70,36 @@ type User struct {
 	UpdatedAt   time.Time  `json:"updated_at,omitempty"`
 }
 
+func userFrom(row sqlitedb.User) User {
+	return User{
+		ID:          row.ID,
+		Role:        row.Role,
+		GitHubID:    row.GithubID.String,
+		GitHubLogin: row.GithubLogin,
+		Email:       row.Email,
+		Name:        row.Name,
+		AvatarURL:   row.AvatarUrl,
+		InvitedBy:   row.InvitedBy,
+		DisabledAt:  database.ParseTime(row.DisabledAt),
+		CreatedAt:   parseStamp(row.CreatedAt),
+		UpdatedAt:   parseStamp(row.UpdatedAt),
+	}
+}
+
 // ListUsers returns all team members ordered active first, then oldest first,
 // along with each member's most recent session activity timestamp.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := s.q().QueryContext(ctx, `
-		SELECT
-			u.id, u.role, u.github_id, u.github_login, u.email, u.name, u.avatar_url,
-			u.invited_by, u.disabled_at, u.created_at, u.updated_at,
-			(SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id)
-		FROM users u
-		ORDER BY CASE WHEN u.disabled_at IS NULL THEN 0 ELSE 1 END ASC, u.created_at ASC, u.id ASC`)
+	rows, err := s.pool.ListUsers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	users := []User{}
-	for rows.Next() {
-		var (
-			u          User
-			ghID       sql.NullString
-			disabled   sql.NullString
-			createdStr string
-			updatedStr string
-			lastSeen   sql.NullString
-		)
-		if err := rows.Scan(&u.ID, &u.Role, &ghID, &u.GitHubLogin, &u.Email, &u.Name, &u.AvatarURL, &u.InvitedBy, &disabled, &createdStr, &updatedStr, &lastSeen); err != nil {
-			return nil, err
-		}
-		u.GitHubID = ghID.String
-		u.DisabledAt = database.ParseTime(disabled)
-		u.LastSeenAt = database.ParseTime(lastSeen)
-		u.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-		u.UpdatedAt = *database.ParseTime(sql.NullString{String: updatedStr, Valid: true})
-		users = append(users, u)
+	users := make([]User, 0, len(rows))
+	for _, row := range rows {
+		user := userFrom(row.User)
+		user.LastSeenAt = database.ParseTime(sql.NullString{String: row.LastSeenAt, Valid: row.LastSeenAt != ""})
+		users = append(users, user)
 	}
-	return users, rows.Err()
+	return users, nil
 }
 
 // FindUserByIDOrLogin looks up a user by exact ID or case-insensitive GitHub handle.
@@ -112,31 +108,11 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 	if key == "" {
 		return User{}, ErrNotFound
 	}
-	var (
-		u          User
-		ghID       sql.NullString
-		disabled   sql.NullString
-		createdStr string
-		updatedStr string
-	)
-	err := s.q().QueryRowContext(ctx, `
-		SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-		FROM users
-		WHERE id = ? OR LOWER(github_login) = LOWER(?)
-		LIMIT 1`,
-		key, key,
-	).Scan(&u.ID, &u.Role, &ghID, &u.GitHubLogin, &u.Email, &u.Name, &u.AvatarURL, &u.InvitedBy, &disabled, &createdStr, &updatedStr)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, ErrNotFound
-	}
+	row, err := s.pool.GetUserByIDOrLogin(ctx, key)
 	if err != nil {
-		return User{}, err
+		return User{}, found(err)
 	}
-	u.GitHubID = ghID.String
-	u.DisabledAt = database.ParseTime(disabled)
-	u.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-	u.UpdatedAt = *database.ParseTime(sql.NullString{String: updatedStr, Valid: true})
-	return u, nil
+	return userFrom(row), nil
 }
 
 // UpdateUser updates a team member's role and/or disabled status inside an
@@ -154,30 +130,15 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 	nowStamp := database.Stamp(now)
 	var updated User
 
-	err := s.inTx(ctx, func(tx querier) error {
-		if err := lockAuthState(ctx, tx); err != nil {
+	err := s.inTx(ctx, func(tx transaction) error {
+		if err := tx.LockAuthState(ctx); err != nil {
 			return err
 		}
-		var (
-			ghID       sql.NullString
-			curDis     sql.NullString
-			createdStr string
-			updatedStr string
-		)
-		err := tx.QueryRowContext(ctx, `
-			SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-			FROM users WHERE id = ?`,
-			id,
-		).Scan(&updated.ID, &updated.Role, &ghID, &updated.GitHubLogin, &updated.Email, &updated.Name, &updated.AvatarURL, &updated.InvitedBy, &curDis, &createdStr, &updatedStr)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
+		row, err := tx.GetUser(ctx, id)
 		if err != nil {
-			return err
+			return found(err)
 		}
-		updated.GitHubID = ghID.String
-		updated.DisabledAt = database.ParseTime(curDis)
-		updated.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
+		updated = userFrom(row)
 
 		nextRole := updated.Role
 		if role != nil {
@@ -190,8 +151,8 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 
 		isActiveAdmin := updated.Role == UserRoleAdmin && updated.DisabledAt == nil
 		if isActiveAdmin && (nextRole != UserRoleAdmin || nextDisabled) {
-			var activeAdmins int
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role=? AND disabled_at IS NULL`, UserRoleAdmin).Scan(&activeAdmins); err != nil {
+			activeAdmins, err := tx.CountActiveUsersWithRole(ctx, UserRoleAdmin)
+			if err != nil {
 				return err
 			}
 			if activeAdmins < 2 {
@@ -199,37 +160,35 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 			}
 		}
 
-		var disabledArg any
-		if nextDisabled {
-			if updated.DisabledAt != nil {
-				disabledArg = curDis.String
-			} else {
-				disabledArg = nowStamp
-				ts := now
-				updated.DisabledAt = &ts
-			}
-		} else {
-			disabledArg = nil
+		var disabledAt sql.NullString
+		switch {
+		case !nextDisabled:
 			updated.DisabledAt = nil
+		case updated.DisabledAt != nil:
+			disabledAt = row.DisabledAt
+		default:
+			disabledAt = orNull(nowStamp)
+			disabledSince := now
+			updated.DisabledAt = &disabledSince
 		}
 
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET role=?, disabled_at=?, updated_at=? WHERE id=?`, nextRole, disabledArg, nowStamp, id); err != nil {
+		if err := tx.SetUserAccess(ctx, sqlitedb.SetUserAccessParams{Role: nextRole, DisabledAt: disabledAt, UpdatedAt: nowStamp, ID: id}); err != nil {
 			return err
 		}
 		updated.Role = nextRole
 		updated.UpdatedAt = now
 
 		if disabled != nil && *disabled {
-			if _, err := tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL`, nowStamp, id); err != nil {
+			if err := tx.RevokeSessionsOfUser(ctx, sqlitedb.RevokeSessionsOfUserParams{RevokedAt: orNull(nowStamp), UserID: orNull(id)}); err != nil {
 				return err
 			}
 			if updated.GitHubLogin != "" {
-				if _, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE LOWER(github_login)=LOWER(?) AND accepted_at IS NULL AND revoked_at IS NULL`, nowStamp, updated.GitHubLogin); err != nil {
+				if err := tx.RevokeInvitesForUserGitHubLogin(ctx, sqlitedb.RevokeInvitesForUserGitHubLoginParams{RevokedAt: orNull(nowStamp), GithubLogin: updated.GitHubLogin}); err != nil {
 					return err
 				}
 			}
 			if updated.Email != "" {
-				if _, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE LOWER(email)=LOWER(?) AND accepted_at IS NULL AND revoked_at IS NULL`, nowStamp, updated.Email); err != nil {
+				if err := tx.RevokeInvitesForUserEmail(ctx, sqlitedb.RevokeInvitesForUserEmailParams{RevokedAt: orNull(nowStamp), Email: updated.Email}); err != nil {
 					return err
 				}
 			}
@@ -240,4 +199,20 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 		return User{}, err
 	}
 	return updated, nil
+}
+
+// insertUser stores u, created and updated at stamp.
+func insertUser(ctx context.Context, tx transaction, u User, stamp string) error {
+	return tx.InsertUser(ctx, sqlitedb.InsertUserParams{
+		ID:          u.ID,
+		Role:        u.Role,
+		GithubID:    orNull(u.GitHubID),
+		GithubLogin: u.GitHubLogin,
+		Email:       u.Email,
+		Name:        u.Name,
+		AvatarUrl:   u.AvatarURL,
+		InvitedBy:   u.InvitedBy,
+		CreatedAt:   stamp,
+		UpdatedAt:   stamp,
+	})
 }

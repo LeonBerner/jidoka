@@ -1,0 +1,32 @@
+# sqlc reads the goose migrations as its schema and generates each module's
+# queries twice, because one sql block has one engine (sqlc discussion #465).
+# scripts/generate.sh runs sqlc and then internal/tools/sqlcshare, which makes
+# each postgresdb package share its types with the sqlitedb package beside it.
+# docs/adr/0005-typed-queries-with-sqlc.md explains the layout.
+version: "2"
+sql:
+  # identity
+  - engine: sqlite
+    schema: internal/database/migrations/sqlite
+    queries:
+      - internal/identity/queries/shared.sql
+      - internal/identity/queries/sqlite.sql
+    gen:
+      go:
+        package: sqlitedb
+        out: internal/identity/internal/sqlitedb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: internal/database/migrations/postgres
+    queries:
+      - internal/identity/queries/shared.sql
+      - internal/identity/queries/postgres.sql
+    gen:
+      go:
+        package: postgresdb
+        out: internal/identity/internal/postgresdb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true

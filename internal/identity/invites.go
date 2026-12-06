@@ -2,7 +2,6 @@ package identity
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
 const (
@@ -36,6 +36,25 @@ type Invite struct {
 	AcceptedAt  *time.Time `json:"accepted_at,omitempty"`
 	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// inviteFrom reads an invite the queries return with its dates. Queries that
+// select the same columns return structs of their own, which convert to this one.
+func inviteFrom(row sqlitedb.ListPendingInvitesRow) Invite {
+	return Invite{
+		ID:          row.ID,
+		Role:        row.Role,
+		GitHubLogin: row.GithubLogin,
+		Email:       row.Email,
+		CreatedBy:   row.CreatedBy,
+		ExpiresAt:   parseStamp(row.ExpiresAt),
+		CreatedAt:   parseStamp(row.CreatedAt),
+	}
+}
+
+// openInviteFrom reads an invite the queries return without its dates.
+func openInviteFrom(row sqlitedb.ListOpenInvitesRow) Invite {
+	return Invite{ID: row.ID, Role: row.Role, GitHubLogin: row.GithubLogin, Email: row.Email, CreatedBy: row.CreatedBy}
 }
 
 // CreateInvite creates a targeted invite for either a GitHub handle OR an email
@@ -76,38 +95,41 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 	nowStamp := database.Stamp(now)
 	expStamp := database.Stamp(exp)
 
-	err = s.inTx(ctx, func(tx querier) error {
-		if err := lockAuthState(ctx, tx); err != nil {
+	err = s.inTx(ctx, func(tx transaction) error {
+		if err := tx.LockAuthState(ctx); err != nil {
 			return err
 		}
-		var existing int
+		var existing int64
+		var err error
 		if githubLogin != "" {
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE LOWER(github_login) = ?`, githubLogin).Scan(&existing); err != nil {
-				return err
-			}
+			existing, err = tx.CountUsersByGitHubLogin(ctx, githubLogin)
 		} else {
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE LOWER(email) = ?`, email).Scan(&existing); err != nil {
-				return err
-			}
+			existing, err = tx.CountUsersByEmail(ctx, email)
+		}
+		if err != nil {
+			return err
 		}
 		if existing > 0 {
 			return ErrInviteConflict
 		}
 		if githubLogin != "" {
-			if _, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE github_login=? AND accepted_at IS NULL AND revoked_at IS NULL`, nowStamp, githubLogin); err != nil {
-				return err
-			}
+			err = tx.RevokeInvitesForGitHubLogin(ctx, sqlitedb.RevokeInvitesForGitHubLoginParams{RevokedAt: orNull(nowStamp), GithubLogin: githubLogin})
 		} else {
-			if _, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE email=? AND accepted_at IS NULL AND revoked_at IS NULL`, nowStamp, email); err != nil {
-				return err
-			}
+			err = tx.RevokeInvitesForEmail(ctx, sqlitedb.RevokeInvitesForEmailParams{RevokedAt: orNull(nowStamp), Email: email})
 		}
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO invites(id, role, github_login, email, token_hash, created_by, expires_at, created_at)
-			VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, role, githubLogin, email, hashToken(secret), createdBy, expStamp, nowStamp,
-		)
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.InsertInvite(ctx, sqlitedb.InsertInviteParams{
+			ID:          id,
+			Role:        role,
+			GithubLogin: githubLogin,
+			Email:       email,
+			TokenHash:   hashToken(secret),
+			CreatedBy:   createdBy,
+			ExpiresAt:   expStamp,
+			CreatedAt:   nowStamp,
+		})
 	})
 	if err != nil {
 		return Invite{}, "", err
@@ -125,47 +147,28 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 
 // ListPendingInvites returns unexpired, unaccepted, unrevoked invites, newest first.
 func (s *Store) ListPendingInvites(ctx context.Context) ([]Invite, error) {
-	nowStamp := database.Stamp(s.now().UTC())
-	rows, err := s.q().QueryContext(ctx, `
-		SELECT id, role, github_login, email, created_by, expires_at, created_at
-		FROM invites
-		WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
-		ORDER BY created_at DESC, id DESC`,
-		nowStamp,
-	)
+	rows, err := s.pool.ListPendingInvites(ctx, database.Stamp(s.now().UTC()))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	invites := []Invite{}
-	for rows.Next() {
-		var inv Invite
-		var expStr, createdStr string
-		if err := rows.Scan(&inv.ID, &inv.Role, &inv.GitHubLogin, &inv.Email, &inv.CreatedBy, &expStr, &createdStr); err != nil {
-			return nil, err
-		}
-		inv.ExpiresAt = *database.ParseTime(sql.NullString{String: expStr, Valid: true})
-		inv.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-		invites = append(invites, inv)
+	invites := make([]Invite, 0, len(rows))
+	for _, row := range rows {
+		invites = append(invites, inviteFrom(row))
 	}
-	return invites, rows.Err()
+	return invites, nil
 }
 
 // RevokeInvite revokes a pending invite by ID.
 func (s *Store) RevokeInvite(ctx context.Context, id string) error {
-	return s.inTx(ctx, func(tx querier) error {
-		if err := lockAuthState(ctx, tx); err != nil {
+	return s.inTx(ctx, func(tx transaction) error {
+		if err := tx.LockAuthState(ctx); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL`, database.Stamp(s.now().UTC()), id)
+		revoked, err := tx.RevokeInvite(ctx, sqlitedb.RevokeInviteParams{RevokedAt: orNull(database.Stamp(s.now().UTC())), ID: id})
 		if err != nil {
 			return err
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if n == 0 {
+		if revoked == 0 {
 			return ErrNotFound
 		}
 		return nil
@@ -183,28 +186,26 @@ func (s *Store) RegenerateInvite(ctx context.Context, id string) (Invite, string
 	now := s.now().UTC()
 	exp := now.Add(InviteTTL)
 	var inv Invite
-	err = s.inTx(ctx, func(tx querier) error {
-		if err := lockAuthState(ctx, tx); err != nil {
+	err = s.inTx(ctx, func(tx transaction) error {
+		if err := tx.LockAuthState(ctx); err != nil {
 			return err
 		}
-		var createdStr string
-		err := tx.QueryRowContext(ctx, `
-			SELECT id, role, github_login, email, created_by, created_at
-			FROM invites
-			WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL`,
-			id,
-		).Scan(&inv.ID, &inv.Role, &inv.GitHubLogin, &inv.Email, &inv.CreatedBy, &createdStr)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
+		row, err := tx.GetUnansweredInvite(ctx, id)
 		if err != nil {
+			return found(err)
+		}
+		if err := tx.RotateInviteSecret(ctx, sqlitedb.RotateInviteSecretParams{TokenHash: hashToken(secret), ExpiresAt: database.Stamp(exp), ID: id}); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE invites SET token_hash=?, expires_at=? WHERE id=?`, hashToken(secret), database.Stamp(exp), id); err != nil {
-			return err
+		inv = Invite{
+			ID:          row.ID,
+			Role:        row.Role,
+			GitHubLogin: row.GithubLogin,
+			Email:       row.Email,
+			CreatedBy:   row.CreatedBy,
+			ExpiresAt:   exp,
+			CreatedAt:   parseStamp(row.CreatedAt),
 		}
-		inv.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-		inv.ExpiresAt = exp
 		return nil
 	})
 	if err != nil {
@@ -219,24 +220,11 @@ func (s *Store) ValidateInviteSecret(ctx context.Context, secret string) (Invite
 	if secret == "" {
 		return Invite{}, ErrNotFound
 	}
-	nowStamp := database.Stamp(s.now().UTC())
-	var inv Invite
-	var expStr, createdStr string
-	err := s.q().QueryRowContext(ctx, `
-		SELECT id, role, github_login, email, created_by, expires_at, created_at
-		FROM invites
-		WHERE token_hash=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
-		hashToken(secret), nowStamp,
-	).Scan(&inv.ID, &inv.Role, &inv.GitHubLogin, &inv.Email, &inv.CreatedBy, &expStr, &createdStr)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Invite{}, ErrNotFound
-	}
+	row, err := s.pool.GetInviteBySecretHash(ctx, sqlitedb.GetInviteBySecretHashParams{TokenHash: hashToken(secret), Now: database.Stamp(s.now().UTC())})
 	if err != nil {
-		return Invite{}, err
+		return Invite{}, found(err)
 	}
-	inv.ExpiresAt = *database.ParseTime(sql.NullString{String: expStr, Valid: true})
-	inv.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-	return inv, nil
+	return inviteFrom(sqlitedb.ListPendingInvitesRow(row)), nil
 }
 
 func inviteMatchesProfile(inv Invite, loginLower string, verifiedEmails []string) bool {

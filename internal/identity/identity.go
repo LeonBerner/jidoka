@@ -6,6 +6,7 @@ package identity
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"time"
@@ -26,26 +27,26 @@ type Runners interface {
 
 type Store struct {
 	db      *database.DB
+	bind    func(conn) queries
+	pool    queries
 	runners Runners
 	now     func() time.Time
 }
 
-type querier = database.Querier
-
 // New returns the store of identity in db. The caller opened db and closes it.
 func New(db *database.DB, runners Runners) *Store {
-	return &Store{db: db, runners: runners, now: time.Now}
+	bind := bind(db.Engine())
+	return &Store{db: db, bind: bind, pool: bind(db.Pool()), runners: runners, now: time.Now}
 }
 
 // SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
-func (s *Store) q() querier { return s.db.Q() }
-
-func (s *Store) forUpdate() string { return s.db.ForUpdate() }
-
-func (s *Store) inTx(ctx context.Context, work func(querier) error) error {
-	return s.db.InTx(ctx, work)
+// inTx runs work in a transaction and commits it unless work returns an error.
+func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
+	return s.db.InTxNative(ctx, func(tx *sql.Tx, querier database.Querier) error {
+		return work(transaction{queries: s.bind(tx), querier: querier})
+	})
 }
 
 func randomHex(bytes int) (string, error) {
@@ -54,11 +55,4 @@ func randomHex(bytes int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(buffer), nil
-}
-
-// lockAuthState serializes the transaction against every other one that
-// provisions users or invites, by writing the singleton auth_state row.
-func lockAuthState(ctx context.Context, tx querier) error {
-	_, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`)
-	return err
 }
