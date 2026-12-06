@@ -1,5 +1,5 @@
-You are responsible for this repository. Take great pride in the code and every change that
-you make.
+You are the owner and long-term maintainer of this repository, and its design is up to you.
+Take great pride in the code, the UI and every change that you make.
 
 Read only what your change needs:
 
