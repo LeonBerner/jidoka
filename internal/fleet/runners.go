@@ -9,6 +9,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
 )
 
 // RecordRunner stores what a runner said about itself when it asked for work.
@@ -20,84 +21,88 @@ func (s *Store) RecordRunner(ctx context.Context, name, kind string, harnesses, 
 	if err != nil {
 		return err
 	}
-	probedFlag := 0
+	var probedFlag int64
 	if probed {
 		probedFlag = 1
 	}
-	_, err = s.db.Q().ExecContext(ctx, `INSERT INTO runners(name,kind,harnesses,labels,slots,last_contact,probed) VALUES(?,?,?,?,?,?,?)
-  ON CONFLICT(name) DO UPDATE SET kind=excluded.kind,harnesses=excluded.harnesses,labels=excluded.labels,slots=excluded.slots,last_contact=excluded.last_contact,probed=excluded.probed`,
-		name, kind, strings.Join(harnesses, ","), strings.Join(normalizedLabels, ","), slots, database.Stamp(s.now()), probedFlag)
-	return err
+	return s.pool.UpsertRunner(ctx, sqlitedb.UpsertRunnerParams{
+		Name:        name,
+		Kind:        kind,
+		Harnesses:   strings.Join(harnesses, ","),
+		Labels:      strings.Join(normalizedLabels, ","),
+		Slots:       int64(slots),
+		LastContact: database.Stamp(s.now()),
+		Probed:      probedFlag,
+	})
 }
 
 // TouchRunner notes that a runner made contact. A runner with every slot busy
 // stops asking for work, so its heartbeats are what keep it online.
 func (s *Store) TouchRunner(ctx context.Context, name string) error {
-	_, err := s.db.Q().ExecContext(ctx, `UPDATE runners SET last_contact=? WHERE name=?`, database.Stamp(s.now()), name)
-	return err
+	return s.pool.TouchRunner(ctx, sqlitedb.TouchRunnerParams{LastContact: database.Stamp(s.now()), Name: name})
 }
 
 // ForgetRunner removes a runner from the fleet inside the caller's
 // transaction tx. It is no error when there is none: a runner that asks for
 // work again comes back.
-func (s *Store) ForgetRunner(ctx context.Context, tx database.Querier, name string) error {
-	_, err := tx.ExecContext(ctx, `DELETE FROM runners WHERE name=?`, name)
-	return err
+func (s *Store) ForgetRunner(ctx context.Context, tx *sql.Tx, name string) error {
+	return s.bind(tx).DeleteRunner(ctx, name)
 }
 
 // RemoveRunner forgets a runner that has not made contact since onlineSince
 // and holds no running job, such as a machine that was taken out of service.
 // A runner that asks for work again comes back.
 func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.Time) error {
-	return s.db.InTx(ctx, func(tx database.Querier) error {
-		var contact sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT last_contact FROM runners WHERE name=?`+s.db.ForUpdate(), name).Scan(&contact); errors.Is(err, sql.ErrNoRows) {
+	return s.db.InTxNative(ctx, func(tx *sql.Tx, querier database.Querier) error {
+		queries := s.bind(tx)
+		contact, err := queries.LockRunnerContact(ctx, name)
+		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
 			return err
 		}
-		if at := database.ParseTime(contact); at != nil && !at.Before(onlineSince) {
+		if at := parseStamp(contact); at != nil && !at.Before(onlineSince) {
 			return ErrRunnerOnline
 		}
-		running, err := s.runs.RunningOn(ctx, tx, name)
+		running, err := s.runs.RunningOn(ctx, querier, name)
 		if err != nil {
 			return err
 		}
 		if running > 0 {
 			return ErrRunnerBusy
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM runners WHERE name=?`, name)
-		return err
+		return queries.DeleteRunner(ctx, name)
 	})
 }
 
 // Runners returns every runner, by name.
 func (s *Store) Runners(ctx context.Context) ([]Runner, error) {
-	rows, err := s.db.Q().QueryContext(ctx, `SELECT name,kind,harnesses,COALESCE(labels,''),slots,last_contact,probed FROM runners ORDER BY name`)
+	rows, err := s.pool.ListRunners(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	runners := []Runner{}
-	for rows.Next() {
-		runner := Runner{Harnesses: []string{}, Labels: []string{}}
-		var harnesses, labels string
-		var contact sql.NullString
-		var probed int
-		if err := rows.Scan(&runner.Name, &runner.Kind, &harnesses, &labels, &runner.Slots, &contact, &probed); err != nil {
-			return nil, err
+	runners := make([]Runner, 0, len(rows))
+	for _, row := range rows {
+		runner := Runner{
+			Name:      row.Name,
+			Kind:      row.Kind,
+			Harnesses: split(row.Harnesses),
+			Labels:    split(row.Labels),
+			Probed:    row.Probed != 0,
+			Slots:     int(row.Slots),
 		}
-		runner.Probed = probed != 0
-		if harnesses != "" {
-			runner.Harnesses = strings.Split(harnesses, ",")
-		}
-		if labels != "" {
-			runner.Labels = strings.Split(labels, ",")
-		}
-		if at := database.ParseTime(contact); at != nil {
+		if at := parseStamp(row.LastContact); at != nil {
 			runner.LastContact = *at
 		}
 		runners = append(runners, runner)
 	}
-	return runners, rows.Err()
+	return runners, nil
+}
+
+// split is a comma-separated list as a slice, which is empty, not nil, for no items.
+func split(list string) []string {
+	if list == "" {
+		return []string{}
+	}
+	return strings.Split(list, ",")
 }

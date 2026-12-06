@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -14,7 +15,7 @@ type fleet struct {
 	err       error
 }
 
-func (f *fleet) ForgetRunner(_ context.Context, _ database.Querier, name string) error {
+func (f *fleet) ForgetRunner(_ context.Context, _ *sql.Tx, name string) error {
 	f.forgotten = append(f.forgotten, name)
 	return f.err
 }

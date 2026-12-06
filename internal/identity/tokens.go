@@ -170,7 +170,7 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string,
 		if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(old.ID)}); err != nil {
 			return err
 		}
-		if err := s.runners.ForgetRunner(ctx, tx.querier, name); err != nil {
+		if err := s.runners.ForgetRunner(ctx, tx.raw, name); err != nil {
 			return err
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
@@ -230,7 +230,7 @@ func (s *Store) RevokeToken(ctx context.Context, name string) error {
 		if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(token.ID)}); err != nil {
 			return err
 		}
-		return s.runners.ForgetRunner(ctx, tx.querier, name)
+		return s.runners.ForgetRunner(ctx, tx.raw, name)
 	})
 }
 

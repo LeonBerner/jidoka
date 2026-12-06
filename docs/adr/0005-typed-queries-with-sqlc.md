@@ -36,9 +36,9 @@ Write each query once, generate it for both engines, and share the generated typ
 - **One query file, plus a file per engine.** A module keeps `queries/shared.sql` with every
   query that reads the same on both engines. `queries/sqlite.sql` and `queries/postgres.sql`
   hold only the queries whose SQL must differ, under the same names and with the same Go
-  signatures. Today that is one query in identity: the read that locks a token row, which
-  ends in `FOR UPDATE` on PostgreSQL. SQLite locks the whole database for a writing
-  transaction, so it has no row locks.
+  signatures. Today that is one query in identity, the read that locks a token row, and one
+  in fleet, the read that locks a runner row. Each ends in `FOR UPDATE` on PostgreSQL.
+  SQLite locks the whole database for a writing transaction, so it has no row locks.
 - **Two blocks per module in `sqlc.yaml`.** Both read their engine's migrations. Both write to
   `internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`, with
   `sql_package: database/sql`, `emit_interface` and `omit_unused_structs`. The packages are
@@ -85,8 +85,9 @@ Write each query once, generate it for both engines, and share the generated typ
 - Each later module adds two blocks to `sqlc.yaml` and a `queries/` directory, and the same
   `scripts/generate.sh` and CI check cover it.
 - `dialect.go` and `database.Q` stay while `internal/tickets` still uses them. `dialect.go`
-  is deleted when the last module converts, and the `Runners` port, which takes a
-  hand-written `database.Querier` today, changes with it.
+  is deleted when the last module converts, and the `fleet.Runs` port, which takes a
+  hand-written `database.Querier` today for tickets, changes with it. `identity.Runners`
+  already takes the raw `*sql.Tx`, which fleet's generated queries run on.
 - A column that sqlc reads as nullable takes a `sql.NullString`, even when a query always
   sets it. Identity wraps those values in one helper, `orNull`.
 - A schema change needs `scripts/generate.sh` as well as the two migration files, and CI

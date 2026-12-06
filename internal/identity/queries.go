@@ -29,11 +29,11 @@ func bind(engine database.Engine) func(conn) queries {
 	return func(c conn) queries { return sqlitedb.New(c) }
 }
 
-// transaction is the generated queries on one transaction. querier is the same
-// transaction for the Runners port, which still takes hand-written SQL.
+// transaction is the generated queries on one transaction. raw is the same
+// transaction, for the Runners port.
 type transaction struct {
 	queries
-	querier database.Querier
+	raw *sql.Tx
 }
 
 // found maps the driver's no-rows error to ErrNotFound.
