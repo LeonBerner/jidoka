@@ -1,9 +1,9 @@
-import { expect, test, type TestContext } from "vitest";
-import React, { act } from "react";
-import { JSDOM } from "jsdom";
+import { expect, test, vi } from "vitest";
+import React from "react";
+import { DashboardPage } from "@/dashboard/dashboard-page";
 
 import * as c from "./test-fixtures";
-import { query, queryAll } from "./test-dom";
+import { eventually, press, query, queryAll, render } from "./test-dom";
 
 type StatsInit = NonNullable<Parameters<typeof c.stats>[0]>;
 
@@ -49,35 +49,14 @@ function makeStats(overrides: StatsInit = {}): StatsInit & Required<Pick<StatsIn
   };
 }
 
-async function mountDashboard(context: TestContext, stats: StatsInit) {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: Reflect.get(dom.window, name) });
-  }
-  globalThis.fetch = async () => c.reply(c.GetStatsResponseSchema, c.stats(stats));
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
-  });
-  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
-  await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
-  for (let i = 0; i < 60 && !document.querySelector('[data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]'); i++) {
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  }
-  return dom;
+async function mountDashboard(stats: StatsInit) {
+  vi.stubGlobal("fetch", async () => c.reply(c.GetStatsResponseSchema, c.stats(stats)));
+  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await eventually(() => query('[data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]'));
 }
 
-test("Dashboard Overview leads with 4 figures, then charts, then breakdown tables, then collapsible detailed metrics", { timeout: 30000 }, async context => {
-  await mountDashboard(context, makeStats());
+test("Dashboard Overview leads with 4 figures, then charts, then breakdown tables, then collapsible detailed metrics", async () => {
+  await mountDashboard(makeStats());
 
   const panel = query('[role="tabpanel"][data-tab="overview"]');
   expect(panel, "expected Overview tabpanel").toBeTruthy();
@@ -115,8 +94,8 @@ test("Dashboard Overview leads with 4 figures, then charts, then breakdown table
   expect(details.querySelectorAll('[aria-labelledby="daily-heading"] tbody tr').length).toBe(3);
 });
 
-test("Dashboard Overview omits merge gate from detailed metrics summary and body when none evaluated", { timeout: 30000 }, async context => {
-  await mountDashboard(context, makeStats({
+test("Dashboard Overview omits merge gate from detailed metrics summary and body when none evaluated", async () => {
+  await mountDashboard(makeStats({
     mergeGate: { evaluated: 0, approved: 0, autoMerged: 0, heldPolicy: 0, heldTripwire: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 },
   }));
 
@@ -126,8 +105,8 @@ test("Dashboard Overview omits merge gate from detailed metrics summary and body
   expect(queryAll(":scope > div > section", details).map(sec => sec.getAttribute("aria-labelledby"))).toStrictEqual(["merge-heading", "execution-heading", "daily-heading"]);
 });
 
-test("every chart and table with nothing in range says one sentence of the same shape", { timeout: 30000 }, async context => {
-  await mountDashboard(context, makeStats({
+test("every chart and table with nothing in range says one sentence of the same shape", async () => {
+  await mountDashboard(makeStats({
     daily: makeStats().daily.map(day => ({ ...day, opened: 0, merged: 0, steps: {} })),
     pullRequests: { opened: 0, merged: 0, mergeRate: undefined },
     steps: [],
@@ -145,28 +124,27 @@ test("every chart and table with nothing in range says one sentence of the same 
   expect(document.querySelector('[data-chart="runs-chart"] [role="group"]'), "a chart with data still draws").toBeTruthy();
 });
 
-test("a daily chart is one tab stop: arrow keys read each day, Escape puts the reading away", { timeout: 30000 }, async context => {
-  const dom = await mountDashboard(context, makeStats());
+test("a daily chart is one tab stop: arrow keys read each day, Escape puts the reading away", async () => {
+  await mountDashboard(makeStats());
   const plot = query('[data-chart="runs-chart"] [role="group"][tabindex="0"]');
   expect(plot, "the plot is focusable").toBeTruthy();
   expect(document.querySelectorAll('[data-chart="runs-chart"] [tabindex]').length, "its days are not tab stops of their own").toBe(1);
-  const press = (key: string) => act(async () => plot.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true })));
   const reading = () => query('[role="status"]', plot).textContent;
 
-  await press("ArrowRight");
+  await press(plot, "ArrowRight");
   expect(reading(), "the first key lands on the latest day").toBe("Nov 29: 3 succeeded, 0 failed, 1 cancelled");
-  await press("ArrowLeft");
+  await press(plot, "ArrowLeft");
   expect(reading()).toBe("Nov 28: 2 succeeded, 1 failed, 0 cancelled");
   expect(plot.querySelector("[data-chart-reading]"), "the reading shows beside the day").toBeTruthy();
-  await press("Home");
+  await press(plot, "Home");
   expect(reading()).toMatch(/^Nov 27/);
-  await press("Escape");
+  await press(plot, "Escape");
   expect(reading()).toBe("");
   expect(plot.querySelector("[data-chart-reading]"), "Escape closes the reading").toBe(null);
 });
 
-test("run outcomes and merged pull requests take andon colours; every other series is neutral ink", { timeout: 30000 }, async context => {
-  await mountDashboard(context, makeStats());
+test("run outcomes and merged pull requests take andon colours; every other series is neutral ink", async () => {
+  await mountDashboard(makeStats());
   const swatches = (id: string) => queryAll(`[data-chart="${id}"] ul li`).map(item => [item.textContent, query("span", item).style.background]);
   expect(swatches("runs-chart")).toStrictEqual([["Succeeded", "var(--status-done)"], ["Failed", "var(--status-stopped)"], ["Cancelled", "var(--status-cancelled)"]]);
   expect(swatches("prs-chart")).toStrictEqual([["Opened", "var(--color-text-tertiary)"], ["Merged", "var(--status-done)"]]);

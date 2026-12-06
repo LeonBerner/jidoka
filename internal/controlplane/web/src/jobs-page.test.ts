@@ -1,20 +1,14 @@
 import { expect, test } from "vitest";
-import React, { act } from "react";
-import { JSDOM } from "jsdom";
-import { connectRequest, runner } from "./test-fixtures";
-
+import React from "react";
+import { JobsPage } from "@/jobs/jobs-page";
 import * as c from "./test-fixtures";
-import { query, queryAll } from "./test-dom";
-const { JobState, PullRequestState, MergeDecision, MergeRisk, job } = c;
+import { mockApi, listJobsFrom } from "./test-api";
+import { click, eventually, found, query, queryAll, render } from "./test-dom";
+const { JobState, PullRequestState, MergeDecision, MergeRisk, job, runner } = c;
 
 const stateNames = { working: JobState.QUEUED, running: JobState.RUNNING, waiting: JobState.WAITING, pr_ready: JobState.PR_READY, done: JobState.DONE, failed: JobState.FAILED };
 
 type JobFields = Omit<NonNullable<Parameters<typeof job>[0]>, "state"> & { state?: keyof typeof stateNames; minutesAgo?: number };
-
-function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`no ${what}`);
-  return value;
-}
 
 function makeJob(index: number, { state = "done", source = "api", minutesAgo = index, ...rest }: JobFields = {}) {
   const time = Date.UTC(2026, 10, 24, 12, 0, 0) - minutesAgo * 60_000;
@@ -31,42 +25,8 @@ function makeJob(index: number, { state = "done", source = "api", minutesAgo = i
   });
 }
 
-function setupDOM(initialView = "board") {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs" });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "HTMLElement", "MouseEvent", "Event", "localStorage", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: Reflect.get(dom.window, name) });
-  }
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  dom.window.localStorage.setItem("jidoka-jobs-view", initialView);
-  return {
-    dom,
-    cleanup() {
-      dom.window.close();
-      for (const [name, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-        else Reflect.deleteProperty(globalThis, name);
-      }
-    },
-  };
-}
-
-async function eventually(check: () => void, attempts = 60) {
-  for (let i = 0; i < attempts; i++) {
-    try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  }
-}
-
-test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps to paginated List past 200 jobs", { timeout: 30000 }, async context => {
-  const { dom, cleanup } = setupDOM("board");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
+test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps to paginated List past 200 jobs", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
 
   // 23 active jobs (12 queued + 11 running) + 215 finished jobs = 238 total (> 200 cliff).
   const queued = Array.from({ length: 12 }, (_, i) => makeJob(i + 1, { state: "working", source: "web", minutesAgo: 400 + i }));
@@ -76,17 +36,11 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
     source: i % 2 === 0 ? "linear" : "api",
     minutesAgo: i,
   }));
-  const serve = c.listJobsServer([...finished, ...running, ...queued]);
+  const api = mockApi().on(c.JobService.method.listJobs, listJobsFrom([...finished, ...running, ...queued]));
+  const requests = () => api.calls(c.JobService.method.listJobs).map(call => call.request);
   const runners = [runner({ name: "runner-1", jobs: running.map(item => ({ jobId: item.id, step: "work" })) })];
-  const requests: { limit?: number; offset?: number; states?: string[] }[] = [];
 
-  globalThis.fetch = async (url, init) => {
-    requests.push(connectRequest<{ limit?: number; offset?: number; states?: string[] }>(url, init));
-    return serve(url, init);
-  };
-
-  const { JobsPage } = await (await import("@/jobs/jobs-page"));
-  await act(async () => root.render(React.createElement(JobsPage, { runners, onSignedOut() {} })));
+  await render(React.createElement(JobsPage, { runners, onSignedOut() {} }));
 
   // Board shows all 12 Queued, all 11 Running, and caps Done to 20 cards while showing total 215.
   await eventually(() => expect(document.querySelectorAll('[aria-labelledby="board-done"] [data-job-card]').length).toBe(20));
@@ -96,53 +50,47 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   expect(query("[data-board-summary]").textContent).toMatch(/Showing 20 of 215/);
 
   // Footer button switches to List view and fetches page 1 (limit 50, offset 0).
-  const viewAll = required(queryAll('[aria-labelledby="board-done"] button').find(button => button.textContent === "View all in List"), "View all in List button");
+  const viewAll = found(queryAll('[aria-labelledby="board-done"] button').find(button => button.textContent === "View all in List"), "View all in List button");
   expect(viewAll.textContent).toBe("View all in List");
-  await act(async () => viewAll.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  await click(viewAll);
 
   await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(50));
-  expect(dom.window.localStorage.getItem("jidoka-jobs-view")).toBe("list");
+  expect(localStorage.getItem("jidoka-jobs-view")).toBe("list");
   expect(query("[data-pagination-summary]").textContent).toBe("Showing 1 to 50 of 238");
   expect(query("[data-pagination-page]").textContent).toBe("Page 1 of 5");
 
-  const prevButton = () => required(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(btn => btn.textContent?.includes("Previous")), "Previous button");
-  const nextButton = () => required(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(btn => btn.textContent?.includes("Next")), "Next button");
+  const prevButton = () => found(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(btn => btn.textContent?.includes("Previous")), "Previous button");
+  const nextButton = () => found(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(btn => btn.textContent?.includes("Next")), "Next button");
   expect(prevButton().disabled).toBe(true);
   expect(nextButton().disabled).toBe(false);
 
   // Navigate to Page 5 (offset 200), proving rows beyond 200 are browsable.
   for (let expectedPage = 2; expectedPage <= 5; expectedPage++) {
-    await act(async () => nextButton().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+    await click(nextButton());
     await eventually(() => expect(query("[data-pagination-page]").textContent).toBe(`Page ${expectedPage} of 5`));
   }
   expect(query("[data-pagination-summary]").textContent).toBe("Showing 201 to 238 of 238");
   expect(document.querySelectorAll("[data-job-row]").length).toBe(38);
   expect(prevButton().disabled).toBe(false);
   expect(nextButton().disabled).toBe(true);
-  expect(requests.some(request => request.limit === 50 && request.offset === 200), `expected offset=200 request, got ${JSON.stringify(requests)}`).toBeTruthy();
+  expect(requests().some(request => request.limit === 50 && request.offset === 200), `expected offset=200 request, got ${JSON.stringify(requests())}`).toBeTruthy();
 
   // Step back to Page 4.
-  await act(async () => prevButton().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  await click(prevButton());
   await eventually(() => expect(query("[data-pagination-page]").textContent).toBe("Page 4 of 5"));
   expect(query("[data-pagination-summary]").textContent).toBe("Showing 151 to 200 of 238");
 
   // Applying a quick filter resets to Page 1 and asks for the failed jobs.
   const failedChip = query('[aria-label="Show jobs that are"] [data-value="failed"]');
   expect(query(`[data-slot="segmented-count"]`, failedChip).textContent, "chip counts span all 238 jobs").toBe("43");
-  await act(async () => failedChip.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  await click(failedChip);
   await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(43));
   expect(document.querySelector('nav[aria-label="Jobs pages"]'), "single-page results hide pagination controls").toBe(null);
-  expect(requests.some(request => request.states?.join() === "JOB_STATE_FAILED" && request.limit === 50 && !request.offset)).toBeTruthy();
+  expect(requests().some(request => request.states.join() === String(JobState.FAILED) && request.limit === 50 && !request.offset)).toBeTruthy();
 });
 
-test("Board cards and List rows show Low, Medium, and High merge-gate risk badges and omit them when absent", { timeout: 30000 }, async context => {
-  const { dom, cleanup } = setupDOM("board");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
+test("Board cards and List rows show Low, Medium, and High merge-gate risk badges and omit them when absent", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
 
   const pullRequest = (number: number, state: c.PullRequestState, extra: c.Friendly<typeof c.PullRequestSchema> = {}) => ({ number, url: `https://github.com/owner/repo/pull/${number}`, state, ...extra });
   const jobs = [
@@ -172,10 +120,9 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
     }),
   ];
 
-  const { JobsPage } = await (await import("@/jobs/jobs-page"));
-  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
+  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
 
-  const cardByTitle = (title: string) => required(queryAll("[data-job-card]").find(card => card.querySelector("[data-job-title]")?.textContent === title), `card ${title}`);
+  const cardByTitle = (title: string) => found(queryAll("[data-job-card]").find(card => card.querySelector("[data-job-title]")?.textContent === title), `card ${title}`);
 
   const lowCard = cardByTitle("Auto-merged low risk");
   expect(lowCard.querySelector("[data-job-badges] .pr-chip"), "PR chip stays in card footer").toBeTruthy();
@@ -206,11 +153,11 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
   expect(legacyCard.querySelector(".risk-badge"), "card without a merge gate risk shows no risk badge").toBe(null);
 
   // Switch to List view and verify the Risk column renders matching badges cleanly.
-  const listButton = required(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
-  await act(async () => listButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  const listButton = found(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
+  await click(listButton);
 
   expect(document.querySelector(`th[data-column="risk"]`)?.textContent).toBe("Risk");
-  const rowByTitle = (title: string) => required(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
+  const rowByTitle = (title: string) => found(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
 
   expect(rowByTitle("Auto-merged low risk").querySelector('[data-column="risk"] .risk-badge[data-risk="low"]')?.textContent).toBe("Low");
   expect(rowByTitle("Held medium risk").querySelector('[data-column="risk"] .risk-badge[data-risk="medium"]')?.textContent).toBe("Medium");
@@ -219,14 +166,8 @@ test("Board cards and List rows show Low, Medium, and High merge-gate risk badge
   expect(rowByTitle("Legacy PR without merge gate").querySelector(`[data-column="risk"] .risk-badge`)).toBe(null);
 });
 
-test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI status, not Review", { timeout: 30000 }, async context => {
-  const { dom, cleanup } = setupDOM("board");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
+test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI status, not Review", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
 
   const jobs = [
     makeJob(1, {
@@ -241,8 +182,7 @@ test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI
     }),
   ];
 
-  const { JobsPage } = await (await import("@/jobs/jobs-page"));
-  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
+  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
 
   const runningTitles = queryAll('[aria-labelledby="board-running"] [data-job-title]').map(el => el.textContent);
   const reviewTitles = queryAll('[aria-labelledby="board-needs_you"] [data-job-title]').map(el => el.textContent);
@@ -254,21 +194,15 @@ test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI
   expect(ciCard.querySelector(`[data-slot="status-badge"][data-andon="running"]`)?.textContent || "").toMatch(/Waiting for CI/);
 
   // Switch to List view and confirm the Status column distinguishes Waiting for CI from Needs you.
-  const listButton = required(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
-  await act(async () => listButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  const rowByTitle = (title: string) => required(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
+  const listButton = found(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
+  await click(listButton);
+  const rowByTitle = (title: string) => found(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
   expect(rowByTitle("Approved PR waiting on CI").querySelector(`[data-slot="status-badge"][data-andon="running"]`)?.textContent || "").toMatch(/Waiting for CI/);
   expect(rowByTitle("Held PR needing review").querySelector(`[data-slot="status-badge"][data-andon="attention"]`)?.textContent || "").toMatch(/Needs you/);
 });
 
-test("Board places waiting gate jobs in Review with a Needs approval badge and includes them in Needs a person", { timeout: 30000 }, async context => {
-  const { dom, cleanup } = setupDOM("board");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
+test("Board places waiting gate jobs in Review with a Needs approval badge and includes them in Needs a person", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
 
   const jobs = [
     makeJob(1, {
@@ -284,8 +218,7 @@ test("Board places waiting gate jobs in Review with a Needs approval badge and i
     makeJob(3, { state: "done", source: "api", minutesAgo: 3, title: "Finished job" }),
   ];
 
-  const { JobsPage } = await (await import("@/jobs/jobs-page"));
-  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
+  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
 
   const reviewTitles = queryAll('[aria-labelledby="board-needs_you"] [data-job-title]').map(el => el.textContent);
   expect(reviewTitles).toStrictEqual(["Approve production deploy", "Open PR needing review"]);
@@ -301,33 +234,26 @@ test("Board places waiting gate jobs in Review with a Needs approval badge and i
   // Needs a person filter counts and matches both waiting and pr_ready jobs.
   const needsPersonChip = query('[aria-label="Show jobs that are"] [data-value="needs_person"]');
   expect(needsPersonChip.querySelector(`[data-slot="segmented-count"]`)?.textContent).toBe("2");
-  await act(async () => needsPersonChip.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  await click(needsPersonChip);
   const filteredTitles = queryAll("[data-job-title]").map(el => el.textContent);
   expect(filteredTitles).toStrictEqual(["Approve production deploy", "Open PR needing review"]);
 
   // Switch to List view and verify Waiting status pill renders cleanly.
-  const listButton = required(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
-  await act(async () => listButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  const rowByTitle = (title: string) => required(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
+  const listButton = found(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
+  await click(listButton);
+  const rowByTitle = (title: string) => found(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
   expect(rowByTitle("Approve production deploy").querySelector(`[data-slot="status-badge"][data-andon="attention"]`)?.textContent || "").toMatch(/Needs approval/);
 });
 
-test("Board cards show pipeline badges and Trigger source icon so parent and child jobs are distinct", { timeout: 30000 }, async context => {
-  const { dom, cleanup } = setupDOM("board");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
+test("Board cards show pipeline badges and Trigger source icon so parent and child jobs are distinct", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
 
   const jobs = [
     makeJob(1, { state: "done", source: "linear", minutesAgo: 2, title: "Ship billing v2", pipeline: "feature" }),
     makeJob(2, { state: "working", source: "trigger", minutesAgo: 1, title: "Ship billing v2", pipeline: "deploy", parentId: "t_0001" }),
   ];
 
-  const { JobsPage } = await (await import("@/jobs/jobs-page"));
-  await act(async () => root.render(React.createElement(JobsPage, { jobs, runners: [], loaded: true })));
+  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
 
   const doneCard = query('[aria-labelledby="board-done"] [data-job-card]');
   const queuedCard = query('[aria-labelledby="board-queued"] [data-job-card]');
@@ -339,24 +265,17 @@ test("Board cards show pipeline badges and Trigger source icon so parent and chi
   expect(queuedCard.querySelector('.source[data-source="trigger"]')?.getAttribute("title")).toBe("Trigger");
 
   // List view column header says Pipeline and reads the job's pipeline.
-  await act(async () => required(queryAll(`[aria-label="Show jobs as"] button`).find(btn => btn.textContent === "List"), "List button").click());
+  await click(found(queryAll(`[aria-label="Show jobs as"] button`).find(btn => btn.textContent === "List"), "List button"));
   expect(document.querySelector(`th[data-column="pipeline"]`)?.textContent).toBe("Pipeline");
   expect(queryAll(`td[data-column="pipeline"]`).map(td => td.textContent)).toStrictEqual(["deploy", "feature"]);
 });
 
-test("Jobs empty state renders structured panel with role-aware New job CTA, Automations link, and API pointer", { timeout: 30000 }, async context => {
-  const { cleanup } = setupDOM("board");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
+test("Jobs empty state renders structured panel with role-aware New job CTA, Automations link, and API pointer", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
 
-  const { JobsPage } = await (await import("@/jobs/jobs-page"));
 
   for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
-    await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role })));
+    await render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role }));
     const panel = query('[data-slot="empty-state"]');
     expect(panel, `${role} sees structured jobs-empty panel`).toBeTruthy();
     expect(panel.textContent).toMatch(/No jobs yet/);
@@ -365,7 +284,7 @@ test("Jobs empty state renders structured panel with role-aware New job CTA, Aut
     expect(panel.querySelector('a[href="#/automations"]'), `${role} sees Automations link`).toBeTruthy();
   }
 
-  await act(async () => root.render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role: c.UserRole.VIEWER })));
+  await render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role: c.UserRole.VIEWER }));
   const viewerPanel = query('[data-slot="empty-state"]');
   expect(viewerPanel, "viewer sees structured jobs-empty panel").toBeTruthy();
   expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job CTA").toBe(null);

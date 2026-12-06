@@ -197,19 +197,20 @@ export const runEvent = (init: Friendly<typeof m.RunEventSchema> = {}) => build(
 // getJob is a GetJobResponse. Pass the messages built above.
 export const getJob = (init: MessageInitShape<typeof m.GetJobResponseSchema> = {}) => create(m.GetJobResponseSchema, init);
 
-// json is a message as the control plane sends it: protobuf JSON, with
-// camelCase names, enum names as strings, RFC 3339 times and int64 as
-// strings. Tests answer a fetch with connectReply(json(schema, message)).
-export const json = <S extends DescMessage>(schema: S, message: MessageShape<S>): JsonObject => toJson(schema, message) as JsonObject;
-
-// reply answers a Connect call with a message: connectReply(json(...)).
-export const reply = <S extends DescMessage>(schema: S, message: MessageShape<S>) => connectReply(toJson(schema, message));
+// reply answers a Connect call with a message, or with what a message is made
+// from: reply(ListRunnersResponseSchema, { runners: [] }). The init is checked
+// against the method's output, so a field the API does not send fails the type check.
+export const reply = <S extends DescMessage>(schema: S, message: MessageInitShape<S>) => connectReply(toJson(schema, create(schema, message)));
 
 // The events of a run. stepStarted opens a step; processOutput is what it
 // printed, as the bytes the runner read. runEvents is a ListRunEvents reply.
 export const stepStarted = (name: string, time: Instant) => build(m.RunEventSchema, { type: "step.started", message: `name=${name}`, time });
 
-export const processOutput = (text: string | Uint8Array, stream = "stdout") => build(m.RunEventSchema, { type: "process.output", stream, data: typeof text === "string" ? new TextEncoder().encode(text) : text });
+// utf8 is text as bytes. They are the environment's own Uint8Array, as the
+// protobuf runtime wants for a bytes field, and not the one TextEncoder makes.
+export const utf8 = (text: string) => new Uint8Array(new TextEncoder().encode(text));
+
+export const processOutput = (text: string | Uint8Array, stream = "stdout") => build(m.RunEventSchema, { type: "process.output", stream, data: typeof text === "string" ? utf8(text) : text });
 
 export const runEvents = ({ events = [], nextCursor = BigInt(events.length) }: { events?: runsPb.RunEvent[]; nextCursor?: bigint } = {}) => build(m.ListRunEventsResponseSchema, { events, nextCursor });
 
@@ -333,8 +334,7 @@ export function connectFailure(code: string, message: string): Response {
 // reads fields names the ones it expects: connectRequest<{ jobId: string }>(url, init).
 export function connectRequest<T extends JsonObject = JsonObject>(url: FetchInput, init: RequestInit = {}): T {
   const { body } = init;
-  if (body instanceof Uint8Array) return JSON.parse(new TextDecoder().decode(body));
-  if (typeof body === "string") return JSON.parse(body);
+  if (body) return JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body as BufferSource));
   return JSON.parse(new URL(String(url), "http://localhost").searchParams.get("message") ?? "{}");
 }
 

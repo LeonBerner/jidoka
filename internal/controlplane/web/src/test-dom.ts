@@ -1,17 +1,121 @@
-// Typed ways to find elements in the document a test mounted into. A selector
-// that matches nothing throws, naming the selector, where querySelector would
-// return null for the next line to trip over.
+// What tests need to drive the app in the document the Vitest environment gives
+// them: put a page on screen, find elements, act on them the way a person does,
+// and wait for the page to catch up.
+import { act, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { onTestFinished, vi } from "vitest";
+
+// React's act() warns unless the environment says it wraps the updates a test makes.
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+// found is what a search turned up, or a failure that names the miss.
+export function found<T>(item: T | null | undefined, what = "match"): T {
+  if (item === null || item === undefined) throw new Error(`no ${what}`);
+  return item;
+}
 
 // query is the first element under scope that matches selector. Name the
 // element type when the test reads what only it has, such as value or click:
-// query<HTMLInputElement>("#name").value.
+// query<HTMLInputElement>("#name").value. A selector that matches nothing throws,
+// naming the selector, where querySelector would return null for the next line
+// to trip over.
 export function query<T extends Element = HTMLElement>(selector: string, scope: ParentNode = document): T {
-  const found = scope.querySelector<T>(selector);
-  if (!found) throw new Error(`nothing matches ${selector}`);
-  return found;
+  return found(scope.querySelector<T>(selector), `element matching ${selector}`);
 }
 
 // queryAll is every element under scope that matches selector, as an array.
 export function queryAll<T extends Element = HTMLElement>(selector: string, scope: ParentNode = document): T[] {
   return [...scope.querySelectorAll<T>(selector)];
+}
+
+export const byId = (id: string | null) => found(id && document.getElementById(id), `element with id ${id}`);
+
+export const active = () => found(document.activeElement, "focused element");
+
+export const buttonNamed = (name: string, scope: ParentNode = document) =>
+  found(queryAll<HTMLButtonElement>("button", scope).find(button => button.textContent?.trim() === name), `button named ${name}`);
+
+// What a person does. Each one runs inside act, so the page has rendered what
+// the event caused when it returns.
+export const click = (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
+
+export const focus = (element: HTMLElement) => act(async () => { element.focus(); });
+
+export const press = (element: Element, key: string, init: KeyboardEventInit = {}) =>
+  act(async () => { element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })); });
+
+// setValue types into a field or picks an option. A React-controlled field
+// ignores `value =`, so it goes through the setter the element's prototype
+// has, and fires the event that React listens for.
+export function setValue(element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
+  const setter = found(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set, "value setter");
+  return act(async () => {
+    setter.call(element, value);
+    element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+  });
+}
+
+// selectTab picks a tab the way a pointer does: Radix tabs switch on
+// mousedown, not click.
+export const selectTab = (name: string) =>
+  act(async () => { found(queryAll('[role="tab"]').find(tab => tab.textContent === name), `tab named ${name}`).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+
+// eventually lets the page's own timers and requests run until check stops throwing.
+export async function eventually(check: () => void, attempts = 100) {
+  for (let i = 0; i < attempts; i++) {
+    try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  }
+}
+
+// deferred is a promise a test settles when it chooses, such as the answer to a
+// request that has to stay open.
+export function deferred<T = Response>() {
+  return Promise.withResolvers<T>();
+}
+
+// The page a test put on screen. The environment gives a test file one
+// document, so a test that shows a page takes it down when it ends, and leaves
+// the document, address and storage as it found them.
+let page: Root | undefined;
+
+function start() {
+  if (page) return;
+  onTestFinished(async () => {
+    await act(async () => page?.unmount());
+    page = undefined;
+    document.body.replaceChildren();
+    window.history.replaceState(null, "", "/");
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  document.body.innerHTML = '<div id="root"></div>';
+}
+
+// render puts element on screen. Rendering again in the same test replaces the
+// page, as new props would.
+export async function render(element: ReactElement) {
+  start();
+  page ??= createRoot(query("#root"));
+  const shown = page;
+  await act(async () => shown.render(element));
+}
+
+// unmount takes the page off the screen before the test ends.
+export async function unmount() {
+  const shown = found(page, "page on screen");
+  page = undefined;
+  await act(async () => shown.unmount());
+}
+
+// openApp loads the whole app at hash, as a person opening it would. The app
+// mounts itself when its module loads, so it loads anew.
+export async function openApp(hash: string) {
+  start();
+  window.history.replaceState(null, "", hash);
+  vi.resetModules();
+  // The app's first render is not in act, and need not be.
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  ({ appRoot: page } = await import("@/main"));
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 }

@@ -12,6 +12,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     setupFiles: ["./src/test-setup.ts"],
     restoreMocks: true,
+    unstubGlobals: true,
     // The browser gate's fixtures are plain Node modules that locate their JSON
     // with new URL(..., import.meta.url), which Vite would rewrite into an asset
     // URL. Node loads them as they are.

@@ -829,7 +829,7 @@ test("gate-resumed runs render as one unified pipeline with pre-gate logs, resol
 });
 
 test("the bytes of a run's events are the text of its steps, decoded whole across events", { timeout: 30000 }, async context => {
-  const bytes = new TextEncoder().encode("grüße ▸ Read go.mod\n");
+  const bytes = api.utf8("grüße ▸ Read go.mod\n");
   const server = serve(eventsOf({
     run_1: [
       stepStarted("test", now),
@@ -986,7 +986,7 @@ test("the patch of a run that could not push is saved as a file from GetRunPatch
     if (procedure !== "GetRunPatch") return undefined;
     return missing
       ? connectFailure("not_found", "run run_1 has no patch")
-      : reply(api.GetRunPatchResponseSchema, runPatch({ patch: new TextEncoder().encode(text), fileName: "jidoka-t_1-run_1.patch" }));
+      : reply(api.GetRunPatchResponseSchema, runPatch({ patch: api.utf8(text), fileName: "jidoka-t_1-run_1.patch" }));
   });
   const { dom, mod, render, click, wait } = await mount(context, { fetch: server.fetch });
 
