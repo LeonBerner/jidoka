@@ -121,7 +121,7 @@ func (e runEnd) ended() jobs.RunEnded {
 // job's entries counts the ones it added.
 func dropReports(t *testing.T, store *Store, jobID string) {
 	t.Helper()
-	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM ticket_entries WHERE ticket_id=? AND kind=?`, jobID, EntryReport); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM job_entries WHERE job_id=? AND kind=?`, jobID, EntryReport); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1032,7 +1032,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	}
 
 	// Even with the job working again, the cancelled run stays cancelled.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET state=? WHERE id=?`, jobs.Working, job.ID); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET state=? WHERE id=?`, jobs.Working, job.ID); err != nil {
 		t.Fatal(err)
 	}
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
@@ -1128,7 +1128,7 @@ func TestUnpostedMessagesOnlyIncludesIssueJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Even a legacy row with posted_at IS NULL on a non-issue job with a PR must not be posted.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE ticket_entries SET posted_at=NULL WHERE ticket_id=? AND kind=?`, webJob.ID, EntryMessage); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE job_entries SET posted_at=NULL WHERE job_id=? AND kind=?`, webJob.ID, EntryMessage); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1243,16 +1243,16 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				name, query string
 				arg         any
 			}{
-				{"tickets", `SELECT COUNT(*) FROM tickets WHERE id=?`, victim.ID},
+				{"jobs", `SELECT COUNT(*) FROM jobs WHERE id=?`, victim.ID},
 				{"runs", `SELECT COUNT(*) FROM runs WHERE job_id=?`, victim.ID},
 				{"run_activity_events", `SELECT COUNT(*) FROM run_activity_events WHERE run=?`, victimRunID},
 				{"run_progress", `SELECT COUNT(*) FROM run_progress WHERE run=?`, victimRunID},
 				{"run_stages", `SELECT COUNT(*) FROM run_stages WHERE run=?`, victimRunID},
 				{"run_patches", `SELECT COUNT(*) FROM run_patches WHERE run=?`, victimRunID},
 				{"run_checkpoints", `SELECT COUNT(*) FROM run_checkpoints WHERE run=?`, victimCheckpointRunID},
-				{"ticket_entries", `SELECT COUNT(*) FROM ticket_entries WHERE ticket_id=?`, victim.ID},
-				{"tracker_reports", `SELECT COUNT(*) FROM tracker_reports WHERE ticket_id=?`, victim.ID},
-				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE ticket_id=?`, victim.ID},
+				{"job_entries", `SELECT COUNT(*) FROM job_entries WHERE job_id=?`, victim.ID},
+				{"tracker_reports", `SELECT COUNT(*) FROM tracker_reports WHERE job_id=?`, victim.ID},
+				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE job_id=?`, victim.ID},
 			} {
 				if n := count(t, store, check.query, check.arg); n != 0 {
 					t.Fatalf("%s still has %d rows for deleted ticket", check.name, n)
@@ -1273,9 +1273,9 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				{"run_stages", `SELECT COUNT(*) FROM run_stages WHERE run=?`, survivorRunID},
 				{"run_patches", `SELECT COUNT(*) FROM run_patches WHERE run=?`, survivorRunID},
 				{"run_checkpoints", `SELECT COUNT(*) FROM run_checkpoints WHERE run=?`, survivorCheckpointRunID},
-				{"ticket_entries", `SELECT COUNT(*) FROM ticket_entries WHERE ticket_id=?`, survivor.ID},
-				{"tracker_reports", `SELECT COUNT(*) FROM tracker_reports WHERE ticket_id=?`, survivor.ID},
-				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE ticket_id=?`, survivor.ID},
+				{"job_entries", `SELECT COUNT(*) FROM job_entries WHERE job_id=?`, survivor.ID},
+				{"tracker_reports", `SELECT COUNT(*) FROM tracker_reports WHERE job_id=?`, survivor.ID},
+				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE job_id=?`, survivor.ID},
 			} {
 				if n := count(t, store, check.query, check.arg); n == 0 {
 					t.Fatalf("survivor %s lost its rows", check.name)

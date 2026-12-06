@@ -6,8 +6,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // RunnerJob is one run a runner is doing, with the step it is on and the
@@ -78,22 +76,33 @@ type QueuedSpec struct {
 }
 
 // QueuedSpecs counts the agent runs no runner has taken yet by pipeline and
-// job-level harness/model/runs_on overrides.
+// job-level harness/model/runs_on overrides. The runs store names the jobs
+// with a queued agent run, and the jobs' own table says what each asks for,
+// both read in one snapshot. A run whose job is gone is left out.
 func (s *Store) QueuedSpecs(ctx context.Context) ([]QueuedSpec, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,''),COUNT(*) FROM runs r JOIN tickets t ON t.id=r.job_id WHERE r.status=? AND r.kind=? GROUP BY t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,'')`, runs.Queued, runstore.KindAgent)
+	specs := []QueuedSpec{}
+	err := s.inTxReadOnly(ctx, func(tx transaction) error {
+		queued, err := s.runs.QueuedAgentJobs(ctx, tx.Tx)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.CountQueuedSpecs(ctx, names(queued))
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			specs = append(specs, QueuedSpec{
+				Pipeline: row.Agent,
+				Harness:  row.Harness,
+				Model:    row.Model,
+				RunsOn:   splitLabels(row.RunsOn),
+				Waiting:  int(row.Waiting),
+			})
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	specs := []QueuedSpec{}
-	for rows.Next() {
-		var spec QueuedSpec
-		var runsOn string
-		if err := rows.Scan(&spec.Pipeline, &spec.Harness, &spec.Model, &runsOn, &spec.Waiting); err != nil {
-			return nil, err
-		}
-		spec.RunsOn = splitLabels(runsOn)
-		specs = append(specs, spec)
-	}
-	return specs, rows.Err()
+	return specs, nil
 }

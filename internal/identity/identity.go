@@ -44,7 +44,7 @@ func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
 // inTx runs work in a transaction and commits it unless work returns an error.
 func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
-	return s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error {
+	return s.db.InTx(ctx, func(tx *sql.Tx) error {
 		return work(transaction{queries: s.bind(tx), raw: tx})
 	})
 }

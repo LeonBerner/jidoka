@@ -820,6 +820,39 @@ func (q *Queries) ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsR
 	return items, nil
 }
 
+const listQueuedAgentJobs = `-- name: ListQueuedAgentJobs :many
+SELECT job_id FROM runs WHERE kind = ?1 AND status = ?2
+`
+
+type ListQueuedAgentJobsParams struct {
+	Kind   string
+	Status string
+}
+
+// The job of each queued agent run. A job has at most one, so each job is listed once.
+func (q *Queries) ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJobsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listQueuedAgentJobs, arg.Kind, arg.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunning = `-- name: ListRunning :many
 SELECT r.runner, r.id, r.job_id, r.kind, r.reviewer, r.started_at, p.step, p.step_started_at, p.action
 FROM runs r LEFT JOIN run_progress p ON p.run = r.id

@@ -1,0 +1,163 @@
+-- name: InsertJob :exec
+INSERT INTO jobs(id, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, parent_job_id, merge_sha, created_by, created_at, updated_at)
+VALUES(sqlc.arg(id), sqlc.arg(source), sqlc.arg(origin), sqlc.arg(source_url), sqlc.arg(repo), sqlc.arg(base_branch), sqlc.arg(issue_number), sqlc.arg(title), sqlc.arg(state), sqlc.arg(agent), sqlc.arg(harness), sqlc.arg(model), sqlc.arg(runs_on), sqlc.arg(vars), sqlc.arg(parent_job_id), sqlc.arg(merge_sha), sqlc.arg(created_by), sqlc.arg(created_at), sqlc.arg(created_at));
+
+-- name: SaveJob :exec
+-- Writes the lifecycle of a job, which is every column jobs.Decide decides.
+UPDATE jobs SET state = sqlc.arg(state), pr_number = sqlc.arg(pr_number), previous_pr_number = sqlc.arg(previous_pr_number),
+  pr_state = sqlc.arg(pr_state), pr_state_at = sqlc.arg(pr_state_at), pr_opened_at = sqlc.arg(pr_opened_at), merged_at = sqlc.arg(merged_at),
+  human_reviews = sqlc.arg(human_reviews), first_review_at = sqlc.arg(first_review_at), shipping = sqlc.arg(shipping),
+  merge_gate_decision = sqlc.arg(merge_gate_decision), merge_gate_risk = sqlc.arg(merge_gate_risk), merge_gate_reason = sqlc.arg(merge_gate_reason),
+  steward_retries = sqlc.arg(steward_retries), gate_step = sqlc.arg(gate_step), gate_message = sqlc.arg(gate_message), gate_details = sqlc.arg(gate_details),
+  gate_waiting_since = sqlc.arg(gate_waiting_since), gate_timeout_at = sqlc.arg(gate_timeout_at), gate_decided_by = sqlc.arg(gate_decided_by),
+  gate_decided_at = sqlc.arg(gate_decided_at), gate_decision = sqlc.arg(gate_decision), gate_reason = sqlc.arg(gate_reason),
+  remaining_timeout_ms = sqlc.arg(remaining_timeout_ms), resume_from_step = sqlc.arg(resume_from_step), resume_checkpoint_run = sqlc.arg(resume_checkpoint_run),
+  updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id);
+
+-- name: TouchJob :exec
+UPDATE jobs SET updated_at = sqlc.arg(updated_at) WHERE id = sqlc.arg(id);
+
+-- name: GetJob :one
+SELECT * FROM jobs WHERE id = sqlc.arg(id);
+
+-- name: ListChildJobs :many
+SELECT * FROM jobs WHERE parent_job_id = sqlc.arg(parent_job_id) ORDER BY seq ASC, id ASC;
+
+-- name: FindActiveIssueJob :one
+SELECT * FROM jobs
+WHERE repo = sqlc.arg(repo) AND issue_number = CAST(sqlc.arg(issue_number) AS BIGINT) AND state IN ('working', 'waiting', 'pr_ready');
+
+-- name: FindActiveScheduleJob :one
+SELECT * FROM jobs WHERE source = sqlc.arg(source) AND state IN (sqlc.arg(working), sqlc.arg(waiting)) LIMIT 1;
+
+-- name: CountOtherScheduleJobs :one
+-- The jobs of a schedule other than one job that are working or waiting.
+SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
+WHERE source = sqlc.arg(source) AND state IN (sqlc.arg(working), sqlc.arg(waiting)) AND id <> sqlc.arg(id);
+
+-- name: GetLatestSourceJob :one
+SELECT * FROM jobs WHERE source = sqlc.arg(source) ORDER BY seq DESC, id DESC LIMIT 1;
+
+-- name: GetActiveNumberJob :one
+-- The newest active job whose issue or pull request has a number.
+SELECT * FROM jobs
+WHERE repo = sqlc.arg(repo) AND (issue_number = CAST(sqlc.arg(number) AS BIGINT) OR pr_number = CAST(sqlc.arg(number) AS BIGINT))
+  AND state IN (sqlc.arg(working), sqlc.arg(waiting), sqlc.arg(pr_ready))
+ORDER BY created_at DESC LIMIT 1;
+
+-- name: ListJobsInState :many
+SELECT * FROM jobs WHERE state = sqlc.arg(state) ORDER BY created_at;
+
+-- name: ListOpenPRJobs :many
+-- The jobs whose pull request was open when it was last looked at.
+SELECT * FROM jobs
+WHERE state IN (sqlc.arg(pr_ready), sqlc.arg(failed), sqlc.arg(cancelled)) AND COALESCE(pr_number, 0) > 0 AND (COALESCE(pr_state, '') = '' OR pr_state = CAST(sqlc.arg(pr_open) AS TEXT))
+ORDER BY created_at;
+
+-- name: ListTimedOutGateJobs :many
+SELECT id FROM jobs
+WHERE state = sqlc.arg(state) AND gate_timeout_at IS NOT NULL AND gate_timeout_at <= CAST(sqlc.arg(now) AS TEXT)
+ORDER BY gate_timeout_at ASC, id ASC;
+
+-- name: ListProtectedJobs :many
+-- The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
+SELECT id FROM jobs
+WHERE state IN (sqlc.arg(working), sqlc.arg(waiting), sqlc.arg(pr_ready)) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step, '') <> '';
+
+-- name: ListJobOrigins :many
+SELECT DISTINCT origin FROM jobs WHERE origin <> '' AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo)) ORDER BY origin;
+
+-- name: DeleteJob :exec
+DELETE FROM jobs WHERE id = sqlc.arg(id);
+
+-- name: InsertEntry :exec
+INSERT INTO job_entries(job_id, kind, author, body, source_key, created_at, posted_at)
+VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(author), sqlc.arg(body), sqlc.arg(source_key), sqlc.arg(created_at), sqlc.arg(posted_at));
+
+-- name: ListJobEntries :many
+SELECT id, job_id, kind, author, body, created_at, consumed_by_run, posted_at FROM job_entries WHERE job_id = sqlc.arg(job_id) ORDER BY id;
+
+-- name: GetKeyedEntryJob :one
+SELECT job_id FROM job_entries WHERE source_key = CAST(sqlc.arg(source_key) AS TEXT);
+
+-- name: GetLatestEntryBody :one
+SELECT body FROM job_entries WHERE job_id = sqlc.arg(job_id) AND kind = sqlc.arg(kind) ORDER BY id DESC LIMIT 1;
+
+-- name: GetRequestKey :one
+SELECT source_key FROM job_entries WHERE job_id = sqlc.arg(job_id) AND kind = sqlc.arg(kind) AND source_key IS NOT NULL ORDER BY id LIMIT 1;
+
+-- name: GetLatestInput :one
+-- The run that read the newest input of a job, which is NULL while no run has.
+SELECT consumed_by_run FROM job_entries
+WHERE job_id = sqlc.arg(job_id) AND kind IN (sqlc.arg(request), sqlc.arg(comment), sqlc.arg(review), sqlc.arg(ci))
+ORDER BY id DESC LIMIT 1;
+
+-- name: CountUnreadInput :one
+SELECT CAST(COUNT(*) AS BIGINT) FROM job_entries
+WHERE job_id = sqlc.arg(job_id) AND consumed_by_run IS NULL AND kind IN (sqlc.arg(request), sqlc.arg(comment), sqlc.arg(review), sqlc.arg(ci));
+
+-- name: MarkInputRead :exec
+UPDATE job_entries SET consumed_by_run = sqlc.arg(run)
+WHERE job_id = sqlc.arg(job_id) AND consumed_by_run IS NULL AND kind IN (sqlc.arg(request), sqlc.arg(comment), sqlc.arg(review), sqlc.arg(ci));
+
+-- name: ListUnpostedMessages :many
+SELECT e.id, j.repo, j.issue_number, e.body FROM job_entries e JOIN jobs j ON j.id = e.job_id
+WHERE e.kind = sqlc.arg(kind) AND e.posted_at IS NULL AND j.issue_number IS NOT NULL
+ORDER BY e.id;
+
+-- name: MarkPosted :exec
+UPDATE job_entries SET posted_at = sqlc.arg(posted_at) WHERE id = sqlc.arg(id);
+
+-- name: DeleteJobEntries :exec
+DELETE FROM job_entries WHERE job_id = sqlc.arg(job_id);
+
+-- name: InsertTouch :exec
+INSERT INTO human_touches(job_id, kind, author, at) VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(author), sqlc.arg(at));
+
+-- name: DeleteTouches :exec
+DELETE FROM human_touches WHERE job_id = sqlc.arg(job_id);
+
+-- name: InsertReport :exec
+INSERT INTO tracker_reports(job_id, kind, reported_at) VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(reported_at))
+ON CONFLICT(job_id, kind) DO NOTHING;
+
+-- name: DeleteJobReports :exec
+DELETE FROM tracker_reports WHERE job_id = sqlc.arg(job_id);
+
+-- name: ListTrackerJobs :many
+-- The jobs of a source that are working or waiting, or whose pull request, its merge
+-- or close, or failure has not been reported yet, with the request that made each.
+SELECT j.id, j.repo, j.state, CAST(COALESCE(j.pr_number, 0) AS BIGINT) AS pr_number, CAST(COALESCE(j.pr_state, '') AS TEXT) AS pr_state, j.gate_message, e.source_key
+FROM jobs j JOIN job_entries e ON e.job_id = j.id AND e.kind = sqlc.arg(request) AND e.source_key IS NOT NULL
+WHERE j.source = sqlc.arg(source) AND (j.state IN (sqlc.arg(working), sqlc.arg(waiting))
+  OR (COALESCE(j.pr_number, 0) > 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(pr_reported)))
+  OR (j.state = sqlc.arg(failed) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(failed_reported)))
+  OR (j.pr_state = CAST(sqlc.arg(pr_merged) AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(merged_reported)))
+  OR (j.pr_state = CAST(sqlc.arg(pr_closed) AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(closed_reported)))
+  OR (j.state = sqlc.arg(done) AND COALESCE(j.pr_number, 0) = 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(finished_reported))))
+ORDER BY j.created_at;
+
+-- name: InsertPendingTrigger :exec
+INSERT INTO pending_triggers(source_key, parent_job_id, pipeline, repo, prompt, vars, merge_sha, source_url, created_by, created_at)
+VALUES(sqlc.arg(source_key), sqlc.arg(parent_job_id), sqlc.arg(pipeline), sqlc.arg(repo), sqlc.arg(prompt), sqlc.arg(vars), sqlc.arg(merge_sha), sqlc.arg(source_url), sqlc.arg(created_by), sqlc.arg(created_at))
+ON CONFLICT(source_key) DO NOTHING;
+
+-- name: ListPendingTriggers :many
+SELECT * FROM pending_triggers WHERE delivered_at IS NULL ORDER BY id ASC;
+
+-- name: ListParentPendingTriggers :many
+SELECT * FROM pending_triggers WHERE delivered_at IS NULL AND parent_job_id = sqlc.arg(parent_job_id) ORDER BY id ASC;
+
+-- name: MarkTriggerDelivered :exec
+UPDATE pending_triggers SET delivered_at = sqlc.arg(delivered_at) WHERE source_key = sqlc.arg(source_key) AND delivered_at IS NULL;
+
+-- name: DeleteParentPendingTriggers :exec
+DELETE FROM pending_triggers WHERE parent_job_id = sqlc.arg(parent_job_id);
+
+-- name: GetCursor :one
+SELECT cursor FROM source_cursors WHERE source = sqlc.arg(source) AND repo = sqlc.arg(repo);
+
+-- name: SetCursor :exec
+INSERT INTO source_cursors(source, repo, cursor) VALUES(sqlc.arg(source), sqlc.arg(repo), sqlc.arg(cursor))
+ON CONFLICT(source, repo) DO UPDATE SET cursor = excluded.cursor;

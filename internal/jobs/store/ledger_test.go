@@ -85,7 +85,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 
 // markMerged records a merged PR the way the GitHub follow-ups used to.
 func markMerged(store *Store, jobID string, humanCommits int, mergedAt time.Time) error {
-	_, err := store.q().ExecContext(context.Background(), `UPDATE tickets SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, database.Stamp(mergedAt), jobID)
+	_, err := store.q().ExecContext(context.Background(), `UPDATE jobs SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, database.Stamp(mergedAt), jobID)
 	return err
 }
 
@@ -125,7 +125,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	queue()
 	complete(508*time.Second, 1004*time.Second)
 	// The pull request changes hours later, which updates the job.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(created.Add(3*time.Hour)), job.ID); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET updated_at=? WHERE id=?`, database.Stamp(created.Add(3*time.Hour)), job.ID); err != nil {
 		t.Fatal(err)
 	}
 	if figures, err := store.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 496*time.Second {

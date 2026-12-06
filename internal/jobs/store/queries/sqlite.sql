@@ -1,0 +1,101 @@
+-- name: LockJob :one
+-- SQLite locks the whole database for a writing transaction, so it has no row locks.
+SELECT * FROM jobs WHERE id = sqlc.arg(id);
+
+-- name: LockJobsForPrune :many
+-- Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
+-- which checkpoint it resumes from. SQLite locks the whole database for a writing transaction,
+-- so it has no row locks.
+SELECT id, CAST(CASE WHEN state IN (sqlc.arg(working), sqlc.arg(waiting), sqlc.arg(pr_ready)) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step, '') <> '' THEN 1 ELSE 0 END AS BIGINT) AS protected, resume_checkpoint_run
+FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT))) ORDER BY id;
+
+-- name: CountJobs :one
+-- The jobs a filter matches. The states are a JSON array of names, which may include running
+-- and queued, the working jobs that do and do not have a run running. An empty array matches
+-- every state. The running jobs are a JSON array of IDs. An empty repo or origin matches all.
+-- The next four statements filter the same way.
+SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
+WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
+    OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
+    OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin));
+
+-- name: ListJobsNewestCreated :many
+SELECT * FROM jobs
+WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
+    OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
+    OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+ORDER BY created_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);
+
+-- name: ListJobsLastUpdated :many
+SELECT * FROM jobs
+WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
+    OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
+    OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);
+
+-- name: ListActiveJobs :many
+-- The jobs of a filter that are working, waiting or in review, oldest first.
+SELECT * FROM jobs
+WHERE state IN ('working', 'waiting', 'pr_ready')
+  AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
+    OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
+    OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+ORDER BY created_at ASC, id ASC;
+
+-- name: CountFinishedJobs :one
+-- The jobs of a filter that are none of working, waiting or in review.
+SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
+WHERE state NOT IN ('working', 'waiting', 'pr_ready')
+  AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
+    OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
+    OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin));
+
+-- name: ListFinishedJobs :many
+-- The most recently updated jobs of a filter that are none of working, waiting or in review.
+SELECT * FROM jobs
+WHERE state NOT IN ('working', 'waiting', 'pr_ready')
+  AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
+    OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
+    OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
+  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
+
+-- name: CountJobsByState :many
+-- How many jobs of a repo and origin are in each state, and how many of those have a run
+-- running, given as a JSON array of job IDs. An empty repo or origin matches all.
+SELECT state, CAST(COUNT(*) AS BIGINT) AS total,
+  CAST(COUNT(CASE WHEN id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))) THEN 1 END) AS BIGINT) AS running
+FROM jobs
+WHERE (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo)) AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+GROUP BY state;
+
+-- name: ListTrackerReports :many
+-- What the tracker has been told about each of a JSON array of jobs.
+SELECT job_id, kind FROM tracker_reports WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT)));
+
+-- name: DeleteReports :exec
+-- Forgets that the tracker was told a JSON array of kinds about a job.
+DELETE FROM tracker_reports WHERE job_id = sqlc.arg(job_id) AND kind IN (SELECT value FROM json_each(CAST(sqlc.arg(kinds) AS TEXT)));
+
+-- name: CountQueuedSpecs :many
+-- How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
+SELECT agent, harness, model, runs_on, CAST(COUNT(*) AS BIGINT) AS waiting
+FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT)))
+GROUP BY agent, harness, model, runs_on ORDER BY agent, harness, model, runs_on;

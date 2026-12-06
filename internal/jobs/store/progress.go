@@ -4,15 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // RequestKey is the source key of the request that made a job, or empty when
 // it has none.
 func (s *Store) RequestKey(ctx context.Context, jobID string) (string, error) {
-	var key string
-	err := s.q().QueryRowContext(ctx, `SELECT source_key FROM ticket_entries WHERE ticket_id=? AND kind=? AND source_key IS NOT NULL ORDER BY id LIMIT 1`, jobID, EntryRequest).Scan(&key)
+	key, err := s.pool.GetRequestKey(ctx, sqlitedb.GetRequestKeyParams{JobID: jobID, Kind: EntryRequest})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
-	return key, err
+	return key.String, err
 }

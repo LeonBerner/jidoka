@@ -2,10 +2,10 @@ package jobstore
 
 import (
 	"context"
-	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // TrackerJob is a job from a tracker that is still going, or that has
@@ -29,62 +29,56 @@ type TrackerJob struct {
 // or whose pull request, its merge or close, or a failure has not been reported
 // to the source yet.
 func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, error) {
-	unreported := `NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.ticket_id=t.id AND r.kind=?)`
 	var found []TrackerJob
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
-		rows, err := tx.QueryContext(ctx, `SELECT t.id,t.repo,t.state,COALESCE(t.pr_number,0),COALESCE(t.pr_state,''),COALESCE(t.gate_message,''),e.source_key
-  FROM tickets t JOIN ticket_entries e ON e.ticket_id=t.id AND e.kind=? AND e.source_key IS NOT NULL
-  WHERE t.source=? AND (t.state IN (?,?)
-    OR (COALESCE(t.pr_number,0)>0 AND `+unreported+`)
-    OR (t.state=? AND `+unreported+`)
-    OR (t.pr_state=? AND `+unreported+`)
-    OR (t.pr_state=? AND `+unreported+`)
-    OR (t.state=? AND COALESCE(t.pr_number,0)=0 AND `+unreported+`))
-  ORDER BY t.created_at`, EntryRequest, source, jobs.Working, jobs.Waiting, jobs.MilestonePR, jobs.Failed, jobs.MilestoneFailed, jobs.PRMerged, jobs.MilestoneMerged, jobs.PRClosed, jobs.MilestoneClosed, jobs.Done, jobs.MilestoneFinished)
+		rows, err := tx.ListTrackerJobs(ctx, sqlitedb.ListTrackerJobsParams{
+			Request:          EntryRequest,
+			Source:           source,
+			Working:          string(jobs.Working),
+			Waiting:          string(jobs.Waiting),
+			PrReported:       string(jobs.MilestonePR),
+			Failed:           string(jobs.Failed),
+			FailedReported:   string(jobs.MilestoneFailed),
+			PrMerged:         string(jobs.PRMerged),
+			MergedReported:   string(jobs.MilestoneMerged),
+			PrClosed:         string(jobs.PRClosed),
+			ClosedReported:   string(jobs.MilestoneClosed),
+			Done:             string(jobs.Done),
+			FinishedReported: string(jobs.MilestoneFinished),
+		})
 		if err != nil {
 			return err
 		}
-		found = []TrackerJob{}
-		for rows.Next() {
-			var job TrackerJob
-			if err := rows.Scan(&job.JobID, &job.Repo, &job.State, &job.PRNumber, &job.PRState, &job.GateMessage, &job.SourceKey); err != nil {
-				rows.Close()
-				return err
-			}
-			job.Reported = map[jobs.Milestone]bool{}
-			found = append(found, job)
+		found = make([]TrackerJob, 0, len(rows))
+		ids := make([]string, 0, len(rows))
+		indexByID := make(map[string]int, len(rows))
+		for i, row := range rows {
+			found = append(found, TrackerJob{
+				JobID:       row.ID,
+				Repo:        row.Repo,
+				State:       jobs.State(row.State),
+				PRNumber:    int(row.PrNumber),
+				PRState:     jobs.PRState(row.PrState),
+				GateMessage: row.GateMessage,
+				SourceKey:   row.SourceKey.String,
+				Reported:    map[jobs.Milestone]bool{},
+			})
+			ids = append(ids, row.ID)
+			indexByID[row.ID] = i
 		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return err
-		}
-		rows.Close()
 		if len(found) == 0 {
 			return nil
 		}
-		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(found)), ",")
-		args := make([]any, len(found))
-		indexByID := make(map[string]int, len(found))
-		for i, job := range found {
-			args[i] = job.JobID
-			indexByID[job.JobID] = i
-		}
-		repRows, err := tx.QueryContext(ctx, `SELECT ticket_id,kind FROM tracker_reports WHERE ticket_id IN (`+placeholders+`)`, args...)
+		reports, err := tx.ListTrackerReports(ctx, names(ids))
 		if err != nil {
 			return err
 		}
-		defer repRows.Close()
-		for repRows.Next() {
-			var jobID string
-			var kind jobs.Milestone
-			if err := repRows.Scan(&jobID, &kind); err != nil {
-				return err
-			}
-			if idx, ok := indexByID[jobID]; ok && kind != "" {
-				found[idx].Reported[kind] = true
+		for _, report := range reports {
+			if idx, ok := indexByID[report.JobID]; ok && report.Kind != "" {
+				found[idx].Reported[jobs.Milestone(report.Kind)] = true
 			}
 		}
-		return repRows.Err()
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -94,6 +88,5 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 
 // MarkReported records that the tracker was told kind about a job.
 func (s *Store) MarkReported(ctx context.Context, jobID string, kind jobs.Milestone) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(ticket_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(ticket_id,kind) DO NOTHING`, jobID, kind, database.Stamp(s.now()))
-	return err
+	return s.pool.InsertReport(ctx, sqlitedb.InsertReportParams{JobID: jobID, Kind: string(kind), ReportedAt: database.Stamp(s.now())})
 }

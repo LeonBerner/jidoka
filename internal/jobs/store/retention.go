@@ -3,10 +3,10 @@ package jobstore
 import (
 	"context"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -26,14 +26,12 @@ type RetentionPolicy struct {
 	CheckpointTTL time.Duration
 }
 
-// protectedJob is the condition for a job whose runs keep all their blobs: a
-// job that is working, waiting or in review, or that waits at a gate. Its
-// arguments are the three states.
-const protectedJob = `(state IN (?,?,?) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step,'') <> '')`
-
-// protectedJobs lists the jobs whose runs keep all their blobs.
-func protectedJobs(ctx context.Context, q querier) ([]string, error) {
-	return idsOf(ctx, q, `SELECT id FROM tickets WHERE `+protectedJob, jobs.Working, jobs.Waiting, jobs.PRReady)
+// protectedJobs lists the jobs whose runs keep all their blobs: the jobs that
+// are working, waiting or in review, or that wait at a gate.
+func protectedJobs(ctx context.Context, q queries) ([]string, error) {
+	return q.ListProtectedJobs(ctx, sqlitedb.ListProtectedJobsParams{
+		Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady),
+	})
 }
 
 // freeCheckpoints says which of the expired checkpoints may go. It locks the
@@ -42,7 +40,7 @@ func protectedJobs(ctx context.Context, q querier) ([]string, error) {
 // under that lock. Locking a job before touching its runs is the rule
 // RerunFromStep and ApproveGate follow too, so a job that has just chosen a
 // checkpoint to resume from is seen here, or waits for this transaction.
-func (s *Store) freeCheckpoints(ctx context.Context, q querier, expired []runstore.ExpiredCheckpoint) ([]string, error) {
+func freeCheckpoints(ctx context.Context, q queries, expired []runstore.ExpiredCheckpoint) ([]string, error) {
 	if len(expired) == 0 {
 		return nil, nil
 	}
@@ -52,30 +50,19 @@ func (s *Store) freeCheckpoints(ctx context.Context, q querier, expired []runsto
 	}
 	slices.Sort(owners)
 	owners = slices.Compact(owners)
-	arguments := []any{jobs.Working, jobs.Waiting, jobs.PRReady}
-	for _, owner := range owners {
-		arguments = append(arguments, owner)
-	}
-	rows, err := q.QueryContext(ctx, `SELECT id, `+protectedJob+`, COALESCE(resume_checkpoint_run,'') FROM tickets WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(owners)), ",")+`) ORDER BY id`+s.forUpdate(), arguments...)
+	locked, err := q.LockJobsForPrune(ctx, sqlitedb.LockJobsForPruneParams{
+		Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady), Ids: names(owners),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	type hold struct {
 		protected bool
 		resume    string
 	}
 	holds := make(map[string]hold, len(owners))
-	for rows.Next() {
-		var id string
-		var h hold
-		if err := rows.Scan(&id, &h.protected, &h.resume); err != nil {
-			return nil, err
-		}
-		holds[id] = h
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, row := range locked {
+		holds[row.ID] = hold{protected: row.Protected != 0, resume: row.ResumeCheckpointRun}
 	}
 	var free []string
 	for _, checkpoint := range expired {
@@ -85,23 +72,6 @@ func (s *Store) freeCheckpoints(ctx context.Context, q querier, expired []runsto
 		}
 	}
 	return free, nil
-}
-
-func idsOf(ctx context.Context, q querier, query string, arguments ...any) ([]string, error) {
-	rows, err := q.QueryContext(ctx, query, arguments...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
 }
 
 // PruneRunBlobs deletes aged payload blobs (run_activity_events, run_patches,
@@ -136,7 +106,7 @@ func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runs
 		if err != nil {
 			return err
 		}
-		free, err := s.freeCheckpoints(ctx, tx, expired)
+		free, err := freeCheckpoints(ctx, tx, expired)
 		if err != nil {
 			return err
 		}

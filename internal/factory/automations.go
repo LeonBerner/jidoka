@@ -34,14 +34,13 @@ type SavedAutomation struct {
 	UpdatedAt  time.Time         `json:"updated_at"`
 }
 
-// savedAutomation reads an automation as the database keeps it. Its pipeline
-// is in the preset column, which the schema has not renamed.
+// savedAutomation reads an automation as the database keeps it.
 func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 	a := SavedAutomation{
 		Name:       row.Name,
 		Repo:       row.Repo,
 		BaseBranch: row.BaseBranch,
-		Pipeline:   row.Preset,
+		Pipeline:   row.Pipeline,
 		Prompt:     row.Prompt,
 		Schedule:   row.Schedule,
 		Timezone:   row.Timezone,
@@ -118,7 +117,7 @@ func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 		Name:       a.Name,
 		Repo:       a.Repo,
 		BaseBranch: a.BaseBranch,
-		Preset:     a.Pipeline,
+		Pipeline:   a.Pipeline,
 		Prompt:     a.Prompt,
 		Schedule:   a.Schedule,
 		Timezone:   a.Timezone,
@@ -146,7 +145,7 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 	updated, err := s.pool.UpdateAutomation(ctx, sqlitedb.UpdateAutomationParams{
 		Repo:       a.Repo,
 		BaseBranch: a.BaseBranch,
-		Preset:     a.Pipeline,
+		Pipeline:   a.Pipeline,
 		Prompt:     a.Prompt,
 		Schedule:   a.Schedule,
 		Timezone:   a.Timezone,

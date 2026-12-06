@@ -42,7 +42,7 @@ func (f *fixture) tx(work func(*sql.Tx) error) {
 }
 
 func (f *fixture) inTx(work func(*sql.Tx) error) error {
-	return f.db.InTxNative(f.t.Context(), func(tx *sql.Tx, _ database.Querier) error { return work(tx) })
+	return f.db.InTx(f.t.Context(), work)
 }
 
 func (f *fixture) enqueue(job, harness string) runstore.Run {

@@ -15,6 +15,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
+// q runs the hand-written SQL of this file and of ledger.go, which join the
+// job tables to the run tables. The insights module takes them over in #120.
+// Every other statement of the store is generated.
+func (s *Store) q() database.Querier { return s.db.Q() }
+
 // JobCounts counts jobs by where they are now.
 type JobCounts struct {
 	Total     int `json:"total"`
@@ -259,7 +264,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 		stats.Daily = append(stats.Daily, StatsDay{Day: day.Format(time.DateOnly), Steps: map[string]int{}})
 	}
 
-	repoRows, err := s.q().QueryContext(ctx, `SELECT DISTINCT repo FROM tickets WHERE repo<>'' ORDER BY repo`)
+	repoRows, err := s.q().QueryContext(ctx, `SELECT DISTINCT repo FROM jobs WHERE repo<>'' ORDER BY repo`)
 	if err != nil {
 		return Stats{}, err
 	}
@@ -284,7 +289,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 	}
 
 	jobsWhere, jobsArgs := repoClause("repo", repo, []any{database.Stamp(first)})
-	jobRows, err := s.q().QueryContext(ctx, `SELECT substr(created_at,1,10),state,agent,repo,origin FROM tickets WHERE created_at>=?`+jobsWhere, jobsArgs...)
+	jobRows, err := s.q().QueryContext(ctx, `SELECT substr(created_at,1,10),state,agent,repo,origin FROM jobs WHERE created_at>=?`+jobsWhere, jobsArgs...)
 	if err != nil {
 		return Stats{}, err
 	}
@@ -313,7 +318,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
   COALESCE(r.cost,(SELECT SUM(s.cost) FROM run_stages s WHERE s.run=r.id)),
   EXISTS (SELECT 1 FROM run_stages s WHERE s.run=r.id AND s.cost_unknown<>0),
   t.agent,t.repo,t.origin
-  FROM runs r JOIN tickets t ON t.id=r.job_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
+  FROM runs r JOIN jobs t ON t.id=r.job_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
 	if err != nil {
 		return Stats{}, err
 	}
@@ -443,11 +448,11 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 func (s *Store) stewardStats(ctx context.Context, stats *Stats, first time.Time, repo string) error {
 	since := database.Stamp(first)
 	retriesWhere, retriesArgs := repoClause("repo", repo, []any{since, since})
-	if err := s.q().QueryRowContext(ctx, `SELECT COALESCE(SUM(COALESCE(steward_retries,0)),0) FROM tickets WHERE (updated_at>=? OR created_at>=?)`+retriesWhere, retriesArgs...).Scan(&stats.Steward.Retries); err != nil {
+	if err := s.q().QueryRowContext(ctx, `SELECT COALESCE(SUM(COALESCE(steward_retries,0)),0) FROM jobs WHERE (updated_at>=? OR created_at>=?)`+retriesWhere, retriesArgs...).Scan(&stats.Steward.Retries); err != nil {
 		return err
 	}
 	rescuedWhere, rescuedArgs := repoClause("repo", repo, []any{since})
-	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE merged_at>=? AND COALESCE(steward_retries,0)>0`+rescuedWhere, rescuedArgs...).Scan(&stats.Steward.Rescued); err != nil {
+	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE merged_at>=? AND COALESCE(steward_retries,0)>0`+rescuedWhere, rescuedArgs...).Scan(&stats.Steward.Rescued); err != nil {
 		return err
 	}
 	return nil
@@ -463,7 +468,7 @@ func (s *Store) monthSpendStats(ctx context.Context, stats *Stats, now time.Time
   COALESCE(r.tokens,(SELECT CAST(SUM(s.tokens) AS BIGINT) FROM run_stages s WHERE s.run=r.id),0),
   COALESCE(r.cost,(SELECT SUM(s.cost) FROM run_stages s WHERE s.run=r.id)),
   EXISTS (SELECT 1 FROM run_stages s WHERE s.run=r.id AND s.cost_unknown<>0)
-  FROM runs r JOIN tickets t ON t.id=r.job_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
+  FROM runs r JOIN jobs t ON t.id=r.job_id WHERE r.ended_at>=?`+runsWhere, runsArgs...)
 	if err != nil {
 		return err
 	}
@@ -490,7 +495,7 @@ func (s *Store) monthSpendStats(ctx context.Context, stats *Stats, now time.Time
 	}
 
 	mergedWhere, mergedArgs := repoClause("repo", repo, []any{database.Stamp(monthStart)})
-	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE merged_at>=?`+mergedWhere, mergedArgs...).Scan(&mtd.MergedPRs); err != nil {
+	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE merged_at>=?`+mergedWhere, mergedArgs...).Scan(&mtd.MergedPRs); err != nil {
 		return err
 	}
 	if mtd.MergedPRs > 0 && mtd.HasCost {
@@ -508,7 +513,7 @@ func (s *Store) monthSpendStats(ctx context.Context, stats *Stats, now time.Time
 func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int, pipelines, repos, sources map[string]*StatsGroup) error {
 	since := database.Stamp(first)
 	openedWhere, openedArgs := repoClause("repo", repo, []any{since})
-	opened, err := s.q().QueryContext(ctx, `SELECT substr(pr_opened_at,1,10),merged_at IS NOT NULL FROM tickets WHERE pr_opened_at>=?`+openedWhere, openedArgs...)
+	opened, err := s.q().QueryContext(ctx, `SELECT substr(pr_opened_at,1,10),merged_at IS NOT NULL FROM jobs WHERE pr_opened_at>=?`+openedWhere, openedArgs...)
 	if err != nil {
 		return err
 	}
@@ -544,7 +549,7 @@ func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.T
 	}
 
 	mergedWhere, mergedArgs := repoClause("repo", repo, []any{since})
-	merged, err := s.q().QueryContext(ctx, `SELECT created_at,pr_opened_at,first_review_at,merged_at,COALESCE(human_reviews,0),agent,repo,origin FROM tickets WHERE merged_at>=?`+mergedWhere, mergedArgs...)
+	merged, err := s.q().QueryContext(ctx, `SELECT created_at,pr_opened_at,first_review_at,merged_at,COALESCE(human_reviews,0),agent,repo,origin FROM jobs WHERE merged_at>=?`+mergedWhere, mergedArgs...)
 	if err != nil {
 		return err
 	}
@@ -588,7 +593,7 @@ func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.T
 	stats.Cycle.ToReview, stats.Cycle.ReviewToMerge = spread(toReview), spread(reviewToMerge)
 
 	touchesWhere, touchesArgs := repoClause("t.repo", repo, []any{since})
-	touches, err := s.q().QueryContext(ctx, `SELECT substr(t.merged_at,1,10),h.kind,COUNT(*) FROM human_touches h JOIN tickets t ON t.id=h.ticket_id
+	touches, err := s.q().QueryContext(ctx, `SELECT substr(t.merged_at,1,10),h.kind,COUNT(*) FROM human_touches h JOIN jobs t ON t.id=h.job_id
   WHERE t.merged_at>=? AND h.at<=t.merged_at`+touchesWhere+` GROUP BY 1,2`, touchesArgs...)
 	if err != nil {
 		return err
@@ -631,7 +636,7 @@ const tripwireReasonPrefix = "Tripwire:"
 func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Time, repo string) error {
 	where, args := repoClause("repo", repo, []any{database.Stamp(first)})
 	rows, err := s.q().QueryContext(ctx, `SELECT COALESCE(merge_gate_decision,''),COALESCE(merge_gate_risk,''),COALESCE(merge_gate_reason,''),COALESCE(pr_state,''),merged_at IS NOT NULL,COALESCE(human_reviews,0),first_review_at IS NOT NULL
-  FROM tickets WHERE created_at>=? AND COALESCE(merge_gate_decision,'')<>''`+where, args...)
+  FROM jobs WHERE created_at>=? AND COALESCE(merge_gate_decision,'')<>''`+where, args...)
 	if err != nil {
 		return err
 	}
@@ -683,7 +688,7 @@ func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Tim
 func (s *Store) stepStats(ctx context.Context, stats *Stats, first time.Time, repo string, index map[string]int) error {
 	where, args := repoClause("t.repo", repo, []any{database.Stamp(first), runnerv1.StageSkipped})
 	rows, err := s.q().QueryContext(ctx, `SELECT substr(r.ended_at,1,10),s.name,COUNT(*) FROM run_stages s
-  JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.job_id
+  JOIN runs r ON r.id=s.run JOIN jobs t ON t.id=r.job_id
   WHERE r.ended_at>=? AND s.state<>? AND s.agents<>''`+where+` GROUP BY 1,2`, args...)
 	if err != nil {
 		return err
@@ -756,8 +761,8 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
   t.pr_opened_at IS NOT NULL OR t.merged_at IS NOT NULL,
   t.merged_at IS NOT NULL,
   COALESCE(t.human_reviews,0),
-  (SELECT COUNT(*) FROM human_touches h WHERE h.ticket_id=t.id AND h.kind IN (?,?) AND (t.merged_at IS NULL OR h.at<=t.merged_at))
-  FROM run_stages s JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.job_id
+  (SELECT COUNT(*) FROM human_touches h WHERE h.job_id=t.id AND h.kind IN (?,?) AND (t.merged_at IS NULL OR h.at<=t.merged_at))
+  FROM run_stages s JOIN runs r ON r.id=s.run JOIN jobs t ON t.id=r.job_id
   WHERE r.ended_at>=? AND s.state<>? AND s.agents<>''`+where,
 		append([]any{jobs.TouchReply, jobs.TouchRerun}, args...)...)
 	if err != nil {

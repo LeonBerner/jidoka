@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // JobsWithOpenPRs lists the jobs whose pull request was open when
@@ -13,21 +14,9 @@ import (
 // request has not yet merged or closed. Once it merges or closes, the job
 // leaves this list.
 func (s *Store) JobsWithOpenPRs(ctx context.Context) ([]Job, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state IN (?,?,?) AND COALESCE(pr_number,0)>0 AND COALESCE(pr_state,'') IN ('',?) ORDER BY created_at`,
-		jobs.PRReady, jobs.Failed, jobs.Cancelled, jobs.PROpen)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var found []Job
-	for rows.Next() {
-		job, err := scanJob(rows)
-		if err != nil {
-			return nil, err
-		}
-		found = append(found, job)
-	}
-	return found, rows.Err()
+	return toJobs(s.pool.ListOpenPRJobs(ctx, sqlitedb.ListOpenPRJobsParams{
+		PrReady: string(jobs.PRReady), Failed: string(jobs.Failed), Cancelled: string(jobs.Cancelled), PrOpen: string(jobs.PROpen),
+	}))
 }
 
 // PRUpdate is what GitHub says about a job's pull request.
@@ -75,7 +64,7 @@ func (s *Store) watch(ctx context.Context, jobID string, event jobs.Event, with 
 	var current Job
 	var taken bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		job, err := s.loadJobForUpdate(ctx, tx, jobID)
+		job, err := loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
 			return err
 		}
@@ -146,7 +135,7 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardR
 	var current Job
 	var requeued bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		job, err := s.loadJobForUpdate(ctx, tx, listed.ID)
+		job, err := loadJobForUpdate(ctx, tx, listed.ID)
 		if err != nil {
 			return err
 		}

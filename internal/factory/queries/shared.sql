@@ -1,17 +1,17 @@
 -- name: ListAutomations :many
-SELECT name, repo, base_branch, preset, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
+SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
 FROM automations ORDER BY name;
 
 -- name: GetAutomation :one
-SELECT name, repo, base_branch, preset, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
+SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
 FROM automations WHERE name = sqlc.arg(name);
 
 -- name: InsertAutomation :exec
-INSERT INTO automations(name, repo, base_branch, preset, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at)
-VALUES(sqlc.arg(name), sqlc.arg(repo), sqlc.arg(base_branch), sqlc.arg(preset), sqlc.arg(prompt), sqlc.arg(schedule), sqlc.arg(timezone), sqlc.arg(harness), sqlc.arg(model), sqlc.arg(runs_on), sqlc.arg(vars), sqlc.arg(created_by), sqlc.arg(now), sqlc.arg(now));
+INSERT INTO automations(name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at)
+VALUES(sqlc.arg(name), sqlc.arg(repo), sqlc.arg(base_branch), sqlc.arg(pipeline), sqlc.arg(prompt), sqlc.arg(schedule), sqlc.arg(timezone), sqlc.arg(harness), sqlc.arg(model), sqlc.arg(runs_on), sqlc.arg(vars), sqlc.arg(created_by), sqlc.arg(now), sqlc.arg(now));
 
 -- name: UpdateAutomation :execrows
-UPDATE automations SET repo = sqlc.arg(repo), base_branch = sqlc.arg(base_branch), preset = sqlc.arg(preset), prompt = sqlc.arg(prompt), schedule = sqlc.arg(schedule), timezone = sqlc.arg(timezone), harness = sqlc.arg(harness), model = sqlc.arg(model), runs_on = sqlc.arg(runs_on), vars = sqlc.arg(vars), updated_at = sqlc.arg(updated_at)
+UPDATE automations SET repo = sqlc.arg(repo), base_branch = sqlc.arg(base_branch), pipeline = sqlc.arg(pipeline), prompt = sqlc.arg(prompt), schedule = sqlc.arg(schedule), timezone = sqlc.arg(timezone), harness = sqlc.arg(harness), model = sqlc.arg(model), runs_on = sqlc.arg(runs_on), vars = sqlc.arg(vars), updated_at = sqlc.arg(updated_at)
 WHERE name = sqlc.arg(name);
 
 -- name: DeleteAutomation :execrows
