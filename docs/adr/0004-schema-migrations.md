@@ -1,0 +1,56 @@
+# 0004: One goose migration history for SQLite and PostgreSQL
+
+*   **Status:** Accepted
+*   **Date:** 2026-12-06
+*   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#74](https://github.com/LeonBerner/jidoka/issues/74)
+
+## Context
+
+The store kept two schemas. SQLite created its tables from a DDL string in
+`internal/tickets/store.go`, then added later columns with `addColumns` and ran
+cleanup statements on every start. PostgreSQL had its own list of twelve versioned
+migrations in `postgres.go`. Every schema change had to be written twice, in two
+styles, and nothing checked that the two engines ended up with the same tables.
+They had already drifted: SQLite had `seq` indexes that PostgreSQL lacked, and
+`projects.repo` was case-insensitive on one engine only.
+
+## Decision
+
+Use [goose](https://github.com/pressly/goose) as a library, with one migration
+history for both engines.
+
+- **Where migrations live.** `internal/tickets/migrations/sqlite/` and
+  `internal/tickets/migrations/postgres/`, embedded in the binary. Every version
+  has one file in each folder with the same name. The files differ only where the
+  SQL must: an identity column is `BIGINT GENERATED ALWAYS AS IDENTITY` on
+  PostgreSQL and `INTEGER PRIMARY KEY AUTOINCREMENT` or a `number_<table>_<column>`
+  trigger on SQLite, and binary data is `BYTEA` or `BLOB`.
+- **One check keeps them equal.** `TestEnginesShareOneMigrationHistory` fails when a
+  version is missing for one engine. `TestEnginesShareOneSchema` migrates a fresh
+  database on each engine and compares every column, primary key, index and
+  foreign key. The CI PostgreSQL job runs it.
+- **When migrations run.** `tickets.Open` migrates before it returns. On PostgreSQL,
+  goose holds a session advisory lock, so one replica migrates at a time.
+- **The baseline.** Version 1 is the whole schema as it stood, squashed. There is no
+  upgrade path from a database created before it: delete it and start fresh
+  ([ADR 0002](0002-no-backward-compatibility.md)).
+- **Adding a change.** Add `NNNNN_name.sql` to both folders, with `-- +goose Up`.
+  Write no `Down` section: Jidoka never migrates down.
+
+## Alternatives
+
+- **Atlas.** Atlas diffs a declared schema against a live database and plans the
+  change. That needs its CLI and a scratch database at development time, and its
+  declarative mode hides the SQL a reviewer should read. Jidoka's changes are small
+  and additive, so plain SQL files are enough.
+- **A hand-written runner.** That is what `postgres.go` was. goose already handles
+  version tracking, statement splitting and locking, so there is nothing to gain by
+  keeping our own.
+
+## Consequences
+
+- Adding a column is two short SQL files and no Go code.
+- Each SQLite connection sets its pragmas (`busy_timeout`, `journal_mode=WAL`,
+  `foreign_keys`) in its DSN, so they hold inside goose's transactions.
+- Typed queries with sqlc build on this history. Until then, `dialect.go` still
+  rewrites `?` placeholders for PostgreSQL.

@@ -45,164 +45,6 @@ var (
 	ErrInvalidResumeStep = errors.New("invalid resume step")
 )
 
-const schema = `PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS tickets (
-  id TEXT PRIMARY KEY, source TEXT NOT NULL, repo TEXT NOT NULL, base_branch TEXT NOT NULL DEFAULT '', issue_number INTEGER, title TEXT NOT NULL,
-  state TEXT NOT NULL, agent TEXT NOT NULL, harness TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
-  runs_on TEXT NOT NULL DEFAULT '', vars TEXT NOT NULL DEFAULT '',
-  pr_number INTEGER, previous_pr_number INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL, human_commits INTEGER,
-  merged_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, pr_state TEXT, pr_state_at TEXT,
-  origin TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', shipping TEXT,
-  merge_gate_decision TEXT NOT NULL DEFAULT '', merge_gate_risk TEXT NOT NULL DEFAULT '', merge_gate_reason TEXT NOT NULL DEFAULT '',
-  steward_retries INTEGER NOT NULL DEFAULT 0, resume_from_step TEXT NOT NULL DEFAULT '', resume_checkpoint_run TEXT NOT NULL DEFAULT '',
-  gate_step TEXT NOT NULL DEFAULT '', gate_message TEXT NOT NULL DEFAULT '', gate_details TEXT NOT NULL DEFAULT '',
-  gate_waiting_since TEXT, gate_timeout_at TEXT, gate_decided_by TEXT NOT NULL DEFAULT '', gate_decided_at TEXT,
-  gate_decision TEXT NOT NULL DEFAULT '', gate_reason TEXT NOT NULL DEFAULT '', remaining_timeout_ms BIGINT,
-  parent_ticket_id TEXT NOT NULL DEFAULT '', merge_sha TEXT NOT NULL DEFAULT '',
-  seq INTEGER NOT NULL DEFAULT 0);
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_ticket_per_issue ON tickets(repo, issue_number)
-  WHERE issue_number IS NOT NULL AND state IN ('working','waiting','needs_you','pr_ready');
-CREATE INDEX IF NOT EXISTS tickets_created_at ON tickets(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS tickets_updated_at ON tickets(updated_at DESC, id DESC);
-CREATE TABLE IF NOT EXISTS ticket_entries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT NOT NULL, kind TEXT NOT NULL, author TEXT NOT NULL,
-  body TEXT NOT NULL, source_key TEXT UNIQUE, created_at TEXT NOT NULL, consumed_by_run TEXT, posted_at TEXT);
-CREATE INDEX IF NOT EXISTS ticket_entries_ticket ON ticket_entries(ticket_id, id);
-CREATE TABLE IF NOT EXISTS runs (
-  id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, kind TEXT NOT NULL, reviewer TEXT NOT NULL DEFAULT '', harness TEXT NOT NULL, runner TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL, lease_expires_at TEXT, tokens INTEGER, cost REAL, report TEXT, failed_step TEXT NOT NULL DEFAULT '',
-  resume_from_step TEXT NOT NULL DEFAULT '', checkpoint_run_id TEXT NOT NULL DEFAULT '', queued_at TEXT, started_at TEXT, ended_at TEXT,
-  cancel_requested_at TEXT, seq INTEGER NOT NULL DEFAULT 0, factory_snapshot TEXT NOT NULL DEFAULT '');
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_agent_run ON runs(ticket_id) WHERE kind='agent' AND status IN ('queued','running');
-CREATE INDEX IF NOT EXISTS runs_status ON runs(status);
-CREATE INDEX IF NOT EXISTS runs_ticket_status ON runs(ticket_id, status);
-CREATE TABLE IF NOT EXISTS tokens (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT,
-  role TEXT NOT NULL DEFAULT '', prefix TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '');
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_token_per_name ON tokens(name) WHERE revoked_at IS NULL;
-CREATE TABLE IF NOT EXISTS runners (
-  name TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT '', harnesses TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '', slots INTEGER NOT NULL DEFAULT 1, last_contact TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS source_cursors (source TEXT NOT NULL, repo TEXT NOT NULL, cursor TEXT NOT NULL, PRIMARY KEY(source, repo));
-CREATE TABLE IF NOT EXISTS tracker_reports (ticket_id TEXT NOT NULL, kind TEXT NOT NULL, reported_at TEXT NOT NULL, PRIMARY KEY(ticket_id, kind));
-CREATE TABLE IF NOT EXISTS ignored_source_keys (key TEXT PRIMARY KEY, created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS run_activity_events (run TEXT NOT NULL, sequence INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(run, sequence));
-CREATE TABLE IF NOT EXISTS run_progress (run TEXT PRIMARY KEY, step TEXT NOT NULL DEFAULT '', step_started_at TEXT, action TEXT NOT NULL DEFAULT '', partial TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS run_stages (
-  run TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '',
-  tokens INTEGER, cost REAL, duration_millis INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', agents TEXT NOT NULL DEFAULT '',
-  PRIMARY KEY(run, position));
-CREATE TABLE IF NOT EXISTS projects (repo TEXT PRIMARY KEY COLLATE NOCASE, added_by TEXT NOT NULL, added_at TEXT NOT NULL);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_repo_lower ON projects(LOWER(repo));
-CREATE TABLE IF NOT EXISTS run_patches (run TEXT PRIMARY KEY, body BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS factory_snapshots (hash TEXT PRIMARY KEY, body BLOB NOT NULL, used_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS run_checkpoints (
-  run TEXT PRIMARY KEY,
-  failed_step TEXT NOT NULL DEFAULT '',
-  head_sha TEXT NOT NULL DEFAULT '',
-  base_ref TEXT NOT NULL DEFAULT '',
-  base_sha TEXT NOT NULL DEFAULT '',
-  patch BLOB,
-  worktree BLOB,
-  control_files TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS human_touches (ticket_id TEXT NOT NULL, kind TEXT NOT NULL, author TEXT NOT NULL, at TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS human_touches_ticket ON human_touches(ticket_id, at);
-CREATE TABLE IF NOT EXISTS auth_state (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  bootstrapped_at TEXT);
-INSERT INTO auth_state (id, bootstrapped_at) VALUES (1, NULL) ON CONFLICT (id) DO NOTHING;
-CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  role TEXT NOT NULL CHECK (role IN ('admin', 'member', 'viewer')),
-  github_id TEXT UNIQUE CHECK (github_id IS NULL OR github_id != ''),
-  github_login TEXT NOT NULL DEFAULT '',
-  email TEXT NOT NULL DEFAULT '',
-  name TEXT NOT NULL DEFAULT '',
-  avatar_url TEXT NOT NULL DEFAULT '',
-  invited_by TEXT NOT NULL DEFAULT '',
-  disabled_at TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS invites (
-  id TEXT PRIMARY KEY,
-  role TEXT NOT NULL CHECK (role IN ('admin', 'member', 'viewer')),
-  github_login TEXT NOT NULL DEFAULT '',
-  email TEXT NOT NULL DEFAULT '',
-  token_hash TEXT NOT NULL UNIQUE,
-  created_by TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  accepted_by TEXT REFERENCES users(id),
-  accepted_at TEXT,
-  revoked_at TEXT,
-  created_at TEXT NOT NULL,
-  CHECK (github_login != '' OR email != ''));
-CREATE INDEX IF NOT EXISTS idx_invites_github_login ON invites(github_login) WHERE accepted_at IS NULL AND revoked_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_invites_email ON invites(email) WHERE accepted_at IS NULL AND revoked_at IS NULL;
-CREATE TABLE IF NOT EXISTS sessions (
-  id TEXT PRIMARY KEY,
-  token_hash TEXT NOT NULL UNIQUE,
-  auth_method TEXT NOT NULL CHECK (auth_method IN ('github', 'token')),
-  user_id TEXT REFERENCES users(id),
-  token_id TEXT REFERENCES tokens(id),
-  user_agent TEXT NOT NULL DEFAULT '',
-  ip_address TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  last_seen_at TEXT NOT NULL,
-  idle_expires_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  revoked_at TEXT,
-  CHECK (
-    (auth_method = 'github' AND user_id IS NOT NULL AND token_id IS NULL) OR
-    (auth_method = 'token' AND token_id IS NOT NULL AND user_id IS NULL)
-  ));
-CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id, revoked_at);
-CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_id, revoked_at);
-CREATE TABLE IF NOT EXISTS oauth_transactions (
-  id_hash TEXT PRIMARY KEY,
-  provider TEXT NOT NULL CHECK (provider IN ('github')),
-  state TEXT NOT NULL,
-  pkce_verifier TEXT NOT NULL,
-  return_to TEXT NOT NULL DEFAULT '/',
-  invite_id TEXT REFERENCES invites(id),
-  expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS schema_migrations (
-  version INTEGER PRIMARY KEY,
-  applied_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS leader_leases (
-  name TEXT PRIMARY KEY,
-  holder_id TEXT NOT NULL,
-  lease_expires_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS automations (
-  name TEXT PRIMARY KEY,
-  repo TEXT NOT NULL,
-  base_branch TEXT NOT NULL DEFAULT '',
-  preset TEXT NOT NULL,
-  prompt TEXT NOT NULL,
-  schedule TEXT NOT NULL DEFAULT '',
-  timezone TEXT NOT NULL DEFAULT '',
-  harness TEXT NOT NULL DEFAULT '',
-  model TEXT NOT NULL DEFAULT '',
-  runs_on TEXT NOT NULL DEFAULT '',
-  vars TEXT NOT NULL DEFAULT '',
-  created_by TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS pending_triggers (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  source_key TEXT NOT NULL UNIQUE,
-  parent_ticket_id TEXT NOT NULL,
-  preset TEXT NOT NULL,
-  repo TEXT NOT NULL,
-  prompt TEXT NOT NULL,
-  vars TEXT NOT NULL DEFAULT '',
-  merge_sha TEXT NOT NULL DEFAULT '',
-  source_url TEXT NOT NULL DEFAULT '',
-  created_by TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  delivered_at TEXT);
-CREATE INDEX IF NOT EXISTS idx_pending_triggers_undelivered ON pending_triggers(id) WHERE delivered_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_pending_triggers_parent ON pending_triggers(parent_ticket_id);`
-
 type Store struct {
 	db      *sql.DB
 	dialect dbDialect
@@ -373,7 +215,9 @@ func openSQLite(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path)
+	// The pragmas go in the DSN so that each connection sets them before any
+	// transaction: SQLite ignores foreign_keys inside one.
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
 	}
@@ -381,167 +225,9 @@ func openSQLite(path string) (*Store, error) {
 	db.SetMaxIdleConns(1)
 	db.SetConnMaxIdleTime(0)
 	db.SetConnMaxLifetime(0)
-	if _, err = db.Exec(schema); err != nil {
+	if err = migrate(context.Background(), db, dialectSQLite); err != nil {
 		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "run_stages", "agents TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tokens", "role TEXT NOT NULL DEFAULT ''", "prefix TEXT NOT NULL DEFAULT ''", "scope TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "pr_state TEXT", "pr_state_at TEXT", "shipping TEXT"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "origin TEXT NOT NULL DEFAULT ''", "source_url TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = backfillOrigins(db); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("record where existing jobs came from: %w", err)
-	}
-	if err = addColumns(db, "tickets", "pr_opened_at TEXT", "first_review_at TEXT", "human_reviews INTEGER"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "run_stages", "cost_unknown INTEGER NOT NULL DEFAULT 0"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "runners", "probed INTEGER NOT NULL DEFAULT 0", "labels TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "runs", "cancel_requested_at TEXT"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "merge_gate_decision TEXT NOT NULL DEFAULT ''", "merge_gate_risk TEXT NOT NULL DEFAULT ''", "merge_gate_reason TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "steward_retries INTEGER NOT NULL DEFAULT 0"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "seq INTEGER NOT NULL DEFAULT 0"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "runs", "seq INTEGER NOT NULL DEFAULT 0"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "harness TEXT NOT NULL DEFAULT ''", "model TEXT NOT NULL DEFAULT ''", "runs_on TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "automations", "runs_on TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "resume_from_step TEXT NOT NULL DEFAULT ''", "resume_checkpoint_run TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "runs", "failed_step TEXT NOT NULL DEFAULT ''", "resume_from_step TEXT NOT NULL DEFAULT ''", "checkpoint_run_id TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "run_checkpoints", "base_ref TEXT NOT NULL DEFAULT ''", "base_sha TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "vars TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "automations", "vars TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "previous_pr_number INTEGER NOT NULL DEFAULT 0"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets",
-		"gate_step TEXT NOT NULL DEFAULT ''",
-		"gate_message TEXT NOT NULL DEFAULT ''",
-		"gate_details TEXT NOT NULL DEFAULT ''",
-		"gate_waiting_since TEXT",
-		"gate_timeout_at TEXT",
-		"gate_decided_by TEXT NOT NULL DEFAULT ''",
-		"gate_decided_at TEXT",
-		"gate_decision TEXT NOT NULL DEFAULT ''",
-		"gate_reason TEXT NOT NULL DEFAULT ''",
-		"remaining_timeout_ms BIGINT",
-	); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets",
-		"parent_ticket_id TEXT NOT NULL DEFAULT ''",
-		"merge_sha TEXT NOT NULL DEFAULT ''",
-	); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "tickets", "base_branch TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "automations", "base_branch TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err = addColumns(db, "runs", "factory_snapshot TEXT NOT NULL DEFAULT ''"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	// Backfill monotonic seq for upgraded SQLite databases, reconcile any
-	// pre-existing duplicate working scheduled tickets before creating the
-	// partial unique index, and install seq indexes (including leading seq
-	// indexes so SQLite MAX(seq) lookups stay O(log N)).
-	// Reviewer runs are gone. Cancel any a database from before still queues.
-	// Jobs no longer wait for answers, so one left waiting has failed.
-	for _, statement := range []string{
-		`UPDATE tickets SET seq = rowid WHERE seq = 0`,
-		`UPDATE runs SET seq = rowid WHERE seq = 0`,
-		`CREATE INDEX IF NOT EXISTS idx_tickets_seq ON tickets(seq DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_runs_seq ON runs(seq DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_runs_queued_seq ON runs(status, kind, seq, id)`,
-		`CREATE INDEX IF NOT EXISTS idx_tickets_source_seq ON tickets(source, seq DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_tickets_parent ON tickets(parent_ticket_id) WHERE parent_ticket_id <> ''`,
-		`UPDATE runs SET status='cancelled' WHERE status='queued' AND ticket_id IN (
-			SELECT t.id FROM tickets t
-			WHERE t.source LIKE 'schedule:%' AND t.state='working'
-			  AND EXISTS (
-				SELECT 1 FROM tickets newer
-				WHERE newer.source = t.source AND newer.state='working' AND newer.seq > t.seq
-			  )
-		)`,
-		`UPDATE tickets SET state='cancelled'
-		 WHERE source LIKE 'schedule:%' AND state='working'
-		   AND EXISTS (
-			SELECT 1 FROM tickets newer
-			WHERE newer.source = tickets.source AND newer.state='working' AND newer.seq > tickets.seq
-		   )`,
-		`DROP INDEX IF EXISTS one_active_ticket_per_issue`,
-		`CREATE UNIQUE INDEX one_active_ticket_per_issue ON tickets(repo, issue_number) WHERE issue_number IS NOT NULL AND state IN ('working','waiting','needs_you','pr_ready')`,
-		`DROP INDEX IF EXISTS one_active_ticket_per_schedule`,
-		`CREATE UNIQUE INDEX one_active_ticket_per_schedule ON tickets(source) WHERE source LIKE 'schedule:%' AND state IN ('working','waiting')`,
-		`UPDATE runs SET status='cancelled' WHERE status='queued' AND kind<>'agent'`,
-		`UPDATE tickets SET state='failed' WHERE state='needs_you'`,
-	} {
-		if _, err = db.Exec(statement); err != nil {
-			db.Close()
-			return nil, err
-		}
+		return nil, fmt.Errorf("migrate sqlite database: %w", err)
 	}
 	if err = os.Chmod(path, 0o600); err != nil {
 		db.Close()
@@ -1113,10 +799,7 @@ func (s *Store) CreateTicket(ctx context.Context, request NewTicket) (Ticket, bo
 		if origin == "" {
 			origin = originOf(request.Source, request.SourceKey)
 		}
-		insertQuery := `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at,seq) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(seq),0)+1 FROM tickets))`
-		if s.dialect == dialectPostgres {
-			insertQuery = `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-		}
+		insertQuery := `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentTicketID, request.MergeSHA, request.CreatedBy, stamp(now), stamp(now)); err != nil {
 			return err
 		}
@@ -1745,10 +1428,7 @@ func (s *Store) queueRun(ctx context.Context, q querier, ticketID, kind, reviewe
 		return "", err
 	}
 	id = "run_" + id
-	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at,seq) VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(seq),0)+1 FROM runs))`
-	if s.dialect == dialectPostgres {
-		insertQuery = `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
-	}
+	insertQuery := `INSERT INTO runs(id,ticket_id,kind,reviewer,harness,status,resume_from_step,checkpoint_run_id,factory_snapshot,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?)`
 	_, err = q.ExecContext(ctx, insertQuery, id, ticketID, kind, reviewer, harness, runs.Queued, resumeFromStep, checkpointRunID, factorySnapshot, stamp(now))
 	return id, err
 }
@@ -2554,35 +2234,4 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 func (s *Store) TokenName(ctx context.Context, token string) (name, role string, err error) {
 	auth, err := s.Authenticate(ctx, token)
 	return auth.Name, auth.Role, err
-}
-
-// addColumns adds columns that a database from an older Jidoka lacks.
-func addColumns(db *sql.DB, table string, columns ...string) error {
-	rows, err := db.Query(`SELECT name FROM pragma_table_info(?)`, table)
-	if err != nil {
-		return err
-	}
-	have := map[string]bool{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			rows.Close()
-			return err
-		}
-		have[name] = true
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, column := range columns {
-		name, _, _ := strings.Cut(column, " ")
-		if have[name] {
-			continue
-		}
-		if _, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + column); err != nil {
-			return err
-		}
-	}
-	return nil
 }

@@ -2,39 +2,11 @@ package tickets
 
 import (
 	"context"
-	"database/sql"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"path/filepath"
 	"testing"
 	"time"
 )
-
-func TestADatabaseFromBeforePRStatesOpensAndKeepsItsJobs(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tickets.db")
-	old, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := old.Exec(`CREATE TABLE tickets (
-  id TEXT PRIMARY KEY, source TEXT NOT NULL, repo TEXT NOT NULL, issue_number INTEGER, title TEXT NOT NULL,
-  state TEXT NOT NULL, agent TEXT NOT NULL, pr_number INTEGER, created_by TEXT NOT NULL, human_commits INTEGER,
-  merged_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-INSERT INTO tickets VALUES ('t_old','api','owner/repo',NULL,'Old','pr_ready','default',7,'alice',NULL,NULL,'2026-11-01T00:00:00Z','2026-11-01T00:00:00Z');`); err != nil {
-		t.Fatal(err)
-	}
-	old.Close()
-	for range 2 {
-		store, err := Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		open, err := store.TicketsWithOpenPRs(t.Context())
-		store.Close()
-		if err != nil || len(open) != 1 || open[0].ID != "t_old" || open[0].PRNumber != 7 || open[0].PRState != "" {
-			t.Fatalf("open = %+v, err = %v", open, err)
-		}
-	}
-}
 
 func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
 	store := openStore(t)
@@ -158,62 +130,6 @@ func TestSetPRStateReturnsTheJobAsItNowStands(t *testing.T) {
 	}
 	if got, err := store.Ticket(ctx, ticket.ID); err != nil || got.Shipping != `{"updates":1}` {
 		t.Fatalf("ticket = %+v, err = %v", got, err)
-	}
-}
-
-func TestADatabaseFromBeforeMergeGateColumnsMigratesCleanly(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tickets.db")
-	old, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := old.Exec(`CREATE TABLE tickets (
-  id TEXT PRIMARY KEY, source TEXT NOT NULL, repo TEXT NOT NULL, issue_number INTEGER, title TEXT NOT NULL,
-  state TEXT NOT NULL, agent TEXT NOT NULL, pr_number INTEGER, created_by TEXT NOT NULL, human_commits INTEGER,
-  merged_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, pr_state TEXT, pr_state_at TEXT,
-  origin TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', shipping TEXT,
-  pr_opened_at TEXT, first_review_at TEXT, human_reviews INTEGER);
-INSERT INTO tickets(id,source,repo,title,state,agent,pr_number,created_by,created_at,updated_at,pr_state,origin)
-VALUES ('t_legacy','api','owner/repo','Legacy PR','working','default',12,'alice','2026-11-01T00:00:00Z','2026-11-01T00:00:00Z','open','api');`); err != nil {
-		t.Fatal(err)
-	}
-	old.Close()
-
-	// Opening twice verifies the ALTER TABLE migration is idempotent.
-	for range 2 {
-		store, err := Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := store.Ticket(t.Context(), "t_legacy")
-		store.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.ID != "t_legacy" || got.PRNumber != 12 || got.MergeGateDecision != "" || got.MergeGateRisk != "" || got.MergeGateReason != "" {
-			t.Fatalf("legacy ticket = %+v", got)
-		}
-	}
-
-	// Migrated database accepts and returns merge-gate verdicts.
-	store, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	if _, _, err := store.Apply(t.Context(), "t_legacy", runEnd{
-		State:     jobs.PRReady,
-		PRNumber:  12,
-		MergeGate: &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Touches auth middleware."},
-	}.ended()); err != nil {
-		t.Fatal(err)
-	}
-	got, err := store.Ticket(t.Context(), "t_legacy")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.MergeGateDecision != "human_review" || got.MergeGateRisk != "high" || got.MergeGateReason != "Touches auth middleware." {
-		t.Fatalf("after update = %+v", got)
 	}
 }
 
