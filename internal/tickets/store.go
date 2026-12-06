@@ -1447,7 +1447,7 @@ func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error)
 // not called.
 func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot Snapshot) (Run, error) {
 	var run Run
-	err := s.inTx(ctx, func(tx querier) error {
+	err := s.db.InTxNative(ctx, func(raw *sql.Tx, tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
 		if err != nil {
 			return err
@@ -1457,7 +1457,7 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot
 		}
 		hash := ""
 		if snapshot != nil {
-			if err := snapshot.Keep(ctx, tx); err != nil {
+			if err := snapshot.Keep(ctx, raw); err != nil {
 				return err
 			}
 			hash = snapshot.Hash()

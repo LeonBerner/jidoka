@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 )
 
 // Project is a repository someone added in the web app. Repositories in
@@ -17,39 +18,29 @@ type Project struct {
 
 // Projects lists the repositories added in the web app, by name.
 func (s *Store) Projects(ctx context.Context) ([]Project, error) {
-	rows, err := s.db.Q().QueryContext(ctx, `SELECT repo,added_by,added_at FROM projects ORDER BY LOWER(repo), repo`)
+	rows, err := s.pool.ListProjects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	projects := []Project{}
-	for rows.Next() {
-		var project Project
-		var added string
-		if err := rows.Scan(&project.Repo, &project.AddedBy, &added); err != nil {
-			return nil, err
-		}
-		if at, err := time.Parse(time.RFC3339Nano, added); err == nil {
-			project.AddedAt = at
+	projects := make([]Project, 0, len(rows))
+	for _, row := range rows {
+		project := Project{Repo: row.Repo, AddedBy: row.AddedBy}
+		if at := parseStamp(row.AddedAt); at != nil {
+			project.AddedAt = *at
 		}
 		projects = append(projects, project)
 	}
-	return projects, rows.Err()
+	return projects, nil
 }
 
 // AddProject adds a repository. Adding one that is already there does nothing.
 func (s *Store) AddProject(ctx context.Context, repo, by string) error {
-	_, err := s.db.Q().ExecContext(ctx, `INSERT INTO projects(repo,added_by,added_at) VALUES(?,?,?) ON CONFLICT DO NOTHING`, repo, by, database.Stamp(s.now()))
-	return err
+	return s.pool.InsertProject(ctx, sqlitedb.InsertProjectParams{Repo: repo, AddedBy: by, AddedAt: database.Stamp(s.now())})
 }
 
 // RemoveProject removes a repository added in the web app. It reports whether
 // there was one to remove.
 func (s *Store) RemoveProject(ctx context.Context, repo string) (bool, error) {
-	result, err := s.db.Q().ExecContext(ctx, `DELETE FROM projects WHERE LOWER(repo)=LOWER(?)`, repo)
-	if err != nil {
-		return false, err
-	}
-	removed, err := result.RowsAffected()
+	removed, err := s.pool.DeleteProject(ctx, repo)
 	return removed > 0, err
 }
