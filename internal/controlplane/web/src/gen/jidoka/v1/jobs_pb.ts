@@ -2439,7 +2439,9 @@ export const JobService: GenService<{
    * the events after since_seq in order, each once, then every new one as it
    * is written, and names a run each time it is queued, starts, ends or sends
    * output. The first message has no event and no run_id and says the stream
-   * is watching. It fails with NOT_FOUND when no job has that ID.
+   * is watching. It fails with NOT_FOUND when no job has that ID or the job is
+   * deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
+   * or after the job's last event.
    *
    * @generated from rpc jidoka.v1.JobService.WatchJob
    */

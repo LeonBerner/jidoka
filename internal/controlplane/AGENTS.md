@@ -21,7 +21,7 @@ The control plane's HTTP server, and the web app it embeds.
   that procedure. `docs/mcp.md` lists every tool (`TestMCPDocListsEveryTool`), and each example
   in `docs/run-api.md` parses into its message (`TestRunAPIDocExamples`).
 - `WatchJobs` and `WatchJob` are server streams fed by `feed`
-  ([ADR 0008](../../docs/adr/0008-live-job-streams.md)). `New` connects `jobstore.Store.OnChange`
+  ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). `New` connects `jobstore.Store.OnChange`
   and `runstore.Store.OnOutput` to it, and the stores call them only after a commit. The feed
   only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
   sent, and subscribes before it reads, so a reconnect with the last seq has no gap and no

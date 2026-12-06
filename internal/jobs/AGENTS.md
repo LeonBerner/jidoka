@@ -23,7 +23,7 @@ A job's lifecycle, and the store that records it.
   never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
   run), and `DeleteJob` (job). A change that writes the job's log or a run's lifecycle marks the
   transaction in the same place, so a new write path cannot forget the stream
-  ([ADR 0008](../../docs/adr/0008-live-job-streams.md)). The hook only says "this committed". The
+  ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). The hook only says "this committed". The
   store owns no fan-out, and a hook returns at once.
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.

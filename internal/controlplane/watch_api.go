@@ -99,12 +99,12 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 		return err
 	}
 	return s.follow(ctx, w, func(batch []change) error {
-		previous := ""
+		named := map[string]bool{}
 		for _, c := range batch {
-			if c.output || c.job == previous {
+			if c.output || named[c.job] {
 				continue
 			}
-			previous = c.job
+			named[c.job] = true
 			if err := send(ctx, stream, &jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {
 				return err
 			}
