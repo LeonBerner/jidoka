@@ -1,7 +1,7 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "colour is the andon: only a job's state is coloured, everything else is steel and ink" · vibe: "machine floor, dense, calm until something stops"
  * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
  * nav: none (a one-page reference) · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
- * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.js) · v2.0.0 */
+ * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.ts) · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: H, two themes side by side compete; each panel leads with the same jobs table so the eye compares like with like */
 /* Hallmark · dismissed 41 · the accent's ink is --color-on-accent, Astryx's name for it, applied on .button-primary */
 @import url("./tokens.css");
