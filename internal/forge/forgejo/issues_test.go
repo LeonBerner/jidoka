@@ -42,7 +42,8 @@ func newTracking(t *testing.T) *tracking {
 	server.Update(func() {
 		app.Labels = []fakeforgejo.Label{{ID: 1, Name: trigger}, {ID: 2, Name: inProgress}, {ID: 3, Name: "bug"}}
 	})
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
 	tracker := NewIssues(options, IssueOptions{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress})
 	log := &bytes.Buffer{}
@@ -51,6 +52,7 @@ func newTracking(t *testing.T) *tracking {
 		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, Preset: "default", Repositories: []string{watched}},
 		Intake: &sources.Intake{
 			Store:         store,
+			FactoryStore:  factory.NewStore(db, store),
 			DefaultPreset: "default",
 			Repositories:  []string{watched},
 			Presets:       func(name string) (factory.Preset, bool) { return factory.Preset{Name: name}, name == "default" },

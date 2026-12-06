@@ -100,7 +100,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		// Checkpoint must still exist while resumed run is queued/running.
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		resumed, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+		resumed, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		retryRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+		retryRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -155,7 +155,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "deploy"); err != nil {
 			t.Fatal(err)
 		}
-		run3, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+		run3, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +272,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	populateRunBlobs := func(t *testing.T, key string, runStatus runs.State, ticketState jobs.State, withCheckpoint bool, gate *jobs.Gate) (Ticket, string) {
 		t.Helper()
 		ticket := createTicket(t, store, key)
-		if _, err := store.QueueRun(ctx, ticket.ID, "claude", "", nil); err != nil {
+		if _, err := store.QueueRun(ctx, ticket.ID, "claude", nil); err != nil {
 			t.Fatalf("QueueRun(%s): %v", key, err)
 		}
 		claim, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, now.Add(time.Hour), func(_ Run, cand Ticket) bool {
@@ -358,7 +358,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 
 	// 6. Active working ticket with an old finished run + active queued run (>30d) - MUST NEVER BE PRUNED.
 	oldWorking, oldWorkingRun := populateRunBlobs(t, "old-working", runs.Interrupted, jobs.Working, true, nil)
-	if _, err := store.QueueRun(ctx, oldWorking.ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(ctx, oldWorking.ID, "claude", nil); err != nil {
 		t.Fatalf("QueueRun active working: %v", err)
 	}
 

@@ -85,7 +85,7 @@ func TestAddingAProjectNeedsARealNameAndTheAppInstalled(t *testing.T) {
 			t.Fatalf("%q: err = %v, want invalid_argument", repo, err)
 		}
 	}
-	if projects, _ := f.store.Projects(t.Context()); len(projects) != 0 {
+	if projects, _ := f.server.factoryStore.Projects(t.Context()); len(projects) != 0 {
 		t.Fatalf("projects = %+v", projects)
 	}
 }
@@ -97,7 +97,7 @@ func TestAddingAProjectStoresItsOwnerAndName(t *testing.T) {
 			t.Fatalf("%q: %v", repo, err)
 		}
 	}
-	projects, err := f.store.Projects(t.Context())
+	projects, err := f.server.factoryStore.Projects(t.Context())
 	if err != nil || len(projects) != 2 || projects[0].Repo != "owner/one" || projects[1].Repo != "owner/two" {
 		t.Fatalf("projects = %+v, err = %v", projects, err)
 	}

@@ -68,7 +68,8 @@ steps:
 
 func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 
 	fac, err := factory.FromSources(triggerFactorySources())
 	if err != nil {
@@ -77,6 +78,7 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 
 	intake := &sources.Intake{
 		Store:         store,
+		FactoryStore:  factory.NewStore(db, store),
 		DefaultPreset: "parent",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -84,6 +86,7 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 
 	eng := engine.New(engine.Options{
 		Store:      store,
+		Snapshots:  intake.FactoryStore,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
@@ -320,7 +323,8 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 }
 
 func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t *testing.T) {
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -385,6 +389,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	intake := &sources.Intake{
 		Store:         store,
+		FactoryStore:  factory.NewStore(db, store),
 		DefaultPreset: "gated",
 		Repositories:  []string{"owner/repo"},
 		Presets:       fac.Preset,
@@ -393,6 +398,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	var triggerCalls int
 	eng := engine.New(engine.Options{
 		Store:      store,
+		Snapshots:  intake.FactoryStore,
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
@@ -819,6 +825,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	// Simulate a control-plane restart: brand-new Engine on the same Store.
 	restarted := engine.New(engine.Options{
 		Store:      store,
+		Snapshots:  eng.Snapshots,
 		Factory:    eng.Factory,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
@@ -1004,6 +1011,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		}
 		restarted := engine.New(engine.Options{
 			Store:      store,
+			Snapshots:  eng.Snapshots,
 			Factory:    changedFactory,
 			RunTimeout: 30 * time.Minute,
 			Handle:     "jidoka-bot",

@@ -1,9 +1,9 @@
-package tickets
+package factory
 
 import "testing"
 
 func TestProjectsAddedInTheAppAreKeptOnceAndCanBeRemoved(t *testing.T) {
-	store := openStore(t)
+	store, _ := openStore(t, nil)
 	ctx := t.Context()
 	for _, repo := range []string{"owner/web", "owner/api", "Owner/API"} {
 		if err := store.AddProject(ctx, repo, "octo"); err != nil {

@@ -17,7 +17,7 @@ func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
 	t.Helper()
 	stores := openTestStores(t)
 	store := stores.Tickets
-	return &sources.Intake{Store: store, Repositories: repositories}
+	return &sources.Intake{Store: store, FactoryStore: stores.Factory, Repositories: repositories}
 }
 
 func linearConfig(projects, teams map[string]string) config.Config {
@@ -50,7 +50,7 @@ func TestLinearProjectsAndTeamsMustNameConnectedRepositories(t *testing.T) {
 // config.yaml, and Linear may route issues to it all the same.
 func TestLinearMayNameARepositoryAddedInTheWebApp(t *testing.T) {
 	intake := linearIntake(t, "owner/jidoka", "owner/airtime")
-	if err := intake.Store.AddProject(t.Context(), "owner/slip", "octo"); err != nil {
+	if err := intake.FactoryStore.AddProject(t.Context(), "owner/slip", "octo"); err != nil {
 		t.Fatal(err)
 	}
 	poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Slip": "Owner/Slip"}, map[string]string{"ENG": "owner/slip"}), testFactory(), intake, intake.Forges, intake.Store, io.Discard)

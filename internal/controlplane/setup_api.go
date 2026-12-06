@@ -46,7 +46,7 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	caller, _ := principalFromContext(ctx)
-	if err := s.store.AddProject(ctx, repository, caller.Name); err != nil {
+	if err := s.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
 		return nil, apiError(err)
 	}
 	if app != nil {
@@ -69,7 +69,7 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProject)
 	}
-	removed, err := s.store.RemoveProject(ctx, repository)
+	removed, err := s.factoryStore.RemoveProject(ctx, repository)
 	if err != nil {
 		return nil, apiError(err)
 	}

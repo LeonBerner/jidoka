@@ -37,7 +37,6 @@ const (
 var (
 	ErrNotFound          = errors.New("not found")
 	ErrRunNotActive      = errors.New("run is not active")
-	ErrAutomationExists  = errors.New("an automation with this name already exists")
 	ErrInvalidResumeStep = errors.New("invalid resume step")
 )
 
@@ -1442,11 +1441,11 @@ func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error)
 // QueueRun adds an agent run for a working ticket. The state is read in the same
 // transaction, so a ticket that was cancelled or merged a moment ago gets no run.
 // factorySnapshot is the hash of the factory and settings the run is promised,
-// which the run keeps for its whole life, and factorySnapshotBody is what that
-// hash names. The snapshot is stored, or marked as used, in the same
-// transaction, so a prune can never delete it from under the run. An empty
-// hash queues a run with no snapshot.
-func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot string, factorySnapshotBody []byte) (Run, error) {
+// which the run keeps for its whole life. keep stores the snapshot it names, or
+// marks it as used, in the same transaction, so a prune can never delete it
+// from under the run. An empty hash queues a run with no snapshot, and keep is
+// not called.
+func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot Snapshot) (Run, error) {
 	var run Run
 	err := s.inTx(ctx, func(tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
@@ -1456,10 +1455,14 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot
 		if ticket.State != jobs.Working {
 			return jobs.ErrNotWorking
 		}
-		if err := useFactorySnapshot(ctx, tx, factorySnapshot, factorySnapshotBody, s.now()); err != nil {
-			return err
+		hash := ""
+		if snapshot != nil {
+			if err := snapshot.Keep(ctx, tx); err != nil {
+				return err
+			}
+			hash = snapshot.Hash()
 		}
-		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, ticket.ResumeFromStep, ticket.ResumeCheckpointRun, factorySnapshot, s.now())
+		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, ticket.ResumeFromStep, ticket.ResumeCheckpointRun, hash, s.now())
 		if err != nil {
 			return err
 		}

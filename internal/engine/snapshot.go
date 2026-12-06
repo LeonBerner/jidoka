@@ -151,7 +151,7 @@ func (e *Engine) resolveConfig(ctx context.Context, run tickets.Run) (*runConfig
 	case cached != nil:
 		return cached, nil
 	}
-	body, err := e.Store.FactorySnapshot(ctx, run.FactorySnapshot)
+	body, err := e.Snapshots.Snapshot(ctx, run.FactorySnapshot)
 	if err != nil {
 		return current, fmt.Errorf("its factory snapshot is unavailable: %w", err)
 	}
@@ -184,5 +184,5 @@ func (e *Engine) FactoryForRun(ctx context.Context, run tickets.Run) *factory.Fa
 // PruneSnapshots deletes the stored snapshots that no queued or running run
 // uses and that are not the current one. It returns how many it deleted.
 func (e *Engine) PruneSnapshots(ctx context.Context) (int64, error) {
-	return e.Store.PruneFactorySnapshots(ctx, e.currentConfig().hash)
+	return e.Snapshots.PruneSnapshots(ctx, e.currentConfig().hash)
 }

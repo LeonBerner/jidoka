@@ -40,9 +40,11 @@ func reviewsAt(times ...time.Time) []forge.Review {
 
 func newEngine(t *testing.T) *Engine {
 	t.Helper()
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 	return New(Options{
 		Store:      store,
+		Snapshots:  factory.NewStore(db, store),
 		Factory:    &factory.Factory{Presets: map[string]factory.Preset{"default": testPreset()}},
 		RunTimeout: time.Hour,
 		Handle:     "jidoka-bot",

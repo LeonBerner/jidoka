@@ -58,7 +58,9 @@ type TriggerRequest struct {
 type TriggerStarter func(ctx context.Context, request TriggerRequest) (tickets.Ticket, bool, error)
 
 type Options struct {
-	Store      *tickets.Store
+	Store *tickets.Store
+	// Snapshots keeps the factory snapshot each run is queued with.
+	Snapshots  *factory.Store
 	Factory    *factory.Factory
 	RunTimeout time.Duration
 	Handle     string
@@ -204,7 +206,11 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 		return e.cannotRun(ctx, ticket.ID, missingPresetMessage(ticket.Agent))
 	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, cfg.hash, cfg.body); errors.Is(err, jobs.ErrNotWorking) {
+	var snapshot tickets.Snapshot
+	if cfg.hash != "" {
+		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
+	}
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, snapshot); errors.Is(err, jobs.ErrNotWorking) {
 		return nil
 	}
 	return err

@@ -82,7 +82,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(err)
 	}
 
-	candidateIntake := &sources.Intake{Store: s.store, Repositories: effectiveConfig.Repositories()}
+	candidateIntake := &sources.Intake{Store: s.store, FactoryStore: s.factoryStore, Repositories: effectiveConfig.Repositories()}
 	nextForges := newForges(nextApp, effectiveConfig.Forges)
 	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, nextForges, s.store, s.log)
 	if err != nil {

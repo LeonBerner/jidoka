@@ -53,7 +53,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
 	fleet := f.listRunners(t, f.token)

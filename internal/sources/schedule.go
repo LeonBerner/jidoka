@@ -46,10 +46,12 @@ type RunOverrides struct {
 
 // Schedule starts automation tickets when their cron schedules come due.
 type Schedule struct {
-	Store       *tickets.Store
-	Intake      *Intake
-	Automations []factory.Automation
-	Log         io.Writer
+	Store *tickets.Store
+	// FactoryStore holds the automations created in the web app.
+	FactoryStore *factory.Store
+	Intake       *Intake
+	Automations  []factory.Automation
+	Log          io.Writer
 	// Interval is the time between checks.
 	Interval time.Duration
 	now      func() time.Time
@@ -95,8 +97,8 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 		seen[a.Name] = true
 		all = append(all, resolvedAutomation{Automation: a, editable: false})
 	}
-	if s.Store != nil {
-		stored, err := s.Store.Automations(ctx)
+	if s.FactoryStore != nil {
+		stored, err := s.FactoryStore.Automations(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -122,7 +124,7 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 					Name:       a.Name,
 					Repo:       a.Repo,
 					BaseBranch: a.BaseBranch,
-					Preset:     a.Preset,
+					Preset:     a.Pipeline,
 					Harness:    a.Harness,
 					Model:      a.Model,
 					RunsOn:     slices.Clone(a.RunsOn),
@@ -138,11 +140,11 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 	return all, nil
 }
 
-func NewSchedule(store *tickets.Store, automations []factory.Automation, log io.Writer) *Schedule {
+func NewSchedule(store *tickets.Store, factoryStore *factory.Store, automations []factory.Automation, log io.Writer) *Schedule {
 	if log == nil {
 		log = io.Discard
 	}
-	return &Schedule{Store: store, Automations: automations, Log: log, Interval: scheduleInterval, now: time.Now}
+	return &Schedule{Store: store, FactoryStore: factoryStore, Automations: automations, Log: log, Interval: scheduleInterval, now: time.Now}
 }
 
 // Run checks at once, then every interval until ctx ends.

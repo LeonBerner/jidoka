@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func createTicket(t *testing.T, store *Store, key string) Ticket {
 
 func claimRun(t *testing.T, store *Store, ticket Ticket) *Claim {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
@@ -214,10 +215,10 @@ func TestOneActiveTicketPerIssueAndAcknowledgement(t *testing.T) {
 func TestOneActiveAgentRunPerTicket(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); err == nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); err == nil {
 		t.Fatal("second active agent run accepted")
 	}
 }
@@ -226,10 +227,10 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 	store := openStore(t)
 	first := createTicket(t, store, "api:1")
 	second := createTicket(t, store, "api:2")
-	if _, err := store.QueueRun(t.Context(), first.ID, "codex", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), first.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), second.ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), second.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
@@ -578,7 +579,7 @@ func TestHeartbeatTellsRunnerToStopAfterCancel(t *testing.T) {
 func TestCancelStopsQueuedRun(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
-	run, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil)
+	run, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +600,7 @@ func TestQueueRunRefusesATicketThatIsNotWorking(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); !errors.Is(err, jobs.ErrNotWorking) {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", nil); !errors.Is(err, jobs.ErrNotWorking) {
 		t.Fatalf("err = %v", err)
 	}
 	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -612,7 +613,7 @@ func TestTicketsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	waiting := createTicket(t, store, "api:1")
 	busy := createTicket(t, store, "api:2")
 	paused := createTicket(t, store, "api:3")
-	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
@@ -794,7 +795,7 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 
 	runningTicket := newFrom("linear", "linear:1")
-	if _, err := store.QueueRun(t.Context(), runningTicket.ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), runningTicket.ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ Run, cand Ticket) bool { return cand.ID == runningTicket.ID }); err != nil || claim == nil {
@@ -996,7 +997,7 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 	var wanted Ticket
 	for index := range 5 {
 		ticket := createTicket(t, store, fmt.Sprintf("k%d", index))
-		if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", "", nil); err != nil {
+		if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", nil); err != nil {
 			t.Fatal(err)
 		}
 		wanted = ticket
@@ -1297,7 +1298,7 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
 			t.Fatalf("working ticket = %v, want jobs.ErrStillWorking", err)
 		}
-		if _, err := store.QueueRun(ctx, working.ID, "claude", "", nil); err != nil {
+		if _, err := store.QueueRun(ctx, working.ID, "claude", nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
@@ -1333,4 +1334,34 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatalf("deleted ticket lookup = %v, want ErrNotFound", err)
 		}
 	})
+}
+
+func TestTicketHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+
+	ticket, createdTicket, err := store.CreateTicket(ctx, NewTicket{
+		Source:    "schedule:audit-deps",
+		Origin:    OriginSchedule,
+		Repo:      "owner/api",
+		Title:     "audit-deps",
+		Body:      "Audit dependencies.",
+		Agent:     "neon",
+		Harness:   "codex",
+		Model:     "gpt-5-codex",
+		RunsOn:    []string{"GPU", "linux", "gpu"},
+		Vars:      map[string]string{"environment": "staging", "notes": ""},
+		CreatedBy: "alice",
+		SourceKey: "schedule:audit-deps:manual:1",
+	})
+	if err != nil || !createdTicket {
+		t.Fatalf("create ticket = %+v, %v, %v", ticket, createdTicket, err)
+	}
+	if ticket.Harness != "codex" || ticket.Model != "gpt-5-codex" || len(ticket.RunsOn) != 2 || ticket.RunsOn[0] != "gpu" || ticket.RunsOn[1] != "linux" || !maps.Equal(ticket.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("ticket overrides = harness:%q model:%q runs_on:%v vars:%v", ticket.Harness, ticket.Model, ticket.RunsOn, ticket.Vars)
+	}
+	reloaded, err := store.Ticket(ctx, ticket.ID)
+	if err != nil || reloaded.Harness != "codex" || reloaded.Model != "gpt-5-codex" || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("reloaded ticket = %+v, %v", reloaded, err)
+	}
 }

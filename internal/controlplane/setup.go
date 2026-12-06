@@ -184,7 +184,7 @@ func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 // repository's own forge off GitHub, about each.
 func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
 	app := s.state().app
-	added, err := s.store.Projects(ctx)
+	added, err := s.factoryStore.Projects(ctx)
 	if err != nil {
 		return nil, err
 	}

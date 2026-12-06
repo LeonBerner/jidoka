@@ -186,7 +186,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	parentJob := f.mustRunWith(t, "trigger-http-parent", "default", "owner/repo", "Ship trigger test", map[string]string{"environment": "dev"})
 
 	// Queue, assign, and complete parent run with trigger handoff.
-	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -372,7 +372,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.github.SetBranchPR(parentTicket.Branch(), 7, "OPEN", false)
 	f.github.SetMergeSHA(7, "e2eautomerge1234567890")
 
-	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -454,7 +454,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	// Start and complete parent job, triggering deploy child.
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "enriched-child-parent", "default", "owner/repo", "Release v2", nil)
-	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -488,7 +488,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// 2. Running: runner is assigned and live started step events drive step states.
-	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	childReq1, err := f.server.engine.Assign(t.Context(), "vm-deploy-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -546,7 +546,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if _, err := f.approveGate(t, child.Id, "Ship it", f.token); err != nil {
 		t.Fatalf("approve child gate: %v", err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	childReq2, err := f.server.engine.Assign(t.Context(), "vm-deploy-2", []string{runnerv1.StepsHarness}, nil, false)
@@ -618,7 +618,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "child-denied-failed-parent", "default", "owner/repo", "Check denied and failed children", nil)
-	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	parentReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -643,7 +643,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	gatedID, simpleID := children[0].ID, children[1].ID
 
 	// Pause gated child at gate, then deny it.
-	if _, err := f.store.QueueRun(t.Context(), gatedID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), gatedID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	gatedReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
@@ -667,7 +667,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	}
 
 	// Fail simple child without a report so Summary falls back to LatestMessage.
-	if _, err := f.store.QueueRun(t.Context(), simpleID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), simpleID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	simpleReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)

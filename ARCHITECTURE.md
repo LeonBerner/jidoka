@@ -319,7 +319,7 @@ internal/runs          a run's lifecycle as one pure state machine
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and runs queries and transactions on either; it owns no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
-internal/tickets       stores jobs (tickets), runs, automations and leases, recording what Decide returns
+internal/tickets       stores jobs (tickets), runs and leases, recording what Decide returns
 internal/engine        run queue, leases, PR Steward, webhooks and posted messages; turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
@@ -329,7 +329,7 @@ internal/forge/github  the GitHub forge, through the gh CLI with no shell (its i
 internal/forge/forgejo the Forgejo forge, through its REST API with the bot's token
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
-internal/factory       loads pipelines (and legacy presets), agents, prompts, scripts, automations and manifests
+internal/factory       loads pipelines (and legacy presets), agents, prompts, scripts, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
 internal/agentrunner   runner daemon and local, Docker and Kubernetes executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming

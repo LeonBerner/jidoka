@@ -112,6 +112,11 @@ var rules = []rule{
 		why:     "fleet owns the runners table and reaches run data only through an interface it defines",
 	},
 	{
+		from:    []string{"internal/factory/..."},
+		mayOnly: append([]string{"internal/database/...", "internal/factory/...", "internal/triggers/...", "examples"}, shared...),
+		why:     "the factory owns the automations, projects and factory_snapshots tables and reaches run data only through an interface it defines",
+	},
+	{
 		from:    []string{"internal/tickets/..."},
 		mayOnly: append(append([]string{"internal/database/..."}, shared...), cores...),
 		why:     "storage records what the lifecycles decide and never decides itself",

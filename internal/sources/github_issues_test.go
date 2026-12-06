@@ -407,7 +407,8 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 
-	store := tickets.New(databasetest.OpenSQLite(t))
+	db := databasetest.OpenSQLite(t)
+	store := tickets.New(db)
 
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	tracker := &GitHubIssues{
@@ -431,6 +432,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 		},
 		Intake: &Intake{
 			Store:         store,
+			FactoryStore:  factory.NewStore(db, store),
 			DefaultPreset: "default",
 			Repositories:  repos,
 			Presets: func(name string) (factory.Preset, bool) {

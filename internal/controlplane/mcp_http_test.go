@@ -374,7 +374,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 
 func TestMCPAutomationsListAndRun(t *testing.T) {
 	f := newFixture(t)
-	if err := f.store.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
+	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
@@ -655,7 +655,7 @@ func TestMCPPRReadyStatesAndMergeGate(t *testing.T) {
 func TestMCPRerunJobAndGetStats(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	if err := f.store.AddProject(t.Context(), "owner/other", "alice"); err != nil {
+	if err := f.server.factoryStore.AddProject(t.Context(), "owner/other", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)

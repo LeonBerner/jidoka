@@ -55,11 +55,14 @@ type Server struct {
 	store    *tickets.Store
 	identity *identity.Store
 	fleet    *fleet.Store
-	engine   *engine.Engine
-	intake   *sources.Intake
-	schedule *sources.Schedule
-	version  string
-	log      io.Writer
+	// factoryStore keeps the automations and projects added in the app. The
+	// factory field is the factory loaded from disk.
+	factoryStore *factory.Store
+	engine       *engine.Engine
+	intake       *sources.Intake
+	schedule     *sources.Schedule
+	version      string
+	log          io.Writer
 	// linear takes work from Linear, when it is on.
 	linear        *sources.Poller
 	linearChanged chan struct{}
@@ -183,6 +186,7 @@ type Stores struct {
 	Tickets  *tickets.Store
 	Identity *identity.Store
 	Fleet    *fleet.Store
+	Factory  *factory.Store
 }
 
 func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
@@ -208,12 +212,14 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	intake := &sources.Intake{
 		Forges:        forges,
 		Store:         store,
+		FactoryStore:  stores.Factory,
 		DefaultPreset: jidokaConfig.Server.EffectiveDefaultPipeline(),
 		Repositories:  jidokaConfig.Repositories(),
 		Presets:       loaded.Preset,
 	}
 	ticketEngine := engine.New(engine.Options{
 		Store:          store,
+		Snapshots:      stores.Factory,
 		Factory:        loaded,
 		RunTimeout:     jidokaConfig.Server.RunDeadline(),
 		Handle:         jidokaConfig.GitHub.Handle,
@@ -253,7 +259,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	schedule := sources.NewSchedule(store, loaded.Automations, log)
+	schedule := sources.NewSchedule(store, stores.Factory, loaded.Automations, log)
 	schedule.Intake = intake
 	server := &Server{
 		linear:               linear,
@@ -267,6 +273,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		store:                store,
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,
+		factoryStore:         stores.Factory,
 		engine:               ticketEngine,
 		forges:               forges,
 		intake:               intake,
