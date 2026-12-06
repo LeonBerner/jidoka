@@ -418,7 +418,7 @@ auth:
 
 ### GitHub OAuth Flow (Stdlib `net/http` + PKCE)
 
-1. Browser navigates to `GET /auth/github/start?return_to=%2F%23%2Fjobs%2Fj_123` (via link
+1. Browser navigates to `GET /auth/github/start?return_to=%2F%23%2Fjobs%2Ft_123` (via link
    or `window.location.assign`, never a `<form>` POST redirect).
 2. Server validates `return_to` (must start with `/` and NOT `//`, and contain no `\`),
    generates 32-byte random `state`, PKCE `code_verifier` (`S256`), and opaque cookie token
