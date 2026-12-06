@@ -1,31 +1,30 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { agentSummary, agentTitle, harnessLabel, harnessList, labelList, pipelineAgents, waitingForRunner } from "./agents.ts";
 
 test("an agent is summed up by its model, or its harness's default", () => {
-  assert.equal(agentSummary({ name: "review", harness: "agy", model: "gemini-4-neon-high" }), "gemini-4-neon-high");
-  assert.equal(agentSummary({ name: "implement", harness: "claude" }), "Claude Code default");
-  assert.equal(harnessLabel("mystery"), "mystery");
-  assert.equal(agentTitle({ name: "review", harness: "codex" }), "Agent review, on Codex, model the harness default");
+  expect(agentSummary({ name: "review", harness: "agy", model: "gemini-4-neon-high" })).toBe("gemini-4-neon-high");
+  expect(agentSummary({ name: "implement", harness: "claude" })).toBe("Claude Code default");
+  expect(harnessLabel("mystery")).toBe("mystery");
+  expect(agentTitle({ name: "review", harness: "codex" })).toBe("Agent review, on Codex, model the harness default");
 });
 
 test("a pipeline's agents are listed once each, in the order steps run them", () => {
   const review = { name: "review", harness: "agy", model: "gemini-4-neon-high" };
   const revise = { name: "revise", harness: "claude" };
   const pipeline = { steps: [{ name: "checkout", agents: [] }, { name: "review", agents: [review] }, { name: "revise", agents: [revise, review] }] };
-  assert.deepEqual(pipelineAgents(pipeline), [review, revise]);
-  assert.deepEqual(pipelineAgents(undefined), []);
+  expect(pipelineAgents(pipeline)).toStrictEqual([review, revise]);
+  expect(pipelineAgents(undefined)).toStrictEqual([]);
 });
 
 test("a queued job says which harnesses and labels it waits for", () => {
-  assert.equal(harnessList([]), "");
-  assert.equal(harnessList(["codex"]), "Codex");
-  assert.equal(harnessList(["agy", "claude", "codex"]), "Antigravity, Claude Code and Codex");
-  assert.equal(labelList([]), "");
-  assert.equal(labelList(["macos"]), "label macos");
-  assert.equal(labelList(["arm64", "gpu", "macos"]), "labels arm64, gpu and macos");
-  assert.equal(waitingForRunner(), "Waiting for a runner");
-  assert.equal(waitingForRunner(["codex"]), "Waiting for a runner with Codex");
-  assert.equal(waitingForRunner([], ["macos"]), "Waiting for a runner with label macos");
-  assert.equal(waitingForRunner(["codex"], ["arm64", "macos"]), "Waiting for a runner with Codex and labels arm64 and macos");
+  expect(harnessList([])).toBe("");
+  expect(harnessList(["codex"])).toBe("Codex");
+  expect(harnessList(["agy", "claude", "codex"])).toBe("Antigravity, Claude Code and Codex");
+  expect(labelList([])).toBe("");
+  expect(labelList(["macos"])).toBe("label macos");
+  expect(labelList(["arm64", "gpu", "macos"])).toBe("labels arm64, gpu and macos");
+  expect(waitingForRunner()).toBe("Waiting for a runner");
+  expect(waitingForRunner(["codex"])).toBe("Waiting for a runner with Codex");
+  expect(waitingForRunner([], ["macos"])).toBe("Waiting for a runner with label macos");
+  expect(waitingForRunner(["codex"], ["arm64", "macos"])).toBe("Waiting for a runner with Codex and labels arm64 and macos");
 });

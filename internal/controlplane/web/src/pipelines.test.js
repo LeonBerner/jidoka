@@ -1,16 +1,13 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { testVite } from "./test-vite.js";
+import { expect, test } from "vitest";
 
 // pipelines.ts and the generated enums are TypeScript, so they load through Vite.
-const server = await testVite();
-const { FactoryFileStatus } = await server.ssrLoadModule("/src/gen/jidoka/v1/pipelines_pb.ts");
-const { agentFrontMatter, agentOverridden, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, sortedEntries, stepKind, stepNodePreview } = await server.ssrLoadModule("/src/settings/pipelines/pipelines.ts");
+const { FactoryFileStatus } = await (await import("@/gen/jidoka/v1/pipelines_pb"));
+const { agentFrontMatter, agentOverridden, durationShort, factoryUpdateLine, groupAgents, pipelinesLine, sortedEntries, stepKind, stepNodePreview } = await (await import("@/settings/pipelines/pipelines"));
 
 test("factory updates read as a sentence", () => {
-  assert.equal(factoryUpdateLine([]), "");
-  assert.equal(factoryUpdateLine([{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }]), "1 factory file is out of date.");
-  assert.equal(factoryUpdateLine([{ path: "a", status: FactoryFileStatus.OUTDATED }, { path: "b", status: FactoryFileStatus.MISSING }]), "2 factory files are out of date.");
+  expect(factoryUpdateLine([])).toBe("");
+  expect(factoryUpdateLine([{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }])).toBe("1 factory file is out of date.");
+  expect(factoryUpdateLine([{ path: "a", status: FactoryFileStatus.OUTDATED }, { path: "b", status: FactoryFileStatus.MISSING }])).toBe("2 factory files are out of date.");
 });
 
 test("pipeline steps distinguish gate, trigger, direct agent, script+agent, and shell steps", () => {
@@ -21,37 +18,37 @@ test("pipeline steps distinguish gate, trigger, direct agent, script+agent, and 
   const gate = step({ name: "approve-prod", gate: { message: "Promote to production?\nSecond line", details: "smoke.md" } });
   const trigger = step({ name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { env: "staging", region: "us" } } });
 
-  assert.equal(stepKind(shell), "shell");
-  assert.equal(stepNodePreview(shell), "checkout.sh");
+  expect(stepKind(shell)).toBe("shell");
+  expect(stepNodePreview(shell)).toBe("checkout.sh");
 
-  assert.equal(stepKind(agent), "agent");
-  assert.equal(stepNodePreview(agent), "");
+  expect(stepKind(agent)).toBe("agent");
+  expect(stepNodePreview(agent)).toBe("");
 
-  assert.equal(stepKind(scriptAgent), "script_agent");
-  assert.equal(stepNodePreview(scriptAgent), "");
+  expect(stepKind(scriptAgent)).toBe("script_agent");
+  expect(stepNodePreview(scriptAgent)).toBe("");
 
-  assert.equal(stepKind(gate), "gate");
-  assert.equal(stepNodePreview(gate), "Promote to production?");
+  expect(stepKind(gate)).toBe("gate");
+  expect(stepNodePreview(gate)).toBe("Promote to production?");
 
-  assert.equal(stepKind(trigger), "trigger");
-  assert.equal(stepNodePreview(trigger), "→ deploy");
+  expect(stepKind(trigger)).toBe("trigger");
+  expect(stepNodePreview(trigger)).toBe("→ deploy");
 
-  assert.deepEqual(sortedEntries({ z: "1", a: "2" }), [["a", "2"], ["z", "1"]]);
-  assert.deepEqual(sortedEntries(undefined), []);
+  expect(sortedEntries({ z: "1", a: "2" })).toStrictEqual([["a", "2"], ["z", "1"]]);
+  expect(sortedEntries(undefined)).toStrictEqual([]);
 });
 
 test("durations, front matter, and override detection format cleanly", () => {
-  assert.equal(durationShort(0), "");
-  assert.equal(durationShort(undefined), "");
-  assert.equal(durationShort(45000), "45s");
-  assert.equal(durationShort(5 * 60 * 1000), "5m");
-  assert.equal(durationShort(90 * 60 * 1000), "1h 30m");
-  assert.equal(durationShort(60 * 60 * 1000), "1h");
-  assert.equal(agentFrontMatter({ harness: "codex", model: "gpt-5", command: "/opt/codex" }), "harness: codex\nmodel: gpt-5\ncommand: /opt/codex");
-  assert.equal(agentFrontMatter({ harness: "claude", model: "", command: "" }), "harness: claude");
-  assert.equal(agentOverridden({ harness: "claude", model: "" }, { harness: "claude", model: "" }), false);
-  assert.equal(agentOverridden({ harness: "agy", model: "gemini-4-neon-high" }, { harness: "claude", model: "" }), true);
-  assert.equal(agentOverridden({ harness: "claude", model: "opus" }, { harness: "claude", model: "sonnet" }), true);
+  expect(durationShort(0)).toBe("");
+  expect(durationShort(undefined)).toBe("");
+  expect(durationShort(45000)).toBe("45s");
+  expect(durationShort(5 * 60 * 1000)).toBe("5m");
+  expect(durationShort(90 * 60 * 1000)).toBe("1h 30m");
+  expect(durationShort(60 * 60 * 1000)).toBe("1h");
+  expect(agentFrontMatter({ harness: "codex", model: "gpt-5", command: "/opt/codex" })).toBe("harness: codex\nmodel: gpt-5\ncommand: /opt/codex");
+  expect(agentFrontMatter({ harness: "claude", model: "", command: "" })).toBe("harness: claude");
+  expect(agentOverridden({ harness: "claude", model: "" }, { harness: "claude", model: "" })).toBe(false);
+  expect(agentOverridden({ harness: "agy", model: "gemini-4-neon-high" }, { harness: "claude", model: "" })).toBe(true);
+  expect(agentOverridden({ harness: "claude", model: "opus" }, { harness: "claude", model: "sonnet" })).toBe(true);
 });
 
 test("groupAgents separates reusable roles, collapses identical prompts, groups pipeline-specific agents, and isolates unused agents", () => {
@@ -62,10 +59,10 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
     agent("implement", "claude", "Implement.", ["default"]),
     agent("unused", "codex", "Unused.", []),
   ]);
-  assert.equal(single.hasShared, false);
-  assert.deepEqual(single.primary.map(group => group.key), ["implement"]);
-  assert.deepEqual(single.pipelineGroups, []);
-  assert.deepEqual(single.unused.map(group => group.key), ["unused"]);
+  expect(single.hasShared).toBe(false);
+  expect(single.primary.map(group => group.key)).toStrictEqual(["implement"]);
+  expect(single.pipelineGroups).toStrictEqual([]);
+  expect(single.unused.map(group => group.key)).toStrictEqual(["unused"]);
 
   const mixed = groupAgents([
     agent("implement", "claude", "Implement the task.", ["default"]),
@@ -74,28 +71,28 @@ test("groupAgents separates reusable roles, collapses identical prompts, groups 
     agent("writer", "claude", "Write a spec.", ["spec"]),
     agent("scratch", "pi", "Old prompt.", []),
   ]);
-  assert.equal(mixed.hasShared, true);
-  assert.deepEqual(mixed.primary.map(group => group.key), ["implement", "review"]);
-  assert.deepEqual(mixed.primary[0].variants.map(v => v.name), ["implement", "implement-neon"]);
-  assert.deepEqual(mixed.primary[0].pipelines, ["default", "neon"]);
-  assert.deepEqual(mixed.primary[0].harnesses, ["claude", "agy"]);
-  assert.equal(mixed.pipelineGroups.length, 1);
-  assert.equal(mixed.pipelineGroups[0].pipeline, "spec");
-  assert.deepEqual(mixed.pipelineGroups[0].groups.map(group => group.key), ["writer"]);
-  assert.deepEqual(mixed.unused.map(group => group.key), ["scratch"]);
+  expect(mixed.hasShared).toBe(true);
+  expect(mixed.primary.map(group => group.key)).toStrictEqual(["implement", "review"]);
+  expect(mixed.primary[0].variants.map(v => v.name)).toStrictEqual(["implement", "implement-neon"]);
+  expect(mixed.primary[0].pipelines).toStrictEqual(["default", "neon"]);
+  expect(mixed.primary[0].harnesses).toStrictEqual(["claude", "agy"]);
+  expect(mixed.pipelineGroups.length).toBe(1);
+  expect(mixed.pipelineGroups[0].pipeline).toBe("spec");
+  expect(mixed.pipelineGroups[0].groups.map(group => group.key)).toStrictEqual(["writer"]);
+  expect(mixed.unused.map(group => group.key)).toStrictEqual(["scratch"]);
 
   // Multiple pipelines with completely disjoint agents group by pipeline.
   const disjoint = groupAgents([
     agent("coder", "claude", "Code.", ["coding"]),
     agent("writer", "agy", "Write.", ["spec"]),
   ]);
-  assert.equal(disjoint.hasShared, false);
-  assert.deepEqual(disjoint.primary, []);
-  assert.deepEqual(disjoint.pipelineGroups.map(entry => entry.pipeline), ["coding", "spec"]);
+  expect(disjoint.hasShared).toBe(false);
+  expect(disjoint.primary).toStrictEqual([]);
+  expect(disjoint.pipelineGroups.map(entry => entry.pipeline)).toStrictEqual(["coding", "spec"]);
 });
 
 test("the pipelines line counts both, singular and plural", () => {
-  assert.equal(pipelinesLine([{}, {}], [{}, {}, {}]), "2 pipelines and 3 agents.");
-  assert.equal(pipelinesLine([{}], [{}]), "1 pipeline and 1 agent.");
-  assert.equal(pipelinesLine([], []), "0 pipelines and 0 agents.");
+  expect(pipelinesLine([{}, {}], [{}, {}, {}])).toBe("2 pipelines and 3 agents.");
+  expect(pipelinesLine([{}], [{}])).toBe("1 pipeline and 1 agent.");
+  expect(pipelinesLine([], [])).toBe("0 pipelines and 0 agents.");
 });

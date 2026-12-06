@@ -1,11 +1,10 @@
-import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { loadScenario, respond } from "../e2e/fixtures.js";
-import { testVite } from "./test-vite.js";
 import { isPipelinesCall } from "./test-fixtures.js";
+import { srcDir } from "./test-files.js";
 
 async function eventually(check, attempts = 80) {
   for (let i = 0; i < attempts; i++) {
@@ -29,10 +28,9 @@ async function mount(context, scenario, { answer } = {}) {
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -40,8 +38,8 @@ async function mount(context, scenario, { answer } = {}) {
       else delete globalThis[name];
     }
   });
-  (await server.ssrLoadModule("/src/settings/use-resource.ts")).clearSettingsCache();
-  const { PipelinesPage } = await server.ssrLoadModule("/src/settings/pipelines/pipelines-page.tsx");
+  (await (await import("@/settings/use-resource"))).clearSettingsCache();
+  const { PipelinesPage } = await (await import("@/settings/pipelines/pipelines-page"));
   await act(async () => root.render(React.createElement(PipelinesPage, { onSignedOut() {} })));
   return { dom, switchTo: next => { fixtures = loadScenario(next); } };
 }
@@ -52,10 +50,10 @@ const focus = element => act(async () => { element.focus(); });
 const card = name => document.querySelector(`[data-pipeline-card="${name}"]`);
 const node = (pipeline, step) => card(pipeline).querySelector(`[data-step="${step}"] button`);
 const dialog = () => document.querySelector('[role="dialog"]');
-const ready = () => eventually(() => assert.ok(document.querySelector("[data-pipeline-card]")));
+const ready = () => eventually(() => expect(document.querySelector("[data-pipeline-card]")).toBeTruthy());
 
 test("every kind of step is named and drawn from one table, and none takes a hue", async () => {
-  const { stepKinds, kindOf } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/step-kinds.ts");
+  const { stepKinds, kindOf } = await (await import("@/settings/pipelines/step-kinds"));
   const steps = {
     agent: { name: "implement", run: "jidoka agent implement", scripts: [], agents: [{ name: "implement", harness: "claude" }] },
     script_agent: { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "" }], agents: [{ name: "review", harness: "claude" }] },
@@ -63,15 +61,15 @@ test("every kind of step is named and drawn from one table, and none takes a hue
     gate: { name: "approve", run: "", gate: { message: "Ship it?" }, scripts: [], agents: [] },
     trigger: { name: "notify", run: "", trigger: { pipeline: "web" }, scripts: [], agents: [] },
   };
-  assert.deepEqual(Object.keys(stepKinds).sort(), Object.keys(steps).sort());
-  for (const [kind, step] of Object.entries(steps)) assert.equal(kindOf(step), stepKinds[kind], `${kind} reads its own row`);
-  assert.deepEqual(Object.values(stepKinds).map(kind => kind.label), ["Agent", "Script and agent", "Shell", "Gate", "Trigger"]);
-  assert.equal(new Set(Object.values(stepKinds).map(kind => kind.icon)).size, 5, "each kind has an icon of its own");
-  for (const kind of Object.values(stepKinds)) assert.deepEqual(Object.keys(kind).sort(), ["icon", "label"], "a kind is a word and an icon, never a colour");
+  expect(Object.keys(stepKinds).sort()).toStrictEqual(Object.keys(steps).sort());
+  for (const [kind, step] of Object.entries(steps)) expect(kindOf(step), `${kind} reads its own row`).toBe(stepKinds[kind]);
+  expect(Object.values(stepKinds).map(kind => kind.label)).toStrictEqual(["Agent", "Script and agent", "Shell", "Gate", "Trigger"]);
+  expect(new Set(Object.values(stepKinds).map(kind => kind.icon)).size, "each kind has an icon of its own").toBe(5);
+  for (const kind of Object.values(stepKinds)) expect(Object.keys(kind).sort(), "a kind is a word and an icon, never a colour").toStrictEqual(["icon", "label"]);
 });
 
 test("agents lay out as reusable roles first, with pipeline-specific and unused agents folded behind them", async () => {
-  const { agentSections } = await (await testVite()).ssrLoadModule("/src/settings/pipelines/agent-sections.ts");
+  const { agentSections } = await (await import("@/settings/pipelines/agent-sections"));
   const used = (...pipelines) => pipelines.map(pipeline => ({ pipeline, step: "work", harness: "claude", model: "" }));
   const agents = [
     { name: "implement", harness: "claude", prompt: "Implement.", uses: used("default", "web") },
@@ -79,82 +77,82 @@ test("agents lay out as reusable roles first, with pipeline-specific and unused 
     { name: "scratch", harness: "pi", prompt: "Old.", uses: [] },
   ];
   const shown = agentSections(agents).map(section => [section.key, section.fold || null, section.blocks.map(block => [block.heading, block.label, block.groups.map(group => group.key)])]);
-  assert.deepEqual(shown, [
+  expect(shown).toStrictEqual([
     ["primary", null, [["Reusable roles", "Reusable agents", ["implement"]]]],
     ["pipelines", "Pipeline-specific agents (1)", [["Only in spec", "Agents only in spec", ["writer"]]]],
     ["unused", "Unused agents (1)", [["", "Unused agents", ["scratch"]]]],
   ]);
   const alone = agentSections([{ name: "scratch", harness: "pi", prompt: "Old.", uses: [] }]);
-  assert.deepEqual(alone.map(section => [section.key, section.fold || null, section.blocks[0].heading]), [["unused", null, "Unused agents"]], "with nothing else in use, unused agents are the page");
-  assert.deepEqual(agentSections([]), []);
+  expect(alone.map(section => [section.key, section.fold || null, section.blocks[0].heading]), "with nothing else in use, unused agents are the page").toStrictEqual([["unused", null, "Unused agents"]]);
+  expect(agentSections([])).toStrictEqual([]);
 });
 
 test("a pipeline is a Panel, a strip of numbered steps, and its facts in a description list", { timeout: 30000 }, async context => {
   await mount(context, "pipelines-detail");
   await ready();
-  assert.equal(document.querySelector("[data-settings-sub]").textContent, "5 pipelines and 7 agents.");
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline-card]")].map(panel => panel.dataset.pipelineCard), ["default", "reviewed", "schema-change", "web", "neon"]);
-  assert.equal(document.querySelectorAll("[data-pipeline-card] h2").length, 5, "each pipeline's panel is named by its title");
-  assert.ok(document.querySelector('[data-pipeline-card="default"] [data-slot="panel"], [data-slot="panel"][data-pipeline-card="default"]'));
+  expect(document.querySelector("[data-settings-sub]").textContent).toBe("5 pipelines and 7 agents.");
+  expect([...document.querySelectorAll("[data-pipeline-card]")].map(panel => panel.dataset.pipelineCard)).toStrictEqual(["default", "reviewed", "schema-change", "web", "neon"]);
+  expect(document.querySelectorAll("[data-pipeline-card] h2").length, "each pipeline's panel is named by its title").toBe(5);
+  expect(document.querySelector('[data-pipeline-card="default"] [data-slot="panel"], [data-slot="panel"][data-pipeline-card="default"]')).toBeTruthy();
 
   const badges = name => [...card(name).querySelector("header").querySelectorAll("[data-slot=badge]")].map(badge => badge.textContent);
-  assert.deepEqual(badges("default"), ["Default", "1h timeout"]);
-  assert.deepEqual(badges("neon"), ["Extends reviewed", "Antigravitygemini-4-neon-high", "1h 30m timeout"]);
-  assert.equal(document.querySelector("[data-pipeline-card] [data-andon]"), null, "a pipeline's badges are neutral: a hue is only ever a state");
+  expect(badges("default")).toStrictEqual(["Default", "1h timeout"]);
+  expect(badges("neon")).toStrictEqual(["Extends reviewed", "Antigravitygemini-4-neon-high", "1h 30m timeout"]);
+  expect(document.querySelector("[data-pipeline-card] [data-andon]"), "a pipeline's badges are neutral: a hue is only ever a state").toBe(null);
 
   const strip = card("default").querySelector("[data-pipeline]");
-  assert.equal(strip.getAttribute("aria-label"), "Steps of default");
-  assert.deepEqual([...strip.querySelectorAll("[data-pipeline-name]")].map(name => name.textContent), ["checkout", "implement", "publish", "merge-gate", "merge"]);
-  assert.deepEqual([...strip.querySelectorAll("li")].map(item => item.querySelector("button span[aria-hidden]").textContent), ["1", "2", "3", "4", "5"], "the glyph is the step's number");
+  expect(strip.getAttribute("aria-label")).toBe("Steps of default");
+  expect([...strip.querySelectorAll("[data-pipeline-name]")].map(name => name.textContent)).toStrictEqual(["checkout", "implement", "publish", "merge-gate", "merge"]);
+  expect([...strip.querySelectorAll("li")].map(item => item.querySelector("button span[aria-hidden]").textContent), "the glyph is the step's number").toStrictEqual(["1", "2", "3", "4", "5"]);
   const checkout = strip.querySelector('[data-step="checkout"]');
-  assert.equal(checkout.dataset.kind, "shell");
-  assert.match(checkout.querySelector("[data-pipeline-meta]").textContent, /^Shell5m$/, "its kind and timeout, each its own fact");
-  assert.equal(checkout.querySelector("code").textContent, "checkout.sh", "a shell step shows its command");
-  assert.deepEqual([...strip.querySelectorAll('[data-step="implement"] [data-agent-badge]')].map(badge => badge.title), ["Agent implement, on Claude Code, model opus"]);
+  expect(checkout.dataset.kind).toBe("shell");
+  expect(checkout.querySelector("[data-pipeline-meta]").textContent, "its kind and timeout, each its own fact").toMatch(/^Shell5m$/);
+  expect(checkout.querySelector("code").textContent, "a shell step shows its command").toBe("checkout.sh");
+  expect([...strip.querySelectorAll('[data-step="implement"] [data-agent-badge]')].map(badge => badge.title)).toStrictEqual(["Agent implement, on Claude Code, model opus"]);
 
   const gate = card("schema-change").querySelector('[data-kind="gate"]');
-  assert.match(gate.querySelector("[data-pipeline-meta]").textContent, /Gate24h/);
-  assert.match(gate.textContent, /Apply this backfill to production\?/);
-  assert.equal(card("schema-change").querySelector('[data-kind="trigger"] code').textContent, "→ web");
-  assert.match(node("neon", "implement").parentElement.textContent, /Overridden/, "a step that runs an agent on another harness than its file says so");
-  assert.doesNotMatch(node("default", "implement").parentElement.textContent, /Overridden/);
+  expect(gate.querySelector("[data-pipeline-meta]").textContent).toMatch(/Gate24h/);
+  expect(gate.textContent).toMatch(/Apply this backfill to production\?/);
+  expect(card("schema-change").querySelector('[data-kind="trigger"] code').textContent).toBe("→ web");
+  expect(node("neon", "implement").parentElement.textContent, "a step that runs an agent on another harness than its file says so").toMatch(/Overridden/);
+  expect(node("default", "implement").parentElement.textContent).not.toMatch(/Overridden/);
 
   const facts = name => [...card(name).querySelectorAll("[data-slot=description-list] > div")].map(row => [row.querySelector("dt").textContent, row.querySelector("dd").textContent]);
-  assert.deepEqual(facts("default"), [
+  expect(facts("default")).toStrictEqual([
     ["Inputs", "base_branchDefault mainThe branch the pull request targetsticketRequiredThe issue this change answers"],
     ["On merge", "webchannel=releasesenv=staging"],
   ]);
-  assert.deepEqual(facts("web"), [["Runs on", "linux"]]);
-  assert.equal(card("reviewed").querySelector("[data-slot=description-list]"), null, "a pipeline with nothing to say draws no list");
+  expect(facts("web")).toStrictEqual([["Runs on", "linux"]]);
+  expect(card("reviewed").querySelector("[data-slot=description-list]"), "a pipeline with nothing to say draws no list").toBe(null);
 });
 
 test("a step opens in a dialog that holds focus, shows the step as selected, closes on Escape and gives focus back", { timeout: 30000 }, async context => {
   const { dom } = await mount(context, "pipelines-detail");
   await ready();
   const checkout = node("neon", "checkout");
-  assert.equal(checkout.getAttribute("aria-label"), "Inspect step 1, checkout (Shell)");
-  assert.equal(checkout.getAttribute("aria-haspopup"), "dialog");
-  assert.equal(checkout.getAttribute("aria-expanded"), "false");
-  assert.equal(dialog(), null, "nothing is open until a step is chosen");
+  expect(checkout.getAttribute("aria-label")).toBe("Inspect step 1, checkout (Shell)");
+  expect(checkout.getAttribute("aria-haspopup")).toBe("dialog");
+  expect(checkout.getAttribute("aria-expanded")).toBe("false");
+  expect(dialog(), "nothing is open until a step is chosen").toBe(null);
 
   await focus(checkout);
   await click(dom, checkout);
-  await eventually(() => assert.ok(dialog()));
-  await eventually(() => assert.ok(dialog().contains(document.activeElement), "focus moves into the dialog"));
-  assert.equal(document.getElementById(dialog().getAttribute("aria-labelledby")).textContent, "Step 1, checkout");
-  assert.match(document.getElementById(dialog().getAttribute("aria-describedby")).textContent, /Shell step in neon/);
-  assert.equal(checkout.getAttribute("aria-expanded"), "true");
-  assert.equal(checkout.dataset.selected, "true", "the step whose dialog is open is selected");
-  assert.match(dialog().textContent, /factory\/scripts\/checkout\.sh/);
-  assert.match(dialog().textContent, /jidoka checkout/);
-  assert.match(dialog().textContent, /Timeout5m/);
-  assert.equal(dialog().querySelector("input, textarea"), null, "nothing here edits the factory");
+  await eventually(() => expect(dialog()).toBeTruthy());
+  await eventually(() => expect(dialog().contains(document.activeElement), "focus moves into the dialog").toBeTruthy());
+  expect(document.getElementById(dialog().getAttribute("aria-labelledby")).textContent).toBe("Step 1, checkout");
+  expect(document.getElementById(dialog().getAttribute("aria-describedby")).textContent).toMatch(/Shell step in neon/);
+  expect(checkout.getAttribute("aria-expanded")).toBe("true");
+  expect(checkout.dataset.selected, "the step whose dialog is open is selected").toBe("true");
+  expect(dialog().textContent).toMatch(/factory\/scripts\/checkout\.sh/);
+  expect(dialog().textContent).toMatch(/jidoka checkout/);
+  expect(dialog().textContent).toMatch(/Timeout5m/);
+  expect(dialog().querySelector("input, textarea"), "nothing here edits the factory").toBe(null);
 
   await press(dom, document.activeElement, "Escape");
-  await eventually(() => assert.equal(dialog(), null, "Escape closes it"));
-  await eventually(() => assert.ok(document.activeElement === checkout, "focus returns to the step"));
-  assert.equal(checkout.getAttribute("aria-expanded"), "false");
-  assert.equal(checkout.dataset.selected, undefined);
+  await eventually(() => expect(dialog(), "Escape closes it").toBe(null));
+  await eventually(() => expect(document.activeElement === checkout, "focus returns to the step").toBeTruthy());
+  expect(checkout.getAttribute("aria-expanded")).toBe("false");
+  expect(checkout.dataset.selected).toBe(undefined);
 });
 
 test("the dialog of an agent step shows its overridden harness, front matter and prompt; a gate and a trigger show theirs", { timeout: 30000 }, async context => {
@@ -162,103 +160,103 @@ test("the dialog of an agent step shows its overridden harness, front matter and
   await ready();
 
   await click(dom, node("neon", "implement"));
-  await eventually(() => assert.ok(dialog()));
+  await eventually(() => expect(dialog()).toBeTruthy());
   const agent = dialog().querySelector("[data-step-agent=implement]");
-  assert.match(agent.textContent, /factory\/agents\/implement\.md/);
-  assert.match(agent.textContent, /Overridden/);
-  assert.match(agent.textContent, /File default: Claude Code opus/);
-  assert.match(agent.textContent, /harness: claude\s*model: opus/);
-  assert.match(agent.textContent, /Prompt/);
-  assert.equal(dialog().querySelector("[data-slot=badge] [data-slot=badge]"), null);
+  expect(agent.textContent).toMatch(/factory\/agents\/implement\.md/);
+  expect(agent.textContent).toMatch(/Overridden/);
+  expect(agent.textContent).toMatch(/File default: Claude Code opus/);
+  expect(agent.textContent).toMatch(/harness: claude\s*model: opus/);
+  expect(agent.textContent).toMatch(/Prompt/);
+  expect(dialog().querySelector("[data-slot=badge] [data-slot=badge]")).toBe(null);
   await press(dom, document.activeElement, "Escape");
-  await eventually(() => assert.equal(dialog(), null));
+  await eventually(() => expect(dialog()).toBe(null));
 
   await click(dom, node("schema-change", "approve-migration"));
-  await eventually(() => assert.ok(dialog()));
-  assert.match(dialog().textContent, /Timeout1d|Timeout24h/);
-  assert.match(dialog().textContent, /Gate messageApply this backfill to production\?/);
-  assert.match(dialog().textContent, /Details fileplan\.md/);
+  await eventually(() => expect(dialog()).toBeTruthy());
+  expect(dialog().textContent).toMatch(/Timeout1d|Timeout24h/);
+  expect(dialog().textContent).toMatch(/Gate messageApply this backfill to production\?/);
+  expect(dialog().textContent).toMatch(/Details fileplan\.md/);
   await press(dom, document.activeElement, "Escape");
-  await eventually(() => assert.equal(dialog(), null));
+  await eventually(() => expect(dialog()).toBe(null));
 
   await click(dom, node("schema-change", "notify-web"));
-  await eventually(() => assert.ok(dialog()));
-  assert.match(dialog().textContent, /Target pipelineweb/);
-  assert.match(dialog().textContent, /Inputsenv\s*stagingregion\s*eu-west/, "inputs read in alphabetical order");
+  await eventually(() => expect(dialog()).toBeTruthy());
+  expect(dialog().textContent).toMatch(/Target pipelineweb/);
+  expect(dialog().textContent, "inputs read in alphabetical order").toMatch(/Inputsenv\s*stagingregion\s*eu-west/);
 });
 
 test("an agent is a disclosure that opens to its file, where it runs and its prompt; what is folded away stays out of the page until opened", { timeout: 30000 }, async context => {
   const { dom } = await mount(context, "pipelines-detail");
   await ready();
   const rows = [...document.querySelectorAll("[data-agent-group]")];
-  assert.deepEqual(rows.map(row => row.dataset.agentGroup), ["implement", "merge-gate", "publish"], "the reusable roles lead");
+  expect(rows.map(row => row.dataset.agentGroup), "the reusable roles lead").toStrictEqual(["implement", "merge-gate", "publish"]);
   const implement = rows[0].querySelector("details");
-  assert.equal(implement.open, false, "every agent starts closed");
-  assert.match(implement.querySelector("summary").textContent, /implement2 variantsimplement, implement-neon/);
-  assert.equal(implement.querySelector("[data-variant]"), null, "closed, it holds nothing");
+  expect(implement.open, "every agent starts closed").toBe(false);
+  expect(implement.querySelector("summary").textContent).toMatch(/implement2 variantsimplement, implement-neon/);
+  expect(implement.querySelector("[data-variant]"), "closed, it holds nothing").toBe(null);
 
   await click(dom, implement.querySelector("summary"));
-  assert.equal(implement.open, true);
+  expect(implement.open).toBe(true);
   const variants = [...implement.querySelectorAll("[data-variant]")];
-  assert.deepEqual(variants.map(variant => variant.dataset.variant), ["implement", "implement-neon"]);
-  assert.match(variants[1].textContent, /factory\/agents\/implement-neon\.md/);
-  assert.match(variants[1].textContent, /harness: agy\s*model: gemini-4-neon-high/);
-  assert.match(variants[1].textContent, /neon.*implement.*Overridden|neon.*implement/);
-  assert.match(implement.textContent, /Variants sharing this prompt/);
-  assert.match(implement.textContent, /Shared prompt/);
+  expect(variants.map(variant => variant.dataset.variant)).toStrictEqual(["implement", "implement-neon"]);
+  expect(variants[1].textContent).toMatch(/factory\/agents\/implement-neon\.md/);
+  expect(variants[1].textContent).toMatch(/harness: agy\s*model: gemini-4-neon-high/);
+  expect(variants[1].textContent).toMatch(/neon.*implement.*Overridden|neon.*implement/);
+  expect(implement.textContent).toMatch(/Variants sharing this prompt/);
+  expect(implement.textContent).toMatch(/Shared prompt/);
 
   const single = rows[1].querySelector("details");
   await click(dom, single.querySelector("summary"));
-  assert.match(single.textContent, /factory\/agents\/merge-gate\.md/);
-  assert.match(single.textContent, /Used byWhere merge-gate runs|Used by/);
-  assert.deepEqual([...single.querySelectorAll("[data-use]")].map(use => use.querySelector("code").textContent), ["default", "reviewed", "web"]);
+  expect(single.textContent).toMatch(/factory\/agents\/merge-gate\.md/);
+  expect(single.textContent).toMatch(/Used byWhere merge-gate runs|Used by/);
+  expect([...single.querySelectorAll("[data-use]")].map(use => use.querySelector("code").textContent)).toStrictEqual(["default", "reviewed", "web"]);
 
   const folds = () => [...document.querySelectorAll("[data-agents] > [data-slot=panel-section] > details")].map(fold => [fold.querySelector("summary").textContent, fold.open]);
-  assert.deepEqual(folds(), [["Pipeline-specific agents (2)", false], ["Unused agents (1)", false]]);
-  assert.equal(document.querySelector('[aria-label="Agents only in reviewed"]'), null, "closed, pipeline-specific agents are not in the page");
-  assert.equal(document.querySelector('[aria-label="Unused agents"]'), null);
+  expect(folds()).toStrictEqual([["Pipeline-specific agents (2)", false], ["Unused agents (1)", false]]);
+  expect(document.querySelector('[aria-label="Agents only in reviewed"]'), "closed, pipeline-specific agents are not in the page").toBe(null);
+  expect(document.querySelector('[aria-label="Unused agents"]')).toBe(null);
 
   const [specific, unused] = [...document.querySelectorAll("[data-agents] > [data-slot=panel-section] > details")];
   await click(dom, specific.querySelector("summary"));
-  assert.match(document.querySelector('[aria-label="Agents only in reviewed"]').textContent, /review.*Codex.*gpt-5-codex.*reviewed/);
+  expect(document.querySelector('[aria-label="Agents only in reviewed"]').textContent).toMatch(/review.*Codex.*gpt-5-codex.*reviewed/);
   await click(dom, unused.querySelector("summary"));
-  assert.match(document.querySelector('[aria-label="Unused agents"]').textContent, /triageCodex default.*No pipeline/);
+  expect(document.querySelector('[aria-label="Unused agents"]').textContent).toMatch(/triageCodex default.*No pipeline/);
 });
 
 test("factory files that are out of date get a Banner that says which and what to run", { timeout: 30000 }, async context => {
   await mount(context, "pipelines-detail");
-  await eventually(() => assert.ok(document.querySelector("[data-factory-warning]")));
+  await eventually(() => expect(document.querySelector("[data-factory-warning]")).toBeTruthy());
   const warning = document.querySelector("[data-factory-warning]");
-  assert.equal(warning.dataset.slot, "banner");
-  assert.equal(warning.dataset.andon, "attention");
-  assert.match(warning.textContent, /2 factory files are out of date/);
-  assert.match(warning.textContent, /jidoka factory upgrade.*jidoka reload/);
-  assert.match(warning.textContent, /agents\/publish\.md \(edited locally\)/);
-  assert.match(warning.textContent, /scripts\/checkout\.sh/);
-  assert.doesNotMatch(warning.textContent, /\(outdated\)/);
+  expect(warning.dataset.slot).toBe("banner");
+  expect(warning.dataset.andon).toBe("attention");
+  expect(warning.textContent).toMatch(/2 factory files are out of date/);
+  expect(warning.textContent).toMatch(/jidoka factory upgrade.*jidoka reload/);
+  expect(warning.textContent).toMatch(/agents\/publish\.md \(edited locally\)/);
+  expect(warning.textContent).toMatch(/scripts\/checkout\.sh/);
+  expect(warning.textContent).not.toMatch(/\(outdated\)/);
 });
 
 test("with nothing in the factory the page says what belongs here, twice, and offers no figure", { timeout: 30000 }, async context => {
   await mount(context, "no-factory");
-  await eventually(() => assert.equal(document.querySelectorAll("[data-slot=empty-state]").length, 2));
-  assert.deepEqual([...document.querySelectorAll("[data-slot=empty-state] h2")].map(title => title.textContent), ["No pipelines yet", "No agents yet"]);
-  assert.match(document.querySelector("[data-slot=empty-state]").textContent, /factory\/pipelines\/.*jidoka reload/);
-  assert.equal(document.querySelector("[data-settings-sub]").textContent, "0 pipelines and 0 agents.");
-  assert.equal(document.querySelector("[data-pipeline-card]"), null);
-  assert.equal(document.querySelector("[data-hairline]"), null);
+  await eventually(() => expect(document.querySelectorAll("[data-slot=empty-state]").length).toBe(2));
+  expect([...document.querySelectorAll("[data-slot=empty-state] h2")].map(title => title.textContent)).toStrictEqual(["No pipelines yet", "No agents yet"]);
+  expect(document.querySelector("[data-slot=empty-state]").textContent).toMatch(/factory\/pipelines\/.*jidoka reload/);
+  expect(document.querySelector("[data-settings-sub]").textContent).toBe("0 pipelines and 0 agents.");
+  expect(document.querySelector("[data-pipeline-card]")).toBe(null);
+  expect(document.querySelector("[data-hairline]")).toBe(null);
 });
 
 test("a failed load is an ErrorBanner with Retry, and Retry loads the page", { timeout: 30000 }, async context => {
   const { dom, switchTo } = await mount(context, "error");
-  await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBeTruthy());
   const banner = document.querySelector("[data-slot=error-banner]");
-  assert.match(banner.textContent, /Couldn’t load the pipelines/);
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
-  assert.equal(document.querySelector("[data-pipeline-card]"), null);
+  expect(banner.textContent).toMatch(/Couldn’t load the pipelines/);
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+  expect(document.querySelector("[data-pipeline-card]")).toBe(null);
   switchTo("factory");
   await click(dom, [...banner.querySelectorAll("button")].find(button => button.textContent === "Retry"));
-  await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 4));
-  assert.equal(document.querySelector("[data-slot=error-banner]"), null);
+  await eventually(() => expect(document.querySelectorAll("[data-pipeline-card]").length).toBe(4));
+  expect(document.querySelector("[data-slot=error-banner]")).toBe(null);
 });
 
 test("while the factory loads the page shows its own layout: pipeline panels with steps in a row, then agent rows", { timeout: 30000 }, async context => {
@@ -266,43 +264,43 @@ test("while the factory loads the page shows its own layout: pipeline panels wit
   const held = new Promise(resolve => { release = resolve; });
   await mount(context, "factory", { answer: (method, url) => (isPipelinesCall(url, "ListPipelines") ? held.then(() => undefined) : undefined) });
   const loading = document.querySelector("[data-settings-skeleton]");
-  assert.equal(loading.getAttribute("role"), "status");
-  assert.equal(loading.getAttribute("aria-busy"), "true");
-  assert.match(loading.textContent, /Loading pipelines/);
-  assert.equal(loading.querySelectorAll("[data-skeleton-node]").length, 6);
-  assert.equal(loading.querySelectorAll("[data-skeleton-row]").length, 3);
-  assert.equal(loading.querySelectorAll("[data-slot=skeleton][aria-hidden=true]").length, loading.querySelectorAll("[data-slot=skeleton]").length, "a skeleton says nothing to a screen reader");
-  assert.ok(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the line under the title holds its height");
+  expect(loading.getAttribute("role")).toBe("status");
+  expect(loading.getAttribute("aria-busy")).toBe("true");
+  expect(loading.textContent).toMatch(/Loading pipelines/);
+  expect(loading.querySelectorAll("[data-skeleton-node]").length).toBe(6);
+  expect(loading.querySelectorAll("[data-skeleton-row]").length).toBe(3);
+  expect(loading.querySelectorAll("[data-slot=skeleton][aria-hidden=true]").length, "a skeleton says nothing to a screen reader").toBe(loading.querySelectorAll("[data-slot=skeleton]").length);
+  expect(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the line under the title holds its height").toBeTruthy();
   await act(async () => release());
 });
 
 test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", async () => {
   const folder = "./settings/pipelines/";
-  const files = (await readdir(new URL(folder, import.meta.url))).map(name => folder + name);
+  const files = (await readdir(new URL(folder, srcDir))).map(name => folder + name);
   files.push("./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx");
   const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|ticket-meta|label|panel|preset-[\w-]+|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
   for (const file of files) {
-    const code = (await readFile(new URL(file, import.meta.url), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) assert.doesNotMatch(classes, legacy, `${file} uses a legacy class: ${classes}`);
-    assert.doesNotMatch(code, /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i, `${file} has a colour literal`);
-    assert.doesNotMatch(code, /\d(?:px|rem)\b|style=\{/, `${file} has a raw length or an inline style`);
-    assert.doesNotMatch(code, /components\/legacy/, `${file} imports a legacy component`);
+    const code = (await readFile(new URL(file, srcDir), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
+    expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);
+    expect(code, `${file} has a raw length or an inline style`).not.toMatch(/\d(?:px|rem)\b|style=\{/);
+    expect(code, `${file} imports a legacy component`).not.toMatch(/components\/legacy/);
     // pipelines.ts is where the kinds are classified, and so where they are named.
-    if (!file.endsWith("/pipelines.ts")) assert.doesNotMatch(code, /kind === "(?:gate|trigger|shell|agent)"/, `${file} branches on a step kind the table already names`);
+    if (!file.endsWith("/pipelines.ts")) expect(code, `${file} branches on a step kind the table already names`).not.toMatch(/kind === "(?:gate|trigger|shell|agent)"/);
   }
-  const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
-  assert.doesNotMatch(styles, /\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/, "the screen's styles.css blocks are gone");
-  await assert.rejects(readFile(new URL("./settings-pages.jsx", import.meta.url)), "the old page is gone");
+  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
+  expect(styles, "the screen's styles.css blocks are gone").not.toMatch(/\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/);
+  await expect(readFile(new URL("./settings-pages.jsx", srcDir)), "the old page is gone").rejects.toThrow();
 });
 
 test("with Pipelines the last screen on the tokens, the legacy layer is gone: its theme, element styles, components and region", async () => {
-  const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
-  assert.doesNotMatch(styles, /Legacy theme|--legacy-|--(?:background|surface|muted|foreground|primary|danger):|\.settings-body|\.page\b|\.pill\b|@keyframes run-spin|\[data-tokens\]/);
-  assert.match(styles, /^body \{[^}]*var\(--color-background-body\)[^}]*var\(--font-sans\)/m, "the page's ground and type are the tokens'");
+  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
+  expect(styles).not.toMatch(/Legacy theme|--legacy-|--(?:background|surface|muted|foreground|primary|danger):|\.settings-body|\.page\b|\.pill\b|@keyframes run-spin|\[data-tokens\]/);
+  expect(styles, "the page's ground and type are the tokens'").toMatch(/^body \{[^}]*var\(--color-background-body\)[^}]*var\(--font-sans\)/m);
   for (const gone of ["./components/legacy/button.jsx", "./components/legacy/error-banner.jsx", "./components/legacy/select.jsx", "./settings/legacy.jsx"]) {
-    await assert.rejects(readFile(new URL(gone, import.meta.url)), gone);
+    await expect(readFile(new URL(gone, srcDir)), gone).rejects.toThrow();
   }
-  assert.doesNotMatch(await readFile(new URL("./main.tsx", import.meta.url), "utf8"), /fontsource-variable\/inter/, "the legacy face is no longer loaded");
-  assert.doesNotMatch(await readFile(new URL("./settings/shell.tsx", import.meta.url), "utf8"), /onTokens|settings-body/);
-  assert.doesNotMatch(await readFile(new URL("./settings.ts", import.meta.url), "utf8"), /settingsPageOnTokens/);
+  expect(await readFile(new URL("./main.tsx", srcDir), "utf8"), "the legacy face is no longer loaded").not.toMatch(/fontsource-variable\/inter/);
+  expect(await readFile(new URL("./settings/shell.tsx", srcDir), "utf8")).not.toMatch(/onTokens|settings-body/);
+  expect(await readFile(new URL("./settings.ts", srcDir), "utf8")).not.toMatch(/settingsPageOnTokens/);
 });

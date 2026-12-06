@@ -2,15 +2,13 @@
 // comes from the browser tests' fixture scenarios (e2e/fixtures/), so both kinds
 // of test read the same install; the jobs are the factory's, served the way
 // JobService answers them.
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
 import { loadScenario, now, respond } from "../e2e/fixtures.js";
-import { connectFailure, connectReply, connectRequest, contract } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 const { JobState, job } = c;
 
 const globals = ["window", "document", "navigator", "localStorage", "Node", "Event", "CustomEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "HashChangeEvent", "HTMLElement", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"];
@@ -85,9 +83,8 @@ async function mount(context, hash, { scenario = "factory", answer } = {}) {
     if (connect) return status < 400 ? connectReply(body) : connectFailure("internal", body.error);
     return { ok: status < 400, status, json: async () => body };
   };
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -98,7 +95,7 @@ async function mount(context, hash, { scenario = "factory", answer } = {}) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   return { requests, window: dom.window };
 }
@@ -130,74 +127,74 @@ const inboxCalls = requests => requests.filter(request => request.url.endsWith("
 
 test("the inbox lists the gate I can decide and the job I started that failed, and the nav counts them", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/inbox");
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Inbox"));
-  await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
-  assert.deepEqual([...document.querySelectorAll("[data-inbox-failed]")].map(row => row.dataset.inboxFailed), ["t_failed"], "a failed job someone else started is not mine");
-  assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 2 waiting on you");
-  assert.equal(inboxLink().getAttribute("aria-current"), "page");
-  assert.equal(inboxLink().querySelector("[data-inbox-count]").textContent, "2");
-  assert.match(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`).textContent, /Apply this backfill to production\?/);
-  assert.deepEqual(inboxCalls(requests)[0].body, { states: ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Inbox"));
+  await eventually(() => expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).toBeTruthy());
+  expect([...document.querySelectorAll("[data-inbox-failed]")].map(row => row.dataset.inboxFailed), "a failed job someone else started is not mine").toStrictEqual(["t_failed"]);
+  expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you");
+  expect(inboxLink().getAttribute("aria-current")).toBe("page");
+  expect(inboxLink().querySelector("[data-inbox-count]").textContent).toBe("2");
+  expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`).textContent).toMatch(/Apply this backfill to production\?/);
+  expect(inboxCalls(requests)[0].body).toStrictEqual({ states: ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
 });
 
 test("a gate approved from the inbox sends the decision with its reason and leaves the inbox", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/inbox");
-  await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
+  await eventually(() => expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).toBeTruthy());
   const gate = document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`);
   const reason = gate.querySelector("input");
-  assert.equal(document.querySelector(`label[for="${reason.id}"]`).textContent, `Reason for ${gateTicket.title}`);
+  expect(document.querySelector(`label[for="${reason.id}"]`).textContent).toBe(`Reason for ${gateTicket.title}`);
   await type(reason, "Checked the plan with the DBA");
   await act(async () => buttonNamed("Approve", gate).click());
 
-  await eventually(() => assert.equal(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`), null));
-  assert.deepEqual(decisions(requests), [{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate", reason: "Checked the plan with the DBA" } }]);
-  await eventually(() => assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 1 waiting on you"));
+  await eventually(() => expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).toBe(null));
+  expect(decisions(requests)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate", reason: "Checked the plan with the DBA" } }]);
+  await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 1 waiting on you"));
 });
 
 test("a gate denied from the inbox sends a denial", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/inbox");
-  await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
+  await eventually(() => expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).toBeTruthy());
   await act(async () => buttonNamed("Deny", document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).click());
-  await eventually(() => assert.equal(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`), null));
-  assert.deepEqual(decisions(requests), [{ method: "POST", url: "/api/jidoka.v1.JobService/DenyGate", body: { jobId: "t_gate" } }]);
+  await eventually(() => expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).toBe(null));
+  expect(decisions(requests)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/DenyGate", body: { jobId: "t_gate" } }]);
 });
 
 test("a decision the API refuses stays in the inbox with the reason it failed", { timeout: 30000 }, async context => {
   await mount(context, "#/inbox", {
     answer: (method, url) => (url.startsWith("/api/jidoka.v1.JobService/ApproveGate") ? connectFailure("failed_precondition", "The gate was already decided.") : undefined),
   });
-  await eventually(() => assert.ok(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)));
+  await eventually(() => expect(document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).toBeTruthy());
   await act(async () => buttonNamed("Approve", document.querySelector(`[data-inbox-gate="${gateTicket.id}"]`)).click());
-  await eventually(() => assert.equal(document.querySelector('[data-inbox-gate] [role="alert"]')?.textContent, "The gate was already decided."));
+  await eventually(() => expect(document.querySelector('[data-inbox-gate] [role="alert"]')?.textContent).toBe("The gate was already decided."));
 });
 
 test("a viewer has nothing to decide: no count, no buttons, and words that say why", { timeout: 30000 }, async context => {
   await mount(context, "#/inbox", { scenario: "viewer" });
-  await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]')?.textContent || "", /Gates wait for an operator or an admin/));
-  assert.equal(document.querySelector("[data-inbox-gate]"), null);
-  assert.equal(inboxLink().querySelector("[data-inbox-count]"), null);
-  assert.equal(inboxLink().getAttribute("aria-label"), null, "the link is just Inbox");
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Gates wait for an operator or an admin/));
+  expect(document.querySelector("[data-inbox-gate]")).toBe(null);
+  expect(inboxLink().querySelector("[data-inbox-count]")).toBe(null);
+  expect(inboxLink().getAttribute("aria-label"), "the link is just Inbox").toBe(null);
 });
 
 test("with nothing waiting the inbox says what belongs there", { timeout: 30000 }, async context => {
   await mount(context, "#/inbox", { scenario: "empty" });
-  await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]')?.textContent || "", /Nothing waits on you/));
-  assert.equal(inboxLink().querySelector("[data-inbox-count]"), null);
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Nothing waits on you/));
+  expect(inboxLink().querySelector("[data-inbox-count]")).toBe(null);
 });
 
 test("an inbox that fails to load says so and retries", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/inbox", { scenario: "error" });
-  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"]')?.textContent || "", /Couldn’t load jobs/));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')?.textContent || "").toMatch(/Couldn’t load jobs/));
   const before = inboxCalls(requests).length;
   await act(async () => buttonNamed("Retry").click());
-  await eventually(() => assert.ok(inboxCalls(requests).length > before));
+  await eventually(() => expect(inboxCalls(requests).length > before).toBeTruthy());
 });
 
 // palette opens the palette with Ctrl+K and returns its search field.
 async function palette() {
   await press(document.body, "k", { ctrlKey: true });
   let field;
-  await eventually(() => { field = document.querySelector('[role="dialog"] input[role="combobox"]'); assert.ok(field); });
+  await eventually(() => { field = document.querySelector('[role="dialog"] input[role="combobox"]'); expect(field).toBeTruthy(); });
   return field;
 }
 
@@ -206,78 +203,78 @@ const liveRegion = () => document.querySelector('[role="dialog"] [role="status"]
 
 test("Ctrl+K opens the palette on the search field, and the arrow keys and Enter go to a page", { timeout: 30000 }, async context => {
   await mount(context, "#/jobs");
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
   const field = await palette();
-  assert.equal(document.activeElement, field, "the search field has focus");
-  assert.equal(field.getAttribute("aria-controls"), "palette-results");
-  assert.equal(activeOption(field).getAttribute("aria-selected"), "true");
-  assert.match(activeOption(field).textContent, /Approve “Backfill the customer region column/, "the gate waiting on me comes first");
+  expect(document.activeElement, "the search field has focus").toBe(field);
+  expect(field.getAttribute("aria-controls")).toBe("palette-results");
+  expect(activeOption(field).getAttribute("aria-selected")).toBe("true");
+  expect(activeOption(field).textContent, "the gate waiting on me comes first").toMatch(/Approve “Backfill the customer region column/);
 
   await type(field, "runners");
-  await eventually(() => assert.equal(liveRegion().textContent, "1 result"));
-  assert.equal(activeOption(field).textContent, "Runners");
+  await eventually(() => expect(liveRegion().textContent).toBe("1 result"));
+  expect(activeOption(field).textContent).toBe("Runners");
   await press(field, "Enter");
-  await eventually(() => assert.equal(window.location.hash, "#/runners"));
-  assert.equal(document.querySelector('[role="dialog"]'), null, "running a command closes the palette");
+  await eventually(() => expect(window.location.hash).toBe("#/runners"));
+  expect(document.querySelector('[role="dialog"]'), "running a command closes the palette").toBe(null);
 });
 
 test("the palette lists shortcuts beside their commands and moves with the arrow keys", { timeout: 30000 }, async context => {
   await mount(context, "#/dashboard");
-  await eventually(() => assert.ok(inboxLink()));
+  await eventually(() => expect(inboxLink()).toBeTruthy());
   const field = await palette();
   const options = [...document.querySelectorAll('[role="option"]')];
   const newJob = options.find(option => option.textContent.startsWith("Start a new job"));
-  assert.equal(newJob.querySelector(".sr-only").textContent, ", shortcut N", "a screen reader hears the shortcut");
+  expect(newJob.querySelector(".sr-only").textContent, "a screen reader hears the shortcut").toBe(", shortcut N");
 
   const first = field.getAttribute("aria-activedescendant");
   await press(field, "ArrowDown");
-  assert.equal(field.getAttribute("aria-activedescendant"), options[1].id);
+  expect(field.getAttribute("aria-activedescendant")).toBe(options[1].id);
   await press(field, "ArrowUp");
   await press(field, "ArrowUp");
-  assert.equal(field.getAttribute("aria-activedescendant"), options.at(-1).id, "up from the first wraps to the last");
+  expect(field.getAttribute("aria-activedescendant"), "up from the first wraps to the last").toBe(options.at(-1).id);
   await press(field, "ArrowDown");
-  assert.equal(field.getAttribute("aria-activedescendant"), first);
+  expect(field.getAttribute("aria-activedescendant")).toBe(first);
 
   await type(field, "no such thing");
-  await eventually(() => assert.equal(liveRegion().textContent, "No results for no such thing"));
-  assert.equal(field.getAttribute("aria-expanded"), "false");
+  await eventually(() => expect(liveRegion().textContent).toBe("No results for no such thing"));
+  expect(field.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("the palette finds a job by title, ID or repository and opens it", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/dashboard");
-  await eventually(() => assert.ok(inboxLink()));
+  await eventually(() => expect(inboxLink()).toBeTruthy());
   const field = await palette();
-  await eventually(() => assert.ok(requests.some(request => request.url.endsWith("/ListJobs") && !request.body.states && request.body.sort === "JOB_SORT_UPDATED" && request.body.limit === 100)));
+  await eventually(() => expect(requests.some(request => request.url.endsWith("/ListJobs") && !request.body.states && request.body.sort === "JOB_SORT_UPDATED" && request.body.limit === 100)).toBeTruthy());
   for (const query of ["invoice rounding", "t_failed", "release"]) {
     await type(field, query);
-    await eventually(() => assert.ok([...document.querySelectorAll('[role="option"]')].some(option => option.textContent.startsWith("Backport the invoice rounding fix")), query));
+    await eventually(() => expect([...document.querySelectorAll('[role="option"]')].some(option => option.textContent.startsWith("Backport the invoice rounding fix")), query).toBeTruthy());
   }
   await type(field, "t_failed");
-  await eventually(() => assert.match(activeOption(field).textContent, /Backport the invoice rounding fix/));
+  await eventually(() => expect(activeOption(field).textContent).toMatch(/Backport the invoice rounding fix/));
   await press(field, "Enter");
-  await eventually(() => assert.equal(window.location.hash, "#/jobs/t_failed"));
+  await eventually(() => expect(window.location.hash).toBe("#/jobs/t_failed"));
 });
 
 test("a gate approved from the palette sends the same decision and says so", { timeout: 30000 }, async context => {
   const { requests } = await mount(context, "#/dashboard");
-  await eventually(() => assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 2 waiting on you"));
+  await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you"));
   const field = await palette();
   await type(field, "backfill");
-  await eventually(() => assert.match(activeOption(field).textContent, /^Approve “Backfill the customer region column/));
+  await eventually(() => expect(activeOption(field).textContent).toMatch(/^Approve “Backfill the customer region column/));
   await press(field, "Enter");
 
-  await eventually(() => assert.match(liveRegion().textContent, /^Approved\. “Backfill the customer region column before the EU split” runs on\.$/));
-  assert.deepEqual(decisions(requests), [{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate" } }]);
-  await eventually(() => assert.equal(inboxLink().getAttribute("aria-label"), "Inbox, 1 waiting on you"));
-  assert.ok(document.querySelector('[role="dialog"]'), "the palette stays open, so the result is read out");
+  await eventually(() => expect(liveRegion().textContent).toMatch(/^Approved\. “Backfill the customer region column before the EU split” runs on\.$/));
+  expect(decisions(requests)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate" } }]);
+  await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 1 waiting on you"));
+  expect(document.querySelector('[role="dialog"]'), "the palette stays open, so the result is read out").toBeTruthy();
 });
 
 test("a viewer's palette has no gates and no new job", { timeout: 30000 }, async context => {
   await mount(context, "#/jobs", { scenario: "viewer" });
-  await eventually(() => assert.ok(inboxLink()));
+  await eventually(() => expect(inboxLink()).toBeTruthy());
   await palette();
   const labels = [...document.querySelectorAll('[role="option"]')].map(option => option.textContent);
-  assert.equal(labels.some(label => label.startsWith("Approve")), false);
-  assert.equal(labels.some(label => label.startsWith("Start a new job")), false);
-  assert.ok(labels.includes("My Account"));
+  expect(labels.some(label => label.startsWith("Approve"))).toBe(false);
+  expect(labels.some(label => label.startsWith("Start a new job"))).toBe(false);
+  expect(labels.includes("My Account")).toBeTruthy();
 });

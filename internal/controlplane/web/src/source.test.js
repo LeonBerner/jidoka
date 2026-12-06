@@ -1,55 +1,47 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { contract } from "./test-fixtures.js";
-import { testVite } from "./test-vite.js";
+import { getJob, GetStatsResponseSchema, job, JobState, PullRequestState, reply, stats as statsMessage } from "./test-fixtures.js";
 
-const { GetStatsResponseSchema, JobState, PullRequestState, job, getJob, reply, stats: statsMessage } = await contract();
 
 const now = new Date().toISOString();
 const fromLinear = job({ id: "t_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
 const fromCurl = job({ id: "t_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
 
-async function load(context, file) {
-  const server = await testVite();
-  return server.ssrLoadModule(file);
-}
-
 test("the jobs list shows each job's source and its pull request as a chip", { timeout: 30000 }, async context => {
-  const { JobsPage } = await load(context, "/src/jobs/jobs-page.tsx");
+  const { JobsPage } = await import("@/jobs/jobs-page");
   const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => "list", setItem() {} } });
-  context.after(() => saved ? Object.defineProperty(globalThis, "localStorage", saved) : delete globalThis.localStorage);
+  context.onTestFinished(() => saved ? Object.defineProperty(globalThis, "localStorage", saved) : delete globalThis.localStorage);
   const list = renderToStaticMarkup(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl], runners: [], loaded: true }));
 
   const rows = [...list.matchAll(/<tr [^>]*data-job-row[^>]*>(.*?)<\/tr>/g)].map(match => match[1]);
   const linear = rows.find(row => row.includes("Fix the toasts"));
   const curl = rows.find(row => row.includes("Bump the deps"));
-  assert.match(linear, /<span data-slot="badge" class="[^"]*\bsource" data-source="linear"><svg[^>]*>.*?<\/svg><span>Linear<\/span><\/span>/);
-  assert.match(curl, /data-source="api"><svg[^>]*>.*?<\/svg><span>API<\/span>/);
-  assert.match(linear, /<a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" class="[^"]*\bpr-chip" data-state="open" aria-label="Pull request #12, open"><svg[^>]*lucide-git-pull-request[^>]*>.*?<\/svg><span class="tabular-nums">#12<\/span><span class="pr-chip-state font-normal">Open<\/span><\/a>/);
-  assert.match(linear, /<span data-slot="status-badge"[^>]*data-andon="attention"[^>]*><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs you<\/span>/);
-  assert.match(curl, /<a data-slot="status-badge"[^>]*\bpr-chip" data-andon="done" data-state="merged"[^>]*><svg[^>]*lucide-git-merge[^>]*>.*Merged<\/span><\/a>/);
-  assert.match(curl, /<span data-slot="status-badge"[^>]*data-andon="done"[^>]*><svg[^>]*lucide-check[^>]*>.*?<\/svg>Done<\/span>/);
+  expect(linear).toMatch(/<span data-slot="badge" class="[^"]*\bsource" data-source="linear"><svg[^>]*>.*?<\/svg><span>Linear<\/span><\/span>/);
+  expect(curl).toMatch(/data-source="api"><svg[^>]*>.*?<\/svg><span>API<\/span>/);
+  expect(linear).toMatch(/<a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" class="[^"]*\bpr-chip" data-state="open" aria-label="Pull request #12, open"><svg[^>]*lucide-git-pull-request[^>]*>.*?<\/svg><span class="tabular-nums">#12<\/span><span class="pr-chip-state font-normal">Open<\/span><\/a>/);
+  expect(linear).toMatch(/<span data-slot="status-badge"[^>]*data-andon="attention"[^>]*><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs you<\/span>/);
+  expect(curl).toMatch(/<a data-slot="status-badge"[^>]*\bpr-chip" data-andon="done" data-state="merged"[^>]*><svg[^>]*lucide-git-merge[^>]*>.*Merged<\/span><\/a>/);
+  expect(curl).toMatch(/<span data-slot="status-badge"[^>]*data-andon="done"[^>]*><svg[^>]*lucide-check[^>]*>.*?<\/svg>Done<\/span>/);
 
-  for (const label of ["Running", "Done", "Failed", "Needs a person", "Cancelled"]) assert.match(list, new RegExp(`>${label}<span data-slot="segmented-count"`), label);
-  assert.match(list, /<option value="" selected="">All sources<\/option><option value="api">API<\/option><option value="linear">Linear<\/option>/);
+  for (const label of ["Running", "Done", "Failed", "Needs a person", "Cancelled"]) expect(list, label).toMatch(new RegExp(`>${label}<span data-slot="segmented-count"`));
+  expect(list).toMatch(/<option value="" selected="">All sources<\/option><option value="api">API<\/option><option value="linear">Linear<\/option>/);
 });
 
 test("a job from Linear links to its issue, and one from curl links nowhere", { timeout: 30000 }, async context => {
-  const { JobView } = await load(context, "/src/job/page.tsx");
+  const { JobView } = await import("@/job/page");
   const page = found => renderToStaticMarkup(React.createElement(JobView, { detail: getJob({ job: found }) }));
 
   const linear = page(fromLinear);
-  assert.match(linear, /<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a data-slot="text-link" href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer"[^>]*>Open in Linear/);
+  expect(linear).toMatch(/<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="linear">.*?Linear<\/span><\/span><a data-slot="text-link" href="https:\/\/linear.app\/team\/issue\/ENG-158\/fix" target="_blank" rel="noreferrer"[^>]*>Open in Linear/);
 
   const curl = page(fromCurl);
-  assert.match(curl, /<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="api">.*?API<\/span><\/span><\/dd>/);
+  expect(curl).toMatch(/<dt[^>]*>Source<\/dt><dd[^>]*><span data-slot="badge" class="[^"]*\bsource" data-source="api">.*?API<\/span><\/span><\/dd>/);
 
   const unsafe = page(job({ ...fromLinear, sourceUrl: "javascript:alert(1)" }));
-  assert.doesNotMatch(unsafe, /javascript:/);
+  expect(unsafe).not.toMatch(/javascript:/);
 });
 
 test("filtering the jobs list by source or state shows only those jobs", { timeout: 30000 }, async context => {
@@ -61,10 +53,9 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.localStorage.setItem("jidoka-jobs-view", "list");
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -72,18 +63,18 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
       else delete globalThis[name];
     }
   });
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  const { JobsPage } = await (await import("@/jobs/jobs-page"));
   const fromWeb = job({ id: "t_web", title: "Tidy the README", repository: "owner/repo", pipeline: "default", source: "web", state: JobState.FAILED, createdAt: now, updatedAt: now });
   await act(async () => root.render(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl, fromWeb], runners: [], loaded: true })));
   const titles = () => [...document.querySelectorAll("[data-job-row] [data-job-title]")].map(cell => cell.textContent).sort();
-  assert.deepEqual(titles(), ["Bump the deps", "Fix the toasts", "Tidy the README"]);
+  expect(titles()).toStrictEqual(["Bump the deps", "Fix the toasts", "Tidy the README"]);
 
   const select = document.querySelector('select[aria-label="Source"]');
   await act(async () => {
     select.value = "linear";
     select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
   });
-  assert.deepEqual(titles(), ["Fix the toasts"]);
+  expect(titles()).toStrictEqual(["Fix the toasts"]);
 
   await act(async () => {
     select.value = "";
@@ -91,12 +82,12 @@ test("filtering the jobs list by source or state shows only those jobs", { timeo
   });
   const chip = document.querySelector('[aria-label="Show jobs that are"] [data-value="failed"]');
   await act(async () => chip.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  assert.equal(chip.getAttribute("aria-pressed"), "true");
-  assert.deepEqual(titles(), ["Tidy the README"]);
+  expect(chip.getAttribute("aria-pressed")).toBe("true");
+  expect(titles()).toStrictEqual(["Tidy the README"]);
 
   // Clicking the chosen chip again shows every job.
   await act(async () => chip.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  assert.equal(titles().length, 3);
+  expect(titles().length).toBe(3);
 });
 
 test("the dashboard breaks jobs down by source", { timeout: 30000 }, async context => {
@@ -114,10 +105,9 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
   });
   globalThis.fetch = async () => reply(GetStatsResponseSchema, stats);
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -125,20 +115,20 @@ test("the dashboard breaks jobs down by source", { timeout: 30000 }, async conte
       else delete globalThis[name];
     }
   });
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
+  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut() {} })));
   for (let i = 0; i < 50 && !document.querySelector('[aria-labelledby="sources-table"] tbody'); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));
   }
   const rows = [...document.querySelectorAll('[aria-labelledby="sources-table"] tbody tr')];
-  assert.deepEqual(rows.map(row => [row.querySelector("th").textContent, row.querySelector("td").textContent]), [["Linear", "3"], ["API", "2"]]);
-  assert.ok(rows[0].querySelector('th .source[data-source="linear"] svg'), "each source has its icon");
+  expect(rows.map(row => [row.querySelector("th").textContent, row.querySelector("td").textContent])).toStrictEqual([["Linear", "3"], ["API", "2"]]);
+  expect(rows[0].querySelector('th .source[data-source="linear"] svg'), "each source has its icon").toBeTruthy();
 });
 
 test("a job from Forgejo issues shows the Forgejo mark and label", { timeout: 30000 }, async context => {
-  const { Source } = await load(context, "/src/source-mark.tsx");
-  const { orderSources } = await load(context, "/src/jobs.ts");
+  const { Source } = await import("@/source-mark");
+  const { orderSources } = await import("@/jobs");
   const mark = renderToStaticMarkup(React.createElement(Source, { source: "forgejo" }));
-  assert.match(mark, /^<span data-slot="badge" class="[^"]*\bsource" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
-  assert.deepEqual(orderSources(["forgejo", "api", "github"]), ["api", "github", "forgejo"]);
+  expect(mark).toMatch(/^<span data-slot="badge" class="[^"]*\bsource" data-source="forgejo"><svg[^>]*class="lucide lucide-anvil[^"]*"[^>]*>.*?<\/svg><span>Forgejo<\/span><\/span>$/);
+  expect(orderSources(["forgejo", "api", "github"])).toStrictEqual(["api", "github", "forgejo"]);
 });

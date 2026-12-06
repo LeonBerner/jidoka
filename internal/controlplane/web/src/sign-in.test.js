@@ -1,13 +1,12 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isIdentityCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isIdentityCall } from "./test-fixtures.js";
+import { srcDir } from "./test-files.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 const { AuthMethod } = c;
 const githubOnly = { methods: [AuthMethod.GITHUB] };
 const tokenOnly = { methods: [AuthMethod.TOKEN] };
@@ -25,9 +24,8 @@ async function mountSignIn(context, { url, authStatus, fetchImpl, props = {} }) 
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.fetch = fetchImpl;
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -37,7 +35,7 @@ async function mountSignIn(context, { url, authStatus, fetchImpl, props = {} }) 
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  const { SignIn } = await server.ssrLoadModule("/src/sign-in.tsx");
+  const { SignIn } = await (await import("@/sign-in"));
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   root = createRoot(document.getElementById("root"));
   await act(async () => {
@@ -60,14 +58,14 @@ test("GitHub OAuth mode hides token input and prepares fragment invites", { time
   });
 
   // Fragment secret was cleared from URL and sent to the API.
-  assert.deepEqual(preparedTokens, ["minv_secret123"]);
-  assert.equal(window.location.hash, "#/sign-in");
-  assert.equal(document.querySelector("#token"), null, "token input hidden when token sign-in is off");
-  assert.doesNotMatch(document.body.textContent, /jidoka token create/, "token helper hint hidden when token sign-in is off");
+  expect(preparedTokens).toStrictEqual(["minv_secret123"]);
+  expect(window.location.hash).toBe("#/sign-in");
+  expect(document.querySelector("#token"), "token input hidden when token sign-in is off").toBe(null);
+  expect(document.body.textContent, "token helper hint hidden when token sign-in is off").not.toMatch(/jidoka token create/);
   const oauthLink = githubLink();
-  assert.ok(oauthLink);
-  assert.equal(oauthLink.getAttribute("href"), "/auth/github/start");
-  assert.match(document.querySelector('[role="status"]').textContent, /invited as member/);
+  expect(oauthLink).toBeTruthy();
+  expect(oauthLink.getAttribute("href")).toBe("/auth/github/start");
+  expect(document.querySelector('[role="status"]').textContent).toMatch(/invited as member/);
 });
 
 test("SignIn shows friendly error banners for OAuth denial reasons", { timeout: 30000 }, async context => {
@@ -76,7 +74,7 @@ test("SignIn shows friendly error banners for OAuth denial reasons", { timeout: 
     authStatus: githubOnly,
     fetchImpl: async () => { throw new Error("unexpected fetch"); },
   });
-  assert.match(document.querySelector('[role="alert"]').textContent, /not invited/i);
+  expect(document.querySelector('[role="alert"]').textContent).toMatch(/not invited/i);
 });
 
 test("SignIn shows token creation helper hint immediately when token sign-in is enabled", { timeout: 30000 }, async context => {
@@ -87,10 +85,10 @@ test("SignIn shows token creation helper hint immediately when token sign-in is 
   });
   const input = document.querySelector("#token");
   const hint = document.getElementById(input.getAttribute("aria-describedby"));
-  assert.ok(input);
-  assert.ok(hint, "expected token helper hint before any error occurs");
-  assert.match(hint.textContent, /jidoka token create <name>/);
-  assert.equal(document.querySelector('[role="alert"]'), null);
+  expect(input).toBeTruthy();
+  expect(hint, "expected token helper hint before any error occurs").toBeTruthy();
+  expect(hint.textContent).toMatch(/jidoka token create <name>/);
+  expect(document.querySelector('[role="alert"]')).toBe(null);
 });
 
 test("SignIn replaces a boot error with a token error that has no Retry button", { timeout: 30000 }, async context => {
@@ -109,8 +107,8 @@ test("SignIn replaces a boot error with a token error that has no Retry button",
     },
   });
   const bootAlert = document.querySelector('[role="alert"]');
-  assert.match(bootAlert.textContent, /boot failed/);
-  assert.ok(retryButton(bootAlert), "boot error offers Retry");
+  expect(bootAlert.textContent).toMatch(/boot failed/);
+  expect(retryButton(bootAlert), "boot error offers Retry").toBeTruthy();
 
   const input = document.querySelector("#token");
   const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -121,17 +119,17 @@ test("SignIn replaces a boot error with a token error that has no Retry button",
   await act(async () => {
     document.querySelector("form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   });
-  assert.equal(document.querySelector('[role="alert"]'), null, "boot error stays cleared while sign-in is pending");
+  expect(document.querySelector('[role="alert"]'), "boot error stays cleared while sign-in is pending").toBe(null);
 
   await act(async () => { releaseSession(); });
   for (let i = 0; i < 20 && !document.querySelector('[role="alert"]'); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 10)));
   }
   const tokenAlert = document.querySelector('[role="alert"]');
-  assert.ok(tokenAlert, "expected token error banner");
-  assert.match(tokenAlert.textContent, /not valid/);
-  assert.equal(retryButton(tokenAlert), null, "token error has no Retry button");
-  assert.equal(retries, 0);
+  expect(tokenAlert, "expected token error banner").toBeTruthy();
+  expect(tokenAlert.textContent).toMatch(/not valid/);
+  expect(retryButton(tokenAlert), "token error has no Retry button").toBe(null);
+  expect(retries).toBe(0);
 });
 
 test("App passes boot sign-in status fetch errors to SignIn and recovers on retry", { timeout: 30000 }, async context => {
@@ -150,9 +148,8 @@ test("App passes boot sign-in status fetch errors to SignIn and recovers on retr
     }
     throw new Error(`unexpected ${url}`);
   };
-  const server = await testVite();
   let appRoot;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => appRoot?.unmount());
     dom.window.close();
@@ -162,24 +159,24 @@ test("App passes boot sign-in status fetch errors to SignIn and recovers on retr
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const loaded = await server.ssrLoadModule("/src/main.tsx");
+  const loaded = await (await import("@/main"));
   appRoot = loaded.appRoot;
 
   for (let i = 0; i < 40 && !document.querySelector("[data-sign-in]"); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));
   }
   const alert = document.querySelector('[data-sign-in] [role="alert"]');
-  assert.ok(alert, "expected boot error banner on SignIn");
-  assert.match(alert.textContent, /control plane starting/);
+  expect(alert, "expected boot error banner on SignIn").toBeTruthy();
+  expect(alert.textContent).toMatch(/control plane starting/);
 
   const retryBtn = retryButton(alert);
-  assert.ok(retryBtn, "expected Retry button on boot error banner");
+  expect(retryBtn, "expected Retry button on boot error banner").toBeTruthy();
   await act(async () => retryBtn.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   for (let i = 0; i < 40 && !githubLink(); i++) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));
   }
-  assert.ok(githubLink(), "retry loads updated auth methods");
-  assert.equal(document.querySelector('[data-sign-in] [role="alert"]'), null, "boot error clears after successful retry");
+  expect(githubLink(), "retry loads updated auth methods").toBeTruthy();
+  expect(document.querySelector('[data-sign-in] [role="alert"]'), "boot error clears after successful retry").toBe(null);
 });
 
 // The redesign (#28): the first screen a new person sees says what Jidoka is,
@@ -189,24 +186,24 @@ const noFetch = async () => { throw new Error("unexpected fetch"); };
 test("SignIn carries the identity: the mark, what Jidoka is, the padlock on the page and the way in", { timeout: 30000 }, async context => {
   await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: githubAndToken, fetchImpl: noFetch });
   const main = document.querySelector("main[data-sign-in]");
-  assert.equal(main.querySelector('[data-slot="brand"]').textContent, "Jidoka");
-  assert.equal(main.querySelector("h1").textContent, "A job runner for coding agents");
-  assert.match(main.textContent, /what is waiting on a person/);
-  assert.equal(main.querySelector('[data-slot="figure"]').dataset.ground, "body", "the padlock's plate is the page it sits on");
-  assert.equal(githubLink().dataset.slot, "button", "Continue with GitHub is the Button primitive");
-  assert.match(githubLink().className, /bg-accent/, "GitHub is the one primary action");
+  expect(main.querySelector('[data-slot="brand"]').textContent).toBe("Jidoka");
+  expect(main.querySelector("h1").textContent).toBe("A job runner for coding agents");
+  expect(main.textContent).toMatch(/what is waiting on a person/);
+  expect(main.querySelector('[data-slot="figure"]').dataset.ground, "the padlock's plate is the page it sits on").toBe("body");
+  expect(githubLink().dataset.slot, "Continue with GitHub is the Button primitive").toBe("button");
+  expect(githubLink().className, "GitHub is the one primary action").toMatch(/bg-accent/);
   const tokenButton = [...document.querySelectorAll("button")].find(button => button.type === "submit");
-  assert.equal(tokenButton.textContent, "Sign in with token");
-  assert.doesNotMatch(tokenButton.className, /bg-accent/, "the token button steps back beside GitHub");
+  expect(tokenButton.textContent).toBe("Sign in with token");
+  expect(tokenButton.className, "the token button steps back beside GitHub").not.toMatch(/bg-accent/);
 });
 
 test("SignIn makes the token button the primary action when it is the only way in", { timeout: 30000 }, async context => {
   await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: tokenOnly, fetchImpl: noFetch });
-  assert.equal(githubLink(), null);
-  assert.doesNotMatch(document.body.textContent, /Or sign in with a token/);
+  expect(githubLink()).toBe(null);
+  expect(document.body.textContent).not.toMatch(/Or sign in with a token/);
   const tokenButton = document.querySelector('button[type="submit"]');
-  assert.match(tokenButton.className, /bg-accent/);
-  assert.equal(tokenButton.disabled, true, "nothing to send until a token is typed");
+  expect(tokenButton.className).toMatch(/bg-accent/);
+  expect(tokenButton.disabled, "nothing to send until a token is typed").toBe(true);
 });
 
 for (const [code, next] of [
@@ -218,19 +215,19 @@ for (const [code, next] of [
   test(`SignIn explains the ${code} OAuth failure and says what to do next`, { timeout: 30000 }, async context => {
     await mountSignIn(context, { url: `http://localhost/#/sign-in?error=${code}`, authStatus: githubOnly, fetchImpl: noFetch });
     const alert = document.querySelector('[role="alert"]');
-    assert.match(alert.textContent, next);
-    assert.equal(alert.dataset.slot, "error-banner");
-    assert.equal(retryButton(alert), null, "an OAuth failure is retried through GitHub, not a Retry button");
-    assert.ok(githubLink(), "the way to try again stays beside the error");
+    expect(alert.textContent).toMatch(next);
+    expect(alert.dataset.slot).toBe("error-banner");
+    expect(retryButton(alert), "an OAuth failure is retried through GitHub, not a Retry button").toBe(null);
+    expect(githubLink(), "the way to try again stays beside the error").toBeTruthy();
   });
 }
 
 test("SignIn shows the empty state when the control plane has every way in turned off", { timeout: 30000 }, async context => {
   await mountSignIn(context, { url: "http://localhost/#/sign-in", authStatus: noMethods, fetchImpl: noFetch });
-  assert.match(document.body.textContent, /No way to sign in is turned on/);
-  assert.match(document.body.textContent, /auth\.github\.enabled/);
-  assert.equal(githubLink(), null);
-  assert.equal(document.querySelector("#token"), null);
+  expect(document.body.textContent).toMatch(/No way to sign in is turned on/);
+  expect(document.body.textContent).toMatch(/auth\.github\.enabled/);
+  expect(githubLink()).toBe(null);
+  expect(document.querySelector("#token")).toBe(null);
 });
 
 test("SignIn does not claim no way in is on while a boot error hides the methods", { timeout: 30000 }, async context => {
@@ -240,8 +237,8 @@ test("SignIn does not claim no way in is on while a boot error hides the methods
     props: { error: "control plane starting", onRetry: async () => {} },
     fetchImpl: noFetch,
   });
-  assert.match(document.querySelector('[role="alert"]').textContent, /control plane starting/);
-  assert.doesNotMatch(document.body.textContent, /No way to sign in is turned on/);
+  expect(document.querySelector('[role="alert"]').textContent).toMatch(/control plane starting/);
+  expect(document.body.textContent).not.toMatch(/No way to sign in is turned on/);
 });
 
 test("SignIn holds the GitHub action's place with a skeleton while it checks an invite, then explains a bad one", { timeout: 30000 }, async context => {
@@ -252,34 +249,34 @@ test("SignIn holds the GitHub action's place with a skeleton while it checks an 
     fetchImpl: () => new Promise(resolve => { answer = resolve; }),
   });
   const busy = document.querySelector('[aria-busy="true"][role="status"]');
-  assert.ok(busy, "a busy region while the invite is checked");
-  assert.match(busy.textContent, /Checking your invite link/);
-  assert.ok(busy.querySelector('[data-slot="skeleton"]'), "drawn with the Skeleton primitive");
-  assert.equal(githubLink(), null, "no button until the invite is known");
+  expect(busy, "a busy region while the invite is checked").toBeTruthy();
+  expect(busy.textContent).toMatch(/Checking your invite link/);
+  expect(busy.querySelector('[data-slot="skeleton"]'), "drawn with the Skeleton primitive").toBeTruthy();
+  expect(githubLink(), "no button until the invite is known").toBe(null);
 
   await act(async () => answer(connectFailure("not_found", "that invite link is invalid or has expired")));
   for (let i = 0; i < 20 && !document.querySelector('[role="alert"]'); i++) await act(() => new Promise(resolve => setTimeout(resolve, 10)));
-  assert.equal(document.querySelector('[aria-busy="true"]'), null);
-  assert.ok(document.querySelector('[role="alert"]'), "a failed invite says so");
-  assert.ok(githubLink(), "and GitHub is offered again");
+  expect(document.querySelector('[aria-busy="true"]')).toBe(null);
+  expect(document.querySelector('[role="alert"]'), "a failed invite says so").toBeTruthy();
+  expect(githubLink(), "and GitHub is offered again").toBeTruthy();
 });
 
 // The screen is drawn from components/ui and the tokens alone, so none of the
 // class names its old styles.css block defined may come back, and no colour or
 // length may be written into it by hand.
 test("the sign-in screen uses none of its old classes and no raw colour or size", async () => {
-  const source = await readFile(new URL("./sign-in.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
+  const source = await readFile(new URL("./sign-in.tsx", srcDir), "utf8");
+  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
   const retired = ["sign-in", "sign-in-figure", "sign-in-card", "sign-in-oauth-btn", "sign-in-invite", "sign-in-divider", "sign-in-hint", "field-label", "field-control", "field-hint", "form-error", "page-error", "state-working"];
   const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{[^}]*?"([^"]*)")/g)].flatMap(match => (match[1] ?? match[2]).split(/\s+/));
-  for (const name of retired) assert.ok(!classes.includes(name), `sign-in.tsx uses the retired class ${name}`);
-  assert.doesNotMatch(styles, /\.sign-in/, "styles.css has no sign-in block");
-  assert.doesNotMatch(source, /components\/legacy/, "no legacy primitives");
+  for (const name of retired) expect(!classes.includes(name), `sign-in.tsx uses the retired class ${name}`).toBeTruthy();
+  expect(styles, "styles.css has no sign-in block").not.toMatch(/\.sign-in/);
+  expect(source, "no legacy primitives").not.toMatch(/components\/legacy/);
   const code = source.replace(/\/\/.*$/gm, "");
   for (const [pattern, what] of [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
     [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],
     [/\d(?:px|rem)\b/, "a px or rem length"],
     [/\bstyle=\{/, "an inline style"],
-  ]) assert.doesNotMatch(code, pattern, `sign-in.tsx has ${what}`);
+  ]) expect(code, `sign-in.tsx has ${what}`).not.toMatch(pattern);
 });

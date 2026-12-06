@@ -1,11 +1,9 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAgentsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isSetupCall, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isAgentsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isSetupCall, isPipelinesCall, isRunsCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 
 test("sign in, find a job, then read what its steps printed", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/jobs", pretendToBeVisual: true });
@@ -41,7 +39,7 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     if (isSetupCall(url, "ListRepositories")) return c.reply(c.ListRepositoriesResponseSchema, c.listRepositories(["owner/repo"]));
     if (isJobsCall(url, "ListJobs")) return listJobs(url, options);
     if (isJobsCall(url, "RerunJob") && options.method === "POST") {
-      assert.equal(connectRequest(url, options).jobId, "t_new");
+      expect(connectRequest(url, options).jobId).toBe("t_new");
       reruns++;
       return c.reply(c.RerunJobResponseSchema, c.create(c.RerunJobResponseSchema, { job: c.job({ ...done, state: JobState.QUEUED }) }));
     }
@@ -79,9 +77,8 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     if (isRunsCall(url, "ListRunEvents")) return c.reply(c.ListRunEventsResponseSchema, c.runEvents({ events }));
     throw new Error(`unexpected ${url}`);
   };
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -91,123 +88,123 @@ test("sign in, find a job, then read what its steps printed", { timeout: 30000 }
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  await eventually(() => assert.ok(document.querySelector("#token")));
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await type("#token", "bad");
   await act(async () => document.querySelector("form button").click());
-  await eventually(() => assert.match(document.querySelector('[role="alert"]').textContent, /not valid/));
+  await eventually(() => expect(document.querySelector('[role="alert"]').textContent).toMatch(/not valid/));
   await type("#token", "good");
   await act(async () => document.querySelector("form button").click());
 
   // Jobs open as a board, and the List button shows the same jobs as rows.
-  await eventually(() => assert.ok(document.querySelector("[data-job-card]")));
-  assert.equal(document.querySelector("h1").textContent, "Jobs");
-  assert.deepEqual([...document.querySelector('nav[aria-label="Primary"]').querySelectorAll("a")].map(link => link.textContent), ["Inbox", "Dashboard", "Jobs", "Automations", "Runners", "Settings"]);
-  assert.deepEqual([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent), ["Board", "List"]);
-  assert.deepEqual([...document.querySelectorAll("[data-board-column] h2")].map(head => head.textContent), ["Queued0", "Running0", "Review0", "Done2"]);
+  await eventually(() => expect(document.querySelector("[data-job-card]")).toBeTruthy());
+  expect(document.querySelector("h1").textContent).toBe("Jobs");
+  expect([...document.querySelector('nav[aria-label="Primary"]').querySelectorAll("a")].map(link => link.textContent)).toStrictEqual(["Inbox", "Dashboard", "Jobs", "Automations", "Runners", "Settings"]);
+  expect([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent)).toStrictEqual(["Board", "List"]);
+  expect([...document.querySelectorAll("[data-board-column] h2")].map(head => head.textContent)).toStrictEqual(["Queued0", "Running0", "Review0", "Done2"]);
   await act(async () => [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(button => button.textContent === "List").click());
-  await eventually(() => assert.ok(document.querySelector("[data-job-row]")));
-  assert.equal(localStorage.getItem("jidoka-jobs-view"), "list");
-  assert.deepEqual([...document.querySelectorAll("[data-job-row] [data-job-title]")].map(cell => cell.textContent), ["Center the toasts", "An older job"]);
-  assert.equal(document.querySelector('nav a[aria-current="page"]').textContent, "Jobs");
+  await eventually(() => expect(document.querySelector("[data-job-row]")).toBeTruthy());
+  expect(localStorage.getItem("jidoka-jobs-view")).toBe("list");
+  expect([...document.querySelectorAll("[data-job-row] [data-job-title]")].map(cell => cell.textContent)).toStrictEqual(["Center the toasts", "An older job"]);
+  expect(document.querySelector('nav a[aria-current="page"]').textContent).toBe("Jobs");
 
   await act(async () => document.querySelector('a[href="#/jobs/t_new"]').click());
-  await eventually(() => assert.equal(document.querySelector("h1").textContent, "Center the toasts"));
-  assert.match(document.querySelector("[data-job-actions] [data-slot=status-badge]").textContent, /Done/);
-  assert.ok(document.querySelector('a[href="https://github.com/owner/repo/pull/44"]'));
-  await eventually(() => assert.match(document.querySelector("[data-log]")?.textContent || "", /FAIL tests\/styles.test.ts/));
-  assert.deepEqual([...document.querySelectorAll("[data-step-name]")].map(name => name.textContent), ["checkout", "test", "publish"]);
-  assert.equal(document.querySelectorAll("[data-log]").length, 1, "only the failed step opens by itself");
+  await eventually(() => expect(document.querySelector("h1").textContent).toBe("Center the toasts"));
+  expect(document.querySelector("[data-job-actions] [data-slot=status-badge]").textContent).toMatch(/Done/);
+  expect(document.querySelector('a[href="https://github.com/owner/repo/pull/44"]')).toBeTruthy();
+  await eventually(() => expect(document.querySelector("[data-log]")?.textContent || "").toMatch(/FAIL tests\/styles.test.ts/));
+  expect([...document.querySelectorAll("[data-step-name]")].map(name => name.textContent)).toStrictEqual(["checkout", "test", "publish"]);
+  expect(document.querySelectorAll("[data-log]").length, "only the failed step opens by itself").toBe(1);
   await act(async () => document.querySelector('li[data-step][data-state="succeeded"] > button').click());
-  await eventually(() => assert.ok([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))));
-  assert.equal(document.querySelector('li[data-step][data-state="skipped"] > button').disabled, true);
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline-node]")].map(node => node.getAttribute("aria-label")), ["checkout: Passed", "test: Failed", "publish: Skipped"]);
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline] [data-agent-badge]")].map(badge => badge.title), ["Agent publish, on Codex, model gpt-5-codex"]);
+  await eventually(() => expect([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))).toBeTruthy());
+  expect(document.querySelector('li[data-step][data-state="skipped"] > button').disabled).toBe(true);
+  expect([...document.querySelectorAll("[data-pipeline-node]")].map(node => node.getAttribute("aria-label"))).toStrictEqual(["checkout: Passed", "test: Failed", "publish: Skipped"]);
+  expect([...document.querySelectorAll("[data-pipeline] [data-agent-badge]")].map(badge => badge.title)).toStrictEqual(["Agent publish, on Codex, model gpt-5-codex"]);
   await act(async () => document.querySelector('li[data-step][data-state="succeeded"] > button').click());
   await act(async () => document.querySelector('[data-pipeline] li[data-state="succeeded"] [data-pipeline-node]').click());
-  await eventually(() => assert.ok([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))));
+  await eventually(() => expect([...document.querySelectorAll("[data-log]")].some(pane => /Cloning into/.test(pane.textContent))).toBeTruthy());
   await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent === "Run again").click());
-  await eventually(() => assert.equal(reruns, 1));
+  await eventually(() => expect(reruns).toBe(1));
 
   await act(async () => { window.location.hash = "#/dashboard"; });
-  await eventually(() => assert.equal(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent, "2h 0m"));
-  assert.equal(document.querySelector("h1").textContent, "Dashboard");
-  assert.equal(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length, 14);
-  assert.match(document.querySelector('[aria-labelledby="pipelines-table"]').textContent, /coding.*50%.*1m 30s/);
+  await eventually(() => expect(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent).toBe("2h 0m"));
+  expect(document.querySelector("h1").textContent).toBe("Dashboard");
+  expect(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length).toBe(14);
+  expect(document.querySelector('[aria-labelledby="pipelines-table"]').textContent).toMatch(/coding.*50%.*1m 30s/);
   const merge = document.querySelector('[aria-labelledby="merge-heading"]');
-  assert.deepEqual([...merge.querySelectorAll("[data-slot=stat]")].map(tile => tile.querySelector("dd").textContent), ["30m 0s", "1h 0m", "None yet", "1.3"]);
-  assert.match(merge.textContent, /2 of 3 merged PRs reviewed by a person/);
-  assert.match(merge.textContent, /2 replies, 1 rerun, 1 review/);
+  expect([...merge.querySelectorAll("[data-slot=stat]")].map(tile => tile.querySelector("dd").textContent)).toStrictEqual(["30m 0s", "1h 0m", "None yet", "1.3"]);
+  expect(merge.textContent).toMatch(/2 of 3 merged PRs reviewed by a person/);
+  expect(merge.textContent).toMatch(/2 replies, 1 rerun, 1 review/);
   const exec = document.querySelector('[aria-labelledby="execution-heading"]');
-  assert.match(exec.textContent, /Run success75%/);
-  assert.match(document.querySelector('[aria-labelledby="prs-chart"]').textContent, /Merge rate 50% of 6 opened PRs/);
-  assert.equal(document.querySelectorAll('[aria-labelledby="prs-chart"] polyline').length, 2);
-  assert.deepEqual([...document.querySelectorAll('[aria-labelledby="steps-chart"] ul li')].map(item => item.textContent), ["Implement", "Review", "Lint"]);
+  expect(exec.textContent).toMatch(/Run success75%/);
+  expect(document.querySelector('[aria-labelledby="prs-chart"]').textContent).toMatch(/Merge rate 50% of 6 opened PRs/);
+  expect(document.querySelectorAll('[aria-labelledby="prs-chart"] polyline').length).toBe(2);
+  expect([...document.querySelectorAll('[aria-labelledby="steps-chart"] ul li')].map(item => item.textContent)).toStrictEqual(["Implement", "Review", "Lint"]);
   await act(async () => document.querySelector('[aria-labelledby="steps-chart"] [data-day]').dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-  await eventually(() => assert.match(document.querySelector('[aria-labelledby="steps-chart"] [data-chart-reading]')?.textContent || "", /Implement\s*2.*Review\s*1.*Lint\s*0/));
+  await eventually(() => expect(document.querySelector('[aria-labelledby="steps-chart"] [data-chart-reading]')?.textContent || "").toMatch(/Implement\s*2.*Review\s*1.*Lint\s*0/));
   await act(async () => document.querySelector('[aria-label="Time range"] button:nth-child(1)').click());
-  await eventually(() => assert.equal(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length, 7));
+  await eventually(() => expect(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length).toBe(7));
   await act(async () => document.querySelector('[aria-labelledby="runs-chart"] [data-day]').dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-  await eventually(() => assert.match(document.querySelector('[aria-labelledby="runs-chart"] [data-chart-reading]')?.textContent || "", /Nov 1.*Succeeded\s*0.*Failed\s*1/));
+  await eventually(() => expect(document.querySelector('[aria-labelledby="runs-chart"] [data-chart-reading]')?.textContent || "").toMatch(/Nov 1.*Succeeded\s*0.*Failed\s*1/));
 
   // Start a job from the form, and land on its page.
   await act(async () => { window.location.hash = "#/jobs"; });
-  await eventually(() => assert.ok(document.querySelector('a[href="#/new"]')));
+  await eventually(() => expect(document.querySelector('a[href="#/new"]')).toBeTruthy());
   await act(async () => document.querySelector('[data-page="jobs"] header a[href="#/new"]').click());
-  await eventually(() => assert.ok(document.querySelector("#new-job-pipeline")));
-  assert.equal(document.querySelector("h1").textContent, "New job");
-  assert.equal(document.querySelector('nav a[aria-current="page"]').textContent, "Jobs");
-  assert.equal(document.querySelector("#new-job-pipeline").value, "coding", "the default pipeline is chosen");
-  assert.equal(document.querySelector("#new-job-repo").value, "owner/repo");
-  assert.equal(document.querySelector("#new-job-pipeline-about p").textContent, "Implement the prompt and open a pull request.");
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline-steps] li")].map(item => item.textContent), ["checkout", "implement", "publish"]);
-  assert.deepEqual([...document.querySelectorAll("[data-pipeline-agents] [data-agent-badge]")].map(badge => badge.title), ["Agent implement, on Claude Code, model the harness default", "Agent publish, on Claude Code, model the harness default"]);
+  await eventually(() => expect(document.querySelector("#new-job-pipeline")).toBeTruthy());
+  expect(document.querySelector("h1").textContent).toBe("New job");
+  expect(document.querySelector('nav a[aria-current="page"]').textContent).toBe("Jobs");
+  expect(document.querySelector("#new-job-pipeline").value, "the default pipeline is chosen").toBe("coding");
+  expect(document.querySelector("#new-job-repo").value).toBe("owner/repo");
+  expect(document.querySelector("#new-job-pipeline-about p").textContent).toBe("Implement the prompt and open a pull request.");
+  expect([...document.querySelectorAll("[data-pipeline-steps] li")].map(item => item.textContent)).toStrictEqual(["checkout", "implement", "publish"]);
+  expect([...document.querySelectorAll("[data-pipeline-agents] [data-agent-badge]")].map(badge => badge.title)).toStrictEqual(["Agent implement, on Claude Code, model the harness default", "Agent publish, on Claude Code, model the harness default"]);
   const start = () => [...document.querySelectorAll("form button")].find(button => /Start job/.test(button.textContent));
   await act(async () => start().click());
-  assert.equal(document.querySelector("#new-job-prompt").getAttribute("aria-invalid"), "true", "a job needs a prompt");
-  assert.equal(document.activeElement, document.querySelector("#new-job-prompt"));
-  assert.equal(started.length, 0);
+  expect(document.querySelector("#new-job-prompt").getAttribute("aria-invalid"), "a job needs a prompt").toBe("true");
+  expect(document.activeElement).toBe(document.querySelector("#new-job-prompt"));
+  expect(started.length).toBe(0);
   await choose("#new-job-pipeline", "spec");
-  assert.equal(document.querySelector("#new-job-pipeline-about p").textContent, "Write a spec.");
+  expect(document.querySelector("#new-job-pipeline-about p").textContent).toBe("Write a spec.");
   await type("#new-job-prompt", "  Write a spec for dark mode\n\nCover the settings page.  ");
-  assert.match(document.querySelector("[data-job-title]").textContent, /Write a spec for dark mode/);
-  assert.equal(document.querySelector("#new-job-prompt").hasAttribute("aria-invalid"), false, "the error clears once there is a prompt");
+  expect(document.querySelector("[data-job-title]").textContent).toMatch(/Write a spec for dark mode/);
+  expect(document.querySelector("#new-job-prompt").hasAttribute("aria-invalid"), "the error clears once there is a prompt").toBe(false);
   await act(async () => start().click());
-  await eventually(() => assert.equal(document.querySelector("h1").textContent, "Center the toasts"));
-  assert.equal(started.length, 1);
-  assert.match(started[0].key, /^ui-/);
-  assert.deepEqual({ ...started[0], key: undefined }, { key: undefined, repository: "owner/repo", pipeline: "spec", prompt: "Write a spec for dark mode\n\nCover the settings page." });
+  await eventually(() => expect(document.querySelector("h1").textContent).toBe("Center the toasts"));
+  expect(started.length).toBe(1);
+  expect(started[0].key).toMatch(/^ui-/);
+  expect({ ...started[0], key: undefined }).toStrictEqual({ key: undefined, repository: "owner/repo", pipeline: "spec", prompt: "Write a spec for dark mode\n\nCover the settings page." });
 
   // #/settings/presets redirects cleanly to #/settings/pipelines and renders Pipelines and agents.
   await act(async () => { window.location.hash = "#/settings/presets"; });
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Pipelines and agents"));
-  assert.equal(window.location.hash, "#/settings/pipelines");
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Pipelines and agents"));
+  expect(window.location.hash).toBe("#/settings/pipelines");
 
   // A job that starts after someone has left the form must not pull them back.
   holdRun = true;
   await act(async () => { window.location.hash = "#/new"; });
-  await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
+  await eventually(() => expect(document.querySelector("#new-job-prompt")).toBeTruthy());
   await type("#new-job-prompt", "Fix the footer");
   await act(async () => start().click());
-  await eventually(() => assert.ok(releaseRun));
+  await eventually(() => expect(releaseRun).toBeTruthy());
   await act(async () => { window.location.hash = "#/runners"; });
-  await eventually(() => assert.equal(document.querySelector("h1").textContent, "Runners"));
+  await eventually(() => expect(document.querySelector("h1").textContent).toBe("Runners"));
   await act(async () => { releaseRun(); await new Promise(resolve => setTimeout(resolve, 50)); });
-  assert.equal(window.location.hash, "#/runners");
+  expect(window.location.hash).toBe("#/runners");
   holdRun = false;
 
   // A reply for a job someone has left must not show under the next one.
   await act(async () => { window.location.hash = "#/jobs/t_old"; });
-  await eventually(() => assert.ok(releaseOld));
+  await eventually(() => expect(releaseOld).toBeTruthy());
   await act(async () => { window.location.hash = "#/jobs/t_new"; });
-  await eventually(() => assert.equal(document.querySelector("h1").textContent, "Center the toasts"));
+  await eventually(() => expect(document.querySelector("h1").textContent).toBe("Center the toasts"));
   await act(async () => { releaseOld(); await new Promise(resolve => setTimeout(resolve, 50)); });
-  assert.equal(document.querySelector("h1").textContent, "Center the toasts");
+  expect(document.querySelector("h1").textContent).toBe("Center the toasts");
 
   signedIn = false;
-  await eventually(() => assert.ok(document.querySelector("#token")), 300);
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy(), 300);
 });
 
 async function type(selector, value) {

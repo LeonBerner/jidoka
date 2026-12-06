@@ -1,12 +1,10 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
 import { hasOpenDialog, isEditableTarget, isNewJobShortcut } from "./shortcuts.ts";
-import { connectFailure, connectReply, contract, isAgentsCall, isAutomationsCall, isIdentityCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, isAgentsCall, isAutomationsCall, isIdentityCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 
 test("isNewJobShortcut matches bare n outside form fields, contentEditable, and dialogs", () => {
   const dom = new JSDOM(`
@@ -29,61 +27,61 @@ test("isNewJobShortcut matches bare n outside form fields, contentEditable, and 
     return seen;
   };
 
-  assert.equal(dispatchOn(document.body), true);
-  assert.equal(dispatchOn(document.getElementById("btn")), true);
+  expect(dispatchOn(document.body)).toBe(true);
+  expect(dispatchOn(document.getElementById("btn"))).toBe(true);
 
   // Modifiers and non-n keys must not trigger.
-  assert.equal(dispatchOn(document.body, { ctrlKey: true }), false);
-  assert.equal(dispatchOn(document.body, { metaKey: true }), false);
-  assert.equal(dispatchOn(document.body, { altKey: true }), false);
-  assert.equal(dispatchOn(document.body, { shiftKey: true }), false);
-  assert.equal(dispatchOn(document.body, { key: "N" }), false);
-  assert.equal(dispatchOn(document.body, { key: "j" }), false);
-  assert.equal(dispatchOn(document.body, { repeat: true }), false);
-  assert.equal(dispatchOn(document.body, { isComposing: true }), false);
+  expect(dispatchOn(document.body, { ctrlKey: true })).toBe(false);
+  expect(dispatchOn(document.body, { metaKey: true })).toBe(false);
+  expect(dispatchOn(document.body, { altKey: true })).toBe(false);
+  expect(dispatchOn(document.body, { shiftKey: true })).toBe(false);
+  expect(dispatchOn(document.body, { key: "N" })).toBe(false);
+  expect(dispatchOn(document.body, { key: "j" })).toBe(false);
+  expect(dispatchOn(document.body, { repeat: true })).toBe(false);
+  expect(dispatchOn(document.body, { isComposing: true })).toBe(false);
 
   // Already-prevented events must not trigger.
   const prevented = keyEvent();
   prevented.preventDefault();
-  assert.equal(isNewJobShortcut(prevented, document), false);
+  expect(isNewJobShortcut(prevented, document)).toBe(false);
 
   // Form fields and contentEditable must be ignored (both as target and as activeElement).
   for (const id of ["inp", "ta", "sel", "ce", "ce-child", "ce-empty"]) {
     const el = document.getElementById(id);
-    assert.equal(isEditableTarget(el), true, `${id} should be editable`);
-    assert.equal(dispatchOn(el), false, `n inside ${id} must be ignored`);
+    expect(isEditableTarget(el), `${id} should be editable`).toBe(true);
+    expect(dispatchOn(el), `n inside ${id} must be ignored`).toBe(false);
   }
-  assert.equal(isEditableTarget(document.getElementById("ce-false")), false);
-  assert.equal(dispatchOn(document.getElementById("ce-false")), true);
+  expect(isEditableTarget(document.getElementById("ce-false"))).toBe(false);
+  expect(dispatchOn(document.getElementById("ce-false"))).toBe(true);
 
   // Active element focus guard even if event is dispatched on body/window.
   document.getElementById("inp").focus();
-  assert.equal(dispatchOn(document.body), false, "focused input blocks window-level n");
+  expect(dispatchOn(document.body), "focused input blocks window-level n").toBe(false);
   document.getElementById("inp").blur();
-  assert.equal(dispatchOn(document.body), true);
+  expect(dispatchOn(document.body)).toBe(true);
 
   // Open dialogs/modals block the shortcut; closed or hidden dialogs do not.
-  assert.equal(hasOpenDialog(document), false);
+  expect(hasOpenDialog(document)).toBe(false);
   const closedDialog = document.createElement("dialog");
   document.body.appendChild(closedDialog);
-  assert.equal(hasOpenDialog(document), false);
-  assert.equal(dispatchOn(document.body), true);
+  expect(hasOpenDialog(document)).toBe(false);
+  expect(dispatchOn(document.body)).toBe(true);
 
   closedDialog.setAttribute("open", "");
-  assert.equal(hasOpenDialog(document), true);
-  assert.equal(dispatchOn(document.body), false);
+  expect(hasOpenDialog(document)).toBe(true);
+  expect(dispatchOn(document.body)).toBe(false);
   closedDialog.remove();
 
   const modal = document.createElement("div");
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
   document.body.appendChild(modal);
-  assert.equal(hasOpenDialog(document), true);
-  assert.equal(dispatchOn(document.body), false);
+  expect(hasOpenDialog(document)).toBe(true);
+  expect(dispatchOn(document.body)).toBe(false);
 
   modal.setAttribute("hidden", "");
-  assert.equal(hasOpenDialog(document), false);
-  assert.equal(dispatchOn(document.body), true);
+  expect(hasOpenDialog(document)).toBe(false);
+  expect(dispatchOn(document.body)).toBe(true);
 
   dom.window.close();
 });
@@ -103,9 +101,8 @@ async function mountApp(context, { url, fetchImpl }) {
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.fetch = fetchImpl;
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -115,7 +112,7 @@ async function mountApp(context, { url, fetchImpl }) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   return dom;
 }
@@ -140,14 +137,14 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
     },
   });
 
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
 
   // Pressing n with modifiers does NOT navigate.
   for (const mod of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
     await act(async () => {
       window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true, ...mod }));
     });
-    assert.equal(window.location.hash, "#/jobs");
+    expect(window.location.hash).toBe("#/jobs");
   }
 
   // Pressing n inside an <input> (search filter on Jobs page) does NOT navigate.
@@ -157,7 +154,7 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
     await act(async () => {
       searchInput.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
     });
-    assert.equal(window.location.hash, "#/jobs");
+    expect(window.location.hash).toBe("#/jobs");
     searchInput.blur();
   }
 
@@ -168,29 +165,29 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
   await act(async () => {
     ta.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
   });
-  assert.equal(window.location.hash, "#/jobs");
+  expect(window.location.hash).toBe("#/jobs");
   ta.remove();
 
   // Pressing n while a modal/dialog is open (e.g. Automations New automation modal) does NOT navigate.
   await act(async () => { window.location.hash = "#/automations"; });
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Automations"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Automations"));
   const newAutoBtn = [...document.querySelectorAll("button")].find(b => /New automation/.test(b.textContent));
-  assert.ok(newAutoBtn);
+  expect(newAutoBtn).toBeTruthy();
   await act(async () => newAutoBtn.click());
-  await eventually(() => assert.ok(document.querySelector('[role="dialog"]')));
+  await eventually(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
   await act(async () => {
     document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
   });
-  assert.equal(window.location.hash, "#/automations", "n must not hijack while modal dialog is open");
+  expect(window.location.hash, "n must not hijack while modal dialog is open").toBe("#/automations");
   await act(async () => document.querySelector('[role="dialog"] button[aria-label="Close"]').click());
-  await eventually(() => assert.equal(document.querySelector('[role="dialog"]'), null));
+  await eventually(() => expect(document.querySelector('[role="dialog"]')).toBe(null));
 
   // Pressing bare n outside inputs/modals navigates to #/new and renders New job.
   await act(async () => {
     document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
   });
-  await eventually(() => assert.equal(window.location.hash, "#/new"));
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "New job"));
+  await eventually(() => expect(window.location.hash).toBe("#/new"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("New job"));
 });
 
 test("global n shortcut does nothing for viewer role", { timeout: 30000 }, async context => {
@@ -204,11 +201,11 @@ test("global n shortcut does nothing for viewer role", { timeout: 30000 }, async
     },
   });
 
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Runners"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Runners"));
   await act(async () => {
     document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
   });
-  assert.equal(window.location.hash, "#/runners", "viewer pressing n must not navigate to #/new");
+  expect(window.location.hash, "viewer pressing n must not navigate to #/new").toBe("#/runners");
 });
 
 test("global n shortcut does nothing when signed out", { timeout: 30000 }, async context => {
@@ -220,34 +217,34 @@ test("global n shortcut does nothing when signed out", { timeout: 30000 }, async
     },
   });
 
-  await eventually(() => assert.ok(document.querySelector("#token")));
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await act(async () => {
     document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
   });
-  assert.equal(window.location.hash, "#/jobs", "signed-out user pressing n must not navigate to #/new");
+  expect(window.location.hash, "signed-out user pressing n must not navigate to #/new").toBe("#/jobs");
 });
 
 test("⌘K or Ctrl+K opens the palette, even from a text field", async () => {
   const { isPaletteShortcut } = await import("./shortcuts.ts");
   const key = (init) => ({ key: "k", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init });
-  assert.equal(isPaletteShortcut(key({ metaKey: true })), true);
-  assert.equal(isPaletteShortcut(key({ ctrlKey: true })), true);
-  assert.equal(isPaletteShortcut(key({ ctrlKey: true, key: "K" })), true, "with caps lock on");
-  assert.equal(isPaletteShortcut(key({})), false, "a bare k is typing");
-  assert.equal(isPaletteShortcut(key({ metaKey: true, ctrlKey: true })), false);
-  assert.equal(isPaletteShortcut(key({ metaKey: true, shiftKey: true })), false);
-  assert.equal(isPaletteShortcut(key({ metaKey: true, repeat: true })), false);
-  assert.equal(isPaletteShortcut(key({ metaKey: true, defaultPrevented: true })), false);
-  assert.equal(isPaletteShortcut(key({ metaKey: true, isComposing: true })), false);
+  expect(isPaletteShortcut(key({ metaKey: true }))).toBe(true);
+  expect(isPaletteShortcut(key({ ctrlKey: true }))).toBe(true);
+  expect(isPaletteShortcut(key({ ctrlKey: true, key: "K" })), "with caps lock on").toBe(true);
+  expect(isPaletteShortcut(key({})), "a bare k is typing").toBe(false);
+  expect(isPaletteShortcut(key({ metaKey: true, ctrlKey: true }))).toBe(false);
+  expect(isPaletteShortcut(key({ metaKey: true, shiftKey: true }))).toBe(false);
+  expect(isPaletteShortcut(key({ metaKey: true, repeat: true }))).toBe(false);
+  expect(isPaletteShortcut(key({ metaKey: true, defaultPrevented: true }))).toBe(false);
+  expect(isPaletteShortcut(key({ metaKey: true, isComposing: true }))).toBe(false);
 });
 
 test("the palette shows each shortcut in the platform's own keys", async () => {
   const { isApplePlatform, shortcutKeys } = await import("./shortcuts.ts");
-  assert.deepEqual(shortcutKeys("palette", true), ["⌘", "K"]);
-  assert.deepEqual(shortcutKeys("palette", false), ["Ctrl", "K"]);
-  assert.deepEqual(shortcutKeys("new-job", false), ["N"]);
-  assert.deepEqual(shortcutKeys("approve", false), []);
-  assert.equal(isApplePlatform({ platform: "MacIntel" }), true);
-  assert.equal(isApplePlatform({ userAgentData: { platform: "Windows" }, platform: "" }), false);
-  assert.equal(isApplePlatform(null), false);
+  expect(shortcutKeys("palette", true)).toStrictEqual(["⌘", "K"]);
+  expect(shortcutKeys("palette", false)).toStrictEqual(["Ctrl", "K"]);
+  expect(shortcutKeys("new-job", false)).toStrictEqual(["N"]);
+  expect(shortcutKeys("approve", false)).toStrictEqual([]);
+  expect(isApplePlatform({ platform: "MacIntel" })).toBe(true);
+  expect(isApplePlatform({ userAgentData: { platform: "Windows" }, platform: "" })).toBe(false);
+  expect(isApplePlatform(null)).toBe(false);
 });

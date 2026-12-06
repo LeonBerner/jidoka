@@ -1,9 +1,7 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { testVite } from "./test-vite.js";
+import { expect, test } from "vitest";
 
 // schedule.ts is TypeScript, so it loads through Vite.
-const { describeCron } = await (await testVite()).ssrLoadModule("/src/automations/schedule.ts");
+import { describeCron } from "@/automations/schedule";
 
 // Each row is an expression and the sentence it must say.
 const said = [
@@ -46,7 +44,7 @@ const said = [
 ];
 
 for (const [expression, sentence] of said) {
-  test(`${expression} reads ${sentence}`, () => assert.equal(describeCron(expression), sentence));
+  test(`${expression} reads ${sentence}`, () => expect(describeCron(expression)).toBe(sentence));
 }
 
 // Each of these is valid cron, or close to it, that the words could not say
@@ -82,5 +80,5 @@ const unsaid = [
 ];
 
 for (const [reason, expression] of unsaid) {
-  test(`says nothing for ${reason}`, () => assert.equal(describeCron(expression), null));
+  test(`says nothing for ${reason}`, () => expect(describeCron(expression)).toBe(null));
 }

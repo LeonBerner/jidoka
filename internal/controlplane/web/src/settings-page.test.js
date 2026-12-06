@@ -1,11 +1,9 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAgentsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isAgentsCall, isListRunners, isPipelinesCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 
 // The factory's files as the API names their state, for the ones a test marks.
 const fileStatuses = { edited: "FACTORY_FILE_STATUS_EDITED", outdated: "FACTORY_FILE_STATUS_OUTDATED", missing: "FACTORY_FILE_STATUS_MISSING" };
@@ -43,9 +41,8 @@ async function mountApp(context, { url, fetchImpl, copied }) {
   }
   if (copied) Object.defineProperty(dom.window.navigator, "clipboard", { configurable: true, value: { writeText: async value => { copied.text = value; } } });
   globalThis.fetch = fetchImpl;
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -55,7 +52,7 @@ async function mountApp(context, { url, fetchImpl, copied }) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 }
 
@@ -237,97 +234,97 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
 
   // A new install opens on the overview until every required step is done.
-  await eventually(() => assert.equal(window.location.hash, "#/settings/overview"));
+  await eventually(() => expect(window.location.hash).toBe("#/settings/overview"));
   window.dispatchEvent(new window.HashChangeEvent("hashchange"));
-  await eventually(() => assert.equal(heading(), "Overview"));
-  assert.equal(marked(), "Overview");
-  assert.equal(document.querySelector("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "Setup needs attention", "the overview topic says setup waits, with an icon and words");
-  assert.equal(document.querySelector('nav[aria-label="Primary"] a[aria-current="page"]').textContent, "Settings");
-  assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(link => link.getAttribute("href")), ["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
-  await eventually(() => assert.match(document.querySelector("[data-settings-sub]").textContent, /1 of 3 required steps/));
-  assert.ok(document.querySelector('[aria-label="Settings need attention"]'));
-  assert.ok(document.querySelector('a[aria-label="Open Projects settings"][href="#/settings/projects"]'));
-  assert.ok(document.querySelector('a[aria-label="Open Runners"][href="#/runners"]'), "the runner check links to the runners page");
+  await eventually(() => expect(heading()).toBe("Overview"));
+  expect(marked()).toBe("Overview");
+  expect(document.querySelector("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "the overview topic says setup waits, with an icon and words").toBe("Setup needs attention");
+  expect(document.querySelector('nav[aria-label="Primary"] a[aria-current="page"]').textContent).toBe("Settings");
+  expect([...document.querySelectorAll("[data-settings-nav] a")].map(link => link.getAttribute("href"))).toStrictEqual(["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
+  await eventually(() => expect(document.querySelector("[data-settings-sub]").textContent).toMatch(/1 of 3 required steps/));
+  expect(document.querySelector('[aria-label="Settings need attention"]')).toBeTruthy();
+  expect(document.querySelector('a[aria-label="Open Projects settings"][href="#/settings/projects"]')).toBeTruthy();
+  expect(document.querySelector('a[aria-label="Open Runners"][href="#/runners"]'), "the runner check links to the runners page").toBeTruthy();
 
   // A runner started elsewhere shows up when the window comes back into focus.
   runner = true;
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  await eventually(() => assert.match(document.querySelector("[data-settings-sub]").textContent, /2 of 3 required steps/));
-  assert.match(document.querySelector("[data-setup-checks]").textContent, /Fix Projects/);
+  await eventually(() => expect(document.querySelector("[data-settings-sub]").textContent).toMatch(/2 of 3 required steps/));
+  expect(document.querySelector("[data-setup-checks]").textContent).toMatch(/Fix Projects/);
 
   // The old setup page redirects to the overview.
   await go("#/jobs");
-  await eventually(() => assert.equal(heading(), "Jobs"));
+  await eventually(() => expect(heading()).toBe("Jobs"));
   await go("#/setup");
-  await eventually(() => assert.equal(window.location.hash, "#/settings/overview"));
-  await eventually(() => assert.equal(heading(), "Overview"));
+  await eventually(() => expect(window.location.hash).toBe("#/settings/overview"));
+  await eventually(() => expect(heading()).toBe("Overview"));
 
   // Projects: add and remove.
   await go("#/settings/projects");
-  await eventually(() => assert.equal(heading(), "Projects"));
-  assert.equal(marked(), "Projects");
-  await eventually(() => assert.ok(document.querySelector("#project-repo")));
+  await eventually(() => expect(heading()).toBe("Projects"));
+  expect(marked()).toBe("Projects");
+  await eventually(() => expect(document.querySelector("#project-repo")).toBeTruthy());
   await type("#project-repo", "not a repo");
-  assert.equal(document.querySelector("form[data-project-add] button").disabled, true);
+  expect(document.querySelector("form[data-project-add] button").disabled).toBe(true);
   await type("#project-repo", "owner/missing");
   await act(async () => document.querySelector("form[data-project-add] button").click());
-  await eventually(() => assert.match(document.querySelector('[role="alert"]').textContent, /not installed on owner\/missing/));
+  await eventually(() => expect(document.querySelector('[role="alert"]').textContent).toMatch(/not installed on owner\/missing/));
   await type("#project-repo", "https://github.com/owner/web");
   await act(async () => document.querySelector("form[data-project-add] button").click());
-  await eventually(() => assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/webAdded by alice/));
-  assert.deepEqual(added, ["owner/missing", "owner/web"]);
-  assert.equal(document.querySelector('[aria-label="Settings need attention"]'), null);
+  await eventually(() => expect(document.querySelector("[data-project]")?.textContent || "").toMatch(/owner\/webAdded by alice/));
+  expect(added).toStrictEqual(["owner/missing", "owner/web"]);
+  expect(document.querySelector('[aria-label="Settings need attention"]')).toBe(null);
   await act(async () => document.querySelector('[aria-label="Remove owner/web"]').click());
   await confirmIn("Remove owner/web?", "Remove repository");
-  await eventually(() => assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /No projects yet/));
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]').textContent).toMatch(/No projects yet/));
 
   // GitHub: on the tokens, the app, auto-merge, and each misconfigured branch
   // saying what is wrong with a link to the guide that fixes it.
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
-  assert.equal(marked(), "GitHub");
+  await eventually(() => expect(heading()).toBe("GitHub"));
+  expect(marked()).toBe("GitHub");
   const connection = () => document.querySelector("[data-github-connection]")?.textContent || "";
-  await eventually(() => assert.match(connection(), /jidokaagent\[bot\]/));
-  assert.match(document.querySelector("[data-settings-sub]").textContent, /1 repository needs a look/);
-  assert.match(connection(), /Auto-merge.*On/);
-  assert.equal(document.querySelector("[data-github-connection] [data-slot=status-badge]").dataset.andon, "done", "on is a StatusBadge in the done colours");
+  await eventually(() => expect(connection()).toMatch(/jidokaagent\[bot\]/));
+  expect(document.querySelector("[data-settings-sub]").textContent).toMatch(/1 repository needs a look/);
+  expect(connection()).toMatch(/Auto-merge.*On/);
+  expect(document.querySelector("[data-github-connection] [data-slot=status-badge]").dataset.andon, "on is a StatusBadge in the done colours").toBe("done");
   const install = [...document.querySelectorAll("header a")].find(link => /Install the GitHub App/.test(link.textContent));
-  assert.equal(install.getAttribute("href"), "https://github.com/apps/jidokaagent/installations/new");
-  assert.deepEqual([...document.querySelectorAll("[data-branch]")].map(row => row.querySelector("[data-slot=status-badge]")).map(badge => [badge.textContent, badge.dataset.andon]), [["Protected", "done"], ["Not protected", "attention"]]);
+  expect(install.getAttribute("href")).toBe("https://github.com/apps/jidokaagent/installations/new");
+  expect([...document.querySelectorAll("[data-branch]")].map(row => row.querySelector("[data-slot=status-badge]")).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Protected", "done"], ["Not protected", "attention"]]);
   const problems = [...document.querySelectorAll('[data-branch="owner/api"] [data-slot=problem]')];
-  assert.deepEqual(problems.map(problem => problem.querySelector("a").textContent.replace(" (opens in a new tab)", "")), ["Protect the branch", "Use a login with write access"]);
-  assert.match(problems[0].querySelector("a").getAttribute("href"), /docs\.github\.com.*branch-protection-rule/);
-  assert.match(problems[1].querySelector("a").getAttribute("href"), /credentials\.md#github-token-scopes/);
-  assert.equal(document.querySelector('[data-branch="owner/web"] [data-slot=problem]'), null, "a protected branch says nothing is wrong");
+  expect(problems.map(problem => problem.querySelector("a").textContent.replace(" (opens in a new tab)", ""))).toStrictEqual(["Protect the branch", "Use a login with write access"]);
+  expect(problems[0].querySelector("a").getAttribute("href")).toMatch(/docs\.github\.com.*branch-protection-rule/);
+  expect(problems[1].querySelector("a").getAttribute("href")).toMatch(/credentials\.md#github-token-scopes/);
+  expect(document.querySelector('[data-branch="owner/web"] [data-slot=problem]'), "a protected branch says nothing is wrong").toBe(null);
 
   // Linear: off, and how to turn it on.
   await go("#/settings/linear");
-  await eventually(() => assert.equal(heading(), "Linear"));
-  assert.equal(marked(), "Linear");
-  await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
-  assert.equal(document.querySelector("header [data-slot=status-badge]").textContent, "Off");
-  assert.equal(document.querySelector("header [data-slot=status-badge]").dataset.andon, "cancelled", "off is the grey of something stopped on purpose");
+  await eventually(() => expect(heading()).toBe("Linear"));
+  expect(marked()).toBe("Linear");
+  await eventually(() => expect(document.querySelector("[data-linear-howto]")?.textContent || "").toMatch(/LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
+  expect(document.querySelector("header [data-slot=status-badge]").textContent).toBe("Off");
+  expect(document.querySelector("header [data-slot=status-badge]").dataset.andon, "off is the grey of something stopped on purpose").toBe("cancelled");
   const guide = document.querySelector("[data-linear-howto] a");
-  assert.equal(guide.getAttribute("href"), "https://example.com/linear.md#set-it-up");
-  assert.match(guide.textContent, /setup guide/);
+  expect(guide.getAttribute("href")).toBe("https://example.com/linear.md#set-it-up");
+  expect(guide.textContent).toMatch(/setup guide/);
 
   // Linear on, with no projects or teams mapped, says so, and links the guide that maps them.
   linear = true;
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
+  await eventually(() => expect(heading()).toBe("GitHub"));
   await go("#/settings/linear");
-  await eventually(() => assert.match(document.querySelector("[data-linear-intake]")?.textContent || "", /app-1/));
-  assert.equal(document.querySelector("[data-linear-mapping]"), null);
+  await eventually(() => expect(document.querySelector("[data-linear-intake]")?.textContent || "").toMatch(/app-1/));
+  expect(document.querySelector("[data-linear-mapping]")).toBe(null);
   const unmapped = document.querySelector("[data-slot=empty-state]");
-  assert.match(unmapped.textContent, /No projects or teams are mapped/);
-  assert.match(unmapped.querySelector("a").getAttribute("href"), /linear\.md#which-repository-a-job-runs-in/);
+  expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
+  expect(unmapped.querySelector("a").getAttribute("href")).toMatch(/linear\.md#which-repository-a-job-runs-in/);
 
   await go("#/settings/presets");
-  await eventually(() => assert.equal(window.location.hash, "#/settings/pipelines"));
-  await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  assert.equal(marked(), "Pipelines and agents");
-  await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 2));
-  assert.equal(document.querySelector("[data-factory-warning]"), null, "no factory warning when up to date");
+  await eventually(() => expect(window.location.hash).toBe("#/settings/pipelines"));
+  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
+  expect(marked()).toBe("Pipelines and agents");
+  await eventually(() => expect(document.querySelectorAll("[data-pipeline-card]").length).toBe(2));
+  expect(document.querySelector("[data-factory-warning]"), "no factory warning when up to date").toBe(null);
 
   // Outdated factory files warn on Settings overview and on Pipelines and agents.
   factoryUpdates = [
@@ -336,24 +333,24 @@ test("Settings: a new install opens on the overview, each page has a route, and 
     { path: "scripts/revise.sh", status: "missing" },
   ];
   await go("#/settings/overview");
-  await eventually(() => assert.equal(heading(), "Overview"));
-  await eventually(() => assert.match(document.querySelector("[data-setup-checks]")?.textContent || "", /Out of dateFactory/));
-  assert.match(document.querySelector("[data-setup-checks]").textContent, /jidoka factory upgrade/);
-  assert.ok(document.querySelector('a[aria-label="Open Pipelines and agents"][href="#/settings/pipelines"]'));
-  assert.ok(document.querySelector('[aria-label="Factory files are out of date"]'));
+  await eventually(() => expect(heading()).toBe("Overview"));
+  await eventually(() => expect(document.querySelector("[data-setup-checks]")?.textContent || "").toMatch(/Out of dateFactory/));
+  expect(document.querySelector("[data-setup-checks]").textContent).toMatch(/jidoka factory upgrade/);
+  expect(document.querySelector('a[aria-label="Open Pipelines and agents"][href="#/settings/pipelines"]')).toBeTruthy();
+  expect(document.querySelector('[aria-label="Factory files are out of date"]')).toBeTruthy();
   await go("#/settings/pipelines");
-  await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  await eventually(() => assert.ok(document.querySelector("[data-factory-warning]")));
+  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
+  await eventually(() => expect(document.querySelector("[data-factory-warning]")).toBeTruthy());
   const warningText = document.querySelector("[data-factory-warning]").textContent;
-  assert.match(warningText, /3 factory files are out of date/);
-  assert.match(warningText, /jidoka factory upgrade/);
-  assert.match(warningText, /jidoka reload/);
-  assert.doesNotMatch(warningText, /restart the control plane/);
-  assert.match(document.querySelector("[data-settings-page] > p").textContent, /jidoka reload/);
-  assert.doesNotMatch(document.querySelector("[data-settings-page] > p").textContent, /restart the control plane/);
-  assert.match(warningText, /agents\/publish\.md \(edited locally\)/);
-  assert.match(warningText, /scripts\/publish\.sh/);
-  assert.match(warningText, /scripts\/revise\.sh \(missing\)/);
+  expect(warningText).toMatch(/3 factory files are out of date/);
+  expect(warningText).toMatch(/jidoka factory upgrade/);
+  expect(warningText).toMatch(/jidoka reload/);
+  expect(warningText).not.toMatch(/restart the control plane/);
+  expect(document.querySelector("[data-settings-page] > p").textContent).toMatch(/jidoka reload/);
+  expect(document.querySelector("[data-settings-page] > p").textContent).not.toMatch(/restart the control plane/);
+  expect(warningText).toMatch(/agents\/publish\.md \(edited locally\)/);
+  expect(warningText).toMatch(/scripts\/publish\.sh/);
+  expect(warningText).toMatch(/scripts\/revise\.sh \(missing\)/);
   factoryUpdates = [];
 
   // Tokens: active tokens are a table, revoked ones fold away, prefixes and "No prefix" show on rows, and tokens can be created, regenerated and revoked.
@@ -361,73 +358,70 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   const confirmButton = (group, name) => [...document.querySelectorAll(`[aria-label="${group}"] button`)].find(button => button.textContent === name);
   const revokedFold = () => [...document.querySelectorAll("details")].find(details => details.querySelector("summary").textContent.includes("Revoked tokens"));
   await go("#/settings/tokens");
-  await eventually(() => assert.equal(heading(), "Tokens"));
-  assert.equal(marked(), "Tokens");
-  await eventually(() => assert.equal(activeRows().length, 2));
-  assert.equal(revokedFold().open, false, "revoked tokens are folded away by default");
-  assert.match(document.querySelector("[data-settings-sub]").textContent, /2 active tokens, 1 revoked/);
-  assert.match(activeRows()[0].textContent, /alice.*You.*Person.*mch_1a2b…/);
-  assert.match(activeRows()[1].textContent, /vm-runner.*Runner.*No prefix/);
+  await eventually(() => expect(heading()).toBe("Tokens"));
+  expect(marked()).toBe("Tokens");
+  await eventually(() => expect(activeRows().length).toBe(2));
+  expect(revokedFold().open, "revoked tokens are folded away by default").toBe(false);
+  expect(document.querySelector("[data-settings-sub]").textContent).toMatch(/2 active tokens, 1 revoked/);
+  expect(activeRows()[0].textContent).toMatch(/alice.*You.*Person.*mch_1a2b…/);
+  expect(activeRows()[1].textContent).toMatch(/vm-runner.*Runner.*No prefix/);
 
   // Opening the fold shows revoked tokens without actions; closing it folds them away again.
-  assert.match(revokedFold().querySelector("summary").textContent, /Revoked tokens1 token/);
+  expect(revokedFold().querySelector("summary").textContent).toMatch(/Revoked tokens1 token/);
   await act(async () => revokedFold().querySelector("summary").click());
-  assert.equal(revokedFold().open, true);
-  assert.equal(document.querySelectorAll('table[aria-label="Revoked tokens"] tr[data-revoked]').length, 1);
-  assert.match(document.querySelector('table[aria-label="Revoked tokens"] tr[data-revoked]').textContent, /old.*Person and runner/);
-  assert.equal(document.querySelector('[aria-label="Revoke old"]'), null, "a revoked token cannot be revoked again");
+  expect(revokedFold().open).toBe(true);
+  expect(document.querySelectorAll('table[aria-label="Revoked tokens"] tr[data-revoked]').length).toBe(1);
+  expect(document.querySelector('table[aria-label="Revoked tokens"] tr[data-revoked]').textContent).toMatch(/old.*Person and runner/);
+  expect(document.querySelector('[aria-label="Revoke old"]'), "a revoked token cannot be revoked again").toBe(null);
   await act(async () => revokedFold().querySelector("summary").click());
-  assert.equal(revokedFold().open, false);
+  expect(revokedFold().open).toBe(false);
 
   // Creating a new token offers Person, two bots and Runner, shows the full value once in a read-only field with a CopyButton, and adds its row with a prefix.
   const newToken = () => [...document.querySelectorAll("button")].find(button => button.textContent === "New token");
   await act(async () => newToken().click());
-  assert.equal(newToken(), undefined, "New token hides while its form is open");
-  assert.equal(document.activeElement, document.querySelector("#token-name"), "the form takes the focus");
-  assert.deepEqual(
-    [...document.querySelectorAll("#token-role option")].map(option => option.textContent),
-    ["Person (full access)", "Bot that runs jobs (MCP and API)", "Bot that reads (MCP and API)", "Runner"],
-  );
+  expect(newToken(), "New token hides while its form is open").toBe(undefined);
+  expect(document.activeElement, "the form takes the focus").toBe(document.querySelector("#token-name"));
+  expect([...document.querySelectorAll("#token-role option")].map(option => option.textContent)).toStrictEqual(["Person (full access)", "Bot that runs jobs (MCP and API)", "Bot that reads (MCP and API)", "Runner"]);
   await type("#token-name", "a/b");
-  assert.match(document.querySelector("#token-name-note").textContent, /cannot contain \//);
-  assert.equal(document.querySelector("#token-name").getAttribute("aria-invalid"), "true");
-  assert.equal(document.querySelector("[data-token-form] button[type=submit]").disabled, true);
+  expect(document.querySelector("#token-name-note").textContent).toMatch(/cannot contain \//);
+  expect(document.querySelector("#token-name").getAttribute("aria-invalid")).toBe("true");
+  expect(document.querySelector("[data-token-form] button[type=submit]").disabled).toBe(true);
   await type("#token-name", "mac-mini");
   await act(async () => {
     const select = document.querySelector("#token-role");
     select.value = "runner";
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  assert.match(document.querySelector("#token-role-note").textContent, /Polls for runs/);
+  expect(document.querySelector("#token-role-note").textContent).toMatch(/Polls for runs/);
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
-  await eventually(() => assert.ok(document.querySelector('[aria-label="New token value"]')));
-  assert.deepEqual(created, [{ name: "mac-mini", role: "TOKEN_ROLE_RUNNER" }]);
-  assert.equal(document.querySelector("[data-token-form]"), null, "the form closes once the token is made");
+  await eventually(() => expect(document.querySelector('[aria-label="New token value"]')).toBeTruthy());
+  expect(created).toStrictEqual([{ name: "mac-mini", role: "TOKEN_ROLE_RUNNER" }]);
+  expect(document.querySelector("[data-token-form]"), "the form closes once the token is made").toBe(null);
   const reveal = document.querySelector('[aria-label="New token value"]');
-  assert.match(reveal.textContent, /Copy the token for mac-mini now/);
-  assert.match(reveal.textContent, /won’t be shown again/);
-  assert.equal(reveal.querySelector('[data-slot="banner"]').dataset.andon, "attention", "the secret leads on the attention tint");
+  expect(reveal.textContent).toMatch(/Copy the token for mac-mini now/);
+  expect(reveal.textContent).toMatch(/won’t be shown again/);
+  expect(reveal.querySelector('[data-slot="banner"]').dataset.andon, "the secret leads on the attention tint").toBe("attention");
   const secretField = reveal.querySelector('input[aria-label="Token for mac-mini"]');
-  assert.equal(secretField.value, `mch_abcd${"0".repeat(60)}`);
-  assert.equal(secretField.readOnly, true);
-  assert.equal(document.activeElement, secretField, "the secret takes the focus");
+  expect(secretField.value).toBe(`mch_abcd${"0".repeat(60)}`);
+  expect(secretField.readOnly).toBe(true);
+  expect(document.activeElement, "the secret takes the focus").toBe(secretField);
   await act(async () => reveal.querySelector('button[aria-label="Copy token"]').click());
-  assert.equal(copied.text, `mch_abcd${"0".repeat(60)}`);
-  await eventually(() => assert.match(reveal.querySelector('[data-slot="copy-status"]').textContent, /Copied/));
-  assert.equal(activeRows().length, 3);
-  assert.match(activeRows()[2].textContent, /mac-mini.*Runner.*mch_abcd…/);
+  expect(copied.text).toBe(`mch_abcd${"0".repeat(60)}`);
+  await eventually(() => expect(reveal.querySelector('[data-slot="copy-status"]').textContent).toMatch(/Copied/));
+  expect(activeRows().length).toBe(3);
+  expect(activeRows()[2].textContent).toMatch(/mac-mini.*Runner.*mch_abcd…/);
   await act(async () => secretField.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  assert.ok(document.querySelector('[aria-label="New token value"]'), "Escape does not throw the secret away");
+  expect(document.querySelector('[aria-label="New token value"]'), "Escape does not throw the secret away").toBeTruthy();
   const done = () => [...document.querySelectorAll('[aria-label="New token value"] button')].find(button => button.textContent === "Done");
   await act(async () => done().click());
-  assert.equal(document.querySelector('[aria-label="New token value"]'), null);
-  assert.equal(document.activeElement, newToken(), "putting the secret away gives the focus to New token");
+  expect(document.querySelector('[aria-label="New token value"]')).toBe(null);
+  expect(document.activeElement, "putting the secret away gives the focus to New token").toBe(newToken());
 
   // Cancel, or Escape in the form, closes it and gives the focus back to New token.
   await act(async () => newToken().click());
   await act(async () => document.querySelector("#token-name").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  assert.equal(document.querySelector("[data-token-form]"), null);
-  assert.equal(document.activeElement, newToken());
+  expect(document.querySelector("[data-token-form]")).toBe(null);
+  expect(document.activeElement).toBe(newToken());
 
   // Creating scoped bot tokens sends the operator role with the run or read scope and shows scope badges on each row.
   await act(async () => newToken().click());
@@ -438,9 +432,9 @@ test("Settings: a new install opens on the overview, each page has a route, and 
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
-  await eventually(() => assert.equal(activeRows().length, 4));
-  assert.deepEqual(created[1], { name: "grokbot", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_RUN" });
-  assert.match(activeRows()[3].textContent, /grokbot.*Bot.*Runs jobs.*mch_abcd…/);
+  await eventually(() => expect(activeRows().length).toBe(4));
+  expect(created[1]).toStrictEqual({ name: "grokbot", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_RUN" });
+  expect(activeRows()[3].textContent).toMatch(/grokbot.*Bot.*Runs jobs.*mch_abcd…/);
   await act(async () => done().click());
 
   await act(async () => newToken().click());
@@ -451,65 +445,65 @@ test("Settings: a new install opens on the overview, each page has a route, and 
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
-  await eventually(() => assert.equal(activeRows().length, 5));
-  assert.deepEqual(created[2], { name: "watcher", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_READ" });
-  assert.match(activeRows()[4].textContent, /watcher.*Bot.*Read only.*mch_abcd…/);
+  await eventually(() => expect(activeRows().length).toBe(5));
+  expect(created[2]).toStrictEqual({ name: "watcher", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_READ" });
+  expect(activeRows()[4].textContent).toMatch(/watcher.*Bot.*Read only.*mch_abcd…/);
   await act(async () => done().click());
 
   // A failed create says why in an ErrorBanner and keeps the form open with what was typed.
   await act(async () => newToken().click());
   await type("#token-name", "alice");
   await act(async () => document.querySelector("[data-token-form] button[type=submit]").click());
-  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"]')?.textContent || "", /An active token with this name exists\./));
-  assert.equal(document.querySelector("#token-name").value, "alice");
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')?.textContent || "").toMatch(/An active token with this name exists\./));
+  expect(document.querySelector("#token-name").value).toBe("alice");
   await act(async () => [...document.querySelectorAll("[data-token-form] button")].find(button => button.textContent === "Cancel").click());
-  assert.equal(document.querySelector('[data-slot="error-banner"]'), null, "cancelling the form takes its error with it");
+  expect(document.querySelector('[data-slot="error-banner"]'), "cancelling the form takes its error with it").toBe(null);
 
   // Regenerating asks first in a row under the token, says what stops working, reveals the new token once, and updates its prefix.
   await act(async () => document.querySelector('[aria-label="Regenerate vm-runner"]').click());
-  assert.deepEqual(regenerated, [], "regenerating asks first");
+  expect(regenerated, "regenerating asks first").toStrictEqual([]);
   const regenerateQuestion = document.querySelector('[aria-label="Regenerate vm-runner?"]');
-  assert.ok(regenerateQuestion.closest("tr[data-confirm-row]"), "the question sits in its own row");
-  assert.match(regenerateQuestion.textContent, /runner stops until it has the new one/);
-  assert.equal(document.activeElement.textContent, "Keep", "the question takes the focus to Keep");
-  assert.equal(document.querySelector('[aria-label="Revoke alice"]').disabled, true, "other rows wait while a question is open");
+  expect(regenerateQuestion.closest("tr[data-confirm-row]"), "the question sits in its own row").toBeTruthy();
+  expect(regenerateQuestion.textContent).toMatch(/runner stops until it has the new one/);
+  expect(document.activeElement.textContent, "the question takes the focus to Keep").toBe("Keep");
+  expect(document.querySelector('[aria-label="Revoke alice"]').disabled, "other rows wait while a question is open").toBe(true);
   await act(async () => confirmButton("Regenerate vm-runner?", "Regenerate token").click());
-  await eventually(() => assert.equal(document.querySelector('[aria-label="New token value"] input')?.value, `mch_ef99${"1".repeat(60)}`));
-  assert.match(document.querySelector('[aria-label="New token value"]').textContent, /Copy the new token for vm-runner now/);
-  assert.deepEqual(regenerated, ["vm-runner"]);
-  assert.equal(document.querySelector('[aria-label="Regenerate vm-runner?"]'), null);
+  await eventually(() => expect(document.querySelector('[aria-label="New token value"] input')?.value).toBe(`mch_ef99${"1".repeat(60)}`));
+  expect(document.querySelector('[aria-label="New token value"]').textContent).toMatch(/Copy the new token for vm-runner now/);
+  expect(regenerated).toStrictEqual(["vm-runner"]);
+  expect(document.querySelector('[aria-label="Regenerate vm-runner?"]')).toBe(null);
   const vmRow = activeRows().find(row => row.textContent.includes("vm-runner"));
-  assert.match(vmRow.textContent, /mch_ef99…/);
-  assert.doesNotMatch(vmRow.textContent, /No prefix/);
-  assert.match(revokedFold().querySelector("summary").textContent, /2 tokens/);
+  expect(vmRow.textContent).toMatch(/mch_ef99…/);
+  expect(vmRow.textContent).not.toMatch(/No prefix/);
+  expect(revokedFold().querySelector("summary").textContent).toMatch(/2 tokens/);
 
   // Navigating away and back never shows the plaintext token again.
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
+  await eventually(() => expect(heading()).toBe("GitHub"));
   await go("#/settings/tokens");
-  await eventually(() => assert.equal(heading(), "Tokens"));
-  await eventually(() => assert.equal(activeRows().length, 5));
-  assert.equal(document.querySelector('[aria-label="New token value"]'), null);
+  await eventually(() => expect(heading()).toBe("Tokens"));
+  await eventually(() => expect(activeRows().length).toBe(5));
+  expect(document.querySelector('[aria-label="New token value"]')).toBe(null);
 
   // Revoking asks first and says what stops; Keep puts the focus back on Revoke.
   const revokeRunner = () => document.querySelector('[aria-label="Revoke vm-runner"]');
   await act(async () => revokeRunner().click());
-  assert.deepEqual(revoked, [], "revoking asks first");
-  assert.match(document.querySelector('[aria-label="Revoke vm-runner?"]').textContent, /Its runner stops taking jobs, and the token can’t be brought back/);
+  expect(revoked, "revoking asks first").toStrictEqual([]);
+  expect(document.querySelector('[aria-label="Revoke vm-runner?"]').textContent).toMatch(/Its runner stops taking jobs, and the token can’t be brought back/);
   await act(async () => confirmButton("Revoke vm-runner?", "Keep").click());
-  assert.equal(document.querySelector('[aria-label="Revoke vm-runner?"]'), null);
-  assert.equal(document.activeElement, revokeRunner());
+  expect(document.querySelector('[aria-label="Revoke vm-runner?"]')).toBe(null);
+  expect(document.activeElement).toBe(revokeRunner());
   await act(async () => revokeRunner().click());
   await act(async () => confirmButton("Revoke vm-runner?", "Revoke token").click());
-  await eventually(() => assert.equal(activeRows().length, 4));
-  assert.match(revokedFold().querySelector("summary").textContent, /3 tokens/);
-  assert.deepEqual(revoked, ["vm-runner"]);
+  await eventually(() => expect(activeRows().length).toBe(4));
+  expect(revokedFold().querySelector("summary").textContent).toMatch(/3 tokens/);
+  expect(revoked).toStrictEqual(["vm-runner"]);
 
   // Revoking your own token warns that it signs you out, then does.
   await act(async () => document.querySelector('[aria-label="Revoke alice"]').click());
-  assert.match(document.querySelector('[aria-label="Revoke alice?"]').textContent, /This signs you out/);
+  expect(document.querySelector('[aria-label="Revoke alice?"]').textContent).toMatch(/This signs you out/);
   await act(async () => confirmButton("Revoke alice?", "Revoke token").click());
-  await eventually(() => assert.ok(document.querySelector("#token"), "signed out"));
+  await eventually(() => expect(document.querySelector("#token"), "signed out").toBeTruthy());
 });
 
 test("Settings: cold loads show layout-matched skeletons, cached tab switches render immediately while revalidating, errors show cleanly, and sign-out clears the cache", { timeout: 30000 }, async context => {
@@ -581,62 +575,62 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   });
 
   const release = async route => {
-    await eventually(() => assert.ok((pending.get(route) || []).length > 0, `expected pending request for ${route}`));
+    await eventually(() => expect((pending.get(route) || []).length > 0, `expected pending request for ${route}`).toBeTruthy());
     const resolvers = pending.get(route).splice(0);
     await act(async () => { for (const resolve of resolvers) resolve(); });
   };
 
   // Cold load on Overview: shows layout-matched skeleton with subtitle skeleton and role="status", no bare page-note.
-  await eventually(() => assert.equal(heading(), "Overview"));
-  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'), "subtitle geometry reserved while loading");
-  assert.equal(document.querySelector("[data-settings-skeleton]")?.getAttribute("role"), "status");
-  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Checking setup/);
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 4);
-  assert.equal(document.querySelector("[data-settings-refresh]"), null, "no refresh indicator during cold load");
+  await eventually(() => expect(heading()).toBe("Overview"));
+  expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'), "subtitle geometry reserved while loading").toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]")?.getAttribute("role")).toBe("status");
+  expect(document.querySelector("[data-settings-skeleton]").textContent).toMatch(/Checking setup/);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(4);
+  expect(document.querySelector("[data-settings-refresh]"), "no refresh indicator during cold load").toBe(null);
 
   // Cold load on Projects (while setup is still held): shows layout-matched projects skeleton.
   await go("#/settings/projects");
-  await eventually(() => assert.equal(heading(), "Projects"));
-  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
-  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading projects/);
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 2);
+  await eventually(() => expect(heading()).toBe("Projects"));
+  expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]").textContent).toMatch(/Loading projects/);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
 
   // Cold load on GitHub, Linear, Tokens, Presets: each shows layout-matched skeletons and header action placeholders.
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
-  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
-  assert.equal(document.querySelector("[data-settings-skeleton]")?.getAttribute("role"), "status");
-  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Asking GitHub/);
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 5, "three facts and two branches");
+  await eventually(() => expect(heading()).toBe("GitHub"));
+  expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]")?.getAttribute("role")).toBe("status");
+  expect(document.querySelector("[data-settings-skeleton]").textContent).toMatch(/Asking GitHub/);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, "three facts and two branches").toBe(5);
 
   await go("#/settings/linear");
-  await eventually(() => assert.equal(heading(), "Linear"));
-  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
-  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading Linear/);
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 7, "six facts and one mapping");
+  await eventually(() => expect(heading()).toBe("Linear"));
+  expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]").textContent).toMatch(/Loading Linear/);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, "six facts and one mapping").toBe(7);
 
   await go("#/settings/tokens");
-  await eventually(() => assert.equal(heading(), "Tokens"));
-  assert.ok(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'));
-  assert.equal([...document.querySelectorAll("button")].find(button => button.textContent === "New token"), undefined, "New token waits for the list");
-  assert.equal(document.querySelector("[data-settings-skeleton]")?.getAttribute("role"), "status");
-  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading tokens/);
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 3, "three rows of the tokens table");
+  await eventually(() => expect(heading()).toBe("Tokens"));
+  expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
+  expect([...document.querySelectorAll("button")].find(button => button.textContent === "New token"), "New token waits for the list").toBe(undefined);
+  expect(document.querySelector("[data-settings-skeleton]")?.getAttribute("role")).toBe("status");
+  expect(document.querySelector("[data-settings-skeleton]").textContent).toMatch(/Loading tokens/);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, "three rows of the tokens table").toBe(3);
 
   await go("#/settings/pipelines");
-  await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  assert.ok(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the subtitle holds its line while it loads");
-  assert.match(document.querySelector("[data-settings-skeleton]").textContent, /Loading pipelines/);
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-node]").length, 6, "two pipelines of three steps");
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 3, "and three agent rows");
+  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
+  expect(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the subtitle holds its line while it loads").toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]").textContent).toMatch(/Loading pipelines/);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-node]").length, "two pipelines of three steps").toBe(6);
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, "and three agent rows").toBe(3);
 
   // Cold error state replaces the skeleton with role="alert" without leaving a loading status behind.
   failRoutes.set("SetupService/GetGitHubSettings", "github rate limit exceeded");
   holdRoutes.delete("SetupService/GetGitHubSettings");
   await go("#/settings/github");
-  await eventually(() => assert.match(document.querySelector('[role="alert"]')?.textContent || "", /Github rate limit exceeded\./));
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
-  assert.ok(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error");
+  await eventually(() => expect(document.querySelector('[role="alert"]')?.textContent || "").toMatch(/Github rate limit exceeded\./));
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+  expect(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error").toBeTruthy();
   failRoutes.delete("SetupService/GetGitHubSettings");
 
   // Populate caches for all tabs by releasing requests cleanly.
@@ -645,78 +639,78 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     await act(async () => { for (const resolve of resolvers.splice(0)) resolve(); });
   }
   await go("#/settings/overview");
-  await eventually(() => assert.match(document.querySelector("[data-settings-sub]")?.textContent || "", /^Jidoka is ready to take jobs$/));
+  await eventually(() => expect(document.querySelector("[data-settings-sub]")?.textContent || "").toMatch(/^Jidoka is ready to take jobs$/));
   await go("#/settings/github");
-  await eventually(() => assert.match(document.querySelector("[data-github-connection]")?.textContent || "", /jidoka-bot/));
-  assert.match(document.querySelector("[data-github-connection]").textContent, /Auto-merge.*Observe mode/);
+  await eventually(() => expect(document.querySelector("[data-github-connection]")?.textContent || "").toMatch(/jidoka-bot/));
+  expect(document.querySelector("[data-github-connection]").textContent).toMatch(/Auto-merge.*Observe mode/);
   await go("#/settings/linear");
-  await eventually(() => assert.match(document.querySelector("[data-linear-howto]")?.textContent || "", /LINEAR_CLIENT_ID/));
+  await eventually(() => expect(document.querySelector("[data-linear-howto]")?.textContent || "").toMatch(/LINEAR_CLIENT_ID/));
   await go("#/settings/tokens");
-  await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1));
+  await eventually(() => expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
   await go("#/settings/pipelines");
-  await eventually(() => assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1));
+  await eventually(() => expect(document.querySelectorAll("[data-pipeline-card]").length).toBe(1));
 
   // Now hold requests again and switch between cached tabs: cached data renders immediately with no skeleton flash.
   holdRoutes = new Set(allHeld);
   setupVersion = 2;
   await go("#/settings/projects");
-  assert.equal(heading(), "Projects");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "Projects renders from setup prop immediately");
-  assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/web-v1/);
-  assert.equal(document.querySelector('[aria-label="Remove owner/web-v1"]').disabled, false, "background refresh does not disable actions");
-  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Projects"]'), "shows subtle refresh indicator");
+  expect(heading()).toBe("Projects");
+  expect(document.querySelector("[data-settings-skeleton]"), "Projects renders from setup prop immediately").toBe(null);
+  expect(document.querySelector("[data-project]")?.textContent || "").toMatch(/owner\/web-v1/);
+  expect(document.querySelector('[aria-label="Remove owner/web-v1"]').disabled, "background refresh does not disable actions").toBe(false);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Projects"]'), "shows subtle refresh indicator").toBeTruthy();
   await release("SetupService/GetSetup");
-  await eventually(() => assert.match(document.querySelector("[data-project]")?.textContent || "", /owner\/web-v2/));
-  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
+  await eventually(() => expect(document.querySelector("[data-project]")?.textContent || "").toMatch(/owner\/web-v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   githubHandle = "jidoka-bot-v2";
   await go("#/settings/github");
-  assert.equal(heading(), "GitHub");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "GitHub renders cached data immediately");
-  assert.match(document.querySelector("[data-github-connection]").textContent, /jidoka-bot/);
-  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing GitHub"]'));
+  expect(heading()).toBe("GitHub");
+  expect(document.querySelector("[data-settings-skeleton]"), "GitHub renders cached data immediately").toBe(null);
+  expect(document.querySelector("[data-github-connection]").textContent).toMatch(/jidoka-bot/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing GitHub"]')).toBeTruthy();
   await release("SetupService/GetGitHubSettings");
-  await eventually(() => assert.match(document.querySelector("[data-github-connection]").textContent, /jidoka-bot-v2/));
-  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
+  await eventually(() => expect(document.querySelector("[data-github-connection]").textContent).toMatch(/jidoka-bot-v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   // Background revalidation error on a cached tab shows an alert while keeping cached content visible.
   failRoutes.set("SetupService/GetLinearSettings", "linear api unavailable");
   await go("#/settings/linear");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
-  assert.match(document.querySelector("[data-linear-howto]").textContent, /LINEAR_CLIENT_ID/);
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+  expect(document.querySelector("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID/);
   await release("SetupService/GetLinearSettings");
-  await eventually(() => assert.match(document.querySelector('[role="alert"]')?.textContent || "", /Linear api unavailable\./));
-  assert.match(document.querySelector("[data-linear-howto]").textContent, /LINEAR_CLIENT_ID/, "cached Linear view stays visible on refresh failure");
+  await eventually(() => expect(document.querySelector('[role="alert"]')?.textContent || "").toMatch(/Linear api unavailable\./));
+  expect(document.querySelector("[data-linear-howto]").textContent, "cached Linear view stays visible on refresh failure").toMatch(/LINEAR_CLIENT_ID/);
   failRoutes.delete("SetupService/GetLinearSettings");
 
   // Tokens and Presets also render immediately from SWR cache while background refresh is pending.
   await go("#/settings/tokens");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
-  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1);
-  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Tokens"]'));
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+  expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Tokens"]')).toBeTruthy();
   await release("TokenService/ListTokens");
-  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   await go("#/settings/pipelines");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
-  assert.equal(document.querySelectorAll("[data-pipeline-card]").length, 1);
-  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Pipelines and agents"]'));
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+  expect(document.querySelectorAll("[data-pipeline-card]").length).toBe(1);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Pipelines and agents"]')).toBeTruthy();
   await release("PipelineService/ListPipelines");
   await release("AgentService/ListAgents");
-  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   // Signing out clears both the SWR resource cache and setup state so the next session cold-loads with skeletons.
   await act(async () => document.querySelector('button[aria-label="Sign out"]').click());
-  await eventually(() => assert.ok(document.querySelector("#token")));
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await type("#token", "good");
   await act(async () => document.querySelector("form button").click());
-  await eventually(() => assert.equal(heading(), "Pipelines and agents"));
-  assert.ok(document.querySelector("[data-settings-skeleton]"), "Pipelines cache was cleared on sign-out");
-  assert.equal(document.querySelector("[data-pipeline-card]"), null);
+  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
+  expect(document.querySelector("[data-settings-skeleton]"), "Pipelines cache was cleared on sign-out").toBeTruthy();
+  expect(document.querySelector("[data-pipeline-card]")).toBe(null);
 
   await go("#/settings/overview");
-  await eventually(() => assert.equal(heading(), "Overview"));
-  assert.ok(document.querySelector("[data-settings-skeleton]"), "setup state was cleared on sign-out");
+  await eventually(() => expect(heading()).toBe("Overview"));
+  expect(document.querySelector("[data-settings-skeleton]"), "setup state was cleared on sign-out").toBeTruthy();
 });
 
 test("Settings: mutations on cached Projects and Tokens tabs are not overwritten by stale in-flight background GETs", { timeout: 30000 }, async context => {
@@ -777,89 +771,89 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   });
 
   const releaseAll = async route => {
-    await eventually(() => assert.ok((pending.get(route) || []).length > 0, `expected pending request for ${route}`));
+    await eventually(() => expect((pending.get(route) || []).length > 0, `expected pending request for ${route}`).toBeTruthy());
     const resolvers = pending.get(route).splice(0);
     await act(async () => { for (const resolve of resolvers) resolve(); });
   };
 
   // Warm the Tokens cache and App's setup state.
-  await eventually(() => assert.equal(heading(), "Tokens"));
-  await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1));
+  await eventually(() => expect(heading()).toBe("Tokens"));
+  await eventually(() => expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
+  await eventually(() => expect(heading()).toBe("GitHub"));
 
   // Tokens: return to cached tab with mount-time GET held, create a token before the GET resolves.
   holdRoutes = new Set(["TokenService/ListTokens", "SetupService/GetSetup"]);
   await go("#/settings/tokens");
-  assert.equal(heading(), "Tokens");
-  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 1);
-  await eventually(() => assert.equal((pending.get("TokenService/ListTokens") || []).length, 1));
+  expect(heading()).toBe("Tokens");
+  expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1);
+  await eventually(() => expect((pending.get("TokenService/ListTokens") || []).length).toBe(1));
 
   await act(async () => [...document.querySelectorAll("button")].find(button => button.textContent.includes("New token")).click());
   await type("#token-name", "mac-mini");
   await act(async () => document.querySelector('[data-token-form] button[type="submit"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2));
-  assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
+  await eventually(() => expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2));
+  expect(document.querySelector('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
 
   // Resolving the stale pre-mutation GET must not clobber component state or resourceCache.
   await releaseAll("TokenService/ListTokens");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
-  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2);
-  assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
+  expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2);
+  expect(document.querySelector('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
 
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
+  await eventually(() => expect(heading()).toBe("GitHub"));
   await go("#/settings/tokens");
-  assert.equal(heading(), "Tokens");
-  assert.equal(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, 2, "resourceCache kept the created token");
-  assert.match(document.querySelector('[aria-label="Tokens"]').textContent, /mac-mini/);
+  expect(heading()).toBe("Tokens");
+  expect(document.querySelectorAll('table[aria-label="Tokens"] tr[data-token]').length, "resourceCache kept the created token").toBe(2);
+  expect(document.querySelector('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
   await releaseAll("TokenService/ListTokens");
 
   // Projects: mount with cached setup while mount-time GET is held, add a project before the GET resolves.
   await go("#/settings/projects");
-  assert.equal(heading(), "Projects");
-  assert.equal(document.querySelectorAll("[data-project]").length, 1);
-  await eventually(() => assert.equal((pending.get("SetupService/GetSetup") || []).length, 1));
+  expect(heading()).toBe("Projects");
+  expect(document.querySelectorAll("[data-project]").length).toBe(1);
+  await eventually(() => expect((pending.get("SetupService/GetSetup") || []).length).toBe(1));
 
   await type("#project-repo", "owner/api");
   await act(async () => document.querySelector("form[data-project-add] button").click());
-  await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 2));
-  assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
+  await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(2));
+  expect(document.querySelector("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
 
   // Resolving the stale mount-time GET must not clobber local or App setup state.
   await releaseAll("SetupService/GetSetup");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
-  assert.equal(document.querySelectorAll("[data-project]").length, 2);
-  assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
+  expect(document.querySelectorAll("[data-project]").length).toBe(2);
+  expect(document.querySelector("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
 
   // Switching away and back proves App's setup state also retained the mutation.
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
+  await eventually(() => expect(heading()).toBe("GitHub"));
   await go("#/settings/projects");
-  assert.equal(heading(), "Projects");
-  assert.equal(document.querySelectorAll("[data-project]").length, 2, "App setup state kept the added project");
-  assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
+  expect(heading()).toBe("Projects");
+  expect(document.querySelectorAll("[data-project]").length, "App setup state kept the added project").toBe(2);
+  expect(document.querySelector("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
   await releaseAll("SetupService/GetSetup");
 
   // Projects: trigger a focus refresh() GET, remove a project before it resolves, then resolve the stale refresh().
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  await eventually(() => assert.equal((pending.get("SetupService/GetSetup") || []).length, 1));
+  await eventually(() => expect((pending.get("SetupService/GetSetup") || []).length).toBe(1));
 
   await act(async () => document.querySelector('[aria-label="Remove owner/api"]').click());
   await confirmIn("Remove owner/api?", "Remove repository");
-  await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 1));
-  assert.doesNotMatch(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
+  await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(1));
+  expect(document.querySelector("section[aria-label='Projects']").textContent).not.toMatch(/owner\/api/);
 
   await releaseAll("SetupService/GetSetup");
   await act(async () => new Promise(resolve => setTimeout(resolve, 40)));
-  assert.equal(document.querySelectorAll("[data-project]").length, 1, "stale focus refresh did not re-add removed project");
-  assert.doesNotMatch(document.querySelector("section[aria-label='Projects']").textContent, /owner\/api/);
+  expect(document.querySelectorAll("[data-project]").length, "stale focus refresh did not re-add removed project").toBe(1);
+  expect(document.querySelector("section[aria-label='Projects']").textContent).not.toMatch(/owner\/api/);
 
   // A subsequent focus refresh started after the mutation still applies newer server state.
   holdRoutes = new Set();
   projects = [...projects, { repository: "owner/mobile", source: "PROJECT_SOURCE_APP", addedBy: "alice" }];
   await act(async () => window.dispatchEvent(new window.Event("focus")));
-  await eventually(() => assert.match(document.querySelector("section[aria-label='Projects']").textContent, /owner\/mobile/));
+  await eventually(() => expect(document.querySelector("section[aria-label='Projects']").textContent).toMatch(/owner\/mobile/));
 });
 
 test("Settings surfaces linear.projects, github_issues and reload copy", { timeout: 30000 }, async context => {
@@ -950,48 +944,48 @@ test("Settings surfaces linear.projects, github_issues and reload copy", { timeo
   });
 
   // Overview shows the optional GitHub Issues check linking to GitHub settings.
-  await eventually(() => assert.equal(heading(), "Overview"));
-  await eventually(() => assert.match(document.querySelector("[data-setup-checks]")?.textContent || "", /GitHub Issues.*Open issues labeled "jidoka" in 2 watched repositories/));
-  assert.ok(document.querySelectorAll('a[aria-label="Open GitHub settings"][href="#/settings/github"]').length >= 2);
+  await eventually(() => expect(heading()).toBe("Overview"));
+  await eventually(() => expect(document.querySelector("[data-setup-checks]")?.textContent || "").toMatch(/GitHub Issues.*Open issues labeled "jidoka" in 2 watched repositories/));
+  expect(document.querySelectorAll('a[aria-label="Open GitHub settings"][href="#/settings/github"]').length >= 2).toBeTruthy();
 
   // Settings → GitHub shows github_issues configuration when enabled and setup instructions when disabled.
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
-  await eventually(() => assert.ok(document.querySelector('[aria-labelledby="github-issues-title"]')));
+  await eventually(() => expect(heading()).toBe("GitHub"));
+  await eventually(() => expect(document.querySelector('[aria-labelledby="github-issues-title"]')).toBeTruthy());
   const issuesSection = () => document.querySelector('[aria-labelledby="github-issues-title"]').textContent;
-  assert.match(issuesSection(), /GitHub Issues.*On/);
-  assert.match(issuesSection(), /Trigger label.*jidoka/);
-  assert.match(issuesSection(), /In-progress label.*in-progress/);
-  assert.match(issuesSection(), /Watched repositories.*owner\/app.*owner\/docs/);
-  assert.match(issuesSection(), /Allowed users.*alice.*bob/);
-  assert.match(issuesSection(), /Pipeline.*default/);
-  assert.match(issuesSection(), /Poll interval.*Every 1m/);
-  assert.match(issuesSection(), /Limit.*10 jobs an hour/);
+  expect(issuesSection()).toMatch(/GitHub Issues.*On/);
+  expect(issuesSection()).toMatch(/Trigger label.*jidoka/);
+  expect(issuesSection()).toMatch(/In-progress label.*in-progress/);
+  expect(issuesSection()).toMatch(/Watched repositories.*owner\/app.*owner\/docs/);
+  expect(issuesSection()).toMatch(/Allowed users.*alice.*bob/);
+  expect(issuesSection()).toMatch(/Pipeline.*default/);
+  expect(issuesSection()).toMatch(/Poll interval.*Every 1m/);
+  expect(issuesSection()).toMatch(/Limit.*10 jobs an hour/);
 
   githubIssuesEnabled = false;
   await go("#/settings/overview");
-  await eventually(() => assert.match(document.querySelector("[data-setup-checks]")?.textContent || "", /Not set upGitHub Issues.*Off\. This is optional\./));
+  await eventually(() => expect(document.querySelector("[data-setup-checks]")?.textContent || "").toMatch(/Not set upGitHub Issues.*Off\. This is optional\./));
   await go("#/settings/github");
-  await eventually(() => assert.match(issuesSection(), /GitHub Issues.*Off/));
-  assert.match(issuesSection(), /github_issues.*allowed_users.*jidoka reload/);
+  await eventually(() => expect(issuesSection()).toMatch(/GitHub Issues.*Off/));
+  expect(issuesSection()).toMatch(/github_issues.*allowed_users.*jidoka reload/);
 
   // Settings → Linear shows linear.projects without a misleading "No teams are mapped" message.
   await go("#/settings/linear");
-  await eventually(() => assert.equal(heading(), "Linear"));
-  await eventually(() => assert.ok(document.querySelector('[aria-labelledby="linear-projects-title"]')));
-  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Jidoka.*owner\/app/);
-  assert.equal(document.querySelector('[aria-labelledby="teams-title"]'), null, "project-only config hides empty teams section");
-  assert.doesNotMatch(document.querySelector('[data-settings-page="linear"]').textContent, /No teams are mapped/);
+  await eventually(() => expect(heading()).toBe("Linear"));
+  await eventually(() => expect(document.querySelector('[aria-labelledby="linear-projects-title"]')).toBeTruthy());
+  expect(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);
+  expect(document.querySelector('[aria-labelledby="teams-title"]'), "project-only config hides empty teams section").toBe(null);
+  expect(document.querySelector('[data-settings-page="linear"]').textContent).not.toMatch(/No teams are mapped/);
 
   // When both projects and teams are mapped, both sections render with precedence copy.
   linearMode = "both";
   await go("#/settings/github");
-  await eventually(() => assert.equal(heading(), "GitHub"));
+  await eventually(() => expect(heading()).toBe("GitHub"));
   await go("#/settings/linear");
-  await eventually(() => assert.ok(document.querySelector('[aria-labelledby="teams-title"]')));
-  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /take precedence over team mappings/);
-  assert.match(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent, /Jidoka.*owner\/app/);
-  assert.match(document.querySelector('[aria-labelledby="teams-title"]').textContent, /ENG.*owner\/eng/);
+  await eventually(() => expect(document.querySelector('[aria-labelledby="teams-title"]')).toBeTruthy());
+  expect(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/take precedence over team mappings/);
+  expect(document.querySelector('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);
+  expect(document.querySelector('[aria-labelledby="teams-title"]').textContent).toMatch(/ENG.*owner\/eng/);
 });
 
 async function type(selector, value) {
@@ -1005,7 +999,7 @@ async function type(selector, value) {
 
 // confirmIn presses a button inside the confirm-in-place group named label.
 async function confirmIn(label, button) {
-  await eventually(() => assert.ok(document.querySelector(`[role="group"][aria-label="${label}"]`), `expected to be asked "${label}"`));
+  await eventually(() => expect(document.querySelector(`[role="group"][aria-label="${label}"]`), `expected to be asked "${label}"`).toBeTruthy());
   await act(async () => [...document.querySelector(`[role="group"][aria-label="${label}"]`).querySelectorAll("button")].find(found => found.textContent === button).click());
 }
 

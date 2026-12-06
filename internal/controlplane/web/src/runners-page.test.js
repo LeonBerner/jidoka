@@ -1,11 +1,9 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, contract, isIdentityCall, isJobsCall, isListRunners, isSetupCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, isIdentityCall, isJobsCall, isListRunners, isSetupCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 
 test("Runners: removing an offline runner asks first, then drops it from the fleet", { timeout: 30000 }, async context => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/runners" });
@@ -34,9 +32,8 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
     }
     return connectFailure("not_found", `no route ${url}`);
   };
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -46,17 +43,17 @@ test("Runners: removing an offline runner asks first, then drops it from the fle
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  await eventually(() => assert.match(document.querySelector("[data-runners-sub]")?.textContent || "", /1 of 2 online/));
-  assert.equal(document.querySelector('[aria-label="Remove laptop"]'), null, "an online runner cannot be removed");
+  await eventually(() => expect(document.querySelector("[data-runners-sub]")?.textContent || "").toMatch(/1 of 2 online/));
+  expect(document.querySelector('[aria-label="Remove laptop"]'), "an online runner cannot be removed").toBe(null);
   await act(async () => document.querySelector('[aria-label="Remove old-laptop"]').click());
-  assert.deepEqual(removed, [], "removing asks first");
-  assert.match(document.querySelector('[aria-label="Remove old-laptop?"]').textContent, /comes back if it asks for work again/);
+  expect(removed, "removing asks first").toStrictEqual([]);
+  expect(document.querySelector('[aria-label="Remove old-laptop?"]').textContent).toMatch(/comes back if it asks for work again/);
   await act(async () => [...document.querySelectorAll('[aria-label="Remove old-laptop?"] button')].find(button => button.textContent === "Remove").click());
-  await eventually(() => assert.match(document.querySelector("[data-runners-sub]").textContent, /1 of 1 online/));
-  assert.deepEqual(removed, ["old-laptop"]);
+  await eventually(() => expect(document.querySelector("[data-runners-sub]").textContent).toMatch(/1 of 1 online/));
+  expect(removed).toStrictEqual(["old-laptop"]);
 });
 
 test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml and start command", { timeout: 30000 }, async context => {
@@ -73,10 +70,9 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -85,34 +81,34 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
     }
   });
 
-  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.tsx");
+  const { RunnersPage } = await (await import("@/runners/runners-page"));
   await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role: c.UserRole.ADMIN })));
 
   const panel = document.querySelector('[data-slot="empty-state"]');
-  assert.ok(panel, "expected structured runners-empty panel");
-  assert.ok(panel.querySelector('a[href="#/settings/tokens"]'), "admin sees Tokens CTA");
-  assert.match(panel.textContent, /control_plane: https:\/\/jidoka\.example/);
-  assert.match(panel.textContent, /jidoka runner start/);
+  expect(panel, "expected structured runners-empty panel").toBeTruthy();
+  expect(panel.querySelector('a[href="#/settings/tokens"]'), "admin sees Tokens CTA").toBeTruthy();
+  expect(panel.textContent).toMatch(/control_plane: https:\/\/jidoka\.example/);
+  expect(panel.textContent).toMatch(/jidoka runner start/);
 
   const copyYamlBtn = panel.querySelector('button[aria-label="Copy runner.yaml"]');
   const copyStartBtn = panel.querySelector('button[aria-label="Copy start command"]');
-  assert.ok(copyYamlBtn);
-  assert.ok(copyStartBtn);
+  expect(copyYamlBtn).toBeTruthy();
+  expect(copyStartBtn).toBeTruthy();
   await act(async () => copyYamlBtn.click());
   await act(async () => copyStartBtn.click());
-  assert.equal(copied.length, 2);
-  assert.match(copied[0], /control_plane: https:\/\/jidoka\.example/);
-  assert.equal(copied[1], "jidoka runner start");
-  assert.equal(copyYamlBtn.getAttribute("aria-label"), "Copied");
-  assert.equal(copyStartBtn.getAttribute("aria-label"), "Copied");
+  expect(copied.length).toBe(2);
+  expect(copied[0]).toMatch(/control_plane: https:\/\/jidoka\.example/);
+  expect(copied[1]).toBe("jidoka runner start");
+  expect(copyYamlBtn.getAttribute("aria-label")).toBe("Copied");
+  expect(copyStartBtn.getAttribute("aria-label")).toBe("Copied");
 
   // Non-admin roles (member, viewer) must not see dead-end #/settings/tokens link.
   for (const role of [c.UserRole.MEMBER, c.UserRole.VIEWER]) {
     await act(async () => root.render(React.createElement(RunnersPage, { runners: [], queue: { waiting: 0 }, loaded: true, role })));
     const nonAdminPanel = document.querySelector('[data-slot="empty-state"]');
-    assert.ok(nonAdminPanel);
-    assert.equal(nonAdminPanel.querySelector('a[href="#/settings/tokens"]'), null, `${c.UserRole[role]} must not see admin-only Tokens link`);
-    assert.match(nonAdminPanel.textContent, /Ask an admin/);
+    expect(nonAdminPanel).toBeTruthy();
+    expect(nonAdminPanel.querySelector('a[href="#/settings/tokens"]'), `${c.UserRole[role]} must not see admin-only Tokens link`).toBe(null);
+    expect(nonAdminPanel.textContent).toMatch(/Ask an admin/);
   }
 });
 

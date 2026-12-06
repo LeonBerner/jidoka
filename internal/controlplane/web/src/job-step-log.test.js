@@ -1,8 +1,6 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
 
 // A JSDOM pane has no layout, so each test sets the pane's height and its
 // lines' height by hand, the way a browser would after a re-wrap.
@@ -12,11 +10,10 @@ async function mountLog(context) {
   const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await testVite();
-  const { StepLog } = await server.ssrLoadModule("/src/job/step.tsx");
+  const { StepLog } = await (await import("@/job/step"));
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -51,18 +48,18 @@ async function mountLog(context) {
 test("a log keeps following when its lines lengthen between its own pin and that pin's scroll event", async context => {
   const { layout, render, scroll } = await mountLog(context);
   await render("line 1\nline 2");
-  assert.equal(layout.scrollTop, 600, "a new log opens at its end");
+  expect(layout.scrollTop, "a new log opens at its end").toBe(600);
 
   // The mono face arrives and re-wraps the lines before the pin's scroll
   // event lands, so the event sees a log taller than the one it pinned.
   layout.scrollHeight = 1400;
   await scroll();
-  assert.equal(layout.scrollTop, 1000, "the log treats its own scroll as its own and pins to the new end");
+  expect(layout.scrollTop, "the log treats its own scroll as its own and pins to the new end").toBe(1000);
 
   await render("line 1\nline 2\nline 3");
   layout.scrollHeight = 1500;
   await render("line 1\nline 2\nline 3\nline 4");
-  assert.equal(layout.scrollTop, 1100, "and it goes on following new lines");
+  expect(layout.scrollTop, "and it goes on following new lines").toBe(1100);
 });
 
 test("a log stops following once the reader scrolls up, and follows again at the end", async context => {
@@ -71,10 +68,10 @@ test("a log stops following once the reader scrolls up, and follows again at the
   await scroll(200);
   layout.scrollHeight = 1200;
   await render("line 1\nline 2");
-  assert.equal(layout.scrollTop, 200, "the reader's place holds while new lines arrive");
+  expect(layout.scrollTop, "the reader's place holds while new lines arrive").toBe(200);
 
   await scroll(800);
   layout.scrollHeight = 1300;
   await render("line 1\nline 2\nline 3");
-  assert.equal(layout.scrollTop, 900, "back at the end, the log follows again");
+  expect(layout.scrollTop, "back at the end, the log follows again").toBe(900);
 });

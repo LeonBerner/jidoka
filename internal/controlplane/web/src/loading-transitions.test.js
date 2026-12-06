@@ -1,11 +1,9 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall, isSetupCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isAutomationsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isRunsCall, isSetupCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 
 function deferred() {
   let resolve;
@@ -32,9 +30,8 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsV
   }
   dom.window.localStorage.setItem("jidoka-jobs-view", jobsView);
   globalThis.fetch = fetchImpl;
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -45,7 +42,6 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsV
   });
   return {
     dom,
-    server,
     async render(element) {
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       const { createRoot } = await import("react-dom/client");
@@ -55,7 +51,7 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl, jobsV
     },
     async mountApp() {
       globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-      root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+      root = (await (await import("@/main"))).appRoot;
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       return root;
     },
@@ -80,14 +76,14 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
 
   // Before the sign-in check resolves, boot shell skeleton renders instead of null.
   const booting = () => document.querySelector('[role="status"][aria-busy="true"]');
-  await eventually(() => assert.match(booting()?.textContent || "", /Loading Jidoka/));
-  assert.ok(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting");
-  assert.ok(document.querySelectorAll('[data-slot="skeleton"]').length > 5);
-  assert.equal(document.querySelector("#token"), null);
+  await eventually(() => expect(booting()?.textContent || "").toMatch(/Loading Jidoka/));
+  expect(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting").toBeTruthy();
+  expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
+  expect(document.querySelector("#token")).toBe(null);
 
   await act(async () => authDeferred.resolve(c.reply(c.GetAuthStatusResponseSchema, c.authStatus())));
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
-  assert.equal(booting(), null);
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
+  expect(booting()).toBe(null);
 });
 
 test("Dashboard renders skeletons + reserved header control on cold load, and preserves data with refreshing indicator on filter changes", { timeout: 30000 }, async context => {
@@ -113,56 +109,55 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
   const env = await setupDOM(context, {
     url: "http://localhost/#/dashboard",
     fetchImpl: async (url, options) => new Promise(resolve => {
-      assert.ok(isInsightsCall(url, "GetStats"));
+      expect(isInsightsCall(url, "GetStats")).toBeTruthy();
       const { days, repository = "" } = connectRequest(url, options);
       pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
     }),
   });
 
-  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
+  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
   await env.render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
 
   // Cold load shows layout-matched skeleton and reserves repo-filter space; no bare Loading text or refresh spinner.
   const busy = () => document.querySelector('[role="tabpanel"][data-state="active"][aria-busy="true"]');
-  assert.ok(busy(), "the tab is busy while it loads");
-  assert.equal(busy().querySelector('[role="status"]').textContent, "Loading the dashboard");
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.ok(document.querySelector("header [data-repo-skeleton]"), "reserves repo filter width during cold load");
-  assert.equal(document.querySelector("[data-refresh]"), null, "no refresh indicator during cold load");
+  expect(busy(), "the tab is busy while it loads").toBeTruthy();
+  expect(busy().querySelector('[role="status"]').textContent).toBe("Loading the dashboard");
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+  expect(document.querySelector("header [data-repo-skeleton]"), "reserves repo filter width during cold load").toBeTruthy();
+  expect(document.querySelector("[data-refresh]"), "no refresh indicator during cold load").toBe(null);
   // The skeleton is the final layout: the four figures keep their labels, and every chart and table keeps its title.
-  assert.deepEqual([...busy().querySelectorAll("[data-slot=stat] dt")].map(label => label.textContent), ["PRs merged", "Cycle time", "Hands-free merges", "Jobs"]);
-  assert.deepEqual([...busy().querySelectorAll("[data-chart][aria-busy=true] h2")].map(title => title.textContent),
-    ["Pull requests per day", "Runs per day", "Jobs started per day", "Step runs per day", "By pipeline", "By repository", "By source"]);
+  expect([...busy().querySelectorAll("[data-slot=stat] dt")].map(label => label.textContent)).toStrictEqual(["PRs merged", "Cycle time", "Hands-free merges", "Jobs"]);
+  expect([...busy().querySelectorAll("[data-chart][aria-busy=true] h2")].map(title => title.textContent)).toStrictEqual(["Pull requests per day", "Runs per day", "Jobs started per day", "Step runs per day", "By pipeline", "By repository", "By source"]);
 
   // Switching tabs during cold load switches skeleton layout cleanly.
   await selectTab("Spending");
-  assert.deepEqual([...busy().querySelectorAll("[data-slot=stat] dt")].map(label => label.textContent), ["Total spend this month", "Spend (14 days)", "Cost per merged PR", "Tokens (14 days)"]);
+  expect([...busy().querySelectorAll("[data-slot=stat] dt")].map(label => label.textContent)).toStrictEqual(["Total spend this month", "Spend (14 days)", "Cost per merged PR", "Tokens (14 days)"]);
   await selectTab("Overview");
 
   // Resolve initial 14-day stats.
-  assert.equal(pending.length, 1);
+  expect(pending.length).toBe(1);
   await act(async () => pending.shift().resolve());
-  await eventually(() => assert.ok(document.querySelector('[data-tab="overview"]:not([aria-busy])')));
-  assert.equal(busy(), null);
-  assert.equal(document.querySelector("[data-repo-skeleton]"), null);
-  assert.ok(document.querySelector('select[aria-label="Repository"]'));
-  assert.match(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, /Jobs.*9/);
+  await eventually(() => expect(document.querySelector('[data-tab="overview"]:not([aria-busy])')).toBeTruthy());
+  expect(busy()).toBe(null);
+  expect(document.querySelector("[data-repo-skeleton]")).toBe(null);
+  expect(document.querySelector('select[aria-label="Repository"]')).toBeTruthy();
+  expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent).toMatch(/Jobs.*9/);
 
   // Switch time range to 7 days while request is held: previous data stays visible with refreshing indicator.
   const sevenDayBtn = [...document.querySelectorAll('[aria-label="Time range"] button')].find(btn => btn.textContent === "7 days");
   await act(async () => sevenDayBtn.click());
-  await eventually(() => assert.equal(pending.length, 1));
-  assert.equal(busy(), null, "filter change must not collapse to skeleton");
-  assert.ok(document.querySelector('[data-tab="overview"]'), "previous dashboard panel stays mounted");
-  assert.match(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, /Jobs.*9/, "previous numbers remain visible");
-  assert.equal(document.querySelector('[data-tab="overview"]').getAttribute("data-refreshing"), "true");
-  assert.ok(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]'));
+  await eventually(() => expect(pending.length).toBe(1));
+  expect(busy(), "filter change must not collapse to skeleton").toBe(null);
+  expect(document.querySelector('[data-tab="overview"]'), "previous dashboard panel stays mounted").toBeTruthy();
+  expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, "previous numbers remain visible").toMatch(/Jobs.*9/);
+  expect(document.querySelector('[data-tab="overview"]').getAttribute("data-refreshing")).toBe("true");
+  expect(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]')).toBeTruthy();
 
   // Resolve 7-day stats: numbers update and refreshing indicator clears.
   await act(async () => pending.shift().resolve());
-  await eventually(() => assert.match(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent, /Jobs.*3/));
-  assert.equal(document.querySelector("[data-refresh]"), null);
-  assert.equal(document.querySelector('[data-tab="overview"]').getAttribute("data-refreshing"), null);
+  await eventually(() => expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]').textContent).toMatch(/Jobs.*3/));
+  expect(document.querySelector("[data-refresh]")).toBe(null);
+  expect(document.querySelector('[data-tab="overview"]').getAttribute("data-refreshing")).toBe(null);
 
   // Change repository filter while request is held: previous data stays visible with refreshing indicator.
   const repoSelect = document.querySelector('select[aria-label="Repository"]');
@@ -170,12 +165,12 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
     repoSelect.value = "owner/app";
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await eventually(() => assert.equal(pending.length, 1));
-  assert.equal(pending[0].repository, "owner/app");
-  assert.ok(document.querySelector('[data-tab="overview"]'), "repo filter change preserves previous panel");
-  assert.ok(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]'));
+  await eventually(() => expect(pending.length).toBe(1));
+  expect(pending[0].repository).toBe("owner/app");
+  expect(document.querySelector('[data-tab="overview"]'), "repo filter change preserves previous panel").toBeTruthy();
+  expect(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]')).toBeTruthy();
   await act(async () => pending.shift().resolve());
-  await eventually(() => assert.equal(document.querySelector("[data-refresh]"), null));
+  await eventually(() => expect(document.querySelector("[data-refresh]")).toBe(null));
 });
 
 test("Jobs renders view-matched skeletons on cold load, never collapses on Board/List toggles, and preserves rows during filter/page fetches", { timeout: 30000 }, async context => {
@@ -207,66 +202,66 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     }),
   });
 
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  const { JobsPage } = await (await import("@/jobs/jobs-page"));
   await env.render(React.createElement(JobsPage, { runners: [], pageSize: 3, onSignedOut: () => {} }));
 
   // Cold load on Board renders 4-column board skeleton instead of bare Loading jobs.
-  assert.ok(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.equal(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-column]").length, 4);
+  expect(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+  expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-column]").length).toBe(4);
 
   // Toggling to List while still cold loading swaps to List skeleton, then back to Board.
   const listBtn = [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(btn => btn.textContent.includes("List"));
   const boardBtn = [...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].find(btn => btn.textContent.includes("Board"));
   await act(async () => listBtn.click());
-  assert.ok(document.querySelector("[data-jobs-skeleton][data-view='list'][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length, 6);
+  expect(document.querySelector("[data-jobs-skeleton][data-view='list'][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length).toBe(6);
   await act(async () => boardBtn.click());
-  assert.ok(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']"));
+  expect(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']")).toBeTruthy();
 
   // Resolve latest Board load.
-  await eventually(() => assert.ok(pending.some(req => asked(req).view === "JOB_LIST_VIEW_BOARD")));
+  await eventually(() => expect(pending.some(req => asked(req).view === "JOB_LIST_VIEW_BOARD")).toBeTruthy());
   const boardReq = pending.pop();
   pending.length = 0;
   await act(async () => boardReq.resolve(jobsReply({ jobs: boardJobs, total: 4, hasMore: true, doneTotal: 3 })));
-  await eventually(() => assert.equal(document.querySelectorAll("[data-job-card]").length, 2));
-  assert.equal(document.querySelector("[data-jobs-skeleton]"), null);
+  await eventually(() => expect(document.querySelectorAll("[data-job-card]").length).toBe(2));
+  expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
 
   // Toggle Board -> List while List fetch is held: List renders immediately with preserved jobs (no blank collapse) + refreshing indicator.
   await act(async () => listBtn.click());
-  await eventually(() => assert.ok(pending.some(req => asked(req).limit === 3 && !asked(req).offset)));
-  assert.equal(document.querySelector("[data-jobs-skeleton]"), null);
-  assert.equal(document.querySelectorAll("[data-job-row]").length, 2, "List immediately projects loaded jobs with no blank collapse");
-  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
-  assert.equal(document.querySelector("[data-jobs-body]").getAttribute("data-refreshing"), "true");
+  await eventually(() => expect(pending.some(req => asked(req).limit === 3 && !asked(req).offset)).toBeTruthy());
+  expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
+  expect(document.querySelectorAll("[data-job-row]").length, "List immediately projects loaded jobs with no blank collapse").toBe(2);
+  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
+  expect(document.querySelector("[data-jobs-body]").getAttribute("data-refreshing")).toBe("true");
 
   // Resolve List Page 1.
   await act(async () => pending.pop().resolve(jobsReply({ jobs: listPage1, total: 4, hasMore: true })));
-  await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 3));
-  assert.equal(document.querySelector('[aria-label="Refreshing Jobs"]'), null);
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(3));
+  expect(document.querySelector('[aria-label="Refreshing Jobs"]')).toBe(null);
 
   // Click Next page while Page 2 fetch is held: Page 1 rows stay visible with refreshing indicator.
   const nextBtn = [...document.querySelectorAll(`nav[aria-label="Jobs pages"] button`)].find(btn => btn.textContent.includes("Next"));
   await act(async () => nextBtn.click());
-  await eventually(() => assert.ok(pending.some(req => asked(req).offset === 3)));
-  assert.equal(document.querySelectorAll("[data-job-row]").length, 3, "previous page rows stay visible while next page loads");
-  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
+  await eventually(() => expect(pending.some(req => asked(req).offset === 3)).toBeTruthy());
+  expect(document.querySelectorAll("[data-job-row]").length, "previous page rows stay visible while next page loads").toBe(3);
+  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
 
   await act(async () => pending.pop().resolve(jobsReply({ jobs: listPage2, total: 4, offset: 3, hasMore: false })));
-  await eventually(() => assert.equal(document.querySelectorAll("[data-job-row]").length, 1));
-  assert.equal(document.querySelector('[aria-label="Refreshing Jobs"]'), null);
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(1));
+  expect(document.querySelector('[aria-label="Refreshing Jobs"]')).toBe(null);
 
   // Toggle back List -> Board while Board revalidation is held: cached Board renders immediately with zero blank flash.
   await act(async () => boardBtn.click());
-  assert.equal(document.querySelectorAll("[data-job-card]").length, 2, "cached Board snapshot renders immediately");
-  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
+  expect(document.querySelectorAll("[data-job-card]").length, "cached Board snapshot renders immediately").toBe(2);
+  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
 
   // Apply quick filter Failed while request is held: previous Board stays visible with refreshing indicator.
   const failedChip = document.querySelector('[aria-label="Show jobs that are"] [data-value="failed"]');
   await act(async () => failedChip.click());
-  await eventually(() => assert.ok(pending.some(req => asked(req).states?.join() === "JOB_STATE_FAILED")));
-  assert.equal(document.querySelectorAll("[data-job-card]").length, 2, "previous cards stay visible while filter fetches");
-  assert.ok(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]'));
+  await eventually(() => expect(pending.some(req => asked(req).states?.join() === "JOB_STATE_FAILED")).toBeTruthy());
+  expect(document.querySelectorAll("[data-job-card]").length, "previous cards stay visible while filter fetches").toBe(2);
+  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
 });
 
 test("Job detail and step log render layout-matched skeletons during cold loads", { timeout: 30000 }, async context => {
@@ -282,15 +277,15 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     },
   });
 
-  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.tsx");
+  const { JobPage } = await (await import("@/job/page"));
   await env.render(React.createElement(JobPage, { jobID: "t_99", onSignedOut: () => {} }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
-  assert.ok(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads");
-  assert.ok(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelector("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden"), "true");
-  assert.equal(document.querySelectorAll("[data-job-skeleton] [data-skeleton-node]").length, 4);
-  assert.equal(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length, 4);
+  expect(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads").toBeTruthy();
+  expect(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelector("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden")).toBe("true");
+  expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-node]").length).toBe(4);
+  expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length).toBe(4);
 
   // Resolve job detail with a running run that has no stages yet -> step list renders skeleton while events load.
   await act(async () => detailDeferred.resolve(c.reply(c.GetJobResponseSchema, c.getJob({
@@ -298,18 +293,18 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
     runs: [c.run({ id: "run_99", state: c.RunState.RUNNING, runner: "vm-1", startedAt: now })],
   }))));
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Build skeletons"));
-  assert.equal(document.querySelector("[data-job-skeleton]"), null);
-  assert.ok(document.querySelector("[data-steps-skeleton][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll("[data-steps-skeleton] [data-skeleton-step]").length, 3);
-  assert.equal(document.querySelector("[data-attempt-note]"), null, "no bare Loading steps note while skeleton shows");
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Build skeletons"));
+  expect(document.querySelector("[data-job-skeleton]")).toBe(null);
+  expect(document.querySelector("[data-steps-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-steps-skeleton] [data-skeleton-step]").length).toBe(3);
+  expect(document.querySelector("[data-attempt-note]"), "no bare Loading steps note while skeleton shows").toBe(null);
 
   // Resolve events -> step list replaces skeleton cleanly.
   await act(async () => eventsDeferred.resolve(c.reply(c.ListRunEventsResponseSchema, c.runEvents({
     events: [c.stepStarted("checkout", now), c.processOutput("cloned\n")],
   }))));
-  await eventually(() => assert.equal(document.querySelector("[data-steps-skeleton]"), null));
-  assert.match(document.querySelector("[data-log]")?.textContent || "", /cloned/);
+  await eventually(() => expect(document.querySelector("[data-steps-skeleton]")).toBe(null));
+  expect(document.querySelector("[data-log]")?.textContent || "").toMatch(/cloned/);
 });
 
 test("Runners and NewJob render layout-matched skeletons and Runners reserves subtitle height", { timeout: 30000 }, async context => {
@@ -324,24 +319,24 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
     },
   });
 
-  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.tsx");
+  const { RunnersPage } = await (await import("@/runners/runners-page"));
   let root = await env.render(React.createElement(RunnersPage, { runners: [], queue: null, loaded: false, error: "", onSignedOut: () => {} }));
-  assert.ok(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load");
-  assert.ok(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-row]").length, 3);
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
+  expect(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load").toBeTruthy();
+  expect(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-row]").length).toBe(3);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
   await act(async () => root.unmount());
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.tsx");
+  const { NewJobPage } = await (await import("@/new-job/new-job-page"));
   root = await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
-  assert.ok(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']"));
-  assert.ok(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place");
-  assert.equal(document.querySelector("h1").textContent, "New job", "the title shows while the form loads");
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
+  expect(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place").toBeTruthy();
+  expect(document.querySelector("h1").textContent, "the title shows while the form loads").toBe("New job");
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 
   await act(async () => pipelinesDeferred.resolve(connectReply({ defaultPipeline: "ship", pipelines: [{ name: "ship", steps: [{ name: "work" }] }] })));
-  await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
-  assert.equal(document.querySelector("[data-new-job-skeleton]"), null);
+  await eventually(() => expect(document.querySelector("#new-job-prompt")).toBeTruthy());
+  expect(document.querySelector("[data-new-job-skeleton]")).toBe(null);
 });
 
 test("Automations renders list skeleton and shows option loading + retryable errors in both Editor and Run dialogs", { timeout: 30000 }, async context => {
@@ -368,52 +363,52 @@ test("Automations renders list skeleton and shows option loading + retryable err
     },
   });
 
-  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.tsx");
+  const { AutomationsPage } = await (await import("@/automations/automations-page"));
   await env.render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
 
   // Cold load renders layout-matched automations skeleton.
-  assert.ok(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length, 4);
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
+  expect(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length).toBe(4);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 
   await act(async () => listDeferred.resolve(connectReply({ automations: [automation] })));
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 1));
-  assert.equal(document.querySelector("[data-automations-skeleton]"), null);
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
+  expect(document.querySelector("[data-automations-skeleton]")).toBe(null);
 
   // Open New automation dialog while options are pending -> shows skeletons + loading status.
   const newBtn = [...document.querySelectorAll("header button")].find(btn => btn.textContent.includes("New automation"));
   await act(async () => newBtn.click());
-  assert.ok(document.querySelector('[role="dialog"] [role="status"]'));
-  assert.equal(document.querySelectorAll('[role="dialog"] [data-slot="skeleton"]').length, 2);
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  expect(document.querySelectorAll('[role="dialog"] [data-slot="skeleton"]').length).toBe(2);
 
   // Reject options -> ErrorBanner with Retry renders inside AutomationEditorDialog.
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.match(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /repositories unavailable|pipelines unavailable/));
-  assert.equal(document.querySelector('[role="dialog"] [role="status"]'), null);
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBe(null);
 
   // Retry succeeds and populates selects.
   failOptions = false;
   editorOptionsDeferred = deferred();
   await act(async () => document.querySelector('[role="dialog"] [data-slot="error-banner"] button').click());
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-repo")));
-  assert.equal(document.querySelector('[role="dialog"] [data-slot="error-banner"]'), null);
+  await eventually(() => expect(document.querySelector("#automation-edit-repo")).toBeTruthy());
+  expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null);
   await act(async () => document.querySelector('[role="dialog"] button[aria-label="Close"]').click());
 
   // Open RunAutomationDialog -> shows loading status, surfaces loadError (not dropped), and retries cleanly.
   failOptions = true;
   editorOptionsDeferred = deferred();
   await act(async () => document.querySelector('button[aria-label="Run nightly-audit"]').click());
-  assert.ok(document.querySelector('[role="dialog"] [role="status"]'));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.match(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /repositories unavailable|pipelines unavailable/));
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
 
   failOptions = false;
   editorOptionsDeferred = deferred();
   await act(async () => document.querySelector('[role="dialog"] [data-slot="error-banner"] button').click());
   await act(async () => editorOptionsDeferred.resolve());
-  await eventually(() => assert.equal(document.querySelector('[role="dialog"] [data-slot="error-banner"]'), null));
-  assert.equal(document.querySelectorAll("#automation-run-repo option").length, 2);
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2);
 });
 
 test("Settings Account and Team show skeletons on cold load, preserve cached data across tab switches, and clear on sign-out", { timeout: 30000 }, async context => {
@@ -462,7 +457,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   });
 
   const release = async url => {
-    await eventually(() => assert.ok((pending.get(url) || []).length > 0, `expected pending request for ${url}`));
+    await eventually(() => expect((pending.get(url) || []).length > 0, `expected pending request for ${url}`).toBeTruthy());
     const resolvers = pending.get(url).splice(0);
     await act(async () => { for (const done of resolvers) done(); });
   };
@@ -475,56 +470,56 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await env.mountApp();
 
   // Cold load on My Account shows SettingsHead + SessionsSkeleton (no bare Loading sessions).
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "My Account"));
-  assert.ok(document.querySelector("[data-settings-sub]"));
-  assert.ok(document.querySelector("[data-settings-skeleton][role='status'][aria-busy='true']"));
-  assert.equal(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length, 2);
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
-  assert.equal(document.querySelector("[data-settings-refresh]"), null);
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My Account"));
+  expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+  expect(document.querySelector("[data-settings-refresh]")).toBe(null);
 
   await release(sessionsPath);
-  await eventually(() => assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome v1/));
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/));
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
 
   // Cold load on Team shows SettingsHead + TeamMembersSkeleton + TeamInvitesSkeleton.
   await go("#/settings/team");
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Team"));
-  assert.ok(document.querySelector("[data-settings-sub]"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
   const skeletons = [...document.querySelectorAll("[data-settings-skeleton][role='status'][aria-busy='true']")];
-  assert.deepEqual(skeletons.map(skeleton => skeleton.querySelectorAll("[data-skeleton-row]").length), [3, 2], "members, then invites, in the shape of their tables");
-  assert.equal(document.querySelector("p.page-note[role='status']"), null);
+  expect(skeletons.map(skeleton => skeleton.querySelectorAll("[data-skeleton-row]").length), "members, then invites, in the shape of their tables").toStrictEqual([3, 2]);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 
   await release(membersPath);
   await release(invitesPath);
-  await eventually(() => assert.match(document.querySelector('tr[data-member="boss"]')?.textContent || "", /Boss v1/));
-  assert.ok(document.querySelector('tr[data-invite="inv_1"]'));
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/));
+  expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy();
 
   // Switch back to My Account while requests are held: cached sessions render immediately with refresh spinner.
   sessionAgent = "Chrome v2";
   await go("#/settings/account");
-  assert.equal(document.querySelector("h1")?.textContent, "My Account");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "Account renders cached sessions immediately");
-  assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome v1/);
-  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing My Account"]'));
+  expect(document.querySelector("h1")?.textContent).toBe("My Account");
+  expect(document.querySelector("[data-settings-skeleton]"), "Account renders cached sessions immediately").toBe(null);
+  expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing My Account"]')).toBeTruthy();
   await release(sessionsPath);
-  await eventually(() => assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome v2/));
-  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   // Switch back to Team while requests are held: cached members & invites render immediately with refresh spinner.
   memberName = "Boss v2";
   await go("#/settings/team");
-  assert.equal(document.querySelector("h1")?.textContent, "Team");
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "Team renders cached content immediately");
-  assert.match(document.querySelector('tr[data-member="boss"]')?.textContent || "", /Boss v1/);
-  assert.ok(document.querySelector('[data-settings-refresh][aria-label="Refreshing Team"]'));
+  expect(document.querySelector("h1")?.textContent).toBe("Team");
+  expect(document.querySelector("[data-settings-skeleton]"), "Team renders cached content immediately").toBe(null);
+  expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Team"]')).toBeTruthy();
   await release(membersPath);
   await release(invitesPath);
-  await eventually(() => assert.match(document.querySelector('tr[data-member="boss"]')?.textContent || "", /Boss v2/));
-  await eventually(() => assert.equal(document.querySelector("[data-settings-refresh]"), null));
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   // Sign out clears useResource cache so Team cold-loads with skeletons on next sign-in.
   await act(async () => document.querySelector('button[aria-label="Sign out"]').click());
-  await eventually(() => assert.ok(document.querySelector("#token")));
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   const tokenInput = document.querySelector("#token");
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tokenInput), "value").set;
   await act(async () => {
@@ -532,8 +527,8 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
     tokenInput.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
   await act(async () => document.querySelector("form button").click());
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Team"));
-  assert.equal(document.querySelectorAll("[data-settings-skeleton]").length, 2, "Team cache cleared on sign-out");
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  expect(document.querySelectorAll("[data-settings-skeleton]").length, "Team cache cleared on sign-out").toBe(2);
 });
 
 // selectTab picks a dashboard tab the way a pointer does: Radix tabs switch on

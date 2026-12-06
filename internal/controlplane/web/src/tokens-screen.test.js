@@ -2,15 +2,13 @@
 // Table, the one-time secret on the attention tint with a CopyButton,
 // regenerating and revoking asked in place with what stops working, loading,
 // empty and error states, and nothing drawn outside the tokens.
-import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { connectFailure, connectRequest, contract } from "./test-fixtures.js";
-import { testVite } from "./test-vite.js";
+import { apiToken, connectFailure, connectRequest, create, ListTokensResponseSchema, RegenerateTokenResponseSchema, reply, RevokeTokenResponseSchema, TokenRole, TokenScope } from "./test-fixtures.js";
+import { srcDir } from "./test-files.js";
 
-const { ListTokensResponseSchema, RegenerateTokenResponseSchema, RevokeTokenResponseSchema, TokenRole, TokenScope, apiToken, create, reply } = await contract();
 
 // answer is a reply to a Connect call: the message of a schema, as the control
 // plane sends it.
@@ -41,10 +39,9 @@ async function mount(context, routes) {
     return route ? route() : connectFailure("not_found", `unexpected ${procedure}`);
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [global, descriptor] of previous) {
@@ -52,8 +49,8 @@ async function mount(context, routes) {
       else delete globalThis[global];
     }
   });
-  (await server.ssrLoadModule("/src/settings/use-resource.ts")).clearSettingsCache();
-  const { TokensPage } = await server.ssrLoadModule("/src/settings/tokens/tokens-page.tsx");
+  (await (await import("@/settings/use-resource"))).clearSettingsCache();
+  const { TokensPage } = await (await import("@/settings/tokens/tokens-page"));
   await act(async () => root.render(React.createElement(TokensPage, { onSignedOut: () => {} })));
   return { calls };
 }
@@ -69,29 +66,29 @@ const tokens = [
 
 test("tokens are a Table with neutral badges, a mono prefix and when each was made and used", { timeout: 30000 }, async context => {
   await mount(context, { "TokenService/ListTokens": () => answer(ListTokensResponseSchema, { tokens }) });
-  await eventually(() => assert.equal(rows().length, 2));
+  await eventually(() => expect(rows().length).toBe(2));
   const heads = [...document.querySelectorAll('table[aria-label="Tokens"] thead th')].map(head => head.textContent);
-  assert.deepEqual(heads, ["Token", "Prefix", "Created", "Last used", "Actions"]);
+  expect(heads).toStrictEqual(["Token", "Prefix", "Created", "Last used", "Actions"]);
   const [runner, bot] = rows();
-  assert.equal(runner.querySelector("th[scope=row]").textContent.startsWith("build-02"), true, "the name heads its row");
-  assert.deepEqual([...bot.querySelectorAll("[data-slot=badge]")].map(badge => badge.textContent), ["Bot", "Runs jobs"]);
-  assert.equal(document.querySelector('table[aria-label="Tokens"] [data-andon]'), null, "a role is not a state");
-  assert.equal(runner.querySelector("[data-slot=code]").textContent, "mch_8d3f…");
-  assert.match(bot.textContent, /Never/, "a token never used says so");
-  assert.equal(document.querySelector("[data-slot=disclosure]").open, false, "revoked tokens are folded away");
+  expect(runner.querySelector("th[scope=row]").textContent.startsWith("build-02"), "the name heads its row").toBe(true);
+  expect([...bot.querySelectorAll("[data-slot=badge]")].map(badge => badge.textContent)).toStrictEqual(["Bot", "Runs jobs"]);
+  expect(document.querySelector('table[aria-label="Tokens"] [data-andon]'), "a role is not a state").toBe(null);
+  expect(runner.querySelector("[data-slot=code]").textContent).toBe("mch_8d3f…");
+  expect(bot.textContent, "a token never used says so").toMatch(/Never/);
+  expect(document.querySelector("[data-slot=disclosure]").open, "revoked tokens are folded away").toBe(false);
 });
 
 test("with no active token the page says what belongs there and keeps New token and the revoked ones", { timeout: 30000 }, async context => {
   await mount(context, { "TokenService/ListTokens": () => answer(ListTokensResponseSchema, { tokens: [tokens[2]] }) });
-  await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
+  await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   const empty = document.querySelector("[data-slot=empty-state]");
-  assert.equal(empty.querySelector("h2").textContent, "No active tokens");
-  assert.match(empty.textContent, /Make one with New token/);
-  assert.equal(empty.querySelector("[data-hairline]"), null);
-  assert.ok(button(document, "New token"), "the one action that fills it");
-  assert.equal(document.querySelector('table[aria-label="Tokens"]'), null);
-  assert.match(document.querySelector("[data-settings-sub]").textContent, /0 active tokens, 1 revoked/);
-  assert.ok(document.querySelector('table[aria-label="Revoked tokens"] tr[data-revoked]'));
+  expect(empty.querySelector("h2").textContent).toBe("No active tokens");
+  expect(empty.textContent).toMatch(/Make one with New token/);
+  expect(empty.querySelector("[data-hairline]")).toBe(null);
+  expect(button(document, "New token"), "the one action that fills it").toBeTruthy();
+  expect(document.querySelector('table[aria-label="Tokens"]')).toBe(null);
+  expect(document.querySelector("[data-settings-sub]").textContent).toMatch(/0 active tokens, 1 revoked/);
+  expect(document.querySelector('table[aria-label="Revoked tokens"] tr[data-revoked]')).toBeTruthy();
 });
 
 test("tokens that fail to load say why with Retry, and Retry loads them", { timeout: 30000 }, async context => {
@@ -99,15 +96,15 @@ test("tokens that fail to load say why with Retry, and Retry loads them", { time
   await mount(context, {
     "TokenService/ListTokens": () => (fail ? connectFailure("internal", "couldn’t load tokens: the database did not answer") : answer(ListTokensResponseSchema, { tokens })),
   });
-  await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBeTruthy());
   const banner = document.querySelector("[data-slot=error-banner]");
-  assert.match(banner.textContent, /Couldn’t load tokens: the database did not answer\./);
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "an error replaces the skeleton");
-  assert.equal(button(document, "New token"), undefined, "nothing to add to until the list loads");
+  expect(banner.textContent).toMatch(/Couldn’t load tokens: the database did not answer\./);
+  expect(document.querySelector("[data-settings-skeleton]"), "an error replaces the skeleton").toBe(null);
+  expect(button(document, "New token"), "nothing to add to until the list loads").toBe(undefined);
   fail = false;
   await act(async () => button(banner, "Retry").click());
-  await eventually(() => assert.equal(rows().length, 2));
-  assert.equal(document.querySelector("[data-slot=error-banner]"), null);
+  await eventually(() => expect(rows().length).toBe(2));
+  expect(document.querySelector("[data-slot=error-banner]")).toBe(null);
 });
 
 test("a failed regenerate keeps the question open and says why; revoking a token puts its secret away", { timeout: 30000 }, async context => {
@@ -119,25 +116,25 @@ test("a failed regenerate keeps the question open and says why; revoking a token
       : answer(RegenerateTokenResponseSchema, { secret: "mch_9f9f_secret", token: tokens[0], tokens })),
     "TokenService/RevokeToken": () => answer(RevokeTokenResponseSchema, { tokens: tokens.map(token => (token.name === "build-02" ? apiToken({ ...token, revokedAt: "2026-06-01T12:00:00Z" }) : token)) }),
   });
-  await eventually(() => assert.equal(rows().length, 2));
+  await eventually(() => expect(rows().length).toBe(2));
   await act(async () => document.querySelector('[aria-label="Regenerate build-02"]').click());
   const question = () => document.querySelector('[aria-label="Regenerate build-02?"]');
   await act(async () => button(question(), "Regenerate token").click());
-  await eventually(() => assert.match(document.querySelector("[data-slot=error-banner]")?.textContent || "", /The database did not answer\./));
-  assert.ok(question(), "the question stays, so it can be asked again");
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")?.textContent || "").toMatch(/The database did not answer\./));
+  expect(question(), "the question stays, so it can be asked again").toBeTruthy();
 
   regenerateFails = false;
   await act(async () => button(question(), "Regenerate token").click());
-  await eventually(() => assert.ok(document.querySelector("[data-token-secret]")));
-  assert.equal(document.querySelector("[data-slot=error-banner]"), null, "a later success clears the error");
-  assert.equal(document.querySelector('[data-token-secret] input').value, "mch_9f9f_secret");
-  assert.ok(document.querySelector('[data-token-secret] [data-slot="copy-status"]'), "the secret has a CopyButton");
+  await eventually(() => expect(document.querySelector("[data-token-secret]")).toBeTruthy());
+  expect(document.querySelector("[data-slot=error-banner]"), "a later success clears the error").toBe(null);
+  expect(document.querySelector('[data-token-secret] input').value).toBe("mch_9f9f_secret");
+  expect(document.querySelector('[data-token-secret] [data-slot="copy-status"]'), "the secret has a CopyButton").toBeTruthy();
 
   await act(async () => document.querySelector('[aria-label="Revoke build-02"]').click());
   await act(async () => button(document.querySelector('[aria-label="Revoke build-02?"]'), "Revoke token").click());
-  await eventually(() => assert.equal(rows().length, 1));
-  assert.equal(document.querySelector("[data-token-secret]"), null, "a revoked token's secret is no use, so it goes");
-  assert.deepEqual(calls, [
+  await eventually(() => expect(rows().length).toBe(1));
+  expect(document.querySelector("[data-token-secret]"), "a revoked token's secret is no use, so it goes").toBe(null);
+  expect(calls).toStrictEqual([
     ["TokenService/RegenerateToken", { name: "build-02" }],
     ["TokenService/RegenerateToken", { name: "build-02" }],
     ["TokenService/RevokeToken", { name: "build-02" }],
@@ -146,15 +143,15 @@ test("a failed regenerate keeps the question open and says why; revoking a token
 
 test("Tokens draws on the tokens alone: no legacy class, colour literal or length in its JSX", async () => {
   const folder = "./settings/tokens/";
-  const files = (await readdir(new URL(folder, import.meta.url))).map(name => folder + name);
+  const files = (await readdir(new URL(folder, srcDir))).map(name => folder + name);
   const legacy = /\b(?:pill|list|empty|page-note|page-sub|ticket-meta|form-error|panel|field-label|field-control|skeleton|skeleton-[\w-]+|settings-[\w-]+|token-[\w-]+|state-working|text-danger)\b/;
   for (const file of files) {
-    const code = (await readFile(new URL(file, import.meta.url), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) assert.doesNotMatch(classes, legacy, `${file} uses a legacy class: ${classes}`);
-    assert.doesNotMatch(code, /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i, `${file} has a colour literal`);
-    assert.doesNotMatch(code, /\d(?:px|rem)\b|style=\{/, `${file} has a raw length or an inline style`);
-    assert.doesNotMatch(code, /components\/legacy/, `${file} imports a legacy component`);
+    const code = (await readFile(new URL(file, srcDir), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
+    expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);
+    expect(code, `${file} has a raw length or an inline style`).not.toMatch(/\d(?:px|rem)\b|style=\{/);
+    expect(code, `${file} imports a legacy component`).not.toMatch(/components\/legacy/);
   }
-  const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
-  assert.doesNotMatch(styles, /\.token-/, "the screen's styles.css block is gone");
+  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
+  expect(styles, "the screen's styles.css block is gone").not.toMatch(/\.token-/);
 });

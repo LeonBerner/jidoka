@@ -1,198 +1,190 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectRequest, contract, isInsightsCall } from "./test-fixtures.js";
+import { connectRequest, isInsightsCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 // dashboard.ts imports TypeScript, so it loads through Vite.
-const {
+import {
   autoMergeRate, availableRepos, dailyTouchTrend, dashboardEmptyState, dayLabel, detailParts, doneRate, emptyNote, formatCostPerPR,
   formatMedianCost, formatMillis, formatPercent, formatRatio, formatSpend, formatTokens, formatUSD,
   handsFreeDetail, handsFreeMerges, hasDashboardActivity, jobsDetail, linePoints, mergeGateRiskParts, mergedWindow, modelLabel, monthLabel, niceMax,
   runsActiveDetail, runsOn, sortBySpend, sparkPoints, spendShare, statsView, stepDays, stepSeries,
   touchParts, unreportedNote,
-} = await (await testVite()).ssrLoadModule("/src/dashboard.ts");
+} from "@/dashboard";
 
 test("chart tops are round numbers above the data", () => {
-  assert.equal(niceMax(0), 1);
-  assert.equal(niceMax(1), 1);
-  assert.equal(niceMax(3), 5);
-  assert.equal(niceMax(7), 10);
-  assert.equal(niceMax(12), 20);
-  assert.equal(niceMax(240), 500);
-  assert.equal(niceMax(0.35), 0.5);
-  assert.equal(niceMax(1.4), 2);
+  expect(niceMax(0)).toBe(1);
+  expect(niceMax(1)).toBe(1);
+  expect(niceMax(3)).toBe(5);
+  expect(niceMax(7)).toBe(10);
+  expect(niceMax(12)).toBe(20);
+  expect(niceMax(240)).toBe(500);
+  expect(niceMax(0.35)).toBe(0.5);
+  expect(niceMax(1.4)).toBe(2);
 });
 
 test("numbers read plainly, and missing ones say so", () => {
-  assert.equal(formatPercent(0.876), "88%");
-  assert.equal(formatPercent(null), "None yet");
-  assert.equal(formatMillis(125_000), "2m 5s");
-  assert.equal(formatMillis(null), "None yet");
-  assert.equal(formatTokens(950), "950");
-  assert.equal(formatTokens(12_345), "12k");
-  assert.equal(formatTokens(4_100_000), "4.1M");
+  expect(formatPercent(0.876)).toBe("88%");
+  expect(formatPercent(null)).toBe("None yet");
+  expect(formatMillis(125_000)).toBe("2m 5s");
+  expect(formatMillis(null)).toBe("None yet");
+  expect(formatTokens(950)).toBe("950");
+  expect(formatTokens(12_345)).toBe("12k");
+  expect(formatTokens(4_100_000)).toBe("4.1M");
 });
 
 test("spend formatting never presents unknown-cost harnesses as $0.00", () => {
-  assert.equal(formatUSD(0.004), "$0.004");
-  assert.equal(formatUSD(0.42), "$0.42");
-  assert.equal(formatUSD(1234.5), "$1,234.50");
-  assert.equal(formatUSD(null), "None yet");
+  expect(formatUSD(0.004)).toBe("$0.004");
+  expect(formatUSD(0.42)).toBe("$0.42");
+  expect(formatUSD(1234.5)).toBe("$1,234.50");
+  expect(formatUSD(null)).toBe("None yet");
 
-  assert.equal(formatSpend({ costUsd: 12.5, hasCost: true, costUnknown: 0 }), "$12.50");
-  assert.equal(formatSpend({ costUsd: 12.5, hasCost: true, costUnknown: 2 }), "$12.50+");
-  assert.equal(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 3, tokens: 45_000 }), "Not reported");
-  assert.equal(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 0, tokens: 12_000 }), "Not reported");
-  assert.equal(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 0, tokens: 0 }), "None yet");
+  expect(formatSpend({ costUsd: 12.5, hasCost: true, costUnknown: 0 })).toBe("$12.50");
+  expect(formatSpend({ costUsd: 12.5, hasCost: true, costUnknown: 2 })).toBe("$12.50+");
+  expect(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 3, tokens: 45_000 })).toBe("Not reported");
+  expect(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 0, tokens: 12_000 })).toBe("Not reported");
+  expect(formatSpend({ costUsd: 0, hasCost: false, costUnknown: 0, tokens: 0 })).toBe("None yet");
 
-  assert.equal(formatMedianCost({ medianCostUsd: 0.25, hasCost: true, costUnknown: 0 }), "$0.25");
-  assert.equal(formatMedianCost({ medianCostUsd: 0.25, hasCost: true, costUnknown: 1 }), "$0.25+");
-  assert.equal(formatMedianCost({ hasCost: false, costUnknown: 2 }), "Not reported");
-  assert.equal(formatMedianCost({ hasCost: false, costUnknown: 0 }), "None yet");
+  expect(formatMedianCost({ medianCostUsd: 0.25, hasCost: true, costUnknown: 0 })).toBe("$0.25");
+  expect(formatMedianCost({ medianCostUsd: 0.25, hasCost: true, costUnknown: 1 })).toBe("$0.25+");
+  expect(formatMedianCost({ hasCost: false, costUnknown: 2 })).toBe("Not reported");
+  expect(formatMedianCost({ hasCost: false, costUnknown: 0 })).toBe("None yet");
 
-  assert.equal(formatCostPerPR(1.5, { mergedPRs: 2, costUnknown: 0 }), "$1.50");
-  assert.equal(formatCostPerPR(1.5, { mergedPRs: 2, costUnknown: 1 }), "$1.50+");
-  assert.equal(formatCostPerPR(null, { mergedPRs: 2, costUnknown: 2 }), "Not reported");
-  assert.equal(formatCostPerPR(null, { mergedPRs: 3, costUnknown: 3, tokens: 15_300_000 }), "5.1M / PR");
-  assert.equal(formatCostPerPR(null, { mergedPRs: 3, costUnknown: 3, tokens: 1_000 }), "333 / PR");
-  assert.equal(formatCostPerPR(null, { mergedPRs: 0, costUnknown: 2, tokens: 50_000 }), "None yet");
+  expect(formatCostPerPR(1.5, { mergedPRs: 2, costUnknown: 0 })).toBe("$1.50");
+  expect(formatCostPerPR(1.5, { mergedPRs: 2, costUnknown: 1 })).toBe("$1.50+");
+  expect(formatCostPerPR(null, { mergedPRs: 2, costUnknown: 2 })).toBe("Not reported");
+  expect(formatCostPerPR(null, { mergedPRs: 3, costUnknown: 3, tokens: 15_300_000 })).toBe("5.1M / PR");
+  expect(formatCostPerPR(null, { mergedPRs: 3, costUnknown: 3, tokens: 1_000 })).toBe("333 / PR");
+  expect(formatCostPerPR(null, { mergedPRs: 0, costUnknown: 2, tokens: 50_000 })).toBe("None yet");
 
-  assert.equal(unreportedNote(0), "");
-  assert.equal(unreportedNote(1), "1 run unreported");
-  assert.equal(unreportedNote(3, "step"), "3 steps unreported");
+  expect(unreportedNote(0)).toBe("");
+  expect(unreportedNote(1)).toBe("1 run unreported");
+  expect(unreportedNote(3, "step")).toBe("3 steps unreported");
 });
 
 test("overview factory output helpers compute today/7d merges, hands-free detail, and empty states", () => {
-  assert.deepEqual(mergedWindow([]), { today: 0, last7d: 0 });
-  assert.deepEqual(mergedWindow([{ merged: 2 }, { merged: 1 }]), { today: 1, last7d: 3 });
-  assert.deepEqual(
-    mergedWindow([
+  expect(mergedWindow([])).toStrictEqual({ today: 0, last7d: 0 });
+  expect(mergedWindow([{ merged: 2 }, { merged: 1 }])).toStrictEqual({ today: 1, last7d: 3 });
+  expect(mergedWindow([
       { merged: 5 }, // 8 days ago (excluded from last 7d)
       { merged: 1 }, { merged: 0 }, { merged: 2 }, { merged: 1 }, { merged: 0 }, { merged: 3 }, { merged: 2 },
-    ]),
-    { today: 2, last7d: 9 },
-  );
+    ])).toStrictEqual({ today: 2, last7d: 9 });
 
-  assert.deepEqual(handsFreeMerges({ merged: 4, reviewed: 1 }), { merged: 4, auto: 3, rate: 0.75 });
-  assert.deepEqual(handsFreeMerges({ merged: 3, reviewed: 0 }), { merged: 3, auto: 3, rate: 1 });
+  expect(handsFreeMerges({ merged: 4, reviewed: 1 })).toStrictEqual({ merged: 4, auto: 3, rate: 0.75 });
+  expect(handsFreeMerges({ merged: 3, reviewed: 0 })).toStrictEqual({ merged: 3, auto: 3, rate: 1 });
   const noMerges = handsFreeMerges({ merged: 0, reviewed: 0 });
-  assert.equal(noMerges.merged, 0);
-  assert.equal(noMerges.auto, 0);
-  assert.ok(Number.isNaN(noMerges.rate));
+  expect(noMerges.merged).toBe(0);
+  expect(noMerges.auto).toBe(0);
+  expect(Number.isNaN(noMerges.rate)).toBeTruthy();
 
-  assert.equal(handsFreeDetail({ merged: 3, reviewed: 2 }, { rescued: 2 }), "1 of 3 merged PRs, 2 PR Steward saves");
-  assert.equal(handsFreeDetail({ merged: 1, reviewed: 0 }, { rescued: 1 }), "1 of 1 merged PR, 1 PR Steward save");
-  assert.equal(handsFreeDetail({ merged: 2, reviewed: 1 }, { rescued: 0 }), "1 of 2 merged PRs, 0 PR Steward saves");
-  assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 1 }), "No merged PRs, 1 PR Steward save");
-  assert.equal(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 0 }), "No merged PRs");
+  expect(handsFreeDetail({ merged: 3, reviewed: 2 }, { rescued: 2 })).toBe("1 of 3 merged PRs, 2 PR Steward saves");
+  expect(handsFreeDetail({ merged: 1, reviewed: 0 }, { rescued: 1 })).toBe("1 of 1 merged PR, 1 PR Steward save");
+  expect(handsFreeDetail({ merged: 2, reviewed: 1 }, { rescued: 0 })).toBe("1 of 2 merged PRs, 0 PR Steward saves");
+  expect(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 1 })).toBe("No merged PRs, 1 PR Steward save");
+  expect(handsFreeDetail({ merged: 0, reviewed: 0 }, { rescued: 0 })).toBe("No merged PRs");
 
-  assert.equal(hasDashboardActivity({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 } }), false);
-  assert.equal(hasDashboardActivity({ jobs: { total: 1 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 } }), true);
-  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: [] }), "workspace");
-  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: ["owner/app"] }), "filtered");
-  assert.equal(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: [] }, { repo: "owner/app" }), "filtered");
-  assert.equal(dashboardEmptyState({ jobs: { total: 2 }, runs: { total: 2 }, pullRequests: { opened: 1, merged: 1 }, repositories: ["owner/app"] }), null);
+  expect(hasDashboardActivity({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 } })).toBe(false);
+  expect(hasDashboardActivity({ jobs: { total: 1 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 } })).toBe(true);
+  expect(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: [] })).toBe("workspace");
+  expect(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: ["owner/app"] })).toBe("filtered");
+  expect(dashboardEmptyState({ jobs: { total: 0 }, runs: { total: 0 }, pullRequests: { opened: 0, merged: 0 }, repositories: [] }, { repo: "owner/app" })).toBe("filtered");
+  expect(dashboardEmptyState({ jobs: { total: 2 }, runs: { total: 2 }, pullRequests: { opened: 1, merged: 1 }, repositories: ["owner/app"] })).toBe(null);
 });
 
 test("model, month, repo and spend helpers handle defaults cleanly", () => {
-  assert.equal(monthLabel("2026-11"), "Nov 2026");
-  assert.equal(monthLabel(""), "This month");
-  assert.equal(modelLabel({ harness: "claude", model: "claude-opus-5-5" }), "claude-opus-5-5");
-  assert.equal(modelLabel({ harness: "agy", model: "" }), "Antigravity default");
-  assert.equal(spendShare(2, 8), 0.25);
-  assert.ok(Number.isNaN(spendShare(0, 0)));
-  assert.deepEqual(
-    sortBySpend([{ name: "a", costUsd: 1, tokens: 50 }, { name: "b", costUsd: 4, tokens: 10 }, { name: "c", costUsd: 0, tokens: 90 }]).map(x => x.name),
-    ["b", "a", "c"],
-  );
-  assert.deepEqual(dailyTouchTrend([{ merged: 2, touches: 3 }, { merged: 0, touches: 0 }, { merged: 1, touches: 2 }]), [1.5, 0, 2]);
-  assert.deepEqual(availableRepos({ repositories: ["owner/b", "owner/a"] }, ""), ["owner/a", "owner/b"]);
-  assert.deepEqual(availableRepos({ repositories: ["owner/only"] }, "owner/selected"), ["owner/only", "owner/selected"]);
+  expect(monthLabel("2026-11")).toBe("Nov 2026");
+  expect(monthLabel("")).toBe("This month");
+  expect(modelLabel({ harness: "claude", model: "claude-opus-5-5" })).toBe("claude-opus-5-5");
+  expect(modelLabel({ harness: "agy", model: "" })).toBe("Antigravity default");
+  expect(spendShare(2, 8)).toBe(0.25);
+  expect(Number.isNaN(spendShare(0, 0))).toBeTruthy();
+  expect(sortBySpend([{ name: "a", costUsd: 1, tokens: 50 }, { name: "b", costUsd: 4, tokens: 10 }, { name: "c", costUsd: 0, tokens: 90 }]).map(x => x.name)).toStrictEqual(["b", "a", "c"]);
+  expect(dailyTouchTrend([{ merged: 2, touches: 3 }, { merged: 0, touches: 0 }, { merged: 1, touches: 2 }])).toStrictEqual([1.5, 0, 2]);
+  expect(availableRepos({ repositories: ["owner/b", "owner/a"] }, "")).toStrictEqual(["owner/a", "owner/b"]);
+  expect(availableRepos({ repositories: ["owner/only"] }, "owner/selected")).toStrictEqual(["owner/only", "owner/selected"]);
 });
 
 test("a day's runs add up its outcomes", () => {
-  assert.equal(runsOn({ succeeded: 3, failed: 1, cancelled: 2 }), 6);
-  assert.equal(dayLabel("2026-11-18"), "Nov 18");
+  expect(runsOn({ succeeded: 3, failed: 1, cancelled: 2 })).toBe(6);
+  expect(dayLabel("2026-11-18")).toBe("Nov 18");
 });
 
 test("done rate leaves out jobs still running or waiting at a gate", () => {
-  assert.equal(doneRate({ jobs: { total: 6, active: 2, waiting: 1, done: 2, failed: 1 } }), 2 / 3);
-  assert.ok(Number.isNaN(doneRate({ jobs: { total: 2, active: 1, waiting: 1 } })));
+  expect(doneRate({ jobs: { total: 6, active: 2, waiting: 1, done: 2, failed: 1 } })).toBe(2 / 3);
+  expect(Number.isNaN(doneRate({ jobs: { total: 2, active: 1, waiting: 1 } }))).toBeTruthy();
 });
 
 test("jobsDetail and runsActiveDetail surface waiting counts only when waiting jobs exist", () => {
-  assert.equal(jobsDetail({ done: 5, active: 1, waiting: 0, failed: 2 }, 0.875), "1 active, 88% run success");
-  assert.equal(jobsDetail({ done: 5, active: 1, failed: 2 }, 1), "1 active, 100% run success");
-  assert.equal(jobsDetail({ done: 5, active: 1, waiting: 3, failed: 2 }, 0.8), "1 active, 3 waiting, 80% run success");
-  assert.equal(jobsDetail({ done: 0, active: 2, waiting: 0, failed: 0 }, null), "2 active, No finished runs");
-  assert.equal(runsActiveDetail({ active: 2, waiting: 0 }), "2 jobs active");
-  assert.equal(runsActiveDetail({ active: 2 }), "2 jobs active");
-  assert.equal(runsActiveDetail({ active: 2, waiting: 3 }), "2 jobs active, 3 waiting");
+  expect(jobsDetail({ done: 5, active: 1, waiting: 0, failed: 2 }, 0.875)).toBe("1 active, 88% run success");
+  expect(jobsDetail({ done: 5, active: 1, failed: 2 }, 1)).toBe("1 active, 100% run success");
+  expect(jobsDetail({ done: 5, active: 1, waiting: 3, failed: 2 }, 0.8)).toBe("1 active, 3 waiting, 80% run success");
+  expect(jobsDetail({ done: 0, active: 2, waiting: 0, failed: 0 }, null)).toBe("2 active, No finished runs");
+  expect(runsActiveDetail({ active: 2, waiting: 0 })).toBe("2 jobs active");
+  expect(runsActiveDetail({ active: 2 })).toBe("2 jobs active");
+  expect(runsActiveDetail({ active: 2, waiting: 3 })).toBe("2 jobs active, 3 waiting");
 });
 
 test("a sparkline spans its box, with the largest day at the top", () => {
-  assert.deepEqual(sparkPoints([0, 5, 10], 100, 32), [[0, 32], [50, 16], [100, 0]]);
-  assert.deepEqual(sparkPoints([0, 0], 100, 32), [[0, 32], [100, 32]], "an empty range lies flat on the floor");
-  assert.deepEqual(sparkPoints([4], 100, 32), [], "one day has no shape to draw");
+  expect(sparkPoints([0, 5, 10], 100, 32)).toStrictEqual([[0, 32], [50, 16], [100, 0]]);
+  expect(sparkPoints([0, 0], 100, 32), "an empty range lies flat on the floor").toStrictEqual([[0, 32], [100, 32]]);
+  expect(sparkPoints([4], 100, 32), "one day has no shape to draw").toStrictEqual([]);
 });
 
 test("touches per pull request read as a short number", () => {
-  assert.equal(formatRatio(0), "0");
-  assert.equal(formatRatio(1.25), "1.3");
-  assert.equal(formatRatio(3), "3");
-  assert.equal(formatRatio(12.4), "12");
-  assert.equal(formatRatio(null), "None yet");
-  assert.equal(touchParts({ replies: 1, reruns: 2, reviews: 0 }), "1 reply, 2 reruns, 0 reviews");
+  expect(formatRatio(0)).toBe("0");
+  expect(formatRatio(1.25)).toBe("1.3");
+  expect(formatRatio(3)).toBe("3");
+  expect(formatRatio(12.4)).toBe("12");
+  expect(formatRatio(null)).toBe("None yet");
+  expect(touchParts({ replies: 1, reruns: 2, reviews: 0 })).toBe("1 reply, 2 reruns, 0 reviews");
 });
 
 test("each known step keeps its color, whichever ran most", () => {
   const busy = stepSeries(["review", "implement"]);
   const quiet = stepSeries(["implement", "review", "publish"]);
-  assert.deepEqual(busy.map(({ label }) => label), ["Implement", "Review"]);
-  assert.equal(busy[0].color, quiet[0].color);
-  assert.equal(busy[1].color, quiet[1].color);
-  assert.equal(quiet[2].color, "var(--color-border-strong)");
+  expect(busy.map(({ label }) => label)).toStrictEqual(["Implement", "Review"]);
+  expect(busy[0].color).toBe(quiet[0].color);
+  expect(busy[1].color).toBe(quiet[1].color);
+  expect(quiet[2].color).toBe("var(--color-border-strong)");
 });
 
 test("steps are not states, so their shades are neutral ink, never an andon hue", () => {
   const series = stepSeries(["implement", "plan", "test", "lint", "docs"]);
-  for (const { color } of series) assert.match(color, /^var\(--color-(text|border)-/);
+  for (const { color } of series) expect(color).toMatch(/^var\(--color-(text|border)-/);
 });
 
 test("every chart and table says the same sentence when its range is empty", () => {
-  assert.equal(emptyNote("runs", { days: 14 }), "No runs in the last 14 days");
-  assert.equal(emptyNote("model spend", { days: 7, repo: "acme/api" }), "No model spend for acme/api in the last 7 days");
-  assert.equal(detailParts("3 runs", "", false, "12k tokens"), "3 runs, 12k tokens");
+  expect(emptyNote("runs", { days: 14 })).toBe("No runs in the last 14 days");
+  expect(emptyNote("model spend", { days: 7, repo: "acme/api" })).toBe("No model spend for acme/api in the last 7 days");
+  expect(detailParts("3 runs", "", false, "12k tokens")).toBe("3 runs, 12k tokens");
 });
 
 test("other steps take the free colors and the rest fold into Other", () => {
   const series = stepSeries(["implement", "plan", "test", "lint", "docs"]);
-  assert.deepEqual(series.map(({ label }) => label), ["Implement", "Plan", "Test", "Lint", "Other"]);
-  assert.equal(new Set(series.map(({ color }) => color)).size, 5);
-  assert.deepEqual(series.at(-1).names, ["docs"]);
+  expect(series.map(({ label }) => label)).toStrictEqual(["Implement", "Plan", "Test", "Lint", "Other"]);
+  expect(new Set(series.map(({ color }) => color)).size).toBe(5);
+  expect(series.at(-1).names).toStrictEqual(["docs"]);
   const days = stepDays([{ day: "2026-11-18", steps: { implement: 2, docs: 1 } }, { day: "2026-11-19", steps: {} }], series);
-  assert.deepEqual(days[0], { day: "2026-11-18", "step:implement": 2, "step:plan": 0, "step:test": 0, "step:lint": 0, "step:other": 1 });
-  assert.equal(days[1]["step:implement"], 0);
-  assert.deepEqual(stepSeries([]), []);
+  expect(days[0]).toStrictEqual({ day: "2026-11-18", "step:implement": 2, "step:plan": 0, "step:test": 0, "step:lint": 0, "step:other": 1 });
+  expect(days[1]["step:implement"]).toBe(0);
+  expect(stepSeries([])).toStrictEqual([]);
 });
 
 test("a line chart's points sit mid-column, with the top at the chart's top", () => {
-  assert.deepEqual(linePoints([0, 5, 10], 10), [[16.67, 100], [50, 50], [83.33, 0]]);
-  assert.deepEqual(linePoints([0, 0], 0), [[25, 100], [75, 100]], "an empty range lies on the floor");
+  expect(linePoints([0, 5, 10], 10)).toStrictEqual([[16.67, 100], [50, 50], [83.33, 0]]);
+  expect(linePoints([0, 0], 0), "an empty range lies on the floor").toStrictEqual([[25, 100], [75, 100]]);
 });
 
 test("merge gate helpers compute auto-merge rate and risk summary", () => {
-  assert.equal(autoMergeRate({ evaluated: 8, autoMerged: 4 }), 0.5);
-  assert.equal(autoMergeRate({ evaluated: 4, autoMerged: 0 }), 0);
-  assert.ok(Number.isNaN(autoMergeRate({ evaluated: 0, autoMerged: 0 })));
-  assert.ok(Number.isNaN(autoMergeRate(null)));
+  expect(autoMergeRate({ evaluated: 8, autoMerged: 4 })).toBe(0.5);
+  expect(autoMergeRate({ evaluated: 4, autoMerged: 0 })).toBe(0);
+  expect(Number.isNaN(autoMergeRate({ evaluated: 0, autoMerged: 0 }))).toBeTruthy();
+  expect(Number.isNaN(autoMergeRate(null))).toBeTruthy();
 
-  assert.equal(mergeGateRiskParts({ evaluated: 8, lowRisk: 5, mediumRisk: 2, highRisk: 1 }), "5 low, 2 medium, 1 high risk");
-  assert.equal(mergeGateRiskParts({ evaluated: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 }), "");
-  assert.equal(mergeGateRiskParts(null), "");
+  expect(mergeGateRiskParts({ evaluated: 8, lowRisk: 5, mediumRisk: 2, highRisk: 1 })).toBe("5 low, 2 medium, 1 high risk");
+  expect(mergeGateRiskParts({ evaluated: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 })).toBe("");
+  expect(mergeGateRiskParts(null)).toBe("");
 });
 
 test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spending, and filter by repo", { timeout: 30000 }, async context => {
@@ -287,17 +279,16 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
   };
 
   globalThis.fetch = async (url, options = {}) => {
-    assert.ok(isInsightsCall(url, "GetStats"), `unexpected ${url}`);
+    expect(isInsightsCall(url, "GetStats"), `unexpected ${url}`).toBeTruthy();
     const { days = 14, repository = "" } = connectRequest(url, options);
     asked.push({ days, repository });
     return c.reply(c.GetStatsResponseSchema, c.stats(makeStats(days, repository)));
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -306,114 +297,114 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
+  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
 
   // 1. Overview tab: 4 KPI tiles, charts immediately below, breakdown tables, and collapsible detailed telemetry.
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
-  assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map(el => el.textContent), ["Overview", "Models", "Spending"]);
+  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')).toBeTruthy());
+  expect([...document.querySelectorAll('[role="tab"]')].map(el => el.textContent)).toStrictEqual(["Overview", "Models", "Spending"]);
   const heroTiles = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')];
-  assert.equal(heroTiles.length, 4);
-  assert.match(heroTiles[0].textContent, /PRs merged.*3.*1 today, 3 in the last 7 days/);
-  assert.ok(heroTiles[0].querySelector("svg[data-sparkline]"), "PRs merged renders a daily sparkline");
-  assert.match(heroTiles[1].textContent, /Cycle time.*1h 0m.*90% under 2h 0m/);
-  assert.match(heroTiles[2].textContent, /Hands-free merges.*33%.*1 of 3 merged PRs, 2 PR Steward saves/);
-  assert.match(heroTiles[3].textContent, /Jobs.*6.*0 active, 88% run success/);
-  assert.ok(heroTiles[3].querySelector("svg[data-sparkline]"), "Jobs renders a daily sparkline");
-  assert.doesNotMatch(document.querySelector('[data-tab="overview"]').textContent, /Spend this month/);
+  expect(heroTiles.length).toBe(4);
+  expect(heroTiles[0].textContent).toMatch(/PRs merged.*3.*1 today, 3 in the last 7 days/);
+  expect(heroTiles[0].querySelector("svg[data-sparkline]"), "PRs merged renders a daily sparkline").toBeTruthy();
+  expect(heroTiles[1].textContent).toMatch(/Cycle time.*1h 0m.*90% under 2h 0m/);
+  expect(heroTiles[2].textContent).toMatch(/Hands-free merges.*33%.*1 of 3 merged PRs, 2 PR Steward saves/);
+  expect(heroTiles[3].textContent).toMatch(/Jobs.*6.*0 active, 88% run success/);
+  expect(heroTiles[3].querySelector("svg[data-sparkline]"), "Jobs renders a daily sparkline").toBeTruthy();
+  expect(document.querySelector('[data-tab="overview"]').textContent).not.toMatch(/Spend this month/);
 
   const detailsPanel = document.querySelector('[data-tab="overview"] > details[data-slot=disclosure]');
-  assert.ok(detailsPanel, "expected collapsible Detailed metrics section");
-  assert.equal(detailsPanel.open, false, "Detailed metrics starts collapsed");
+  expect(detailsPanel, "expected collapsible Detailed metrics section").toBeTruthy();
+  expect(detailsPanel.open, "Detailed metrics starts collapsed").toBe(false);
 
   const mergeTiles = [...detailsPanel.querySelectorAll('[aria-labelledby="merge-heading"] [data-slot=stat]')];
-  assert.equal(mergeTiles.length, 4);
-  assert.ok(mergeTiles[3].querySelector("svg[data-sparkline]"), "Human touches per PR renders a daily sparkline");
+  expect(mergeTiles.length).toBe(4);
+  expect(mergeTiles[3].querySelector("svg[data-sparkline]"), "Human touches per PR renders a daily sparkline").toBeTruthy();
 
   // Sparklines are one neutral line under a figure's words, never behind them, and hidden from assistive tech.
   const sparklineTiles = [...document.querySelectorAll('[data-tab="overview"] [data-slot=stat]')].filter(tile => tile.querySelector("svg[data-sparkline]"));
-  assert.equal(sparklineTiles.length, 4, "PRs merged, Jobs, Human touches per PR, and Runs each render a sparkline");
+  expect(sparklineTiles.length, "PRs merged, Jobs, Human touches per PR, and Runs each render a sparkline").toBe(4);
   for (const tile of sparklineTiles) {
     const sparkline = tile.querySelector("svg[data-sparkline]");
-    assert.equal(sparkline.closest("[aria-hidden]")?.getAttribute("aria-hidden"), "true");
-    assert.equal(sparkline.getAttribute("preserveAspectRatio"), "none");
-    assert.equal(sparkline.querySelector("polyline")?.getAttribute("vector-effect"), "non-scaling-stroke");
-    assert.equal(sparkline.querySelector("polygon"), null, "no gradient wash under the line");
-    assert.match(sparkline.querySelector("polyline").getAttribute("class"), /stroke-text-tertiary/, "the line is neutral ink");
+    expect(sparkline.closest("[aria-hidden]")?.getAttribute("aria-hidden")).toBe("true");
+    expect(sparkline.getAttribute("preserveAspectRatio")).toBe("none");
+    expect(sparkline.querySelector("polyline")?.getAttribute("vector-effect")).toBe("non-scaling-stroke");
+    expect(sparkline.querySelector("polygon"), "no gradient wash under the line").toBe(null);
+    expect(sparkline.querySelector("polyline").getAttribute("class"), "the line is neutral ink").toMatch(/stroke-text-tertiary/);
     const label = tile.querySelector("dt");
-    assert.ok(label.compareDocumentPosition(sparkline) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the sparkline comes after the words");
+    expect(label.compareDocumentPosition(sparkline) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the sparkline comes after the words").toBeTruthy();
   }
 
   const mergeGateSection = document.querySelector('[aria-labelledby="merge-gate-heading"]');
-  assert.ok(mergeGateSection, "Merge gate section renders when verdicts exist");
-  assert.match(mergeGateSection.textContent, /Merge gate, for pull requests evaluated in the last 14 days/);
-  assert.match(mergeGateSection.textContent, /5 low, 2 medium, 1 high risk/);
+  expect(mergeGateSection, "Merge gate section renders when verdicts exist").toBeTruthy();
+  expect(mergeGateSection.textContent).toMatch(/Merge gate, for pull requests evaluated in the last 14 days/);
+  expect(mergeGateSection.textContent).toMatch(/5 low, 2 medium, 1 high risk/);
   const gateTiles = [...mergeGateSection.querySelectorAll("[data-slot=stat]")];
-  assert.equal(gateTiles.length, 4);
-  assert.match(gateTiles[0].textContent, /Auto-merge rate.*50%.*4 of 8 evaluated PRs/);
-  assert.match(gateTiles[1].textContent, /Approved \(low risk\).*5.*63% of evaluated, 4 auto-merged/);
-  assert.match(gateTiles[2].textContent, /Held by policy.*2.*25% of evaluated/);
-  assert.match(gateTiles[3].textContent, /Held by tripwire.*1.*13% of evaluated/);
+  expect(gateTiles.length).toBe(4);
+  expect(gateTiles[0].textContent).toMatch(/Auto-merge rate.*50%.*4 of 8 evaluated PRs/);
+  expect(gateTiles[1].textContent).toMatch(/Approved \(low risk\).*5.*63% of evaluated, 4 auto-merged/);
+  expect(gateTiles[2].textContent).toMatch(/Held by policy.*2.*25% of evaluated/);
+  expect(gateTiles[3].textContent).toMatch(/Held by tripwire.*1.*13% of evaluated/);
 
   const execText = document.querySelector('[aria-labelledby="execution-heading"]').textContent;
-  assert.match(execText, /Run success.*88%.*7 of 8 runs/);
-  assert.match(execText, /Median run.*1m 20s/);
-  assert.match(execText, /Median wait.*3s/);
+  expect(execText).toMatch(/Run success.*88%.*7 of 8 runs/);
+  expect(execText).toMatch(/Median run.*1m 20s/);
+  expect(execText).toMatch(/Median wait.*3s/);
 
   // 2. Models tab: compares claude-opus-5-5 vs gemini-4-neon-high, costUnknown never shows $0.00.
   await selectTab("Models");
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="models"]')));
+  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="models"]')).toBeTruthy());
   const modelRows = [...document.querySelectorAll('[data-tab="models"] tbody tr')];
-  assert.equal(modelRows.length, 2);
-  assert.match(modelRows[0].textContent, /claude-opus-5-5.*Claude Code.*5 \/ 6.*83%.*75%.*1m 30s.*\$0\.95.*\$6\.00.*120k.*1\.5.*25% rework/);
-  assert.match(modelRows[1].textContent, /gemini-4-neon-high.*Antigravity.*3 \/ 4.*100%.*100%.*45s.*Not reported.*Not reported.*4 steps unreported.*240k.*0\.5/);
-  assert.doesNotMatch(modelRows[1].textContent, /\$0\.00/, "unmetered harness must never display $0.00");
+  expect(modelRows.length).toBe(2);
+  expect(modelRows[0].textContent).toMatch(/claude-opus-5-5.*Claude Code.*5 \/ 6.*83%.*75%.*1m 30s.*\$0\.95.*\$6\.00.*120k.*1\.5.*25% rework/);
+  expect(modelRows[1].textContent).toMatch(/gemini-4-neon-high.*Antigravity.*3 \/ 4.*100%.*100%.*45s.*Not reported.*Not reported.*4 steps unreported.*240k.*0\.5/);
+  expect(modelRows[1].textContent, "unmetered harness must never display $0.00").not.toMatch(/\$0\.00/);
 
   // Toggle "By step" and filter to "review".
   await act(async () => [...document.querySelectorAll('[aria-label="Group models by"] button')].find(b => b.textContent === "By step").click());
-  await eventually(() => assert.equal(document.querySelectorAll('[data-tab="models"] tbody tr').length, 3));
-  assert.ok(document.querySelector('[data-tab="models"] thead th[data-model-name]')?.textContent === "Harness & model");
+  await eventually(() => expect(document.querySelectorAll('[data-tab="models"] tbody tr').length).toBe(3));
+  expect(document.querySelector('[data-tab="models"] thead th[data-model-name]')?.textContent === "Harness & model").toBeTruthy();
   await act(async () => [...document.querySelectorAll('[aria-label="Filter by step"] button')].find(b => b.textContent === "review").click());
-  await eventually(() => assert.equal(document.querySelectorAll('[data-tab="models"] tbody tr').length, 1));
-  assert.match(document.querySelector('[data-tab="models"] tbody tr').textContent, /review.*gemini-4-neon-high/);
+  await eventually(() => expect(document.querySelectorAll('[data-tab="models"] tbody tr').length).toBe(1));
+  expect(document.querySelector('[data-tab="models"] tbody tr').textContent).toMatch(/review.*gemini-4-neon-high/);
 
   // 3. Spending tab: MTD, rolling-range, Cost per merged PR, Daily spend chart, Model/Repo/Pipeline tables.
   await selectTab("Spending");
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="spending"]')));
+  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="spending"]')).toBeTruthy());
   const spendText = document.querySelector('[data-tab="spending"]').textContent;
-  assert.match(spendText, /Total spend this month.*\$18\.50\+.*Nov 2026/);
-  assert.match(spendText, /Spend \(14 days\).*\$6\.00\+/);
-  assert.match(spendText, /Cost per merged PR.*\$2\.00\+/);
-  assert.ok(document.querySelector('[aria-labelledby="spend-chart"]'));
-  assert.ok(document.querySelector('[aria-labelledby="spend-models-table"]'));
-  assert.ok(document.querySelector('[aria-labelledby="spend-repos-table"]')?.querySelector("[data-spend-table]"));
-  assert.ok(document.querySelector('[aria-labelledby="spend-pipelines-table"]')?.querySelector("[data-spend-table]"));
-  assert.equal(document.querySelector("#spend-pipelines-table")?.textContent, "Spend by pipeline");
+  expect(spendText).toMatch(/Total spend this month.*\$18\.50\+.*Nov 2026/);
+  expect(spendText).toMatch(/Spend \(14 days\).*\$6\.00\+/);
+  expect(spendText).toMatch(/Cost per merged PR.*\$2\.00\+/);
+  expect(document.querySelector('[aria-labelledby="spend-chart"]')).toBeTruthy();
+  expect(document.querySelector('[aria-labelledby="spend-models-table"]')).toBeTruthy();
+  expect(document.querySelector('[aria-labelledby="spend-repos-table"]')?.querySelector("[data-spend-table]")).toBeTruthy();
+  expect(document.querySelector('[aria-labelledby="spend-pipelines-table"]')?.querySelector("[data-spend-table]")).toBeTruthy();
+  expect(document.querySelector("#spend-pipelines-table")?.textContent).toBe("Spend by pipeline");
 
   // Hovering the last column of Daily spend shows reported spend + unreported runs.
   const spendCols = document.querySelectorAll('[aria-labelledby="spend-chart"] [data-day]');
   await act(async () => spendCols[spendCols.length - 1].dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
-  await eventually(() => assert.match(document.querySelector('[aria-labelledby="spend-chart"] [data-chart-reading]')?.textContent || "", /\$3\.50\+.*Tokens\s*20k.*Unreported\s*1 run/));
+  await eventually(() => expect(document.querySelector('[aria-labelledby="spend-chart"] [data-chart-reading]')?.textContent || "").toMatch(/\$3\.50\+.*Tokens\s*20k.*Unreported\s*1 run/));
 
   // 4. Repository filter sends ?repo= and purely unmetered repo shows token/PR fallback and never displays $0.00.
   const repoSelect = document.querySelector('select[aria-label="Repository"]');
-  assert.deepEqual([...repoSelect.options].map(o => o.value), ["", "owner/app", "owner/unmetered"]);
+  expect([...repoSelect.options].map(o => o.value)).toStrictEqual(["", "owner/app", "owner/unmetered"]);
   await act(async () => {
     repoSelect.value = "owner/unmetered";
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await eventually(() => assert.ok(asked.some(request => request.days === 14 && request.repository === "owner/unmetered")));
-  await eventually(() => assert.match(document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent, /Tokens per merged PR.*80k \/ PR.*Token-only harnesses: USD not reported/));
+  await eventually(() => expect(asked.some(request => request.days === 14 && request.repository === "owner/unmetered")).toBeTruthy());
+  await eventually(() => expect(document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent).toMatch(/Tokens per merged PR.*80k \/ PR.*Token-only harnesses: USD not reported/));
   const unmeteredSpendTiles = document.querySelector('[data-tab="spending"] [data-slot=stat-grid]').textContent;
-  assert.match(unmeteredSpendTiles, /Not reported/);
-  assert.doesNotMatch(unmeteredSpendTiles, /\$0\.00/);
-  assert.doesNotMatch(unmeteredSpendTiles, /runs unreported/, "token-only summary avoids repeating unreported run notes across tiles");
-  assert.deepEqual([...document.querySelector('select[aria-label="Repository"]').options].map(o => o.value), ["", "owner/app", "owner/unmetered"]);
+  expect(unmeteredSpendTiles).toMatch(/Not reported/);
+  expect(unmeteredSpendTiles).not.toMatch(/\$0\.00/);
+  expect(unmeteredSpendTiles, "token-only summary avoids repeating unreported run notes across tiles").not.toMatch(/runs unreported/);
+  expect([...document.querySelector('select[aria-label="Repository"]').options].map(o => o.value)).toStrictEqual(["", "owner/app", "owner/unmetered"]);
 
   // Switching back to Overview for a repo with zero merge-gate evaluations hides the Merge gate section.
   await selectTab("Overview");
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
-  assert.equal(document.querySelector('[aria-labelledby="merge-gate-heading"]'), null);
+  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')).toBeTruthy());
+  expect(document.querySelector('[aria-labelledby="merge-gate-heading"]')).toBe(null);
 });
 
 test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles when waiting jobs exist", { timeout: 30000 }, async context => {
@@ -446,10 +437,9 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
   globalThis.fetch = async () => c.reply(c.GetStatsResponseSchema, c.stats(stats));
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -458,15 +448,15 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
+  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
   await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')));
+  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')).toBeTruthy());
 
   const heroTiles = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')];
-  assert.match(heroTiles[3].textContent, /Jobs.*9.*1 active, 2 waiting, 89% run success/);
+  expect(heroTiles[3].textContent).toMatch(/Jobs.*9.*1 active, 2 waiting, 89% run success/);
 
   const execTiles = [...document.querySelectorAll('[aria-labelledby="execution-heading"] [data-slot=stat]')];
-  assert.match(execTiles[0].textContent, /Runs.*10.*1 jobs active, 2 waiting/);
+  expect(execTiles[0].textContent).toMatch(/Runs.*10.*1 jobs active, 2 waiting/);
 });
 
 test("Dashboard renders role-aware empty state for zero jobs, one-click reset for empty filters, and zero-PR steward copy", { timeout: 30000 }, async context => {
@@ -513,10 +503,9 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -525,34 +514,34 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     }
   });
 
-  const { DashboardPage } = await server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
+  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
 
   // 1. Brand-new workspace: admin and member see clean empty state with New job CTA and no empty tile wall.
   for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
     await act(async () => root.render(React.createElement(DashboardPage, { key: `ws-${role}`, role, onSignedOut: () => {} })));
-    await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
-    assert.equal(document.querySelectorAll("[data-slot=stat]").length, 0, `${c.UserRole[role]} sees no empty stat tiles`);
-    assert.equal(document.querySelector('[role="tablist"]'), null);
-    assert.ok(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), `${c.UserRole[role]} sees New job CTA`);
+    await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
+    expect(document.querySelectorAll("[data-slot=stat]").length, `${c.UserRole[role]} sees no empty stat tiles`).toBe(0);
+    expect(document.querySelector('[role="tablist"]')).toBe(null);
+    expect(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), `${c.UserRole[role]} sees New job CTA`).toBeTruthy();
   }
 
   // 2. Brand-new workspace: viewer sees empty state without New job CTA.
   await act(async () => root.render(React.createElement(DashboardPage, { key: "ws-viewer", role: c.UserRole.VIEWER, onSignedOut: () => {} })));
-  await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
-  assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job CTA");
+  await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
+  expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job CTA").toBe(null);
 
   // 3. Filtered empty state (jobs exist older than 14 days) offers one-click Reset filters -> switches to 30 days and shows zero-PR steward copy.
   mode = "active";
   await act(async () => root.render(React.createElement(DashboardPage, { key: "filtered", role: c.UserRole.ADMIN, onSignedOut: () => {} })));
-  await eventually(() => assert.match(document.querySelector("[data-slot=empty-state]")?.textContent || "", /No jobs in the last 14 days/));
+  await eventually(() => expect(document.querySelector("[data-slot=empty-state]")?.textContent || "").toMatch(/No jobs in the last 14 days/));
   const resetBtn = [...document.querySelectorAll("[data-slot=empty-state] button")].find(b => b.textContent.includes("Reset filters"));
-  assert.ok(resetBtn, "expected Reset filters CTA");
+  expect(resetBtn, "expected Reset filters CTA").toBeTruthy();
   await act(async () => resetBtn.click());
-  await eventually(() => assert.ok(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')));
-  assert.ok(asked.some(request => request.days === 30 && request.repository === ""), "Reset filters requests 30-day all-repos view");
+  await eventually(() => expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')).toBeTruthy());
+  expect(asked.some(request => request.days === 30 && request.repository === ""), "Reset filters requests 30-day all-repos view").toBeTruthy();
   const handsFreeTile = [...document.querySelectorAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')][2];
-  assert.match(handsFreeTile.textContent, /Hands-free merges.*None yet.*No merged PRs/);
-  assert.doesNotMatch(handsFreeTile.textContent, /No conflicts or CI fixes needed/);
+  expect(handsFreeTile.textContent).toMatch(/Hands-free merges.*None yet.*No merged PRs/);
+  expect(handsFreeTile.textContent).not.toMatch(/No conflicts or CI fixes needed/);
 
   // 4. Filtering to a repo with 0 jobs shows repo-specific filtered empty state and resets back cleanly.
   const repoSelect = document.querySelector('select[aria-label="Repository"]');
@@ -560,12 +549,12 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     repoSelect.value = "owner/quiet";
     repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
-  await eventually(() => assert.match(document.querySelector("[data-slot=empty-state]")?.textContent || "", /No jobs match these filters.*owner\/quiet/));
+  await eventually(() => expect(document.querySelector("[data-slot=empty-state]")?.textContent || "").toMatch(/No jobs match these filters.*owner\/quiet/));
   const resetRepoBtn = [...document.querySelectorAll("[data-slot=empty-state] button")].find(b => b.textContent.includes("Reset filters"));
-  assert.ok(resetRepoBtn);
+  expect(resetRepoBtn).toBeTruthy();
   await act(async () => resetRepoBtn.click());
-  await eventually(() => assert.ok(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')));
-  assert.equal(document.querySelector('select[aria-label="Repository"]').value, "");
+  await eventually(() => expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')).toBeTruthy());
+  expect(document.querySelector('select[aria-label="Repository"]').value).toBe("");
 });
 
 async function eventually(check, attempts = 60) {

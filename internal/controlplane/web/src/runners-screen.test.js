@@ -1,16 +1,14 @@
 // The Runners screen as redesigned on the design system (#27): what a runner
 // is doing as an andon badge, the warning when no runner can start queued
 // runs, and removal by keyboard alone.
-import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { testVite } from "./test-vite.js";
-import { contract, runner, runQueue } from "./test-fixtures.js";
+import { runner, runQueue, UserRole } from "./test-fixtures.js";
+import { srcDir } from "./test-files.js";
 
-const { UserRole } = await contract();
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = seconds => new Date(now - seconds * 1000).toISOString();
@@ -21,75 +19,70 @@ const fleet = [
   runner({ name: "lost-box", kind: "local", slots: 1, lastContact: ago(3600), jobs: [] }),
 ];
 
-async function load(context) {
-  const server = await testVite();
-  return server.ssrLoadModule("/src/runners/runners-page.tsx");
-}
-
 function page(RunnersPage, props) {
   const html = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, now, ...props }));
   return new JSDOM(html).window.document;
 }
 
 test("each runner leads with its state as an andon badge: busy is running, online is done, not responding is stopped", async context => {
-  const { RunnersPage } = await load(context);
+  const { RunnersPage } = await import("@/runners/runners-page");
   const document = page(RunnersPage, { runners: fleet });
   const badge = name => document.querySelector(`[data-runner="${name}"] [data-slot="status-badge"]`);
-  assert.deepEqual([badge("busy-box"), badge("idle-box"), badge("lost-box")].map(element => [element.dataset.andon, element.textContent]), [
+  expect([badge("busy-box"), badge("idle-box"), badge("lost-box")].map(element => [element.dataset.andon, element.textContent])).toStrictEqual([
     ["running", "Busy"],
     ["done", "Online"],
     ["stopped", "Not responding"],
   ]);
-  for (const row of document.querySelectorAll("[data-runner]")) assert.equal(row.querySelector("[data-slot=meter]")?.textContent.includes("busy"), true, "every runner shows its slots as a meter");
-  assert.equal(document.querySelector('[data-runner="busy-box"] [data-slot=meter]').textContent, "1 of 2 slots busy");
+  for (const row of document.querySelectorAll("[data-runner]")) expect(row.querySelector("[data-slot=meter]")?.textContent.includes("busy"), "every runner shows its slots as a meter").toBe(true);
+  expect(document.querySelector('[data-runner="busy-box"] [data-slot=meter]').textContent).toBe("1 of 2 slots busy");
   const job = document.querySelector('[data-runner="busy-box"] [data-runner-job="t_1"]');
-  assert.equal(job.querySelector("a").getAttribute("href"), "#/jobs/t_1");
-  assert.equal(job.querySelector("[data-slot=code]").textContent, "implement");
-  assert.equal(job.querySelector("time").textContent, "2m 0s");
+  expect(job.querySelector("a").getAttribute("href")).toBe("#/jobs/t_1");
+  expect(job.querySelector("[data-slot=code]").textContent).toBe("implement");
+  expect(job.querySelector("time").textContent).toBe("2m 0s");
 });
 
 test("queued runs with no runner online put a warning above everything else on the screen", async context => {
-  const { RunnersPage } = await load(context);
+  const { RunnersPage } = await import("@/runners/runners-page");
   const queue = runQueue({ waiting: 2, oldestQueuedAt: ago(300) });
   const offline = fleet.filter(runner => runner.name === "lost-box");
 
   const stalled = page(RunnersPage, { runners: offline, queue });
   const banner = stalled.querySelector("[data-runners-stalled]");
-  assert.equal(banner.dataset.slot, "banner");
-  assert.equal(banner.dataset.andon, "attention");
-  assert.equal(banner.getAttribute("role"), "status");
-  assert.equal(banner.querySelector("p").textContent, "No runner is online, so waiting runs cannot start");
-  assert.match(banner.textContent, /2 runs are waiting for a runner, the oldest for 5m 0s\./);
-  assert.match(banner.textContent, /start one with jidoka runner start/);
-  assert.ok(banner.compareDocumentPosition(stalled.querySelector('ul[aria-label="Runners"]')) & 4, "the warning comes before the runners");
-  assert.doesNotMatch(stalled.querySelector("[data-runners-sub]").textContent, /waiting/, "the summary leaves the wait to the warning");
+  expect(banner.dataset.slot).toBe("banner");
+  expect(banner.dataset.andon).toBe("attention");
+  expect(banner.getAttribute("role")).toBe("status");
+  expect(banner.querySelector("p").textContent).toBe("No runner is online, so waiting runs cannot start");
+  expect(banner.textContent).toMatch(/2 runs are waiting for a runner, the oldest for 5m 0s\./);
+  expect(banner.textContent).toMatch(/start one with jidoka runner start/);
+  expect(banner.compareDocumentPosition(stalled.querySelector('ul[aria-label="Runners"]')) & 4, "the warning comes before the runners").toBeTruthy();
+  expect(stalled.querySelector("[data-runners-sub]").textContent, "the summary leaves the wait to the warning").not.toMatch(/waiting/);
 
   const none = page(RunnersPage, { runners: [], queue });
-  assert.match(none.querySelector("[data-runners-stalled]").textContent, /Connect a runner below/);
-  assert.ok(none.querySelector("[data-runners-stalled]").compareDocumentPosition(none.querySelector('[data-slot="empty-state"]')) & 4, "the warning comes before the empty state");
+  expect(none.querySelector("[data-runners-stalled]").textContent).toMatch(/Connect a runner below/);
+  expect(none.querySelector("[data-runners-stalled]").compareDocumentPosition(none.querySelector('[data-slot="empty-state"]')) & 4, "the warning comes before the empty state").toBeTruthy();
 
-  assert.equal(page(RunnersPage, { runners: fleet, queue }).querySelector("[data-runners-stalled]"), null, "an online runner will take them");
-  assert.match(page(RunnersPage, { runners: fleet, queue }).querySelector("[data-runners-sub]").textContent, /2 runs are waiting for a runner/);
-  assert.equal(page(RunnersPage, { runners: offline, queue: runQueue({ waiting: 0 }) }).querySelector("[data-runners-stalled]"), null, "nothing waits, so nothing is stopped");
+  expect(page(RunnersPage, { runners: fleet, queue }).querySelector("[data-runners-stalled]"), "an online runner will take them").toBe(null);
+  expect(page(RunnersPage, { runners: fleet, queue }).querySelector("[data-runners-sub]").textContent).toMatch(/2 runs are waiting for a runner/);
+  expect(page(RunnersPage, { runners: offline, queue: runQueue({ waiting: 0 }) }).querySelector("[data-runners-stalled]"), "nothing waits, so nothing is stopped").toBe(null);
 });
 
 test("runs no online runner can take are an attention banner with the way to fix them", async context => {
-  const { RunnersPage } = await load(context);
+  const { RunnersPage } = await import("@/runners/runners-page");
   const document = page(RunnersPage, { runners: fleet, queue: runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], waiting: 1 }] }) });
   const banner = document.querySelector("[data-runners-blocked]");
-  assert.equal(banner.dataset.andon, "attention");
-  assert.equal(banner.querySelector("p").textContent, "1 run is waiting for a runner with Codex. No online runner has it.");
-  assert.match(banner.textContent, /Install the harness on a runner and restart the runner, or change the pipelines’ agents\./);
+  expect(banner.dataset.andon).toBe("attention");
+  expect(banner.querySelector("p").textContent).toBe("1 run is waiting for a runner with Codex. No online runner has it.");
+  expect(banner.textContent).toMatch(/Install the harness on a runner and restart the runner, or change the pipelines’ agents\./);
 });
 
 test("the loading screen is the fleet's panel in its final shape", async context => {
-  const { RunnersPage } = await load(context);
+  const { RunnersPage } = await import("@/runners/runners-page");
   const document = page(RunnersPage, { runners: [], loaded: false });
   const skeleton = document.querySelector("[data-runners-skeleton]");
-  assert.equal(skeleton.getAttribute("aria-busy"), "true");
-  assert.ok(skeleton.querySelector('[data-slot="panel"]'), "the skeleton sits in the panel the runners will");
-  for (const row of skeleton.querySelectorAll("[data-skeleton-row]")) assert.equal(row.children.length, 6, "a skeleton row has a runner row's columns");
-  assert.equal(document.querySelector('[data-slot="empty-state"]'), null);
+  expect(skeleton.getAttribute("aria-busy")).toBe("true");
+  expect(skeleton.querySelector('[data-slot="panel"]'), "the skeleton sits in the panel the runners will").toBeTruthy();
+  for (const row of skeleton.querySelectorAll("[data-skeleton-row]")) expect(row.children.length, "a skeleton row has a runner row's columns").toBe(6);
+  expect(document.querySelector('[data-slot="empty-state"]')).toBe(null);
 });
 
 test("Remove asks in place; Escape keeps the runner and puts focus back on Remove", { timeout: 30000 }, async context => {
@@ -100,10 +93,9 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -111,23 +103,23 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
       else delete globalThis[name];
     }
   });
-  const { RunnersPage } = await server.ssrLoadModule("/src/runners/runners-page.tsx");
+  const { RunnersPage } = await (await import("@/runners/runners-page"));
   await act(async () => root.render(React.createElement(RunnersPage, { runners: fleet, queue: runQueue({ waiting: 0 }), loaded: true, role: UserRole.ADMIN, now })));
 
-  assert.deepEqual([...document.querySelectorAll('[aria-label^="Remove "]')].map(button => button.getAttribute("aria-label")), ["Remove lost-box"], "only a runner that stopped answering with nothing to hand back");
+  expect([...document.querySelectorAll('[aria-label^="Remove "]')].map(button => button.getAttribute("aria-label")), "only a runner that stopped answering with nothing to hand back").toStrictEqual(["Remove lost-box"]);
   await act(async () => document.querySelector('[aria-label="Remove lost-box"]').click());
   const group = document.querySelector('[role="group"][aria-label="Remove lost-box?"]');
-  assert.equal(document.activeElement.textContent, "Keep", "focus moves to the way back");
+  expect(document.activeElement.textContent, "focus moves to the way back").toBe("Keep");
   await act(async () => group.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  assert.equal(document.querySelector('[aria-label="Remove lost-box?"]'), null);
-  assert.equal(document.activeElement.getAttribute("aria-label"), "Remove lost-box");
+  expect(document.querySelector('[aria-label="Remove lost-box?"]')).toBe(null);
+  expect(document.activeElement.getAttribute("aria-label")).toBe("Remove lost-box");
 });
 
 // The screen is drawn from components/ui and the tokens alone, so none of the
 // class names its old styles.css block defined may come back, and no colour
 // or length may be written into it by hand.
 test("the runners screen uses none of its old classes and no raw colour or size", async () => {
-  const folder = new URL("./runners/", import.meta.url);
+  const folder = new URL("./runners/", srcDir);
   const retired = ["runner-row", "runner-actions", "runner-slots", "slot-meter", "slot-meter-bar", "live-dot", "runner-name", "runner-harnesses", "runner-labels", "runner-label", "runner-jobs", "runner-job-step", "runners-head", "runners-skeleton", "skeleton-runner-row", "page", "page-head", "page-head-main", "page-sub", "page-warning", "page-skeleton", "skeleton", "skeleton-sub", "settings-sub-spacer", "list", "pill", "pill-success", "pill-warning", "ticket-meta", "token-confirm", "form-error", "state-working", "text-danger"];
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
@@ -141,7 +133,7 @@ test("the runners screen uses none of its old classes and no raw colour or size"
     const code = source.replace(/\/\/.*$/gm, "");
     // Every string may hold classes (runner-layout.js keeps them in an object), save an ARIA role.
     const classes = [...code.replace(/role="\w+"/g, "").matchAll(/"([^"]*)"/g)].flatMap(match => match[1].split(/\s+/));
-    for (const retiredClass of retired) assert.ok(!classes.includes(retiredClass), `${name} uses the retired class ${retiredClass}`);
-    for (const [pattern, what] of banned) assert.doesNotMatch(code, pattern, `${name} has ${what}`);
+    for (const retiredClass of retired) expect(!classes.includes(retiredClass), `${name} uses the retired class ${retiredClass}`).toBeTruthy();
+    for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
   }
 });

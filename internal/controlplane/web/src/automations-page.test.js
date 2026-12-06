@@ -1,9 +1,7 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isAutomationsCall, isJobsCall, isPipelinesCall, isSetupCall, runner } from "./test-fixtures.js";
+import { automation, connectFailure, connectReply, connectRequest, isAutomationsCall, isJobsCall, isPipelinesCall, isSetupCall, job, JobState, listAutomations, ListAutomationsResponseSchema, listPipelines, ListPipelinesResponseSchema, pipelineSpec, reply, runner } from "./test-fixtures.js";
 
 function setupDOM(url = "http://localhost/#/automations") {
   const dom = new JSDOM('<div id="root"></div>', { url });
@@ -44,10 +42,9 @@ async function setControlValue(element, value) {
 test("Jobs page shows only Board and List (Automations tab is removed)", { timeout: 30000 }, async context => {
   const { dom, cleanup } = setupDOM("http://localhost/#/jobs");
   dom.window.localStorage.setItem("jidoka-jobs-view", "automations");
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     cleanup();
   });
@@ -57,15 +54,14 @@ test("Jobs page shows only Board and List (Automations tab is removed)", { timeo
     throw new Error(`unexpected ${url}`);
   };
 
-  const { JobsPage } = await server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  const { JobsPage } = await (await import("@/jobs/jobs-page"));
   await act(async () => root.render(React.createElement(JobsPage, { runners: [], onSignedOut() {} })));
 
-  await eventually(() => assert.ok(document.querySelector('[aria-label="Show jobs as"]')));
-  assert.deepEqual([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent), ["Board", "List"]);
-  assert.equal(document.querySelector("tr[data-automation]"), null);
+  await eventually(() => expect(document.querySelector('[aria-label="Show jobs as"]')).toBeTruthy());
+  expect([...document.querySelectorAll(`[aria-label="Show jobs as"] button`)].map(btn => btn.textContent)).toStrictEqual(["Board", "List"]);
+  expect(document.querySelector("tr[data-automation]")).toBe(null);
 });
 
-const { JobState, ListAutomationsResponseSchema, ListPipelinesResponseSchema, automation, job, listAutomations, listPipelines, pipelineSpec, reply } = await contract();
 
 // serve answers the control plane's calls from the state a test holds. Reads
 // answer from automations, pipelines and repositories; every other procedure
@@ -83,16 +79,15 @@ function serve({ automations = () => [], pipelines = [pipelineSpec({ name: "defa
 
 async function mount(context, url = "http://localhost/#/automations") {
   const { dom, cleanup } = setupDOM(url);
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     cleanup();
   });
   // The page loads when it renders, so the fetch a test sets before then is the one its client uses.
   const render = async runners => {
-    const { AutomationsPage } = await server.ssrLoadModule("/src/automations/automations-page.tsx");
+    const { AutomationsPage } = await (await import("@/automations/automations-page"));
     await act(async () => root.render(React.createElement(AutomationsPage, { runners, onSignedOut() {} })));
   };
   return { dom, render };
@@ -160,72 +155,72 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
 
   await render([runner({ name: "vm-runner", lastContact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] })]);
 
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 2));
-  assert.equal(document.querySelector("h1").textContent, "Automations");
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(2));
+  expect(document.querySelector("h1").textContent).toBe("Automations");
 
   const rows = [...document.querySelectorAll("tr[data-automation]")];
   // Row 0: file-based scheduled automation (no Edit/Delete buttons).
-  assert.match(rows[0].textContent, /nightly-review/);
-  assert.match(rows[0].textContent, /File/);
-  assert.match(rows[0].textContent, /0 9 \* \* 1-5/);
-  assert.match(rows[0].textContent, /Done/);
-  assert.equal(rows[0].querySelector("a[data-last-run]").getAttribute("href"), "#/jobs/t_last1");
-  assert.equal(rows[0].querySelector('button[aria-label="Edit nightly-review"]'), null);
+  expect(rows[0].textContent).toMatch(/nightly-review/);
+  expect(rows[0].textContent).toMatch(/File/);
+  expect(rows[0].textContent).toMatch(/0 9 \* \* 1-5/);
+  expect(rows[0].textContent).toMatch(/Done/);
+  expect(rows[0].querySelector("a[data-last-run]").getAttribute("href")).toBe("#/jobs/t_last1");
+  expect(rows[0].querySelector('button[aria-label="Edit nightly-review"]')).toBe(null);
 
   // Row 1: UI-managed manual automation with Codex override.
-  assert.match(rows[1].textContent, /manual-codex-audit/);
-  assert.match(rows[1].textContent, /Codex.*gpt-5-codex/);
-  assert.match(rows[1].textContent, /Manual/);
-  assert.ok(rows[1].querySelector('button[aria-label="Edit manual-codex-audit"]'));
-  assert.ok(rows[1].querySelector('button[aria-label="Delete manual-codex-audit"]'));
+  expect(rows[1].textContent).toMatch(/manual-codex-audit/);
+  expect(rows[1].textContent).toMatch(/Codex.*gpt-5-codex/);
+  expect(rows[1].textContent).toMatch(/Manual/);
+  expect(rows[1].querySelector('button[aria-label="Edit manual-codex-audit"]')).toBeTruthy();
+  expect(rows[1].querySelector('button[aria-label="Delete manual-codex-audit"]')).toBeTruthy();
 
   // Create a new manual automation via the dialog.
   const newBtn = [...document.querySelectorAll("header button")].find(btn => btn.textContent.includes("New automation"));
   await click(dom, newBtn);
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-name")));
+  await eventually(() => expect(document.querySelector("#automation-edit-name")).toBeTruthy());
   await setControlValue(document.querySelector("#automation-edit-name"), "quick-lint");
   await setControlValue(document.querySelector("#automation-edit-harness"), "codex");
   await setControlValue(document.querySelector("#automation-edit-model"), "gpt-5.3-codex");
   await setControlValue(document.querySelector("#automation-edit-prompt"), "Fix lint issues.");
   await submit(dom);
 
-  await eventually(() => assert.equal(createCalls.length, 1));
-  assert.deepEqual(createCalls[0], {
+  await eventually(() => expect(createCalls.length).toBe(1));
+  expect(createCalls[0]).toStrictEqual({
     name: "quick-lint",
     spec: { repository: "owner/app", pipeline: "default", harness: "codex", model: "gpt-5.3-codex", prompt: "Fix lint issues." },
   });
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-automation]").length, 3));
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(3));
 
   // Click Run on nightly-review -> opens modal pre-filled; submit as-is -> navigates to normal job route.
   const firstRunButton = document.querySelector('button[aria-label="Run nightly-review"]');
   await click(dom, firstRunButton);
-  await eventually(() => assert.ok(document.querySelector("#automation-run-prompt")));
-  assert.equal(document.querySelector("#automation-run-prompt").value, "Review open pull requests and summarize blockers.");
+  await eventually(() => expect(document.querySelector("#automation-run-prompt")).toBeTruthy());
+  expect(document.querySelector("#automation-run-prompt").value).toBe("Review open pull requests and summarize blockers.");
 
   await submit(dom);
-  await eventually(() => assert.equal(runCalls.length, 1));
-  assert.deepEqual(runCalls[0], { name: "nightly-review" }, "a run left as saved overrides nothing");
-  assert.equal(window.location.hash, "#/jobs/t_run_1");
+  await eventually(() => expect(runCalls.length).toBe(1));
+  expect(runCalls[0], "a run left as saved overrides nothing").toStrictEqual({ name: "nightly-review" });
+  expect(window.location.hash).toBe("#/jobs/t_run_1");
 
   // Reopen Run, override repo + pipeline + harness + model + prompt, verify Reset and submit override.
   window.location.hash = "#/automations";
   await click(dom, firstRunButton);
-  await eventually(() => assert.ok(document.querySelector("#automation-run-harness")));
+  await eventually(() => expect(document.querySelector("#automation-run-harness")).toBeTruthy());
   await setControlValue(document.querySelector("#automation-run-repo"), "owner/api");
   await setControlValue(document.querySelector("#automation-run-pipeline"), "neon");
   await setControlValue(document.querySelector("#automation-run-harness"), "codex");
   await setControlValue(document.querySelector("#automation-run-model"), "gpt-5-codex");
   await setControlValue(document.querySelector("#automation-run-prompt"), "Focus only on security PRs.");
-  assert.match(document.querySelector(`[role="dialog"]`).textContent, /Edited for this run/);
+  expect(document.querySelector(`[role="dialog"]`).textContent).toMatch(/Edited for this run/);
 
   // Error keeps dialog open; retry succeeds and opens the job.
   failNextRun = true;
   await submit(dom);
-  await eventually(() => assert.match(document.querySelector('[role="dialog"] [role="alert"]')?.textContent || "", /prompt cannot be empty/));
+  await eventually(() => expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent || "").toMatch(/prompt cannot be empty/));
 
   await submit(dom);
-  await eventually(() => assert.equal(runCalls.length, 3));
-  assert.deepEqual(runCalls[2], {
+  await eventually(() => expect(runCalls.length).toBe(3));
+  expect(runCalls[2]).toStrictEqual({
     name: "nightly-review",
     repository: "owner/api",
     pipeline: "neon",
@@ -233,15 +228,15 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     model: "gpt-5-codex",
     prompt: "Focus only on security PRs.",
   });
-  assert.equal(window.location.hash, "#/jobs/t_run_3");
+  expect(window.location.hash).toBe("#/jobs/t_run_3");
 
   // Edit UI-managed automation and verify runs_on labels are preserved on update.
   await click(dom, document.querySelector('button[aria-label="Edit manual-codex-audit"]'));
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-prompt")));
+  await eventually(() => expect(document.querySelector("#automation-edit-prompt")).toBeTruthy());
   await setControlValue(document.querySelector("#automation-edit-prompt"), "Audit outdated and vulnerable dependencies.");
   await submit(dom);
-  await eventually(() => assert.equal(updateCalls.length, 1));
-  assert.deepEqual(updateCalls[0], {
+  await eventually(() => expect(updateCalls.length).toBe(1));
+  expect(updateCalls[0]).toStrictEqual({
     name: "manual-codex-audit",
     spec: { repository: "owner/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Audit outdated and vulnerable dependencies.", runsOn: ["gpu", "vpc"] },
   });
@@ -250,7 +245,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await click(dom, document.querySelector('button[aria-label="Delete manual-codex-audit"]'));
   const confirmBtn = [...document.querySelectorAll('tr[data-automation="manual-codex-audit"] button')].find(btn => btn.textContent === "Delete");
   await click(dom, confirmBtn);
-  await eventually(() => assert.deepEqual(deleteCalls, ["manual-codex-audit"]));
+  await eventually(() => expect(deleteCalls).toStrictEqual(["manual-codex-audit"]));
 });
 
 test("Automations empty state offers New automation and documents factory/automations/", { timeout: 30000 }, async context => {
@@ -258,11 +253,11 @@ test("Automations empty state offers New automation and documents factory/automa
   globalThis.fetch = serve({});
   await render([]);
 
-  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   const text = document.querySelector('[data-slot="empty-state"]').textContent;
-  assert.match(text, /No automations yet/);
-  assert.match(text, /factory\/automations\//);
-  assert.equal(document.querySelector("tr[data-automation]"), null);
+  expect(text).toMatch(/No automations yet/);
+  expect(text).toMatch(/factory\/automations\//);
+  expect(document.querySelector("tr[data-automation]")).toBe(null);
 });
 
 const deploy = pipelineSpec({
@@ -291,36 +286,36 @@ test("Automations dialogs edit and override pipeline inputs when the selected pi
     },
   });
   await render([]);
-  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
 
   // Create automation with deploy pipeline -> inputs render and save in the request.
   const newBtn = [...document.querySelectorAll("header button")].find(btn => btn.textContent.includes("New automation"));
   await click(dom, newBtn);
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-pipeline")));
+  await eventually(() => expect(document.querySelector("#automation-edit-pipeline")).toBeTruthy());
   await setControlValue(document.querySelector("#automation-edit-name"), "deploy-staging");
   await setControlValue(document.querySelector("#automation-edit-pipeline"), "deploy");
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-input-environment")));
-  assert.equal(document.querySelector("#automation-edit-input-region").value, "us-east-1");
+  await eventually(() => expect(document.querySelector("#automation-edit-input-environment")).toBeTruthy());
+  expect(document.querySelector("#automation-edit-input-region").value).toBe("us-east-1");
   await setControlValue(document.querySelector("#automation-edit-prompt"), "Deploy staging build.");
-  assert.equal(document.querySelector('[role="dialog"] button[type="submit"]').disabled, true);
+  expect(document.querySelector('[role="dialog"] button[type="submit"]').disabled).toBe(true);
   await setControlValue(document.querySelector("#automation-edit-input-environment"), "staging");
-  assert.equal(document.querySelector('[role="dialog"] button[type="submit"]').disabled, false);
+  expect(document.querySelector('[role="dialog"] button[type="submit"]').disabled).toBe(false);
   await submit(dom);
 
-  await eventually(() => assert.equal(createdMessages.length, 1));
-  assert.equal(createdMessages[0].spec.pipeline, "deploy");
-  assert.deepEqual(createdMessages[0].spec.inputs, { environment: "staging", region: "us-east-1" });
+  await eventually(() => expect(createdMessages.length).toBe(1));
+  expect(createdMessages[0].spec.pipeline).toBe("deploy");
+  expect(createdMessages[0].spec.inputs).toStrictEqual({ environment: "staging", region: "us-east-1" });
 
   // Open Run dialog, override environment -> sends an inputs override.
-  await eventually(() => assert.ok(document.querySelector('button[aria-label="Run deploy-staging"]')));
+  await eventually(() => expect(document.querySelector('button[aria-label="Run deploy-staging"]')).toBeTruthy());
   await click(dom, document.querySelector('button[aria-label="Run deploy-staging"]'));
-  await eventually(() => assert.ok(document.querySelector("#automation-run-input-environment")));
-  assert.equal(document.querySelector("#automation-run-input-environment").value, "staging");
+  await eventually(() => expect(document.querySelector("#automation-run-input-environment")).toBeTruthy());
+  expect(document.querySelector("#automation-run-input-environment").value).toBe("staging");
   await setControlValue(document.querySelector("#automation-run-input-environment"), "prod");
-  assert.match(document.querySelector(`[role="dialog"]`).textContent, /Edited for this run/);
+  expect(document.querySelector(`[role="dialog"]`).textContent).toMatch(/Edited for this run/);
   await submit(dom);
-  await eventually(() => assert.equal(runMessages.length, 1));
-  assert.deepEqual(runMessages[0], { name: "deploy-staging", inputs: { values: { environment: "prod", region: "us-east-1" } } });
+  await eventually(() => expect(runMessages.length).toBe(1));
+  expect(runMessages[0]).toStrictEqual({ name: "deploy-staging", inputs: { values: { environment: "prod", region: "us-east-1" } } });
 });
 
 test("Editing an automation preserves saved inputs when saved before pipeline metadata loads", { timeout: 30000 }, async context => {
@@ -348,29 +343,29 @@ test("Editing an automation preserves saved inputs when saved before pipeline me
   });
   globalThis.fetch = (url, options) => (isPipelinesCall(url, "ListPipelines") ? pipelinesPending.then(() => answer(url, options)) : answer(url, options));
   await render([]);
-  await eventually(() => assert.ok(document.querySelector('button[aria-label="Edit deploy-staging"]')));
+  await eventually(() => expect(document.querySelector('button[aria-label="Edit deploy-staging"]')).toBeTruthy());
 
   // Open Edit dialog and save immediately while ListPipelines is still in flight.
   await click(dom, document.querySelector('button[aria-label="Edit deploy-staging"]'));
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-prompt")));
+  await eventually(() => expect(document.querySelector("#automation-edit-prompt")).toBeTruthy());
   await setControlValue(document.querySelector("#automation-edit-prompt"), "Deploy staging build with smoke checks.");
   await submit(dom);
 
-  await eventually(() => assert.equal(updateCalls.length, 1));
-  assert.deepEqual(updateCalls[0], {
+  await eventually(() => expect(updateCalls.length).toBe(1));
+  expect(updateCalls[0]).toStrictEqual({
     name: "deploy-staging",
     spec: { repository: "owner/app", pipeline: "deploy", prompt: "Deploy staging build with smoke checks.", inputs: { environment: "staging", region: "us-east-1" } },
   });
 
   // Resolve pipelines and switch to a pipeline with no declared inputs -> inputs are filtered out.
   resolvePipelines();
-  await eventually(() => assert.equal(document.querySelector('[role="dialog"]'), null));
+  await eventually(() => expect(document.querySelector('[role="dialog"]')).toBe(null));
   await click(dom, document.querySelector('button[aria-label="Edit deploy-staging"]'));
-  await eventually(() => assert.ok(document.querySelector("#automation-edit-input-environment")));
+  await eventually(() => expect(document.querySelector("#automation-edit-input-environment")).toBeTruthy());
   await setControlValue(document.querySelector("#automation-edit-pipeline"), "default");
-  await eventually(() => assert.equal(document.querySelector("#automation-edit-input-environment"), null));
+  await eventually(() => expect(document.querySelector("#automation-edit-input-environment")).toBe(null));
   await submit(dom);
 
-  await eventually(() => assert.equal(updateCalls.length, 2));
-  assert.equal("inputs" in updateCalls[1].spec, false);
+  await eventually(() => expect(updateCalls.length).toBe(2));
+  expect("inputs" in updateCalls[1].spec).toBe(false);
 });

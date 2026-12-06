@@ -1,97 +1,94 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { contract } from "./test-fixtures.js";
-import { testVite } from "./test-vite.js";
+import { expect, test } from "vitest";
+import { apiToken, at, TokenRole, TokenScope, UserRole } from "./test-fixtures.js";
 
-const { TokenRole, TokenScope, UserRole, at, apiToken } = await contract();
-const { checkLink, dayLabel, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName, visibleSettingsPages } = await (await testVite()).ssrLoadModule("/src/settings.ts");
+import { checkLink, dayLabel, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName, visibleSettingsPages } from "@/settings";
 
 const seconds = count => ({ seconds: BigInt(count), nanos: 0 });
 
 test("the side nav lists one page per topic, overview first", () => {
-  assert.deepEqual(settingsPages.map(([page]) => page), ["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
+  expect(settingsPages.map(([page]) => page)).toStrictEqual(["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
 });
 
 test("a person who is not an admin sees only the pages that are theirs", () => {
-  assert.equal(visibleSettingsPages(UserRole.ADMIN), settingsPages);
-  for (const role of [UserRole.MEMBER, UserRole.VIEWER]) assert.deepEqual(visibleSettingsPages(role).map(([page]) => page), ["pipelines", "account"]);
+  expect(visibleSettingsPages(UserRole.ADMIN)).toBe(settingsPages);
+  for (const role of [UserRole.MEMBER, UserRole.VIEWER]) expect(visibleSettingsPages(role).map(([page]) => page)).toStrictEqual(["pipelines", "account"]);
 });
 
 test("a setup check links to the page that holds more about it", () => {
-  assert.deepEqual(checkLink("GitHub"), ["#/settings/github", "Open GitHub settings"]);
-  assert.deepEqual(checkLink("GitHub Issues"), ["#/settings/github", "Open GitHub settings"]);
-  assert.deepEqual(checkLink("Projects"), ["#/settings/projects", "Open Projects settings"]);
-  assert.deepEqual(checkLink("Agents"), ["#/settings/pipelines", "Open Agents settings"]);
-  assert.deepEqual(checkLink("Factory"), ["#/settings/pipelines", "Open Pipelines and agents"]);
-  assert.deepEqual(checkLink("Runner"), ["#/runners", "Open Runners"], "runners have a page of their own");
-  assert.deepEqual(checkLink("Unknown"), ["", ""]);
+  expect(checkLink("GitHub")).toStrictEqual(["#/settings/github", "Open GitHub settings"]);
+  expect(checkLink("GitHub Issues")).toStrictEqual(["#/settings/github", "Open GitHub settings"]);
+  expect(checkLink("Projects")).toStrictEqual(["#/settings/projects", "Open Projects settings"]);
+  expect(checkLink("Agents")).toStrictEqual(["#/settings/pipelines", "Open Agents settings"]);
+  expect(checkLink("Factory")).toStrictEqual(["#/settings/pipelines", "Open Pipelines and agents"]);
+  expect(checkLink("Runner"), "runners have a page of their own").toStrictEqual(["#/runners", "Open Runners"]);
+  expect(checkLink("Unknown")).toStrictEqual(["", ""]);
 });
 
 test("the poll interval reads in minutes and seconds", () => {
-  assert.equal(pollLabel(seconds(60)), "Every 1m");
-  assert.equal(pollLabel(seconds(90)), "Every 1m 30s");
-  assert.equal(pollLabel(seconds(15)), "Every 15s");
-  assert.equal(pollLabel(seconds(0)), "");
-  assert.equal(pollLabel(undefined), "");
+  expect(pollLabel(seconds(60))).toBe("Every 1m");
+  expect(pollLabel(seconds(90))).toBe("Every 1m 30s");
+  expect(pollLabel(seconds(15))).toBe("Every 15s");
+  expect(pollLabel(seconds(0))).toBe("");
+  expect(pollLabel(undefined)).toBe("");
 });
 
 test("regenerating and revoking a token each say what stops working", () => {
   const { OPERATOR, RUNNER } = TokenRole;
-  assert.equal(regenerateConsequence(apiToken({ name: "alice", role: OPERATOR, current: true })), "Your old token stops working. This browser stays signed in.");
-  assert.equal(regenerateConsequence(apiToken({ name: "mac-mini", role: RUNNER })), "Its old token stops working, so the runner stops until it has the new one");
-  assert.equal(regenerateConsequence(apiToken({ name: "grafana", role: OPERATOR, scope: TokenScope.READ })), "Its old token stops working. Whatever uses it needs the new one.");
-  assert.equal(revokeConsequence(apiToken({ name: "alice", role: OPERATOR, current: true })), "This signs you out, and the token can’t be brought back");
-  assert.equal(revokeConsequence(apiToken({ name: "mac-mini", role: RUNNER })), "Its runner stops taking jobs, and the token can’t be brought back");
-  assert.equal(revokeConsequence(apiToken({ name: "deploy-bot", role: OPERATOR, scope: TokenScope.RUN })), "Its API and MCP access ends, and the token can’t be brought back");
-  assert.equal(revokeConsequence(apiToken({ name: "octo", role: OPERATOR })), "Its sign-ins end, and the token can’t be brought back");
+  expect(regenerateConsequence(apiToken({ name: "alice", role: OPERATOR, current: true }))).toBe("Your old token stops working. This browser stays signed in.");
+  expect(regenerateConsequence(apiToken({ name: "mac-mini", role: RUNNER }))).toBe("Its old token stops working, so the runner stops until it has the new one");
+  expect(regenerateConsequence(apiToken({ name: "grafana", role: OPERATOR, scope: TokenScope.READ }))).toBe("Its old token stops working. Whatever uses it needs the new one.");
+  expect(revokeConsequence(apiToken({ name: "alice", role: OPERATOR, current: true }))).toBe("This signs you out, and the token can’t be brought back");
+  expect(revokeConsequence(apiToken({ name: "mac-mini", role: RUNNER }))).toBe("Its runner stops taking jobs, and the token can’t be brought back");
+  expect(revokeConsequence(apiToken({ name: "deploy-bot", role: OPERATOR, scope: TokenScope.RUN }))).toBe("Its API and MCP access ends, and the token can’t be brought back");
+  expect(revokeConsequence(apiToken({ name: "octo", role: OPERATOR }))).toBe("Its sign-ins end, and the token can’t be brought back");
 });
 
 test("roles, scopes and token counts read as words", () => {
   // The server gives every non-runner token a scope, and full access is FULL.
-  assert.equal(roleLabel(TokenRole.OPERATOR, TokenScope.FULL)[0], "Person");
-  assert.equal(roleLabel(TokenRole.OPERATOR, TokenScope.RUN)[0], "Bot");
-  assert.equal(roleLabel(TokenRole.OPERATOR, TokenScope.READ)[0], "Bot");
-  assert.equal(roleLabel(TokenRole.RUNNER)[0], "Runner");
-  assert.equal(roleLabel(TokenRole.ANY, TokenScope.FULL)[0], "Person and runner");
-  assert.equal(scopeLabel(TokenScope.FULL), null);
-  assert.equal(scopeLabel(TokenScope.UNSPECIFIED), null);
-  assert.equal(scopeLabel(TokenScope.RUN)[0], "Runs jobs");
-  assert.equal(scopeLabel(TokenScope.READ)[0], "Read only");
-  assert.deepEqual(tokenKinds.map(k => k.label), [
+  expect(roleLabel(TokenRole.OPERATOR, TokenScope.FULL)[0]).toBe("Person");
+  expect(roleLabel(TokenRole.OPERATOR, TokenScope.RUN)[0]).toBe("Bot");
+  expect(roleLabel(TokenRole.OPERATOR, TokenScope.READ)[0]).toBe("Bot");
+  expect(roleLabel(TokenRole.RUNNER)[0]).toBe("Runner");
+  expect(roleLabel(TokenRole.ANY, TokenScope.FULL)[0]).toBe("Person and runner");
+  expect(scopeLabel(TokenScope.FULL)).toBe(null);
+  expect(scopeLabel(TokenScope.UNSPECIFIED)).toBe(null);
+  expect(scopeLabel(TokenScope.RUN)[0]).toBe("Runs jobs");
+  expect(scopeLabel(TokenScope.READ)[0]).toBe("Read only");
+  expect(tokenKinds.map(k => k.label)).toStrictEqual([
     "Person (full access)",
     "Bot that runs jobs (MCP and API)",
     "Bot that reads (MCP and API)",
     "Runner",
   ]);
-  for (const kind of tokenKinds) assert.doesNotMatch(`${kind.label} ${kind.hint}`, /[—–]/, "no em or en dashes in copy");
-  assert.deepEqual(tokenKinds.map(kind => [kind.role, kind.scope]), [
+  for (const kind of tokenKinds) expect(`${kind.label} ${kind.hint}`, "no em or en dashes in copy").not.toMatch(/[—–]/);
+  expect(tokenKinds.map(kind => [kind.role, kind.scope])).toStrictEqual([
     [TokenRole.OPERATOR, TokenScope.FULL],
     [TokenRole.OPERATOR, TokenScope.RUN],
     [TokenRole.OPERATOR, TokenScope.READ],
     [TokenRole.RUNNER, TokenScope.UNSPECIFIED],
   ]);
-  assert.deepEqual(tokenKind("operator:run"), tokenKinds[1]);
-  assert.deepEqual(tokenKind("operator:read"), tokenKinds[2]);
-  assert.deepEqual(tokenKind("unknown"), tokenKinds[0]);
-  assert.equal(tokenLine([apiToken(), apiToken()]), "2 active tokens.");
-  assert.equal(tokenLine([apiToken(), apiToken({ revokedAt: "2026-11-20T00:00:00Z" })]), "1 active token, 1 revoked.");
-  assert.equal(tokenPrefixLabel("mch_ab12"), "mch_ab12…");
-  assert.equal(tokenPrefixLabel(""), "No prefix");
-  assert.deepEqual(validateTokenName("  octo  "), { name: "octo", error: "" });
-  assert.deepEqual(validateTokenName("   "), { name: "", error: "" });
-  assert.deepEqual(validateTokenName("a/b"), { name: "a/b", error: "Token names cannot contain /." });
-  assert.equal(dayLabel(at("2026-11-20T12:00:00Z")), "Nov 20, 2026");
-  assert.equal(dayLabel(undefined), "");
+  expect(tokenKind("operator:run")).toStrictEqual(tokenKinds[1]);
+  expect(tokenKind("operator:read")).toStrictEqual(tokenKinds[2]);
+  expect(tokenKind("unknown")).toStrictEqual(tokenKinds[0]);
+  expect(tokenLine([apiToken(), apiToken()])).toBe("2 active tokens.");
+  expect(tokenLine([apiToken(), apiToken({ revokedAt: "2026-11-20T00:00:00Z" })])).toBe("1 active token, 1 revoked.");
+  expect(tokenPrefixLabel("mch_ab12")).toBe("mch_ab12…");
+  expect(tokenPrefixLabel("")).toBe("No prefix");
+  expect(validateTokenName("  octo  ")).toStrictEqual({ name: "octo", error: "" });
+  expect(validateTokenName("   ")).toStrictEqual({ name: "", error: "" });
+  expect(validateTokenName("a/b")).toStrictEqual({ name: "a/b", error: "Token names cannot contain /." });
+  expect(dayLabel(at("2026-11-20T12:00:00Z"))).toBe("Nov 20, 2026");
+  expect(dayLabel(undefined)).toBe("");
 });
 
 test("a Settings address resolves to a page the role may see", () => {
-  assert.equal(resolveSettingsPage("projects", UserRole.ADMIN), "projects");
-  assert.equal(resolveSettingsPage("projects", UserRole.VIEWER), "account");
-  assert.equal(resolveSettingsPage("nonsense", UserRole.ADMIN), "overview");
-  assert.equal(resolveSettingsPage("pipelines", UserRole.MEMBER), "pipelines");
+  expect(resolveSettingsPage("projects", UserRole.ADMIN)).toBe("projects");
+  expect(resolveSettingsPage("projects", UserRole.VIEWER)).toBe("account");
+  expect(resolveSettingsPage("nonsense", UserRole.ADMIN)).toBe("overview");
+  expect(resolveSettingsPage("pipelines", UserRole.MEMBER)).toBe("pipelines");
 });
 
 test("sentence capitalises a server message and ends it with a stop", () => {
-  assert.equal(sentence("github rate limit exceeded"), "Github rate limit exceeded.");
-  assert.equal(sentence("Already done."), "Already done.");
+  expect(sentence("github rate limit exceeded")).toBe("Github rate limit exceeded.");
+  expect(sentence("Already done.")).toBe("Already done.");
 });

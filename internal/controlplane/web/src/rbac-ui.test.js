@@ -1,11 +1,9 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, connectRequest, contract, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, isTeamCall } from "./test-fixtures.js";
+import { connectFailure, connectReply, connectRequest, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, isTeamCall } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 const github = [c.AuthMethod.GITHUB];
 
 async function eventually(check, attempts = 60) {
@@ -23,9 +21,8 @@ async function mountApp(context, { url, fetchImpl }) {
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.fetch = fetchImpl;
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -35,7 +32,7 @@ async function mountApp(context, { url, fetchImpl }) {
     }
   });
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 }
 
@@ -57,28 +54,28 @@ test("Viewer UI hides write/admin controls, skips the setup, and opens My Accoun
   });
 
   // Viewer visiting #/new is redirected to #/jobs and sees no "New job" button.
-  await eventually(() => assert.equal(window.location.hash, "#/jobs"));
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Jobs"));
-  assert.equal(fetchedSetup, false, "viewer must not ask for the setup");
-  assert.equal(document.querySelector('a[href="#/new"]'), null, "viewer must not see New job or Start one link");
-  assert.match(document.querySelector("[data-sidebar-user]")?.textContent || "", /@obs/);
+  await eventually(() => expect(window.location.hash).toBe("#/jobs"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
+  expect(fetchedSetup, "viewer must not ask for the setup").toBe(false);
+  expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job or Start one link").toBe(null);
+  expect(document.querySelector("[data-sidebar-user]")?.textContent || "").toMatch(/@obs/);
 
   // Viewer visiting #/runners sees no Remove button on offline runner.
   await act(async () => {
     window.location.hash = "#/runners";
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Runners"));
-  assert.equal(document.querySelector('button[aria-label="Remove old-runner"]'), null, "viewer must not see Remove runner");
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Runners"));
+  expect(document.querySelector('button[aria-label="Remove old-runner"]'), "viewer must not see Remove runner").toBe(null);
 
   // Viewer visiting #/settings lands on My Account and only sees Pipelines + My Account tabs.
   await act(async () => {
     window.location.hash = "#/settings";
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "My Account"));
-  assert.deepEqual([...document.querySelectorAll("[data-settings-nav] a")].map(a => a.getAttribute("href")), ["#/settings/pipelines", "#/settings/account"]);
-  await eventually(() => assert.match(document.querySelector('table[aria-label="Sessions"]')?.textContent || "", /Chrome/));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My Account"));
+  expect([...document.querySelectorAll("[data-settings-nav] a")].map(a => a.getAttribute("href"))).toStrictEqual(["#/settings/pipelines", "#/settings/account"]);
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome/));
 });
 
 test("Admin Settings -> Team lists members, guards sole admin, and creates one-time fragment invite", { timeout: 30000 }, async context => {
@@ -100,7 +97,7 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
       if (isTeamCall(url, "ListInvites")) return answer(c.ListInvitesResponseSchema, { invites });
       if (isTeamCall(url, "CreateInvite")) {
         const body = connectRequest(url, options);
-        assert.equal(body.githubLogin, "newdev");
+        expect(body.githubLogin).toBe("newdev");
         const inv = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: body.githubLogin, createdBy: "usr_1", expiresAt: "2026-12-03T00:00:00Z", createdAt: "2026-11-26T12:00:00Z" });
         invites = [inv];
         return answer(c.CreateInviteResponseSchema, { invite: inv, inviteUrl: "https://jidoka.example.com/#/invite#minv_onetime" });
@@ -109,13 +106,13 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
     },
   });
 
-  await eventually(() => assert.equal(document.querySelector("h1")?.textContent, "Team"));
-  await eventually(() => assert.ok(document.querySelector('tr[data-member="boss"]')));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')).toBeTruthy());
   // Sole admin role dropdown and Disable button are disabled.
-  assert.equal(document.querySelector('select[aria-label="Role for boss"]').disabled, true);
-  assert.equal(document.querySelector('select[aria-label="Role for dev"]').disabled, false);
-  assert.equal(document.querySelector('button[aria-label="Disable boss"]').disabled, true);
-  assert.equal(document.querySelector('button[aria-label="Disable dev"]').disabled, false);
+  expect(document.querySelector('select[aria-label="Role for boss"]').disabled).toBe(true);
+  expect(document.querySelector('select[aria-label="Role for dev"]').disabled).toBe(false);
+  expect(document.querySelector('button[aria-label="Disable boss"]').disabled).toBe(true);
+  expect(document.querySelector('button[aria-label="Disable dev"]').disabled).toBe(false);
 
   // Create invite and check one-time fragment banner.
   const input = document.querySelector("#invite-target-value");
@@ -127,8 +124,8 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
   await act(async () => {
     document.querySelector("[data-invite-form] button[type='submit']").click();
   });
-  await eventually(() => assert.match(document.querySelector('[data-invite-link] input[aria-label="Invite link"]')?.value || "", /#\/invite#minv_onetime/));
-  await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
+  await eventually(() => expect(document.querySelector('[data-invite-link] input[aria-label="Invite link"]')?.value || "").toMatch(/#\/invite#minv_onetime/));
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
 });
 
 test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs, Runners, and New Job", { timeout: 30000 }, async context => {
@@ -147,25 +144,25 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
   });
 
   // Dashboard empty state lets member start a job.
-  await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
-  assert.ok(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), "member sees New job CTA on empty Dashboard");
+  await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
+  expect(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), "member sees New job CTA on empty Dashboard").toBeTruthy();
 
   // Runners empty state hides admin-only Tokens link from member.
   await act(async () => {
     window.location.hash = "#/runners";
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
-  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
-  assert.equal(document.querySelector('a[href="#/settings/tokens"]'), null, "member must not see admin-only Tokens link on Runners");
-  assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /Ask an admin/);
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
+  expect(document.querySelector('a[href="#/settings/tokens"]'), "member must not see admin-only Tokens link on Runners").toBe(null);
+  expect(document.querySelector('[data-slot="empty-state"]').textContent).toMatch(/Ask an admin/);
 
   // New Job with 0 repos hides admin-only Projects link from member.
   await act(async () => {
     window.location.hash = "#/new";
     window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   });
-  await eventually(() => assert.ok(document.querySelector('[data-slot="empty-state"]')));
-  assert.equal(document.querySelector("form[data-new-job]"), null);
-  assert.equal(document.querySelector('a[href="#/settings/projects"]'), null, "member must not see admin-only Projects link on New Job");
-  assert.match(document.querySelector('[data-slot="empty-state"]').textContent, /Ask an admin/);
+  await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
+  expect(document.querySelector("form[data-new-job]")).toBe(null);
+  expect(document.querySelector('a[href="#/settings/projects"]'), "member must not see admin-only Projects link on New Job").toBe(null);
+  expect(document.querySelector('[data-slot="empty-state"]').textContent).toMatch(/Ask an admin/);
 });

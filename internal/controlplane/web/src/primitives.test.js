@@ -1,17 +1,11 @@
-import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import test from "node:test";
+import { expect, test, vi } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { testVite } from "./test-vite.js";
+import { srcDir } from "./test-files.js";
 
-const ui = new URL("./components/ui/", import.meta.url);
-
-async function load(context, file) {
-  const server = await testVite();
-  return server.ssrLoadModule(file);
-}
+const ui = new URL("./components/ui/", srcDir);
 
 async function primitiveSources() {
   const names = (await readdir(ui)).filter(name => /\.tsx?$/.test(name));
@@ -27,24 +21,24 @@ test("primitives use tokens: no colour literal, no px or rem, nothing off the 4p
     [/\d(?:px|rem)\b/, "a px or rem length"],
     [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
   ];
-  for (const { name, source } of [...await primitiveSources(), { name: "gallery.tsx", source: await readFile(new URL("./gallery.tsx", import.meta.url), "utf8") }]) {
+  for (const { name, source } of [...await primitiveSources(), { name: "gallery.tsx", source: await readFile(new URL("./gallery.tsx", srcDir), "utf8") }]) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const [pattern, what] of banned) assert.doesNotMatch(code, pattern, `${name} has ${what}`);
+    for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
   }
 });
 
 test("every control a keyboard reaches shows the focus ring", async context => {
-  const { focusRing } = await load(context, "/src/lib/utils.ts");
-  const { Button } = await load(context, "/src/components/ui/button.tsx");
-  const { IconButton } = await load(context, "/src/components/ui/icon-button.tsx");
-  const { Input, Textarea } = await load(context, "/src/components/ui/input.tsx");
-  const { Select } = await load(context, "/src/components/ui/select.tsx");
-  const { Checkbox, Switch } = await load(context, "/src/components/ui/checkbox.tsx");
-  const { Badge, StatusBadge } = await load(context, "/src/components/ui/badge.tsx");
-  const { Tabs, TabsList, TabsTrigger, TabsContent } = await load(context, "/src/components/ui/tabs.tsx");
-  const { CopyButton } = await load(context, "/src/components/ui/copy-button.tsx");
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
-  const { Disclosure } = await load(context, "/src/components/ui/disclosure.tsx");
+  const { focusRing } = await import("@/lib/utils");
+  const { Button } = await import("@/components/ui/button");
+  const { IconButton } = await import("@/components/ui/icon-button");
+  const { Input, Textarea } = await import("@/components/ui/input");
+  const { Select } = await import("@/components/ui/select");
+  const { Checkbox, Switch } = await import("@/components/ui/checkbox");
+  const { Badge, StatusBadge } = await import("@/components/ui/badge");
+  const { Tabs, TabsList, TabsTrigger, TabsContent } = await import("@/components/ui/tabs");
+  const { CopyButton } = await import("@/components/ui/copy-button");
+  const { SegmentedControl } = await import("@/components/ui/segmented-control");
+  const { Disclosure } = await import("@/components/ui/disclosure");
   const h = React.createElement;
   const controls = {
     button: h(Button, null, "Start job"),
@@ -66,147 +60,147 @@ test("every control a keyboard reaches shows the focus ring", async context => {
   for (const [name, element] of Object.entries(controls)) {
     const dom = new JSDOM(renderToStaticMarkup(element));
     const focusable = dom.window.document.querySelector("a, button, input, select, textarea, summary, [role=tab]");
-    assert.ok(focusable, `${name} renders a focusable element`);
-    for (const utility of ring) assert.ok(focusable.classList.contains(utility), `${name} has ${utility}`);
-    assert.ok(focusable.closest("[data-slot]"), `${name} carries data-slot, so legacy element styles skip it`);
+    expect(focusable, `${name} renders a focusable element`).toBeTruthy();
+    for (const utility of ring) expect(focusable.classList.contains(utility), `${name} has ${utility}`).toBeTruthy();
+    expect(focusable.closest("[data-slot]"), `${name} carries data-slot, so legacy element styles skip it`).toBeTruthy();
   }
 });
 
 test("a status badge is an icon and a word for each andon state, never colour alone", async context => {
-  const { StatusBadge } = await load(context, "/src/components/ui/badge.tsx");
-  const { andon, andonStates } = await load(context, "/src/components/ui/status.ts");
-  assert.deepEqual(andonStates, ["stopped", "attention", "running", "queued", "done", "cancelled"]);
+  const { StatusBadge } = await import("@/components/ui/badge");
+  const { andon, andonStates } = await import("@/components/ui/status");
+  expect(andonStates).toStrictEqual(["stopped", "attention", "running", "queued", "done", "cancelled"]);
   const icons = new Set();
   for (const state of andonStates) {
     const badge = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state }))).window.document.querySelector("[data-slot=status-badge]");
-    assert.equal(badge.dataset.andon, state);
-    assert.equal(badge.textContent, andon[state].label);
-    assert.match(badge.className, new RegExp(`--status-${state}-tint`));
+    expect(badge.dataset.andon).toBe(state);
+    expect(badge.textContent).toBe(andon[state].label);
+    expect(badge.className).toMatch(new RegExp(`--status-${state}-tint`));
     const icon = badge.querySelector("svg");
-    assert.equal(icon.getAttribute("aria-hidden"), "true");
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
     icons.add(icon.getAttribute("class").split(" ")[1]);
-    assert.equal(icon.getAttribute("class").includes("animate-spin-running"), state === "running", `only running spins (${state})`);
+    expect(icon.getAttribute("class").includes("animate-spin-running"), `only running spins (${state})`).toBe(state === "running");
   }
-  assert.equal(icons.size, andonStates.length, "each state has its own icon");
+  expect(icons.size, "each state has its own icon").toBe(andonStates.length);
 
   const merged = new JSDOM(renderToStaticMarkup(React.createElement(StatusBadge, { state: "done", icon: () => React.createElement("svg", { "data-icon": "merge" }) }, "Merged"))).window.document;
-  assert.equal(merged.querySelector("[data-andon=done]").textContent, "Merged");
-  assert.ok(merged.querySelector("[data-icon=merge]"), "an icon replaces the state's own");
+  expect(merged.querySelector("[data-andon=done]").textContent).toBe("Merged");
+  expect(merged.querySelector("[data-icon=merge]"), "an icon replaces the state's own").toBeTruthy();
 });
 
 test("a segmented control presses one option, counts each, and hands back the one chosen", async context => {
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
-  const { Toolbar } = await load(context, "/src/components/ui/toolbar.tsx");
+  const { SegmentedControl } = await import("@/components/ui/segmented-control");
+  const { Toolbar } = await import("@/components/ui/toolbar");
   const chosen = [];
   const options = [{ value: "", label: "All" }, { value: "failed", label: "Failed", count: 2 }, { value: "running", label: "Running", count: 0 }];
   const dom = new JSDOM('<div id="root"></div>');
   const markup = renderToStaticMarkup(React.createElement(Toolbar, { label: "Filter jobs" }, React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "failed", onChange: value => chosen.push(value) })));
   dom.window.document.getElementById("root").innerHTML = markup;
   const document = dom.window.document;
-  assert.equal(document.querySelector('[data-slot="toolbar"]').getAttribute("role"), "group");
-  assert.equal(document.querySelector('[data-slot="toolbar"]').getAttribute("aria-label"), "Filter jobs");
+  expect(document.querySelector('[data-slot="toolbar"]').getAttribute("role")).toBe("group");
+  expect(document.querySelector('[data-slot="toolbar"]').getAttribute("aria-label")).toBe("Filter jobs");
   const group = document.querySelector('[data-slot="segmented-control"]');
-  assert.equal(group.getAttribute("role"), "group");
-  assert.equal(group.getAttribute("aria-label"), "Show jobs that are");
+  expect(group.getAttribute("role")).toBe("group");
+  expect(group.getAttribute("aria-label")).toBe("Show jobs that are");
   const buttons = [...group.querySelectorAll("button")];
-  assert.deepEqual(buttons.map(button => [button.dataset.value, button.getAttribute("aria-pressed"), button.type]), [["", "false", "button"], ["failed", "true", "button"], ["running", "false", "button"]]);
-  assert.deepEqual(buttons.map(button => button.querySelector('[data-slot="segmented-count"]')?.textContent ?? null), [null, "2", "0"], "a count of 0 still shows");
-  assert.match(buttons[1].className, /aria-pressed:font-medium/, "the pressed option changes weight, not only colour");
+  expect(buttons.map(button => [button.dataset.value, button.getAttribute("aria-pressed"), button.type])).toStrictEqual([["", "false", "button"], ["failed", "true", "button"], ["running", "false", "button"]]);
+  expect(buttons.map(button => button.querySelector('[data-slot="segmented-count"]')?.textContent ?? null), "a count of 0 still shows").toStrictEqual([null, "2", "0"]);
+  expect(buttons[1].className, "the pressed option changes weight, not only colour").toMatch(/aria-pressed:font-medium/);
 
   const { createRoot } = await import("react-dom/client");
   const live = new JSDOM('<div id="root"></div>');
   const saved = ["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
-  Object.assign(globalThis, { window: live.window, document: live.window.document, IS_REACT_ACT_ENVIRONMENT: true });
-  context.after(() => { for (const [name, descriptor] of saved) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
+  for (const [name, value] of Object.entries({ window: live.window, document: live.window.document, IS_REACT_ACT_ENVIRONMENT: true })) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  context.onTestFinished(() => { for (const [name, descriptor] of saved) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
   const root = createRoot(live.window.document.getElementById("root"));
   await act(async () => root.render(React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "", onChange: value => chosen.push(value) })));
   await act(async () => live.window.document.querySelector('[data-value="running"]').click());
-  assert.deepEqual(chosen, ["running"]);
+  expect(chosen).toStrictEqual(["running"]);
   await act(async () => root.unmount());
 });
 
 test("a field labels its control and announces its hint or error", async context => {
-  const { Field } = await load(context, "/src/components/ui/field.tsx");
-  const { Input } = await load(context, "/src/components/ui/input.tsx");
+  const { Field } = await import("@/components/ui/field");
+  const { Input } = await import("@/components/ui/input");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Branch", ...props }, React.createElement(Input, { id: props.id })))).window.document;
 
   const hinted = render({ hint: "Jobs push here", id: "branch" });
   const input = hinted.querySelector("input");
-  assert.equal(input.id, "branch", "a control keeps its own id");
-  assert.equal(hinted.querySelector("label").htmlFor, "branch");
-  assert.equal(hinted.getElementById(input.getAttribute("aria-describedby")).textContent, "Jobs push here");
-  assert.equal(input.hasAttribute("aria-invalid"), false);
+  expect(input.id, "a control keeps its own id").toBe("branch");
+  expect(hinted.querySelector("label").htmlFor).toBe("branch");
+  expect(hinted.getElementById(input.getAttribute("aria-describedby")).textContent).toBe("Jobs push here");
+  expect(input.hasAttribute("aria-invalid")).toBe(false);
 
   const failed = render({ hint: "Jobs push here", error: "A branch name can’t contain spaces" });
   const bad = failed.querySelector("input");
-  assert.ok(bad.id, "a control without an id gets one");
-  assert.equal(failed.querySelector("label").htmlFor, bad.id);
-  assert.equal(bad.getAttribute("aria-invalid"), "true");
+  expect(bad.id, "a control without an id gets one").toBeTruthy();
+  expect(failed.querySelector("label").htmlFor).toBe(bad.id);
+  expect(bad.getAttribute("aria-invalid")).toBe("true");
   const note = failed.getElementById(bad.getAttribute("aria-describedby"));
-  assert.equal(note.textContent, "A branch name can’t contain spaces", "the error replaces the hint");
-  assert.equal(note.getAttribute("role"), "alert");
+  expect(note.textContent, "the error replaces the hint").toBe("A branch name can’t contain spaces");
+  expect(note.getAttribute("role")).toBe("alert");
 
-  assert.equal(render({}).querySelector("input").hasAttribute("aria-describedby"), false);
+  expect(render({}).querySelector("input").hasAttribute("aria-describedby")).toBe(false);
 
   const acted = render({ id: "branch", action: React.createElement("button", null, "Reset") });
-  assert.equal(acted.querySelector("label").nextElementSibling.textContent, "Reset", "an action sits at the far end of the label's line");
-  assert.match(acted.querySelector("label").parentElement.className, /min-h-/, "and holds the line's height");
-  assert.doesNotMatch(render({ id: "branch" }).querySelector("label").parentElement.className, /min-h-/);
-  assert.match(render({ id: "branch", action: null }).querySelector("label").parentElement.className, /min-h-/, "an empty action holds it too, so showing the action moves nothing");
+  expect(acted.querySelector("label").nextElementSibling.textContent, "an action sits at the far end of the label's line").toBe("Reset");
+  expect(acted.querySelector("label").parentElement.className, "and holds the line's height").toMatch(/min-h-/);
+  expect(render({ id: "branch" }).querySelector("label").parentElement.className).not.toMatch(/min-h-/);
+  expect(render({ id: "branch", action: null }).querySelector("label").parentElement.className, "an empty action holds it too, so showing the action moves nothing").toMatch(/min-h-/);
 
   const described = new JSDOM(renderToStaticMarkup(React.createElement(Field, { label: "Pipeline", hint: "Runs in order" }, React.createElement(Input, { id: "pipeline", "aria-describedby": "pipeline-about" })))).window.document;
-  assert.equal(described.querySelector("input").getAttribute("aria-describedby"), "pipeline-about pipeline-note", "the control's own description stays, and the note joins it");
+  expect(described.querySelector("input").getAttribute("aria-describedby"), "the control's own description stays, and the note joins it").toBe("pipeline-about pipeline-note");
 });
 
 test("a notice says what is so in a state's colours and icon, politely", async context => {
-  const { Notice } = await load(context, "/src/components/ui/notice.tsx");
+  const { Notice } = await import("@/components/ui/notice");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Notice, props, "No runner is online"))).window.document;
   const queued = render({}).querySelector("[data-slot=notice]");
-  assert.equal(queued.getAttribute("role"), "status");
-  assert.equal(queued.dataset.andon, "queued", "a notice is about waiting unless told otherwise");
-  assert.equal(queued.querySelector("svg").getAttribute("aria-hidden"), "true");
-  assert.match(queued.textContent, /No runner is online/);
-  assert.equal(render({ state: "attention" }).querySelector("[data-slot=notice]").dataset.andon, "attention");
+  expect(queued.getAttribute("role")).toBe("status");
+  expect(queued.dataset.andon, "a notice is about waiting unless told otherwise").toBe("queued");
+  expect(queued.querySelector("svg").getAttribute("aria-hidden")).toBe("true");
+  expect(queued.textContent).toMatch(/No runner is online/);
+  expect(render({ state: "attention" }).querySelector("[data-slot=notice]").dataset.andon).toBe("attention");
 });
 
 test("a problem says what is wrong in a state's colours and icon, then links its fix", async context => {
-  const { Problem } = await load(context, "/src/components/ui/problem.tsx");
+  const { Problem } = await import("@/components/ui/problem");
   const render = (props, text = "main has no branch protection.") => new JSDOM(renderToStaticMarkup(React.createElement(Problem, props, text))).window.document.querySelector("[data-slot=problem]");
   const warning = render({ href: "https://example.com/protect", fix: "Protect the branch" });
-  assert.equal(warning.dataset.andon, "attention", "a problem needs someone unless told otherwise");
-  assert.equal(warning.querySelector("svg").getAttribute("aria-hidden"), "true");
+  expect(warning.dataset.andon, "a problem needs someone unless told otherwise").toBe("attention");
+  expect(warning.querySelector("svg").getAttribute("aria-hidden")).toBe("true");
   const link = warning.querySelector("a[data-slot=text-link]");
-  assert.equal(link.getAttribute("href"), "https://example.com/protect");
-  assert.equal(link.getAttribute("target"), "_blank", "a guide outside Jidoka opens in a new tab");
-  assert.match(warning.textContent, /^main has no branch protection\. Protect the branch \(opens in a new tab\)$/);
-  assert.equal(render({ state: "stopped", href: "#/settings/projects" }).querySelector("a").getAttribute("target"), null, "a page inside Jidoka opens in place");
-  assert.equal(render({ state: "stopped" }).dataset.andon, "stopped");
-  assert.equal(render({}).querySelector("a"), null, "with no fix to link, it only says what is wrong");
+  expect(link.getAttribute("href")).toBe("https://example.com/protect");
+  expect(link.getAttribute("target"), "a guide outside Jidoka opens in a new tab").toBe("_blank");
+  expect(warning.textContent).toMatch(/^main has no branch protection\. Protect the branch \(opens in a new tab\)$/);
+  expect(render({ state: "stopped", href: "#/settings/projects" }).querySelector("a").getAttribute("target"), "a page inside Jidoka opens in place").toBe(null);
+  expect(render({ state: "stopped" }).dataset.andon).toBe("stopped");
+  expect(render({}).querySelector("a"), "with no fix to link, it only says what is wrong").toBe(null);
 });
 
 test("a rows description list rules each fact off from the next, a term beside its value", async context => {
-  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.tsx");
+  const { Description, DescriptionList } = await import("@/components/ui/description-list");
   const html = renderToStaticMarkup(React.createElement(DescriptionList, { label: "GitHub settings", layout: "rows" },
     React.createElement(Description, { term: "Handle", hint: "The login" }, "acme-jidoka"),
     React.createElement(Description, { term: "Auto-merge" }, "On")));
   const list = new JSDOM(html).window.document.querySelector("[data-slot=description-list]");
-  assert.equal(list.dataset.layout, "rows");
-  assert.equal(list.getAttribute("aria-label"), "GitHub settings");
-  assert.deepEqual([...list.querySelectorAll("dt")].map(term => term.textContent), ["Handle", "Auto-merge"]);
-  for (const item of list.children) assert.match(item.className, /border-t/, "each fact carries its rule; the first drops it");
-  assert.match(list.querySelector("dd").textContent, /acme-jidokaThe login/);
+  expect(list.dataset.layout).toBe("rows");
+  expect(list.getAttribute("aria-label")).toBe("GitHub settings");
+  expect([...list.querySelectorAll("dt")].map(term => term.textContent)).toStrictEqual(["Handle", "Auto-merge"]);
+  for (const item of list.children) expect(item.className, "each fact carries its rule; the first drops it").toMatch(/border-t/);
+  expect(list.querySelector("dd").textContent).toMatch(/acme-jidokaThe login/);
 });
 
 test("confirm in place offers a way back and the action, and holds both while busy", async context => {
-  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.tsx");
+  const { ConfirmInline } = await import("@/components/ui/confirm-inline");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(ConfirmInline, { label: "Revoke ci-bot?", message: "Its runner stops.", confirmLabel: "Revoke", busyLabel: "Revoking", ...props }))).window.document;
   const idle = render({});
   const group = idle.querySelector("[role=group]");
-  assert.equal(group.getAttribute("aria-label"), "Revoke ci-bot?");
-  assert.deepEqual([...group.querySelectorAll("button")].map(button => button.textContent), ["Keep", "Revoke"]);
+  expect(group.getAttribute("aria-label")).toBe("Revoke ci-bot?");
+  expect([...group.querySelectorAll("button")].map(button => button.textContent)).toStrictEqual(["Keep", "Revoke"]);
   const busy = render({ busy: true });
-  assert.deepEqual([...busy.querySelectorAll("button")].map(button => [button.textContent, button.disabled]), [["Keep", true], ["Revoking", true]]);
-  assert.equal(busy.querySelectorAll("button")[1].getAttribute("aria-busy"), "true");
+  expect([...busy.querySelectorAll("button")].map(button => [button.textContent, button.disabled])).toStrictEqual([["Keep", true], ["Revoking", true]]);
+  expect(busy.querySelectorAll("button")[1].getAttribute("aria-busy")).toBe("true");
 });
 
 test("confirm in place takes the focus to its way back, and Escape takes it unless busy", { timeout: 30000 }, async context => {
@@ -217,10 +211,10 @@ test("confirm in place takes the focus to its way back, and Escape takes it unle
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const { ConfirmInline } = await load(context, "/src/components/ui/confirm-inline.tsx");
+  const { ConfirmInline } = await import("@/components/ui/confirm-inline");
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -232,37 +226,37 @@ test("confirm in place takes the focus to its way back, and Escape takes it unle
   const show = busy => act(async () => root.render(React.createElement(ConfirmInline, { label: "Revoke ci-bot?", confirmLabel: "Revoke", busy, onCancel: () => { cancelled += 1; } })));
   const escape = () => act(async () => document.querySelector("[role=group]").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await show(false);
-  assert.equal(document.activeElement.textContent, "Keep");
+  expect(document.activeElement.textContent).toBe("Keep");
   await escape();
-  assert.equal(cancelled, 1);
+  expect(cancelled).toBe(1);
   await show(true);
   await escape();
-  assert.equal(cancelled, 1, "a busy confirm holds until its request ends");
+  expect(cancelled, "a busy confirm holds until its request ends").toBe(1);
 });
 
 test("a banner is a status on its state's tint: an icon, a title, and what to do", async context => {
-  const { Banner } = await load(context, "/src/components/ui/banner.tsx");
+  const { Banner } = await import("@/components/ui/banner");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Banner, { title: "No runner is online", ...props }, React.createElement("p", null, "Start one.")))).window.document.querySelector("[data-slot=banner]");
   const attention = render({});
-  assert.equal(attention.getAttribute("role"), "status");
-  assert.equal(attention.dataset.andon, "attention");
-  assert.match(attention.className, /bg-\(--status-attention-tint\)/);
-  assert.match(attention.className, /text-\(--status-attention-fg\)/);
-  assert.equal(attention.querySelector("svg").getAttribute("aria-hidden"), "true");
-  assert.deepEqual([...attention.querySelectorAll("p")].map(p => p.textContent), ["No runner is online", "Start one."]);
-  assert.equal(render({ state: "stopped" }).dataset.andon, "stopped");
+  expect(attention.getAttribute("role")).toBe("status");
+  expect(attention.dataset.andon).toBe("attention");
+  expect(attention.className).toMatch(/bg-\(--status-attention-tint\)/);
+  expect(attention.className).toMatch(/text-\(--status-attention-fg\)/);
+  expect(attention.querySelector("svg").getAttribute("aria-hidden")).toBe("true");
+  expect([...attention.querySelectorAll("p")].map(p => p.textContent)).toStrictEqual(["No runner is online", "Start one."]);
+  expect(render({ state: "stopped" }).dataset.andon).toBe("stopped");
 });
 
 // The gallery is where #17 screenshots the primitives, so a primitive missing
 // from it would go unseen.
 test("the gallery shows every primitive", async () => {
-  const gallery = await readFile(new URL("./gallery.tsx", import.meta.url), "utf8");
+  const gallery = await readFile(new URL("./gallery.tsx", srcDir), "utf8");
   const imported = new Set([...gallery.matchAll(/import \{([^}]+)\} from "@\/components\/ui\//g)].flatMap(m => m[1].split(",").map(name => name.trim())));
   for (const { name, source } of await primitiveSources()) {
     if (name === "brand.tsx") continue; // the mark has its own page, docs/design-system/mark.html
     for (const [, exported] of source.matchAll(/export (?:function|const) (\w+)/g)) {
       if (/Variants$|^controlBase$/.test(exported)) continue;
-      assert.ok(imported.has(exported) || gallery.includes(`<${exported}`) || exported === "andon", `${name}: ${exported} is in the gallery`);
+      expect(imported.has(exported) || gallery.includes(`<${exported}`) || exported === "andon", `${name}: ${exported} is in the gallery`).toBeTruthy();
     }
   }
 });
@@ -274,9 +268,8 @@ test("#/gallery shows the primitives without signing in", { timeout: 30000 }, as
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   const requests = [];
   globalThis.fetch = async url => { requests.push(url); return { ok: false, status: 401, json: async () => ({}) }; };
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root?.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -284,11 +277,11 @@ test("#/gallery shows the primitives without signing in", { timeout: 30000 }, as
       else delete globalThis[name];
     }
   });
-  root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+  root = (await (await import("@/main"))).appRoot;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   for (let i = 0; i < 100 && !document.querySelector("h1"); i++) await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  assert.equal(document.querySelector("h1")?.textContent, "Primitives");
-  assert.deepEqual(requests, [], "the gallery asks the API for nothing");
+  expect(document.querySelector("h1")?.textContent).toBe("Primitives");
+  expect(requests, "the gallery asks the API for nothing").toStrictEqual([]);
 });
 
 // A figure only illustrates. jsdom has no IntersectionObserver, so Hairline
@@ -300,10 +293,10 @@ test("an empty state whose figure cannot draw keeps its words", { timeout: 30000
   const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const quiet = context.mock.method(console, "error", () => {});
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -311,47 +304,47 @@ test("an empty state whose figure cannot draw keeps its words", { timeout: 30000
       else delete globalThis[name];
     }
   });
-  const { EmptyState } = await load(context, "/src/components/ui/empty-state.tsx");
+  const { EmptyState } = await import("@/components/ui/empty-state");
   await act(async () => root.render(React.createElement(EmptyState, { title: "No runners connected", figure: "runners" }, "Start a runner.")));
   const state = document.querySelector('[data-slot="empty-state"]');
   for (let i = 0; i < 100 && state.querySelector('[data-slot="figure"]').childElementCount; i++) await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  assert.equal(state.querySelector('[data-slot="figure"]').childElementCount, 0, "the figure is gone");
-  assert.ok(quiet.mock.callCount() > 0, "the figure did fail to draw");
-  assert.equal(document.getElementById(state.getAttribute("aria-labelledby")).textContent, "No runners connected");
-  assert.match(state.textContent, /Start a runner\./);
+  expect(state.querySelector('[data-slot="figure"]').childElementCount, "the figure is gone").toBe(0);
+  expect(quiet.mock.calls.length > 0, "the figure did fail to draw").toBeTruthy();
+  expect(document.getElementById(state.getAttribute("aria-labelledby")).textContent).toBe("No runners connected");
+  expect(state.textContent).toMatch(/Start a runner\./);
 });
 
 test("an empty state without a figure draws none", async context => {
-  const { EmptyState } = await load(context, "/src/components/ui/empty-state.tsx");
+  const { EmptyState } = await import("@/components/ui/empty-state");
   const html = renderToStaticMarkup(React.createElement(EmptyState, { title: "No jobs yet" }, "Start one."));
-  assert.doesNotMatch(html, /data-slot="figure"/);
-  assert.match(html, /No jobs yet/);
+  expect(html).not.toMatch(/data-slot="figure"/);
+  expect(html).toMatch(/No jobs yet/);
 });
 
 test("a status icon stands alone in its state's solid, and is named only when nothing beside it is", async context => {
-  const { StatusIcon } = await load(context, "/src/components/ui/status-icon.tsx");
-  const { andonStates } = await load(context, "/src/components/ui/status.ts");
+  const { StatusIcon } = await import("@/components/ui/status-icon");
+  const { andonStates } = await import("@/components/ui/status");
   for (const state of andonStates) {
     const html = renderToStaticMarkup(React.createElement(StatusIcon, { state }));
-    assert.match(html, new RegExp(`data-andon="${state}"`));
-    assert.match(html, new RegExp(`text-\\(--status-${state}\\)`), `${state} draws in its solid`);
-    assert.match(html, /aria-hidden="true"/);
+    expect(html).toMatch(new RegExp(`data-andon="${state}"`));
+    expect(html, `${state} draws in its solid`).toMatch(new RegExp(`text-\\(--status-${state}\\)`));
+    expect(html).toMatch(/aria-hidden="true"/);
   }
-  assert.match(renderToStaticMarkup(React.createElement(StatusIcon, { state: "running" })), /motion-safe:animate-spin-running/, "only running turns");
+  expect(renderToStaticMarkup(React.createElement(StatusIcon, { state: "running" })), "only running turns").toMatch(/motion-safe:animate-spin-running/);
   const named = renderToStaticMarkup(React.createElement(StatusIcon, { state: "stopped", label: "Failed" }));
-  assert.match(named, /role="img" aria-label="Failed"/);
-  assert.doesNotMatch(named, /aria-hidden/);
+  expect(named).toMatch(/role="img" aria-label="Failed"/);
+  expect(named).not.toMatch(/aria-hidden/);
 });
 
 test("an inline description list sets each term over its value", async context => {
-  const { Description, DescriptionList } = await load(context, "/src/components/ui/description-list.tsx");
+  const { Description, DescriptionList } = await import("@/components/ui/description-list");
   const h = React.createElement;
   const inline = renderToStaticMarkup(h(DescriptionList, { label: "Job", layout: "inline" }, h(Description, { term: "Repository" }, "acme/api")));
-  assert.match(inline, /data-layout="inline"[^>]*class="[^"]*flex flex-wrap/);
-  assert.match(inline, /<div class="flex min-w-0 flex-col gap-1"><dt class="text-xs text-text-secondary">Repository<\/dt>/);
+  expect(inline).toMatch(/data-layout="inline"[^>]*class="[^"]*flex flex-wrap/);
+  expect(inline).toMatch(/<div class="flex min-w-0 flex-col gap-1"><dt class="text-xs text-text-secondary">Repository<\/dt>/);
   const columns = renderToStaticMarkup(h(DescriptionList, { label: "Runner" }, h(Description, { term: "Name" }, "mac-mini")));
-  assert.match(columns, /data-layout="columns"[^>]*class="[^"]*grid/);
-  assert.match(columns, /col-span-2 grid grid-cols-subgrid/);
+  expect(columns).toMatch(/data-layout="columns"[^>]*class="[^"]*grid/);
+  expect(columns).toMatch(/col-span-2 grid grid-cols-subgrid/);
 });
 
 test("a disclosure opens from its summary, holds its own state or the caller's, and renders its body only when open", async context => {
@@ -360,10 +353,10 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
   const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const name of names) if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const { Disclosure } = await load(context, "/src/components/ui/disclosure.tsx");
+  const { Disclosure } = await import("@/components/ui/disclosure");
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -376,115 +369,115 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
 
   await act(async () => root.render(h(Disclosure, { summary: "Prompt" }, h("p", { id: "body" }, "Fix it"))));
   const details = () => document.querySelector("details[data-slot=disclosure]");
-  assert.equal(details().open, false);
-  assert.equal(document.getElementById("body"), null, "a closed disclosure renders no body");
+  expect(details().open).toBe(false);
+  expect(document.getElementById("body"), "a closed disclosure renders no body").toBe(null);
   await click(document.querySelector("summary"));
-  assert.equal(details().open, true);
-  assert.equal(document.getElementById("body").textContent, "Fix it");
+  expect(details().open).toBe(true);
+  expect(document.getElementById("body").textContent).toBe("Fix it");
   await click(document.querySelector("summary"));
-  assert.equal(details().open, false);
+  expect(details().open).toBe(false);
 
   const heard = [];
   await act(async () => root.render(h(Disclosure, { summary: "Restore", open: true, onOpenChange: open => heard.push(open) }, h("p", { id: "body" }, "log"))));
   await click(document.querySelector("summary"));
-  assert.deepEqual(heard, [false]);
-  assert.equal(details().open, true, "a held disclosure waits for its caller");
+  expect(heard).toStrictEqual([false]);
+  expect(details().open, "a held disclosure waits for its caller").toBe(true);
 });
 
 // A figure's plate must be the colour under it. On a surface (an empty state)
 // the default plate fits; on the page itself (sign-in) ground="body" swaps it.
 test("a figure's plate follows the ground it sits on", async context => {
-  const { Figure } = await load(context, "/src/components/ui/figure.tsx");
+  const { Figure } = await import("@/components/ui/figure");
   const onSurface = renderToStaticMarkup(React.createElement(Figure, { name: "jobs" }));
-  assert.match(onSurface, /data-ground="surface"/);
-  assert.doesNotMatch(onSurface, /--hairline-plate/);
+  expect(onSurface).toMatch(/data-ground="surface"/);
+  expect(onSurface).not.toMatch(/--hairline-plate/);
   const onBody = renderToStaticMarkup(React.createElement(Figure, { name: "sign-in", ground: "body" }));
-  assert.match(onBody, /data-ground="body"/);
-  assert.match(onBody, /\[--hairline-plate:var\(--color-background-body\)\]/);
+  expect(onBody).toMatch(/data-ground="body"/);
+  expect(onBody).toMatch(/\[--hairline-plate:var\(--color-background-body\)\]/);
 });
 
 test("a segmented control is a named group of buttons, one pressed, whose labels never wrap", async context => {
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
+  const { SegmentedControl } = await import("@/components/ui/segmented-control");
   const options = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
   const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Time range", options, value: 14, onChange() {} }))).window.document;
   const group = document.querySelector("[data-slot=segmented-control]");
-  assert.equal(group.getAttribute("role"), "group");
-  assert.equal(group.getAttribute("aria-label"), "Time range");
+  expect(group.getAttribute("role")).toBe("group");
+  expect(group.getAttribute("aria-label")).toBe("Time range");
   const buttons = [...group.querySelectorAll("button")];
-  assert.deepEqual(buttons.map(button => [button.textContent, button.getAttribute("aria-pressed"), button.type]), [["7 days", "false", "button"], ["14 days", "true", "button"], ["30 days", "false", "button"]]);
-  for (const button of buttons) assert.ok(button.classList.contains("whitespace-nowrap"), "a label never wraps to two lines");
+  expect(buttons.map(button => [button.textContent, button.getAttribute("aria-pressed"), button.type])).toStrictEqual([["7 days", "false", "button"], ["14 days", "true", "button"], ["30 days", "false", "button"]]);
+  for (const button of buttons) expect(button.classList.contains("whitespace-nowrap"), "a label never wraps to two lines").toBeTruthy();
 });
 
 test("a segmented control sets an option marked mono in the code face", async context => {
-  const { SegmentedControl } = await load(context, "/src/components/ui/segmented-control.tsx");
+  const { SegmentedControl } = await import("@/components/ui/segmented-control");
   const options = [{ value: "", label: "All steps" }, { value: "ship", label: "ship", mono: true }];
   const document = new JSDOM(renderToStaticMarkup(React.createElement(SegmentedControl, { label: "Filter by step", options, value: "", onChange() {} }))).window.document;
   const [all, ship] = document.querySelectorAll("button");
-  assert.ok(ship.classList.contains("font-mono"), "a step name is in mono");
-  assert.ok(!all.classList.contains("font-mono"), "a plain label is not");
+  expect(ship.classList.contains("font-mono"), "a step name is in mono").toBeTruthy();
+  expect(!all.classList.contains("font-mono"), "a plain label is not").toBeTruthy();
 });
 
 test("a figure is its label, its number in tabular figures and its detail, in one framed row", async context => {
-  const { Stat, StatGrid } = await load(context, "/src/components/ui/stat.tsx");
+  const { Stat, StatGrid } = await import("@/components/ui/stat");
   const h = React.createElement;
   const document = new JSDOM(renderToStaticMarkup(h(StatGrid, { label: "Overview" },
     h(Stat, { label: "Jobs", value: "78", detail: "2 active", trend: h("svg") }),
     h(Stat, { label: "Cycle time", value: "41m 0s" })))).window.document;
   const grid = document.querySelector("dl[data-slot=stat-grid]");
-  assert.equal(grid.getAttribute("aria-label"), "Overview");
+  expect(grid.getAttribute("aria-label")).toBe("Overview");
   const [jobs, cycle] = grid.querySelectorAll("[data-slot=stat]");
-  assert.deepEqual([...jobs.children].map(child => child.tagName.toLowerCase()), ["dt", "dd", "dd", "dd"]);
-  assert.match(jobs.querySelector("dt + dd").className, /tabular-nums/);
-  assert.equal(jobs.lastElementChild.getAttribute("aria-hidden"), "true", "a trend line is not read aloud");
-  assert.equal(cycle.querySelectorAll("dd").length, 1, "no empty detail");
+  expect([...jobs.children].map(child => child.tagName.toLowerCase())).toStrictEqual(["dt", "dd", "dd", "dd"]);
+  expect(jobs.querySelector("dt + dd").className).toMatch(/tabular-nums/);
+  expect(jobs.lastElementChild.getAttribute("aria-hidden"), "a trend line is not read aloud").toBe("true");
+  expect(cycle.querySelectorAll("dd").length, "no empty detail").toBe(1);
 });
 
 test("a meter clamps its share and keeps its words", async context => {
-  const { Meter } = await load(context, "/src/components/ui/meter.tsx");
+  const { Meter } = await import("@/components/ui/meter");
   const render = value => new JSDOM(renderToStaticMarkup(React.createElement(Meter, { value, label: "84%" }))).window.document.querySelector("[data-slot=meter]");
   const meter = render(0.84);
-  assert.equal(meter.textContent, "84%");
-  assert.equal(meter.querySelector("[aria-hidden] span").style.width, "84%");
-  assert.equal(render(1.7).querySelector("[aria-hidden] span").style.width, "100%");
-  assert.equal(render(-1).querySelector("[aria-hidden] span").style.width, "0%");
-  assert.doesNotMatch(meter.innerHTML, /--status-/, "a share is ink, not a state");
+  expect(meter.textContent).toBe("84%");
+  expect(meter.querySelector("[aria-hidden] span").style.width).toBe("84%");
+  expect(render(1.7).querySelector("[aria-hidden] span").style.width).toBe("100%");
+  expect(render(-1).querySelector("[aria-hidden] span").style.width).toBe("0%");
+  expect(meter.innerHTML, "a share is ink, not a state").not.toMatch(/--status-/);
 });
 
 test("a disclosure starts closed unless asked, and a flush table drops its own frame", async context => {
-  const { Disclosure } = await load(context, "/src/components/ui/disclosure.tsx");
-  const { Table, TableBody, TableRow, TableRowHead } = await load(context, "/src/components/ui/table.tsx");
+  const { Disclosure } = await import("@/components/ui/disclosure");
+  const { Table, TableBody, TableRow, TableRowHead } = await import("@/components/ui/table");
   const h = React.createElement;
   const closed = new JSDOM(renderToStaticMarkup(h(Disclosure, { title: "Detailed metrics", summary: "Daily numbers" }, "x"))).window.document;
-  assert.equal(closed.querySelector("details").hasAttribute("open"), false);
-  assert.match(closed.querySelector("summary").textContent, /Detailed metrics.*Daily numbers/);
+  expect(closed.querySelector("details").hasAttribute("open")).toBe(false);
+  expect(closed.querySelector("summary").textContent).toMatch(/Detailed metrics.*Daily numbers/);
   const open = new JSDOM(renderToStaticMarkup(h(Disclosure, { title: "Detailed metrics", defaultOpen: true }, "x"))).window.document;
-  assert.equal(open.querySelector("details").hasAttribute("open"), true);
+  expect(open.querySelector("details").hasAttribute("open")).toBe(true);
 
   const table = flush => new JSDOM(renderToStaticMarkup(h(Table, { flush, label: "Jobs" }, h(TableBody, null, h(TableRow, null, h(TableRowHead, null, "acme/api")))))).window.document;
-  assert.match(table(false).querySelector("[data-slot=table]").className, /border/);
-  assert.doesNotMatch(table(true).querySelector("[data-slot=table]").className, /border|rounded-container/);
-  assert.equal(table(true).querySelector("th").getAttribute("scope"), "row");
+  expect(table(false).querySelector("[data-slot=table]").className).toMatch(/border/);
+  expect(table(true).querySelector("[data-slot=table]").className).not.toMatch(/border|rounded-container/);
+  expect(table(true).querySelector("th").getAttribute("scope")).toBe("row");
 });
 
 test("an avatar is the person's picture, or their initials on the neutral ground, and says nothing to a screen reader", async context => {
-  const { Avatar } = await load(context, "/src/components/ui/avatar.tsx");
+  const { Avatar } = await import("@/components/ui/avatar");
   const render = props => new JSDOM(renderToStaticMarkup(React.createElement(Avatar, props))).window.document.querySelector("[data-slot=avatar]");
   const picture = render({ src: "https://avatars.example/u/1", name: "Maya Lindqvist" });
-  assert.equal(picture.tagName, "IMG");
-  assert.equal(picture.getAttribute("alt"), "");
-  assert.equal(picture.getAttribute("aria-hidden"), "true");
+  expect(picture.tagName).toBe("IMG");
+  expect(picture.getAttribute("alt")).toBe("");
+  expect(picture.getAttribute("aria-hidden")).toBe("true");
   const initials = render({ name: "Maya Lindqvist" });
-  assert.equal(initials.tagName, "SPAN");
-  assert.equal(initials.textContent, "ML");
-  assert.equal(initials.getAttribute("aria-hidden"), "true");
-  assert.match(initials.className, /bg-background-hover/);
-  assert.equal(render({ name: "@jchen" }).textContent, "J");
-  assert.equal(render({ name: "Ada King Lovelace" }).textContent, "AK");
-  assert.match(render({ name: "Ada", size: "md" }).className, /size-10/);
+  expect(initials.tagName).toBe("SPAN");
+  expect(initials.textContent).toBe("ML");
+  expect(initials.getAttribute("aria-hidden")).toBe("true");
+  expect(initials.className).toMatch(/bg-background-hover/);
+  expect(render({ name: "@jchen" }).textContent).toBe("J");
+  expect(render({ name: "Ada King Lovelace" }).textContent).toBe("AK");
+  expect(render({ name: "Ada", size: "md" }).className).toMatch(/size-10/);
 });
 
 test("a pipeline strip is a labelled region of steps in order; a node is a button only when it opens something", async context => {
-  const { PipelineNode, PipelineStrip } = await load(context, "/src/components/ui/pipeline-strip.tsx");
+  const { PipelineNode, PipelineStrip } = await import("@/components/ui/pipeline-strip");
   const h = React.createElement;
   const render = nodes => new JSDOM(renderToStaticMarkup(h(PipelineStrip, { label: "Pipeline for ship" }, ...nodes))).window.document;
   const document = render([
@@ -493,20 +486,20 @@ test("a pipeline strip is a labelled region of steps in order; a node is a butto
     h(PipelineNode, { key: "c", name: "ship", meta: "Pending", dashed: true, disabled: true, edge: "stopped", label: "ship: Pending" }),
   ]);
   const strip = document.querySelector("[data-pipeline]");
-  assert.equal(strip.getAttribute("aria-label"), "Pipeline for ship");
-  assert.match(strip.className, /overflow-x-auto/, "a wide pipeline scrolls inside itself");
+  expect(strip.getAttribute("aria-label")).toBe("Pipeline for ship");
+  expect(strip.className, "a wide pipeline scrolls inside itself").toMatch(/overflow-x-auto/);
   const items = [...strip.querySelectorAll("ol > li")];
-  assert.equal(items.length, 3);
-  assert.equal(items[0].dataset.state, "done", "props beyond the node's own go to its list item");
+  expect(items.length).toBe(3);
+  expect(items[0].dataset.state, "props beyond the node's own go to its list item").toBe("done");
   const [first, second, third] = items.map(item => item.querySelector("[data-pipeline-node]"));
-  assert.deepEqual([first, second, third].map(node => node.querySelector("[data-pipeline-name]").textContent), ["checkout", "review", "ship"]);
-  assert.deepEqual([first, second, third].map(node => node.querySelector("[data-pipeline-meta]").textContent), ["Shell", "Agent", "Pending"]);
-  assert.ok(first.querySelector("code"), "the footer slot holds what the step runs");
-  assert.deepEqual([first, second].map(node => [node.getAttribute("aria-haspopup"), node.getAttribute("aria-expanded")]), [["dialog", "false"], ["dialog", "true"]], "a node that opens a dialog says so, and whether it is open");
-  assert.match(second.className, /border-accent/, "the selected node takes the ink edge");
-  assert.equal(second.dataset.selected, "true");
-  assert.equal(third.disabled, true);
-  assert.match(third.className, /border-dashed/);
-  assert.match(third.className, /border-\(--status-stopped\)/);
-  assert.equal(third.hasAttribute("aria-haspopup"), false);
+  expect([first, second, third].map(node => node.querySelector("[data-pipeline-name]").textContent)).toStrictEqual(["checkout", "review", "ship"]);
+  expect([first, second, third].map(node => node.querySelector("[data-pipeline-meta]").textContent)).toStrictEqual(["Shell", "Agent", "Pending"]);
+  expect(first.querySelector("code"), "the footer slot holds what the step runs").toBeTruthy();
+  expect([first, second].map(node => [node.getAttribute("aria-haspopup"), node.getAttribute("aria-expanded")]), "a node that opens a dialog says so, and whether it is open").toStrictEqual([["dialog", "false"], ["dialog", "true"]]);
+  expect(second.className, "the selected node takes the ink edge").toMatch(/border-accent/);
+  expect(second.dataset.selected).toBe("true");
+  expect(third.disabled).toBe(true);
+  expect(third.className).toMatch(/border-dashed/);
+  expect(third.className).toMatch(/border-\(--status-stopped\)/);
+  expect(third.hasAttribute("aria-haspopup")).toBe(false);
 });

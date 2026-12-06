@@ -1,56 +1,53 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { contract } from "./test-fixtures.js";
-import { testVite } from "./test-vite.js";
+import { expect, test } from "vitest";
+import { UserRole } from "./test-fixtures.js";
 
-const { UserRole } = await contract();
 // routes.ts reads the generated roles, so it loads through Vite.
-const { jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref } = await (await testVite()).ssrLoadModule("/src/routes.ts");
+import { jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref } from "@/routes";
 
 test("the dashboard, jobs, automations, the new job form and runners are addressable", () => {
-  for (const view of ["dashboard", "jobs", "automations", "new", "runners"]) assert.deepEqual(routeFromHash(`#/${view}`), { view, jobID: "" });
+  for (const view of ["dashboard", "jobs", "automations", "new", "runners"]) expect(routeFromHash(`#/${view}`)).toStrictEqual({ view, jobID: "" });
 });
 
 test("each Settings page has its own route", () => {
   for (const page of ["overview", "projects", "github", "linear", "tokens", "pipelines"]) {
-    assert.deepEqual(routeFromHash(settingsHref(page)), { view: "settings", jobID: "", page });
-    assert.equal(redirectFor(settingsHref(page)), "");
+    expect(routeFromHash(settingsHref(page))).toStrictEqual({ view: "settings", jobID: "", page });
+    expect(redirectFor(settingsHref(page))).toBe("");
   }
 });
 
 test("#/settings/presets redirects cleanly to #/settings/pipelines", () => {
   for (const role of [UserRole.ADMIN, UserRole.MEMBER, UserRole.VIEWER]) {
-    assert.deepEqual(routeFromHash("#/settings/presets", role), { view: "settings", jobID: "", page: "pipelines" });
-    assert.equal(redirectFor("#/settings/presets", role), "#/settings/pipelines");
-    assert.equal(redirectFor("#settings/presets", role), "#/settings/pipelines");
+    expect(routeFromHash("#/settings/presets", role)).toStrictEqual({ view: "settings", jobID: "", page: "pipelines" });
+    expect(redirectFor("#/settings/presets", role)).toBe("#/settings/pipelines");
+    expect(redirectFor("#settings/presets", role)).toBe("#/settings/pipelines");
   }
 });
 
 test("Settings with no page, or one it does not have, opens the overview", () => {
   for (const hash of ["#/settings", "#/settings/", "#/settings/nope"]) {
-    assert.deepEqual(routeFromHash(hash), { view: "settings", jobID: "", page: "overview" });
-    assert.equal(redirectFor(hash), "#/settings/overview");
+    expect(routeFromHash(hash)).toStrictEqual({ view: "settings", jobID: "", page: "overview" });
+    expect(redirectFor(hash)).toBe("#/settings/overview");
   }
 });
 
 test("the old setup page redirects to the Settings overview", () => {
-  assert.equal(redirectFor("#/setup"), "#/settings/overview");
-  assert.equal(redirectFor("#setup"), "#/settings/overview");
-  for (const hash of ["", "#/", "#/jobs", "#/jobs/t_1", "#/dashboard"]) assert.equal(redirectFor(hash), "", hash);
+  expect(redirectFor("#/setup")).toBe("#/settings/overview");
+  expect(redirectFor("#setup")).toBe("#/settings/overview");
+  for (const hash of ["", "#/", "#/jobs", "#/jobs/t_1", "#/dashboard"]) expect(redirectFor(hash), hash).toBe("");
 });
 
 test("the app opens on the dashboard, and unknown routes return to it", () => {
-  for (const hash of ["", "#/", "#/unknown", "#/home", "#/work"]) assert.deepEqual(routeFromHash(hash), { view: "dashboard", jobID: "" });
-  assert.deepEqual(routeFromHash("#/jobs/"), { view: "jobs", jobID: "" });
+  for (const hash of ["", "#/", "#/unknown", "#/home", "#/work"]) expect(routeFromHash(hash)).toStrictEqual({ view: "dashboard", jobID: "" });
+  expect(routeFromHash("#/jobs/")).toStrictEqual({ view: "jobs", jobID: "" });
 });
 
 test("a job has its own route", () => {
-  assert.deepEqual(routeFromHash("#/jobs/t_123"), { view: "job", jobID: "t_123" });
-  assert.deepEqual(routeFromHash(jobHref("t/1")), { view: "job", jobID: "t/1" });
+  expect(routeFromHash("#/jobs/t_123")).toStrictEqual({ view: "job", jobID: "t_123" });
+  expect(routeFromHash(jobHref("t/1"))).toStrictEqual({ view: "job", jobID: "t/1" });
 });
 
 test("a malformed job route opens the list", () => {
-  assert.deepEqual(routeFromHash("#/jobs/%E0%A4%A"), { view: "jobs", jobID: "" });
+  expect(routeFromHash("#/jobs/%E0%A4%A")).toStrictEqual({ view: "jobs", jobID: "" });
 });
 
 // Every address that worked before the inbox and the palette, and where it
@@ -70,8 +67,8 @@ const addresses = [
 
 test("every address from before the inbox still opens the same page", () => {
   for (const [hash, route] of addresses) {
-    assert.deepEqual(routeFromHash(hash), route, hash);
-    assert.equal(redirectFor(hash), "", hash);
+    expect(routeFromHash(hash), hash).toStrictEqual(route);
+    expect(redirectFor(hash), hash).toBe("");
   }
 });
 
@@ -84,29 +81,29 @@ test("every old address resolves for every role, through redirectFor where it mo
   for (const [name, redirects] of Object.entries(moved)) {
     const role = Number(name);
     for (const [hash, target] of Object.entries(redirects)) {
-      assert.equal(redirectFor(hash, role), target, `${role} ${hash}`);
+      expect(redirectFor(hash, role), `${role} ${hash}`).toBe(target);
       const landed = routeFromHash(target || hash, role);
-      assert.equal(redirectFor(target || hash, role), "", `${role} ${hash} lands where it stays`);
-      assert.notEqual(landed.view, undefined);
+      expect(redirectFor(target || hash, role), `${role} ${hash} lands where it stays`).toBe("");
+      expect(landed.view).not.toBe(undefined);
     }
   }
 });
 
 test("the inbox has its own route, and the nav names it first", () => {
-  assert.deepEqual(routeFromHash("#/inbox"), { view: "inbox", jobID: "" });
-  assert.equal(redirectFor("#/inbox"), "");
-  assert.deepEqual(navigation.map(item => item.page), ["inbox", "dashboard", "jobs", "automations", "runners", "settings"]);
+  expect(routeFromHash("#/inbox")).toStrictEqual({ view: "inbox", jobID: "" });
+  expect(redirectFor("#/inbox")).toBe("");
+  expect(navigation.map(item => item.page)).toStrictEqual(["inbox", "dashboard", "jobs", "automations", "runners", "settings"]);
 });
 
 test("a phone's bottom bar keeps five pages, and Settings moves to its top bar", () => {
-  assert.deepEqual(phoneBarPages, ["inbox", "dashboard", "jobs", "automations", "runners"]);
+  expect(phoneBarPages).toStrictEqual(["inbox", "dashboard", "jobs", "automations", "runners"]);
 });
 
 test("a nav item goes to its page, and Settings to the first one the role may see", () => {
-  assert.equal(navHref("inbox"), "#/inbox");
-  assert.equal(navHref("settings", UserRole.ADMIN), "#/settings/overview");
-  assert.equal(navHref("settings", UserRole.VIEWER), "#/settings/account");
-  assert.equal(navPage(routeFromHash("#/jobs/t_1")), "jobs");
-  assert.equal(navPage(routeFromHash("#/new")), "jobs");
-  assert.equal(navPage(routeFromHash("#/settings/github")), "settings");
+  expect(navHref("inbox")).toBe("#/inbox");
+  expect(navHref("settings", UserRole.ADMIN)).toBe("#/settings/overview");
+  expect(navHref("settings", UserRole.VIEWER)).toBe("#/settings/account");
+  expect(navPage(routeFromHash("#/jobs/t_1"))).toBe("jobs");
+  expect(navPage(routeFromHash("#/new"))).toBe("jobs");
+  expect(navPage(routeFromHash("#/settings/github"))).toBe("settings");
 });

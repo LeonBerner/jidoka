@@ -2,15 +2,13 @@
 // people and sessions in Tables, every change that takes something away asked
 // in place first, sessions named by their device, and nothing drawn outside
 // the tokens.
-import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { connectFailure, connectRequest, contract } from "./test-fixtures.js";
-import { testVite } from "./test-vite.js";
+import { browserSession, connectFailure, connectRequest, create, GetMeResponseSchema, ListInvitesResponseSchema, ListMembersResponseSchema, ListMySessionsResponseSchema, RegenerateInviteResponseSchema, reply, RevokeInviteResponseSchema, RevokeMySessionResponseSchema, teamInvite, teamMember, UpdateMemberResponseSchema, UserRole } from "./test-fixtures.js";
+import { srcDir } from "./test-files.js";
 
-const { GetMeResponseSchema, ListInvitesResponseSchema, ListMembersResponseSchema, ListMySessionsResponseSchema, RegenerateInviteResponseSchema, RevokeInviteResponseSchema, RevokeMySessionResponseSchema, UpdateMemberResponseSchema, UserRole, browserSession, create, reply, teamInvite, teamMember } = await contract();
 
 // answer is a reply to a Connect call: the message of a schema, as the control
 // plane sends it.
@@ -31,7 +29,7 @@ async function eventually(check, attempts = 60) {
 // are keyed by procedure ("TeamService/ListMembers") and take the request's
 // message. It records every call that changes something, as the procedure and
 // the message it sent.
-async function mount(context, file, name, props, routes) {
+async function mount(context, loadPage, props, routes) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings", pretendToBeVisual: true });
   const previous = new Map();
   for (const global of ["window", "document", "navigator", "HTMLElement", "Event", "KeyboardEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
@@ -46,10 +44,9 @@ async function mount(context, file, name, props, routes) {
     return route ? route() : connectFailure("not_found", `unexpected ${procedure}`);
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const server = await testVite();
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
-  context.after(async () => {
+  context.onTestFinished(async () => {
     await act(async () => root.unmount());
     dom.window.close();
     for (const [global, descriptor] of previous) {
@@ -57,8 +54,8 @@ async function mount(context, file, name, props, routes) {
       else delete globalThis[global];
     }
   });
-  (await server.ssrLoadModule("/src/settings/use-resource.ts")).clearSettingsCache();
-  const Page = (await server.ssrLoadModule(file))[name];
+  (await (await import("@/settings/use-resource"))).clearSettingsCache();
+  const Page = await loadPage();
   await act(async () => root.render(React.createElement(Page, { onSignedOut: () => {}, ...props })));
   return { calls };
 }
@@ -88,8 +85,7 @@ const teamRoutes = (overrides = {}) => ({
 });
 
 test("deviceName reads a browser's User-Agent as the browser and the system, and leaves anything else as it is", async () => {
-  const server = await testVite();
-  const { deviceName, teamLine, accountLine, inviteTarget, displayRole } = await server.ssrLoadModule("/src/settings/people.ts");
+  const { deviceName, teamLine, accountLine, inviteTarget, displayRole } = await (await import("@/settings/people"));
   const agents = {
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36": "Chrome on macOS",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36 Edg/137.0.0.0": "Edge on Windows",
@@ -101,90 +97,90 @@ test("deviceName reads a browser's User-Agent as the browser and the system, and
     "curl/8.7.1": "curl/8.7.1",
     "": "Unknown browser",
   };
-  for (const [agent, name] of Object.entries(agents)) assert.equal(deviceName(agent), name, agent);
+  for (const [agent, name] of Object.entries(agents)) expect(deviceName(agent), agent).toBe(name);
 
-  assert.equal(teamLine(members, invites), "3 members, 1 disabled, 2 invites waiting");
-  assert.equal(teamLine(members.slice(0, 1), []), "1 member");
-  assert.equal(teamLine([], invites.slice(0, 1)), "No members, 1 invite waiting");
-  assert.equal(accountLine(signedInAs({ user: { githubLogin: "boss" } })), "Signed in with GitHub as @boss");
-  assert.equal(accountLine(signedInAs({ tokenName: "admin" })), "Signed in with the admin token");
-  assert.deepEqual(inviteTarget(invites[0]), { name: "@newdev", kind: "GitHub" });
-  assert.deepEqual(inviteTarget(invites[1]), { name: "ann@team.example", kind: "Email" });
-  assert.equal(displayRole(UserRole.VIEWER), "Viewer");
+  expect(teamLine(members, invites)).toBe("3 members, 1 disabled, 2 invites waiting");
+  expect(teamLine(members.slice(0, 1), [])).toBe("1 member");
+  expect(teamLine([], invites.slice(0, 1))).toBe("No members, 1 invite waiting");
+  expect(accountLine(signedInAs({ user: { githubLogin: "boss" } }))).toBe("Signed in with GitHub as @boss");
+  expect(accountLine(signedInAs({ tokenName: "admin" }))).toBe("Signed in with the admin token");
+  expect(inviteTarget(invites[0])).toStrictEqual({ name: "@newdev", kind: "GitHub" });
+  expect(inviteTarget(invites[1])).toStrictEqual({ name: "ann@team.example", kind: "Email" });
+  expect(displayRole(UserRole.VIEWER)).toBe("Viewer");
 });
 
 test("members and invites are Tables, and roles, you and disabled are neutral badges, never a state's colours", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", { me: signedInAs({ user: { id: "usr_1", githubLogin: "boss" } }) }, teamRoutes());
-  await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
+  await mount(context, async () => (await import("@/settings/team/team-page")).TeamPage, { me: signedInAs({ user: { id: "usr_1", githubLogin: "boss" } }) }, teamRoutes());
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
 
-  assert.equal(document.querySelector("h1").textContent, "Team");
-  assert.equal(document.querySelector("[data-settings-sub]").textContent, "3 members, 1 disabled, 2 invites waiting");
-  for (const label of ["Members", "Pending invites"]) assert.ok(document.querySelector(`[data-slot="table"] table[aria-label="${label}"]`), `${label} is a Table`);
-  assert.equal(document.querySelector("[data-slot=status-badge]"), null, "nothing on Team is a job state");
-  assert.deepEqual([...document.querySelectorAll('tr[data-member="boss"] [data-slot=badge]')].map(badge => badge.textContent), ["You"]);
-  assert.deepEqual([...document.querySelectorAll('tr[data-member="ops"] [data-slot=badge]')].map(badge => badge.textContent), ["Disabled"]);
-  assert.equal(document.querySelector('tr[data-member="ops"] th').textContent.includes("@ops"), true, "a member with no name goes by their login");
-  assert.equal(document.querySelector('tr[data-member="ops"] time'), null, "a member never seen says Never");
-  assert.match(document.querySelector('tr[data-member="ops"]').textContent, /Never/);
-  assert.deepEqual([...document.querySelectorAll("tr[data-invite] [data-slot=badge]")].map(badge => badge.textContent), ["Admin", "Viewer"]);
-  assert.match(document.querySelector('tr[data-invite="inv_2"] th').textContent, /ann@team\.example.*Email/);
-  assert.ok(document.querySelector('tr[data-member="ops"] button[aria-label="Re-enable ops"]'), "a disabled member can be re-enabled");
-  assert.equal(document.querySelector('tr[data-member="boss"] select').disabled, true, "the last active admin keeps the role");
+  expect(document.querySelector("h1").textContent).toBe("Team");
+  expect(document.querySelector("[data-settings-sub]").textContent).toBe("3 members, 1 disabled, 2 invites waiting");
+  for (const label of ["Members", "Pending invites"]) expect(document.querySelector(`[data-slot="table"] table[aria-label="${label}"]`), `${label} is a Table`).toBeTruthy();
+  expect(document.querySelector("[data-slot=status-badge]"), "nothing on Team is a job state").toBe(null);
+  expect([...document.querySelectorAll('tr[data-member="boss"] [data-slot=badge]')].map(badge => badge.textContent)).toStrictEqual(["You"]);
+  expect([...document.querySelectorAll('tr[data-member="ops"] [data-slot=badge]')].map(badge => badge.textContent)).toStrictEqual(["Disabled"]);
+  expect(document.querySelector('tr[data-member="ops"] th').textContent.includes("@ops"), "a member with no name goes by their login").toBe(true);
+  expect(document.querySelector('tr[data-member="ops"] time'), "a member never seen says Never").toBe(null);
+  expect(document.querySelector('tr[data-member="ops"]').textContent).toMatch(/Never/);
+  expect([...document.querySelectorAll("tr[data-invite] [data-slot=badge]")].map(badge => badge.textContent)).toStrictEqual(["Admin", "Viewer"]);
+  expect(document.querySelector('tr[data-invite="inv_2"] th').textContent).toMatch(/ann@team\.example.*Email/);
+  expect(document.querySelector('tr[data-member="ops"] button[aria-label="Re-enable ops"]'), "a disabled member can be re-enabled").toBeTruthy();
+  expect(document.querySelector('tr[data-member="boss"] select').disabled, "the last active admin keeps the role").toBe(true);
 });
 
 test("changing a role asks first: Escape takes the old role back and the focus to the select, and Change role sends it", { timeout: 30000 }, async context => {
-  const { calls } = await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes());
-  await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
+  const { calls } = await mount(context, async () => (await import("@/settings/team/team-page")).TeamPage, {}, teamRoutes());
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
   const select = () => document.querySelector('select[aria-label="Role for dev"]');
   const chosen = () => select().selectedOptions[0].textContent;
 
   await choose(select(), UserRole.ADMIN);
   let question = document.querySelector("[data-confirm-row] [data-slot=confirm-inline]");
-  assert.equal(question.getAttribute("aria-label"), "Change the role for dev?");
-  assert.match(question.textContent, /Dev becomes an admin/);
-  assert.equal(chosen(), "Admin", "the select shows the role asked about");
-  assert.equal(document.querySelector("#invite-target-value").disabled, false, "a question about a row leaves the invite form alone");
-  assert.equal(document.activeElement.textContent, "Keep", "the focus goes to the way back");
-  assert.deepEqual(calls, [], "nothing changes before the answer");
+  expect(question.getAttribute("aria-label")).toBe("Change the role for dev?");
+  expect(question.textContent).toMatch(/Dev becomes an admin/);
+  expect(chosen(), "the select shows the role asked about").toBe("Admin");
+  expect(document.querySelector("#invite-target-value").disabled, "a question about a row leaves the invite form alone").toBe(false);
+  expect(document.activeElement.textContent, "the focus goes to the way back").toBe("Keep");
+  expect(calls, "nothing changes before the answer").toStrictEqual([]);
 
   await escape(question);
-  assert.equal(document.querySelector("[data-confirm-row]"), null);
-  assert.equal(chosen(), "Member", "Escape takes the old role back");
-  assert.equal(document.activeElement, select(), "and the focus back to the select");
+  expect(document.querySelector("[data-confirm-row]")).toBe(null);
+  expect(chosen(), "Escape takes the old role back").toBe("Member");
+  expect(document.activeElement, "and the focus back to the select").toBe(select());
 
   await choose(select(), UserRole.VIEWER);
   question = document.querySelector("[data-confirm-row] [data-slot=confirm-inline]");
-  assert.match(question.textContent, /Dev becomes a viewer/);
+  expect(question.textContent).toMatch(/Dev becomes a viewer/);
   await act(async () => button(question, "Change role").click());
-  await eventually(() => assert.equal(document.querySelector("[data-confirm-row]"), null));
-  assert.deepEqual(calls, [["TeamService/UpdateMember", { id: "usr_2", role: "USER_ROLE_VIEWER" }]]);
+  await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
+  expect(calls).toStrictEqual([["TeamService/UpdateMember", { id: "usr_2", role: "USER_ROLE_VIEWER" }]]);
 });
 
 test("disabling a member and revoking an invite each ask first, and Keep puts the focus back on the button", { timeout: 30000 }, async context => {
-  const { calls } = await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes());
-  await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
+  const { calls } = await mount(context, async () => (await import("@/settings/team/team-page")).TeamPage, {}, teamRoutes());
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
 
   const disable = document.querySelector('button[aria-label="Disable dev"]');
   await act(async () => disable.click());
-  assert.match(document.querySelector("[data-confirm-row]").textContent, /Dev can no longer sign in/);
-  assert.equal(document.querySelector('button[aria-label="Revoke the invite for @newdev"]').disabled, true, "one question at a time");
+  expect(document.querySelector("[data-confirm-row]").textContent).toMatch(/Dev can no longer sign in/);
+  expect(document.querySelector('button[aria-label="Revoke the invite for @newdev"]').disabled, "one question at a time").toBe(true);
   await act(async () => button(document.querySelector("[data-confirm-row]"), "Keep").click());
-  assert.equal(document.activeElement, document.querySelector('button[aria-label="Disable dev"]'));
+  expect(document.activeElement).toBe(document.querySelector('button[aria-label="Disable dev"]'));
   await act(async () => document.querySelector('button[aria-label="Disable dev"]').click());
   await act(async () => button(document.querySelector("[data-confirm-row]"), "Disable member").click());
-  await eventually(() => assert.equal(document.querySelector("[data-confirm-row]"), null));
+  await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
 
   await act(async () => document.querySelector('button[aria-label="Revoke the invite for @newdev"]').click());
   const question = document.querySelector("[data-confirm-row] [data-slot=confirm-inline]");
-  assert.equal(question.getAttribute("aria-label"), "Revoke the invite for @newdev?");
-  assert.match(question.textContent, /Its link stops working/);
+  expect(question.getAttribute("aria-label")).toBe("Revoke the invite for @newdev?");
+  expect(question.textContent).toMatch(/Its link stops working/);
   await escape(question);
-  assert.equal(document.activeElement, document.querySelector('button[aria-label="Revoke the invite for @newdev"]'));
+  expect(document.activeElement).toBe(document.querySelector('button[aria-label="Revoke the invite for @newdev"]'));
   await act(async () => document.querySelector('button[aria-label="Revoke the invite for @newdev"]').click());
   await act(async () => button(document.querySelector("[data-confirm-row]"), "Revoke invite").click());
-  await eventually(() => assert.equal(document.querySelector("[data-confirm-row]"), null));
+  await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
 
-  assert.deepEqual(calls, [
+  expect(calls).toStrictEqual([
     ["TeamService/UpdateMember", { id: "usr_2", disabled: true }],
     ["TeamService/RevokeInvite", { id: "inv_1" }],
   ]);
@@ -192,46 +188,46 @@ test("disabling a member and revoking an invite each ask first, and Keep puts th
 
 test("a new link for an invite replaces the one shown, and a failed one keeps it and says why", { timeout: 30000 }, async context => {
   let fail = false;
-  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes({
+  await mount(context, async () => (await import("@/settings/team/team-page")).TeamPage, {}, teamRoutes({
     "TeamService/RegenerateInvite": () => (fail
       ? connectFailure("internal", "Couldn’t make a new link. Try again.")
       : answer(RegenerateInviteResponseSchema, { invite: invites[0], inviteUrl: "https://jidoka.example/#/invite#minv_second" })),
   }));
-  await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
   const link = () => document.querySelector('[data-invite-link] input[aria-label="Invite link"]')?.value;
   await act(async () => document.querySelector('button[aria-label="New link for @newdev"]').click());
-  await eventually(() => assert.equal(link(), "https://jidoka.example/#/invite#minv_second"));
-  assert.match(document.querySelector("[data-invite-link] h3").textContent, /for @newdev/);
+  await eventually(() => expect(link()).toBe("https://jidoka.example/#/invite#minv_second"));
+  expect(document.querySelector("[data-invite-link] h3").textContent).toMatch(/for @newdev/);
 
   fail = true;
   await act(async () => document.querySelector('button[aria-label="New link for @newdev"]').click());
-  await eventually(() => assert.match(document.querySelector("[data-slot=error-banner]")?.textContent || "", /Couldn’t make a new link/));
-  assert.equal(link(), "https://jidoka.example/#/invite#minv_second", "the link already shown stays");
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")?.textContent || "").toMatch(/Couldn’t make a new link/));
+  expect(link(), "the link already shown stays").toBe("https://jidoka.example/#/invite#minv_second");
 });
 
 test("an empty team says how people join, and an empty invite list says what shows there", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes({
+  await mount(context, async () => (await import("@/settings/team/team-page")).TeamPage, {}, teamRoutes({
     "TeamService/ListMembers": () => answer(ListMembersResponseSchema, { members: [] }),
     "TeamService/ListInvites": () => answer(ListInvitesResponseSchema, { invites: [] }),
   }));
-  await eventually(() => assert.ok(document.querySelector("[data-slot=empty-state]")));
+  await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   const empty = document.querySelector("[data-slot=empty-state]");
-  assert.equal(empty.querySelector("h2").textContent, "No members yet");
-  assert.match(empty.textContent, /Invite a teammate above/);
-  assert.equal(empty.querySelector("[data-hairline]"), null, "Team has no figure of its own");
-  assert.match(document.body.textContent, /No invites are waiting/);
-  assert.equal(document.querySelector("table"), null);
+  expect(empty.querySelector("h2").textContent).toBe("No members yet");
+  expect(empty.textContent).toMatch(/Invite a teammate above/);
+  expect(empty.querySelector("[data-hairline]"), "Team has no figure of its own").toBe(null);
+  expect(document.body.textContent).toMatch(/No invites are waiting/);
+  expect(document.querySelector("table")).toBe(null);
 });
 
 test("a team that fails to load says why with Retry, and keeps the invite form", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/team/team-page.tsx", "TeamPage", {}, teamRoutes({
+  await mount(context, async () => (await import("@/settings/team/team-page")).TeamPage, {}, teamRoutes({
     "TeamService/ListMembers": () => connectFailure("internal", "Couldn’t load the team. Check the database, then retry."),
   }));
-  await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
-  assert.match(document.querySelector("[data-slot=error-banner]").textContent, /Couldn’t load the team/);
-  assert.ok(button(document.querySelector("[data-slot=error-banner]"), "Retry"));
-  assert.ok(document.querySelector("[data-invite-form]"));
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null, "an error replaces the skeleton");
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBeTruthy());
+  expect(document.querySelector("[data-slot=error-banner]").textContent).toMatch(/Couldn’t load the team/);
+  expect(button(document.querySelector("[data-slot=error-banner]"), "Retry")).toBeTruthy();
+  expect(document.querySelector("[data-invite-form]")).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]"), "an error replaces the skeleton").toBe(null);
 });
 
 const sessions = [
@@ -240,83 +236,83 @@ const sessions = [
 ];
 
 test("sessions show the device, when each was last seen and where from, and mark this browser", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.MEMBER, user: { githubLogin: "dev", name: "Dev", email: "dev@team.example" } }) }, {
+  await mount(context, async () => (await import("@/settings/account/account-page")).AccountPage, { me: signedInAs({ role: UserRole.MEMBER, user: { githubLogin: "dev", name: "Dev", email: "dev@team.example" } }) }, {
     "IdentityService/ListMySessions": () => answer(ListMySessionsResponseSchema, { sessions }),
   });
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-session]").length, 2));
-  assert.equal(document.querySelector("[data-settings-sub]").textContent, "Signed in with GitHub as @dev");
+  await eventually(() => expect(document.querySelectorAll("tr[data-session]").length).toBe(2));
+  expect(document.querySelector("[data-settings-sub]").textContent).toBe("Signed in with GitHub as @dev");
   const profile = document.querySelector("[data-account-profile]");
-  assert.deepEqual([...profile.querySelectorAll("dt")].map(term => term.textContent), ["Name", "GitHub", "Email", "Role"]);
-  assert.equal(profile.querySelector("[data-slot=badge]").textContent, "Member");
-  assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Sessions"]'));
-  assert.deepEqual([...document.querySelectorAll('table[aria-label="Sessions"] thead th')].map(head => head.textContent.trim()), ["Device", "Last seen", "IP address", "Signed in", "Actions"]);
+  expect([...profile.querySelectorAll("dt")].map(term => term.textContent)).toStrictEqual(["Name", "GitHub", "Email", "Role"]);
+  expect(profile.querySelector("[data-slot=badge]").textContent).toBe("Member");
+  expect(document.querySelector('[data-slot="table"] table[aria-label="Sessions"]')).toBeTruthy();
+  expect([...document.querySelectorAll('table[aria-label="Sessions"] thead th')].map(head => head.textContent.trim())).toStrictEqual(["Device", "Last seen", "IP address", "Signed in", "Actions"]);
   const current = document.querySelector('tr[data-session="ses_1"]');
-  assert.match(current.querySelector("th").textContent, /^Firefox on macOS/);
-  assert.equal(current.querySelector("[data-slot=badge]").textContent, "This browser");
+  expect(current.querySelector("th").textContent).toMatch(/^Firefox on macOS/);
+  expect(current.querySelector("[data-slot=badge]").textContent).toBe("This browser");
   const lastActive = current.querySelector("td time");
-  assert.equal(lastActive.getAttribute("datetime"), "2026-11-26T12:00:00.000Z");
-  assert.ok(lastActive.getAttribute("title"), "the full time is in its title");
-  assert.match(document.querySelector('tr[data-session="ses_2"]').textContent, /10\.0\.0\.2/);
+  expect(lastActive.getAttribute("datetime")).toBe("2026-11-26T12:00:00.000Z");
+  expect(lastActive.getAttribute("title"), "the full time is in its title").toBeTruthy();
+  expect(document.querySelector('tr[data-session="ses_2"]').textContent).toMatch(/10\.0\.0\.2/);
 });
 
 test("signing out this browser warns first, Escape keeps it, and the answer signs you out", { timeout: 30000 }, async context => {
   let signedOut = 0;
-  const { calls } = await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.ADMIN, tokenName: "admin" }), onSignedOut: () => { signedOut += 1; } }, {
+  const { calls } = await mount(context, async () => (await import("@/settings/account/account-page")).AccountPage, { me: signedInAs({ role: UserRole.ADMIN, tokenName: "admin" }), onSignedOut: () => { signedOut += 1; } }, {
     "IdentityService/ListMySessions": () => answer(ListMySessionsResponseSchema, { sessions }),
     "IdentityService/RevokeMySession": () => answer(RevokeMySessionResponseSchema, {}),
   });
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-session]").length, 2));
-  assert.equal(document.querySelector("[data-settings-sub]").textContent, "Signed in with the admin token");
+  await eventually(() => expect(document.querySelectorAll("tr[data-session]").length).toBe(2));
+  expect(document.querySelector("[data-settings-sub]").textContent).toBe("Signed in with the admin token");
 
   const signOut = () => document.querySelector('button[aria-label="Sign out Firefox on macOS, this browser"]');
   await act(async () => signOut().click());
   const question = document.querySelector("[data-confirm-row] [data-slot=confirm-inline]");
-  assert.equal(question.getAttribute("aria-label"), "Sign out this browser?");
-  assert.match(question.textContent, /You will need to sign in again here/);
-  assert.equal(document.activeElement.textContent, "Keep");
-  assert.deepEqual(calls, []);
+  expect(question.getAttribute("aria-label")).toBe("Sign out this browser?");
+  expect(question.textContent).toMatch(/You will need to sign in again here/);
+  expect(document.activeElement.textContent).toBe("Keep");
+  expect(calls).toStrictEqual([]);
 
   await escape(question);
-  assert.equal(document.querySelector("[data-confirm-row]"), null);
-  assert.equal(document.activeElement, signOut());
+  expect(document.querySelector("[data-confirm-row]")).toBe(null);
+  expect(document.activeElement).toBe(signOut());
 
   await act(async () => signOut().click());
   await act(async () => button(document.querySelector("[data-confirm-row]"), "Sign out here").click());
-  await eventually(() => assert.equal(signedOut, 1));
-  assert.deepEqual(calls, [["IdentityService/RevokeMySession", { id: "ses_1" }]]);
+  await eventually(() => expect(signedOut).toBe(1));
+  expect(calls).toStrictEqual([["IdentityService/RevokeMySession", { id: "ses_1" }]]);
 });
 
 test("an account with no sessions says what shows there", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.VIEWER, user: { githubLogin: "ops" } }) }, {
+  await mount(context, async () => (await import("@/settings/account/account-page")).AccountPage, { me: signedInAs({ role: UserRole.VIEWER, user: { githubLogin: "ops" } }) }, {
     "IdentityService/ListMySessions": () => answer(ListMySessionsResponseSchema, { sessions: [] }),
   });
-  await eventually(() => assert.match(document.body.textContent, /No browser is signed in as you/));
-  assert.equal(document.querySelector("table"), null);
+  await eventually(() => expect(document.body.textContent).toMatch(/No browser is signed in as you/));
+  expect(document.querySelector("table")).toBe(null);
 });
 
 test("sessions that fail to load say why with Retry, and the profile still shows", { timeout: 30000 }, async context => {
-  await mount(context, "/src/settings/account/account-page.tsx", "AccountPage", { me: signedInAs({ role: UserRole.VIEWER, user: { githubLogin: "ops" } }) }, {
+  await mount(context, async () => (await import("@/settings/account/account-page")).AccountPage, { me: signedInAs({ role: UserRole.VIEWER, user: { githubLogin: "ops" } }) }, {
     "IdentityService/ListMySessions": () => connectFailure("internal", "Couldn’t load your sessions. Check the database, then retry."),
   });
-  await eventually(() => assert.ok(document.querySelector("[data-slot=error-banner]")));
-  assert.ok(button(document.querySelector("[data-slot=error-banner]"), "Retry"));
-  assert.ok(document.querySelector("[data-account-profile]"));
-  assert.equal(document.querySelector("[data-settings-skeleton]"), null);
-  assert.equal(document.querySelector('table[aria-label="Sessions"]'), null);
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBeTruthy());
+  expect(button(document.querySelector("[data-slot=error-banner]"), "Retry")).toBeTruthy();
+  expect(document.querySelector("[data-account-profile]")).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+  expect(document.querySelector('table[aria-label="Sessions"]')).toBe(null);
 });
 
 test("Team and My Account draw on the tokens alone: no legacy class, colour literal or length in their JSX", async () => {
   const folders = ["./settings/team/", "./settings/account/"];
   const files = ["./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts"];
-  for (const folder of folders) for (const name of await readdir(new URL(folder, import.meta.url))) files.push(folder + name);
+  for (const folder of folders) for (const name of await readdir(new URL(folder, srcDir))) files.push(folder + name);
   const legacy = /\b(?:pill|data-table|table-scroll|page-note|ticket-meta|form-error|panel|label|skeleton-[\w-]+|team-[\w-]+|session-[\w-]+|account-[\w-]+|role-select|field-control|state-working)\b/;
   for (const file of files) {
-    const code = (await readFile(new URL(file, import.meta.url), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) assert.doesNotMatch(classes, legacy, `${file} uses a legacy class: ${classes}`);
-    assert.doesNotMatch(code, /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i, `${file} has a colour literal`);
-    assert.doesNotMatch(code, /\d(?:px|rem)\b|style=\{/, `${file} has a raw length or an inline style`);
-    assert.doesNotMatch(code, /components\/legacy/, `${file} imports a legacy component`);
+    const code = (await readFile(new URL(file, srcDir), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
+    expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);
+    expect(code, `${file} has a raw length or an inline style`).not.toMatch(/\d(?:px|rem)\b|style=\{/);
+    expect(code, `${file} imports a legacy component`).not.toMatch(/components\/legacy/);
   }
-  const styles = await readFile(new URL("./styles.css", import.meta.url), "utf8");
-  assert.doesNotMatch(styles, /\.(?:team-|account-|session-|data-table|role-select|skeleton-(?:team|invite|session|avatar))/, "the screen's styles.css block is gone");
+  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
+  expect(styles, "the screen's styles.css block is gone").not.toMatch(/\.(?:team-|account-|session-|data-table|role-select|skeleton-(?:team|invite|session|avatar))/);
 });

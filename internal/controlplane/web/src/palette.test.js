@@ -1,10 +1,7 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { contract } from "./test-fixtures.js";
-import { testVite } from "./test-vite.js";
+import { expect, test } from "vitest";
+import { job, JobState, UserRole } from "./test-fixtures.js";
 
-const { JobState, UserRole, job } = await contract();
-const { filterCommands, jobResultLimit, paletteCommands } = await (await testVite()).ssrLoadModule("/src/palette.ts");
+import { filterCommands, jobResultLimit, paletteCommands } from "@/palette";
 
 const gate = { kind: "gate", job: job({ id: "t_gate", title: "Backfill the region column", repository: "acme/api", state: JobState.WAITING, gate: { step: "approve-migration" } }) };
 const failed = { kind: "failed", job: job({ id: "t_failed", title: "Backport the fix", repository: "acme/api", state: JobState.FAILED }) };
@@ -16,48 +13,48 @@ const labels = commands => commands.map(command => command.label);
 
 test("with no search the palette lists gates, actions, every page and each Settings page the role may see, but no jobs", () => {
   const commands = filterCommands(paletteCommands({ role: UserRole.ADMIN, inbox: [gate, failed], jobs, apple: true }), "");
-  assert.deepEqual(labels(commands), [
+  expect(labels(commands)).toStrictEqual([
     "Approve “Backfill the region column”",
     "Start a new job",
     "Inbox", "Dashboard", "Jobs", "Automations", "Runners",
     "Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "Pipelines and agents", "My Account",
   ]);
-  assert.deepEqual(commands.find(command => command.id === "new-job").keys, ["N"], "the N shortcut shows beside its command");
-  assert.equal(commands[0].approve, "t_gate");
-  assert.equal(commands[0].detail, "approve-migration in acme/api");
-  assert.equal(commands.find(command => command.label === "Overview").href, "#/settings/overview");
+  expect(commands.find(command => command.id === "new-job").keys, "the N shortcut shows beside its command").toStrictEqual(["N"]);
+  expect(commands[0].approve).toBe("t_gate");
+  expect(commands[0].detail).toBe("approve-migration in acme/api");
+  expect(commands.find(command => command.label === "Overview").href).toBe("#/settings/overview");
 });
 
 test("a viewer is offered no new job, and only the Settings pages a viewer has", () => {
   const commands = filterCommands(paletteCommands({ role: UserRole.VIEWER, inbox: [], jobs }), "");
-  assert.equal(commands.some(command => command.id === "new-job"), false);
-  assert.deepEqual(labels(commands.filter(command => command.group === "Settings")), ["Pipelines and agents", "My Account"]);
+  expect(commands.some(command => command.id === "new-job")).toBe(false);
+  expect(labels(commands.filter(command => command.group === "Settings"))).toStrictEqual(["Pipelines and agents", "My Account"]);
 });
 
 test("jobs are found by title, ID or repository", () => {
   const commands = paletteCommands({ role: UserRole.ADMIN, jobs });
-  assert.deepEqual(labels(filterCommands(commands, "cursor")), ["Add cursor pagination"]);
-  assert.deepEqual(labels(filterCommands(commands, "t_b2")), ["Paginate the runners table"]);
-  assert.deepEqual(labels(filterCommands(commands, "acme/web")), ["Paginate the runners table"]);
-  assert.deepEqual(labels(filterCommands(commands, "API cursor")), ["Add cursor pagination"], "every word must match, in any case");
+  expect(labels(filterCommands(commands, "cursor"))).toStrictEqual(["Add cursor pagination"]);
+  expect(labels(filterCommands(commands, "t_b2"))).toStrictEqual(["Paginate the runners table"]);
+  expect(labels(filterCommands(commands, "acme/web"))).toStrictEqual(["Paginate the runners table"]);
+  expect(labels(filterCommands(commands, "API cursor")), "every word must match, in any case").toStrictEqual(["Add cursor pagination"]);
 });
 
 test("a match at the start of a name comes first in its group", () => {
-  assert.deepEqual(labels(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), "pagina")), ["Paginate the runners table", "Add cursor pagination"]);
+  expect(labels(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), "pagina"))).toStrictEqual(["Paginate the runners table", "Add cursor pagination"]);
 });
 
 test("a search lists at most a few jobs", () => {
   const many = Array.from({ length: 20 }, (_, index) => job({ id: `t_${index}`, title: `Fix bug ${index}`, repository: "acme/api" }));
-  assert.equal(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs: many }), "fix").length, jobResultLimit);
+  expect(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs: many }), "fix").length).toBe(jobResultLimit);
 });
 
 test("a job ID the palette has not loaded still opens", () => {
   const results = filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), " t_zz9 ");
-  assert.deepEqual(results.map(command => [command.label, command.href]), [["Open job t_zz9", "#/jobs/t_zz9"]]);
-  assert.equal(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), "t_a1").length, 1, "a loaded job is not offered twice");
+  expect(results.map(command => [command.label, command.href])).toStrictEqual([["Open job t_zz9", "#/jobs/t_zz9"]]);
+  expect(filterCommands(paletteCommands({ role: UserRole.ADMIN, jobs }), "t_a1").length, "a loaded job is not offered twice").toBe(1);
 });
 
 test("a gate is found by its job's title, step or ID", () => {
   const commands = paletteCommands({ role: UserRole.ADMIN, inbox: [gate] });
-  for (const query of ["approve", "region", "migration", "t_gate"]) assert.equal(filterCommands(commands, query)[0].approve, "t_gate", query);
+  for (const query of ["approve", "region", "migration", "t_gate"]) expect(filterCommands(commands, query)[0].approve, query).toBe("t_gate");
 });

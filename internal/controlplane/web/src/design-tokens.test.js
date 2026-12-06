@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import test from "node:test";
+import { expect, test } from "vitest";
+import { srcDir } from "./test-files.js";
 
 // The design system's tokens live in docs/design-system/tokens.css. These
 // tests hold every colour pair the system promises to WCAG AA, in both themes.
 
-const tokensURL = new URL("../../../../docs/design-system/tokens.css", import.meta.url);
+const tokensURL = new URL("../../../../docs/design-system/tokens.css", srcDir);
 const states = ["stopped", "attention", "running", "queued", "done", "cancelled"];
 const surfaces = ["sunken", "body", "surface", "overlay", "hover"];
 
@@ -13,7 +13,7 @@ async function themes() {
   const css = (await readFile(tokensURL, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
   const block = (selector) => {
     const start = css.indexOf(`${selector} {`);
-    assert.notEqual(start, -1, `${selector} block`);
+    expect(start, `${selector} block`).not.toBe(-1);
     return Object.fromEntries([...css.slice(start, css.indexOf("}", start)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   };
   return { dark: block(`:root, [data-theme="dark"]`), light: block(`[data-theme="light"]`) };
@@ -21,7 +21,7 @@ async function themes() {
 
 function oklch(value) {
   const m = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
-  assert.ok(m, `opaque oklch(), got ${value}`);
+  expect(m, `opaque oklch(), got ${value}`).toBeTruthy();
   const [L, C, H] = m.slice(1).map(Number);
   const h = (H * Math.PI) / 180, a = C * Math.cos(h), b = C * Math.sin(h);
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
@@ -45,10 +45,10 @@ function contrast(x, y) {
 }
 
 function atLeast(theme, name, fg, bg, ratio) {
-  assert.ok(theme[fg], `${name}: ${fg} is declared`);
-  assert.ok(theme[bg], `${name}: ${bg} is declared`);
+  expect(theme[fg], `${name}: ${fg} is declared`).toBeTruthy();
+  expect(theme[bg], `${name}: ${bg} is declared`).toBeTruthy();
   const got = contrast(theme[fg], theme[bg]);
-  assert.ok(got >= ratio, `${name}: ${fg} on ${bg} is ${got.toFixed(2)}:1, needs ${ratio}:1`);
+  expect(got >= ratio, `${name}: ${fg} on ${bg} is ${got.toFixed(2)}:1, needs ${ratio}:1`).toBeTruthy();
 }
 
 test("every job state has a solid, a tint and a foreground in both themes, inside sRGB", async () => {
@@ -56,8 +56,8 @@ test("every job state has a solid, a tint and a foreground in both themes, insid
     for (const state of states) {
       for (const suffix of ["", "-tint", "-fg"]) {
         const token = `--status-${state}${suffix}`;
-        assert.ok(theme[token], `${name}: ${token}`);
-        assert.ok(oklch(theme[token]).every((c) => c >= -0.002 && c <= 1.002), `${name}: ${token} is out of sRGB gamut`);
+        expect(theme[token], `${name}: ${token}`).toBeTruthy();
+        expect(oklch(theme[token]).every((c) => c >= -0.002 && c <= 1.002), `${name}: ${token} is out of sRGB gamut`).toBeTruthy();
       }
     }
   }
@@ -92,7 +92,7 @@ test("every ink passes AA on every surface, and controls and focus stand out", a
 // starts with opener to the closing brace at its indent.
 function declarations(css, opener) {
   const start = css.indexOf(opener);
-  assert.notEqual(start, -1, opener);
+  expect(start, opener).not.toBe(-1);
   const indent = opener.match(/^ */)[0];
   const end = css.indexOf(`\n${indent}}`, start);
   const body = css.slice(start, end).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -102,10 +102,10 @@ function declarations(css, opener) {
 test("the app's tokens are the design system's, in both themes", async () => {
   const docs = (await readFile(tokensURL, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
   const scales = docs.slice(docs.indexOf(`[data-theme="light"] {`));
-  const app = await readFile(new URL("./styles.css", import.meta.url), "utf8");
+  const app = await readFile(new URL("./styles.css", srcDir), "utf8");
   // --animate-spin-running is Tailwind's animation utility, built from --duration-spin.
   const { "--animate-spin-running": spin, ...appDark } = declarations(app, "@theme static {");
-  assert.ok(spin.includes("var(--duration-spin)"), "the running icon turns at --duration-spin");
-  assert.deepEqual(appDark, { ...declarations(docs, `:root, [data-theme="dark"] {`), ...declarations(scales, ":root {") });
-  assert.deepEqual(declarations(app, "@media (prefers-color-scheme: light) {"), declarations(docs, `[data-theme="light"] {`));
+  expect(spin.includes("var(--duration-spin)"), "the running icon turns at --duration-spin").toBeTruthy();
+  expect(appDark).toStrictEqual({ ...declarations(docs, `:root, [data-theme="dark"] {`), ...declarations(scales, ":root {") });
+  expect(declarations(app, "@media (prefers-color-scheme: light) {")).toStrictEqual(declarations(docs, `[data-theme="light"] {`));
 });

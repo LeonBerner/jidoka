@@ -1,11 +1,9 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JSDOM } from "jsdom";
-import { testVite } from "./test-vite.js";
-import { connectFailure, connectReply, contract, isAutomationsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, isTeamCall, isTokensCall, runner } from "./test-fixtures.js";
+import { connectFailure, connectReply, isAutomationsCall, isIdentityCall, isInsightsCall, isJobsCall, isListRunners, isPipelinesCall, isSetupCall, isTeamCall, isTokensCall, runner } from "./test-fixtures.js";
 
-const c = await contract();
+import * as c from "./test-fixtures.js";
 
 function deferred() {
   let resolve;
@@ -31,9 +29,8 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl }) {
     if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
   }
   globalThis.fetch = fetchImpl;
-  const server = await testVite();
   let root;
-  context.after(async () => {
+  context.onTestFinished(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => root?.unmount());
     dom.window.close();
@@ -44,7 +41,6 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl }) {
   });
   return {
     dom,
-    server,
     async render(element) {
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       const { createRoot } = await import("react-dom/client");
@@ -54,7 +50,7 @@ async function setupDOM(context, { url = "http://localhost/#/", fetchImpl }) {
     },
     async mountApp() {
       globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-      root = (await server.ssrLoadModule("/src/main.tsx")).appRoot;
+      root = (await (await import("@/main"))).appRoot;
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;
       return root;
     },
@@ -86,41 +82,41 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
     },
   });
 
-  const { NewJobPage } = await env.server.ssrLoadModule("/src/new-job/new-job-page.tsx");
+  const { NewJobPage } = await (await import("@/new-job/new-job-page"));
   await env.render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
 
   // Initial fetch failure renders an ErrorBanner with a Retry button.
   await eventually(() => {
     const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
-    assert.ok(banner, "expected an error banner");
-    assert.match(banner.textContent, /pipelines temporarily unavailable/);
-    assert.ok(banner.querySelector("button"), "expected Retry button in error banner");
+    expect(banner, "expected an error banner").toBeTruthy();
+    expect(banner.textContent).toMatch(/pipelines temporarily unavailable/);
+    expect(banner.querySelector("button"), "expected Retry button in error banner").toBeTruthy();
   });
 
   // Clicking Retry reloads options and displays the form.
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
-  await eventually(() => assert.ok(document.querySelector("#new-job-prompt")));
-  assert.equal(document.querySelector('[data-slot="error-banner"]'), null);
+  await eventually(() => expect(document.querySelector("#new-job-prompt")).toBeTruthy());
+  expect(document.querySelector('[data-slot="error-banner"]')).toBe(null);
 
   await act(async () => setValue(document.querySelector("#new-job-prompt"), "Fix the tests"));
   const submitBtn = document.querySelector('form[data-new-job] button[type="submit"]');
   await act(async () => { submitBtn.click(); });
 
-  assert.equal(document.querySelector("#new-job-repo").disabled, true, "repo select disabled while starting");
-  assert.equal(document.querySelector("#new-job-pipeline").disabled, true, "pipeline select disabled while starting");
-  assert.equal(document.querySelector("#new-job-harness").disabled, true, "harness select disabled while starting");
-  assert.equal(document.querySelector("#new-job-model").disabled, true, "model input disabled while starting");
-  assert.equal(document.querySelector("#new-job-prompt").disabled, true, "prompt textarea disabled while starting");
-  assert.equal(submitBtn.disabled, true);
-  assert.match(submitBtn.textContent, /Starting/);
-  assert.ok(submitBtn.querySelector(".lucide-loader-circle"), "expected the running LoaderCircle on submit button");
+  expect(document.querySelector("#new-job-repo").disabled, "repo select disabled while starting").toBe(true);
+  expect(document.querySelector("#new-job-pipeline").disabled, "pipeline select disabled while starting").toBe(true);
+  expect(document.querySelector("#new-job-harness").disabled, "harness select disabled while starting").toBe(true);
+  expect(document.querySelector("#new-job-model").disabled, "model input disabled while starting").toBe(true);
+  expect(document.querySelector("#new-job-prompt").disabled, "prompt textarea disabled while starting").toBe(true);
+  expect(submitBtn.disabled).toBe(true);
+  expect(submitBtn.textContent).toMatch(/Starting/);
+  expect(submitBtn.querySelector(".lucide-loader-circle"), "expected the running LoaderCircle on submit button").toBeTruthy();
 
   // Rejecting submission re-enables controls and keeps the form usable.
   await act(async () => runDeferred.resolve(connectFailure("internal", "runner queue full")));
-  await eventually(() => assert.equal(document.querySelector("#new-job-prompt").disabled, false));
-  assert.equal(document.querySelector("#new-job-repo").disabled, false);
-  assert.equal(document.querySelector("#new-job-pipeline").disabled, false);
-  assert.match(document.querySelector('[role="alert"]')?.textContent || "", /runner queue full/);
+  await eventually(() => expect(document.querySelector("#new-job-prompt").disabled).toBe(false));
+  expect(document.querySelector("#new-job-repo").disabled).toBe(false);
+  expect(document.querySelector("#new-job-pipeline").disabled).toBe(false);
+  expect(document.querySelector('[role="alert"]')?.textContent || "").toMatch(/runner queue full/);
 });
 
 test("ProjectsPage disables sibling inputs with spinners during add/remove and retries failed load", { timeout: 30000 }, async context => {
@@ -144,53 +140,53 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
     },
   });
 
-  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.tsx");
+  const { ProjectsPage } = await (await import("@/settings/projects"));
   await env.render(React.createElement(ProjectsPage, { onSignedOut: () => {} }));
 
   // Failed cold load shows a retryable error banner.
   const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
   await eventually(() => {
-    assert.ok(banner(), "expected an error banner on Projects load failure");
-    assert.match(banner().textContent, /Setup unavailable\./);
+    expect(banner(), "expected an error banner on Projects load failure").toBeTruthy();
+    expect(banner().textContent).toMatch(/Setup unavailable\./);
   });
   await act(async () => banner().querySelector("button").click());
-  await eventually(() => assert.ok(document.querySelector("#project-repo")));
+  await eventually(() => expect(document.querySelector("#project-repo")).toBeTruthy());
 
   // Adding a project disables input + row buttons and shows spinner + Adding.
   await act(async () => setValue(document.querySelector("#project-repo"), "owner/new"));
   const addBtn = document.querySelector('form[data-project-add] button[type="submit"]');
   await act(async () => { addBtn.click(); });
-  assert.equal(document.querySelector("#project-repo").disabled, true, "repo input disabled while adding");
-  assert.equal(document.querySelector('[aria-label="Remove owner/app"]').disabled, true);
-  assert.match(addBtn.textContent, /Adding/);
-  assert.equal(addBtn.getAttribute("aria-busy"), "true");
-  assert.ok(addBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on Add button");
+  expect(document.querySelector("#project-repo").disabled, "repo input disabled while adding").toBe(true);
+  expect(document.querySelector('[aria-label="Remove owner/app"]').disabled).toBe(true);
+  expect(addBtn.textContent).toMatch(/Adding/);
+  expect(addBtn.getAttribute("aria-busy")).toBe("true");
+  expect(addBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on Add button").toBeTruthy();
 
   await act(async () => addDeferred.resolve(answer(c.AddProjectResponseSchema, { setup: setupOf(["owner/app", "owner/new"]) })));
-  await eventually(() => assert.equal(document.querySelector("#project-repo").disabled, false));
-  assert.equal(document.querySelector("#project-repo").value, "", "the field empties once the repository is added");
+  await eventually(() => expect(document.querySelector("#project-repo").disabled).toBe(false));
+  expect(document.querySelector("#project-repo").value, "the field empties once the repository is added").toBe("");
 
   // Remove asks in place first; Escape backs out and gives focus back to Remove.
   await act(async () => document.querySelector('[aria-label="Remove owner/app"]').click());
   const confirm = () => document.querySelector('[role="group"][aria-label="Remove owner/app?"]');
-  assert.ok(confirm(), "remove asks before it removes");
-  assert.equal(document.activeElement.textContent, "Keep", "focus moves into the question");
+  expect(confirm(), "remove asks before it removes").toBeTruthy();
+  expect(document.activeElement.textContent, "focus moves into the question").toBe("Keep");
   await act(async () => document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  assert.equal(confirm(), null);
-  assert.equal(document.activeElement, document.querySelector('[aria-label="Remove owner/app"]'), "focus returns to Remove");
+  expect(confirm()).toBe(null);
+  expect(document.activeElement, "focus returns to Remove").toBe(document.querySelector('[aria-label="Remove owner/app"]'));
 
   // Confirming disables input + sibling buttons and shows spinner + Removing on the active row.
   await act(async () => document.querySelector('[aria-label="Remove owner/app"]').click());
   const removeBtn = [...confirm().querySelectorAll("button")].find(button => button.textContent === "Remove repository");
   await act(async () => { removeBtn.click(); });
-  assert.equal(document.querySelector("#project-repo").disabled, true, "repo input disabled while removing");
-  assert.equal(document.querySelector('[aria-label="Remove owner/new"]').disabled, true);
-  assert.match(removeBtn.textContent, /Removing/);
-  assert.equal(removeBtn.getAttribute("aria-busy"), "true");
-  assert.ok(removeBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on the remove button");
+  expect(document.querySelector("#project-repo").disabled, "repo input disabled while removing").toBe(true);
+  expect(document.querySelector('[aria-label="Remove owner/new"]').disabled).toBe(true);
+  expect(removeBtn.textContent).toMatch(/Removing/);
+  expect(removeBtn.getAttribute("aria-busy")).toBe("true");
+  expect(removeBtn.querySelector("svg.lucide-loader-circle"), "expected spinner on the remove button").toBeTruthy();
 
   await act(async () => removeDeferred.resolve(answer(c.RemoveProjectResponseSchema, { setup: setupOf(["owner/new"]) })));
-  await eventually(() => assert.equal(document.querySelector('[data-project="owner/app"]'), null));
+  await eventually(() => expect(document.querySelector('[data-project="owner/app"]')).toBe(null));
 });
 
 test("RunnersPage keeps remove confirmation visible on error, shows spinner while removing, and retries page errors", { timeout: 30000 }, async context => {
@@ -204,7 +200,7 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
     },
   });
 
-  const { RunnersPage } = await env.server.ssrLoadModule("/src/runners/runners-page.tsx");
+  const { RunnersPage } = await (await import("@/runners/runners-page"));
   await env.render(React.createElement(RunnersPage, {
     runners: [runner({ name: "old-box", kind: "local", lastContact: "2026-01-01T00:00:00Z" })],
     queue: { waiting: 0 },
@@ -217,10 +213,10 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
 
   // Page error renders in the error banner with a Retry button.
   const banner = document.querySelector('[data-page="runners"] [data-slot="error-banner"][role="alert"]');
-  assert.ok(banner, "expected an error banner on RunnersPage");
-  assert.match(banner.textContent, /runner poll failed/);
+  expect(banner, "expected an error banner on RunnersPage").toBeTruthy();
+  expect(banner.textContent).toMatch(/runner poll failed/);
   await act(async () => banner.querySelector("button").click());
-  assert.equal(retried, 1);
+  expect(retried).toBe(1);
 
   // Confirming runner removal disables Keep & Remove and shows spinner + Removing.
   await act(async () => document.querySelector('[aria-label="Remove old-box"]').click());
@@ -229,16 +225,16 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
   const removeBtn = [...confirmGroup.querySelectorAll("button")].find(btn => btn.textContent === "Remove");
   await act(async () => { removeBtn.click(); });
 
-  assert.equal(keepBtn.disabled, true);
-  assert.equal(removeBtn.disabled, true);
-  assert.match(removeBtn.textContent, /Removing/);
-  assert.ok(removeBtn.querySelector("svg[class*=animate-spin-running]"), "expected spinner on Remove runner confirm button");
+  expect(keepBtn.disabled).toBe(true);
+  expect(removeBtn.disabled).toBe(true);
+  expect(removeBtn.textContent).toMatch(/Removing/);
+  expect(removeBtn.querySelector("svg[class*=animate-spin-running]"), "expected spinner on Remove runner confirm button").toBeTruthy();
 
   // On failure, confirmation state stays visible alongside the error.
   await act(async () => deleteDeferred.resolve(connectFailure("failed_precondition", "runner has active lease")));
-  await eventually(() => assert.equal(removeBtn.disabled, false));
-  assert.ok(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error");
-  assert.match(document.querySelector('[data-runner-actions] [role="alert"]').textContent, /runner has active lease/);
+  await eventually(() => expect(removeBtn.disabled).toBe(false));
+  expect(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error").toBeTruthy();
+  expect(document.querySelector('[data-runner-actions] [role="alert"]').textContent).toMatch(/runner has active lease/);
 });
 
 test("TokensPage disables sibling inputs and shows spinners during create, regenerate, and revoke", { timeout: 30000 }, async context => {
@@ -259,29 +255,29 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
     },
   });
 
-  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.tsx");
-  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.ts");
+  const { TokensPage } = await (await import("@/settings/tokens/tokens-page"));
+  const { clearSettingsCache } = await (await import("@/settings/use-resource"));
   clearSettingsCache();
   await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
 
   // Create form disables #token-name, #token-role, Cancel and every row's actions, and shows Creating + spinner.
   await act(async () => [...document.querySelectorAll("button")].find(btn => btn.textContent.includes("New token")).click());
   await act(async () => setValue(document.querySelector("#token-name"), "ci-bot"));
   const createBtn = document.querySelector('[data-token-form] button[type="submit"]');
   await act(async () => { createBtn.click(); });
-  assert.equal(document.querySelector("#token-name").disabled, true, "token name input disabled while creating");
-  assert.equal(document.querySelector("#token-role").disabled, true, "token role select disabled while creating");
-  assert.equal([...document.querySelectorAll("[data-token-form] button")].find(btn => btn.textContent === "Cancel").disabled, true);
-  assert.equal(document.querySelector('[aria-label="Regenerate bot"]').disabled, true, "row actions wait while a token is made");
-  assert.match(createBtn.textContent, /Creating/);
-  assert.equal(createBtn.getAttribute("aria-busy"), "true");
-  assert.ok(createBtn.querySelector(".lucide-loader-circle"), "expected spinner on Create token button");
+  expect(document.querySelector("#token-name").disabled, "token name input disabled while creating").toBe(true);
+  expect(document.querySelector("#token-role").disabled, "token role select disabled while creating").toBe(true);
+  expect([...document.querySelectorAll("[data-token-form] button")].find(btn => btn.textContent === "Cancel").disabled).toBe(true);
+  expect(document.querySelector('[aria-label="Regenerate bot"]').disabled, "row actions wait while a token is made").toBe(true);
+  expect(createBtn.textContent).toMatch(/Creating/);
+  expect(createBtn.getAttribute("aria-busy")).toBe("true");
+  expect(createBtn.querySelector(".lucide-loader-circle"), "expected spinner on Create token button").toBeTruthy();
 
   const nextToken = c.apiToken({ name: "ci-bot", role: c.TokenRole.OPERATOR, prefix: "mch_def", createdAt: "2026-11-28T00:00:00Z" });
   tokens = [baseToken, nextToken];
   await act(async () => createDeferred.resolve(answer(c.CreateTokenResponseSchema, { secret: "mch_def_secret", token: nextToken, tokens })));
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 2));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(2));
 
   // Regenerate confirmation shows Regenerating + spinner and disables Cancel.
   await act(async () => document.querySelector('[aria-label="Regenerate bot"]').click());
@@ -289,11 +285,11 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   const regenConfirmBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Regenerate token");
   const regenCancelBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Keep");
   await act(async () => { regenConfirmBtn.click(); });
-  assert.equal(regenCancelBtn.disabled, true);
-  assert.match(regenConfirmBtn.textContent, /Regenerating/);
-  assert.ok(regenConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Regenerate confirm button");
+  expect(regenCancelBtn.disabled).toBe(true);
+  expect(regenConfirmBtn.textContent).toMatch(/Regenerating/);
+  expect(regenConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Regenerate confirm button").toBeTruthy();
   await act(async () => regenDeferred.resolve(answer(c.RegenerateTokenResponseSchema, { secret: "mch_abc2_secret", token: baseToken, tokens })));
-  await eventually(() => assert.equal(document.querySelector('[aria-label="Regenerate bot?"]'), null));
+  await eventually(() => expect(document.querySelector('[aria-label="Regenerate bot?"]')).toBe(null));
 
   // Revoke confirmation shows Revoking + spinner and disables Keep.
   await act(async () => document.querySelector('[aria-label="Revoke bot"]').click());
@@ -301,12 +297,12 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   const revokeConfirmBtn = [...revokeGroup.querySelectorAll("button")].find(btn => btn.textContent === "Revoke token");
   const revokeKeepBtn = [...revokeGroup.querySelectorAll("button")].find(btn => btn.textContent === "Keep");
   await act(async () => { revokeConfirmBtn.click(); });
-  assert.equal(revokeKeepBtn.disabled, true);
-  assert.match(revokeConfirmBtn.textContent, /Revoking/);
-  assert.ok(revokeConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Revoke confirm button");
+  expect(revokeKeepBtn.disabled).toBe(true);
+  expect(revokeConfirmBtn.textContent).toMatch(/Revoking/);
+  expect(revokeConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Revoke confirm button").toBeTruthy();
   tokens = [nextToken];
   await act(async () => revokeDeferred.resolve(answer(c.RevokeTokenResponseSchema, { tokens })));
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
 });
 
 test("TeamPage locks sibling controls while a change runs, scopes the spinner to it, and shows the one-time link with a clipboard fallback", { timeout: 30000 }, async context => {
@@ -346,55 +342,55 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
     return false;
   };
 
-  const { TeamPage } = await env.server.ssrLoadModule("/src/settings/team/team-page.tsx");
+  const { TeamPage } = await (await import("@/settings/team/team-page"));
   await env.render(React.createElement(TeamPage, { onSignedOut: () => {} }));
 
   // A failed load is an ErrorBanner with Retry.
   await eventually(() => {
     const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
-    assert.ok(banner, "expected an error banner on Team load failure");
-    assert.match(banner.textContent, /team db offline/);
+    expect(banner, "expected an error banner on Team load failure").toBeTruthy();
+    expect(banner.textContent).toMatch(/team db offline/);
   });
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
-  await eventually(() => assert.ok(document.querySelector('tr[data-member="dev"]')));
-  assert.equal(document.querySelector('[data-slot="error-banner"]'), null);
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
+  expect(document.querySelector('[data-slot="error-banner"]')).toBe(null);
 
   // Members are a Table, and every select is the Select primitive.
-  assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Members"]'));
-  assert.equal(document.querySelectorAll('[data-slot="select"] select').length, 5, "invite selects and member role selects use <Select>");
+  expect(document.querySelector('[data-slot="table"] table[aria-label="Members"]')).toBeTruthy();
+  expect(document.querySelectorAll('[data-slot="select"] select').length, "invite selects and member role selects use <Select>").toBe(5);
 
   // Creating an invite locks the form and shows a spinner and Creating.
   await act(async () => setValue(document.querySelector("#invite-target-value"), "newdev"));
   const inviteBtn = document.querySelector('[data-invite-form] button[type="submit"]');
   await act(async () => { inviteBtn.click(); });
-  assert.equal(document.querySelector("#invite-target-type").disabled, true);
-  assert.equal(document.querySelector("#invite-target-value").disabled, true);
-  assert.equal(document.querySelector("#invite-role").disabled, true);
-  assert.match(inviteBtn.textContent, /Creating/);
-  assert.equal(inviteBtn.getAttribute("aria-busy"), "true");
+  expect(document.querySelector("#invite-target-type").disabled).toBe(true);
+  expect(document.querySelector("#invite-target-value").disabled).toBe(true);
+  expect(document.querySelector("#invite-role").disabled).toBe(true);
+  expect(inviteBtn.textContent).toMatch(/Creating/);
+  expect(inviteBtn.getAttribute("aria-busy")).toBe("true");
 
   const createdInvite = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" });
   const secondInvite = c.teamInvite({ id: "inv_2", role: c.UserRole.VIEWER, email: "second@team.example", expiresAt: "2026-12-04T00:00:00Z" });
   invites = [createdInvite, secondInvite];
   await act(async () => createInviteDeferred.resolve(answer(c.CreateInviteResponseSchema, { invite: createdInvite, inviteUrl: "https://jidoka.example/#/invite#tok_1" })));
-  await eventually(() => assert.ok(document.querySelector('tr[data-invite="inv_1"]')));
-  assert.ok(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]'));
-  assert.equal(document.querySelector("#invite-target-value").value, "", "the form clears once the invite is made");
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
+  expect(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]')).toBeTruthy();
+  expect(document.querySelector("#invite-target-value").value, "the form clears once the invite is made").toBe("");
 
   // The one-time link is in a read-only field, copied by the clipboard fallback.
   const link = document.querySelector("[data-invite-link]");
-  assert.match(link.querySelector("h3").textContent, /Invite link for @newdev/);
-  assert.equal(link.querySelector('input[aria-label="Invite link"]').value, "https://jidoka.example/#/invite#tok_1");
-  assert.equal(link.querySelector('input[aria-label="Invite link"]').readOnly, true);
+  expect(link.querySelector("h3").textContent).toMatch(/Invite link for @newdev/);
+  expect(link.querySelector('input[aria-label="Invite link"]').value).toBe("https://jidoka.example/#/invite#tok_1");
+  expect(link.querySelector('input[aria-label="Invite link"]').readOnly).toBe(true);
   await act(async () => link.querySelector('button[aria-label="Copy invite link"]').click());
-  assert.equal(execCopied, 1, "clipboard fallback should use document.execCommand('copy')");
-  assert.equal(link.querySelector('[data-slot="copy-status"]').textContent, "Copied");
+  expect(execCopied, "clipboard fallback should use document.execCommand('copy')").toBe(1);
+  expect(link.querySelector('[data-slot="copy-status"]').textContent).toBe("Copied");
 
   // When both the Clipboard API and execCommand fail, it says so instead of claiming Copied.
   document.execCommand = () => false;
-  await eventually(() => assert.ok(link.querySelector('button[aria-label="Copy invite link"]')), 120);
+  await eventually(() => expect(link.querySelector('button[aria-label="Copy invite link"]')).toBeTruthy(), 120);
   await act(async () => link.querySelector('button[aria-label="Copy invite link"]').click());
-  assert.equal(link.querySelector('[data-slot="copy-status"]').textContent, "Couldn’t copy");
+  expect(link.querySelector('[data-slot="copy-status"]').textContent).toBe("Couldn’t copy");
 
   // Disabling a member asks first, then locks every other control while only its own button spins.
   const devRow = document.querySelector('tr[data-member="dev"]');
@@ -403,39 +399,39 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   const invRow2 = document.querySelector('tr[data-invite="inv_2"]');
   await act(async () => devRow.querySelector('button[aria-label="Disable dev"]').click());
   const confirmRow = devRow.nextElementSibling;
-  assert.ok(confirmRow.matches("[data-confirm-row]"));
-  assert.match(confirmRow.textContent, /Dev can no longer sign in/);
+  expect(confirmRow.matches("[data-confirm-row]")).toBeTruthy();
+  expect(confirmRow.textContent).toMatch(/Dev can no longer sign in/);
   const disableBtn = [...confirmRow.querySelectorAll("button")].find(button => button.textContent === "Disable member");
   await act(async () => { disableBtn.click(); });
-  assert.equal(devRow.querySelector("select").disabled, true);
-  assert.match(disableBtn.textContent, /Disabling/);
-  assert.equal(disableBtn.getAttribute("aria-busy"), "true");
-  assert.equal(opsRow.querySelector("select").disabled, true, "sibling member role select disabled during row action");
-  assert.equal(opsRow.querySelector("button").disabled, true, "sibling member action button disabled during row action");
-  assert.equal(opsRow.querySelector("[aria-busy]"), null, "sibling member row must not show spinner");
-  for (const btn of invRow.querySelectorAll("button")) assert.equal(btn.disabled, true, "invite row controls disabled during member row action");
-  assert.equal(invRow.querySelector("[aria-busy]"), null, "invite row must not show spinner during member action");
+  expect(devRow.querySelector("select").disabled).toBe(true);
+  expect(disableBtn.textContent).toMatch(/Disabling/);
+  expect(disableBtn.getAttribute("aria-busy")).toBe("true");
+  expect(opsRow.querySelector("select").disabled, "sibling member role select disabled during row action").toBe(true);
+  expect(opsRow.querySelector("button").disabled, "sibling member action button disabled during row action").toBe(true);
+  expect(opsRow.querySelector("[aria-busy]"), "sibling member row must not show spinner").toBe(null);
+  for (const btn of invRow.querySelectorAll("button")) expect(btn.disabled, "invite row controls disabled during member row action").toBe(true);
+  expect(invRow.querySelector("[aria-busy]"), "invite row must not show spinner during member action").toBe(null);
   await act(async () => disableMemberDeferred.resolve(answer(c.UpdateMemberResponseSchema, { member: members[1] })));
-  await eventually(() => assert.equal(devRow.querySelector("select").disabled, false));
-  assert.equal(document.querySelector("[data-confirm-row]"), null, "the question closes once answered");
-  assert.equal(opsRow.querySelector("select").disabled, false);
-  assert.equal(opsRow.querySelector("button").disabled, false);
+  await eventually(() => expect(devRow.querySelector("select").disabled).toBe(false));
+  expect(document.querySelector("[data-confirm-row]"), "the question closes once answered").toBe(null);
+  expect(opsRow.querySelector("select").disabled).toBe(false);
+  expect(opsRow.querySelector("button").disabled).toBe(false);
 
   // Revoking an invite asks first, then locks the rest while only its confirm button spins.
   await act(async () => invRow.querySelector('button[aria-label="Revoke the invite for @newdev"]').click());
   const revokeBtn = [...invRow.nextElementSibling.querySelectorAll("button")].find(button => button.textContent === "Revoke invite");
   await act(async () => { revokeBtn.click(); });
-  assert.match(revokeBtn.textContent, /Revoking/);
-  assert.equal(revokeBtn.getAttribute("aria-busy"), "true");
-  for (const btn of invRow.querySelectorAll("button")) assert.equal(btn.disabled, true);
-  for (const btn of invRow2.querySelectorAll("button")) assert.equal(btn.disabled, true, "sibling invite row controls disabled during invite revoke");
-  assert.equal(invRow2.querySelector("[aria-busy]"), null, "sibling invite row must not show spinner");
-  assert.equal(opsRow.querySelector("select").disabled, true, "member role select disabled during invite revoke");
+  expect(revokeBtn.textContent).toMatch(/Revoking/);
+  expect(revokeBtn.getAttribute("aria-busy")).toBe("true");
+  for (const btn of invRow.querySelectorAll("button")) expect(btn.disabled).toBe(true);
+  for (const btn of invRow2.querySelectorAll("button")) expect(btn.disabled, "sibling invite row controls disabled during invite revoke").toBe(true);
+  expect(invRow2.querySelector("[aria-busy]"), "sibling invite row must not show spinner").toBe(null);
+  expect(opsRow.querySelector("select").disabled, "member role select disabled during invite revoke").toBe(true);
   invites = [secondInvite];
   await act(async () => revokeInviteDeferred.resolve(answer(c.RevokeInviteResponseSchema, {})));
-  await eventually(() => assert.equal(document.querySelector('tr[data-invite="inv_1"]'), null));
-  assert.equal(opsRow.querySelector("select").disabled, false);
-  for (const btn of document.querySelector('tr[data-invite="inv_2"]').querySelectorAll("button")) assert.equal(btn.disabled, false);
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBe(null));
+  expect(opsRow.querySelector("select").disabled).toBe(false);
+  for (const btn of document.querySelector('tr[data-invite="inv_2"]').querySelectorAll("button")) expect(btn.disabled).toBe(false);
 });
 
 test("Sign Out button disables and shows spinner while signing out", { timeout: 30000 }, async context => {
@@ -454,19 +450,19 @@ test("Sign Out button disables and shows spinner while signing out", { timeout: 
 
   await env.mountApp();
   const signOutButton = () => [...document.querySelectorAll("button")].find(button => /^Sign(ing)? out$/.test(button.textContent));
-  await eventually(() => assert.ok(signOutButton()));
+  await eventually(() => expect(signOutButton()).toBeTruthy());
 
   const signOutBtn = signOutButton();
   await act(async () => { signOutBtn.click(); });
-  assert.equal(signOutBtn.disabled, true, "Sign out button disabled while request is in flight");
-  assert.equal(signOutBtn.getAttribute("aria-busy"), "true");
-  assert.match(signOutBtn.textContent, /Signing out/);
-  assert.ok(signOutBtn.querySelector(".animate-spin-running, [class*=animate-spin-running]"), "expected spinner on Sign out button");
+  expect(signOutBtn.disabled, "Sign out button disabled while request is in flight").toBe(true);
+  expect(signOutBtn.getAttribute("aria-busy")).toBe("true");
+  expect(signOutBtn.textContent).toMatch(/Signing out/);
+  expect(signOutBtn.querySelector(".animate-spin-running, [class*=animate-spin-running]"), "expected spinner on Sign out button").toBeTruthy();
   const iconOnly = document.querySelector('button[aria-label="Signing out"]');
-  assert.equal(iconOnly?.disabled, true, "the phone's icon button says it is signing out too");
+  expect(iconOnly?.disabled, "the phone's icon button says it is signing out too").toBe(true);
 
   await act(async () => signOutDeferred.resolve(connectReply({})));
-  await eventually(() => assert.ok(document.querySelector("[data-sign-in]")));
+  await eventually(() => expect(document.querySelector("[data-sign-in]")).toBeTruthy());
 });
 
 test("Page-level fetch errors render styled retryable error banners on Jobs, Dashboard, Automations, and Job pages", { timeout: 30000 }, async context => {
@@ -503,35 +499,35 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   });
 
   // JobsPage
-  const { JobsPage } = await env.server.ssrLoadModule("/src/jobs/jobs-page.tsx");
+  const { JobsPage } = await (await import("@/jobs/jobs-page"));
   let root = await env.render(React.createElement(JobsPage, { runners: [], onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /jobs fetch failed/));
+  await eventually(() => expect(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/jobs fetch failed/));
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
-  await eventually(() => assert.equal(document.querySelector('[data-slot="error-banner"]'), null));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
   await act(async () => root.unmount());
 
   // DashboardPage
-  const { DashboardPage } = await env.server.ssrLoadModule("/src/dashboard/dashboard-page.tsx");
+  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
   root = await env.render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "", /stats fetch failed/));
+  await eventually(() => expect(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "").toMatch(/stats fetch failed/));
   await act(async () => document.querySelector("[data-slot=error-banner] button").click());
-  await eventually(() => assert.equal(document.querySelector("[data-slot=error-banner]"), null));
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBe(null));
   await act(async () => root.unmount());
 
   // AutomationsPage
-  const { AutomationsPage } = await env.server.ssrLoadModule("/src/automations/automations-page.tsx");
+  const { AutomationsPage } = await (await import("@/automations/automations-page"));
   root = await env.render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "", /automations fetch failed/));
+  await eventually(() => expect(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/automations fetch failed/));
   await act(async () => document.querySelector("[data-slot=\"error-banner\"] button").click());
-  await eventually(() => assert.equal(document.querySelector("[data-slot=\"error-banner\"]"), null));
+  await eventually(() => expect(document.querySelector("[data-slot=\"error-banner\"]")).toBe(null));
   await act(async () => root.unmount());
 
   // JobPage
-  const { JobPage } = await env.server.ssrLoadModule("/src/job/page.tsx");
+  const { JobPage } = await (await import("@/job/page"));
   root = await env.render(React.createElement(JobPage, { jobID: "t_42", onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "", /job fetch failed/));
+  await eventually(() => expect(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/job fetch failed/));
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
-  await eventually(() => assert.equal(document.querySelector('[data-slot="error-banner"]'), null));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
   await act(async () => root.unmount());
 
   // Settings (GitHubPage via useResource)
@@ -545,14 +541,14 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
     }
     return origFetch(url, options);
   };
-  const { GitHubPage } = await env.server.ssrLoadModule("/src/settings/github/github-page.tsx");
-  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.ts");
+  const { GitHubPage } = await (await import("@/settings/github/github-page"));
+  const { clearSettingsCache } = await (await import("@/settings/use-resource"));
   clearSettingsCache();
   root = await env.render(React.createElement(GitHubPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /Github unavailable\./));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Github unavailable\./));
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
-  await eventually(() => assert.equal(document.querySelector('[data-slot="error-banner"]'), null));
-  assert.match(document.querySelector("[data-github-connection]").textContent, /bot/, "the retry loads the page");
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelector("[data-github-connection]").textContent, "the retry loads the page").toMatch(/bot/);
 });
 
 test("AccountPage retries failed session loads and locks sibling sign-out buttons with spinner", { timeout: 30000 }, async context => {
@@ -575,25 +571,25 @@ test("AccountPage retries failed session loads and locks sibling sign-out button
     },
   });
 
-  const { AccountPage } = await env.server.ssrLoadModule("/src/settings/account/account-page.tsx");
+  const { AccountPage } = await (await import("@/settings/account/account-page"));
   await env.render(React.createElement(AccountPage, {
     me: c.create(c.GetMeResponseSchema, { role: c.UserRole.ADMIN, identity: { case: "user", value: { githubLogin: "boss", name: "Boss" } } }),
     onSignedOut: () => {},
   }));
 
-  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /sessions unavailable/));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/sessions unavailable/));
   await act(async () => document.querySelector('[data-slot="error-banner"] button').click());
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-session]").length, 2));
+  await eventually(() => expect(document.querySelectorAll("tr[data-session]").length).toBe(2));
 
   const buttons = [...document.querySelectorAll("tr[data-session] button")];
   await act(async () => { buttons[1].click(); });
-  assert.equal(buttons[0].disabled, true, "sibling sign-out button disabled while signing out");
-  assert.equal(buttons[1].disabled, true);
-  assert.match(buttons[1].textContent, /Signing out/);
-  assert.equal(buttons[1].getAttribute("aria-busy"), "true");
+  expect(buttons[0].disabled, "sibling sign-out button disabled while signing out").toBe(true);
+  expect(buttons[1].disabled).toBe(true);
+  expect(buttons[1].textContent).toMatch(/Signing out/);
+  expect(buttons[1].getAttribute("aria-busy")).toBe("true");
 
   await act(async () => revokeDeferred.resolve(c.reply(c.RevokeMySessionResponseSchema, c.create(c.RevokeMySessionResponseSchema, {}))));
-  await eventually(() => assert.equal(buttons[0].disabled, false));
+  await eventually(() => expect(buttons[0].disabled).toBe(false));
 });
 
 test("useResource clears retrying state when setData or clearSettingsCache runs during an in-flight retry", { timeout: 30000 }, async context => {
@@ -621,52 +617,52 @@ test("useResource clears retrying state when setData or clearSettingsCache runs 
     },
   });
 
-  const { TokensPage } = await env.server.ssrLoadModule("/src/settings/tokens/tokens-page.tsx");
-  const { clearSettingsCache } = await env.server.ssrLoadModule("/src/settings/use-resource.ts");
+  const { TokensPage } = await (await import("@/settings/tokens/tokens-page"));
+  const { clearSettingsCache } = await (await import("@/settings/use-resource"));
   clearSettingsCache();
 
   // First mount populates resourceCache.
   let root = await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.equal(document.querySelectorAll("tr[data-token]").length, 1));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
   await act(async () => root.unmount());
 
   // Second mount renders cached tokens while background revalidation fails, showing retryable ErrorBanner.
   root = await env.render(React.createElement(TokensPage, { onSignedOut: () => {} }));
-  await eventually(() => assert.match(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "", /Tokens refresh failed\./));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Tokens refresh failed\./));
 
   // Start manual retry, then run a mutation (setData) before the retry resolves.
   const retryBtn = document.querySelector('[data-slot="error-banner"] button');
   await act(async () => { retryBtn.click(); });
-  assert.equal(retryBtn.disabled, true);
-  assert.match(retryBtn.textContent, /Retrying/);
+  expect(retryBtn.disabled).toBe(true);
+  expect(retryBtn.textContent).toMatch(/Retrying/);
 
   await act(async () => document.querySelector('[aria-label="Regenerate bot"]').click());
   const regenGroup = document.querySelector('[aria-label="Regenerate bot?"]');
   const confirmBtn = [...regenGroup.querySelectorAll("button")].find(btn => btn.textContent === "Regenerate token");
   await act(async () => { confirmBtn.click(); });
-  await eventually(() => assert.ok(document.querySelector("[data-token-secret]")));
+  await eventually(() => expect(document.querySelector("[data-token-secret]")).toBeTruthy());
 
   // Resolving the superseded retry must clear retrying so the Retry button is not stuck disabled.
   await act(async () => retryDeferred1.resolve(answer(c.ListTokensResponseSchema, { tokens: [baseToken] })));
   await eventually(() => {
     const btn = document.querySelector('[data-slot="error-banner"] button');
-    assert.ok(btn, "error banner remains visible after superseded retry");
-    assert.equal(btn.disabled, false, "Retry button must not remain stuck disabled after setData");
-    assert.match(btn.textContent, /^Retry$/);
-    assert.equal(btn.querySelector(".lucide-loader-circle"), null);
+    expect(btn, "error banner remains visible after superseded retry").toBeTruthy();
+    expect(btn.disabled, "Retry button must not remain stuck disabled after setData").toBe(false);
+    expect(btn.textContent).toMatch(/^Retry$/);
+    expect(btn.querySelector(".lucide-loader-circle")).toBe(null);
   });
 
   // Start another manual retry, then call clearSettingsCache() before it settles.
   const retryBtn2 = document.querySelector('[data-slot="error-banner"] button');
   await act(async () => { retryBtn2.click(); });
-  assert.equal(retryBtn2.disabled, true);
+  expect(retryBtn2.disabled).toBe(true);
   clearSettingsCache();
   await act(async () => retryDeferred2.resolve(answer(c.ListTokensResponseSchema, { tokens: [baseToken] })));
   await eventually(() => {
     const btn = document.querySelector('[data-slot="error-banner"] button');
-    assert.equal(btn.disabled, false, "Retry button must not remain stuck disabled after clearSettingsCache");
-    assert.match(btn.textContent, /^Retry$/);
-    assert.equal(btn.querySelector(".lucide-loader-circle"), null);
+    expect(btn.disabled, "Retry button must not remain stuck disabled after clearSettingsCache").toBe(false);
+    expect(btn.textContent).toMatch(/^Retry$/);
+    expect(btn.querySelector(".lucide-loader-circle")).toBe(null);
   });
 });
 
@@ -691,23 +687,23 @@ test("useSetup clears retrying state when a mutation completes during an in-flig
     },
   });
 
-  const { ProjectsPage } = await env.server.ssrLoadModule("/src/settings/projects.tsx");
+  const { ProjectsPage } = await (await import("@/settings/projects"));
   const root = await env.render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
 
   // Initial background fetch fails while initialSetup is rendered, showing Retry alongside the form.
   const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
-  await eventually(() => assert.match(banner()?.textContent || "", /Setup refresh failed\./));
+  await eventually(() => expect(banner()?.textContent || "").toMatch(/Setup refresh failed\./));
 
   // Click Retry so retry() is in flight.
   const retryBtn = banner().querySelector("button");
   await act(async () => { retryBtn.click(); });
-  assert.equal(retryBtn.disabled, true);
-  assert.match(retryBtn.textContent, /Retrying/);
+  expect(retryBtn.disabled).toBe(true);
+  expect(retryBtn.textContent).toMatch(/Retrying/);
 
   // Complete a mutation via handle() while retry() is still in flight.
   await act(async () => setValue(document.querySelector("#project-repo"), "owner/new"));
   await act(async () => document.querySelector('form[data-project-add] button[type="submit"]').click());
-  await eventually(() => assert.equal(document.querySelectorAll("[data-project]").length, 2));
+  await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(2));
 
   // Settle the superseded retry().
   await act(async () => retryDeferred.resolve(answer(c.GetSetupResponseSchema, { setup: initialSetup })));
@@ -716,9 +712,9 @@ test("useSetup clears retrying state when a mutation completes during an in-flig
   await act(async () => {
     root.render(React.createElement(ProjectsPage, { setup: initialSetup, onSignedOut: () => {}, onChange: () => {} }));
   });
-  await eventually(() => assert.match(banner()?.textContent || "", /Setup still unavailable\./));
+  await eventually(() => expect(banner()?.textContent || "").toMatch(/Setup still unavailable\./));
   const nextRetryBtn = banner().querySelector("button");
-  assert.equal(nextRetryBtn.disabled, false, "Retry button must not remain stuck disabled after concurrent mutation");
-  assert.match(nextRetryBtn.textContent, /^Retry$/);
-  assert.equal(nextRetryBtn.getAttribute("aria-busy"), null);
+  expect(nextRetryBtn.disabled, "Retry button must not remain stuck disabled after concurrent mutation").toBe(false);
+  expect(nextRetryBtn.textContent).toMatch(/^Retry$/);
+  expect(nextRetryBtn.getAttribute("aria-busy")).toBe(null);
 });

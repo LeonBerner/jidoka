@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { createStatusLoader } from "./status-loader.ts";
 
 test("an older success cannot replace a newer request failure", async () => {
@@ -16,7 +15,7 @@ test("an older success cannot replace a newer request failure", async () => {
   first.resolve({ tickets: [] });
   await olderRefresh;
 
-  assert.deepEqual(applied, [{ kind: "error", message: "newer request failed" }]);
+  expect(applied).toStrictEqual([{ kind: "error", message: "newer request failed" }]);
 });
 
 function deferred() {
