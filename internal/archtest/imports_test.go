@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"maps"
 	"os/exec"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -75,8 +73,8 @@ var rules = []rule{
 		why:     "the contract depends on nothing else in Jidoka",
 	},
 	{
-		from: []string{"internal/forge"},
-		why:  "the Forge port depends on nothing else in Jidoka",
+		from: []string{"internal/forge", "internal/tracker"},
+		why:  "a port depends on nothing else in Jidoka",
 	},
 	{
 		from:    shared,
@@ -85,7 +83,7 @@ var rules = []rule{
 	},
 	{
 		from:    adapters,
-		mayOnly: append([]string{"internal/forge/..."}, shared...),
+		mayOnly: append([]string{"internal/forge/...", "internal/tracker"}, shared...),
 		why:     "an adapter implements a port and never reaches into application code",
 	},
 	{
@@ -152,18 +150,9 @@ var rules = []rule{
 	},
 }
 
-// allowed lists the imports that break a rule today, each with the #67 issue
-// that removes it. Delete an entry when its import is gone; the test says when.
-var allowed = map[string]string{
-	"internal/forge/forgejo -> internal/sources": "A9 (#77)",
-}
-
 func TestImportsFollowTheDependencyRule(t *testing.T) {
-	for _, problem := range check(importGraph(t), rules, allowed) {
+	for _, problem := range check(importGraph(t), rules) {
 		t.Error(problem)
-	}
-	for _, key := range slices.Sorted(maps.Keys(allowed)) {
-		t.Logf("known: %s, until %s", key, allowed[key])
 	}
 }
 

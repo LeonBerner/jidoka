@@ -17,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 type stubGitHubTracker struct {
@@ -26,20 +27,20 @@ type stubGitHubTracker struct {
 func (s *stubGitHubTracker) Name() string                  { return "github" }
 func (s *stubGitHubTracker) Scope() string                 { return "" }
 func (s *stubGitHubTracker) Unrouted(reason string) string { return reason }
-func (s *stubGitHubTracker) Assignments(context.Context, time.Time) ([]sources.Assignment, error) {
+func (s *stubGitHubTracker) Assignments(context.Context, time.Time) ([]tracker.Assignment, error) {
 	s.polls.Add(1)
 	return nil, nil
 }
 func (s *stubGitHubTracker) Start(context.Context, string) error { return nil }
-func (s *stubGitHubTracker) Replies(context.Context, time.Time, time.Time) ([]sources.Reply, error) {
+func (s *stubGitHubTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
 	return nil, nil
 }
 func (s *stubGitHubTracker) Return(context.Context, string, string) error  { return nil }
 func (s *stubGitHubTracker) Comment(context.Context, string, string) error { return nil }
 func (s *stubGitHubTracker) Fail(context.Context, string, string) error    { return nil }
 func (s *stubGitHubTracker) Finish(context.Context, string) error          { return nil }
-func (s *stubGitHubTracker) States(context.Context, []string) (map[string]sources.IssueState, error) {
-	return map[string]sources.IssueState{}, nil
+func (s *stubGitHubTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
+	return map[string]tracker.IssueState{}, nil
 }
 
 func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
@@ -564,15 +565,15 @@ steps:
 
 type recordingTracker struct {
 	name        string
-	assignments []sources.Assignment
+	assignments []tracker.Assignment
 	comments    map[string][]string
 }
 
 func (r *recordingTracker) Name() string                  { return r.name }
 func (r *recordingTracker) Scope() string                 { return "" }
 func (r *recordingTracker) Unrouted(reason string) string { return reason }
-func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]sources.Assignment, error) {
-	var out []sources.Assignment
+func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]tracker.Assignment, error) {
+	var out []tracker.Assignment
 	for _, a := range r.assignments {
 		if a.UpdatedAt.After(since) {
 			out = append(out, a)
@@ -581,7 +582,7 @@ func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]so
 	return out, nil
 }
 func (r *recordingTracker) Start(context.Context, string) error { return nil }
-func (r *recordingTracker) Replies(context.Context, time.Time, time.Time) ([]sources.Reply, error) {
+func (r *recordingTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
 	return nil, nil
 }
 func (r *recordingTracker) Return(context.Context, string, string) error { return nil }
@@ -594,8 +595,8 @@ func (r *recordingTracker) Comment(_ context.Context, issue, body string) error 
 }
 func (r *recordingTracker) Fail(context.Context, string, string) error { return nil }
 func (r *recordingTracker) Finish(context.Context, string) error       { return nil }
-func (r *recordingTracker) States(context.Context, []string) (map[string]sources.IssueState, error) {
-	return map[string]sources.IssueState{}, nil
+func (r *recordingTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
+	return map[string]tracker.IssueState{}, nil
 }
 
 func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
@@ -627,15 +628,15 @@ github_issues:
 	}
 
 	// Swap only the tracker implementation so we can drive Poll directly against the live poller.
-	tracker := &recordingTracker{name: "github"}
-	poller.Tracker = tracker
+	recorder := &recordingTracker{name: "github"}
+	poller.Tracker = recorder
 	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatalf("initial poll: %v", err)
 	}
 
 	// 1. Before adding spec-and-build to factory, an issue carrying pipeline:spec-and-build is rejected.
 	t1 := time.Now().UTC().Add(time.Minute)
-	tracker.assignments = []sources.Assignment{{
+	recorder.assignments = []tracker.Assignment{{
 		Key:        "github:owner/alpha#1",
 		Issue:      "owner/alpha#1",
 		Identifier: "owner/alpha#1",
@@ -654,7 +655,7 @@ github_issues:
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("jobs before reload = (%+v, %v), want 0", listed, err)
 	}
-	if comments := tracker.comments["owner/alpha#1"]; len(comments) != 1 || !strings.Contains(comments[0], `pipeline "spec-and-build" does not exist`) {
+	if comments := recorder.comments["owner/alpha#1"]; len(comments) != 1 || !strings.Contains(comments[0], `pipeline "spec-and-build" does not exist`) {
 		t.Fatalf("comments before reload = %q", comments)
 	}
 
@@ -674,7 +675,7 @@ steps:
 	}
 
 	t2 := t1.Add(time.Minute)
-	tracker.assignments[0].UpdatedAt = t2
+	recorder.assignments[0].UpdatedAt = t2
 	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatalf("poll after adding pipeline: %v", err)
 	}
@@ -697,7 +698,7 @@ steps:
 	}
 
 	t3 := t2.Add(time.Minute)
-	tracker.assignments = append(tracker.assignments, sources.Assignment{
+	recorder.assignments = append(recorder.assignments, tracker.Assignment{
 		Key:        "github:owner/alpha#2",
 		Issue:      "owner/alpha#2",
 		Identifier: "owner/alpha#2",
@@ -716,7 +717,7 @@ steps:
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("jobs after requiring input = (%+v, %v), want still 1", listed, err)
 	}
-	if comments := tracker.comments["owner/alpha#2"]; len(comments) != 1 || !strings.Contains(comments[0], `required inputs (environment)`) {
+	if comments := recorder.comments["owner/alpha#2"]; len(comments) != 1 || !strings.Contains(comments[0], `required inputs (environment)`) {
 		t.Fatalf("comments after requiring input = %q", comments)
 	}
 }

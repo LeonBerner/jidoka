@@ -15,6 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 // maxBackoff caps how long a failing tracker waits between polls.
@@ -22,100 +23,6 @@ const maxBackoff = 5 * time.Minute
 
 // ErrRateLimited means the tracker asked Jidoka to slow down.
 var ErrRateLimited = errors.New("rate limited")
-
-// ErrTooManyReplies means more replies arrived than one read returns. The
-// poller asks again for a shorter span of time.
-var ErrTooManyReplies = errors.New("too many replies to read at once")
-
-// Assignment is an issue that was handed to Jidoka in a tracker.
-type Assignment struct {
-	// Key is stable for the issue, such as linear:<issue id>. One issue starts
-	// one job, ever.
-	Key string
-	// Issue is the tracker's ID for the issue, used to comment on it.
-	Issue      string
-	Identifier string
-	Title      string
-	Body       string
-	// URL links to the issue in the tracker. The job page links back to it.
-	URL  string
-	Team string
-	// Project and ProjectID name the issue's project. Both are empty when it
-	// has none.
-	Project   string
-	ProjectID string
-	// Repo names the repository directly (owner/name) for trackers that live
-	// inside a repository, such as GitHub Issues.
-	Repo string
-	// Labels are the issue's label names. A pipeline:<name> label
-	// overrides the source's configured default pipeline.
-	Labels []string
-	// Actor is the user who made the assignment. Empty means it could not be
-	// found, and the assignment is ignored.
-	Actor string
-	// GivenAt is when the issue was last handed to Jidoka. It is zero when
-	// that could not be found.
-	GivenAt   time.Time
-	UpdatedAt time.Time
-}
-
-// Reply is a comment a person left on an issue that Jidoka has a job for.
-type Reply struct {
-	// Key is the issue's assignment key, such as linear:<issue id>.
-	Key string
-	// ID is the tracker's ID for the comment. One comment is added once.
-	ID        string
-	Issue     string
-	Author    string
-	Body      string
-	CreatedAt time.Time
-}
-
-// IssueState is what Jidoka needs to know about an issue with a job going.
-type IssueState struct {
-	// Assigned is whether the issue is still assigned to Jidoka.
-	Assigned bool
-	// Active is whether the issue is still in a started state, such as In
-	// Progress.
-	Active bool
-}
-
-// Tracker is one place work comes from, such as Linear. Jidoka, not the
-// agent, writes to it: the agent reads issue text that anyone in the tracker
-// may have written, so it never gets a way to change the tracker.
-type Tracker interface {
-	// Name is the tracker's job source, such as linear.
-	Name() string
-	// Scope tells apart trackers that share a Name, such as one per Forgejo
-	// host. Each keeps its own cursors and reports only on jobs whose issue
-	// starts with Scope and a slash. It is empty for a tracker that is the
-	// only one of its name.
-	Scope() string
-	// Unrouted is the comment for an issue that maps to no repository, for
-	// reason. It says how to connect one in Jidoka's config.
-	Unrouted(reason string) string
-	// Assignments returns issues assigned to Jidoka and updated after
-	// since, oldest first.
-	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
-	// Start moves an issue to In Progress and says Jidoka is on it.
-	Start(ctx context.Context, issue string) error
-	// Replies returns every comment left by people, not Jidoka, on issues
-	// assigned to Jidoka, created after since and, unless until is zero,
-	// no later than until, oldest first. It fails with ErrTooManyReplies
-	// rather than return part of them.
-	Replies(ctx context.Context, since, until time.Time) ([]Reply, error)
-	// Return moves an issue back out of In Progress with a comment, because
-	// the job ended with no pull request and the next move is a person's.
-	Return(ctx context.Context, issue, comment string) error
-	// Comment posts body on an issue.
-	Comment(ctx context.Context, issue, body string) error
-	// Fail moves an issue back out of In Progress and says why.
-	Fail(ctx context.Context, issue, reason string) error
-	// Finish moves an issue to Done, because its pull request merged.
-	Finish(ctx context.Context, issue string) error
-	// States reads issues by ID. An issue missing from the answer is gone.
-	States(ctx context.Context, issues []string) (map[string]IssueState, error)
-}
 
 // TrackerRules decide which assignments start jobs, and where.
 type TrackerRules struct {
@@ -153,7 +60,7 @@ func (rules TrackerRules) isAllowed(user string) bool {
 
 // Route returns the repository an assignment runs in, or the reason it has
 // none.
-func (rules TrackerRules) Route(assignment Assignment) (string, string) {
+func (rules TrackerRules) Route(assignment tracker.Assignment) (string, string) {
 	if assignment.Repo != "" {
 		for _, repository := range rules.Repositories {
 			if strings.EqualFold(repository, assignment.Repo) {
@@ -195,7 +102,7 @@ func (rules TrackerRules) checkActor(actor string) string {
 // Pipeline returns the pipeline an assignment should run, whether it came from
 // an issue label (pipeline:<name>), or the reason the labels could not be
 // resolved.
-func (rules TrackerRules) Pipeline(assignment Assignment) (string, bool, string) {
+func (rules TrackerRules) Pipeline(assignment tracker.Assignment) (string, bool, string) {
 	selected, err := pipelineFromLabels(assignment.Labels)
 	if err != nil {
 		return "", true, err.Error()
@@ -249,7 +156,7 @@ func cutPipelineLabel(label string) (string, bool) {
 }
 
 // Decide returns the job an assignment starts, or the reason it starts none.
-func (rules TrackerRules) Decide(assignment Assignment) (start, string) {
+func (rules TrackerRules) Decide(assignment tracker.Assignment) (start, string) {
 	repository, reason := rules.Route(assignment)
 	if reason != "" {
 		return start{}, reason
@@ -264,7 +171,7 @@ func (rules TrackerRules) Decide(assignment Assignment) (start, string) {
 	return start{key: assignment.Key, link: assignment.URL, pipeline: pipeline, repo: repository, prompt: trackerPrompt(assignment)}, ""
 }
 
-func trackerPrompt(assignment Assignment) string {
+func trackerPrompt(assignment tracker.Assignment) string {
 	prompt := strings.TrimSpace(assignment.Title)
 	if body := strings.TrimSpace(assignment.Body); body != "" {
 		prompt += "\n\n" + body
@@ -278,7 +185,7 @@ func trackerPrompt(assignment Assignment) string {
 // Poller asks a tracker for new assignments on an interval and starts their
 // jobs. Nothing calls Jidoka from outside, so it needs no public route.
 type Poller struct {
-	Tracker Tracker
+	Tracker tracker.Tracker
 	Rules   TrackerRules
 	Intake  *Intake
 	Store   *jobstore.Store
@@ -421,7 +328,7 @@ func (p *Poller) replies(ctx context.Context) error {
 	// moves forward.
 	var until time.Time
 	replies, err := p.Tracker.Replies(ctx, since, until)
-	for span := p.clock().Sub(since); errors.Is(err, ErrTooManyReplies) && span > time.Second; {
+	for span := p.clock().Sub(since); errors.Is(err, tracker.ErrTooManyReplies) && span > time.Second; {
 		span /= 2
 		until = since.Add(span)
 		replies, err = p.Tracker.Replies(ctx, since, until)
@@ -525,7 +432,7 @@ const (
 
 // handle starts an assignment's job. handledLater means the hourly cap is
 // reached and the assignment waits for a later poll.
-func (p *Poller) handle(ctx context.Context, assignment Assignment) (handled, error) {
+func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (handled, error) {
 	name := p.Tracker.Name()
 	repository, routeReason := p.Rules.Route(assignment)
 	if routeReason != "" {
@@ -627,7 +534,7 @@ const invalidPipelineCursor = "#invalid-pipeline:"
 // invalidPipeline comments on an issue whose selected pipeline is ambiguous,
 // unknown, or declares required inputs, once each time it is handed to
 // Jidoka so later edits or repeated polls do not duplicate the comment.
-func (p *Poller) invalidPipeline(ctx context.Context, assignment Assignment, reason string, fromLabel bool) error {
+func (p *Poller) invalidPipeline(ctx context.Context, assignment tracker.Assignment, reason string, fromLabel bool) error {
 	name := p.Tracker.Name()
 	told, found, err := p.Store.Cursor(ctx, name, invalidPipelineCursor+assignment.Issue)
 	if err != nil {
@@ -658,7 +565,7 @@ const unroutedCursor = "#unrouted:"
 // comment is only an explanation, so a tracker that refuses it is logged and
 // does not stop the poll; the comment is tried again the next time the issue
 // is handed over.
-func (p *Poller) unrouted(ctx context.Context, assignment Assignment, reason string) error {
+func (p *Poller) unrouted(ctx context.Context, assignment tracker.Assignment, reason string) error {
 	name := p.Tracker.Name()
 	told, found, err := p.Store.Cursor(ctx, name, unroutedCursor+assignment.Issue)
 	if err != nil {

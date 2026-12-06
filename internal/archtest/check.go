@@ -45,13 +45,10 @@ func matchesAny(patterns []string, path string) bool {
 	return slices.ContainsFunc(patterns, func(pattern string) bool { return matches(pattern, path) })
 }
 
-// check returns what is wrong with graph, a package's direct imports by path:
-// each import a rule forbids that allowed does not list, and each allowed entry
-// that no longer happens, so the allowlist only ever shrinks. allowed is keyed
-// "from -> to", and its value names the issue that removes the import.
-func check(graph map[string][]string, rules []rule, allowed map[string]string) []string {
+// check returns each import in graph, a package's direct imports by path,
+// that a rule forbids, once per import.
+func check(graph map[string][]string, rules []rule) []string {
 	var problems []string
-	seen := map[string]bool{}
 	packages := make([]string, 0, len(graph))
 	for path := range graph {
 		packages = append(packages, path)
@@ -60,25 +57,12 @@ func check(graph map[string][]string, rules []rule, allowed map[string]string) [
 	for _, from := range packages {
 		for _, to := range graph[from] {
 			for _, r := range rules {
-				if !r.covers(from) || !r.forbids(to) {
-					continue
-				}
-				key := from + " -> " + to
-				if _, ok := allowed[key]; ok {
-					seen[key] = true
-				} else {
+				if r.covers(from) && r.forbids(to) {
 					problems = append(problems, fmt.Sprintf("%s imports %s, which the dependency rule forbids: %s", from, to, r.why))
+					break
 				}
-				break
 			}
 		}
 	}
-	stale := make([]string, 0, len(allowed))
-	for key, issue := range allowed {
-		if !seen[key] {
-			stale = append(stale, fmt.Sprintf("%s no longer happens (%s fixed it): delete it from allowed", key, issue))
-		}
-	}
-	sort.Strings(stale)
-	return append(problems, stale...)
+	return problems
 }

@@ -56,9 +56,8 @@ time.
   wider kernel (the runner protocol in `api/runner/v1`, the Forge port, agent files,
   configuration, GitHub App tokens and merge-gate logic). Later issues narrow it.
 
-`internal/archtest` checks the dependency rule against the real import graph. Imports
-that break it today are listed there with the issue that removes them, and that list
-only shrinks.
+`internal/archtest` checks the dependency rule against the real import graph and
+fails on any import that breaks it. It has no list of exceptions.
 
 Later phases build on this one: an append-only event log (B), durable execution behind
 an Orchestrator port (C), and separate control-plane roles with an open runner protocol
