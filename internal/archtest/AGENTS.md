@@ -1,0 +1,35 @@
+# internal/archtest
+
+The repository's guardrails, as tests.
+
+## Owns
+
+- The dependency rule: `rules` in `imports_test.go`, from
+  [ADR 0001](../../docs/adr/0001-modular-monolith.md).
+- The vocabulary rule: `allowedWords` in `vocabulary_test.go`, from [GLOSSARY.md](../../GLOSSARY.md).
+- The file-size limit (`maxLines`), module guides and test tiers in `guardrails.go`, with
+  `oversized` in `guardrails_test.go` and the list in
+  [scripts/test-tiers.txt](../../scripts/test-tiers.txt).
+
+## Invariants
+
+- The dependency rule has no list of exceptions (ADR 0001). Fix a forbidden import by moving the
+  code, or by an interface the importing module defines. Do not widen a rule's `mayOnly` to make
+  it pass. Add a rule when a new module appears.
+- `allowedWords` only shrinks: an entry that excuses nothing fails, unless it is `standing`. Add
+  one only for history or a name someone else owns, with its reason, on the narrowest line
+  pattern.
+- `oversized` only shrinks. Never add a file or raise an entry: split the file by concept. When a
+  listed file shrinks, lower its entry to the new count, and drop it at `maxLines` or below.
+- Every folder under `internal/` or `cmd/` with Go code, and `api`, has an `AGENTS.md` with
+  `## Owns`, `## Invariants` and `## Tests`, in that order.
+- Every package with tests is in `scripts/test-tiers.txt` once, as `unit`, `contract` or `e2e`.
+  [docs/development.md](../../docs/development.md#tests) says what each tier may do. Put a
+  package in the cheapest tier its tests fit.
+- The checks read the files git tracks, so `git add` a new file before you run them. Each check
+  is a function with its own test on a fake file map; change both together.
+
+## Tests
+
+- `go test ./internal/archtest` (contract). It runs `go list` and `git ls-files` on the whole
+  repository.

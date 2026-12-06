@@ -1,0 +1,27 @@
+# internal/fakegh
+
+A fake `gh` command for tests.
+
+## Owns
+
+- `internal/fakegh`: `Install`, which writes a shell script named `gh` first on `PATH`, and the
+  setters that shape what it answers and the failures it returns.
+
+## Invariants
+
+- GitHub's state lives in files in a temporary folder, not in memory, so the control plane and
+  agent processes in one test share one fake.
+- It answers in the shape the real `gh` does, for the commands `internal/forge/github` runs. A
+  new `gh` call there needs an answer here.
+- `Install` uses `t.Setenv`, so a test that installs it cannot call `t.Parallel`.
+- `Calls` and `Tokens` record each command line and its `GH_TOKEN`, so a test can check which
+  token a call used.
+
+## Tests
+
+It has no tests of its own. These use it:
+
+- `go test ./internal/forge/github ./internal/forge/github/internal/ghclient` (contract)
+- `go test ./internal/controlplane ./internal/cli ./internal/sources` (contract)
+- `go test ./internal/e2e` (e2e). It makes commits, so run it with `GIT_CONFIG_GLOBAL=/dev/null`
+  on a machine that signs commits.

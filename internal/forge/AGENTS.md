@@ -1,0 +1,37 @@
+# internal/forge
+
+The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
+
+## Owns
+
+- `internal/forge`: the `Forge`, `Step` and `Pull` ports, `RepoRef`, and the neutral pull
+  request, check, merge and error states.
+- `internal/forge/github`: GitHub, driven through `gh` by its `internal/ghclient`.
+- `internal/forge/forgejo`: a Forgejo server through its REST API, and its issues as a
+  `tracker.Tracker`.
+- `internal/forge/forgetest`: an in-memory forge for tests. It serves github.com.
+
+## Invariants
+
+- Only an adapter reads a host's states and error text. It maps states to the `forge` ones and
+  wraps each failure with `forge.Classify`. Callers ask `forge.IsTransient`, `IsNotFound` and
+  the like, never the message.
+- The port imports nothing else in Jidoka. An adapter imports only `internal/forge/...`,
+  `internal/tracker` and the shared kernel. `TestImportsFollowTheDependencyRule` in
+  [archtest](../archtest/AGENTS.md) enforces both.
+- `RepoRef.String` parses back to the same `RepoRef`: `owner/name` on github.com,
+  `host/owner/name` elsewhere. Jobs, config and source keys store that form.
+- `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns
+  the whole diff or an error, never a truncated diff.
+- `ghclient` runs `gh` with no shell and redacts tokens from its errors
+  (`TestErrorsAreClassifiedAndRedacted`).
+- Every comment Jidoka posts on a Forgejo issue ends with `<!-- jidoka -->`, so its own comments
+  never read as a person's reply.
+
+## Tests
+
+- `go test ./internal/forge` (unit)
+- `go test ./internal/forge/github` (contract, on [fakegh](../fakegh/AGENTS.md))
+- `go test ./internal/forge/github/internal/ghclient` (contract, on fakegh)
+- `go test ./internal/forge/forgejo` (contract, on [fakeforgejo](../fakeforgejo/AGENTS.md)). Its
+  step tests make commits and set `GIT_CONFIG_GLOBAL=/dev/null` themselves.

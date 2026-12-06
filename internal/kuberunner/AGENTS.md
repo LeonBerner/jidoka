@@ -1,0 +1,29 @@
+# internal/kuberunner
+
+Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Runners](../../docs/runners.md#kubernetes-runner).
+
+## Owns
+
+- `internal/kuberunner`: the `Connector` that drives `kubectl`, the Job manifest, the in-Job
+  `jidoka sandbox prepare` and `run` commands, the egress proxy, and the objects
+  `jidoka kubernetes install` applies.
+
+## Invariants
+
+- Only the agent container gets the credential Secret and the run's GitHub token. The init
+  container holds neither, and proves the network is locked down (`ProbeNetwork`) before they
+  enter the Pod (`TestJobGivesTheSecretOnlyToTheAgentContainer`,
+  `TestTheRunsGitHubTokenReachesOnlyTheAgentContainer`).
+- The runner process never reads the Secret. The sandbox removes the run's token from the
+  exchange volume once read. A run longer than its app token starts nothing.
+- The Job runs under `runtimeClassName: gvisor`, non-root, read-only root, all capabilities
+  dropped, no service account token.
+- The proxy allows only CONNECT to port 443 on allowed hosts that resolve to public addresses
+  (`TestProxyDeniesUnapprovedAndInternalDestinations`). A new forge adds its hosts to `forgeHosts`.
+- A failed Kubernetes call does not end a run; only a gone or stopped Pod does.
+- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
+
+## Tests
+
+- `go test ./internal/kuberunner` (contract). `kubectl` is faked; no cluster is needed. The
+  shared runner suite is in [internal/agentrunner](../agentrunner/AGENTS.md).

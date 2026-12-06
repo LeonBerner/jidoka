@@ -1,0 +1,29 @@
+# internal/cli
+
+The `jidoka` commands, and the one place that wires the control plane and the runners together.
+
+## Owns
+
+- `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `runner`,
+  `token`, `invite`, `user`, `factory`, `update`, `kubernetes`), the commands a step runs inside
+  a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`), and the
+  hidden `sandbox` commands a Kubernetes run uses inside its Job.
+
+## Invariants
+
+- No package under `internal/` imports `internal/cli`; only `cmd/jidoka` does
+  (`internal/archtest/imports_test.go`). This is the only package that may import both the
+  control plane and the runner side.
+- Commands parse flags and wire packages. Rules live in their module: merge rules in
+  [`internal/ship`](../ship/AGENTS.md), configuration in [`internal/config`](../config/AGENTS.md).
+- `Execute` exits 0 on success, with the code of a `runner.OutcomeError`, 1 on a
+  `runner.RuntimeError`, and 2 on any other error.
+- `jidoka reload` calls `PipelineService/Reload` through the generated Connect client, not a
+  hand-written request.
+- A step command reaches the forge through `forge.Step` with the step's own token from
+  `forgeauth.TokenEnv`, never the control plane's credentials.
+
+## Tests
+
+- `go test ./internal/cli` (contract). Its tests make git commits, so on a machine that signs
+  commits run `GIT_CONFIG_GLOBAL=/dev/null go test ./internal/cli`.
