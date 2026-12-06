@@ -14,11 +14,13 @@ working | run ended: waiting at a gate with a timeout | -> waiting
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"waiting","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
+    do  notify gate
 working | run ended: waiting at a gate without a timeout | -> waiting
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"waiting","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
+    do  notify gate
 working | run ended: pull request ready and open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -46,6 +48,7 @@ working | run ended: pull request ready but none open | -> failed
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
+    do  notify failed
 working | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"done","status":"succeeded","outcome":"no_change"}
@@ -62,6 +65,7 @@ working | run ended: no change, pull request left open | -> pr_ready
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
+    do  notify pr_ready
 working | run ended: no change, pull request merged | -> done
     set PRNumber = "7"
     set PRState = "merged"
@@ -82,31 +86,37 @@ working | run ended: reported failed, patch saved | -> failed
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
+    do  notify failed
 working | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
+    do  notify failed
 working | run ended: step failed | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","outcome":"failed"}
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
+    do  notify failed
 working | run ended: timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
+    do  notify failed
 working | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
     do  post "Jidoka could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
+    do  notify failed
 working | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
+    do  notify failed
 working | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -153,12 +163,14 @@ working (automation) | run ended: waiting at a gate with a timeout | -> waiting
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"waiting","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
+    do  notify gate
 working (automation) | run ended: waiting at a gate without a timeout | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed"}
     do  fail the run at "approve"
     do  post "Gate \"approve\" has no timeout and cannot pause an automated job."
     do  drop checkpoints but this run's
+    do  notify failed
 working (automation) | run ended: pull request ready and open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -186,6 +198,7 @@ working (automation) | run ended: pull request ready but none open | -> failed
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
+    do  notify failed
 working (automation) | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"done","status":"succeeded","outcome":"no_change"}
@@ -202,6 +215,7 @@ working (automation) | run ended: no change, pull request left open | -> pr_read
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
+    do  notify pr_ready
 working (automation) | run ended: no change, pull request merged | -> done
     set PRNumber = "7"
     set PRState = "merged"
@@ -222,31 +236,37 @@ working (automation) | run ended: reported failed, patch saved | -> failed
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
+    do  notify failed
 working (automation) | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
+    do  notify failed
 working (automation) | run ended: step failed | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","outcome":"failed"}
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
+    do  notify failed
 working (automation) | run ended: timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
+    do  notify failed
 working (automation) | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
     do  post "Jidoka could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
+    do  notify failed
 working (automation) | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
+    do  notify failed
 working (automation) | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -459,6 +479,7 @@ pr_ready | checks seen failed | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
     do  post "Check test failed."
+    do  notify failed
 pr_ready | checks seen still running | -> pr_ready
     set Shipping = "watch-2"
     set UpdatedAt = 2026-01-02T12:00:00Z

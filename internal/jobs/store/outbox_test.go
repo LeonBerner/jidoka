@@ -1,0 +1,285 @@
+package jobstore
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+)
+
+func issueJob(t *testing.T, store *Store, number int) Job {
+	t.Helper()
+	issue := request(fmt.Sprintf("github:issue:%d", number))
+	issue.Source, issue.IssueNumber = "github", number
+	job, created, err := store.CreateJob(t.Context(), issue)
+	if err != nil || !created {
+		t.Fatalf("created = %v, err = %v", created, err)
+	}
+	return job
+}
+
+func deliveries(t *testing.T, store *Store, jobID string) []Delivery {
+	t.Helper()
+	rows, err := store.Deliveries(t.Context(), jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}
+
+func TestAnIssueJobOwesItsGreetingAndEachMessageAfterIt(t *testing.T) {
+	store := openStore(t)
+	job := issueJob(t, store, 9)
+	rows := deliveries(t, store, job.ID)
+	if len(rows) != 1 || rows[0].Kind != DeliverMessage || rows[0].Key != job.ID+":1:message:0" || rows[0].DeliveredAt != nil {
+		t.Fatalf("rows = %+v", rows)
+	}
+	var greeting IssueMessage
+	if err := rows[0].Decode(&greeting); err != nil || greeting != (IssueMessage{Repo: "owner/repo", Number: 9, Body: "Working on this as job " + job.ID + "."}) {
+		t.Fatalf("greeting = %+v, err = %v", greeting, err)
+	}
+
+	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1", PR: &jobs.PR{Number: 42}}); err != nil {
+		t.Fatal(err)
+	}
+	rows = deliveries(t, store, job.ID)
+	if len(rows) != 3 || rows[1].Kind != DeliverMessage || rows[2].Kind != DeliverWebhook {
+		t.Fatalf("rows = %+v", rows)
+	}
+	seq, err := store.LastEventSeq(t.Context(), job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The event's own append is effect 0, so the message is effect 1.
+	if want := job.ID + ":2:message:1"; seq != 2 || rows[1].Key != want {
+		t.Fatalf("message key = %q, want %q (last seq %d)", rows[1].Key, want, seq)
+	}
+}
+
+func TestAJobWithNoIssueOwesNoMessage(t *testing.T) {
+	store := openStore(t)
+	job := createJob(t, store, "run:web-1")
+	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range deliveries(t, store, job.ID) {
+		if row.Kind == DeliverMessage {
+			t.Fatalf("a job with no issue owes %+v", row)
+		}
+	}
+}
+
+func TestANoticeNamesTheJobAndTheGateMessageAndNothingElse(t *testing.T) {
+	store := openStore(t)
+	job := createJob(t, store, "run:gate-1")
+	_, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{
+		Status: runs.Waiting,
+		Gate:   &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET_DETAILS", Timeout: time.Hour},
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "SECRET_OUTPUT"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := deliveries(t, store, job.ID)
+	if len(rows) != 1 || rows[0].Kind != DeliverWebhook {
+		t.Fatalf("rows = %+v", rows)
+	}
+	var got Notice
+	if err := rows[0].Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := Notice{Reason: jobs.NotifyGate, JobID: job.ID, Title: "Title", Repo: "owner/repo", State: jobs.Waiting, CreatedBy: "alice", GateMessage: "Ship it?"}
+	if got != want {
+		t.Fatalf("notice = %+v, want %+v", got, want)
+	}
+	for _, secret := range []string{"SECRET_DETAILS", "SECRET_OUTPUT", "Do the work"} {
+		if strings.Contains(string(rows[0].Payload), secret) {
+			t.Fatalf("payload leaks %q: %s", secret, rows[0].Payload)
+		}
+	}
+}
+
+func TestTriggerRowsAreKeyedBySourceKey(t *testing.T) {
+	store := openStore(t)
+	parent := createJob(t, store, "pt-outbox")
+	claim := claimRun(t, store, parent)
+	trigger := PendingTrigger{
+		SourceKey: "trigger:" + claim.Run.ID + ":deploy", ParentJobID: parent.ID, Pipeline: "deploy", Repo: parent.Repo,
+		Prompt: "Deploy", Vars: map[string]string{"environment": "staging"}, SourceURL: "https://example.test/#/jobs/" + parent.ID, CreatedBy: OriginTrigger,
+	}
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
+		jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []PendingTrigger{trigger}, nil); err != nil {
+		t.Fatal(err)
+	}
+	rows := deliveries(t, store, parent.ID)
+	if len(rows) != 1 || rows[0].Kind != DeliverTrigger || rows[0].Key != trigger.SourceKey {
+		t.Fatalf("rows = %+v", rows)
+	}
+	var got PendingTrigger
+	if err := rows[0].Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.SourceKey != trigger.SourceKey || got.Pipeline != "deploy" || got.Vars["environment"] != "staging" || got.CreatedBy != OriginTrigger || got.ParentJobID != parent.ID {
+		t.Fatalf("trigger = %+v", got)
+	}
+}
+
+func TestARolledBackEventLeavesNoRow(t *testing.T) {
+	store := openStore(t)
+	job := createJob(t, store, "run:rollback-1")
+	boom := errors.New("boom")
+	err := store.inTx(t.Context(), func(tx transaction) error {
+		current, err := loadJobForUpdate(t.Context(), tx, job.ID)
+		if err != nil {
+			return err
+		}
+		if _, err = store.decide(t.Context(), tx, current, jobs.CannotRun{Reason: "no pipeline"}, linked{}, store.now()); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	if got := reload(t, store, job.ID); got.State != jobs.Working {
+		t.Fatalf("job = %+v", got)
+	}
+}
+
+func TestAClaimedRowIsNotDueAgainUntilTheClaimEnds(t *testing.T) {
+	store := openStore(t)
+	job := issueJob(t, store, 9)
+	now := time.Now()
+
+	early, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(-time.Hour), time.Minute, 10)
+	if err != nil || len(early) != 0 {
+		t.Fatalf("a row before its time was claimed: %+v, %v", early, err)
+	}
+	claimed, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(time.Second), time.Minute, 10)
+	if err != nil || len(claimed) != 1 || claimed[0].JobID != job.ID {
+		t.Fatalf("claimed = %+v, err = %v", claimed, err)
+	}
+	if other, err := store.ClaimDeliveries(t.Context(), DeliverWebhook, now.Add(time.Second), time.Minute, 10); err != nil || len(other) != 0 {
+		t.Fatalf("another kind claimed %+v, %v", other, err)
+	}
+	again, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(30*time.Second), time.Minute, 10)
+	if err != nil || len(again) != 0 {
+		t.Fatalf("a held row was claimed again: %+v, %v", again, err)
+	}
+	lapsed, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(2*time.Minute), time.Minute, 10)
+	if err != nil || len(lapsed) != 1 || lapsed[0].ID != claimed[0].ID {
+		t.Fatalf("a row whose claim ran out was not claimed: %+v, %v", lapsed, err)
+	}
+}
+
+func TestTwoWorkersNeverClaimOneRow(t *testing.T) {
+	store := openStore(t)
+	const jobsCount = 8
+	for i := range jobsCount {
+		issueJob(t, store, i+1)
+	}
+	now := time.Now().Add(time.Second)
+	var mu sync.Mutex
+	taken := map[int64]int{}
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			claimed, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now, time.Minute, jobsCount)
+			if err != nil {
+				t.Error(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for _, row := range claimed {
+				taken[row.ID]++
+			}
+		}()
+	}
+	wg.Wait()
+	if len(taken) != jobsCount {
+		t.Fatalf("claimed %d of %d rows", len(taken), jobsCount)
+	}
+	for id, times := range taken {
+		if times != 1 {
+			t.Fatalf("row %d was claimed %d times", id, times)
+		}
+	}
+}
+
+func TestAFailedAttemptIsCountedAndKeptAndADeliveredRowIsDone(t *testing.T) {
+	store := openStore(t)
+	job := issueJob(t, store, 9)
+	now := time.Now().Add(time.Second)
+	row, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now, time.Minute, 1)
+	if err != nil || len(row) != 1 {
+		t.Fatalf("claim = %+v, %v", row, err)
+	}
+
+	next := now.Add(4 * time.Second)
+	if err := store.RetryDelivery(t.Context(), row[0].ID, "GitHub is down", next); err != nil {
+		t.Fatal(err)
+	}
+	got := deliveries(t, store, job.ID)[0]
+	if got.Attempts != 1 || got.LastError != "GitHub is down" || !got.NextAttemptAt.Equal(next) || got.DeliveredAt != nil {
+		t.Fatalf("row = %+v, want one attempt due at %s", got, next)
+	}
+
+	if err := store.MarkDelivered(t.Context(), row[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	got = deliveries(t, store, job.ID)[0]
+	if got.DeliveredAt == nil || got.LastError != "" || got.Attempts != 1 {
+		t.Fatalf("row = %+v", got)
+	}
+	if due, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(24*time.Hour), time.Minute, 10); err != nil || len(due) != 0 {
+		t.Fatalf("a delivered row is due: %+v, %v", due, err)
+	}
+}
+
+func TestADroppedRowKeepsWhyAndIsNeverDueAgain(t *testing.T) {
+	store := openStore(t)
+	job := issueJob(t, store, 9)
+	row, err := store.ClaimDeliveries(t.Context(), DeliverMessage, time.Now().Add(time.Second), time.Minute, 1)
+	if err != nil || len(row) != 1 {
+		t.Fatalf("claim = %+v, %v", row, err)
+	}
+	if err := store.DropDelivery(t.Context(), row[0].ID, "issue was deleted"); err != nil {
+		t.Fatal(err)
+	}
+	got := deliveries(t, store, job.ID)[0]
+	if got.DeliveredAt == nil || got.LastError != "issue was deleted" {
+		t.Fatalf("row = %+v", got)
+	}
+	if due, err := store.ClaimDeliveries(t.Context(), DeliverMessage, time.Now().Add(24*time.Hour), time.Minute, 10); err != nil || len(due) != 0 {
+		t.Fatalf("a dropped row is due: %+v, %v", due, err)
+	}
+}
+
+func TestDeleteJobDeletesItsRows(t *testing.T) {
+	store := openStore(t)
+	job := issueJob(t, store, 9)
+	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(deliveries(t, store, job.ID)) == 0 {
+		t.Fatal("the job owes nothing")
+	}
+	if err := store.DeleteJob(t.Context(), job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
+		t.Fatalf("rows = %+v", rows)
+	}
+}

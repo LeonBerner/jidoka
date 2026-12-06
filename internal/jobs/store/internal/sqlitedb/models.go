@@ -75,6 +75,19 @@ type JobEvent struct {
 	Job     string
 }
 
+type Outbox struct {
+	ID            int64
+	JobID         string
+	Kind          string
+	Key           string
+	Payload       string
+	CreatedAt     string
+	NextAttemptAt string
+	Attempts      int64
+	LastError     string
+	DeliveredAt   sql.NullString
+}
+
 type PendingTrigger struct {
 	ID          int64
 	SourceKey   string

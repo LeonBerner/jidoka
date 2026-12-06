@@ -217,3 +217,39 @@ SELECT * FROM human_touches WHERE job_id = sqlc.arg(job_id) ORDER BY at, kind, a
 
 -- name: ListJobsWithEvents :many
 SELECT DISTINCT job_id FROM job_events ORDER BY job_id;
+
+-- name: InsertOutbox :exec
+-- A row whose key is there already is the same effect written again, so it adds none.
+INSERT INTO outbox(job_id, kind, key, payload, created_at, next_attempt_at)
+VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(key), sqlc.arg(payload), sqlc.arg(created_at), sqlc.arg(created_at))
+ON CONFLICT(key) DO NOTHING;
+
+-- name: ClaimOutbox :many
+-- Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
+-- conditions of the subquery are repeated on the update, so two workers that read the same rows
+-- never both take one: the second finds it no longer due.
+UPDATE outbox SET next_attempt_at = sqlc.arg(claimed_until)
+WHERE id IN (
+    SELECT o.id FROM outbox o
+    WHERE o.kind = sqlc.arg(kind) AND o.delivered_at IS NULL AND o.next_attempt_at <= sqlc.arg(now)
+    ORDER BY o.id LIMIT CAST(sqlc.arg(page) AS BIGINT))
+  AND delivered_at IS NULL AND next_attempt_at <= sqlc.arg(now)
+RETURNING *;
+
+-- name: MarkOutboxDelivered :exec
+UPDATE outbox SET delivered_at = sqlc.arg(delivered_at), last_error = '' WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
+
+-- name: DropOutbox :exec
+-- Ends a row that can never be delivered. It keeps the error that says why.
+UPDATE outbox SET delivered_at = sqlc.arg(dropped_at), attempts = attempts + 1, last_error = sqlc.arg(last_error)
+WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
+
+-- name: RetryOutbox :exec
+UPDATE outbox SET attempts = attempts + 1, last_error = sqlc.arg(last_error), next_attempt_at = sqlc.arg(next_attempt_at)
+WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
+
+-- name: ListJobOutbox :many
+SELECT * FROM outbox WHERE job_id = sqlc.arg(job_id) ORDER BY id;
+
+-- name: DeleteJobOutbox :exec
+DELETE FROM outbox WHERE job_id = sqlc.arg(job_id);

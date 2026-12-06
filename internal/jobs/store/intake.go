@@ -136,8 +136,9 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
 			return err
 		}
+		greeting := "Working on this as job " + id + "."
 		if request.IssueNumber != 0 {
-			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, "Working on this as job "+id+".", "", now); err != nil {
+			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, greeting, "", now); err != nil {
 				return err
 			}
 		}
@@ -148,6 +149,12 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID,
 		}, now); err != nil {
 			return err
+		}
+		if request.IssueNumber != 0 {
+			message := IssueMessage{Repo: request.Repo, Number: request.IssueNumber, Body: greeting}
+			if err = writeOutbox(ctx, tx, id, []outbound{{kind: DeliverMessage, payload: message}}, now); err != nil {
+				return err
+			}
 		}
 		created = true
 		job, err = loadJob(ctx, tx, id)

@@ -42,6 +42,65 @@ func (q *Queries) AppendJobEvent(ctx context.Context, arg AppendJobEventParams) 
 	return err
 }
 
+const claimOutbox = `-- name: ClaimOutbox :many
+UPDATE outbox SET next_attempt_at = ?1
+WHERE id IN (
+    SELECT o.id FROM outbox o
+    WHERE o.kind = ?2 AND o.delivered_at IS NULL AND o.next_attempt_at <= ?3
+    ORDER BY o.id LIMIT CAST(?4 AS BIGINT))
+  AND delivered_at IS NULL AND next_attempt_at <= ?3
+RETURNING id, job_id, kind, "key", payload, created_at, next_attempt_at, attempts, last_error, delivered_at
+`
+
+type ClaimOutboxParams struct {
+	ClaimedUntil string
+	Kind         string
+	Now          string
+	Page         int64
+}
+
+// Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
+// conditions of the subquery are repeated on the update, so two workers that read the same rows
+// never both take one: the second finds it no longer due.
+func (q *Queries) ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error) {
+	rows, err := q.db.QueryContext(ctx, claimOutbox,
+		arg.ClaimedUntil,
+		arg.Kind,
+		arg.Now,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Kind,
+			&i.Key,
+			&i.Payload,
+			&i.CreatedAt,
+			&i.NextAttemptAt,
+			&i.Attempts,
+			&i.LastError,
+			&i.DeliveredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOtherScheduleJobs = `-- name: CountOtherScheduleJobs :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE source = ?1 AND state IN (?2, ?3) AND id <> ?4
@@ -120,6 +179,15 @@ func (q *Queries) DeleteJobEvents(ctx context.Context, jobID string) error {
 	return err
 }
 
+const deleteJobOutbox = `-- name: DeleteJobOutbox :exec
+DELETE FROM outbox WHERE job_id = ?1
+`
+
+func (q *Queries) DeleteJobOutbox(ctx context.Context, jobID string) error {
+	_, err := q.db.ExecContext(ctx, deleteJobOutbox, jobID)
+	return err
+}
+
 const deleteJobReports = `-- name: DeleteJobReports :exec
 DELETE FROM tracker_reports WHERE job_id = ?1
 `
@@ -144,6 +212,23 @@ DELETE FROM human_touches WHERE job_id = ?1
 
 func (q *Queries) DeleteTouches(ctx context.Context, jobID string) error {
 	_, err := q.db.ExecContext(ctx, deleteTouches, jobID)
+	return err
+}
+
+const dropOutbox = `-- name: DropOutbox :exec
+UPDATE outbox SET delivered_at = ?1, attempts = attempts + 1, last_error = ?2
+WHERE id = ?3 AND delivered_at IS NULL
+`
+
+type DropOutboxParams struct {
+	DroppedAt sql.NullString
+	LastError string
+	ID        int64
+}
+
+// Ends a row that can never be delivered. It keeps the error that says why.
+func (q *Queries) DropOutbox(ctx context.Context, arg DropOutboxParams) error {
+	_, err := q.db.ExecContext(ctx, dropOutbox, arg.DroppedAt, arg.LastError, arg.ID)
 	return err
 }
 
@@ -632,6 +717,32 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) error {
 	return err
 }
 
+const insertOutbox = `-- name: InsertOutbox :exec
+INSERT INTO outbox(job_id, kind, key, payload, created_at, next_attempt_at)
+VALUES(?1, ?2, ?3, ?4, ?5, ?5)
+ON CONFLICT(key) DO NOTHING
+`
+
+type InsertOutboxParams struct {
+	JobID     string
+	Kind      string
+	Key       string
+	Payload   string
+	CreatedAt string
+}
+
+// A row whose key is there already is the same effect written again, so it adds none.
+func (q *Queries) InsertOutbox(ctx context.Context, arg InsertOutboxParams) error {
+	_, err := q.db.ExecContext(ctx, insertOutbox,
+		arg.JobID,
+		arg.Kind,
+		arg.Key,
+		arg.Payload,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const insertPendingTrigger = `-- name: InsertPendingTrigger :exec
 INSERT INTO pending_triggers(source_key, parent_job_id, pipeline, repo, prompt, vars, merge_sha, source_url, created_by, created_at)
 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
@@ -933,6 +1044,44 @@ func (q *Queries) ListJobOrigins(ctx context.Context, repo string) ([]string, er
 			return nil, err
 		}
 		items = append(items, origin)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobOutbox = `-- name: ListJobOutbox :many
+SELECT id, job_id, kind, "key", payload, created_at, next_attempt_at, attempts, last_error, delivered_at FROM outbox WHERE job_id = ?1 ORDER BY id
+`
+
+func (q *Queries) ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error) {
+	rows, err := q.db.QueryContext(ctx, listJobOutbox, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Kind,
+			&i.Key,
+			&i.Payload,
+			&i.CreatedAt,
+			&i.NextAttemptAt,
+			&i.Attempts,
+			&i.LastError,
+			&i.DeliveredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -1652,6 +1801,20 @@ func (q *Queries) MarkInputRead(ctx context.Context, arg MarkInputReadParams) er
 	return err
 }
 
+const markOutboxDelivered = `-- name: MarkOutboxDelivered :exec
+UPDATE outbox SET delivered_at = ?1, last_error = '' WHERE id = ?2 AND delivered_at IS NULL
+`
+
+type MarkOutboxDeliveredParams struct {
+	DeliveredAt sql.NullString
+	ID          int64
+}
+
+func (q *Queries) MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxDelivered, arg.DeliveredAt, arg.ID)
+	return err
+}
+
 const markPosted = `-- name: MarkPosted :exec
 UPDATE job_entries SET posted_at = ?1 WHERE id = ?2
 `
@@ -1784,6 +1947,22 @@ func (q *Queries) RestoreJob(ctx context.Context, arg RestoreJobParams) error {
 		arg.ParentJobID,
 		arg.MergeSha,
 	)
+	return err
+}
+
+const retryOutbox = `-- name: RetryOutbox :exec
+UPDATE outbox SET attempts = attempts + 1, last_error = ?1, next_attempt_at = ?2
+WHERE id = ?3 AND delivered_at IS NULL
+`
+
+type RetryOutboxParams struct {
+	LastError     string
+	NextAttemptAt string
+	ID            int64
+}
+
+func (q *Queries) RetryOutbox(ctx context.Context, arg RetryOutboxParams) error {
+	_, err := q.db.ExecContext(ctx, retryOutbox, arg.LastError, arg.NextAttemptAt, arg.ID)
 	return err
 }
 

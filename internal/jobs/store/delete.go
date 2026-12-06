@@ -35,6 +35,7 @@ func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 			tx.DeleteJobReports,
 			tx.DeleteTouches,
 			tx.DeleteParentPendingTriggers,
+			tx.DeleteJobOutbox,
 			tx.DeleteJob,
 		} {
 			if err = remove(ctx, jobID); err != nil {

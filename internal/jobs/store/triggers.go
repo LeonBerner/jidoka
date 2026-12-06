@@ -14,17 +14,17 @@ import (
 // the same database transaction as the parent state transition. The leader
 // drains undelivered rows idempotently until each child job is created.
 type PendingTrigger struct {
-	ID          int64
-	SourceKey   string
-	ParentJobID string
-	Pipeline    string
-	Repo        string
-	Prompt      string
-	Vars        map[string]string
-	MergeSHA    string
-	SourceURL   string
-	CreatedBy   string
-	CreatedAt   time.Time
+	ID          int64             `json:"-"`
+	SourceKey   string            `json:"source_key"`
+	ParentJobID string            `json:"parent_job_id"`
+	Pipeline    string            `json:"pipeline"`
+	Repo        string            `json:"repo"`
+	Prompt      string            `json:"prompt"`
+	Vars        map[string]string `json:"vars,omitempty"`
+	MergeSHA    string            `json:"merge_sha,omitempty"`
+	SourceURL   string            `json:"source_url,omitempty"`
+	CreatedBy   string            `json:"created_by,omitempty"`
+	CreatedAt   time.Time         `json:"-"`
 }
 
 func insertPendingTriggers(ctx context.Context, q queries, triggers []PendingTrigger, now time.Time) error {

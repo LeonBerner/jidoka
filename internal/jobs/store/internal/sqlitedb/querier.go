@@ -13,6 +13,10 @@ type Querier interface {
 	// Numbers the event after the job's last one. The caller holds the job, so no other
 	// append to it runs at the same time, and the primary key fails any that does.
 	AppendJobEvent(ctx context.Context, arg AppendJobEventParams) error
+	// Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
+	// conditions of the subquery are repeated on the update, so two workers that read the same rows
+	// never both take one: the second finds it no longer due.
+	ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error)
 	// The jobs of a filter that are none of working, waiting or in review.
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
@@ -31,11 +35,14 @@ type Querier interface {
 	DeleteJob(ctx context.Context, id string) error
 	DeleteJobEntries(ctx context.Context, jobID string) error
 	DeleteJobEvents(ctx context.Context, jobID string) error
+	DeleteJobOutbox(ctx context.Context, jobID string) error
 	DeleteJobReports(ctx context.Context, jobID string) error
 	DeleteParentPendingTriggers(ctx context.Context, parentJobID string) error
 	// Forgets that the tracker was told a JSON array of kinds about a job.
 	DeleteReports(ctx context.Context, arg DeleteReportsParams) error
 	DeleteTouches(ctx context.Context, jobID string) error
+	// Ends a row that can never be delivered. It keeps the error that says why.
+	DropOutbox(ctx context.Context, arg DropOutboxParams) error
 	FindActiveIssueJob(ctx context.Context, arg FindActiveIssueJobParams) (Job, error)
 	FindActiveScheduleJob(ctx context.Context, arg FindActiveScheduleJobParams) (Job, error)
 	// The newest active job whose issue or pull request has a number.
@@ -50,6 +57,8 @@ type Querier interface {
 	GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (sql.NullString, error)
 	InsertEntry(ctx context.Context, arg InsertEntryParams) error
 	InsertJob(ctx context.Context, arg InsertJobParams) error
+	// A row whose key is there already is the same effect written again, so it adds none.
+	InsertOutbox(ctx context.Context, arg InsertOutboxParams) error
 	InsertPendingTrigger(ctx context.Context, arg InsertPendingTriggerParams) error
 	InsertReport(ctx context.Context, arg InsertReportParams) error
 	InsertTouch(ctx context.Context, arg InsertTouchParams) error
@@ -69,6 +78,7 @@ type Querier interface {
 	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)
+	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
 	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
 	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
@@ -105,11 +115,13 @@ type Querier interface {
 	// so it has no row locks.
 	LockJobsForPrune(ctx context.Context, arg LockJobsForPruneParams) ([]LockJobsForPruneRow, error)
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
+	MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error
 	MarkPosted(ctx context.Context, arg MarkPostedParams) error
 	MarkTriggerDelivered(ctx context.Context, arg MarkTriggerDeliveredParams) error
 	// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
 	// has no row, and an update of every column but its seq otherwise.
 	RestoreJob(ctx context.Context, arg RestoreJobParams) error
+	RetryOutbox(ctx context.Context, arg RetryOutboxParams) error
 	// Writes the lifecycle of a job, which is every column jobs.Decide decides.
 	SaveJob(ctx context.Context, arg SaveJobParams) error
 	SetCursor(ctx context.Context, arg SetCursorParams) error
