@@ -38,6 +38,10 @@ The control plane's HTTP server, and the web app it embeds.
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and
   `WatchJob` say which reads of jobs went stale and the cache asks for them again, so job
   screens do not poll. Fleet, automations and setup still poll with `refetchInterval`.
+- `GetJob` lists a job's `deliveries`: outbox rows not yet delivered or ended with an error
+  ([ADR 0010](../../docs/adr/0010-transactional-outbox.md)). The job page shows those that failed
+  or were given up on. A delivery's own change sends no job event, so its next failure shows at
+  the job's next change or read, not at once.
 - Screens follow [the design system](../../docs/design-system.md): only state has colour, and a
   state is an icon and a word. `src/design-tokens.test.ts` holds the colours to WCAG AA.
 - `web/dist` is committed. After a web change run `npm run build` and commit it; CI fails when it

@@ -47,7 +47,7 @@ export function at(value: Instant): Timestamp {
 // times as ISO strings, Dates or milliseconds, and durations as milliseconds.
 //
 //   job({ id: "j_1", state: JobState.RUNNING, createdAt: "2026-06-01T12:00:00Z" })
-const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue", "lastSeenAt", "disabledAt", "expiresAt", "lastUsedAt", "revokedAt", "lastContact", "stepStartedAt", "oldestQueuedAt"] as const;
+const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue", "lastSeenAt", "disabledAt", "expiresAt", "lastUsedAt", "revokedAt", "lastContact", "stepStartedAt", "oldestQueuedAt", "nextAttemptAt"] as const;
 const durationFields = ["duration", "elapsed", "timeout", "idleTimeout", "pollInterval"] as const;
 type TimeField = (typeof timeFields)[number];
 type DurationField = (typeof durationFields)[number];
@@ -97,6 +97,9 @@ export const historyEntry = (init: Friendly<typeof m.HistoryEntrySchema> = {}) =
 type ChildInit = Omit<Friendly<typeof m.ChildJobSchema>, "steps"> & { steps?: Part<typeof m.ChildStepSchema>[] };
 
 export const child = ({ steps = [], ...init }: ChildInit = {}) => build(m.ChildJobSchema, { state: m.JobState.RUNNING, ...init, steps: steps.map(step => build(m.ChildStepSchema, step)) });
+
+// delivery is a message Jidoka could not send, as GetJob lists it.
+export const delivery = (init: Friendly<typeof m.DeliverySchema> = {}) => build(m.DeliverySchema, init);
 
 export const figures = (init: Friendly<typeof m.JobFiguresSchema> = {}) => build(m.JobFiguresSchema, init);
 
