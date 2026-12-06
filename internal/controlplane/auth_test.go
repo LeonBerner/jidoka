@@ -25,6 +25,7 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodPost, "/api/v1/runs/run_x/events"},
 		{http.MethodPost, "/api/v1/runs/run_x/complete"},
 		{http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents"},
+		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunOutput"},
 		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch"},
 		{http.MethodPost, "/api/jidoka.v1.JobService/CreateJob"},
 		{http.MethodPost, "/api/jidoka.v1.JobService/ListJobs"},

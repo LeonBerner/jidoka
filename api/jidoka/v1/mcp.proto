@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+extend google.protobuf.MethodOptions {
+  // mcp_tool offers the method as a tool of the MCP server at /mcp. The tool
+  // is named after the method in snake case, takes the request as its
+  // arguments and runs the same procedure a Connect call does, so it needs the
+  // access the method states. protoc-gen-jidoka-mcp writes the tool list in
+  // api/jidoka/v1/jidokav1mcp from the methods that set it. Number 50002 is in
+  // the range protobuf leaves to a project's own options.
+  bool mcp_tool = 50002;
+}

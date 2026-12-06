@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -66,28 +65,6 @@ func decodeMCPToolJSON[T any](t *testing.T, result mcpCallResult) T {
 		t.Fatalf("decode tool JSON: %v: %s", err, result.Content[0].Text)
 	}
 	return out
-}
-
-func outputEvent(seq int64, stream, text string) json.RawMessage {
-	raw, _ := json.Marshal(runnerv1.RunEvent{
-		Sequence: seq,
-		Time:     "2026-11-25T10:00:00Z",
-		Type:     "process.output",
-		Stream:   stream,
-		Encoding: "base64",
-		Data:     base64.StdEncoding.EncodeToString([]byte(text)),
-	})
-	return raw
-}
-
-func stepEvent(seq int64, name string) json.RawMessage {
-	raw, _ := json.Marshal(runnerv1.RunEvent{
-		Sequence: seq,
-		Time:     "2026-11-25T10:00:00Z",
-		Type:     "step.started",
-		Message:  "name=" + name,
-	})
-	return raw
 }
 
 func TestMCPHandshakeAndProtocol(t *testing.T) {

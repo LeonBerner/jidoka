@@ -4,6 +4,8 @@ package jidoka.v1;
 
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/jobs.proto";
+import "jidoka/v1/mcp.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 
@@ -17,6 +19,19 @@ service RunService {
   rpc ListRunEvents(ListRunEventsRequest) returns (ListRunEventsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // GetRunOutput returns what a run printed as text, one page at a time. It is
+  // ListRunEvents for a reader that wants the words, not the events: it decodes
+  // the output, joins it and says which step printed what. Call it again with
+  // next_cursor while has_more is true, or later to follow a run that is still
+  // going. Get the run's ID from GetJob. It fails with NOT_FOUND when no run
+  // has that ID, and with INVALID_ARGUMENT for a cursor or size that is not
+  // valid.
+  rpc GetRunOutput(GetRunOutputRequest) returns (GetRunOutputResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // GetRunPatch returns the change a run saved as a patch because it could not
@@ -64,6 +79,47 @@ message RunEvent {
   string message = 5;
   // data is the bytes of process output.
   bytes data = 6;
+}
+
+// GetRunOutputRequest names the run and which part of its output to read.
+message GetRunOutputRequest {
+  // run_id identifies the run.
+  string run_id = 1;
+  // step keeps the output of the step with this name. It is empty for every
+  // step.
+  string step = 2;
+  // after_cursor is the next_cursor of the previous page. It is 0 to read from
+  // the start.
+  int64 after_cursor = 3;
+  // max_bytes is the most output to return. It is from 1 to 131072, and 32768
+  // when it is 0.
+  int32 max_bytes = 4;
+}
+
+// GetRunOutputResponse is a page of a run's output.
+message GetRunOutputResponse {
+  // run_state is the state of the run now.
+  RunState run_state = 1;
+  // output is the text the run printed in this page, in order.
+  string output = 2;
+  // steps is the same text split by the step that printed it.
+  repeated StepOutput steps = 3;
+  // next_cursor is the cursor to read the next page from. It is the request's
+  // after_cursor when the run printed nothing more.
+  int64 next_cursor = 4;
+  // has_more says the run printed more than fit in max_bytes, so another call
+  // with next_cursor returns more.
+  bool has_more = 5;
+  // truncated says one piece of output was longer than max_bytes and was cut.
+  bool truncated = 6;
+}
+
+// StepOutput is the text one step printed.
+message StepOutput {
+  // name is the step's name.
+  string name = 1;
+  // output is the text it printed.
+  string output = 2;
 }
 
 // GetRunPatchRequest names the run.

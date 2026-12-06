@@ -9,6 +9,8 @@ plugins:
   - local: [go, tool, protoc-gen-connect-go]
     out: api
     opt: paths=source_relative
+  - local: [go, run, ./internal/tools/protoc-gen-jidoka-mcp]
+    out: api
   - local: protoc-gen-es
     out: internal/controlplane/web/src/gen
     opt: target=ts

@@ -119,6 +119,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"ApproveGate", http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"DenyGate", http.MethodPost, "/api/jidoka.v1.JobService/DenyGate", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"ListRunEvents", http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
+		{"GetRunOutput", http.MethodPost, "/api/jidoka.v1.RunService/GetRunOutput", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
 		{"GetRunPatch", http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
 		{"GetSetup", http.MethodPost, "/api/jidoka.v1.SetupService/GetSetup", map[string]any{}, 401, 403, 403, 200, 403},
 		{"GetGitHubSettings", http.MethodPost, "/api/jidoka.v1.SetupService/GetGitHubSettings", map[string]any{}, 401, 403, 403, 200, 403},
