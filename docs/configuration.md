@@ -184,7 +184,10 @@ See [Runners](runners.md) for each type.
 | `data_directory` | Workspaces and activity, removed after each run |
 | `slots` | How many runs at once |
 | `env` | Variables passed from the runner's environment to every step. See [Runners](runners.md#what-steps-can-use) |
-| `login` | Give steps the OS user's home, so a tool can use its login. Local runners only |
+| `login` | Give steps the OS user's home, so a tool can use its login. Local runners only, and not with `sandbox.enabled` |
+| `sandbox.enabled` | Run every step of a local runner under a macOS Seatbelt sandbox. Defaults to `false`. macOS only. Rejected with `login: true`, `docker` or `kubernetes`. See [Sandboxing local runs](runners.md#sandboxing-local-runs-macos) |
+| `sandbox.read` | Extra paths sandboxed steps may read. Defaults to none. Accepts `~` and paths relative to `runner.yaml` |
+| `sandbox.write` | Extra paths sandboxed steps may read and write. Defaults to none. Every run shares them |
 | `docker.*` | Makes this a hardened Docker container runner (with optional `runtime: runsc` for gVisor) |
 | `kubernetes.*` | Makes this a Kubernetes runner |
 

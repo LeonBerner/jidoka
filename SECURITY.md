@@ -54,12 +54,35 @@ to write to Linear. Only the Linear users in `linear.allowed_users` can start a 
 issue's text becomes its prompt.
 See [Linear](docs/linear.md).
 
-**Local runners.** Concurrent runs under one OS user can read each other's files and
-environments, and the agent has open network access. Use a dedicated OS account. If a runner
-shares an OS user with the control plane, an agent can read and change its database. On macOS
-a runner can confine its steps with Seatbelt; on Linux a local runner has no sandbox, so use the
-Docker (runsc) runner there for untrusted work. The [VM setup](docs/vm-deployment.md) runs the
-runner as `jidoka-runner`, apart from the control plane's `jidoka`.
+**Local runners.** By default, a step can read and write anything its OS user can. Concurrent
+runs under one OS user can read each other's files and environments, and the agent has open
+network access. Use a dedicated OS account. If a runner shares an OS user with the control
+plane, an agent can read and change its database. The [VM setup](docs/vm-deployment.md) runs
+the runner as `jidoka-runner`, apart from the control plane's `jidoka`.
+
+**The macOS sandbox.** On macOS, `sandbox.enabled: true` in `runner.yaml` runs every step under
+a Seatbelt profile. It is off by default. With it on, a step cannot read other runs, `.jidoka/`,
+the runner's token or your home directory, apart from the home directories on its `PATH` and
+the paths you allow. It cannot reach container engines, or Unix sockets
+such as an ssh agent outside its run and its `sandbox.write` paths. See
+[Sandboxing local runs](docs/runners.md#sandboxing-local-runs-macos) for what a step can read
+and write. The sandbox has these gaps:
+
+- The network is open. A step can reach any host over IP, so it can send out whatever it can
+  read. It can also reach services that listen on the host's `localhost`.
+- A step can list the host's processes with tools such as `pgrep` and `lsof`.
+- A step can read the metadata of any path, such as its size and dates, even where it cannot
+  read the contents.
+- The keychain is not closed off. The profile allows the macOS security services that TLS
+  needs, and a step's keychain queries reach them. Do not rely on the sandbox to hide keychain
+  items from a step.
+- `login: true` cannot be combined with the sandbox yet
+  ([#9](https://github.com/LeonBerner/jidoka/issues/9)). A runner that needs a login runs
+  unsandboxed.
+
+The sandbox protects against accidents and against an agent that reads local secrets. It does
+not protect against a kernel exploit. For untrusted repositories, use the Docker runner with
+`runtime: runsc` (gVisor) or the Kubernetes runner. On Linux, a local runner has no sandbox.
 
 **Kubernetes runners.** Each run is a gVisor Job with no service account token. An init
 container with no credentials proves the network is locked down before the Secret or the

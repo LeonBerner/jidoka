@@ -283,7 +283,7 @@ current step, start time, and latest action line so the Jobs board can show live
 
 | Runner | Where steps run | Limits |
 | --- | --- | --- |
-| Local | Processes with a private home and allowlisted env, optionally under macOS Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. Seatbelt lets a step reach hosts over IP, but no Unix socket outside its run, so a local tmux, ssh agent or gpg agent stays out of reach. The git the runner itself runs on a sandboxed workspace, to save or restore a checkpoint, runs inside the same sandbox and never looks inside submodules | OS user and GitHub login |
+| Local | Processes with a private home and allowlisted env, optionally under macOS Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. Seatbelt lets a step reach hosts over IP, but no Unix socket outside its run and its `sandbox.write` paths, so a local tmux, ssh agent or gpg agent stays out of reach. The git the runner itself runs on a sandboxed workspace, to save or restore a checkpoint, runs inside the same sandbox and never looks inside submodules | OS user, the Seatbelt profile when enabled, and GitHub login |
 | Docker | Ephemeral hardened container (`--cap-drop=ALL`, `no-new-privileges`, CPU/memory/PIDs caps, optional `runtime: runsc` gVisor) | Container sandbox, optional network/proxy, and GitHub login |
 | Kubernetes | One gVisor Job per run, through an egress proxy | Job sandbox, proxy allowlist, and GitHub login |
 
