@@ -1,13 +1,23 @@
 package jobs
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
+
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 )
 
 // Effect is something storage does besides saving the job Decide returned,
 // in the same transaction.
 type Effect interface{ String() string }
+
+// Append writes an event to the job's event log. Decide returns one first for
+// every event it takes.
+type Append struct {
+	Actor string
+	Body  eventsv1.Body
+}
 
 // Post is a message from Jidoka on the job, posted to its issue if it has one.
 type Post struct{ Body string }
@@ -66,6 +76,13 @@ const (
 	MilestoneFinished Milestone = "finished"
 )
 
+func (e Append) String() string {
+	body, err := json.Marshal(e.Body)
+	if err != nil {
+		return fmt.Sprintf("append %s by %s: %v", e.Body.Type(), e.Actor, err)
+	}
+	return fmt.Sprintf("append %s by %s %s", e.Body.Type(), e.Actor, body)
+}
 func (e Post) String() string   { return fmt.Sprintf("post %q", e.Body) }
 func (e Report) String() string { return fmt.Sprintf("report %q", e.Body) }
 func (e Log) String() string {

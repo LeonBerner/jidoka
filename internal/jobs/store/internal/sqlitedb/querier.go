@@ -10,6 +10,9 @@ import (
 )
 
 type Querier interface {
+	// Numbers the event after the job's last one. The caller holds the job, so no other
+	// append to it runs at the same time, and the primary key fails any that does.
+	AppendJobEvent(ctx context.Context, arg AppendJobEventParams) error
 	// The jobs of a filter that are none of working, waiting or in review.
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
@@ -27,6 +30,7 @@ type Querier interface {
 	CountUnreadInput(ctx context.Context, arg CountUnreadInputParams) (int64, error)
 	DeleteJob(ctx context.Context, id string) error
 	DeleteJobEntries(ctx context.Context, jobID string) error
+	DeleteJobEvents(ctx context.Context, jobID string) error
 	DeleteJobReports(ctx context.Context, jobID string) error
 	DeleteParentPendingTriggers(ctx context.Context, parentJobID string) error
 	// Forgets that the tracker was told a JSON array of kinds about a job.
@@ -57,6 +61,7 @@ type Querier interface {
 	// The most recently updated jobs of a filter that are none of working, waiting or in review.
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]ListJobEntriesRow, error)
+	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
 	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)

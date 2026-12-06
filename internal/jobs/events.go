@@ -13,6 +13,8 @@ type Event interface{ String() string }
 
 // RunEnded is the end of a run that was its job's turn.
 type RunEnded struct {
+	// Run is the run that ended, for the job's event log.
+	Run string
 	// Status is the run's state as runs.Decide recorded it.
 	Status runs.State
 	// Report is what the run reported, or nil when it reported nothing valid.

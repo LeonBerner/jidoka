@@ -40,6 +40,8 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 	for _, effect := range effects {
 		var err error
 		switch effect := effect.(type) {
+		case jobs.Append:
+			err = appendEvent(ctx, tx, job.ID, effect.Actor, effect.Body, now)
 		case jobs.Post:
 			err = insertMessage(ctx, tx, job, effect.Body, now)
 		case jobs.Report:

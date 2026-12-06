@@ -195,6 +195,32 @@ func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	}
 }
 
+// TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst checks that the job's event
+// log misses no change: an event a job takes returns one Append, ahead of the other
+// effects, and an event it cannot take returns none.
+func TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst(t *testing.T) {
+	for _, in := range jobIn {
+		for _, e := range events {
+			_, effects, err := Decide(in.job, e.event(in.job), now)
+			appends := 0
+			for _, effect := range effects {
+				if _, ok := effect.(Append); ok {
+					appends++
+				}
+			}
+			if err != nil {
+				if appends != 0 {
+					t.Errorf("%s | %s is illegal but returned %d appends", in.name, e.name, appends)
+				}
+				continue
+			}
+			if _, first := effects[0].(Append); !first || appends != 1 {
+				t.Errorf("%s | %s returned %d appends, first = %v, want exactly one, first", in.name, e.name, appends, first)
+			}
+		}
+	}
+}
+
 // TestTheArchitectureTableIsInTheGoldenTable checks that every move
 // ARCHITECTURE.md lists is a row of the golden table, so the docs cannot
 // drift from Decide.

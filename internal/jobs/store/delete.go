@@ -31,6 +31,7 @@ func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 		}
 		for _, remove := range []func(context.Context, string) error{
 			tx.DeleteJobEntries,
+			tx.DeleteJobEvents,
 			tx.DeleteJobReports,
 			tx.DeleteTouches,
 			tx.DeleteParentPendingTriggers,

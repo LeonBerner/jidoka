@@ -12,6 +12,29 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
+const appendJobEvent = `-- name: AppendJobEvent :exec
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at)
+SELECT CAST($1 AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST($2 AS TEXT), CAST($3 AS INTEGER),
+  CAST($4 AS TEXT), CAST($5 AS TEXT), CAST($6 AS TEXT)
+FROM job_events WHERE job_id = $1
+`
+
+type AppendJobEventParams = sqlitedb.AppendJobEventParams
+
+// Numbers the event after the job's last one. The caller holds the job, so no other
+// append to it runs at the same time, and the primary key fails any that does.
+func (q *Queries) AppendJobEvent(ctx context.Context, arg AppendJobEventParams) error {
+	_, err := q.db.ExecContext(ctx, appendJobEvent,
+		arg.JobID,
+		arg.Type,
+		arg.Version,
+		arg.Body,
+		arg.Actor,
+		arg.At,
+	)
+	return err
+}
+
 const countOtherScheduleJobs = `-- name: CountOtherScheduleJobs :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE source = $1 AND state IN ($2, $3) AND id <> $4
@@ -67,6 +90,15 @@ DELETE FROM job_entries WHERE job_id = $1
 
 func (q *Queries) DeleteJobEntries(ctx context.Context, jobID string) error {
 	_, err := q.db.ExecContext(ctx, deleteJobEntries, jobID)
+	return err
+}
+
+const deleteJobEvents = `-- name: DeleteJobEvents :exec
+DELETE FROM job_events WHERE job_id = $1
+`
+
+func (q *Queries) DeleteJobEvents(ctx context.Context, jobID string) error {
+	_, err := q.db.ExecContext(ctx, deleteJobEvents, jobID)
 	return err
 }
 
@@ -677,6 +709,41 @@ func (q *Queries) ListJobEntries(ctx context.Context, jobID string) ([]ListJobEn
 			&i.CreatedAt,
 			&i.ConsumedByRun,
 			&i.PostedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobEvents = `-- name: ListJobEvents :many
+SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id = $1 ORDER BY seq
+`
+
+func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error) {
+	rows, err := q.db.QueryContext(ctx, listJobEvents, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobEvent
+	for rows.Next() {
+		var i JobEvent
+		if err := rows.Scan(
+			&i.JobID,
+			&i.Seq,
+			&i.Type,
+			&i.Version,
+			&i.Body,
+			&i.Actor,
+			&i.At,
 		); err != nil {
 			return nil, err
 		}
