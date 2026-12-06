@@ -5,42 +5,20 @@ import (
 	"testing"
 )
 
-func TestCheckReportsANewViolation(t *testing.T) {
+func TestCheckReportsAForbiddenImport(t *testing.T) {
 	graph := map[string][]string{
 		"internal/engine": {"internal/runner", "internal/jobs/store"},
 	}
 	rules := []rule{{from: []string{"internal/engine"}, mustNot: []string{"internal/runner"}, why: "wire types live in the contract"}}
 
-	problems := check(graph, rules, nil)
+	problems := check(graph, rules)
 
 	if len(problems) != 1 || !strings.Contains(problems[0], "internal/engine imports internal/runner") || !strings.Contains(problems[0], "wire types live in the contract") {
 		t.Fatalf("problems = %q, want one naming the import and the rule's reason", problems)
 	}
 }
 
-func TestCheckAcceptsAnAllowlistedViolation(t *testing.T) {
-	graph := map[string][]string{"internal/engine": {"internal/runner"}}
-	rules := []rule{{from: []string{"internal/engine"}, mustNot: []string{"internal/runner"}}}
-	allowed := map[string]string{"internal/engine -> internal/runner": "A3"}
-
-	if problems := check(graph, rules, allowed); len(problems) != 0 {
-		t.Fatalf("problems = %q, want none", problems)
-	}
-}
-
-func TestCheckAsksToDeleteAnAllowlistEntryOnceItIsFixed(t *testing.T) {
-	graph := map[string][]string{"internal/engine": {"internal/jobs/store"}}
-	rules := []rule{{from: []string{"internal/engine"}, mustNot: []string{"internal/runner"}}}
-	allowed := map[string]string{"internal/engine -> internal/runner": "A3"}
-
-	problems := check(graph, rules, allowed)
-
-	if len(problems) != 1 || !strings.Contains(problems[0], "delete") || !strings.Contains(problems[0], "internal/engine -> internal/runner") {
-		t.Fatalf("problems = %q, want one asking to delete the fixed entry", problems)
-	}
-}
-
-func TestAnAllowListRuleRejectsAnythingItDoesNotName(t *testing.T) {
+func TestAMayOnlyRuleRejectsAnythingItDoesNotName(t *testing.T) {
 	graph := map[string][]string{
 		"internal/forge/github": {"internal/forge", "internal/jobs"},
 		"internal/protocol":     {"internal/forge"},
@@ -50,7 +28,7 @@ func TestAnAllowListRuleRejectsAnythingItDoesNotName(t *testing.T) {
 		{from: []string{"internal/protocol"}, why: "the contract imports nothing"},
 	}
 
-	problems := check(graph, rules, nil)
+	problems := check(graph, rules)
 
 	want := []string{"internal/forge/github imports internal/jobs", "internal/protocol imports internal/forge"}
 	if len(problems) != len(want) {
@@ -70,7 +48,7 @@ func TestCheckReportsAnImportOnceWhenSeveralRulesForbidIt(t *testing.T) {
 		{from: []string{"internal/..."}, mustNot: []string{"internal/runner"}},
 	}
 
-	if problems := check(graph, rules, nil); len(problems) != 1 {
+	if problems := check(graph, rules); len(problems) != 1 {
 		t.Fatalf("problems = %q, want one", problems)
 	}
 }
@@ -104,7 +82,7 @@ func TestARuleCanExemptPackagesItsPatternCovers(t *testing.T) {
 	}
 	rules := []rule{{from: []string{"internal/..."}, except: []string{"internal/cli/..."}, mustNot: []string{"internal/cli/..."}}}
 
-	problems := check(graph, rules, nil)
+	problems := check(graph, rules)
 
 	if len(problems) != 1 || !strings.Contains(problems[0], "internal/engine imports internal/cli") {
 		t.Fatalf("problems = %q, want only the engine's import", problems)

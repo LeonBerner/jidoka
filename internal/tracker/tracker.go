@@ -1,0 +1,105 @@
+// Package tracker is the Tracker port: what Jidoka needs from an issue tracker
+// that starts jobs and hears back about them, such as Linear, GitHub Issues or
+// a Forgejo's issues. It depends on nothing else in Jidoka, so an adapter can
+// implement it without reaching into the intake that drives it.
+package tracker
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// ErrTooManyReplies means more replies arrived than one read returns. The
+// poller asks again for a shorter span of time.
+var ErrTooManyReplies = errors.New("too many replies to read at once")
+
+// Assignment is an issue that was handed to Jidoka in a tracker.
+type Assignment struct {
+	// Key is stable for the issue, such as linear:<issue id>. One issue starts
+	// one job, ever.
+	Key string
+	// Issue is the tracker's ID for the issue, used to comment on it.
+	Issue      string
+	Identifier string
+	Title      string
+	Body       string
+	// URL links to the issue in the tracker. The job page links back to it.
+	URL  string
+	Team string
+	// Project and ProjectID name the issue's project. Both are empty when it
+	// has none.
+	Project   string
+	ProjectID string
+	// Repo names the repository directly (owner/name) for trackers that live
+	// inside a repository, such as GitHub Issues.
+	Repo string
+	// Labels are the issue's label names. A pipeline:<name> label
+	// overrides the source's configured default pipeline.
+	Labels []string
+	// Actor is the user who made the assignment. Empty means it could not be
+	// found, and the assignment is ignored.
+	Actor string
+	// GivenAt is when the issue was last handed to Jidoka. It is zero when
+	// that could not be found.
+	GivenAt   time.Time
+	UpdatedAt time.Time
+}
+
+// Reply is a comment a person left on an issue that Jidoka has a job for.
+type Reply struct {
+	// Key is the issue's assignment key, such as linear:<issue id>.
+	Key string
+	// ID is the tracker's ID for the comment. One comment is added once.
+	ID        string
+	Issue     string
+	Author    string
+	Body      string
+	CreatedAt time.Time
+}
+
+// IssueState is what Jidoka needs to know about an issue with a job going.
+type IssueState struct {
+	// Assigned is whether the issue is still assigned to Jidoka.
+	Assigned bool
+	// Active is whether the issue is still in a started state, such as In
+	// Progress.
+	Active bool
+}
+
+// Tracker is one place work comes from, such as Linear. Jidoka, not the
+// agent, writes to it: the agent reads issue text that anyone in the tracker
+// may have written, so it never gets a way to change the tracker.
+type Tracker interface {
+	// Name is the tracker's job source, such as linear.
+	Name() string
+	// Scope tells apart trackers that share a Name, such as one per Forgejo
+	// host. Each keeps its own cursors and reports only on jobs whose issue
+	// starts with Scope and a slash. It is empty for a tracker that is the
+	// only one of its name.
+	Scope() string
+	// Unrouted is the comment for an issue that maps to no repository, for
+	// reason. It says how to connect one in Jidoka's config.
+	Unrouted(reason string) string
+	// Assignments returns issues assigned to Jidoka and updated after
+	// since, oldest first.
+	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
+	// Start moves an issue to In Progress and says Jidoka is on it.
+	Start(ctx context.Context, issue string) error
+	// Replies returns every comment left by people, not Jidoka, on issues
+	// assigned to Jidoka, created after since and, unless until is zero,
+	// no later than until, oldest first. It fails with ErrTooManyReplies
+	// rather than return part of them.
+	Replies(ctx context.Context, since, until time.Time) ([]Reply, error)
+	// Return moves an issue back out of In Progress with a comment, because
+	// the job ended with no pull request and the next move is a person's.
+	Return(ctx context.Context, issue, comment string) error
+	// Comment posts body on an issue.
+	Comment(ctx context.Context, issue, body string) error
+	// Fail moves an issue back out of In Progress and says why.
+	Fail(ctx context.Context, issue, reason string) error
+	// Finish moves an issue to Done, because its pull request merged.
+	Finish(ctx context.Context, issue string) error
+	// States reads issues by ID. An issue missing from the answer is gone.
+	States(ctx context.Context, issues []string) (map[string]IssueState, error)
+}

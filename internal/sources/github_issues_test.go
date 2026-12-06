@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 type fakeGHStoredIssue struct {
@@ -781,8 +782,8 @@ func TestGitHubIssuesPaginationMultiRepoTokenForAndRateLimit(t *testing.T) {
 	p.fake.mu.Lock()
 	p.fake.endlessReplies = true
 	p.fake.mu.Unlock()
-	if _, err := p.tracker.Replies(t.Context(), p.now.Add(-time.Hour), time.Time{}); !errors.Is(err, ErrTooManyReplies) {
-		t.Fatalf("endless replies err = %v, want ErrTooManyReplies", err)
+	if _, err := p.tracker.Replies(t.Context(), p.now.Add(-time.Hour), time.Time{}); !errors.Is(err, tracker.ErrTooManyReplies) {
+		t.Fatalf("endless replies err = %v, want tracker.ErrTooManyReplies", err)
 	}
 }
 

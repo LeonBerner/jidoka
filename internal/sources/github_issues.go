@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 // GitHubAPIEndpoint is GitHub's REST API base URL.
@@ -64,7 +65,7 @@ type GitHubIssues struct {
 	Client *http.Client
 }
 
-var _ Tracker = (*GitHubIssues)(nil)
+var _ tracker.Tracker = (*GitHubIssues)(nil)
 
 func (g *GitHubIssues) Name() string { return "github" }
 
@@ -142,9 +143,9 @@ type githubComment struct {
 // timeline for the latest labeled/unlabeled event matching g.Label to find who
 // applied the label, failing closed (empty Actor) whenever the actor cannot be
 // determined with certainty.
-func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]Assignment, error) {
+func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	label := g.label()
-	var assignments []Assignment
+	var assignments []tracker.Assignment
 	for _, repo := range g.Repositories {
 		if err := validateGitHubRepo(repo); err != nil {
 			return nil, err
@@ -192,7 +193,7 @@ func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]Assi
 						}
 					}
 				}
-				assignments = append(assignments, Assignment{
+				assignments = append(assignments, tracker.Assignment{
 					Key:        "github:" + issueRef,
 					Issue:      issueRef,
 					Identifier: issueRef,
@@ -317,9 +318,9 @@ func (g *GitHubIssues) openLabeledIssues(ctx context.Context, repo, label string
 // comments) on open non-PR issues carrying g.Label across all configured
 // repositories, created after since and, when until is non-zero, no later than
 // until, oldest first.
-func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]Reply, error) {
+func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	label := g.label()
-	var replies []Reply
+	var replies []tracker.Reply
 	for _, repo := range g.Repositories {
 		if err := validateGitHubRepo(repo); err != nil {
 			return nil, err
@@ -340,7 +341,7 @@ func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]R
 		nextURL := g.endpoint() + "/repos/" + repo + "/issues/comments?" + query.Encode()
 		for page := 0; nextURL != ""; page++ {
 			if page == maxGitHubReplyPages {
-				return nil, fmt.Errorf("github: more than %d replies since %s: %w", maxGitHubReplyPages*githubPageSize, since.Format(time.RFC3339), ErrTooManyReplies)
+				return nil, fmt.Errorf("github: more than %d replies since %s: %w", maxGitHubReplyPages*githubPageSize, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
 			}
 			var comments []githubComment
 			link, err := g.doJSON(ctx, repo, http.MethodGet, nextURL, nil, &comments)
@@ -370,7 +371,7 @@ func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]R
 					continue
 				}
 				issueRef := formatGitHubIssue(repo, number)
-				replies = append(replies, Reply{
+				replies = append(replies, tracker.Reply{
 					Key:       "github:" + issueRef,
 					ID:        strconv.FormatInt(comment.ID, 10),
 					Issue:     issueRef,
@@ -465,9 +466,9 @@ func (g *GitHubIssues) Finish(ctx context.Context, issue string) error {
 
 // States checks whether each issue is still open (Active) and still carries
 // the trigger label (Assigned). Deleted or missing issues (404) are omitted.
-func (g *GitHubIssues) States(ctx context.Context, issues []string) (map[string]IssueState, error) {
+func (g *GitHubIssues) States(ctx context.Context, issues []string) (map[string]tracker.IssueState, error) {
 	label := g.label()
-	states := make(map[string]IssueState, len(issues))
+	states := make(map[string]tracker.IssueState, len(issues))
 	for _, issue := range issues {
 		repo, number, err := parseGitHubIssue(issue)
 		if err != nil {
@@ -482,7 +483,7 @@ func (g *GitHubIssues) States(ctx context.Context, issues []string) (map[string]
 		if err != nil {
 			return nil, err
 		}
-		states[issue] = IssueState{
+		states[issue] = tracker.IssueState{
 			Assigned: hasGitHubLabel(got.Labels, label),
 			Active:   strings.EqualFold(got.State, "open"),
 		}

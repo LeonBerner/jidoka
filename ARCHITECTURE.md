@@ -230,7 +230,7 @@ and [Linear](docs/linear.md). Each job records its source (`web`, `api`, `mcp`, 
 `trigger`, or `linear`) and a link to the original issue or parent job when there is one; see
 [job sources](docs/designs/issue-sources.md).
 
-A tracker such as Linear implements `sources.Tracker`. `sources.Poller` polls every minute,
+A tracker such as Linear implements the `tracker.Tracker` port. `sources.Poller` polls every minute,
 starts jobs through the same intake, and reports each milestone back once (In Progress with a
 comment, an approval-gate comment with the static gate message and job link, the pull request
 link, Done on merge, a comment on close, the result when there is no pull request, or the
@@ -332,7 +332,8 @@ internal/ship          merge-gate evaluation, check watcher, branch updates and 
 internal/sources       schedules, Linear poller and the single intake path
 internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states
 internal/forge/github  the GitHub forge, through the gh CLI with no shell (its internal/ghclient)
-internal/forge/forgejo the Forgejo forge, through its REST API with the bot's token
+internal/forge/forgejo the Forgejo forge, and a Forgejo's issues as a tracker, through its REST API with the bot's token
+internal/tracker       the Tracker interface: what the intake needs from an issue tracker, and nothing else
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
 internal/factory       loads pipelines, agents, prompts, scripts, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots

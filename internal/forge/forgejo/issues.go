@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 // TrackerName is the job source of jobs from Forgejo issues, on any
@@ -24,7 +24,7 @@ const (
 	// maxTimelinePages bounds an issue's timeline. A longer one fails closed.
 	maxTimelinePages = 20
 	// maxReplyPages bounds the comments read from one repository in one
-	// poll. More fail with sources.ErrTooManyReplies.
+	// poll. More fail with tracker.ErrTooManyReplies.
 	maxReplyPages = 40
 
 	// commentMarker ends every comment Jidoka posts on an issue, so its own
@@ -55,7 +55,7 @@ type Issues struct {
 	client  *client
 }
 
-var _ sources.Tracker = (*Issues)(nil)
+var _ tracker.Tracker = (*Issues)(nil)
 
 // NewIssues returns the issues of the Forgejo server describes.
 func NewIssues(server Options, options IssueOptions) *Issues {
@@ -94,8 +94,8 @@ type (
 
 // Assignments lists the open issues carrying the trigger label and updated
 // after since, oldest first, with the person who last put the label on.
-func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]sources.Assignment, error) {
-	var assignments []sources.Assignment
+func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
+	var assignments []tracker.Assignment
 	for _, name := range t.options.Repositories {
 		repo, err := t.repo(name)
 		if err != nil {
@@ -123,7 +123,7 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]sources.As
 			for _, on := range found.Labels {
 				labels = append(labels, on.Name)
 			}
-			assignments = append(assignments, sources.Assignment{
+			assignments = append(assignments, tracker.Assignment{
 				Key:        TrackerName + ":" + reference,
 				Issue:      reference,
 				Identifier: reference,
@@ -138,7 +138,7 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]sources.As
 			})
 		}
 	}
-	slices.SortStableFunc(assignments, func(a, b sources.Assignment) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
+	slices.SortStableFunc(assignments, func(a, b tracker.Assignment) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
 	return assignments, nil
 }
 
@@ -208,8 +208,8 @@ func (t *Issues) Start(ctx context.Context, reference string) error {
 // Replies lists the comments people left on open issues carrying the trigger
 // label, created after since and, unless until is zero, no later than until,
 // oldest first. Jidoka's own comments carry its marker and are left out.
-func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]sources.Reply, error) {
-	var replies []sources.Reply
+func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
+	var replies []tracker.Reply
 	for _, name := range t.options.Repositories {
 		repo, err := t.repo(name)
 		if err != nil {
@@ -235,7 +235,7 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]sources
 			return nil, err
 		}
 		if len(comments) > maxReplyPages*pageSize && !pastUntil(comments[len(comments)-1]) {
-			return nil, fmt.Errorf("forgejo: more than %d replies on %s since %s: %w", maxReplyPages*pageSize, repo, since.Format(time.RFC3339), sources.ErrTooManyReplies)
+			return nil, fmt.Errorf("forgejo: more than %d replies on %s since %s: %w", maxReplyPages*pageSize, repo, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
 		}
 		for _, comment := range comments {
 			if pastUntil(comment) || !comment.CreatedAt.After(since) {
@@ -249,7 +249,7 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]sources
 				continue
 			}
 			reference := issueRef(repo, number)
-			replies = append(replies, sources.Reply{
+			replies = append(replies, tracker.Reply{
 				Key: TrackerName + ":" + reference,
 				// Comment IDs are only unique on one Forgejo.
 				ID:        t.host + "/" + strconv.FormatInt(comment.ID, 10),
@@ -260,7 +260,7 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]sources
 			})
 		}
 	}
-	slices.SortStableFunc(replies, func(a, b sources.Reply) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	slices.SortStableFunc(replies, func(a, b tracker.Reply) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return replies, nil
 }
 
@@ -314,8 +314,8 @@ func (t *Issues) Finish(ctx context.Context, reference string) error {
 
 // States reads whether each issue still carries the trigger label and is
 // still open. An issue Forgejo no longer has is left out.
-func (t *Issues) States(ctx context.Context, references []string) (map[string]sources.IssueState, error) {
-	states := make(map[string]sources.IssueState, len(references))
+func (t *Issues) States(ctx context.Context, references []string) (map[string]tracker.IssueState, error) {
+	states := make(map[string]tracker.IssueState, len(references))
 	for _, reference := range references {
 		repo, number, err := t.parse(reference)
 		if err != nil {
@@ -328,7 +328,7 @@ func (t *Issues) States(ctx context.Context, references []string) (map[string]so
 		if err != nil {
 			return nil, err
 		}
-		states[reference] = sources.IssueState{Assigned: hasLabel(found.Labels, t.options.Label), Active: found.State == "open"}
+		states[reference] = tracker.IssueState{Assigned: hasLabel(found.Labels, t.options.Label), Active: found.State == "open"}
 	}
 	return states, nil
 }

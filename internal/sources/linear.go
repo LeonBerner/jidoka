@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 	"io"
 	"net/http"
 	"sort"
@@ -47,7 +48,7 @@ type Linear struct {
 	Client    *http.Client
 }
 
-var _ Tracker = (*Linear)(nil)
+var _ tracker.Tracker = (*Linear)(nil)
 
 func (l *Linear) Name() string { return "linear" }
 
@@ -111,7 +112,7 @@ func (l *Linear) givenToApp() string {
 // Assignments returns the issues delegated or assigned to the app and updated
 // after since, oldest first. Issues in every team are read, so one that maps
 // to no repository can be told why it starts no job.
-func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]Assignment, error) {
+func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	query := fmt.Sprintf(`query Assigned($after: String) {
   issues(first: %d, after: $after, orderBy: updatedAt, filter: {%s, updatedAt: {gt: %s}}) {
     nodes { id identifier title description url createdAt updatedAt creator { id } team { key } project { id name } labels { nodes { name } }
@@ -119,7 +120,7 @@ func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]Assignment
     pageInfo { hasNextPage endCursor }
   }
 }`, linearPage, l.givenToApp(), quote(since.UTC().Format(time.RFC3339Nano)), linearHistory)
-	var assignments []Assignment
+	var assignments []tracker.Assignment
 	var after *string
 	for page := 0; page < maxLinearPages; page++ {
 		var answer struct {
@@ -154,7 +155,7 @@ func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]Assignment
 // Linear left out some of the history, the entry that gave the issue to the
 // app may be among those left out, so the issue's creator is not trusted and
 // who gave it stays unknown.
-func (l *Linear) assignment(issue linearIssue) Assignment {
+func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 	var actor string
 	var at time.Time
 	for _, entry := range issue.History.Nodes {
@@ -166,7 +167,7 @@ func (l *Linear) assignment(issue linearIssue) Assignment {
 	if actor == "" && issue.Creator != nil && !issue.History.PageInfo.HasNextPage {
 		actor, at = issue.Creator.ID, issue.CreatedAt
 	}
-	assignment := Assignment{
+	assignment := tracker.Assignment{
 		Key:        "linear:" + issue.ID,
 		Issue:      issue.ID,
 		Identifier: issue.Identifier,
@@ -266,7 +267,7 @@ func (l *Linear) Return(ctx context.Context, issue, comment string) error {
 // Replies returns comments by anyone but the app on issues delegated or
 // assigned to the app, created after since, oldest first. Only those on an
 // issue with a job are used.
-func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]Reply, error) {
+func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	window := fmt.Sprintf("gt: %s", quote(since.UTC().Format(time.RFC3339Nano)))
 	if !until.IsZero() {
 		window += fmt.Sprintf(", lte: %s", quote(until.UTC().Format(time.RFC3339Nano)))
@@ -277,11 +278,11 @@ func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]Reply, 
     pageInfo { hasNextPage endCursor }
   }
 }`, linearPage, window, quote(l.AppUserID), l.givenToApp())
-	var replies []Reply
+	var replies []tracker.Reply
 	var after *string
 	for page := 0; ; page++ {
 		if page == maxReplyPages {
-			return nil, fmt.Errorf("linear: more than %d replies since %s: %w", maxReplyPages*linearPage, since.Format(time.RFC3339), ErrTooManyReplies)
+			return nil, fmt.Errorf("linear: more than %d replies since %s: %w", maxReplyPages*linearPage, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
 		}
 		var answer struct {
 			Comments struct {
@@ -310,7 +311,7 @@ func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]Reply, 
 			if comment.User == nil || comment.User.ID == l.AppUserID || strings.TrimSpace(comment.Body) == "" {
 				continue
 			}
-			replies = append(replies, Reply{Key: "linear:" + comment.Issue.ID, ID: comment.ID, Issue: comment.Issue.ID, Author: comment.User.ID, Body: comment.Body, CreatedAt: comment.CreatedAt})
+			replies = append(replies, tracker.Reply{Key: "linear:" + comment.Issue.ID, ID: comment.ID, Issue: comment.Issue.ID, Author: comment.User.ID, Body: comment.Body, CreatedAt: comment.CreatedAt})
 		}
 		if !answer.Comments.PageInfo.HasNextPage {
 			break
@@ -338,8 +339,8 @@ func (l *Linear) Finish(ctx context.Context, issue string) error {
 
 // States reads whether each issue is still delegated or assigned to the app,
 // and started. Removing the app as delegate counts as unassigning it.
-func (l *Linear) States(ctx context.Context, issues []string) (map[string]IssueState, error) {
-	states := map[string]IssueState{}
+func (l *Linear) States(ctx context.Context, issues []string) (map[string]tracker.IssueState, error) {
+	states := map[string]tracker.IssueState{}
 	for len(issues) > 0 {
 		batch := issues[:min(len(issues), linearPage)]
 		issues = issues[len(batch):]
@@ -360,7 +361,7 @@ func (l *Linear) States(ctx context.Context, issues []string) (map[string]IssueS
 			return nil, err
 		}
 		for _, node := range answer.Issues.Nodes {
-			states[node.ID] = IssueState{
+			states[node.ID] = tracker.IssueState{
 				Assigned: node.Delegate.is(l.AppUserID) || node.Assignee.is(l.AppUserID),
 				Active:   node.State.Type == "started",
 			}
