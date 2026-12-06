@@ -2,7 +2,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import type { LucideIcon } from "lucide-react";
 import * as jobPage from "@/job/page";
-import { JobPage, JobView, formatCountdown, pollJob, resumableStep } from "@/job/page";
+import { JobPage, JobView, formatCountdown, resumableStep } from "@/job/page";
 import { jobAndon, stepAndon } from "@/job/states";
 import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
@@ -56,6 +56,23 @@ test("a failed job says why at the top, and a result's links can be clicked", as
   }));
   expect(done).toMatch(/Merged: <a data-slot="text-link" href="https:\/\/github.com\/owner\/repo\/pull\/642" target="_blank" rel="noreferrer"[^>]*>https:\/\/github.com\/owner\/repo\/pull\/642<svg/);
   expect(done, "a job that passed shows no failure").not.toMatch(/data-job-failure/);
+});
+
+test("a failed read of a run's events says so, and Retry reads it again, as no timer does", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let failing = true;
+  const api = mockApi().on(RunService.method.listRunEvents, () => failing ? connectFailure("internal", "the control plane is struggling") : runEvents({ events: [] }));
+  const view = detail({ state: JobState.FAILED }, { runs: [run({ id: "run_1", state: RunState.FAILED, startedAt: now, endedAt: now })] });
+  await render(React.createElement(JobView, { detail: view }));
+  await eventually(() => expect(query("[data-attempt] [data-slot=error-banner]").textContent).toMatch(/the control plane is struggling/));
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(api.calls(RunService.method.listRunEvents), "nothing asks again on a timer").toHaveLength(1);
+
+  failing = false;
+  await click(buttonNamed("Retry", query("[data-attempt] [data-slot=error-banner]")));
+  await eventually(() => expect(document.querySelector("[data-attempt] [data-slot=error-banner]")).toBe(null));
+  expect(api.calls(RunService.method.listRunEvents).map(call => call.wire), "it asks from the start again").toStrictEqual([{ runId: "run_1" }, { runId: "run_1" }]);
 });
 
 test("a run that failed before any step started says no steps ran", async () => {
@@ -194,9 +211,8 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
   expect(refreshes(), "a failed cancel changes nothing, so the job is not read again").toBe(1);
 });
 
-test("JobPage stops polling on terminal jobs and restarts polling on Run again", async () => {
-  // The page's polls are held, not run, until the test advances the clock. The
-  // timers of the page's data are the only ones faked.
+test("JobPage reads the job when its stream names a change, and never on a timer", async () => {
+  // The page's timers of the old poll are held, not run, until the test advances the clock.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });
   const replies = [
@@ -210,27 +226,28 @@ test("JobPage stops polling on terminal jobs and restarts polling on Run again",
     .on(JobService.method.rerunJob, () => ({}));
   await render(React.createElement(JobPage, { jobID: "j_1" }));
   const loads = () => api.calls(JobService.method.getJob).map(call => call.wire);
-  const pass = (millis: number) => act(async () => { await vi.advanceTimersByTimeAsync(millis); });
+  const badge = () => query("[data-job-actions] [data-slot=status-badge]").textContent;
+  await eventually(() => expect(badge()).toMatch(/Running/));
+  await eventually(() => expect(api.streams(JobService.method.watchJob)).toHaveLength(1));
 
   expect(loads(), "the page asks for the job by its ID").toStrictEqual([{ jobId: "j_1" }]);
   expect(api.calls(JobService.method.getJob)[0].http, "reading a job is a GET").toBe("GET");
+  expect(api.calls(JobService.method.watchJob).map(call => call.wire), "and watches it, from now, by its ID").toStrictEqual([{ jobId: "j_1" }]);
 
-  // Not before two seconds, then the job is asked for again and is terminal, done and merged.
-  await pass(1900);
-  expect(loads().length, "an active job is asked for every 2s, not sooner").toBe(1);
-  await pass(100);
+  // A running job is not asked for on a timer, however long it takes.
+  await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(loads().length, "nothing asks for a running job on a timer").toBe(1);
+
+  // Its stream says an event was written, and the page shows what the job says now.
+  api.streams(JobService.method.watchJob)[0].push({ seq: 2n, event: { seq: 2n, type: "job.completed" } });
+  await eventually(() => expect(badge()).toMatch(/Merged/));
   expect(loads().length).toBe(2);
-  await pass(60_000);
-  expect(loads().length, "a terminal job is not asked for again").toBe(2);
 
-  // Clicking Run again reads the job at once, and restarts polling.
-  const rerunButton = buttonNamed("Run again", query("[data-job-actions]"));
-  expect(rerunButton, "expected Run again button on terminal job").toBeTruthy();
-  await click(rerunButton);
+  // Clicking Run again reads the job at once, with the stream as quiet as before.
+  await click(buttonNamed("Run again", query("[data-job-actions]")));
   expect(api.calls(JobService.method.rerunJob).map(call => call.wire)).toStrictEqual([{ jobId: "j_1" }]);
   expect(loads().length).toBe(3);
-  await pass(2000);
-  expect(loads().length, "the job is running again, so it is polled again").toBe(4);
+  expect(badge()).toMatch(/Running/);
 });
 
 test("JobPage aborts the read of a job it leaves, and says what went wrong with a read that failed", async () => {
@@ -246,25 +263,6 @@ test("JobPage aborts the read of a job it leaves, and says what went wrong with 
   await eventually(() => query("[data-job-head]"));
   expect(document.querySelector("[data-job-head]"), "the page shows the job it was given").toBeTruthy();
   expect(api.calls(JobService.method.getJob)[0].signal?.aborted, "leaving a job aborts its read").toBe(true);
-});
-
-test("pollJob stops only on terminal states with no active run and no open or waiting pull request", async () => {
-  const runStates: Partial<Record<JobState, RunState>> = { [JobState.DONE]: RunState.SUCCEEDED, [JobState.FAILED]: RunState.FAILED, [JobState.CANCELLED]: RunState.CANCELLED };
-  const ended = (state: JobState, extra: Parameters<typeof job>[0] = {}) => detail({ state, ...extra }, { runs: [run({ id: "run_1", state: runStates[state], endedAt: now })] });
-
-  expect(pollJob(null)).toBe(true);
-  expect(pollJob(detail({ state: JobState.RUNNING }))).toBe(true);
-  expect(pollJob(detail({ state: JobState.WAITING, gate: { step: "approve-spec", message: "Build this spec?" } }, { runs: [run({ id: "run_1", state: RunState.WAITING, endedAt: now })] }))).toBe(true);
-  expect(pollJob(detail({ state: JobState.PR_READY, pullRequest: pullRequest(1) }))).toBe(true);
-  expect(pollJob(detail({ state: JobState.PR_READY, pullRequest: pullRequest(1, { waitsForChecks: true }) }))).toBe(true);
-  expect(pollJob(ended(JobState.DONE))).toBe(false);
-  expect(pollJob(ended(JobState.DONE, { pullRequest: pullRequest(1, { state: PullRequestState.MERGED }) }))).toBe(false);
-  expect(pollJob(ended(JobState.FAILED))).toBe(false);
-  expect(pollJob(ended(JobState.CANCELLED))).toBe(false);
-  expect(pollJob(detail({ state: JobState.CANCELLED }, { runs: [run({ id: "run_1", state: RunState.CANCELLED })] }))).toBe(true);
-  expect(pollJob(detail({ state: JobState.CANCELLED }, { runs: [run({ id: "run_1", state: RunState.RUNNING })] }))).toBe(true);
-  expect(pollJob(ended(JobState.FAILED, { pullRequest: pullRequest(1) }))).toBe(true);
-  expect(pollJob(ended(JobState.DONE, { pullRequest: pullRequest(1, { state: PullRequestState.MERGED, waitsForChecks: true }) }))).toBe(true);
 });
 
 test("JobView shows the Merge gate panel for low, medium, and high verdicts and omits it when absent", async () => {
@@ -558,7 +556,7 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
   expect(refreshes(), "a refused decision changes nothing, so the job is not read again").toBe(3);
 });
 
-test("JobView renders parent job link and inline chained pipeline cards below the parent pipeline with child-aware polling", async () => {
+test("JobView renders parent job link and inline chained pipeline cards below the parent pipeline", async () => {
   const stamp = new Date().toISOString();
   const title = "Ship billing v2";
 
@@ -629,14 +627,6 @@ test("JobView renders parent job link and inline chained pipeline cards below th
 
   expect(parentHTML).toMatch(/href="#\/jobs\/j_child_3"/);
   expect(parentHTML).toMatch(/All 42 smoke checks passed\./);
-
-  // pollJob keeps polling while any direct child is active (queued, running, waiting, waiting for checks)
-  // and stops once all direct children finish (done, failed, cancelled, needs you).
-  const withChild = (init: Friendly<typeof ChildJobSchema>) => getJob({ job: parentDetail.job, runs: parentDetail.runs, children: [child({ id: "j_c", pipeline: "deploy", title: "Child", ...init })] });
-  const active = { queued: { state: JobState.QUEUED }, running: { state: JobState.RUNNING }, waiting: { state: JobState.WAITING }, waiting_for_ci: { state: JobState.PR_READY, waitsForChecks: true } };
-  for (const [name, init] of Object.entries(active)) expect(pollJob(withChild(init)), `pollJob must keep polling while child is ${name}`).toBe(true);
-  const finished = { done: JobState.DONE, failed: JobState.FAILED, cancelled: JobState.CANCELLED, needs_you: JobState.PR_READY };
-  for (const [name, state] of Object.entries(finished)) expect(pollJob(withChild({ state })), `pollJob must stop when parent and child are finished (${name})`).toBe(false);
 
   // Child job shows Parent job link and Trigger source, and omits chained pipelines when it has no children.
   const childHTML = staticView(

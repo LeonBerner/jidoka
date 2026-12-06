@@ -49,6 +49,10 @@ const (
 	JobServiceDenyGateProcedure = "/jidoka.v1.JobService/DenyGate"
 	// JobServiceDeleteJobProcedure is the fully-qualified name of the JobService's DeleteJob RPC.
 	JobServiceDeleteJobProcedure = "/jidoka.v1.JobService/DeleteJob"
+	// JobServiceWatchJobsProcedure is the fully-qualified name of the JobService's WatchJobs RPC.
+	JobServiceWatchJobsProcedure = "/jidoka.v1.JobService/WatchJobs"
+	// JobServiceWatchJobProcedure is the fully-qualified name of the JobService's WatchJob RPC.
+	JobServiceWatchJobProcedure = "/jidoka.v1.JobService/WatchJob"
 )
 
 // JobServiceClient is a client for the jidoka.v1.JobService service.
@@ -87,6 +91,21 @@ type JobServiceClient interface {
 	// DeleteJob removes a job that ended, with its runs, logs and history, for
 	// good. It fails with NOT_FOUND when no job has that ID.
 	DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error)
+	// WatchJobs streams the ID of each job that changes: a new job, a new event
+	// in its log, a run queued, started or ended, or the job deleted. A run's
+	// output is not a change here; WatchJob streams it. The first message has no
+	// job_id and says the stream is watching, so a client that reads its jobs
+	// again after that message misses no change. A burst of changes to one job
+	// may arrive as one message.
+	WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest]) (*connect.ServerStreamForClient[v1.WatchJobsResponse], error)
+	// WatchJob streams one job's event log and the output of its runs. It sends
+	// the events after since_seq in order, each once, then every new one as it
+	// is written, and names a run each time it is queued, starts, ends or sends
+	// output. The first message has no event and no run_id and says the stream
+	// is watching. It fails with NOT_FOUND when no job has that ID or the job is
+	// deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
+	// or after the job's last event.
+	WatchJob(context.Context, *connect.Request[v1.WatchJobRequest]) (*connect.ServerStreamForClient[v1.WatchJobResponse], error)
 }
 
 // NewJobServiceClient constructs a client for the jidoka.v1.JobService service. By default, it uses
@@ -150,6 +169,18 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(jobServiceMethods.ByName("DeleteJob")),
 			connect.WithClientOptions(opts...),
 		),
+		watchJobs: connect.NewClient[v1.WatchJobsRequest, v1.WatchJobsResponse](
+			httpClient,
+			baseURL+JobServiceWatchJobsProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("WatchJobs")),
+			connect.WithClientOptions(opts...),
+		),
+		watchJob: connect.NewClient[v1.WatchJobRequest, v1.WatchJobResponse](
+			httpClient,
+			baseURL+JobServiceWatchJobProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("WatchJob")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -163,6 +194,8 @@ type jobServiceClient struct {
 	approveGate *connect.Client[v1.ApproveGateRequest, v1.ApproveGateResponse]
 	denyGate    *connect.Client[v1.DenyGateRequest, v1.DenyGateResponse]
 	deleteJob   *connect.Client[v1.DeleteJobRequest, v1.DeleteJobResponse]
+	watchJobs   *connect.Client[v1.WatchJobsRequest, v1.WatchJobsResponse]
+	watchJob    *connect.Client[v1.WatchJobRequest, v1.WatchJobResponse]
 }
 
 // CreateJob calls jidoka.v1.JobService.CreateJob.
@@ -205,6 +238,16 @@ func (c *jobServiceClient) DeleteJob(ctx context.Context, req *connect.Request[v
 	return c.deleteJob.CallUnary(ctx, req)
 }
 
+// WatchJobs calls jidoka.v1.JobService.WatchJobs.
+func (c *jobServiceClient) WatchJobs(ctx context.Context, req *connect.Request[v1.WatchJobsRequest]) (*connect.ServerStreamForClient[v1.WatchJobsResponse], error) {
+	return c.watchJobs.CallServerStream(ctx, req)
+}
+
+// WatchJob calls jidoka.v1.JobService.WatchJob.
+func (c *jobServiceClient) WatchJob(ctx context.Context, req *connect.Request[v1.WatchJobRequest]) (*connect.ServerStreamForClient[v1.WatchJobResponse], error) {
+	return c.watchJob.CallServerStream(ctx, req)
+}
+
 // JobServiceHandler is an implementation of the jidoka.v1.JobService service.
 type JobServiceHandler interface {
 	// CreateJob starts a job. A repeated key returns the job the first call
@@ -241,6 +284,21 @@ type JobServiceHandler interface {
 	// DeleteJob removes a job that ended, with its runs, logs and history, for
 	// good. It fails with NOT_FOUND when no job has that ID.
 	DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error)
+	// WatchJobs streams the ID of each job that changes: a new job, a new event
+	// in its log, a run queued, started or ended, or the job deleted. A run's
+	// output is not a change here; WatchJob streams it. The first message has no
+	// job_id and says the stream is watching, so a client that reads its jobs
+	// again after that message misses no change. A burst of changes to one job
+	// may arrive as one message.
+	WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest], *connect.ServerStream[v1.WatchJobsResponse]) error
+	// WatchJob streams one job's event log and the output of its runs. It sends
+	// the events after since_seq in order, each once, then every new one as it
+	// is written, and names a run each time it is queued, starts, ends or sends
+	// output. The first message has no event and no run_id and says the stream
+	// is watching. It fails with NOT_FOUND when no job has that ID or the job is
+	// deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
+	// or after the job's last event.
+	WatchJob(context.Context, *connect.Request[v1.WatchJobRequest], *connect.ServerStream[v1.WatchJobResponse]) error
 }
 
 // NewJobServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -300,6 +358,18 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(jobServiceMethods.ByName("DeleteJob")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobServiceWatchJobsHandler := connect.NewServerStreamHandler(
+		JobServiceWatchJobsProcedure,
+		svc.WatchJobs,
+		connect.WithSchema(jobServiceMethods.ByName("WatchJobs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobServiceWatchJobHandler := connect.NewServerStreamHandler(
+		JobServiceWatchJobProcedure,
+		svc.WatchJob,
+		connect.WithSchema(jobServiceMethods.ByName("WatchJob")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/jidoka.v1.JobService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case JobServiceCreateJobProcedure:
@@ -318,6 +388,10 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 			jobServiceDenyGateHandler.ServeHTTP(w, r)
 		case JobServiceDeleteJobProcedure:
 			jobServiceDeleteJobHandler.ServeHTTP(w, r)
+		case JobServiceWatchJobsProcedure:
+			jobServiceWatchJobsHandler.ServeHTTP(w, r)
+		case JobServiceWatchJobProcedure:
+			jobServiceWatchJobHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -357,4 +431,12 @@ func (UnimplementedJobServiceHandler) DenyGate(context.Context, *connect.Request
 
 func (UnimplementedJobServiceHandler) DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.DeleteJob is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest], *connect.ServerStream[v1.WatchJobsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.WatchJobs is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) WatchJob(context.Context, *connect.Request[v1.WatchJobRequest], *connect.ServerStream[v1.WatchJobResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.WatchJob is not implemented"))
 }

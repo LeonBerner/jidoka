@@ -69,8 +69,10 @@ type Server struct {
 	engine       *engine.Engine
 	intake       *sources.Intake
 	schedule     *sources.Schedule
-	version      string
-	log          io.Writer
+	// feed tells the streams that watch jobs what the stores committed.
+	feed    *feed
+	version string
+	log     io.Writer
 	// linear takes work from Linear, when it is on.
 	linear        *sources.Poller
 	linearChanged chan struct{}
@@ -292,6 +294,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		forges:               forges,
 		intake:               intake,
 		schedule:             schedule,
+		feed:                 newFeed(),
 		version:              version,
 		factory:              loaded,
 		appKeyHash:           appKeyHash,
@@ -306,6 +309,13 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	}
 	if app != nil {
 		server.app = app
+	}
+	// The stores say what they committed, and the feed tells the streams.
+	if store != nil {
+		store.OnChange(func(job, run string) { server.feed.publish(change{job: job, run: run}) })
+	}
+	if stores.Runs != nil {
+		stores.Runs.OnOutput(func(job, run string) { server.feed.publish(change{job: job, run: run, output: true}) })
 	}
 	if log != nil {
 		if config.IsPostgresURL(jidokaConfig.Server.Database) {
@@ -663,6 +673,8 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 		WriteTimeout:      httpWriteTimeout,
 		IdleTimeout:       httpIdleTimeout,
 	}
+	// Shutdown waits for every handler, and a stream never ends on its own.
+	httpServer.RegisterOnShutdown(s.feed.close)
 	served := make(chan error, 1)
 	go func() {
 		if cfg.Server.TLSCert != "" {

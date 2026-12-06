@@ -18,6 +18,7 @@ import { DashboardPage } from "./dashboard/dashboard-page";
 import { JobPage } from "./job/page";
 import { JobsPage } from "./jobs/jobs-page";
 import { NewJobPage } from "./new-job/new-job-page";
+import { useLiveJobs } from "./live";
 import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowFocus, useEndSession, useWrite } from "./query";
 import { RunnersPage } from "./runners/runners-page";
 import { endSession, useSession } from "./session";
@@ -28,9 +29,8 @@ import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
 import { SignIn } from "./sign-in";
 import "./styles.css";
 
-// How often the fleet and the inbox are asked for again while the app is open.
+// How often the fleet is asked for again while the app is open. Jobs are not polled: useLiveJobs hears when they change.
 const fleetPollMillis = 2000;
-const inboxPollMillis = 10_000;
 
 // followRedirect moves an old address, such as #/setup, to where it lives now,
 // in place, so Back does not return to it. It returns the hash to show.
@@ -47,13 +47,14 @@ function followRedirect(role: UserRole): string {
 // person did there outlives their sign-out.
 function Workspace({ me }: { me: GetMeResponse }) {
   const signedOut = useEndSession();
+  useLiveJobs();
   const role = me.role;
   const isAdmin = role === UserRole.ADMIN;
   const [route, setRoute] = useState(() => routeFromHash(followRedirect(role), role));
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const fleet = useQuery(RunnerService.method.listRunners, {}, { refetchInterval: pollEvery(fleetPollMillis) });
-  const inbox = useQuery(JobService.method.listJobs, inboxRequest, { refetchInterval: pollEvery(inboxPollMillis) });
+  const inbox = useQuery(JobService.method.listJobs, inboxRequest);
   // Only admins can read the setup. A new install opens on its checklist until
   // every required step is done, and a failed read is left to Settings to say.
   const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf });

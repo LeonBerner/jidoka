@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { at, create, utf8, AgentRefSchema, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
-import { blankStep, executionDuration, gateDecisionNote, groupExecutions, latestAction, noStepsNote, outputLimit, pipeline, pollEvents, runSpend, runStatus, spend, stepStateName, stepTime, steps, stitchExecution, type PipelineNode } from "@/step-log";
+import { blankStep, executionDuration, gateDecisionNote, groupExecutions, latestAction, noStepsNote, outputLimit, pipeline, runSpend, runStatus, spend, stepStateName, stepTime, steps, stitchExecution, type PipelineNode } from "@/step-log";
 
 const output = processOutput;
 const started = (name: string) => stepStarted(name, "2026-11-17T21:24:57Z");
@@ -89,15 +89,6 @@ test("a step starts when its first event says so", () => {
   expect(plan.startedAt).toBe(Date.parse("2026-11-19T15:00:00Z"));
   const [untimed] = steps([runEvent({ type: "step.started", message: "name=plan" })], [], RunState.RUNNING);
   expect(untimed.startedAt, "an event with no time starts no clock").toBe(undefined);
-});
-
-test("events stop being polled once a run has ended", () => {
-  expect(pollEvents(run({ state: RunState.RUNNING }))).toBe(true);
-  expect(pollEvents(run({ state: RunState.QUEUED }))).toBe(true);
-  expect(pollEvents(run({ state: RunState.SUCCEEDED, endedAt: "2026-11-17T21:24:57Z" }))).toBe(false);
-  expect(pollEvents(run({ state: RunState.CANCELLED }))).toBe(true);
-  expect(pollEvents(run({ state: RunState.CANCELLED, endedAt: "2026-11-17T21:24:57Z" }))).toBe(false);
-  expect(pollEvents(undefined)).toBe(false);
 });
 
 test("the pipeline shows every step it plans, and the ones not reached yet", () => {

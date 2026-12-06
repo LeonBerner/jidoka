@@ -54,11 +54,15 @@ func (s *Server) mountAPI(mux *http.ServeMux) {
 func (s *Server) requireAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(context.WithValue(r.Context(), viaTLSKey{}, r.TLS != nil))
-		access, ok := procedureAccess(r.URL.Path)
+		method, ok := contractMethod(r.URL.Path)
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
+		if method.IsStreamingServer() {
+			next = outliveTimeouts(next)
+		}
+		access := methodAccess(method)
 		if access == jidokav1.Access_ACCESS_PUBLIC {
 			next.ServeHTTP(w, r)
 			return
@@ -80,23 +84,20 @@ func (s *Server) requireAccess(next http.Handler) http.Handler {
 	})
 }
 
-// procedureAccess is the access the contract gives the method a path such as
+// contractMethod is the method of the contract a path such as
 // /jidoka.v1.RunnerService/ListRunners names. It is false for a path that names
 // no method.
-func procedureAccess(path string) (jidokav1.Access, bool) {
+func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	service, method, ok := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	if !ok || strings.Contains(method, "/") {
-		return 0, false
+		return nil, false
 	}
 	descriptor, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))
 	if err != nil {
-		return 0, false
+		return nil, false
 	}
 	m, ok := descriptor.(protoreflect.MethodDescriptor)
-	if !ok {
-		return 0, false
-	}
-	return methodAccess(m), true
+	return m, ok
 }
 
 // methodAccess reads the (jidoka.v1.access) option of a method. A method that

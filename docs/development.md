@@ -54,9 +54,11 @@ one for each file. `src/test-fixtures.ts` builds their messages from the generat
 plain Node, stays JavaScript.
 
 The web app reads and writes the control plane through TanStack Query and Connect-Query
-([ADR 0006](adr/0006-server-state-in-query-cache.md)). A screen reads with `useQuery`, polls with
-`refetchInterval`, and writes with `useWrite` from `src/query.tsx`, which asks again for every read
-of the service it changed. Tests render into a fresh cache and answer the calls with `mockApi`, so
+([ADR 0006](adr/0006-server-state-in-query-cache.md)). A screen reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, which asks again
+for every read of the service it changed. Job reads do not poll: `src/live.ts` follows the
+`WatchJobs` and `WatchJob` streams and asks again for the reads a change makes stale
+([ADR 0008](adr/0008-live-updates-over-connect-streams.md)). Runners, automations and setup poll
+with `refetchInterval`. Tests render into a fresh cache and answer the calls with `mockApi`, so
 a screen that is left and shown again in one test finds what it loaded.
 
 Every method needs an `option (jidoka.v1.access) = ...;` naming the access it requires, and a Go

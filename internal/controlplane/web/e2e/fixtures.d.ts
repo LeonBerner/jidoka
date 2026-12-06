@@ -18,3 +18,4 @@ export const scenarioNames: string[];
 export function loadScenario(name: string, seen?: string[]): Scenario;
 export function parseKey(key: string): { method: string; pathname: string; params: [string, string][]; message: Record<string, JsonValue> };
 export function respond(scenario: Scenario, method: string, href: string, body?: string): { status: number; body: JsonValue };
+export function isStream(pathname: string): boolean;

@@ -286,6 +286,62 @@ curl -sS "$JIDOKA_URL/api/jidoka.v1.RunService/GetRunPatch" \
   -d '{"runId": "r_5d2b1e90"}' | jq -r .patch | base64 -d | git am
 ```
 
+### Watch jobs live
+
+Two procedures stream changes as they happen, so a client does not have to ask again and again. They are Connect
+server streams: a `POST` with `Content-Type: application/connect+json`, and a body of one framed message. Each frame is one
+flag byte, the message length as four big-endian bytes, then the JSON. The answer is a sequence of the same frames,
+ended by a frame with flag `2` whose JSON holds an `error` if the stream failed. A Connect client library frames and reads
+them for you. A stream can end at any time, such as when a proxy closes it. Open it again to carry on.
+
+`jidoka.v1.JobService/WatchJob` streams one job's event log and names each of its runs that changes. It sends every
+event after `sinceSeq` in order, each once, then each new one as it is written. Leave `sinceSeq` out to start from now,
+or send `0` for the whole log. A `sinceSeq` past the end of the log is `INVALID_ARGUMENT`, and a job that is
+deleted while you watch ends the stream with `NOT_FOUND`. The first message has no `event` and no `runId`; its `seq` is where the stream starts.
+Keep the `seq` of the last message you read, and pass it as `sinceSeq` when you open the stream again, so you miss no
+event and see none twice. A message with a `runId` says that run was queued, started, ended or printed more: read its
+output with `ListRunEvents`.
+
+```sh
+printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api/jidoka.v1.JobService/WatchJob" \
+  -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/connect+json" --data-binary @-
+```
+
+<!-- jidoka.v1.JobService/WatchJob request -->
+```json
+{"jobId": "j_cc205867de0efc0e", "sinceSeq": "3"}
+```
+
+<!-- jidoka.v1.JobService/WatchJob response -->
+```json
+{
+  "seq": "4",
+  "event": {
+    "seq": "4",
+    "type": "gate.approved",
+    "version": 1,
+    "actor": "ada",
+    "at": "2026-11-22T15:04:10Z",
+    "body": "{\"from\":\"waiting\",\"to\":\"working\",\"step\":\"review\",\"next_step\":\"publish\"}"
+  }
+}
+```
+
+`jidoka.v1.JobService/WatchJobs` streams the ID of each job that changes: a new job, a new event, a run queued,
+started or ended, or a deleted job. It does not stream a run's output. The first message is empty and says the stream
+is watching: read the jobs you show after it, and you miss no change. Several changes to one job close together may come
+as one message.
+
+<!-- jidoka.v1.JobService/WatchJobs request -->
+```json
+{}
+```
+
+<!-- jidoka.v1.JobService/WatchJobs response -->
+```json
+{"jobId": "j_cc205867de0efc0e"}
+```
+
 ## Decide and stop jobs
 
 Steps run headless without mid-step Q&A. A job pauses only at an explicit `gate:` step in its pipeline.

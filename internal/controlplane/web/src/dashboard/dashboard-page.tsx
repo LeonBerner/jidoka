@@ -9,21 +9,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
 import { availableRepos, dashboardEmptyState, ranges, statsView, tabs } from "../dashboard";
-import { errorText, pollEvery, useRetry, useRevalidating } from "../query";
+import { errorText, useRetry, useRevalidating } from "../query";
 import { DashboardEmpty } from "./dashboard-empty";
 import { ModelsTab } from "./models-tab";
 import { OverviewTab } from "./overview-tab";
 import { SpendingTab } from "./spending-tab";
 
-const refreshMillis = 15_000;
 const rangeOptions = ranges.map(range => ({ value: range, label: `${range} days` }));
 
-// useStats loads InsightsService.GetStats for a range and repository, then again every
-// 15 seconds in the background. Each range and repository is a read of its own,
+// useStats loads InsightsService.GetStats for a range and repository, and again when a job
+// changes (live.ts). Each range and repository is a read of its own,
 // so going back to one shows its last numbers at once. A change of range keeps
 // the last numbers on screen, marked as refreshing, until the new ones arrive.
 function useStats(days: number, repo: string) {
-  const answer = useQuery(InsightsService.method.getStats, { days, repository: repo }, { placeholderData: keepPreviousData, refetchInterval: pollEvery(refreshMillis), select: statsView });
+  const answer = useQuery(InsightsService.method.getStats, { days, repository: repo }, { placeholderData: keepPreviousData, select: statsView });
   const { retry, retrying } = useRetry(answer.refetch);
   const refreshing = useRevalidating(answer.isFetching, `${days}|${repo}`);
   return { stats: answer.data ?? null, error: errorText(answer.error), refreshing, retrying, retry };

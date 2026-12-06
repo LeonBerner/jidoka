@@ -13,6 +13,7 @@ mark the old one superseded; do not edit or delete it.
 | [0005](0005-typed-queries-with-sqlc.md) | Each module writes its queries once and sqlc generates them for SQLite and PostgreSQL behind one interface |
 | [0006](0006-server-state-in-query-cache.md) | The web app holds server state in a TanStack Query cache, through Connect-Query |
 | [0007](0007-job-event-log.md) | Every change to a job appends a versioned event to a gapless per-job log, apart from a run's activity stream |
+| [0008](0008-live-updates-over-connect-streams.md) | The web app gets live updates over two Connect server streams, `WatchJob` with a `since_seq` cursor and `WatchJobs` |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).

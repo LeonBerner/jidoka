@@ -45,7 +45,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
   isLatest?: boolean;
   nextExecutionStartedAt?: Timestamp;
 }) {
-  const { eventsByRun, error, loaded } = useRunsEvents(runs);
+  const { eventsByRun, error, loaded, retry } = useRunsEvents(runs);
   const stitched = stitchExecution(runs, eventsByRun, { job, history, isLatest, nextExecutionStartedAt });
   const list = markHeldMerge(stitched.list, held);
   const firstRun = runs[0];
@@ -81,7 +81,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
       <Code className="shrink-0 font-medium">{nowStep}</Code>
       <span className="min-w-0 truncate font-mono text-text-secondary">{nowText}</span>
     </p>}
-    {error && <ErrorBanner message={error} />}
+    {error && <ErrorBanner message={error} onRetry={retry} />}
     {nodes.length > 0 && <Pipeline nodes={nodes} onChoose={choose} now={now} />}
     {stitched.orphanRestores?.length > 0 && <div className="overflow-hidden rounded-container border border-border-subtle bg-background-surface [&>*:first-child]:border-t-0">
       {stitched.orphanRestores.map(restore => <WorkspaceRestore key={restore.runId} restore={restore} now={now} />)}

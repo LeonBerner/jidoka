@@ -80,6 +80,27 @@ service JobService {
   rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
   }
+
+  // WatchJobs streams the ID of each job that changes: a new job, a new event
+  // in its log, a run queued, started or ended, or the job deleted. A run's
+  // output is not a change here; WatchJob streams it. The first message has no
+  // job_id and says the stream is watching, so a client that reads its jobs
+  // again after that message misses no change. A burst of changes to one job
+  // may arrive as one message.
+  rpc WatchJobs(WatchJobsRequest) returns (stream WatchJobsResponse) {
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+
+  // WatchJob streams one job's event log and the output of its runs. It sends
+  // the events after since_seq in order, each once, then every new one as it
+  // is written, and names a run each time it is queued, starts, ends or sends
+  // output. The first message has no event and no run_id and says the stream
+  // is watching. It fails with NOT_FOUND when no job has that ID or the job is
+  // deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
+  // or after the job's last event.
+  rpc WatchJob(WatchJobRequest) returns (stream WatchJobResponse) {
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
 }
 
 // JobState is where a job is in its life.
@@ -752,3 +773,53 @@ message DeleteJobRequest {
 
 // DeleteJobResponse has no fields.
 message DeleteJobResponse {}
+
+// WatchJobsRequest asks for every change to any job.
+message WatchJobsRequest {}
+
+// WatchJobsResponse is one change, or the first message, which has no job_id.
+message WatchJobsResponse {
+  // job_id names the job that changed. It is empty in the first message.
+  string job_id = 1;
+}
+
+// WatchJobRequest asks for one job's changes.
+message WatchJobRequest {
+  // job_id is the job to watch.
+  string job_id = 1;
+  // since_seq is the seq of the last event the client has. The stream sends
+  // every event after it. Left out, the stream sends only events written after
+  // it starts watching; 0 sends the whole log.
+  optional int64 since_seq = 2;
+}
+
+// WatchJobResponse is one event, one run that changed, or the first message,
+// which has neither.
+message WatchJobResponse {
+  // seq is the seq of the last event the stream has sent, or, in the first
+  // message, the one it starts after. Reconnect with it as since_seq.
+  int64 seq = 1;
+  // event is the job's next event, with seq as its seq.
+  JobEvent event = 2;
+  // run_id names a run of the job that was queued, started, ended or sent
+  // output. Read its output with RunService.ListRunEvents.
+  string run_id = 3;
+}
+
+// JobEvent is one entry in a job's event log. Each job numbers its events from
+// 1 with no gap.
+message JobEvent {
+  // seq is the event's place in the job's log.
+  int64 seq = 1;
+  // type names the event, such as job.created.
+  string type = 2;
+  // version is the version of the body's shape for its type.
+  int32 version = 3;
+  // actor is who caused the event: a person, or jidoka.
+  string actor = 4;
+  // at is when the event was written.
+  google.protobuf.Timestamp at = 5;
+  // body is the event as JSON, in the shape its type and version have in
+  // api/events/v1.
+  string body = 6;
+}

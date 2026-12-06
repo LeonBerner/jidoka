@@ -611,6 +611,18 @@ func (q *Queries) InsertTouch(ctx context.Context, arg InsertTouchParams) error 
 	return err
 }
 
+const lastJobEventSeq = `-- name: LastJobEventSeq :one
+SELECT CAST(COALESCE(MAX(seq), 0) AS BIGINT) FROM job_events WHERE job_id = $1
+`
+
+// The seq of a job's newest event, or 0 when it has none.
+func (q *Queries) LastJobEventSeq(ctx context.Context, jobID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, lastJobEventSeq, jobID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listChildJobs = `-- name: ListChildJobs :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha FROM jobs WHERE parent_job_id = $1 ORDER BY seq ASC, id ASC
 `
@@ -729,6 +741,44 @@ SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id 
 
 func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error) {
 	rows, err := q.db.QueryContext(ctx, listJobEvents, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobEvent
+	for rows.Next() {
+		var i JobEvent
+		if err := rows.Scan(
+			&i.JobID,
+			&i.Seq,
+			&i.Type,
+			&i.Version,
+			&i.Body,
+			&i.Actor,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobEventsAfter = `-- name: ListJobEventsAfter :many
+SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id = $1 AND seq > $2 ORDER BY seq LIMIT CAST($3 AS BIGINT)
+`
+
+type ListJobEventsAfterParams = sqlitedb.ListJobEventsAfterParams
+
+// One page of a job's log after a seq, oldest first, for a stream that follows the log.
+func (q *Queries) ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error) {
+	rows, err := q.db.QueryContext(ctx, listJobEventsAfter, arg.JobID, arg.After, arg.Page)
 	if err != nil {
 		return nil, err
 	}

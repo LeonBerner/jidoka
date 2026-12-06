@@ -35,6 +35,12 @@ export function loadScenario(name, seen = []) {
   return { name, description: scenario.description || "", responses: { ...inherited, ...scenario.responses } };
 }
 
+// isStream says a procedure answers with a stream of messages, not one. A
+// fixture says nothing on a stream, and neither does a scenario: the app waits
+// on it, as it does on a control plane with no change to report. The request's
+// framed body is not JSON, so it is never read as a fixture's message.
+export const isStream = pathname => /\/jidoka\.v1\.JobService\/Watch(Jobs|Job)$/.test(pathname);
+
 // parseKey splits a fixture key into what a request must match.
 export function parseKey(key) {
   const [method, target, ...message] = key.split(" ");
