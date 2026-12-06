@@ -48,3 +48,10 @@ DELETE FROM run_progress WHERE run IN (
 -- name: DeleteCheckpoints :execrows
 -- Deletes the checkpoints of a JSON array of run IDs.
 DELETE FROM run_checkpoints WHERE run IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(run_ids) AS TEXT) AS JSONB)));
+
+-- name: ListJobTotals :many
+-- The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
+-- of the runs reported a cost. The cost means nothing when none did.
+SELECT job_id, CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens, CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost, CAST(COUNT(cost) AS BIGINT) AS costed
+FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(job_ids) AS TEXT) AS JSONB)))
+GROUP BY job_id;

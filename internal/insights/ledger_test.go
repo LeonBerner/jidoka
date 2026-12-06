@@ -1,19 +1,19 @@
-package jobstore
+package insights
 
 import (
 	"context"
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func finishRun(t *testing.T, store *Store, jobID string, report *runnerv1.Report, tokens int64, cost *float64) string {
+func finishRun(t *testing.T, store fixture, jobID string, report *runnerv1.Report, tokens int64, cost *float64) string {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), jobID, "claude", nil); err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 
 	first := createJob(t, store, "api:first")
 	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 100, &cost)
-	if _, _, err := store.AddInput(ctx, first.ID, Input{Kind: EntryComment, Author: "alice", Body: "answer"}); err != nil {
+	if _, _, err := store.AddInput(ctx, first.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "answer"}); err != nil {
 		t.Fatal(err)
 	}
 	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 300, &cost)
@@ -51,7 +51,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scheduled, _, err := store.CreateJob(ctx, NewJob{Source: "schedule:nightly", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
+	scheduled, _, err := store.CreateJob(ctx, jobstore.NewJob{Source: "schedule:nightly", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,31 +60,31 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 	}
 	createJob(t, store, "api:unmerged")
 
-	ledger, err := store.Ledger(ctx, "", time.Time{})
+	ledger, err := store.insights.Ledger(ctx, "", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ledger.MergedPRs != 2 || ledger.FeedbackRounds != 0.5 || ledger.HumanCommits != 2 || ledger.Tokens != 300 || ledger.Cost == nil || *ledger.Cost != 2 {
 		t.Fatalf("ledger = %+v", ledger)
 	}
-	if later, _ := store.Ledger(ctx, "owner/repo", merged.Add(time.Minute)); later.MergedPRs != 1 || later.HumanCommits != 1 || later.Cost != nil {
+	if later, _ := store.insights.Ledger(ctx, "owner/repo", merged.Add(time.Minute)); later.MergedPRs != 1 || later.HumanCommits != 1 || later.Cost != nil {
 		t.Fatalf("later = %+v", later)
 	}
-	if other, _ := store.Ledger(ctx, "other/repo", time.Time{}); other.MergedPRs != 0 {
+	if other, _ := store.insights.Ledger(ctx, "other/repo", time.Time{}); other.MergedPRs != 0 {
 		t.Fatalf("other = %+v", other)
 	}
 
-	figures, err := store.JobFigures(ctx, first.ID)
+	figures, err := store.insights.JobFigures(ctx, first.ID)
 	if err != nil || figures.FeedbackRounds != 1 || figures.Tokens != 400 || *figures.HumanCommits != 3 || !figures.Merged || *figures.Cost != 4 {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
-	if _, err := store.JobFigures(ctx, "j_missing"); err != ErrNotFound {
+	if _, err := store.insights.JobFigures(ctx, "j_missing"); err != jobstore.ErrNotFound {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 // markMerged records a merged PR the way the GitHub follow-ups used to.
-func markMerged(store *Store, jobID string, humanCommits int, mergedAt time.Time) error {
+func markMerged(store fixture, jobID string, humanCommits int, mergedAt time.Time) error {
 	_, err := store.q().ExecContext(context.Background(), `UPDATE jobs SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, database.Stamp(mergedAt), jobID)
 	return err
 }
@@ -105,7 +105,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	}
 	answer := func() {
 		t.Helper()
-		if _, _, err := store.AddInput(ctx, job.ID, Input{Kind: EntryComment, Author: "alice", Body: "again"}); err != nil {
+		if _, _, err := store.AddInput(ctx, job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "again"}); err != nil {
 			t.Fatal(err)
 		}
 		queue()
@@ -128,7 +128,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET updated_at=? WHERE id=?`, database.Stamp(created.Add(3*time.Hour)), job.ID); err != nil {
 		t.Fatal(err)
 	}
-	if figures, err := store.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 496*time.Second {
+	if figures, err := store.insights.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 496*time.Second {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
 
@@ -142,7 +142,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	at(5*time.Hour + 30*time.Second)
-	if figures, err := store.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 626*time.Second {
+	if figures, err := store.insights.JobFigures(ctx, job.ID); err != nil || figures.Elapsed != 626*time.Second {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
 }

@@ -100,3 +100,21 @@ DELETE FROM tracker_reports WHERE job_id = sqlc.arg(job_id) AND kind IN (SELECT 
 SELECT agent, harness, model, runs_on, CAST(COUNT(*) AS BIGINT) AS waiting
 FROM jobs WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB)))
 GROUP BY agent, harness, model, runs_on ORDER BY agent, harness, model, runs_on;
+
+-- name: ListJobFactsByID :many
+-- The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB))) AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
+ORDER BY seq;
+
+-- name: ListTouches :many
+-- The human touches of each of a JSON array of jobs.
+SELECT job_id, kind, at FROM human_touches WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(job_ids) AS TEXT) AS JSONB)));
+
+-- name: ListFeedbackRounds :many
+-- How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
+SELECT job_id, CAST(COUNT(DISTINCT consumed_by_run) AS BIGINT) AS rounds
+FROM job_entries
+WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(job_ids) AS TEXT) AS JSONB))) AND kind IN ('comment', 'review') AND consumed_by_run IS NOT NULL
+GROUP BY job_id;

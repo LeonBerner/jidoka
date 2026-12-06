@@ -6,9 +6,8 @@
 //
 // A job's runs live in the runs store. The transactions that change a
 // job and its runs together are here, and take the job's row before the
-// run's. No statement here reads a run table. The ledger and the stats in
-// ledger.go and stats.go still do, in hand-written SQL that the insights
-// module takes over in #120.
+// run's. No statement here reads a run table. The reads in facts.go answer what
+// the insights module asks about jobs, and it joins them to the runs in Go.
 package jobstore
 
 import (

@@ -14,6 +14,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -174,7 +175,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
-	figures, err := s.store.JobFigures(ctx, id)
+	figures, err := s.insights.JobFigures(ctx, id)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -454,7 +455,7 @@ func millis(milliseconds int64) *durationpb.Duration {
 	return durationpb.New(time.Duration(milliseconds) * time.Millisecond)
 }
 
-func figuresMessage(figures jobstore.Figures) *jidokav1.JobFigures {
+func figuresMessage(figures insights.Figures) *jidokav1.JobFigures {
 	message := &jidokav1.JobFigures{
 		FeedbackRounds: int32(figures.FeedbackRounds),
 		Tokens:         figures.Tokens,

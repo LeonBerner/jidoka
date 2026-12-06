@@ -17,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/insights"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -409,7 +410,7 @@ func TestReportRows(t *testing.T) {
 			}
 			// A job that merged its own pull request counts as merged.
 			merged := test.pr != nil && test.pr.Merged
-			figures, err := e.Store.JobFigures(t.Context(), job.ID)
+			figures, err := insights.New(e.Store, e.Runs).JobFigures(t.Context(), job.ID)
 			if err != nil || figures.Merged != merged || (got.PRState == jobs.PRMerged) != merged {
 				t.Fatalf("merged = %v, pr state = %q, err = %v, want merged %v", figures.Merged, got.PRState, err, merged)
 			}

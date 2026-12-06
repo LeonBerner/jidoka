@@ -52,20 +52,34 @@ type Querier interface {
 	// The jobs of a filter that are working, waiting or in review, oldest first.
 	ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error)
 	ListChildJobs(ctx context.Context, parentJobID string) ([]Job, error)
+	// How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
+	ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error)
 	// The most recently updated jobs of a filter that are none of working, waiting or in review.
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]ListJobEntriesRow, error)
+	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
+	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
 	ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdatedParams) ([]Job, error)
+	// The facts of the jobs that were created, changed, opened a pull request or merged at or
+	// after a time, in the order they were made. An empty repo matches all.
+	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
+	// The facts of the jobs whose pull request merged at or after a time, in the order they were
+	// made. An empty repo matches all.
+	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
 	// The jobs whose pull request was open when it was last looked at.
 	ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) ([]Job, error)
 	ListParentPendingTriggers(ctx context.Context, parentJobID string) ([]PendingTrigger, error)
 	ListPendingTriggers(ctx context.Context) ([]PendingTrigger, error)
 	// The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
+	// Every repository a job was made for, which the dashboard offers as a filter.
+	ListRepos(ctx context.Context) ([]string, error)
 	ListTimedOutGateJobs(ctx context.Context, arg ListTimedOutGateJobsParams) ([]string, error)
+	// The human touches of each of a JSON array of jobs.
+	ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error)
 	// The jobs of a source that are working or waiting, or whose pull request, its merge
 	// or close, or failure has not been reported yet, with the request that made each.
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)

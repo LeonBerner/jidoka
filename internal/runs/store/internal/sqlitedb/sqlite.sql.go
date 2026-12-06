@@ -23,6 +23,49 @@ func (q *Queries) DeleteCheckpoints(ctx context.Context, runIds string) (int64, 
 	return result.RowsAffected()
 }
 
+const listJobTotals = `-- name: ListJobTotals :many
+SELECT job_id, CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens, CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost, CAST(COUNT(cost) AS BIGINT) AS costed
+FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
+GROUP BY job_id
+`
+
+type ListJobTotalsRow struct {
+	JobID  string
+	Tokens int64
+	Cost   float64
+	Costed int64
+}
+
+// The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
+// of the runs reported a cost. The cost means nothing when none did.
+func (q *Queries) ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTotalsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJobTotals, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobTotalsRow
+	for rows.Next() {
+		var i ListJobTotalsRow
+		if err := rows.Scan(
+			&i.JobID,
+			&i.Tokens,
+			&i.Cost,
+			&i.Costed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listQueuedRuns = `-- name: ListQueuedRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,

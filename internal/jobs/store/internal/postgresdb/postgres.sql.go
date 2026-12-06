@@ -242,6 +242,39 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 	return items, nil
 }
 
+const listFeedbackRounds = `-- name: ListFeedbackRounds :many
+SELECT job_id, CAST(COUNT(DISTINCT consumed_by_run) AS BIGINT) AS rounds
+FROM job_entries
+WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND kind IN ('comment', 'review') AND consumed_by_run IS NOT NULL
+GROUP BY job_id
+`
+
+type ListFeedbackRoundsRow = sqlitedb.ListFeedbackRoundsRow
+
+// How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
+func (q *Queries) ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFeedbackRounds, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFeedbackRoundsRow
+	for rows.Next() {
+		var i ListFeedbackRoundsRow
+		if err := rows.Scan(&i.JobID, &i.Rounds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFinishedJobs = `-- name: ListFinishedJobs :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha FROM jobs
 WHERE state NOT IN ('working', 'waiting', 'pr_ready')
@@ -319,6 +352,60 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 			&i.RemainingTimeoutMs,
 			&i.ParentJobID,
 			&i.MergeSha,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobFactsByID = `-- name: ListJobFactsByID :many
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND (CAST($2 AS TEXT) = '' OR repo = $2)
+ORDER BY seq
+`
+
+type ListJobFactsByIDParams = sqlitedb.ListJobFactsByIDParams
+
+type ListJobFactsByIDRow = sqlitedb.ListJobFactsByIDRow
+
+// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
+func (q *Queries) ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJobFactsByID, arg.Ids, arg.Repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobFactsByIDRow
+	for rows.Next() {
+		var i ListJobFactsByIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.Origin,
+			&i.Repo,
+			&i.Agent,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrOpenedAt,
+			&i.MergedAt,
+			&i.FirstReviewAt,
+			&i.PrState,
+			&i.HumanReviews,
+			&i.HumanCommits,
+			&i.StewardRetries,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
 		); err != nil {
 			return nil, err
 		}
@@ -500,6 +587,36 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 			&i.ParentJobID,
 			&i.MergeSha,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTouches = `-- name: ListTouches :many
+SELECT job_id, kind, at FROM human_touches WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
+`
+
+type ListTouchesRow = sqlitedb.ListTouchesRow
+
+// The human touches of each of a JSON array of jobs.
+func (q *Queries) ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTouches, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTouchesRow
+	for rows.Next() {
+		var i ListTouchesRow
+		if err := rows.Scan(&i.JobID, &i.Kind, &i.At); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -176,3 +176,26 @@ WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
   AND r.ended_at IS NOT NULL
   AND r.ended_at < sqlc.arg(before)
   AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)));
+
+-- name: ListEndedRuns :many
+-- The runs that ended since a time, oldest first, with what each used. A run that
+-- reported no tokens or cost takes the sum of its stages'.
+SELECT r.id, r.job_id, r.status, r.queued_at, r.started_at, r.ended_at,
+  CAST(COALESCE(r.tokens, (SELECT SUM(s.tokens) FROM run_stages s WHERE s.run = r.id), 0) AS BIGINT) AS tokens,
+  COALESCE(r.cost, (SELECT SUM(s.cost) FROM run_stages s WHERE s.run = r.id)) AS cost,
+  EXISTS (SELECT 1 FROM run_stages s WHERE s.run = r.id AND s.cost_unknown <> 0) AS cost_unknown
+FROM runs r
+WHERE r.ended_at >= sqlc.arg(since)
+ORDER BY r.seq, r.id;
+
+-- name: ListEndedAgentStages :many
+-- The stages that ran an agent and were not skipped, of the runs ListEndedRuns lists, in
+-- the same order.
+SELECT s.run, s.name, s.state, s.tokens, s.cost, CAST(s.cost_unknown AS BIGINT) AS cost_unknown, s.duration_millis, s.agents
+FROM run_stages s JOIN runs r ON r.id = s.run
+WHERE r.ended_at >= sqlc.arg(since) AND s.state <> sqlc.arg(skipped) AND s.agents <> ''
+ORDER BY r.seq, r.id, s.position;
+
+-- name: ListRunTimes :many
+-- When each started run of a job started and ended. A run that is still going has no end.
+SELECT started_at, ended_at FROM runs WHERE job_id = sqlc.arg(job_id) AND started_at IS NOT NULL;
