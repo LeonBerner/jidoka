@@ -52,5 +52,4 @@ history for both engines.
 - Adding a column is two short SQL files and no Go code.
 - Each SQLite connection sets its pragmas (`busy_timeout`, `journal_mode=WAL`,
   `foreign_keys`) in its DSN, so they hold inside goose's transactions.
-- Typed queries with sqlc build on this history. Until then, `dialect.go` still
-  rewrites `?` placeholders for PostgreSQL.
+- Typed queries with sqlc build on this history ([ADR 0005](0005-typed-queries-with-sqlc.md)).
