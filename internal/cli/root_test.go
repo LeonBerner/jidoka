@@ -128,7 +128,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		if err != nil {
 			t.Fatalf("load runner.yaml: %v", err)
 		}
-		if !runnerCfg.Login || len(runnerCfg.Env) != 0 {
+		if !runnerCfg.Login.Enabled || len(runnerCfg.Env) != 0 {
 			t.Fatalf("runner login = %v, env = %v, want login=true and empty env", runnerCfg.Login, runnerCfg.Env)
 		}
 		out := stdout.String()

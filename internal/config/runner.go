@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const (
@@ -60,13 +62,50 @@ type Runner struct {
 	Labels []string `yaml:"labels"`
 	// Sandbox confines every step of a local runner to its own run.
 	Sandbox Sandbox `yaml:"sandbox"`
-	// Login gives steps the OS user's home, so a tool can use an existing login.
-	Login         bool   `yaml:"login"`
+	// Login lets steps use the logins on this machine. See Login.
+	Login         Login  `yaml:"login"`
 	ControlPlane  string `yaml:"control_plane"`
 	TokenFile     string `yaml:"token_file"`
 	DataDirectory string `yaml:"data_directory"`
 	Slots         int    `yaml:"slots"`
 	configDir     string
+}
+
+// Login lets steps use the logins on this machine. Without the sandbox a step
+// gets the user's real home, as it can read it anyway. With the sandbox, which
+// hides the real home, the runner seeds each run's private home with the
+// harness logins before the first step, and nothing is copied back. In YAML it
+// is `login: true` or, with the sandbox, a block that lists paths to copy as
+// well: `login: {copy: [.claude/skills]}`.
+type Login struct {
+	Enabled bool
+	// Copy lists paths below the user's home, such as .claude/skills, that
+	// are copied into a sandboxed run's home next to the login files every
+	// harness needs. Nothing else is copied. It is an error without the sandbox.
+	Copy []string
+}
+
+func (l *Login) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return node.Decode(&l.Enabled)
+	}
+	var unknown []string
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		if key := node.Content[index]; key.Value != "copy" {
+			unknown = append(unknown, fmt.Sprintf("line %d: field %s not found in type config.Login", key.Line, key.Value))
+		}
+	}
+	if len(unknown) > 0 {
+		return &yaml.TypeError{Errors: unknown}
+	}
+	var block struct {
+		Copy []string `yaml:"copy"`
+	}
+	if err := node.Decode(&block); err != nil {
+		return err
+	}
+	*l = Login{Enabled: true, Copy: block.Copy}
+	return nil
 }
 
 // Sandbox runs each step of a local runner inside a macOS Seatbelt profile
@@ -181,11 +220,17 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.Kubernetes != nil && runner.Docker != nil {
 		return Runner{}, errors.New("cannot configure both docker and kubernetes")
 	}
-	if runner.Login && runner.Kubernetes != nil {
+	if runner.Login.Enabled && runner.Kubernetes != nil {
 		return Runner{}, errors.New("login: Kubernetes runners do not support login")
 	}
-	if runner.Login && runner.Docker != nil {
+	if runner.Login.Enabled && runner.Docker != nil {
 		return Runner{}, errors.New("login: Docker runners do not support login")
+	}
+	if runner.Login.Copy, err = cleanLoginCopy(runner.Login.Copy); err != nil {
+		return Runner{}, fmt.Errorf("login.copy: %w", err)
+	}
+	if len(runner.Login.Copy) > 0 && !runner.Sandbox.Enabled {
+		return Runner{}, errors.New("login.copy: only a sandboxed run has a private home to copy into; set sandbox.enabled: true, or remove copy, since an unsandboxed login run already uses your real home")
 	}
 	if runner.Sandbox.Enabled {
 		if err := runner.applySandboxDefaults(); err != nil {
@@ -207,14 +252,28 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	return runner, nil
 }
 
+// cleanLoginCopy checks that every path stays below the user's home and
+// returns them cleaned, without repeats.
+func cleanLoginCopy(paths []string) ([]string, error) {
+	var cleaned []string
+	for _, path := range paths {
+		clean := filepath.Clean(path)
+		if strings.TrimSpace(path) == "" || clean == "." || !filepath.IsLocal(clean) {
+			return nil, fmt.Errorf("%q must name a path below your home directory, such as .claude/skills", path)
+		}
+		if !slices.Contains(cleaned, clean) {
+			cleaned = append(cleaned, clean)
+		}
+	}
+	return cleaned, nil
+}
+
 func (r *Runner) applySandboxDefaults() error {
 	switch {
 	case r.Kubernetes != nil:
 		return errors.New("sandbox: Kubernetes runners isolate steps in pods; remove the sandbox block")
 	case r.Docker != nil:
 		return errors.New("sandbox: Docker runners isolate steps in containers; remove the sandbox block")
-	case r.Login:
-		return errors.New("sandbox: login: true cannot be combined with the sandbox yet (LeonBerner/jidoka#9); remove one of them")
 	case goos != "darwin":
 		return fmt.Errorf("sandbox: the sandbox needs macOS, and this host runs %s", goos)
 	}

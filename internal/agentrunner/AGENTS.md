@@ -19,6 +19,11 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 - A local step inherits only `environmentAllowlist` and the variables in `env`. `NewLocal`
   refuses to start when one in `env` is unset, or when the sandbox is on and cannot confine steps.
   It never runs steps unsandboxed instead.
+- `login` with the sandbox never gives a step the real home. `Local` hands the runner package a
+  `HomeSeed`, and the run's own `home/` is filled from it (`local_login_test.go`,
+  `local_login_darwin_test.go`). `login` without the sandbox gives the step the real `HOME`,
+  `USER` and `LOGNAME` and seeds nothing, since an unsandboxed step can read the whole home anyway
+  (`TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing`).
 - The completion report outlives a stopping daemon. A stop or cancel in a heartbeat reply stops
   the run; an unreachable control plane does not.
 - A run whose ID fails `runnerv1.ValidRunID` is never taken, since the ID names its directories.

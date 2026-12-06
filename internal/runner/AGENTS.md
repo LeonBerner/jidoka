@@ -18,6 +18,13 @@ uses it.
   file, within a size limit. Read control files through it.
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields ([ARCHITECTURE.md](../../ARCHITECTURE.md)).
+- A step's home is private to its run, unless the runner is unsandboxed and in login mode, where
+  it is the user's own and `PrepareWorkspace` seeds nothing. For a sandboxed login run `seedHome`
+  copies the logins into the private home before the first step: only `loginFiles` and the paths the runner lists, contents only. It
+  refuses a symbolic link at any depth and anything that is not a regular file or directory,
+  and nothing is ever copied back to the real home (`TestLoginRunLeavesTheRealHomeAndLaterRunsAlone`
+  in `internal/agentrunner`). Add a harness's login file to `loginFiles` only when it is a plain
+  file in the home.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after `stopGrace`.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).

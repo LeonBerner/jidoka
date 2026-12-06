@@ -49,9 +49,15 @@ Jidoka sets (see [Factory files](factory.md#what-a-step-gets)) and the variables
 `env`. Nothing else from the runner's environment reaches a step. The runner refuses to
 start when a variable in `env` is unset.
 
-`HOME` is a private directory that is removed after the job. With `login: true`, steps get
-the OS user's own `HOME`, `USER` and `LOGNAME` instead, so a tool such as Claude Code can use
-a login made on that machine. See [Credentials](credentials.md).
+`HOME` is a private directory that is removed after the job. With `login: true` and no
+sandbox, steps get the OS user's own `HOME`, `USER` and `LOGNAME` instead, so a tool such as
+Claude Code can use a login made on that machine. A step without the sandbox can read that
+home anyway. With `login: true` and the sandbox, the step keeps its private `HOME`, and the
+runner first copies the Codex and Pi login files, and any paths you list under `login.copy`,
+from the user's home into it. It copies contents only, refuses symbolic links and never copies
+anything back. Claude Code and Antigravity keep their logins in the keychain, so give them a
+token in `env`. See [Login mode](credentials.md#login-mode) for the files, the Claude token
+and what a token refresh inside a run costs.
 
 ### Sandboxing local runs (macOS)
 
@@ -114,12 +120,20 @@ when it loads the file, so `/tmp` becomes `/private/tmp`.
 
 The Runners page shows a sandboxed runner as `local (seatbelt)`.
 
+#### With `login: true`
+
+The profile is the same with and without `login: true`. The runner copies the logins into the
+run's private `HOME` before the first step, outside the sandbox, so a step reads them there
+and still cannot read or write anything in your real home: not `~/.claude/settings.json`,
+`~/.claude.json`, `~/.ssh`, `~/.aws` or `~/Library/Keychains`. What is copied, and what a
+token refresh inside a run costs, is in [Login mode](credentials.md#login-mode). Claude Code
+needs `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in `env`, because a step with a
+private `HOME` does not find your keychain login.
+
 #### What the sandbox cannot be combined with
 
 The runner rejects `runner.yaml` when the sandbox is enabled together with any of these:
 
-- `login: true`. Support for logins inside the sandbox is tracked in
-  [#9](https://github.com/LeonBerner/jidoka/issues/9).
 - a `docker:` or `kubernetes:` block. Those runners isolate steps in containers or pods.
 - a host that is not macOS.
 

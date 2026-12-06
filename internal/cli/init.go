@@ -64,7 +64,7 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 	}
 	command.Flags().StringSliceVar(&initOpts.repos, "repo", nil, "GitHub repository to allow, as owner/name (repeatable)")
 	command.Flags().StringVar(&initOpts.handle, "handle", "", "GitHub login that commits and comments are made under")
-	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with env: [] and login: true to use a local CLI login")
+	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with env: [] and login: true to use this machine's CLI logins (with the sandbox, copied into each run's private home)")
 	return command
 }
 
@@ -225,7 +225,7 @@ func initConfigStepNote(opts initOptions) string {
 	case configPart != "":
 		return configPart + "."
 	case needRunner:
-		return "Export ANTHROPIC_API_KEY for the runner, or set env: [] and login: true in runner.yaml to use a local CLI login."
+		return "Export ANTHROPIC_API_KEY for the runner, or set env: [] and login: true in runner.yaml to use this machine's CLI logins."
 	default:
 		return ""
 	}

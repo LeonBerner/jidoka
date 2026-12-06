@@ -142,21 +142,6 @@ func TestLocalWithoutAnyGitHubTokenFailsTheRun(t *testing.T) {
 	}
 }
 
-func TestLocalLoginUsesTheUsersHome(t *testing.T) {
-	output := t.TempDir()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("ANTHROPIC_API_KEY", "must-not-pass")
-	local, _ := newLocal(t, config.Runner{Login: true})
-	if result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "env > " + output + "/env"})); result.State != runner.StateSucceeded {
-		t.Fatalf("result = %+v", result)
-	}
-	environment, _ := os.ReadFile(filepath.Join(output, "env"))
-	if !strings.Contains(string(environment), "HOME="+home+"\n") || strings.Contains(string(environment), "must-not-pass") {
-		t.Fatalf("environment:\n%s", environment)
-	}
-}
-
 func TestLocalReportsSetupFailures(t *testing.T) {
 	local, _ := newLocal(t, config.Runner{})
 	for name, change := range map[string]func(*runnerv1.RunRequest){

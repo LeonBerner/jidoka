@@ -89,7 +89,10 @@ It also creates `.jidoka/`, which holds the database and a token for the local r
 it to `.gitignore`.
 
 - **Local login vs. API keys:** Passing `--login` sets `env: []` and `login: true` in
-  `runner.yaml` so steps reuse an existing CLI login on your own machine. To use API keys instead
+  `runner.yaml`, so steps reuse an existing CLI login on your own machine, with your real home.
+  With the macOS sandbox, steps get a private home that holds only a copy of your Codex and Pi
+  logins, and Claude Code needs `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in
+  `env`. See [Login mode](docs/credentials.md#login-mode). To use API keys instead
   (such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`), omit `--login` (or list the variable names in
   `env:` in `runner.yaml`, e.g. `env: [ANTHROPIC_API_KEY]`) and export them in the runner's
   environment. Running `jidoka init` with no flags writes starter templates where you can set

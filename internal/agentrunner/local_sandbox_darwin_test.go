@@ -41,6 +41,11 @@ type sandboxedRunner struct {
 }
 
 func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandboxedRunner {
+	return newSandboxedLoginRunner(t, extra, config.Login{}, home)
+}
+
+// newSandboxedLoginRunner is newSandboxedRunner with login set in runner.yaml.
+func newSandboxedLoginRunner(t *testing.T, extra config.Sandbox, login config.Login, home string) sandboxedRunner {
 	t.Helper()
 	canonical := func(path string) string {
 		t.Helper()
@@ -73,7 +78,7 @@ func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandbox
 	extra.Enabled = true
 	extra.Write = append(extra.Write, output)
 	t.Setenv("GH_TOKEN", "fixture-github")
-	local, err := NewLocal(config.Runner{DataDirectory: setup.data, Slots: 1, Sandbox: extra})
+	local, err := NewLocal(config.Runner{DataDirectory: setup.data, Slots: 1, Sandbox: extra, Login: login})
 	if err != nil {
 		t.Fatal(err)
 	}
