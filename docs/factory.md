@@ -26,11 +26,6 @@ factory/
 Keep what an agent is told in `agents/`, shell in `scripts/`, and pipelines to a short list
 of steps that call them.
 
-> [!NOTE]
-> For backwards compatibility, Jidoka still accepts legacy `factory/presets/<name>.yaml`
-> alongside `factory/pipelines/<name>.yaml` (duplicate names across both directories are rejected)
-> as well as `preset:` aliases in `trigger:`, `on_merge:`, and automation front matter.
-
 ## Upgrading shipped factory files
 
 `jidoka init` records the SHA-256 hash of each shipped file in `factory/manifest.yaml`.
@@ -49,8 +44,7 @@ Commit the updated files and `factory/manifest.yaml`, then run `jidoka reload` (
 ## Pipelines
 
 A pipeline is a list of shell steps. A job names one pipeline, and every job of that pipeline runs
-the same steps in the same order. `default_pipeline` in `config.yaml` (or its legacy alias
-`default_preset`) picks the pipeline for jobs that do not name one.
+the same steps in the same order. `default_pipeline` in `config.yaml` picks the pipeline for jobs that do not name one.
 
 ```yaml
 # pipelines/default.yaml
@@ -218,7 +212,7 @@ Rules for pipeline inputs:
 - **Inheritance:** A pipeline using `extends:` inherits its base pipeline's `inputs:` and can add new
   inputs or override the `description` or `default` of an inherited input.
 - **Non-interactive entrypoints:** Pipelines configured as `server.default_pipeline`,
-  `linear.pipeline`, or `github_issues.pipeline` (or their legacy `preset` aliases) cannot declare
+  `linear.pipeline`, or `github_issues.pipeline` cannot declare
   required inputs (inputs without a `default:`), because issue trackers
   ([GitHub Issues](github-issues.md) and [Linear](linear.md)) cannot supply custom `vars`.
 - **Where inputs are supplied:**
@@ -322,7 +316,7 @@ Step trigger (short and mapping forms):
       environment: staging
 ```
 
-Top-level `on_merge` (accepts a single mapping or a list of mappings; legacy `preset:` is also accepted as an alias for `pipeline:`):
+Top-level `on_merge` (accepts a single mapping or a list of mappings):
 
 ```yaml
 on_merge:
@@ -652,7 +646,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
 | `JIDOKA_BASE_REF` | `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
 | `JIDOKA_JOB_ID` | The job's ID |
-| `JIDOKA_PRESET` | The pipeline's name |
+| `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
 | `JIDOKA_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `JIDOKA_INPUT_ENVIRONMENT` |
 | `JIDOKA_PARENT_JOB_ID` | The parent job's ID, when the job was started by a `trigger` step or `on_merge` |
@@ -701,7 +695,7 @@ schedule: "0 9 * * 1-5"   # optional; omit for manual-only
 timezone: UTC
 repo: owner/name
 base_branch: develop      # optional; defaults to the repository's default branch
-pipeline: default         # legacy alias: preset
+pipeline: default
 harness: codex            # optional; agy, claude, codex or pi
 model: gpt-5-codex        # optional
 runs_on: [linux, gpu]     # optional; overrides the pipeline's runs_on
@@ -713,4 +707,4 @@ The prompt goes here.
 
 Quote `schedule`, because a cron line can start with `*`. Omit `schedule` (and `timezone`) for a manual automation that runs only when triggered by hand or via API.
 
-`repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` (or its legacy alias `preset`) must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `jidoka.v1.AutomationService/RunAutomation` with a token and the automation's `name`, plus any of `prompt`, `repository`, `baseBranch`, `pipeline`, `harness`, `model`, `runsOn` and `inputs` to override that field for that run only. Every run appears as a normal job on the **Jobs** page.
+`repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `jidoka.v1.AutomationService/RunAutomation` with a token and the automation's `name`, plus any of `prompt`, `repository`, `baseBranch`, `pipeline`, `harness`, `model`, `runsOn` and `inputs` to override that field for that run only. Every run appears as a normal job on the **Jobs** page.

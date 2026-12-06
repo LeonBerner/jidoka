@@ -3,7 +3,7 @@ server:
   # public_url: https://jidoka.example.com
   # Relative paths are read from this file's directory. Jidoka writes its
   # state under .jidoka/, which init adds to .gitignore.
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
   default_pipeline: default
   run_timeout: 60m

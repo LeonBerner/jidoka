@@ -165,7 +165,7 @@ An install from before this layout keeps TOML config in `~/.jidoka`. To move it:
 1.  Run `jidoka init` in `/home/jidoka` for the new files.
 2.  Copy your settings from `~/.jidoka/config.toml` and `runner.toml` into
     `config.yaml` and `runner.yaml`, and your pipelines into `factory/pipelines/*.yaml`.
-3.  Stop both services. Move `~/.jidoka/server/tickets.db` to `.jidoka/tickets.db`
+3.  Stop both services. Move the SQLite file in `~/.jidoka/server/` to `.jidoka/jobs.db`
     and `~/.jidoka/runner.token` to `.jidoka/runner.token`, replacing the new ones,
     so job history and tokens carry over.
 4.  Start both services.
@@ -226,6 +226,6 @@ systemctl restart jidoka-control-plane jidoka-runner
 
 ## Back up
 
-Back up `.jidoka/tickets.db` with a consistent SQLite copy, and your factory
+Back up `.jidoka/jobs.db` with a consistent SQLite copy, and your factory
 directory. GitHub holds branches and pull requests, but not job history or the ledger.
 Run one control plane per database.

@@ -139,7 +139,7 @@ spec:
         app: jidoka-runner
     spec:
       serviceAccountName: jidoka-runner
-      # Time to report running work, so the tickets continue on the next runner.
+      # Time to report running work, so the jobs continue on the next runner.
       terminationGracePeriodSeconds: 90
       securityContext:
         runAsNonRoot: true

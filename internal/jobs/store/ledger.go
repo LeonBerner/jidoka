@@ -11,7 +11,7 @@ import (
 
 // Figures is what one job cost and how much help it needed.
 type Figures struct {
-	JobID          string   `json:"ticket_id"`
+	JobID          string   `json:"job_id"`
 	FeedbackRounds int      `json:"feedback_rounds"`
 	HumanCommits   *int     `json:"human_commits,omitempty"`
 	Tokens         int64    `json:"tokens"`

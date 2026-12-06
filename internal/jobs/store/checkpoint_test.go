@@ -87,7 +87,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resumedJob.State != jobs.Working {
-		t.Fatalf("resumedTicket.State = %q", resumedJob.State)
+		t.Fatalf("resumedJob.State = %q", resumedJob.State)
 	}
 	// Cannot rerun while working.
 	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "review"); !errors.Is(err, jobs.ErrStillWorking) {

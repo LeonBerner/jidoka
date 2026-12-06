@@ -59,7 +59,7 @@ test.describe("phone", () => {
   });
 
   test("a gate's step row keeps its chevron on one line", async ({ page }) => {
-    await open(page, "#/jobs/t_gate");
+    await open(page, "#/jobs/j_gate");
     const rows = page.locator("li[data-step] > button");
     await expect(rows.first()).toBeVisible();
     for (const row of await rows.all()) {
@@ -99,7 +99,7 @@ test.describe("desktop", () => {
   });
 
   test("pipeline nodes are one height and stay inside the pipeline", async ({ page }) => {
-    await open(page, "#/jobs/t_running");
+    await open(page, "#/jobs/j_running");
     const pipeline = page.locator("[data-pipeline]").first();
     const nodes = await box(pipeline.locator("li"));
     expect(nodes.length).toBeGreaterThan(1);
@@ -200,7 +200,7 @@ test.describe("desktop", () => {
   });
 
   test("a job's load error shows inside the page frame", async ({ page }) => {
-    await open(page, "#/jobs/t_gate", { scenario: "error" });
+    await open(page, "#/jobs/j_gate", { scenario: "error" });
     await expect(page.locator(".app-main [data-job-page] [role=alert]")).toBeVisible();
   });
 
@@ -223,7 +223,7 @@ test.describe("desktop", () => {
 });
 
 test.describe("loading", () => {
-  for (const hash of ["#/dashboard", "#/jobs", "#/jobs/t_gate", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
+  for (const hash of ["#/dashboard", "#/jobs", "#/jobs/j_gate", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
     test(`${hash} shows a still skeleton, not Loading text, while it loads`, async ({ page }) => {
       let release;
       const held = new Promise(resolve => { release = resolve; });

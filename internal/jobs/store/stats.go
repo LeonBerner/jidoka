@@ -205,7 +205,7 @@ type Stats struct {
 	CostPerMergedPR *float64     `json:"cost_per_merged_pr"`
 	MonthSpend      MonthSpend   `json:"month_spend"`
 	Daily           []StatsDay   `json:"daily"`
-	Pipelines       []StatsGroup `json:"presets"`
+	Pipelines       []StatsGroup `json:"pipelines"`
 	Repos           []StatsGroup `json:"repos"`
 	// Sources groups the jobs by where they came from, such as web or linear.
 	Sources    []StatsGroup   `json:"sources"`

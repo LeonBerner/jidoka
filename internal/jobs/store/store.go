@@ -85,7 +85,7 @@ type Job struct {
 	HumanCommits *int      `json:"human_commits,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 	// ParentJobID is the parent job that triggered this child job, if any.
-	ParentJobID string `json:"parent_ticket_id,omitempty"`
+	ParentJobID string `json:"parent_job_id,omitempty"`
 	// MergeSHA is the merge commit SHA passed to a child job triggered on_merge.
 	MergeSHA string `json:"merge_sha,omitempty"`
 	// Job is the job's lifecycle, which only jobs.Decide changes.
@@ -107,7 +107,7 @@ const (
 
 type Entry struct {
 	ID            int64      `json:"id"`
-	JobID         string     `json:"ticket_id"`
+	JobID         string     `json:"job_id"`
 	Kind          string     `json:"kind"`
 	Author        string     `json:"author"`
 	Body          string     `json:"body"`
@@ -574,7 +574,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 	if err != nil {
 		return Job{}, false, err
 	}
-	id = "t_" + id
+	id = "j_" + id
 	var job Job
 	created := false
 	err = s.inTx(ctx, func(tx transaction) error {
@@ -617,7 +617,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			return err
 		}
 		if request.IssueNumber != 0 {
-			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, "Working on this as ticket "+id+".", "", now); err != nil {
+			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, "Working on this as job "+id+".", "", now); err != nil {
 				return err
 			}
 		}
@@ -738,7 +738,7 @@ type FilterCounts struct {
 // JobPage is one page of jobs, with the total matching count and
 // whether more jobs follow this page.
 type JobPage struct {
-	Jobs      []Job        `json:"tickets"`
+	Jobs      []Job        `json:"jobs"`
 	Total     int          `json:"total"`
 	Limit     int          `json:"limit"`
 	Offset    int          `json:"offset"`

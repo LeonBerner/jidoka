@@ -54,7 +54,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job 
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || runReq == nil || runReq.JobID != created.Id {
-		t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Id, err)
+		t.Fatalf("assign = %+v (want job %s), err = %v", runReq, created.Id, err)
 	}
 	completion := runnerv1.Completion{
 		State:       string(runs.Waiting),
@@ -84,7 +84,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job 
 		t.Fatal(err)
 	}
 	if tk.State != jobs.Waiting {
-		t.Fatalf("ticket state = %q, want waiting", tk.State)
+		t.Fatalf("job state = %q, want waiting", tk.State)
 	}
 	return tk
 }
@@ -167,10 +167,10 @@ func TestGateApproveAndDeny(t *testing.T) {
 	if _, err := f.denyGate(t, plain.Id, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("deny of a working job: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if _, err := f.approveGate(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.approveGate(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("approve of a missing job: err = %v, want NOT_FOUND", err)
 	}
-	if _, err := f.denyGate(t, "t_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.denyGate(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("deny of a missing job: err = %v, want NOT_FOUND", err)
 	}
 
@@ -354,7 +354,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 		}
 		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || runReq == nil || runReq.JobID != created.Job.ID {
-			t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Job.ID, err)
+			t.Fatalf("assign = %+v (want job %s), err = %v", runReq, created.Job.ID, err)
 		}
 		if err := of.server.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
 			State:       string(runs.Waiting),
@@ -418,7 +418,7 @@ func TestGateApproveAfterReloadChanges(t *testing.T) {
 	fakegh.Install(t, "jidoka-bot")
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
-	pipelinesDir := filepath.Join(factoryDir, "presets")
+	pipelinesDir := filepath.Join(factoryDir, "pipelines")
 	if err := os.MkdirAll(pipelinesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +443,7 @@ steps:
     run: true
 `)
 	cfgPath := filepath.Join(dir, "config.yaml")
-	cfgYAML := "server:\n  listen: 127.0.0.1:0\n  factory: " + factoryDir + "\n  default_preset: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n"
+	cfgYAML := "server:\n  listen: 127.0.0.1:0\n  factory: " + factoryDir + "\n  default_pipeline: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +505,7 @@ steps:
 	// Start three waiting jobs on pipeline "feature".
 	tUpdated := pauseFeature("reload-updated")
 	tDeletedStep := pauseFeature("reload-deleted-step")
-	tDeletedPipeline := pauseFeature("reload-deleted-preset")
+	tDeletedPipeline := pauseFeature("reload-deleted-pipeline")
 
 	// Reload 1: keep gate step "approve-spec", rename following step to "build".
 	writePipeline("feature", `description: Feature with updated next step
@@ -554,7 +554,7 @@ steps:
 	}
 	stillWaiting, err := store.Job(t.Context(), tDeletedStep.ID)
 	if err != nil || stillWaiting.State != jobs.Waiting {
-		t.Fatalf("ticket should stay waiting after failed approve: %+v, err=%v", stillWaiting, err)
+		t.Fatalf("job should stay waiting after failed approve: %+v, err=%v", stillWaiting, err)
 	}
 	if hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.approved", tDeletedStep.ID, "") {
 		t.Fatalf("failed approve should not emit gate.approved audit record")
@@ -572,10 +572,10 @@ steps:
 		t.Fatalf("reload 3: %v", err)
 	}
 	if _, err := f.approveGate(t, tDeletedPipeline.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "feature") {
-		t.Fatalf("approve after preset removed: err = %v", err)
+		t.Fatalf("approve after pipeline removed: err = %v", err)
 	}
 	stillWaiting, err = store.Job(t.Context(), tDeletedPipeline.ID)
 	if err != nil || stillWaiting.State != jobs.Waiting {
-		t.Fatalf("ticket should stay waiting after missing-preset approve: %+v, err=%v", stillWaiting, err)
+		t.Fatalf("job should stay waiting after missing-pipeline approve: %+v, err=%v", stillWaiting, err)
 	}
 }

@@ -85,7 +85,7 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 
 	done := s.waitForState(t, started.Id, jobs.Done)
 	if done.PRState != jobs.PRMerged || done.BaseBranch != "feature/batch" {
-		t.Fatalf("done ticket = %+v", done)
+		t.Fatalf("done job = %+v", done)
 	}
 
 	// Verify step environment variables.

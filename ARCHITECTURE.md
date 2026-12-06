@@ -9,9 +9,7 @@ protocol in `api/runner/v1`.
 
 [GLOSSARY.md](GLOSSARY.md) defines every term. The ones this page relies on:
 
-- **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go
-  identifiers and the database's tables and columns no longer call a job a `ticket`, but the wire
-  formats, some flags and the default database file (`tickets.db`) still do.
+- **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`).
 - **Run:** one attempt to execute a job on a runner, from the first step to the last or to a
   gate. A job can have more than one run when it is retried, rerun, replied to, or resumed.
 - **Step:** one entry in a pipeline (a shell command, an agent, a gate or a trigger), run in
@@ -101,9 +99,9 @@ configured `details` file (up to `64 KiB`), captures a checkpoint (failing close
 or if git snapshotting fails), reports `RunWaiting` to the control plane, frees its runner slot,
 and deletes the workspace. The control plane stores the checkpoint and gate metadata, subtracts
 elapsed execution time from the job's running-time timeout budget (`remaining_timeout_ms`), and
-moves the ticket to `waiting` (or fails it immediately if the job came from an automation and the
+moves the job to `waiting` (or fails it immediately if the job came from an automation and the
 gate has no `timeout:`). Approving (via web UI, Run API, or MCP with `run` scope) atomically
-moves the ticket back to `working` with `resume_from_step` set to the step after the gate and
+moves the job back to `working` with `resume_from_step` set to the step after the gate and
 queues a run on any online runner matching `runs_on` and harnesses; that runner checks out the
 repo, restores the checkpoint against the pinned `BaseSHA`, and continues. Denying, cancelling,
 or passing `gate_timeout_at` (swept in `Engine.Tick` under `leader_leases`) transitions `waiting`
@@ -113,7 +111,7 @@ to `cancelled`.
 runner without calling back to the control plane (preserving sandbox isolation on Docker and
 Kubernetes runners). The runner attaches triggered pipelines to its run completion report (whether
 the run finishes or pauses at a gate), and the control plane creates each child job idempotently
-via `sources.Intake` (`source: trigger`, `parent_ticket_id`, and `JIDOKA_PARENT_JOB_ID`).
+via `sources.Intake` (`source: trigger`, `parent_job_id`, and `JIDOKA_PARENT_JOB_ID`).
 Top-level `on_merge:` rules fire once idempotently in the control plane whenever a non-cancelled
 parent job's pull request merges (via auto-merge, human merge, or already-merged at run
 completion), passing the landed merge commit SHA as `JIDOKA_MERGE_SHA`. Load-time validation
@@ -297,7 +295,7 @@ permissions are what limit a step.
 ## Configuration
 
 Jidoka runs from one directory, normally a git repository. `config.yaml`, `runner.yaml`, and
-`factory/` (pipelines, agents, prompts, scripts, automations; legacy `factory/presets/` is also supported) are committed there. `.jidoka/`
+`factory/` (pipelines, agents, prompts, scripts, automations) are committed there. `.jidoka/`
 holds the SQLite database, tokens, and workspaces, and git ignores it. Commands read the config
 in the current directory unless `--config` names one, and relative paths resolve from the
 config file's directory. Secrets come from the environment or secret files, never from
@@ -331,7 +329,7 @@ internal/forge/github  the GitHub forge, through the gh CLI with no shell (its i
 internal/forge/forgejo the Forgejo forge, through its REST API with the bot's token
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
-internal/factory       loads pipelines (and legacy presets), agents, prompts, scripts, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
+internal/factory       loads pipelines, agents, prompts, scripts, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
 internal/agentrunner   runner daemon and local, Docker and Kubernetes executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming

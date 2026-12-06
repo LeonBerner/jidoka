@@ -361,7 +361,7 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 	p.poll(t)
 	listed := p.jobs(t)
 	if len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	job := listed[0]
 	if job.Source != "linear" || job.Repo != "owner/repo" || job.Agent != "default" || job.Title != "Fix a1" || job.CreatedBy != "linear" {
@@ -405,7 +405,7 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -435,7 +435,7 @@ func TestADelegationStartsOneJob(t *testing.T) {
 	p.linear.set("a1", func(issue *fakeIssue) { issue.UpdatedAt = p.now })
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -446,7 +446,7 @@ func TestOnlyAllowedUsersStartJobsByDelegating(t *testing.T) {
 	p.linear.delegate("stranger", "ENG", "mallory", p.now)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	if want := `user "mallory" may not start jobs`; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
@@ -458,7 +458,7 @@ func TestTheFirstPollStartsNothingAlreadyAssigned(t *testing.T) {
 	p.linear.assign("old", "ENG", "octo", p.now.Add(-time.Hour))
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -472,7 +472,7 @@ func TestOnlyAllowedUsersInConnectedTeamsStartJobs(t *testing.T) {
 	p.linear.assign("outsider", "OPS", "mallory", p.now)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	for _, want := range []string{`user "mallory" may not start jobs`, "who assigned it is not known", `team "OPS" is not connected`} {
 		if !strings.Contains(p.log.String(), want) {
@@ -500,7 +500,7 @@ func TestARejectedNoRepositoryCommentDoesNotStopThePoll(t *testing.T) {
 	p.linear.assign("a1", "ENG", "octo", p.now.Add(time.Second))
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 || listed[0].Title != "Fix a1" {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	if want := "issue OPS-archived: comment failed"; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
@@ -530,7 +530,7 @@ func TestAnIssueDelegatedAsItIsCreatedIsGivenByItsCreator(t *testing.T) {
 		titles[job.Title] = true
 	}
 	if len(titles) != 2 || !titles["Fix made"] || !titles["Fix integrated"] {
-		t.Fatalf("tickets = %v", titles)
+		t.Fatalf("jobs = %v", titles)
 	}
 	if want := `user "mallory" may not start jobs`; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
@@ -552,7 +552,7 @@ func TestAnIssueWithTruncatedHistoryIsNotGivenByItsCreator(t *testing.T) {
 	})
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets = %v", listed)
+		t.Fatalf("jobs = %v", listed)
 	}
 	if want := "who assigned it is not known"; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
@@ -571,7 +571,7 @@ func TestADelegationInHistoryOutranksTheCreator(t *testing.T) {
 	p.linear.set("taken", func(issue *fakeIssue) { issue.Creator = &linearUser{ID: "octo"} })
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 || listed[0].Title != "Fix handed" {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -583,7 +583,7 @@ func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	p.linear.assign("again", "ENG", "octo", p.now)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -596,7 +596,7 @@ func TestTheHourlyCapHoldsAnAssignmentForALaterPoll(t *testing.T) {
 	p.linear.assign("second", "ENG", "octo", p.now.Add(time.Second))
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	p.now = p.now.Add(time.Hour)
 	p.poll(t)
@@ -615,7 +615,7 @@ func TestSameTimestampAssignmentsWaitPastTheHourlyCap(t *testing.T) {
 	p.linear.delegate("second", "ENG", "octo", shared)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("poll 1 tickets = %+v, want 1", listed)
+		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
 	}
 
 	p.now = p.now.Add(time.Hour)
@@ -626,7 +626,7 @@ func TestSameTimestampAssignmentsWaitPastTheHourlyCap(t *testing.T) {
 		titles[job.Title] = true
 	}
 	if len(listed) != 2 || !titles["Fix first"] || !titles["Fix second"] {
-		t.Fatalf("poll 2 tickets = %+v, want both same-timestamp assignments started once", listed)
+		t.Fatalf("poll 2 jobs = %+v, want both same-timestamp assignments started once", listed)
 	}
 	for _, id := range []string{"first", "second"} {
 		if comments := p.linear.comments[id]; len(comments) != 1 || comments[0] != acknowledgement {
@@ -641,7 +641,7 @@ func TestSameTimestampAssignmentsWaitPastTheHourlyCap(t *testing.T) {
 	}
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 2 {
-		t.Fatalf("poll 3 tickets = %+v, want 2", listed)
+		t.Fatalf("poll 3 jobs = %+v, want 2", listed)
 	}
 	var lastAssignedQuery string
 	for _, query := range p.linear.queries {
@@ -680,7 +680,7 @@ func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
 		t.Fatalf("poll 1 err = %v, want context.Canceled", err)
 	}
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("poll 1 tickets = %+v, want 1", listed)
+		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
 	}
 
 	// On the next poll (immediately, within the same hour), the second assignment
@@ -693,7 +693,7 @@ func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
 		titles[job.Title] = true
 	}
 	if len(listed) != 2 || !titles["Fix first"] || !titles["Fix second"] {
-		t.Fatalf("poll 2 tickets = %+v, want both same-timestamp assignments started once", listed)
+		t.Fatalf("poll 2 jobs = %+v, want both same-timestamp assignments started once", listed)
 	}
 	for _, id := range []string{"first", "second"} {
 		if comments := p.linear.comments[id]; len(comments) != 1 || comments[0] != acknowledgement {
@@ -714,7 +714,7 @@ func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testin
 	p.linear.delegate("busy", "ENG", "octo", p.now)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("initial tickets = %+v, want 1", listed)
+		t.Fatalf("initial jobs = %+v, want 1", listed)
 	}
 
 	// Add a routable issue and an unrouted issue at the exact same timestamp.
@@ -726,7 +726,7 @@ func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testin
 	p.linear.delegate("lost", "OPS", "octo", shared)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("poll 1 tickets = %+v, want 1", listed)
+		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
 	}
 	if comments := p.linear.news("lost"); len(comments) != 1 {
 		t.Fatalf("poll 1 unrouted comments = %q, want 1", comments)
@@ -735,7 +735,7 @@ func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testin
 	p.now = p.now.Add(time.Hour)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 2 {
-		t.Fatalf("poll 2 tickets = %+v, want 2", listed)
+		t.Fatalf("poll 2 jobs = %+v, want 2", listed)
 	}
 	if comments := p.linear.news("lost"); len(comments) != 1 {
 		t.Fatalf("poll 2 unrouted comments = %q, want 1 (no duplicate comment)", comments)
@@ -829,7 +829,7 @@ func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at t
 	p.poll(t)
 	listed := p.jobs(t)
 	if len(listed) != 1 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	return listed[0]
 }
@@ -1339,7 +1339,7 @@ func TestAProjectMappingWorksWithNoTeams(t *testing.T) {
 	p.linear.inProject("air", "p-air", "Airtime")
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 || listed[0].Repo != "acme/airtime" {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -1352,7 +1352,7 @@ func TestAnIssueThatMapsToNoRepositoryIsToldOnce(t *testing.T) {
 	p.linear.inProject("lost", "p-slip", "Slip")
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets = %+v", listed)
+		t.Fatalf("jobs = %+v", listed)
 	}
 	if want := `issue OPS-lost ignored: project "Slip" and team "OPS" are not connected`; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
@@ -1426,13 +1426,13 @@ func TestLinearPipelineLabelRouting(t *testing.T) {
 	p.linear.delegate("spec", "ENG", "octo", p.now.Add(time.Second))
 	p.linear.setLabels("spec", "feature", " Pipeline: spec-and-build ")
 
-	// 3. Legacy preset:<name> alias with uppercase prefix -> routes to cross-model-review.
+	// 3. PIPELINE:<name> with an uppercase prefix -> routes to cross-model-review.
 	p.linear.delegate("review", "ENG", "octo", p.now.Add(2*time.Second))
-	p.linear.setLabels("review", "PRESET:cross-model-review")
+	p.linear.setLabels("review", "PIPELINE:cross-model-review")
 
 	// 4. Duplicate labels agreeing on the same pipeline -> accepted cleanly.
 	p.linear.delegate("agree", "ENG", "octo", p.now.Add(3*time.Second))
-	p.linear.setLabels("agree", "pipeline:spec-and-build", "preset:spec-and-build")
+	p.linear.setLabels("agree", "pipeline:spec-and-build", "pipeline:spec-and-build")
 
 	p.poll(t)
 
@@ -1441,13 +1441,13 @@ func TestLinearPipelineLabelRouting(t *testing.T) {
 		byTitle[tk.Title] = tk
 	}
 	if len(byTitle) != 4 {
-		t.Fatalf("tickets = %+v, want 4", byTitle)
+		t.Fatalf("jobs = %+v, want 4", byTitle)
 	}
 	if got := byTitle["Fix plain"].Agent; got != "default" {
 		t.Fatalf("plain pipeline = %q, want default", got)
 	}
 	if tk := byTitle["Fix spec"]; tk.Agent != "spec-and-build" || tk.Vars["region"] != "us-east-1" {
-		t.Fatalf("spec ticket = %+v, want agent=spec-and-build vars[region]=us-east-1", tk)
+		t.Fatalf("spec job = %+v, want agent=spec-and-build vars[region]=us-east-1", tk)
 	}
 	if got := byTitle["Fix review"].Agent; got != "cross-model-review" {
 		t.Fatalf("review pipeline = %q, want cross-model-review", got)
@@ -1498,7 +1498,7 @@ func TestLinearPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 
 	// 3. Conflicting pipeline: and pipeline: labels.
 	p.linear.delegate("conflict", "ENG", "octo", p.now.Add(2*time.Second))
-	p.linear.setLabels("conflict", "pipeline:spec-and-build", "preset:cross-model-review")
+	p.linear.setLabels("conflict", "pipeline:spec-and-build", "pipeline:cross-model-review")
 
 	// 4. Empty pipeline name after prefix.
 	p.linear.delegate("empty", "ENG", "octo", p.now.Add(3*time.Second))
@@ -1551,7 +1551,7 @@ func TestLinearPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 		}
 	}
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets after repeat poll = %+v, want 0", listed)
+		t.Fatalf("jobs after repeat poll = %+v, want 0", listed)
 	}
 
 	// Fixing the label on "unknown" causes the next poll to start the job with the valid pipeline.
@@ -1561,7 +1561,7 @@ func TestLinearPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 	p.poll(t)
 	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Title != "Fix unknown" || listed[0].Agent != "spec-and-build" {
-		t.Fatalf("tickets after fixing label = %+v, want Fix unknown with spec-and-build", listed)
+		t.Fatalf("jobs after fixing label = %+v, want Fix unknown with spec-and-build", listed)
 	}
 }
 
@@ -1575,7 +1575,7 @@ func TestLinearInvalidPipelineLiveReload(t *testing.T) {
 	p.linear.setLabels("live", "pipeline:spec-and-build")
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("tickets before reload = %+v, want 0", listed)
+		t.Fatalf("jobs before reload = %+v, want 0", listed)
 	}
 	if comments := p.linear.news("live"); len(comments) != 1 || !strings.Contains(comments[0], `pipeline "spec-and-build" does not exist`) {
 		t.Fatalf("comments before reload = %q", comments)
@@ -1594,6 +1594,6 @@ func TestLinearInvalidPipelineLiveReload(t *testing.T) {
 	p.poll(t)
 	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Agent != "spec-and-build" {
-		t.Fatalf("tickets after live reload = %+v, want spec-and-build", listed)
+		t.Fatalf("jobs after live reload = %+v, want spec-and-build", listed)
 	}
 }

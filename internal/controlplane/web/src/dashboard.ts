@@ -292,14 +292,14 @@ export function touchParts(touches: { replies?: number; reruns?: number; reviews
   ].join(", ");
 }
 
-// autoMergeRate returns the share of merge-gate evaluated tickets that
+// autoMergeRate returns the share of merge-gate evaluated jobs that
 // auto-merged with zero human reviews, or NaN when none were evaluated.
 export function autoMergeRate(mergeGate: { evaluated?: number; autoMerged?: number } | null | undefined): number {
   const evaluated = mergeGate?.evaluated || 0;
   return evaluated > 0 ? (mergeGate?.autoMerged || 0) / evaluated : NaN;
 }
 
-// mergeGateRiskParts summarises evaluated tickets by risk level.
+// mergeGateRiskParts summarises evaluated jobs by risk level.
 export function mergeGateRiskParts(mergeGate: { evaluated?: number; lowRisk?: number; mediumRisk?: number; highRisk?: number } | null | undefined): string {
   if (!mergeGate || !((mergeGate.evaluated || 0) > 0)) return "";
   return [

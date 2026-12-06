@@ -45,7 +45,7 @@ func (s *stubGitHubTracker) States(context.Context, []string) (map[string]source
 func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	intake := linearIntake(t, "owner/alpha", "owner/beta")
 	base := config.Config{
-		Server: config.Server{LegacyDefaultPreset: "default"},
+		Server: config.Server{DefaultPipeline: "default"},
 		GitHub: config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha", "owner/beta"}},
 		GitHubIssues: config.GitHubIssues{
 			AllowedUsers: []string{"alice"},
@@ -85,9 +85,9 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 
 	// Unknown pipeline is rejected.
 	badPipeline := base
-	badPipeline.GitHubIssues.LegacyPreset = "nonexistent"
+	badPipeline.GitHubIssues.Pipeline = "nonexistent"
 	if _, err := githubIssuesPoller(badPipeline, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
-		t.Fatalf("bad preset err = %v", err)
+		t.Fatalf("bad pipeline err = %v", err)
 	}
 
 	// Missing credentials without app or GH_TOKEN is rejected.
@@ -174,9 +174,9 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	// 1. Enable github_issues via reload.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -205,9 +205,9 @@ github_issues:
 	// 2. Update github_issues settings via reload.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -238,9 +238,9 @@ github_issues:
 	// 3. Invalid github_issues config rejects reload and preserves previous poller.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -250,10 +250,10 @@ github:
 
 github_issues:
   allowed_users: [alice]
-  preset: missing-preset
+  pipeline: missing-pipeline
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
-	if status != http.StatusBadRequest || !strings.Contains(errMsg, "missing-preset") {
+	if status != http.StatusBadRequest || !strings.Contains(errMsg, "missing-pipeline") {
 		t.Fatalf("invalid reload = %d %q", status, errMsg)
 	}
 	if got := rf.server.state().githubIssues; got != poller {
@@ -263,9 +263,9 @@ github_issues:
 	// 4. Disable github_issues via reload.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -322,7 +322,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	}
 
 	base := config.Config{
-		Server: config.Server{LegacyDefaultPreset: "default"},
+		Server: config.Server{DefaultPipeline: "default"},
 		GitHub: config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha"}},
 		GitHubIssues: config.GitHubIssues{
 			AllowedUsers: []string{"alice"},
@@ -332,23 +332,23 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 
 	// Pipeline with only optional inputs (including empty-string default) is accepted via fallback.
 	if poller, err := githubIssuesPoller(base, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
-		t.Fatalf("optional-input fallback preset rejected: poller = %v, err = %v", poller, err)
+		t.Fatalf("optional-input fallback pipeline rejected: poller = %v, err = %v", poller, err)
 	}
 
-	// Explicit github_issues.preset with only optional inputs is accepted by New.
+	// Explicit github_issues.pipeline with only optional inputs is accepted by New.
 	optCfg := base
-	optCfg.GitHubIssues.LegacyPreset = "optional"
+	optCfg.GitHubIssues.Pipeline = "optional"
 	srv, err := New(optCfg, Stores{Jobs: intake.Store}, loaded, "v1", io.Discard)
 	if err != nil {
-		t.Fatalf("New with optional-input github_issues.preset failed: %v", err)
+		t.Fatalf("New with optional-input github_issues.pipeline failed: %v", err)
 	}
 	if srv.githubIssues == nil || srv.githubIssues.Rules.DefaultPipeline != "optional" {
-		t.Fatalf("srv.githubIssues = %+v, want preset optional", srv.githubIssues)
+		t.Fatalf("srv.githubIssues = %+v, want pipeline optional", srv.githubIssues)
 	}
 
-	// Explicit github_issues.preset with required inputs is rejected by githubIssuesPoller and New.
+	// Explicit github_issues.pipeline with required inputs is rejected by githubIssuesPoller and New.
 	explicitCfg := base
-	explicitCfg.GitHubIssues.LegacyPreset = "deploy"
+	explicitCfg.GitHubIssues.Pipeline = "deploy"
 	if _, err := githubIssuesPoller(explicitCfg, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
@@ -364,7 +364,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 
 	// Multiple required inputs are listed in sorted order.
 	multiCfg := base
-	multiCfg.GitHubIssues.LegacyPreset = "multi"
+	multiCfg.GitHubIssues.Pipeline = "multi"
 	if _, err := New(multiCfg, Stores{Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"multi"`) ||
@@ -372,9 +372,9 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 		t.Fatalf("New multiple required inputs err = %v", err)
 	}
 
-	// Fallback server.default_preset with required inputs is rejected by githubIssuesPoller and New.
+	// Fallback server.default_pipeline with required inputs is rejected by githubIssuesPoller and New.
 	fallbackCfg := base
-	fallbackCfg.Server.LegacyDefaultPreset = "deploy"
+	fallbackCfg.Server.DefaultPipeline = "deploy"
 	if _, err := githubIssuesPoller(fallbackCfg, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
@@ -391,7 +391,7 @@ func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
 	rf := newReloadFixture(t)
 
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "optional.yaml"), `description: Optional inputs preset.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "optional.yaml"), `description: Optional inputs pipeline.
 inputs:
   notes:
     description: Optional notes
@@ -403,7 +403,7 @@ steps:
   - name: work
     run: echo optional
 `)
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "deploy.yaml"), `description: Deploy preset.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "deploy.yaml"), `description: Deploy pipeline.
 inputs:
   environment:
     description: Target environment
@@ -415,9 +415,9 @@ steps:
 	// 1. Enable github_issues with a pipeline that only declares optional inputs (including empty-string default).
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -427,24 +427,24 @@ github:
 
 github_issues:
   allowed_users: [alice]
-  preset: optional
+  pipeline: optional
 `)
 	status, _, errMsg := rf.postReload(t, rf.token)
 	if status != http.StatusOK {
-		t.Fatalf("enable optional preset reload failed: %d %q", status, errMsg)
+		t.Fatalf("enable optional pipeline reload failed: %d %q", status, errMsg)
 	}
 	prevPoller := rf.server.state().githubIssues
 	prevFactory := rf.server.state().factory
 	if prevPoller == nil || prevPoller.Rules.DefaultPipeline != "optional" {
-		t.Fatalf("active poller = %+v, want preset optional", prevPoller)
+		t.Fatalf("active poller = %+v, want pipeline optional", prevPoller)
 	}
 
-	// 2. Pointing github_issues.preset to a pipeline with required inputs is rejected and preserves previous state.
+	// 2. Pointing github_issues.pipeline to a pipeline with required inputs is rejected and preserves previous state.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -454,26 +454,26 @@ github:
 
 github_issues:
   allowed_users: [alice]
-  preset: deploy
+  pipeline: deploy
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusBadRequest ||
 		!strings.Contains(errMsg, "github_issues.pipeline") ||
 		!strings.Contains(errMsg, `"deploy"`) ||
 		!strings.Contains(errMsg, "required inputs (environment)") {
-		t.Fatalf("reload pointing to required-input preset = %d %q", status, errMsg)
+		t.Fatalf("reload pointing to required-input pipeline = %d %q", status, errMsg)
 	}
-	if st := rf.server.state(); st.githubIssues != prevPoller || st.config.GitHubIssues.LegacyPreset != "optional" || st.factory != prevFactory {
-		t.Fatalf("failed reload altered active state: pollerSame=%v preset=%q factorySame=%v",
-			st.githubIssues == prevPoller, st.config.GitHubIssues.LegacyPreset, st.factory == prevFactory)
+	if st := rf.server.state(); st.githubIssues != prevPoller || st.config.GitHubIssues.Pipeline != "optional" || st.factory != prevFactory {
+		t.Fatalf("failed reload altered active state: pollerSame=%v pipeline=%q factorySame=%v",
+			st.githubIssues == prevPoller, st.config.GitHubIssues.Pipeline, st.factory == prevFactory)
 	}
 
-	// 3. Adding a required input to the currently configured github_issues.preset is rejected and preserves previous state.
+	// 3. Adding a required input to the currently configured github_issues.pipeline is rejected and preserves previous state.
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -483,9 +483,9 @@ github:
 
 github_issues:
   allowed_users: [alice]
-  preset: optional
+  pipeline: optional
 `)
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "optional.yaml"), `description: Optional inputs preset turned required.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "optional.yaml"), `description: Optional inputs pipeline turned required.
 inputs:
   notes:
     description: Optional notes
@@ -501,18 +501,18 @@ steps:
 		!strings.Contains(errMsg, "github_issues.pipeline") ||
 		!strings.Contains(errMsg, `"optional"`) ||
 		!strings.Contains(errMsg, "required inputs (target)") {
-		t.Fatalf("reload adding required input to active preset = %d %q", status, errMsg)
+		t.Fatalf("reload adding required input to active pipeline = %d %q", status, errMsg)
 	}
-	if st := rf.server.state(); st.githubIssues != prevPoller || st.config.GitHubIssues.LegacyPreset != "optional" || st.factory != prevFactory {
-		t.Fatalf("failed reload altered active state: pollerSame=%v preset=%q factorySame=%v",
-			st.githubIssues == prevPoller, st.config.GitHubIssues.LegacyPreset, st.factory == prevFactory)
+	if st := rf.server.state(); st.githubIssues != prevPoller || st.config.GitHubIssues.Pipeline != "optional" || st.factory != prevFactory {
+		t.Fatalf("failed reload altered active state: pollerSame=%v pipeline=%q factorySame=%v",
+			st.githubIssues == prevPoller, st.config.GitHubIssues.Pipeline, st.factory == prevFactory)
 	}
 	if gotPipeline, ok := rf.server.state().factory.Pipeline("optional"); !ok || len(gotPipeline.RequiredInputs()) != 0 {
-		t.Fatalf("active factory optional preset mutated: ok=%v required=%v", ok, gotPipeline.RequiredInputs())
+		t.Fatalf("active factory optional pipeline mutated: ok=%v required=%v", ok, gotPipeline.RequiredInputs())
 	}
 
-	// 4. Adding a required input to fallback server.default_preset is rejected and preserves previous state.
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "optional.yaml"), `description: Optional inputs preset.
+	// 4. Adding a required input to fallback server.default_pipeline is rejected and preserves previous state.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "optional.yaml"), `description: Optional inputs pipeline.
 inputs:
   notes:
     default: ""
@@ -522,9 +522,9 @@ steps:
 `)
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -537,15 +537,15 @@ github_issues:
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK {
-		t.Fatalf("switch to fallback default_preset failed: %d %q", status, errMsg)
+		t.Fatalf("switch to fallback default_pipeline failed: %d %q", status, errMsg)
 	}
 	fallbackPoller := rf.server.state().githubIssues
 	fallbackFactory := rf.server.state().factory
 	if fallbackPoller == nil || fallbackPoller.Rules.DefaultPipeline != "default" {
-		t.Fatalf("fallback poller = %+v, want preset default", fallbackPoller)
+		t.Fatalf("fallback poller = %+v, want pipeline default", fallbackPoller)
 	}
 
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "default.yaml"), `description: Default preset with required input.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), `description: Default pipeline with required input.
 inputs:
   env:
     description: Required env
@@ -555,7 +555,7 @@ steps:
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusBadRequest || !strings.Contains(errMsg, "required inputs (env)") {
-		t.Fatalf("reload adding required input to fallback default_preset = %d %q", status, errMsg)
+		t.Fatalf("reload adding required input to fallback default_pipeline = %d %q", status, errMsg)
 	}
 	if st := rf.server.state(); st.githubIssues != fallbackPoller || st.factory != fallbackFactory {
 		t.Fatalf("failed fallback reload altered active state")
@@ -605,9 +605,9 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	// Enable github_issues in config.yaml (with only default pipeline in factory).
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:
@@ -652,14 +652,14 @@ github_issues:
 	}
 	listed, err := rf.server.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil || len(listed) != 0 {
-		t.Fatalf("tickets before reload = (%+v, %v), want 0", listed, err)
+		t.Fatalf("jobs before reload = (%+v, %v), want 0", listed, err)
 	}
 	if comments := tracker.comments["owner/alpha#1"]; len(comments) != 1 || !strings.Contains(comments[0], `pipeline "spec-and-build" does not exist`) {
 		t.Fatalf("comments before reload = %q", comments)
 	}
 
 	// 2. Add spec-and-build.yaml to the factory and run live reload (without changing config.yaml).
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "spec-and-build.yaml"), `description: Spec and build pipeline.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "spec-and-build.yaml"), `description: Spec and build pipeline.
 steps:
   - name: work
     run: echo spec-and-build
@@ -680,11 +680,11 @@ steps:
 	}
 	listed, err = rf.server.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil || len(listed) != 1 || listed[0].Agent != "spec-and-build" {
-		t.Fatalf("tickets after adding pipeline = (%+v, %v), want 1 with spec-and-build", listed, err)
+		t.Fatalf("jobs after adding pipeline = (%+v, %v), want 1 with spec-and-build", listed, err)
 	}
 
 	// 3. Reload spec-and-build to declare a required input -> new issue carrying pipeline:spec-and-build is rejected.
-	writeFile(t, filepath.Join(rf.factoryDir, "presets", "spec-and-build.yaml"), `description: Spec and build requiring input.
+	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "spec-and-build.yaml"), `description: Spec and build requiring input.
 inputs:
   environment:
     description: Target environment
@@ -714,7 +714,7 @@ steps:
 	}
 	listed, err = rf.server.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil || len(listed) != 1 {
-		t.Fatalf("tickets after requiring input = (%+v, %v), want still 1", listed, err)
+		t.Fatalf("jobs after requiring input = (%+v, %v), want still 1", listed, err)
 	}
 	if comments := tracker.comments["owner/alpha#2"]; len(comments) != 1 || !strings.Contains(comments[0], `required inputs (environment)`) {
 		t.Fatalf("comments after requiring input = %q", comments)

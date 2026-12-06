@@ -123,7 +123,7 @@ linear:
 | --- | --- |
 | `app_user_id` | The Jidoka app's Linear user. Delegating or assigning an issue to it starts a job |
 | `allowed_users` | The Linear user IDs who may start jobs. A delegation or assignment by anyone else is ignored |
-| `pipeline` | The default pipeline Linear jobs use (legacy alias: `preset`). Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`). Can be overridden per issue with a `pipeline:<name>` label |
+| `pipeline` | The default pipeline Linear jobs use. Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`). Can be overridden per issue with a `pipeline:<name>` label |
 | `projects` | Linear project, by name or ID, to repository. Names match in any case. Each repository must be in `github.repositories` or **Settings → Projects** |
 | `teams` | Linear team key to repository, for issues whose project is not in `projects`. Each repository must be in `github.repositories` or **Settings → Projects** |
 | `poll_interval` | Time between polls. Defaults to `60s`, and must be at least `10s` |
@@ -175,13 +175,13 @@ the client ID and secret win.
 
 By default, Linear jobs run the `linear.pipeline` configured in `config.yaml` (or
 `server.default_pipeline` if unset). To run a different pipeline for a specific issue, add a
-`pipeline:<name>` label to the issue (legacy alias: `preset:<name>`, matched case-insensitively on
-the prefix with whitespace trimmed), such as `pipeline:spec-and-build` or
+`pipeline:<name>` label to the issue (matched case-insensitively on the prefix with whitespace
+trimmed), such as `pipeline:spec-and-build` or
 `pipeline:cross-model-review`.
 
 - The named pipeline is validated against the currently loaded factory pipelines (including changes
   applied live with `jidoka reload`).
-- If an issue has multiple `pipeline:` / `preset:` labels naming different pipelines, names a
+- If an issue has multiple `pipeline:` labels naming different pipelines, names a
   pipeline that does not exist, or names a pipeline declaring required
   [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Jidoka does not start a job
   and does not fall back to the default pipeline. Instead, it comments on the issue explaining why

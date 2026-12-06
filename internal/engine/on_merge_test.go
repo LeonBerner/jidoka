@@ -43,7 +43,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		Pipelines: map[string]factory.Pipeline{
 			"feature": {
 				Name:        "feature",
-				Description: "Feature preset that deploys on merge.",
+				Description: "Feature pipeline that deploys on merge.",
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Env", Default: strPtr("dev")},
 					"region":      {Description: "Region", Default: strPtr("us-east-1")},
@@ -59,7 +59,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 			},
 			"multi": {
 				Name:        "multi",
-				Description: "Multi-target on_merge preset.",
+				Description: "Multi-target on_merge pipeline.",
 				Inputs: map[string]factory.Input{
 					"region": {Description: "Region", Default: strPtr("us-east-1")},
 				},
@@ -75,7 +75,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 			},
 			"deploy": {
 				Name:        "deploy",
-				Description: "Deploy preset.",
+				Description: "Deploy pipeline.",
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Required env"},
 					"region":      {Description: "Optional region", Default: strPtr("eu-west-1")},
@@ -87,7 +87,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 			},
 			"notify": {
 				Name:        "notify",
-				Description: "Notify release preset.",
+				Description: "Notify release pipeline.",
 				Steps: []runnerv1.Step{
 					{Name: "notify", Run: "true"},
 				},
@@ -161,11 +161,11 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 	fullVars := map[string]string{"repo": "owner/repo"}
 	maps.Copy(fullVars, vars)
 	parent, created, err := e.intake.Run(ctx, sources.RunRequest{
-		Key:          key,
-		LegacyPreset: pipeline,
-		Vars:         fullVars,
-		Prompt:       prompt,
-		Origin:       jobstore.OriginAPI,
+		Key:      key,
+		Pipeline: pipeline,
+		Vars:     fullVars,
+		Prompt:   prompt,
+		Origin:   jobstore.OriginAPI,
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
@@ -220,7 +220,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("child origin/source = %q/%q, want trigger/trigger", child.Origin, child.Source)
 	}
 	if child.ParentJobID != parent.ID {
-		t.Fatalf("child.ParentTicketID = %q, want %q", child.ParentJobID, parent.ID)
+		t.Fatalf("child.ParentJobID = %q, want %q", child.ParentJobID, parent.ID)
 	}
 	if child.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child.SourceURL = %q", child.SourceURL)
@@ -271,7 +271,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
 	if childReq.MergeSHA != env.pull.MergeSHA || childReq.ParentJobID != parent.ID {
-		t.Fatalf("childReq MergeSHA=%q ParentTicketID=%q", childReq.MergeSHA, childReq.ParentJobID)
+		t.Fatalf("childReq MergeSHA=%q ParentJobID=%q", childReq.MergeSHA, childReq.ParentJobID)
 	}
 	ws, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
 		Request:     *childReq,
@@ -430,7 +430,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 		key := "on_merge:" + parent.ID + ":" + string(rune('0'+idx)) + ":" + wantPipeline
 		got, err := env.store.JobBySourceKey(ctx, key)
 		if err != nil || got.ID != children[idx].ID {
-			t.Fatalf("TicketBySourceKey(%q) = %+v, err=%v (want %s)", key, got, err, children[idx].ID)
+			t.Fatalf("JobBySourceKey(%q) = %+v, err=%v (want %s)", key, got, err, children[idx].ID)
 		}
 	}
 }
@@ -706,7 +706,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		Pipelines: map[string]factory.Pipeline{
 			"feature": {
 				Name:        "feature",
-				Description: "Feature preset inheriting environment to on_merge deploy.",
+				Description: "Feature pipeline inheriting environment to on_merge deploy.",
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Env", Default: strPtr("staging")},
 				},
@@ -719,7 +719,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 			},
 			"deploy": {
 				Name:        "deploy",
-				Description: "Deploy preset requiring environment.",
+				Description: "Deploy pipeline requiring environment.",
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Required env"},
 				},
@@ -742,20 +742,20 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	// Empty caller override for inherited required input is rejected up front instead
 	// of producing a parent job that silently drops its on_merge child.
 	if _, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:          "onmerge-empty-env",
-		LegacyPreset: "feature",
-		Vars:         map[string]string{"repo": "owner/repo", "environment": ""},
-		Prompt:       "Empty env should fail",
+		Key:      "onmerge-empty-env",
+		Pipeline: "feature",
+		Vars:     map[string]string{"repo": "owner/repo", "environment": ""},
+		Prompt:   "Empty env should fail",
 	}, "alice"); !errors.Is(err, sources.ErrInvalidRequest) {
 		t.Fatalf("Run with empty inherited input err = %v, want ErrInvalidRequest", err)
 	}
 
 	// Default value is preserved and delivered cleanly to the on_merge child.
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
-		Key:          "onmerge-default-env",
-		LegacyPreset: "feature",
-		Vars:         map[string]string{"repo": "owner/repo"},
-		Prompt:       "Default env should trigger deploy",
+		Key:      "onmerge-default-env",
+		Pipeline: "feature",
+		Vars:     map[string]string{"repo": "owner/repo"},
+		Prompt:   "Default env should trigger deploy",
 	}, "alice")
 	if err != nil {
 		t.Fatalf("Run with default env: %v", err)

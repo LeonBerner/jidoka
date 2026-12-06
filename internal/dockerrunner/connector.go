@@ -428,7 +428,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	// A container cannot ask the control plane for a new GitHub App token
 	// between steps, so the token it starts with must last the whole run.
 	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
-		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Docker run keeps, which lasts %s; set the preset's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
+		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Docker run keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
 	}
 	token, err := runner.RunToken(request, c.getEnv("GH_TOKEN"))
 	if err != nil {

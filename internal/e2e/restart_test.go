@@ -37,6 +37,6 @@ func TestControlPlaneRestartDoesNotDisturbARun(t *testing.T) {
 	}
 	listed, err := s.store.ListJobs(t.Context(), jobstore.JobFilter{})
 	if err != nil || len(listed) != 1 {
-		t.Fatalf("tickets = %+v, err = %v", listed, err)
+		t.Fatalf("jobs = %+v, err = %v", listed, err)
 	}
 }

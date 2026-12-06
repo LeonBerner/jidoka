@@ -62,7 +62,7 @@ func newFixture(t *testing.T) *fixture {
 func testConfig() config.Config {
 	var loaded config.Config
 	loaded.Server.Listen = "127.0.0.1:0"
-	loaded.Server.LegacyDefaultPreset = "default"
+	loaded.Server.DefaultPipeline = "default"
 	loaded.GitHub.Handle = "jidoka-bot"
 	return loaded
 }
@@ -130,7 +130,7 @@ func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 	loaded = testConfig()
-	loaded.Server.LegacyDefaultPreset = "ghost"
+	loaded.Server.DefaultPipeline = "ghost"
 	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "default_pipeline") {
 		t.Fatalf("error = %v", err)
 	}
@@ -274,14 +274,14 @@ func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
 
 	loaded := testFactory()
 	loaded.Updates = []factory.FileUpdate{
-		{Path: "presets/default.yaml", Status: factory.FileOutdated},
+		{Path: "pipelines/default.yaml", Status: factory.FileOutdated},
 		{Path: "scripts/publish.sh", Status: factory.FileEdited},
 	}
 	var log bytes.Buffer
 	if _, err := New(testConfig(), stores, loaded, "v1.2.3", &log); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"jidoka: warning:", "presets/default.yaml", "scripts/publish.sh (edited)", "jidoka factory upgrade"} {
+	for _, want := range []string{"jidoka: warning:", "pipelines/default.yaml", "scripts/publish.sh (edited)", "jidoka factory upgrade"} {
 		if !strings.Contains(log.String(), want) {
 			t.Fatalf("log missing %q: %q", want, log.String())
 		}
@@ -330,7 +330,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	select {
 	case payload := <-received:
 		wantURL := "https://jidoka.example.com/#/jobs/" + run.JobID
-		if payload["ticket_id"] != run.JobID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != string(jobs.Failed) || payload["created_by"] != "alice" || payload["url"] != wantURL {
+		if payload["job_id"] != run.JobID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != string(jobs.Failed) || payload["created_by"] != "alice" || payload["url"] != wantURL {
 			t.Fatalf("payload = %+v", payload)
 		}
 		text, _ := payload["text"].(string)

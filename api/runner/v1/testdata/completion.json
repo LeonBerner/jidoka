@@ -55,7 +55,7 @@
   "triggers": [
     {
       "step": "docs",
-      "preset": "docs",
+      "pipeline": "docs",
       "vars": {
         "topic": "api"
       }

@@ -39,8 +39,8 @@ func writeConfigFile(t *testing.T, directory, name, body string) string {
 func writeStartConfig(t *testing.T) string {
 	t.Helper()
 	directory := t.TempDir()
-	writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
-	return writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n")
+	writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
+	return writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n")
 }
 
 type cancelOnListen struct {
@@ -114,7 +114,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		configPath := writeStartConfig(t)
-		db, err := database.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
+		db, err := database.Open(filepath.Join(filepath.Dir(configPath), "jobs.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +143,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		fakegh.Install(t, "jidoka-bot")
 		t.Setenv("GH_TOKEN", "fixture")
 		configPath := writeStartConfig(t)
-		db, err := database.Open(filepath.Join(filepath.Dir(configPath), "tickets.db"))
+		db, err := database.Open(filepath.Join(filepath.Dir(configPath), "jobs.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -166,9 +166,9 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		t.Setenv("GH_TOKEN", "")
 		t.Setenv("GITHUB_TOKEN", "")
 		directory := t.TempDir()
-		writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
+		writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
 		writeTestRSAKey(t, directory, "app.pem")
-		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  app:\n    id: 12345\n    private_key_file: app.pem\n")
+		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  app:\n    id: 12345\n    private_key_file: app.pem\n")
 
 		logs := runStartUntilListening(t, configPath)
 		if strings.Contains(logs, "neither github.app nor GH_TOKEN") {
@@ -182,8 +182,8 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		t.Setenv("GITHUB_OAUTH_CLIENT_ID", "client-id")
 		t.Setenv("GITHUB_OAUTH_CLIENT_SECRET", "client-secret")
 		directory := t.TempDir()
-		writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
-		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  public_url: http://127.0.0.1:7331\n  database: tickets.db\n  factory: factory\n\nauth:\n  github:\n    enabled: true\n\ngithub:\n  handle: jidoka-bot\n")
+		writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Test.\nsteps:\n  - name: work\n    run: \"true\"\n")
+		configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  public_url: http://127.0.0.1:7331\n  database: jobs.db\n  factory: factory\n\nauth:\n  github:\n    enabled: true\n\ngithub:\n  handle: jidoka-bot\n")
 
 		logs := runStartUntilListening(t, configPath)
 		if strings.Contains(logs, "jidoka token create") {
@@ -194,7 +194,7 @@ func TestStartStartupDiagnostics(t *testing.T) {
 
 func TestStartRejectsInvalidFactory(t *testing.T) {
 	directory := t.TempDir()
-	path := writeConfigFile(t, directory, "config.yaml", "server:\n  factory: missing\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
+	path := writeConfigFile(t, directory, "config.yaml", "server:\n  factory: missing\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
 	var stderr bytes.Buffer
 	if exitCode := Execute(t.Context(), []string{"start", "--config=" + path}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test"); exitCode != 2 || !strings.Contains(stderr.String(), "load factory") {
 		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())

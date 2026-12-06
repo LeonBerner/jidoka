@@ -1,11 +1,11 @@
 {
   "run_id": "run_0123456789abcdef01234567",
-  "ticket_id": "t_0123456789abcdef",
-  "parent_ticket_id": "t_fedcba9876543210",
+  "job_id": "j_0123456789abcdef",
+  "parent_job_id": "j_fedcba9876543210",
   "merge_sha": "3333333333333333333333333333333333333333",
-  "preset": "default",
+  "pipeline": "default",
   "repository": "github.com/owner/repo",
-  "branch": "jidoka/t_0123456789abcdef",
+  "branch": "jidoka/j_0123456789abcdef",
   "base_branch": "main",
   "vars": {
     "repo": "owner/repo"
@@ -27,7 +27,7 @@
         "details": "plan.md"
       },
       "trigger": {
-        "preset": "docs",
+        "pipeline": "docs",
         "vars": {
           "topic": "api"
         }

@@ -151,7 +151,7 @@ func TestAssignPassesJobVarsAsRunRequestInputs(t *testing.T) {
 		SourceKey: "run:deploy-1",
 	})
 	if err != nil || !created {
-		t.Fatalf("CreateTicket = %+v, %v, %v", job, created, err)
+		t.Fatalf("CreateJob = %+v, %v, %v", job, created, err)
 	}
 	request := assignRun(t, e)
 	if request.Vars["repo"] != "owner/repo" || request.Vars["auto_merge"] != "false" || len(request.Vars) != 2 {

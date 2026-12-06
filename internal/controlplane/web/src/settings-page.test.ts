@@ -310,7 +310,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
   expect(query("a", unmapped).getAttribute("href")).toMatch(/linear\.md#which-repository-a-job-runs-in/);
 
-  await navigate("#/settings/presets");
+  await navigate("#/settings/pipelines");
   await eventually(() => expect(window.location.hash).toBe("#/settings/pipelines"));
   await eventually(() => expect(heading()).toBe("Pipelines and agents"));
   expect(marked()).toBe("Pipelines and agents");
@@ -559,7 +559,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading projects/);
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
 
-  // Cold load on GitHub, Linear, Tokens, Presets: each shows layout-matched skeletons and header action placeholders.
+  // Cold load on GitHub, Linear, Tokens, Pipelines: each shows layout-matched skeletons and header action placeholders.
   await navigate("#/settings/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
@@ -644,7 +644,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-linear-howto]").textContent, "cached Linear view stays visible on refresh failure").toMatch(/LINEAR_CLIENT_ID/);
   linearFailure = "";
 
-  // Tokens and Presets also render immediately from SWR cache while background refresh is pending.
+  // Tokens and Pipelines also render immediately from SWR cache while background refresh is pending.
   await navigate("#/settings/tokens");
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1);

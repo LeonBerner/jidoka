@@ -46,8 +46,8 @@ func TestFromSourcesValidatesLikeLoad(t *testing.T) {
 		name, want string
 		change     func(map[string]string)
 	}{
-		{"no pipelines", "factory has no pipelines", func(files map[string]string) { delete(files, "presets/default.yaml") }},
-		{"bad pipeline", "at least one step", func(files map[string]string) { files["presets/default.yaml"] = "timeout: 5m\n" }},
+		{"no pipelines", "factory has no pipelines", func(files map[string]string) { delete(files, "pipelines/default.yaml") }},
+		{"bad pipeline", "at least one step", func(files map[string]string) { files["pipelines/default.yaml"] = "timeout: 5m\n" }},
 		{"stray file", "not a factory file", func(files map[string]string) { files["notes.txt"] = "x" }},
 		{"nested file", "not a factory file", func(files map[string]string) { files["scripts/a/b.sh"] = "x" }},
 		{"bad file name", "invalid file name", func(files map[string]string) { files["prompts/.hidden.md"] = "x" }},

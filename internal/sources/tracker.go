@@ -47,8 +47,8 @@ type Assignment struct {
 	// Repo names the repository directly (owner/name) for trackers that live
 	// inside a repository, such as GitHub Issues.
 	Repo string
-	// Labels are the issue's label names. A pipeline:<name> (or legacy
-	// pipeline:<name>) label overrides the source's configured default pipeline.
+	// Labels are the issue's label names. A pipeline:<name> label
+	// overrides the source's configured default pipeline.
 	Labels []string
 	// Actor is the user who made the assignment. Empty means it could not be
 	// found, and the assignment is ignored.
@@ -193,8 +193,8 @@ func (rules TrackerRules) checkActor(actor string) string {
 }
 
 // Pipeline returns the pipeline an assignment should run, whether it came from
-// an issue label (pipeline:<name> or legacy preset:<name>), or the reason the
-// labels could not be resolved.
+// an issue label (pipeline:<name>), or the reason the labels could not be
+// resolved.
 func (rules TrackerRules) Pipeline(assignment Assignment) (string, bool, string) {
 	selected, err := pipelineFromLabels(assignment.Labels)
 	if err != nil {
@@ -207,9 +207,9 @@ func (rules TrackerRules) Pipeline(assignment Assignment) (string, bool, string)
 }
 
 // pipelineFromLabels extracts an explicit pipeline name from issue labels
-// matching pipeline:<name> or legacy preset:<name> (case-insensitive prefix,
-// whitespace trimmed). It returns ("", nil) when no pipeline label is present,
-// and an error when a label is empty or multiple labels name different pipelines.
+// matching pipeline:<name> (case-insensitive prefix, whitespace trimmed). It
+// returns ("", nil) when no pipeline label is present, and an error when a
+// label is empty or multiple labels name different pipelines.
 func pipelineFromLabels(labels []string) (string, error) {
 	var selected string
 	var distinct []string
@@ -241,10 +241,9 @@ func pipelineFromLabels(labels []string) (string, error) {
 }
 
 func cutPipelineLabel(label string) (string, bool) {
-	for _, prefix := range []string{"pipeline:", "preset:"} {
-		if len(label) >= len(prefix) && strings.EqualFold(label[:len(prefix)], prefix) {
-			return strings.TrimSpace(label[len(prefix):]), true
-		}
+	const prefix = "pipeline:"
+	if len(label) >= len(prefix) && strings.EqualFold(label[:len(prefix)], prefix) {
+		return strings.TrimSpace(label[len(prefix):]), true
 	}
 	return "", false
 }

@@ -90,7 +90,7 @@
                 "defaultValue": "main"
               },
               {
-                "name": "ticket",
+                "name": "issue",
                 "description": "The issue this change answers"
               }
             ]

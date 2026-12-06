@@ -111,7 +111,7 @@ func TestJobProceduresGetListAndCancel(t *testing.T) {
 	if got := f.getJob(t, created.Id); got.Id != created.Id {
 		t.Fatalf("job = %v", got)
 	}
-	if _, err := f.getJobAs(t, "t_missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.getJobAs(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing job: err = %v", err)
 	}
 
@@ -513,7 +513,7 @@ func TestCreateJobAcceptsAndReturnsHarnessAndModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if stored.Harness != "codex" || stored.Model != "gpt-5-codex" {
-		t.Fatalf("stored ticket = %+v", stored)
+		t.Fatalf("stored job = %+v", stored)
 	}
 	listed := 0
 	for _, job := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {

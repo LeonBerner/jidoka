@@ -37,7 +37,7 @@ func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
 	}
 	got, err := store.Job(ctx, job.ID)
 	if err != nil || got.State != jobs.PRReady || got.PRNumber != 8 || got.PRState != jobs.PROpen {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 }
 
@@ -68,7 +68,7 @@ func TestALookAtChecksFromBeforeARerunIsIgnored(t *testing.T) {
 	}
 	got, err := store.Job(ctx, job.ID)
 	if err != nil || got.State != jobs.PRReady || got.PRNumber != 8 || got.MergedAt != nil || got.Shipping != "" {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 }
 
@@ -99,7 +99,7 @@ func TestSetShippingKeepsTheWatchOrEndsTheJob(t *testing.T) {
 			}
 			got, err := store.Job(ctx, job.ID)
 			if err != nil || got.State != test.state || got.Shipping != test.keep || (test.shipped.Merged != (got.MergedAt != nil)) {
-				t.Fatalf("ticket = %+v, err = %v", got, err)
+				t.Fatalf("job = %+v, err = %v", got, err)
 			}
 			if message, _ := store.LatestMessage(ctx, job.ID); message != test.shipped.Message {
 				t.Fatalf("message = %q", message)
@@ -132,7 +132,7 @@ func TestSetPRStateReturnsTheJobAsItNowStands(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, err := store.Job(ctx, job.ID); err != nil || got.Shipping != `{"updates":1}` {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 }
 
@@ -170,13 +170,13 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got.MergeGateDecision != tc.decision || got.MergeGateRisk != tc.risk || got.MergeGateReason != tc.reason {
-				t.Fatalf("Ticket() = %+v, want %s/%s/%q", got, tc.decision, tc.risk, tc.reason)
+				t.Fatalf("Job() = %+v, want %s/%s/%q", got, tc.decision, tc.risk, tc.reason)
 			}
 
 			// ListJobs returns the persisted merge-gate fields too.
 			listed, err := store.ListJobs(ctx, JobFilter{})
 			if err != nil || len(listed) != 1 || listed[0].MergeGateDecision != tc.decision || listed[0].MergeGateRisk != tc.risk || listed[0].MergeGateReason != tc.reason {
-				t.Fatalf("ListTickets() = %+v, err = %v", listed, err)
+				t.Fatalf("ListJobs() = %+v, err = %v", listed, err)
 			}
 
 			// Merging the PR keeps the recorded merge-gate verdict.
@@ -188,7 +188,7 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 				t.Fatal(err)
 			}
 			if merged.State != jobs.Done || merged.MergeGateDecision != tc.decision || merged.MergeGateRisk != tc.risk || merged.MergeGateReason != tc.reason {
-				t.Fatalf("merged ticket lost merge-gate verdict: %+v", merged)
+				t.Fatalf("merged job lost merge-gate verdict: %+v", merged)
 			}
 
 			// Rerunning clears the stale merge-gate verdict.
@@ -205,7 +205,7 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 
 func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "tickets.db")
+	path := filepath.Join(t.TempDir(), "jobs.db")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
 	db, err := database.Open(path)
@@ -367,7 +367,7 @@ func TestStewardRequeueIgnoresStaleGeneration(t *testing.T) {
 	}
 	got, err := store.Job(ctx, job.ID)
 	if err != nil || got.StewardRetries != 0 || got.State != jobs.PRReady {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 }
 
@@ -381,7 +381,7 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 	firstReq.Source = "schedule:nightly"
 	first, created, err := store.CreateJob(ctx, firstReq)
 	if err != nil || !created {
-		t.Fatalf("create first schedule ticket: created=%v err=%v", created, err)
+		t.Fatalf("create first schedule job: created=%v err=%v", created, err)
 	}
 	if _, _, err := store.Apply(ctx, first.ID, runEnd{
 		State:    jobs.PRReady,
@@ -401,7 +401,7 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 	secondReq.Source = "schedule:nightly"
 	second, created, err := store.CreateJob(ctx, secondReq)
 	if err != nil || !created || second.ID == first.ID {
-		t.Fatalf("create second schedule ticket: second=%+v created=%v err=%v", second, created, err)
+		t.Fatalf("create second schedule job: second=%+v created=%v err=%v", second, created, err)
 	}
 
 	// StewardRequeue must defer cleanly without surfacing a DB constraint error
@@ -415,7 +415,7 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 		t.Fatalf("StewardRequeue during schedule contention: deferred=%+v requeued=%v err=%v, want requeued=false err=nil", deferred, requeued, err)
 	}
 	if deferred.ID != first.ID || deferred.State != jobs.PRReady || deferred.Shipping != `{"head":"sha1"}` || deferred.StewardRetries != 0 {
-		t.Fatalf("deferred ticket = %+v", deferred)
+		t.Fatalf("deferred job = %+v", deferred)
 	}
 	entries, err := store.Entries(ctx, first.ID)
 	if err != nil || len(entries) != 1 {
@@ -525,11 +525,11 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 	}
 	wantIDs := []string{prReady.ID, failedOpen.ID, failedUnset.ID, cancelledOpen.ID}
 	if len(gotIDs) != len(wantIDs) {
-		t.Fatalf("TicketsWithOpenPRs() = %v, want %v", gotIDs, wantIDs)
+		t.Fatalf("JobsWithOpenPRs() = %v, want %v", gotIDs, wantIDs)
 	}
 	for i := range wantIDs {
 		if gotIDs[i] != wantIDs[i] {
-			t.Fatalf("TicketsWithOpenPRs()[%d] = %s, want %s (all: %v)", i, gotIDs[i], wantIDs[i], gotIDs)
+			t.Fatalf("JobsWithOpenPRs()[%d] = %s, want %s (all: %v)", i, gotIDs[i], wantIDs[i], gotIDs)
 		}
 	}
 }

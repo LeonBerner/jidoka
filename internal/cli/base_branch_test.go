@@ -68,7 +68,7 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	// Clone workspace, branch from origin/develop, and make one benign commit.
 	work := filepath.Join(root, "work")
 	runGitCLI(t, root, "clone", "--quiet", bare, work)
-	runGitCLI(t, work, "switch", "--no-track", "-c", "jidoka/t_base", "origin/develop")
+	runGitCLI(t, work, "switch", "--no-track", "-c", "jidoka/j_base", "origin/develop")
 	if err := os.WriteFile(filepath.Join(work, "feature.txt"), []byte("hello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestAgentTurnIncludesCustomBaseBranchWhenSet(t *testing.T) {
 		}
 	}
 	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_BRANCH", "jidoka/t_9")
+	t.Setenv("JIDOKA_BRANCH", "jidoka/j_9")
 	t.Setenv("JIDOKA_BASE_BRANCH", "release/1.2")
 	t.Setenv("JIDOKA_BASE_REF", "origin/release/1.2")
 	t.Setenv("JIDOKA_HARNESS", "")

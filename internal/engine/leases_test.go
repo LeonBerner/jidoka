@@ -63,7 +63,7 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 }
 
 func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tickets.db")
+	path := filepath.Join(t.TempDir(), "jobs.db")
 	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)

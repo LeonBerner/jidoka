@@ -30,7 +30,7 @@ test("a new install opens on setup, but a deep link stays where it points", () =
   const unready = checks(["Runner", false]);
   expect(shouldOpenSetup(unready, "")).toBe(true);
   expect(shouldOpenSetup(unready, "#/dashboard")).toBe(true);
-  expect(shouldOpenSetup(unready, "#/jobs/t_1")).toBe(false);
+  expect(shouldOpenSetup(unready, "#/jobs/j_1")).toBe(false);
   expect(shouldOpenSetup(checks(["Runner", true]), "")).toBe(false);
 });
 

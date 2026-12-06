@@ -202,7 +202,7 @@ func TestForgeIssuesRejectInvalidSettings(t *testing.T) {
 		{"negative cap", forge("[team/app]", "allowed_users: [alice]", "max_jobs_per_hour: -1"), "forges[0].issues.max_jobs_per_hour must be positive"},
 		{"unlisted repository", forge("[team/app]", "allowed_users: [alice]", "repositories: [team/other]"), "forges[0].issues.repositories: team/other must also be listed in the forge's repositories"},
 		{"no repositories", forge("[]", "allowed_users: [alice]"), "forges[0].issues: list the forge's repositories, whose issues Jidoka watches"},
-		{"unknown key", forge("[team/app]", "allowed_users: [alice]", "preset: default"), "unknown key preset"},
+		{"unknown key", forge("[team/app]", "allowed_users: [alice]", "colour: red"), "unknown key colour"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := loadForges(t, test.body)

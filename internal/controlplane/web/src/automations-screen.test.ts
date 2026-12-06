@@ -15,7 +15,7 @@ const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
 const inHours = (hours: number) => new Date(now + hours * 3600 * 1000).toISOString();
 
 
-const weekdays = automation({ name: "nightly-review", spec: { repository: "acme/web", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", prompt: "Review open pull requests." }, nextDue: inHours(2), editable: false, lastJob: { job: job({ id: "t_last", state: JobState.DONE, createdAt: ago(600), updatedAt: ago(300) }), outcome: "Reviewed 2 pull requests" } });
+const weekdays = automation({ name: "nightly-review", spec: { repository: "acme/web", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", prompt: "Review open pull requests." }, nextDue: inHours(2), editable: false, lastJob: { job: job({ id: "j_last", state: JobState.DONE, createdAt: ago(600), updatedAt: ago(300) }), outcome: "Reviewed 2 pull requests" } });
 const unsayable = automation({ name: "odd-hours", spec: { repository: "acme/api", pipeline: "default", schedule: "*/7 * * * *", timezone: "UTC", prompt: "Sweep." }, nextDue: inHours(1), editable: true });
 const manual = automation({ name: "triage", spec: { repository: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Triage errors." }, editable: true });
 
@@ -69,7 +69,7 @@ test("an automation from a file is badged and read only, and one saved in Jidoka
 test("the last run is a link to its job with its state as a badge", () => {
   const list = listOf([weekdays, manual]);
   const link = query<HTMLAnchorElement>('tr[data-automation="nightly-review"] a[data-last-run]', list);
-  expect(link.getAttribute("href")).toBe("#/jobs/t_last");
+  expect(link.getAttribute("href")).toBe("#/jobs/j_last");
   expect(query("[data-slot=status-badge]", link).dataset.andon).toBe("done");
   expect(query("time", link).textContent).toBe("5m ago");
   expect(query('tr[data-automation="triage"]', list).textContent).toMatch(/Never/);
@@ -89,7 +89,7 @@ function serve(automations: Automation[]) {
       automations = automations.filter(item => item.name !== name);
       return {};
     })
-    .on(runAutomation, () => ({ job: { id: "t_started" }, created: true }))
+    .on(runAutomation, () => ({ job: { id: "j_started" }, created: true }))
     .on(updateAutomation, () => ({}));
 }
 
@@ -167,7 +167,7 @@ test("a run that starts after the page has gone does not pull the person to its 
   const held = deferred<void>();
   const api = serve([manual]).on(runAutomation, async () => {
     await held.promise;
-    return { job: { id: "t_late" }, created: true };
+    return { job: { id: "j_late" }, created: true };
   });
   await showAutomations();
   await click(query('button[aria-label="Run triage"]'));

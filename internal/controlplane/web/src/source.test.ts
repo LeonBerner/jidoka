@@ -10,8 +10,8 @@ import { Source } from "@/source-mark";
 import { orderSources } from "@/jobs";
 
 const now = new Date().toISOString();
-const fromLinear = job({ id: "t_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
-const fromCurl = job({ id: "t_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
+const fromLinear = job({ id: "j_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
+const fromCurl = job({ id: "j_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
 
 test("the jobs list shows each job's source and its pull request as a chip", () => {
   localStorage.setItem("jidoka-jobs-view", "list");
@@ -46,7 +46,7 @@ test("a job from Linear links to its issue, and one from curl links nowhere", ()
 
 test("filtering the jobs list by source or state shows only those jobs", async () => {
   localStorage.setItem("jidoka-jobs-view", "list");
-  const fromWeb = job({ id: "t_web", title: "Tidy the README", repository: "owner/repo", pipeline: "default", source: "web", state: JobState.FAILED, createdAt: now, updatedAt: now });
+  const fromWeb = job({ id: "j_web", title: "Tidy the README", repository: "owner/repo", pipeline: "default", source: "web", state: JobState.FAILED, createdAt: now, updatedAt: now });
   await render(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl, fromWeb], runners: [], loaded: true }));
   const titles = () => queryAll("[data-job-row] [data-job-title]").map(cell => cell.textContent).sort();
   expect(titles()).toStrictEqual(["Bump the deps", "Fix the toasts", "Tidy the README"]);

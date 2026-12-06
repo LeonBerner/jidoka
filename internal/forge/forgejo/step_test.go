@@ -25,7 +25,7 @@ func git(t *testing.T, directory string, args ...string) string {
 }
 
 // newRemote is a bare repository with one commit on main and one on
-// jidoka/t_1.
+// jidoka/j_1.
 func newRemote(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -35,9 +35,9 @@ func newRemote(t *testing.T) string {
 	git(t, root, "init", "--quiet", "--initial-branch=main", seed)
 	git(t, seed, "commit", "--quiet", "--allow-empty", "-m", "init")
 	git(t, seed, "push", "--quiet", remote, "main")
-	git(t, seed, "switch", "--quiet", "-c", "jidoka/t_1")
+	git(t, seed, "switch", "--quiet", "-c", "jidoka/j_1")
 	git(t, seed, "commit", "--quiet", "--allow-empty", "-m", "change")
-	git(t, seed, "push", "--quiet", remote, "jidoka/t_1")
+	git(t, seed, "push", "--quiet", remote, "jidoka/j_1")
 	return remote
 }
 
@@ -70,10 +70,10 @@ func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Remote, app.DefaultBranch = newRemote(t), "main" })
 	step := NewStep(server.APIURL(), token)
-	if found, err := step.BranchPR(t.Context(), repo, "jidoka/t_1"); err != nil || found != nil {
+	if found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1"); err != nil || found != nil {
 		t.Fatalf("BranchPR before opening = %+v, %v", found, err)
 	}
-	url, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/t_1", Title: "Use Postgres", Body: "## Summary"})
+	url, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/j_1", Title: "Use Postgres", Body: "## Summary"})
 	if err != nil || url != "https://forgejo.test/owner/app/pulls/1" {
 		t.Fatalf("CreatePR = %q, %v", url, err)
 	}
@@ -88,8 +88,8 @@ func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 		app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka", Color: "0e8a16"}}
 		app.Pulls[0].Labels = []string{"jidoka"}
 	})
-	found, err := step.BranchPR(t.Context(), repo, "jidoka/t_1")
-	want := forge.BranchPR{Number: 1, URL: url, State: forge.PROpen, HeadSHA: git(t, app.Remote, "rev-parse", "jidoka/t_1"), Comments: []forge.PRComment{{Body: "first"}}, Labels: []string{"jidoka"}}
+	found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1")
+	want := forge.BranchPR{Number: 1, URL: url, State: forge.PROpen, HeadSHA: git(t, app.Remote, "rev-parse", "jidoka/j_1"), Comments: []forge.PRComment{{Body: "first"}}, Labels: []string{"jidoka"}}
 	if err != nil || found == nil || found.Number != want.Number || found.URL != want.URL || found.State != want.State || found.HeadSHA != want.HeadSHA || !slices.Equal(found.Comments, want.Comments) || !slices.Equal(found.Labels, want.Labels) {
 		t.Fatalf("BranchPR = %+v, %v\nwant %+v", found, err, want)
 	}
@@ -98,7 +98,7 @@ func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 func TestStepCreatePROnAnotherBaseAndRefusal(t *testing.T) {
 	server, app := newServer(t)
 	step := NewStep(server.APIURL(), token)
-	if _, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/t_1", Base: "release", Title: "T", Body: "B"}); err != nil {
+	if _, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/j_1", Base: "release", Title: "T", Body: "B"}); err != nil {
 		t.Fatal(err)
 	}
 	server.Read(func() {
@@ -106,7 +106,7 @@ func TestStepCreatePROnAnotherBaseAndRefusal(t *testing.T) {
 			t.Fatalf("base = %q", app.Pulls[0].Base)
 		}
 	})
-	_, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/t_1", Base: "release", Title: "T", Body: "B"})
+	_, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/j_1", Base: "release", Title: "T", Body: "B"})
 	if err == nil || err.Error() != "pull request already exists for these targets [id: 1]" || !forge.IsPermanent(err) {
 		t.Fatalf("err = %v", err)
 	}
@@ -114,7 +114,7 @@ func TestStepCreatePROnAnotherBaseAndRefusal(t *testing.T) {
 
 func TestStepEditsAPullRequest(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	step := NewStep(server.APIURL(), token)
 	if err := step.EditPR(t.Context(), repo, pull.Number, forge.PRChange{Title: "New title", Body: "New body"}); err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestStepEditsAPullRequest(t *testing.T) {
 
 func TestStepEnsuresALabelOnce(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	step := NewStep(server.APIURL(), token)
 	gate := forge.Label{Name: "jidoka: merge-gate", Color: "0e8a16", Description: "Jidoka's merge gate"}
 	for range 2 {

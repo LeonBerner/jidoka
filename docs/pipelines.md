@@ -3,7 +3,7 @@
 `jidoka init` ships one starter pipeline, [`default.yaml`](../examples/factory/pipelines/default.yaml),
 so every new install starts simple. When a workflow needs different models, human approval
 gates, parameterized inputs, linked deploys, or human-only pull requests, copy a recipe into
-`factory/pipelines/` (legacy `factory/presets/` also remains supported) and run `jidoka reload`.
+`factory/pipelines/` and run `jidoka reload`.
 
 Every recipe in [`examples/pipelines/`](../examples/pipelines/) is automatically validated against
 `factory.Load` in `go test ./examples/...`.
@@ -83,8 +83,8 @@ mid-pipeline `trigger:` step:
 
 > [!NOTE]
 > Pipelines that declare required inputs (inputs with no `default:`) cannot be assigned to
-> `server.default_pipeline`, `linear.pipeline`, or `github_issues.pipeline` (or their legacy
-> `preset` aliases), because issue trackers cannot prompt for custom inputs.
+> `server.default_pipeline`, `linear.pipeline`, or `github_issues.pipeline`, because issue
+> trackers cannot prompt for custom inputs.
 
 See [Pipeline inputs](factory.md#pipeline-inputs).
 

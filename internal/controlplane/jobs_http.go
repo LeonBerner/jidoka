@@ -32,7 +32,6 @@ type childStepView struct {
 type childJobView struct {
 	ID            string          `json:"id"`
 	Pipeline      string          `json:"pipeline"`
-	LegacyPreset  string          `json:"preset"`
 	State         string          `json:"state"`
 	Title         string          `json:"title"`
 	Runner        string          `json:"runner,omitempty"`
@@ -267,7 +266,6 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 		views = append(views, childJobView{
 			ID:            child.ID,
 			Pipeline:      child.Agent,
-			LegacyPreset:  child.Agent,
 			State:         state,
 			Title:         child.Title,
 			Runner:        runnerName,
@@ -357,7 +355,7 @@ func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobsto
 		gateStep = existing.Gate.Step
 	}
 	if gateStep == "" {
-		return jobstore.Job{}, fmt.Errorf("%w: ticket %q has no active gate step", errGateUnresumable, existing.ID)
+		return jobstore.Job{}, fmt.Errorf("%w: job %q has no active gate step", errGateUnresumable, existing.ID)
 	}
 	loaded := s.state().factory
 	if loaded == nil {

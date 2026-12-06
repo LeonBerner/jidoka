@@ -24,7 +24,7 @@ export type PaletteCommand = {
 // jobResultLimit caps the jobs a search lists, so pages and gates stay in view.
 export const jobResultLimit = 8;
 
-const jobIDPattern = /^t_[\w-]+$/;
+const jobIDPattern = /^j_[\w-]+$/;
 
 // paletteCommands is every command the palette can run for this person, before
 // any search. inbox is the inbox's items; jobs, the jobs to search.

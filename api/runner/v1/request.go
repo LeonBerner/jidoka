@@ -19,7 +19,7 @@ type Gate struct {
 
 // Trigger starts a downstream pipeline as a linked child job when this step runs.
 type Trigger struct {
-	Pipeline string            `json:"preset"`
+	Pipeline string            `json:"pipeline"`
 	Vars     map[string]string `json:"vars,omitempty"`
 }
 
@@ -47,10 +47,10 @@ const DefaultIdleTimeout = 15 * time.Minute
 // secrets beyond ForgeToken. The steps run in order in one empty workspace.
 type RunRequest struct {
 	RunID       string            `json:"run_id"`
-	JobID       string            `json:"ticket_id"`
-	ParentJobID string            `json:"parent_ticket_id,omitempty"`
+	JobID       string            `json:"job_id"`
+	ParentJobID string            `json:"parent_job_id,omitempty"`
 	MergeSHA    string            `json:"merge_sha,omitempty"`
-	Pipeline    string            `json:"preset"`
+	Pipeline    string            `json:"pipeline"`
 	Repository  string            `json:"repository"`
 	Branch      string            `json:"branch"`
 	BaseBranch  string            `json:"base_branch,omitempty"`

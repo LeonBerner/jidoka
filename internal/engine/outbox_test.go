@@ -39,7 +39,7 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(*posts) != 1 || (*posts)[0] != (post{"owner/repo", 3, "Working on this as ticket " + job.ID + "."}) {
+	if len(*posts) != 1 || (*posts)[0] != (post{"owner/repo", 3, "Working on this as job " + job.ID + "."}) {
 		t.Fatalf("posts = %+v", *posts)
 	}
 	entries, _ := e.Store.Entries(t.Context(), job.ID)
@@ -67,7 +67,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 		t.Fatalf("message = %q", message)
 	}
 	if got, _ := e.Store.Job(t.Context(), job.ID); got.PRNumber != 42 {
-		t.Fatalf("ticket = %+v", got)
+		t.Fatalf("job = %+v", got)
 	}
 }
 
