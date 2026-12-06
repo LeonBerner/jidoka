@@ -13,7 +13,7 @@ import (
 
 func finishRun(t *testing.T, store *Store, ticketID string, report *runnerv1.Report, tokens int64, cost *float64) string {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), ticketID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticketID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
@@ -97,7 +97,7 @@ func TestTicketElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	ticket := createTicket(t, store, "api:elapsed")
 	queue := func() {
 		t.Helper()
-		if _, err := store.QueueRun(ctx, ticket.ID, "claude", "", nil); err != nil {
+		if _, err := store.QueueRun(ctx, ticket.ID, "claude", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

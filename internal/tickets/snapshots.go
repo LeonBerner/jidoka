@@ -7,11 +7,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// SnapshotKeeper asks the factory module to store the snapshot a run is queued
-// with, or to mark it as used. QueueRun calls it inside the transaction tx that
-// inserts the run, before the insert, so the factory's lock on the snapshot row
-// is taken first. factory.Store.UseSnapshot does this.
-type SnapshotKeeper func(ctx context.Context, tx database.Querier) error
+// Snapshot is the factory snapshot a run is queued with. QueueRun records
+// Hash on the run and calls Keep inside the transaction tx that inserts it,
+// before the insert, so the factory's lock on the snapshot row is taken first.
+// factory.Store.ForRun builds one.
+type Snapshot interface {
+	Hash() string
+	Keep(ctx context.Context, tx database.Querier) error
+}
 
 // SnapshotsInUse lists the hashes of the factory snapshots that queued or
 // running runs were queued with, on tx. It implements factory.Runs, so a prune

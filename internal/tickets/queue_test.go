@@ -27,12 +27,12 @@ func TestRunningJobsAndTheQueue(t *testing.T) {
 	running := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, running)
 	waiting := createTicket(t, store, "api:2")
-	if _, err := store.QueueRun(t.Context(), waiting.ID, "codex", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), waiting.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(time.Minute)
 	later := createTicket(t, store, "api:3")
-	if _, err := store.QueueRun(t.Context(), later.ID, "codex", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), later.ID, "codex", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -99,7 +99,7 @@ func TestQueuedSpecsCountsWaitingRunsByPreset(t *testing.T) {
 	store := openStore(t)
 	claimRun(t, store, createTicket(t, store, "api:1"))
 	for _, key := range []string{"api:2", "api:3"} {
-		if _, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "steps", "", nil); err != nil {
+		if _, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "steps", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +109,7 @@ func TestQueuedSpecsCountsWaitingRunsByPreset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "steps", nil); err != nil {
 		t.Fatal(err)
 	}
 	specs, err := store.QueuedSpecs(t.Context())
@@ -140,7 +140,7 @@ func TestRunningOnCountsOnlyTheRunsARunnerHolds(t *testing.T) {
 		t.Fatalf("running before any claim = %d", got)
 	}
 	claimRun(t, store, createTicket(t, store, "api:1"))
-	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "api:2").ID, "claude", "", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "api:2").ID, "claude", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := count("runner-1"); got != 1 {

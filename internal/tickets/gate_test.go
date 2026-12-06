@@ -17,7 +17,7 @@ import (
 
 func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (Ticket, Run) {
 	t.Helper()
-	run, err := store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
+	run, err := store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, nil)
 	if err != nil {
 		t.Fatalf("QueueRun: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 	}
 
 	// Next queued run inherits resume_from_step and checkpoint_run_id.
-	nextRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+	nextRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -563,7 +563,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 
-		resumedRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+		resumedRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 		if err != nil {
 			t.Fatalf("QueueRun resumed: %v", err)
 		}
@@ -604,7 +604,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("gate decision history = %+v, want preserved approval", updated.Gate)
 		}
 
-		followUp, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+		followUp, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 		if err != nil {
 			t.Fatalf("QueueRun follow-up: %v", err)
 		}
@@ -626,7 +626,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); err != nil {
 				t.Fatalf("ApproveGate: %v", err)
 			}
-			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 			if err != nil {
 				t.Fatalf("QueueRun: %v", err)
 			}
@@ -668,7 +668,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		for i, reportStatus := range []runs.State{runs.Cancelled, runs.Cancelled} {
-			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 			if err != nil {
 				t.Fatalf("attempt %d QueueRun: %v", i, err)
 			}
@@ -694,7 +694,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 				t.Fatalf("attempt %d RemainingTimeoutMillis = %v, want %d", i, updated.RemainingTimeoutMillis, remaining)
 			}
 		}
-		replacement, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
+		replacement, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil)
 		if err != nil {
 			t.Fatalf("replacement QueueRun: %v", err)
 		}

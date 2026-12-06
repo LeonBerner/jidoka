@@ -13,7 +13,7 @@ import (
 
 func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket tickets.Ticket, message, details string) {
 	t.Helper()
-	run, err := p.store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
+	run, err := p.store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

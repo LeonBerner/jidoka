@@ -15,7 +15,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -58,7 +57,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldTicket.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := store.QueueRun(ctx, oldTicket.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
@@ -93,7 +92,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitTicket.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := store.QueueRun(ctx, waitTicket.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
@@ -252,10 +251,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		keep := func(ctx context.Context, tx database.Querier) error {
-			return stores.Factory.UseSnapshot(ctx, tx, hash, []byte(hash))
-		}
-		if _, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, hash, keep); err != nil {
+		if _, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, stores.Factory.ForRun(hash, []byte(hash))); err != nil {
 			t.Fatal(err)
 		}
 		if hash == "unused" {

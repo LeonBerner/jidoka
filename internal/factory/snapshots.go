@@ -13,6 +13,25 @@ import (
 // uses survives after it was last used to queue a run.
 const SnapshotGrace = time.Hour
 
+// RunSnapshot is the snapshot a run is queued with, as tickets.QueueRun takes
+// it. Keep stores it and marks it as used.
+type RunSnapshot struct {
+	store *Store
+	hash  string
+	body  []byte
+}
+
+// ForRun returns the snapshot hash with its body, for queueing a run with it.
+func (s *Store) ForRun(hash string, body []byte) RunSnapshot {
+	return RunSnapshot{store: s, hash: hash, body: body}
+}
+
+func (r RunSnapshot) Hash() string { return r.hash }
+
+func (r RunSnapshot) Keep(ctx context.Context, tx database.Querier) error {
+	return r.store.UseSnapshot(ctx, tx, r.hash, r.body)
+}
+
 // UseSnapshot makes sure the snapshot a run is queued with is stored, and marks
 // it as used now. The queue calls it in the transaction tx that inserts the
 // run.

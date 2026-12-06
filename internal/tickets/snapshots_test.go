@@ -2,13 +2,11 @@ package tickets
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -24,18 +22,11 @@ func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	return store, factory.NewStore(db, store)
 }
 
-// keep is what the engine passes to QueueRun: it stores body under hash.
-func keep(saved *factory.Store, hash string, body []byte) SnapshotKeeper {
-	return func(ctx context.Context, tx database.Querier) error {
-		return saved.UseSnapshot(ctx, tx, hash, body)
-	}
-}
-
 // queueSnapshotRun queues a run on a new ticket with the snapshot hash. It
 // claims the run when claim is set, and finishes it when finish is set.
 func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) Run {
 	t.Helper()
-	run, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "claude", hash, keep(saved, hash, []byte(hash+" body")))
+	run, err := store.QueueRun(t.Context(), createTicket(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,12 +48,12 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 		t.Fatalf("missing snapshot err = %v", err)
 	}
 	body := []byte{0, 1, 2, 'x'}
-	first, err := store.QueueRun(t.Context(), createTicket(t, store, "first").ID, "claude", "abc", keep(saved, "abc", body))
+	first, err := store.QueueRun(t.Context(), createTicket(t, store, "first").ID, "claude", saved.ForRun("abc", body))
 	if err != nil || first.FactorySnapshot != "abc" {
 		t.Fatalf("first = %+v, %v", first, err)
 	}
 	// Queueing under the same hash keeps what is stored.
-	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "second").ID, "claude", "abc", keep(saved, "abc", []byte("other"))); err != nil {
+	if _, err := store.QueueRun(t.Context(), createTicket(t, store, "second").ID, "claude", saved.ForRun("abc", []byte("other"))); err != nil {
 		t.Fatal(err)
 	}
 	got, err := saved.Snapshot(t.Context(), "abc")
@@ -73,11 +64,7 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 
 func TestARunWithNoSnapshotStoresNone(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
-	kept := func(context.Context, database.Querier) error {
-		t.Error("a run with no snapshot kept one")
-		return nil
-	}
-	run, err := store.QueueRun(t.Context(), createTicket(t, store, "none").ID, "claude", "", kept)
+	run, err := store.QueueRun(t.Context(), createTicket(t, store, "none").ID, "claude", nil)
 	if err != nil || run.FactorySnapshot != "" {
 		t.Fatalf("run = %+v, %v", run, err)
 	}

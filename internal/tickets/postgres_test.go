@@ -20,7 +20,7 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 	wantIDs := map[string]bool{}
 	for i := range totalRuns {
 		ticket := createTicket(t, store, fmt.Sprintf("claim:%d", i))
-		run, err := store.QueueRun(ctx, ticket.ID, "codex", "", nil)
+		run, err := store.QueueRun(ctx, ticket.ID, "codex", nil)
 		if err != nil {
 			t.Fatalf("QueueRun %d: %v", i, err)
 		}

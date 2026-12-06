@@ -1445,7 +1445,7 @@ func (s *Store) LastReport(ctx context.Context, ticketID string) (string, error)
 // marks it as used, in the same transaction, so a prune can never delete it
 // from under the run. An empty hash queues a run with no snapshot, and keep is
 // not called.
-func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot string, keep SnapshotKeeper) (Run, error) {
+func (s *Store) QueueRun(ctx context.Context, ticketID, harness string, snapshot Snapshot) (Run, error) {
 	var run Run
 	err := s.inTx(ctx, func(tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
@@ -1455,12 +1455,14 @@ func (s *Store) QueueRun(ctx context.Context, ticketID, harness, factorySnapshot
 		if ticket.State != jobs.Working {
 			return jobs.ErrNotWorking
 		}
-		if factorySnapshot != "" {
-			if err := keep(ctx, tx); err != nil {
+		hash := ""
+		if snapshot != nil {
+			if err := snapshot.Keep(ctx, tx); err != nil {
 				return err
 			}
+			hash = snapshot.Hash()
 		}
-		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, ticket.ResumeFromStep, ticket.ResumeCheckpointRun, factorySnapshot, s.now())
+		id, err := s.queueRun(ctx, tx, ticketID, RunKindAgent, "", harness, ticket.ResumeFromStep, ticket.ResumeCheckpointRun, hash, s.now())
 		if err != nil {
 			return err
 		}

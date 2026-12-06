@@ -164,7 +164,7 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	done := f.run(t, "done")
 	cancelled := f.run(t, "cancelled")
 	// A run for the "running" job only.
-	if _, err := f.store.QueueRun(t.Context(), running.Id, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), running.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false); err != nil {

@@ -555,7 +555,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	}
 	complete := func(ticket tickets.Ticket, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
 		t.Helper()
-		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil); err != nil {
+		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil); err != nil {
 			t.Fatal(err)
 		}
 		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ tickets.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })

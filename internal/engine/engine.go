@@ -15,7 +15,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -207,10 +206,11 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 		return e.cannotRun(ctx, ticket.ID, missingPresetMessage(ticket.Agent))
 	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	keep := func(ctx context.Context, tx database.Querier) error {
-		return e.Snapshots.UseSnapshot(ctx, tx, cfg.hash, cfg.body)
+	var snapshot tickets.Snapshot
+	if cfg.hash != "" {
+		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
 	}
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, cfg.hash, keep); errors.Is(err, jobs.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, snapshot); errors.Is(err, jobs.ErrNotWorking) {
 		return nil
 	}
 	return err

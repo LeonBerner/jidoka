@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -131,7 +129,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
 	// A run queued before snapshots existed has no hash.
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -148,10 +146,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	ticket := newTicket(t, e, "api")
-	keep := func(ctx context.Context, tx database.Querier) error {
-		return e.Snapshots.UseSnapshot(ctx, tx, "no-such-hash", []byte("not a snapshot"))
-	}
-	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "no-such-hash", keep); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, e.Snapshots.ForRun("no-such-hash", []byte("not a snapshot"))); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
