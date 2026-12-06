@@ -40,12 +40,14 @@ jobs:
       - name: Install frontend dependencies
         working-directory: internal/controlplane/web
         run: npm ci
-      - name: Generate code from the API contract
+      - name: Generate code from the API contract and the SQL queries
         run: scripts/generate.sh
       - name: Check generated code is current
         run: |
-          git diff --exit-code -- api internal/controlplane/web/src/gen
-          test -z "$(git status --porcelain --untracked-files=all -- api internal/controlplane/web/src/gen)"
+          # The last two paths are the generated queries of every module.
+          generated=(api internal/controlplane/web/src/gen 'internal/*/internal/sqlitedb/*' 'internal/*/internal/postgresdb/*')
+          git diff --exit-code -- "${generated[@]}"
+          test -z "$(git status --porcelain --untracked-files=all -- "${generated[@]}")"
       - name: Test frontend
         working-directory: internal/controlplane/web
         run: npm test
