@@ -100,16 +100,6 @@ func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	return m, ok
 }
 
-// procedureAccess is the access the contract gives the method a path names. It
-// is false for a path that names no method.
-func procedureAccess(path string) (jidokav1.Access, bool) {
-	m, ok := contractMethod(path)
-	if !ok {
-		return 0, false
-	}
-	return methodAccess(m), true
-}
-
 // methodAccess reads the (jidoka.v1.access) option of a method. A method that
 // has none is ACCESS_UNSPECIFIED.
 func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
