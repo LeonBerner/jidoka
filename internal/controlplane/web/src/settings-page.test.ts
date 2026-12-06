@@ -738,7 +738,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2));
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
 
-  // Resolving the stale pre-mutation GET must not clobber component state or resourceCache.
+  // Resolving the stale pre-mutation GET must not clobber the page or the cache.
   await holds.tokens.release();
   await settle();
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2);
@@ -748,7 +748,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(heading()).toBe("GitHub"));
   await navigate("#/settings/tokens");
   expect(heading()).toBe("Tokens");
-  expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length, "resourceCache kept the created token").toBe(2);
+  expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length, "the cache kept the created token").toBe(2);
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
   await holds.tokens.release();
 

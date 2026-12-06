@@ -442,7 +442,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
 
-  // Settings (GitHubPage via useResource)
+  // Settings (GitHubPage)
   await render(React.createElement(GitHubPage));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Github unavailable\./));
   await click(query('[data-slot="error-banner"] button'));

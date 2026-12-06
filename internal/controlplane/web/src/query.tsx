@@ -23,6 +23,9 @@ const gcTime = 5 * 60_000;
 // refusal is its answer, not a sign-out.
 export const answersSignedOut = { answersSignedOut: true };
 
+// What each cache was told to do on a sign-out, for a screen that signs out by itself.
+const signOuts = new WeakMap<QueryClient, () => void>();
+
 // createQueryClient makes the cache for one run of the app. onSignedOut is told,
 // once per failed call, that the control plane no longer knows the caller. A
 // sign-out is never a message for a screen to show, so it is routed here, and no
@@ -39,8 +42,6 @@ export function createQueryClient(onSignedOut: () => void): QueryClient {
   signOuts.set(client, onSignedOut);
   return client;
 }
-
-const signOuts = new WeakMap<QueryClient, () => void>();
 
 // useEndSession is what a screen calls when it signs the person out itself:
 // revoking the session this browser holds, or the token it signed in with. It
