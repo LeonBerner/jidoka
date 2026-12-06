@@ -3,6 +3,8 @@ package engine_test
 import (
 	"context"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"path/filepath"
 	"strings"
@@ -189,7 +191,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	// Run completes with an open PR handed over to control-plane auto-merge.
 	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"},
 	}); err != nil {
@@ -295,7 +297,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	parent, req := env.startParent(t, "auto-merge-fallback", "feature", nil, "Fallback SHA test")
 	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"},
 	}); err != nil {
@@ -329,7 +331,7 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 
 	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Left open for review."},
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
@@ -372,7 +374,7 @@ func TestOnMergeAlreadyMergedOnCompleteFiresOnce(t *testing.T) {
 	const alreadySHA = "alreadymerged444444444444444444444444444"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: alreadySHA, ChangedAt: time.Now().UTC()}
 	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged #42."},
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
@@ -395,7 +397,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 
 	env.pr = &forge.PR{Number: 42}
 	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
@@ -438,7 +440,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		parent, req := env.startParent(t, "no-pr", "feature", nil, "Docs check only")
 		env.pr = nil
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "No changes needed."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -454,7 +456,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		parent, req := env.startParent(t, "closed-pr", "feature", nil, "Abandon PR")
 		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -474,7 +476,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		parent, req := env.startParent(t, "cancelled-pr", "feature", nil, "Cancel before merge")
 		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -487,7 +489,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("CheckPRs: %v", err)
 		}
 		got, err := env.store.Ticket(ctx, parent.ID)
-		if err != nil || got.State != tickets.StateCancelled || got.PRState != tickets.PRMerged {
+		if err != nil || got.State != jobs.Cancelled || got.PRState != jobs.PRMerged {
 			t.Fatalf("cancelled parent after merge = %+v (err=%v)", got, err)
 		}
 		if children, err := env.store.ChildTickets(ctx, parent.ID); err != nil || len(children) != 0 {
@@ -504,7 +506,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		}
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "cancelledrunsha777777777777777777777777", ChangedAt: time.Now().UTC()}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -520,7 +522,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		parent, req := env.startParent(t, "failed-complete", "feature", nil, "Run fails")
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "failedsha8888888888888888888888888888888", ChangedAt: time.Now().UTC()}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State: tickets.RunFailed,
+			State: string(runs.Failed),
 			Error: "tests failed",
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -561,7 +563,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		parent, req := env.startParent(t, "onmerge-ship-retry", "multi", map[string]string{"region": "us-west-2"}, "Multi retry ship")
 		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 			Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"},
 		}); err != nil {
@@ -620,7 +622,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		parent, req := env.startParent(t, "onmerge-prstate-retry", "feature", map[string]string{"region": "eu-central-1"}, "Human merge retry")
 		env.pr = &forge.PR{Number: 42}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -671,7 +673,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		const sha = "completeretry222222222222222222222222222"
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
 		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged #42."},
 		}); err != nil {
 			t.Fatalf("Complete: %v", err)
@@ -789,7 +791,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		t.Fatalf("Assign = (%+v, %v)", req, err)
 	}
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged."},
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)

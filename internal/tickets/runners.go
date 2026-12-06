@@ -9,6 +9,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 // Runner is one machine or cluster that asks for work, as it last described
@@ -107,7 +108,7 @@ func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.
 			return ErrRunnerOnline
 		}
 		var running int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE runner=? AND status=?`, name, RunRunning).Scan(&running); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE runner=? AND status=?`, name, runs.Running).Scan(&running); err != nil {
 			return err
 		}
 		if running > 0 {
@@ -130,7 +131,7 @@ func (s *Store) Fleet(ctx context.Context) ([]Runner, Queue, error) {
 	}
 	rows, err := s.q().QueryContext(ctx, `SELECT r.runner,r.id,r.ticket_id,t.title,t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),r.kind,r.reviewer,r.started_at,
   COALESCE(p.step,''),p.step_started_at,COALESCE(p.action,'')
-  FROM runs r JOIN tickets t ON t.id=r.ticket_id LEFT JOIN run_progress p ON p.run=r.id WHERE r.status=? ORDER BY r.started_at`, RunRunning)
+  FROM runs r JOIN tickets t ON t.id=r.ticket_id LEFT JOIN run_progress p ON p.run=r.id WHERE r.status=? ORDER BY r.started_at`, runs.Running)
 	if err != nil {
 		return nil, Queue{}, err
 	}
@@ -155,7 +156,7 @@ func (s *Store) Fleet(ctx context.Context) ([]Runner, Queue, error) {
 	}
 	var queue Queue
 	var oldest sql.NullString
-	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*),MIN(queued_at) FROM runs WHERE status=?`, RunQueued).Scan(&queue.Waiting, &oldest); err != nil {
+	if err := s.q().QueryRowContext(ctx, `SELECT COUNT(*),MIN(queued_at) FROM runs WHERE status=?`, runs.Queued).Scan(&queue.Waiting, &oldest); err != nil {
 		return nil, Queue{}, err
 	}
 	queue.Oldest = parseTime(oldest)
@@ -175,7 +176,7 @@ type QueuedSpec struct {
 // QueuedSpecs counts the agent runs no runner has taken yet by preset and
 // ticket-level harness/model/runs_on overrides.
 func (s *Store) QueuedSpecs(ctx context.Context) ([]QueuedSpec, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,''),COUNT(*) FROM runs r JOIN tickets t ON t.id=r.ticket_id WHERE r.status=? AND r.kind=? GROUP BY t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,'')`, RunQueued, RunKindAgent)
+	rows, err := s.q().QueryContext(ctx, `SELECT t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,''),COUNT(*) FROM runs r JOIN tickets t ON t.id=r.ticket_id WHERE r.status=? AND r.kind=? GROUP BY t.agent,COALESCE(t.harness,''),COALESCE(t.model,''),COALESCE(t.runs_on,'')`, runs.Queued, RunKindAgent)
 	if err != nil {
 		return nil, err
 	}

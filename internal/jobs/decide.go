@@ -1,0 +1,543 @@
+package jobs
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/runs"
+)
+
+// PatchSaved is what a failed job whose change was saved as a patch tells the
+// person, so they can recover the work without paying for the agent again.
+const PatchSaved = "The change is saved as a patch: download it from the job page and apply it with git am."
+
+// Decide is the job state table: the job that job becomes after event at
+// now, and what else must happen. An event the job cannot take in its state
+// returns an *IllegalError.
+func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
+	illegal := func(reason error) (Job, []Effect, error) {
+		return job, nil, &IllegalError{From: job.State, Event: event, Reason: reason}
+	}
+	switch event := event.(type) {
+	case RunEnded:
+		if job.State != Working {
+			return illegal(ErrNotWorking)
+		}
+		next, effects := runEnded(job, event, now)
+		return next, effects, nil
+
+	case CannotRun:
+		if job.State != Working {
+			return illegal(ErrNotWorking)
+		}
+		next, effects := move(job, change{state: Failed, message: event.Reason}, now, false)
+		return next, effects, nil
+
+	case InputAdded:
+		if !job.State.Active() {
+			return illegal(ErrEnded)
+		}
+		if job.State == PRReady && event.ScheduleBusy {
+			return illegal(ErrStillWorking)
+		}
+		next := job
+		next.Shipping = ""
+		next.UpdatedAt = now
+		if job.State == PRReady {
+			next.State = Working
+			next = next.mergeGate(nil).resume("", "")
+		}
+		return next, []Effect{Log{Input: event.Input}}, nil
+
+	case GateApproved:
+		if job.State != Waiting {
+			return illegal(ErrNotWaiting)
+		}
+		if event.CheckpointRun == "" {
+			return illegal(ErrNoCheckpoint)
+		}
+		next := job.decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
+		next.State = Working
+		next.UpdatedAt = now
+		effects := []Effect{
+			Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}},
+			Retell{Milestones: []Milestone{MilestoneGate}},
+		}
+		return next, effects, nil
+
+	case GateDenied:
+		if job.State != Waiting {
+			return illegal(ErrNotWaiting)
+		}
+		next, effects := move(job, change{state: Cancelled, message: denial(event.By, event.Reason)}, now, true)
+		next = next.decideGate(event.By, now, Denied, event.Reason)
+		return next, append([]Effect{StopRuns{}}, effects...), nil
+
+	case GateTimedOut:
+		if job.State != Waiting {
+			return illegal(ErrNotWaiting)
+		}
+		if job.Gate == nil || job.Gate.TimeoutAt == nil || job.Gate.TimeoutAt.After(now) {
+			return illegal(ErrNoChange)
+		}
+		message := "Gate timed out."
+		if job.Gate.WaitingSince != nil {
+			if d := job.Gate.TimeoutAt.Sub(*job.Gate.WaitingSince); d > 0 {
+				message = fmt.Sprintf("Gate timed out after %s.", formatDuration(d))
+			}
+		}
+		next, effects := move(job, change{state: Cancelled, message: message}, now, true)
+		next = next.decideGate("", now, TimedOut, "")
+		return next, append([]Effect{StopRuns{}}, effects...), nil
+
+	case Cancel:
+		if !job.State.Active() {
+			return illegal(ErrEnded)
+		}
+		next, effects := move(job, change{state: Cancelled, message: "Cancelled by " + event.By}, now, true)
+		return next, append([]Effect{StopRuns{}}, effects...), nil
+
+	case RunAgain:
+		if job.State == Working || job.State == Waiting || event.Busy {
+			return illegal(ErrStillWorking)
+		}
+		if event.FromStep != "" && event.CheckpointRun == "" {
+			return illegal(ErrNoCheckpoint)
+		}
+		return runAgain(job, event, now), runAgainEffects(job, event), nil
+
+	case PRSeen:
+		if !watchesPR(job) || !job.in(event.Listed) {
+			return illegal(ErrStale)
+		}
+		next, effects := prSeen(job, event, now)
+		return next, effects, nil
+
+	case ChecksSeen:
+		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {
+			return illegal(ErrStale)
+		}
+		return checksSeen(job, event, now)
+
+	case StewardRequeue:
+		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {
+			return illegal(ErrStale)
+		}
+		if event.MaxRetries <= 0 || job.StewardRetries >= event.MaxRetries || event.Busy {
+			return illegal(ErrNoChange)
+		}
+		next := job.mergeGate(nil).resume("", "")
+		next.State = Working
+		next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
+		next.StewardRetries++
+		next.UpdatedAt = now
+		return next, []Effect{Prompt{Body: event.Prompt}}, nil
+	}
+	return illegal(ErrNoChange)
+}
+
+// change is a move to another state, and what comes with it.
+type change struct {
+	state    State
+	message  string
+	report   string
+	prNumber int
+	// prLink is posted ahead of the message, so the message stays newest.
+	prLink     string
+	prOpenedAt *time.Time
+	mergedAt   *time.Time
+	reviews    *Reviews
+	shipping   string
+	mergeGate  *MergeGate
+	gate       *Gate
+	budget     *int64
+	triggers   []StartLinked
+}
+
+// move takes job to c.state. A move to working keeps where the next run
+// resumes, unless clearResume is set.
+func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
+	next := job
+	next.State = c.state
+	next.UpdatedAt = now
+	if c.prNumber != 0 {
+		next.PRNumber = c.prNumber
+	}
+	next.Shipping = ""
+	if c.state == PRReady {
+		next.Shipping = c.shipping
+	}
+	clears := clearResume || c.state != Working
+	if clears {
+		next = next.resume("", "")
+	}
+	if c.state == Waiting {
+		var gate Gate
+		if c.gate != nil {
+			gate = *c.gate
+		}
+		if gate.WaitingSince == nil {
+			gate.WaitingSince = &now
+		}
+		next.Gate = &gate
+	} else {
+		if job.State == Waiting {
+			next = next.leaveGate()
+		}
+		if clears {
+			next.RemainingTimeoutMillis = nil
+		}
+	}
+	if c.budget != nil {
+		next.RemainingTimeoutMillis = c.budget
+	}
+	if c.state == PRReady {
+		next.PRState, next.PRStateAt = PROpen, &now
+	}
+	if c.prNumber != 0 && next.PROpenedAt == nil {
+		opened := now
+		if c.prOpenedAt != nil {
+			opened = *c.prOpenedAt
+		}
+		next.PROpenedAt = &opened
+	}
+	if c.mergedAt != nil {
+		next.PRState, next.PRStateAt = PRMerged, &now
+		if next.MergedAt == nil {
+			next.MergedAt = c.mergedAt
+		}
+	}
+	if c.reviews != nil {
+		next.Reviews = c.reviews
+	}
+	if c.mergeGate != nil {
+		next = next.mergeGate(c.mergeGate)
+	}
+
+	var effects []Effect
+	if c.report != "" {
+		effects = append(effects, Report{Body: c.report})
+	}
+	if c.prLink != "" {
+		effects = append(effects, Post{Body: c.prLink})
+	}
+	if c.message != "" {
+		effects = append(effects, Post{Body: c.message})
+	}
+	if c.state == Done || c.state == Cancelled {
+		effects = append(effects, DropCheckpoints{})
+	}
+	for _, trigger := range c.triggers {
+		effects = append(effects, trigger)
+	}
+	return next, effects
+}
+
+// runEnded is the row of the state table for the end of a run. The job ends
+// done (with a pull request or without one), waiting at a gate, or failed, or
+// works on when the runner was lost or input arrived during the run.
+func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
+	status := e.Status
+	var c change
+	var effects []Effect
+	switch {
+	case e.Refused != "":
+		c = change{state: Failed, message: e.Refused}
+	case status == runs.Waiting && job.Automation && (e.Gate == nil || e.Gate.Timeout <= 0):
+		// Nobody would come to decide, so the run fails at the gate instead.
+		step := ""
+		if e.Gate != nil {
+			step = e.Gate.Step
+		}
+		status = runs.Failed
+		c = change{state: Failed, message: fmt.Sprintf("Gate %q has no timeout and cannot pause an automated job.", step)}
+		effects = append(effects, FailRun{Step: step})
+	default:
+		c = outcome(job, e, now)
+	}
+	if c.state == PRReady && e.UnreadInput {
+		c.state, c.mergeGate = Working, nil
+	}
+	// A run that settled its turn starts the next one afresh. A lost runner's
+	// next run resumes where it would have.
+	settled := status == runs.Succeeded || status == runs.Failed || status == runs.TimedOut || status == runs.Waiting
+	next, moved := move(job, c, now, settled)
+	effects = append(effects, moved...)
+	if c.state != Done && c.state != Cancelled {
+		switch {
+		case status == runs.Waiting && c.state == Waiting,
+			(status == runs.Failed || status == runs.TimedOut) && c.state == Failed:
+			effects = append(effects, DropCheckpoints{KeepRun: true})
+		case settled || c.state != Working:
+			effects = append(effects, DropCheckpoints{})
+		}
+	}
+	return next, effects
+}
+
+// outcome is what a run's status, report and pull request make of its job.
+func outcome(job Job, e RunEnded, now time.Time) change {
+	var c change
+	switch status, report := e.Status, e.Report; {
+	case status == runs.Interrupted:
+		c.state = Working
+	case status == runs.Waiting:
+		c.state = Waiting
+		if report != nil {
+			c.report, c.message = report.Outcome+": "+report.Summary, report.Summary
+		}
+		c.budget = e.Budget
+		gate := Gate{WaitingSince: &now}
+		if e.Gate != nil {
+			gate.Step, gate.Message, gate.Details = e.Gate.Step, e.Gate.Message, e.Gate.Details
+			if e.Gate.Timeout > 0 {
+				timeoutAt := now.Add(e.Gate.Timeout)
+				gate.TimeoutAt = &timeoutAt
+			}
+		}
+		c.gate = &gate
+	case status != runs.Succeeded || report == nil:
+		c.state = Failed
+		if report != nil {
+			c.report, c.message = report.Outcome+": "+report.Summary, report.Summary
+			break
+		}
+		reason := e.Reason
+		if reason == "" {
+			reason = string(status)
+		}
+		c.message = "The run ended without a report: " + reason
+	default:
+		c.report = report.Outcome + ": " + report.Summary
+		switch report.Outcome {
+		case runnerv1.OutcomePRReady:
+			c.state = PRReady
+			if e.PR == nil || e.PR.Closed {
+				c.state, c.message = Failed, "Reported a PR but none is open for this branch."
+			}
+		case runnerv1.OutcomeNoChange:
+			// A step that opened a pull request and left it for a person reports
+			// no change: the open pull request is what makes the job pr_ready.
+			c.state, c.message = Done, report.Summary
+			if pr := e.PR; pr != nil && !pr.Closed && !pr.Merged {
+				c.state, c.report = PRReady, runnerv1.OutcomePRReady+": "+report.Summary
+			}
+			if pr := e.PR; pr != nil && pr.Merged {
+				c.report = runnerv1.OutcomeMerged + ": " + report.Summary
+				at := pr.ChangedAt
+				if at.IsZero() {
+					at = now
+				}
+				c.mergedAt = &at
+			}
+		default:
+			c.state, c.message = Failed, report.Summary
+		}
+	}
+
+	if pr := e.PR; pr != nil {
+		c.prNumber = pr.Number
+		if !pr.OpenedAt.IsZero() {
+			opened := pr.OpenedAt
+			c.prOpenedAt = &opened
+		}
+		if job.PRNumber == 0 && e.PRLink != "" {
+			c.prLink = "Opened a PR: " + e.PRLink
+		}
+	}
+	if c.state == Failed && e.PatchSaved {
+		c.message = sentence(c.message) + " " + PatchSaved
+	}
+	if e.Handover != nil {
+		if c.state == PRReady {
+			c.shipping = e.Handover.Watch
+		}
+		if c.state == PRReady || c.state == Done {
+			c.mergeGate = e.Handover.MergeGate
+		}
+	}
+	if c.mergedAt != nil {
+		c.reviews = e.Reviews
+	}
+	if c.state != Failed && c.state != Cancelled {
+		if (e.Status == runs.Succeeded || e.Status == runs.Waiting) && e.StepTriggers {
+			c.triggers = append(c.triggers, StartLinked{})
+		}
+		if c.mergedAt != nil && e.MergeTriggers {
+			c.triggers = append(c.triggers, StartLinked{OnMerge: true})
+		}
+	}
+	return c
+}
+
+func runAgain(job Job, e RunAgain, now time.Time) Job {
+	next := job.mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
+	next.State = Working
+	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
+	next.StewardRetries = 0
+	next.Gate, next.RemainingTimeoutMillis = nil, nil
+	next.UpdatedAt = now
+	// A pull request that merged or closed is finished with, so the new run
+	// opens and counts its own. An open one stays, and the new run works on it.
+	if finishedPR(job) {
+		next.PreviousPRNumber = max(job.PreviousPRNumber, job.PRNumber)
+		next.PRNumber, next.MergedAt, next.PROpenedAt, next.Reviews = 0, nil, nil, nil
+	}
+	return next
+}
+
+func runAgainEffects(job Job, e RunAgain) []Effect {
+	var effects []Effect
+	for _, comment := range e.Comments {
+		effects = append(effects, Note{By: e.By, Comment: comment})
+	}
+	if finishedPR(job) {
+		effects = append(effects, ForgetTouches{}, Retell{Milestones: []Milestone{MilestonePR}})
+	}
+	return append(effects,
+		RecordTouch{Touch: e.Touch, By: e.By},
+		Retell{Milestones: []Milestone{MilestoneStarted, MilestoneGate, MilestoneFailed, MilestoneMerged, MilestoneClosed, MilestoneFinished}},
+	)
+}
+
+func finishedPR(job Job) bool {
+	return job.MergedAt != nil || job.PRState == PRMerged || job.PRState == PRClosed
+}
+
+// watchesPR reports whether Jidoka still follows the job's pull request:
+// it was open when last read, and the job has not run again since.
+func watchesPR(job Job) bool {
+	following := job.State == PRReady || job.State == Failed || job.State == Cancelled
+	return following && (job.PRState == "" || job.PRState == PROpen)
+}
+
+// prSeen records the forge's word on a followed pull request. A pr_ready job
+// ends done once it merges or closes, and a failed one once it merges. A
+// cancelled job stays cancelled.
+func prSeen(job Job, e PRSeen, now time.Time) (Job, []Effect) {
+	next := job
+	if !e.OpenedAt.IsZero() {
+		// The forge's time is the true one, so it replaces the time Jidoka
+		// first saw the pull request.
+		opened := e.OpenedAt
+		next.PROpenedAt = &opened
+	}
+	at := e.At
+	if e.State == PROpen {
+		if e.Number != job.PRNumber || job.PRState != PROpen {
+			next.PRNumber, next.PRState, next.PRStateAt, next.UpdatedAt = e.Number, PROpen, &at, now
+		}
+		return next, nil
+	}
+	if job.State == PRReady || job.State == Failed && e.State == PRMerged {
+		next.State = Done
+	}
+	next.PRNumber, next.PRState, next.PRStateAt, next.Shipping, next.UpdatedAt = e.Number, e.State, &at, "", now
+	if e.State == PRMerged && next.MergedAt == nil {
+		next.MergedAt = &at
+	}
+	if e.Reviews != nil {
+		next.Reviews = e.Reviews
+	}
+	var effects []Effect
+	if next.State == Done {
+		effects = append(effects, DropCheckpoints{})
+	}
+	if e.State == PRMerged && job.State != Cancelled && e.MergeTriggers {
+		effects = append(effects, StartLinked{OnMerge: true})
+	}
+	return next, effects
+}
+
+// checksSeen records one look at a shipping pull request's checks.
+func checksSeen(job Job, e ChecksSeen, now time.Time) (Job, []Effect, error) {
+	next := job
+	next.UpdatedAt = now
+	next.Shipping = ""
+	var effects []Effect
+	switch {
+	case e.Merged:
+		at := e.At
+		next.State, next.PRState, next.PRStateAt = Done, PRMerged, &at
+		if next.MergedAt == nil {
+			next.MergedAt = &at
+		}
+		if e.Reviews != nil {
+			next.Reviews = e.Reviews
+		}
+		effects = append(effects, DropCheckpoints{})
+		if e.MergeTriggers {
+			effects = append(effects, StartLinked{OnMerge: true})
+		}
+	case e.Failed:
+		next.State = Failed
+	case e.Watch == job.Shipping:
+		return job, nil, &IllegalError{From: job.State, Event: e, Reason: ErrNoChange}
+	default:
+		next.Shipping = e.Watch
+	}
+	if e.Message != "" {
+		effects = append(effects, Post{Body: e.Message})
+	}
+	return next, effects, nil
+}
+
+func approval(gate *Gate, reason string) string {
+	step := ""
+	if gate != nil {
+		step = gate.Step
+	}
+	switch {
+	case step != "" && reason != "":
+		return fmt.Sprintf("Approved gate %q: %s", step, reason)
+	case step != "":
+		return fmt.Sprintf("Approved gate %q.", step)
+	case reason != "":
+		return "Approved gate: " + reason
+	}
+	return "Approved gate."
+}
+
+func denial(by, reason string) string {
+	switch {
+	case by != "" && reason != "":
+		return fmt.Sprintf("Denied by %s: %s", by, reason)
+	case by != "":
+		return fmt.Sprintf("Denied by %s.", by)
+	case reason != "":
+		return "Denied: " + reason
+	}
+	return "Denied."
+}
+
+// sentence ends text with a full stop, unless it has one, so another can follow.
+func sentence(text string) string {
+	text = strings.TrimSpace(text)
+	if strings.HasSuffix(text, ".") || strings.HasSuffix(text, "…") {
+		return text
+	}
+	return text + "."
+}
+
+func formatDuration(d time.Duration) string {
+	if d < time.Second {
+		return d.String()
+	}
+	d = d.Round(time.Second)
+	h := d / time.Hour
+	m := (d % time.Hour) / time.Minute
+	s := (d % time.Minute) / time.Second
+	var b strings.Builder
+	if h > 0 {
+		fmt.Fprintf(&b, "%dh", h)
+	}
+	if m > 0 {
+		fmt.Fprintf(&b, "%dm", m)
+	}
+	if s > 0 || b.Len() == 0 {
+		fmt.Fprintf(&b, "%ds", s)
+	}
+	return b.String()
+}

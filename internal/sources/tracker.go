@@ -13,6 +13,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -433,7 +434,7 @@ func (p *Poller) replies(ctx context.Context) error {
 	// read again. Replies read twice are skipped by their comment key.
 	cursor := maxTime(since, until)
 	var order []string
-	batches := map[string][]tickets.Comment{}
+	batches := map[string][]jobs.Comment{}
 	first := map[string]time.Time{}
 	for _, reply := range replies {
 		ticket, err := p.Store.TicketBySourceKey(ctx, reply.Key)
@@ -456,7 +457,7 @@ func (p *Poller) replies(ctx context.Context) error {
 			// Discussion from before Jidoka had the issue.
 		case !p.Rules.isAllowed(reply.Author):
 			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s ignored: user %q may not start jobs\n", name, ticket.ID, reply.Author)
-		case ticket.State == tickets.StateWorking || ticket.State == tickets.StateWaiting:
+		case ticket.State == jobs.Working || ticket.State == jobs.Waiting:
 			cursor = minTime(cursor, reply.CreatedAt.Add(-time.Nanosecond))
 			return p.runReplies(ctx, order, batches, first, cursor)
 		default:
@@ -464,7 +465,7 @@ func (p *Poller) replies(ctx context.Context) error {
 				order = append(order, ticket.ID)
 				first[ticket.ID] = reply.CreatedAt
 			}
-			batches[ticket.ID] = append(batches[ticket.ID], tickets.Comment{Body: strings.TrimSpace(reply.Body), Key: key})
+			batches[ticket.ID] = append(batches[ticket.ID], jobs.Comment{Body: strings.TrimSpace(reply.Body), Key: key})
 		}
 		cursor = maxTime(cursor, reply.CreatedAt)
 	}
@@ -474,7 +475,7 @@ func (p *Poller) replies(ctx context.Context) error {
 // runReplies runs each job with its replies. A job that cannot run now,
 // because the hourly cap is reached or it was started another way meanwhile,
 // keeps its replies for a later poll: the cursor moves back before them.
-func (p *Poller) runReplies(ctx context.Context, order []string, batches map[string][]tickets.Comment, first map[string]time.Time, cursor time.Time) error {
+func (p *Poller) runReplies(ctx context.Context, order []string, batches map[string][]jobs.Comment, first map[string]time.Time, cursor time.Time) error {
 	name := p.Tracker.Name()
 	for _, ticketID := range order {
 		wait := func(reason string) {
@@ -487,7 +488,7 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 		}
 		_, err := p.Store.Reply(ctx, ticketID, name, batches[ticketID])
 		switch {
-		case errors.Is(err, tickets.ErrStillWorking):
+		case errors.Is(err, jobs.ErrStillWorking):
 			p.unallow()
 			wait("the job is running")
 		case err != nil:
@@ -710,13 +711,13 @@ const maxReason = 500
 // A job whose issue has left In Progress or Jidoka is cancelled.
 func (p *Poller) sync(ctx context.Context) error {
 	name := p.Tracker.Name()
-	jobs, err := p.Store.TrackerJobs(ctx, name)
+	found, err := p.Store.TrackerJobs(ctx, name)
 	if err != nil {
 		return err
 	}
 	var failures []error
 	watched := map[string]tickets.TrackerJob{}
-	for _, job := range jobs {
+	for _, job := range found {
 		issue, ok := strings.CutPrefix(job.SourceKey, name+":")
 		if !ok || !p.owns(issue) {
 			continue
@@ -727,7 +728,7 @@ func (p *Poller) sync(ctx context.Context) error {
 		}
 		// Only a job whose issue Jidoka moved to In Progress on an
 		// earlier poll is watched, so a slow write is never read as a move.
-		if (job.State == tickets.StateWorking || job.State == tickets.StateWaiting) && job.Reported[tickets.ReportStarted] {
+		if (job.State == jobs.Working || job.State == jobs.Waiting) && job.Reported[jobs.MilestoneStarted] {
 			watched[issue] = job
 		}
 	}
@@ -745,7 +746,7 @@ func (p *Poller) owns(issue string) bool {
 }
 
 func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJob) error {
-	report := func(kind string, write func() error) error {
+	report := func(kind jobs.Milestone, write func() error) error {
 		if job.Reported[kind] {
 			return nil
 		}
@@ -754,53 +755,53 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJ
 		}
 		return p.Store.MarkReported(ctx, job.TicketID, kind)
 	}
-	if job.State == tickets.StateWorking || job.State == tickets.StateWaiting {
-		if err := report(tickets.ReportStarted, func() error { return p.Tracker.Start(ctx, issue) }); err != nil {
+	if job.State == jobs.Working || job.State == jobs.Waiting {
+		if err := report(jobs.MilestoneStarted, func() error { return p.Tracker.Start(ctx, issue) }); err != nil {
 			return fmt.Errorf("move to In Progress: %w", err)
 		}
 	}
-	if job.State == tickets.StateWaiting {
+	if job.State == jobs.Waiting {
 		comment := gateComment(job.TicketID, job.GateMessage, p.PublicURL)
-		if err := report(tickets.ReportGate, func() error { return p.Tracker.Comment(ctx, issue, comment) }); err != nil {
+		if err := report(jobs.MilestoneGate, func() error { return p.Tracker.Comment(ctx, issue, comment) }); err != nil {
 			return fmt.Errorf("comment the gate: %w", err)
 		}
 	}
 	if job.PRNumber > 0 {
 		link := p.Forges.PRURL(job.Repo, job.PRNumber)
-		if err := report(tickets.ReportPR, func() error { return p.Tracker.Comment(ctx, issue, "Jidoka opened a pull request: "+link) }); err != nil {
+		if err := report(jobs.MilestonePR, func() error { return p.Tracker.Comment(ctx, issue, "Jidoka opened a pull request: "+link) }); err != nil {
 			return fmt.Errorf("comment the pull request: %w", err)
 		}
 	}
 	switch job.PRState {
-	case tickets.PRMerged:
-		if err := report(tickets.ReportMerged, func() error { return p.Tracker.Finish(ctx, issue) }); err != nil {
+	case jobs.PRMerged:
+		if err := report(jobs.MilestoneMerged, func() error { return p.Tracker.Finish(ctx, issue) }); err != nil {
 			return fmt.Errorf("move to Done: %w", err)
 		}
-	case tickets.PRClosed:
+	case jobs.PRClosed:
 		link := p.Forges.PRURL(job.Repo, job.PRNumber)
-		if err := report(tickets.ReportClosed, func() error {
+		if err := report(jobs.MilestoneClosed, func() error {
 			return p.Tracker.Comment(ctx, issue, "Jidoka's pull request was closed without merging: "+link)
 		}); err != nil {
 			return fmt.Errorf("comment the closed pull request: %w", err)
 		}
 	}
-	if job.State == tickets.StateDone && job.PRNumber == 0 {
+	if job.State == jobs.Done && job.PRNumber == 0 {
 		result, err := p.Store.LatestMessage(ctx, job.TicketID)
 		if err != nil {
 			return err
 		}
 		comment := "Jidoka finished without a pull request: " + clip(result, "Every step passed.") + "\n\nReply here to give it more to go on, and it will run again."
-		if err := report(tickets.ReportFinished, func() error { return p.Tracker.Return(ctx, issue, comment) }); err != nil {
+		if err := report(jobs.MilestoneFinished, func() error { return p.Tracker.Return(ctx, issue, comment) }); err != nil {
 			return fmt.Errorf("report the result: %w", err)
 		}
 	}
-	if job.State == tickets.StateFailed {
+	if job.State == jobs.Failed {
 		reason, err := p.Store.LatestMessage(ctx, job.TicketID)
 		if err != nil {
 			return err
 		}
 		reason = clip(reason, "The job failed.")
-		if err := report(tickets.ReportFailed, func() error { return p.Tracker.Fail(ctx, issue, reason) }); err != nil {
+		if err := report(jobs.MilestoneFailed, func() error { return p.Tracker.Fail(ctx, issue, reason) }); err != nil {
 			return fmt.Errorf("report the failure: %w", err)
 		}
 	}
@@ -853,7 +854,7 @@ func (p *Poller) cancelMoved(ctx context.Context, watched map[string]tickets.Tra
 			continue
 		}
 		job := watched[issue]
-		if _, err := p.Store.Cancel(ctx, job.TicketID, name); err != nil && !errors.Is(err, tickets.ErrTicketEnded) {
+		if _, err := p.Store.Cancel(ctx, job.TicketID, name); err != nil && !errors.Is(err, jobs.ErrEnded) {
 			return err
 		}
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s left In Progress or Jidoka; cancelled job %s\n", name, issue, job.TicketID)

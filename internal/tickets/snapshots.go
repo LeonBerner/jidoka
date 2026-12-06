@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 // SnapshotGrace is how long a factory snapshot that no queued or running run
@@ -60,7 +62,7 @@ func (s *Store) PruneFactorySnapshots(ctx context.Context, keep string) (int64, 
 	res, err := s.q().ExecContext(ctx, `DELETE FROM factory_snapshots
   WHERE hash<>? AND used_at<?
     AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.factory_snapshot=factory_snapshots.hash AND runs.status IN (?,?))`,
-		keep, stamp(s.now().Add(-SnapshotGrace)), RunQueued, RunRunning)
+		keep, stamp(s.now().Add(-SnapshotGrace)), runs.Queued, runs.Running)
 	if err != nil {
 		return 0, err
 	}

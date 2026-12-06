@@ -1,0 +1,208 @@
+# Every run state against every event, from Decide. Rewrite with -update.
+
+## queued
+queued | claimed | -> running
+queued | cancel | -> cancelled
+queued | lease lost | illegal
+queued | ended queued | illegal
+queued | ended queued, its job's turn | illegal
+queued | ended running | illegal
+queued | ended running, its job's turn | illegal
+queued | ended waiting | illegal
+queued | ended waiting, its job's turn | illegal
+queued | ended succeeded | illegal
+queued | ended succeeded, its job's turn | illegal
+queued | ended failed | illegal
+queued | ended failed, its job's turn | illegal
+queued | ended cancelled | illegal
+queued | ended cancelled, its job's turn | illegal
+queued | ended timed_out | illegal
+queued | ended timed_out, its job's turn | illegal
+queued | ended interrupted | illegal
+queued | ended interrupted, its job's turn | illegal
+queued | ended lost | illegal
+queued | ended lost, its job's turn | illegal
+
+## running
+running | claimed | illegal
+running | cancel | -> running, cancel requested
+running | lease lost | -> interrupted
+running | ended queued | illegal
+running | ended queued, its job's turn | illegal
+running | ended running | illegal
+running | ended running, its job's turn | illegal
+running | ended waiting | -> waiting
+running | ended waiting, its job's turn | -> waiting
+running | ended succeeded | -> succeeded
+running | ended succeeded, its job's turn | -> succeeded
+running | ended failed | -> failed
+running | ended failed, its job's turn | -> failed
+running | ended cancelled | -> cancelled
+running | ended cancelled, its job's turn | -> interrupted
+running | ended timed_out | -> timed_out
+running | ended timed_out, its job's turn | -> timed_out
+running | ended interrupted | illegal
+running | ended interrupted, its job's turn | illegal
+running | ended lost | illegal
+running | ended lost, its job's turn | illegal
+
+## running (cancel requested)
+running (cancel requested) | claimed | illegal
+running (cancel requested) | cancel | -> running
+running (cancel requested) | lease lost | -> interrupted
+running (cancel requested) | ended queued | illegal
+running (cancel requested) | ended queued, its job's turn | illegal
+running (cancel requested) | ended running | illegal
+running (cancel requested) | ended running, its job's turn | illegal
+running (cancel requested) | ended waiting | -> cancelled
+running (cancel requested) | ended waiting, its job's turn | -> cancelled
+running (cancel requested) | ended succeeded | -> cancelled
+running (cancel requested) | ended succeeded, its job's turn | -> cancelled
+running (cancel requested) | ended failed | -> cancelled
+running (cancel requested) | ended failed, its job's turn | -> cancelled
+running (cancel requested) | ended cancelled | -> cancelled
+running (cancel requested) | ended cancelled, its job's turn | -> cancelled
+running (cancel requested) | ended timed_out | -> cancelled
+running (cancel requested) | ended timed_out, its job's turn | -> cancelled
+running (cancel requested) | ended interrupted | illegal
+running (cancel requested) | ended interrupted, its job's turn | illegal
+running (cancel requested) | ended lost | illegal
+running (cancel requested) | ended lost, its job's turn | illegal
+
+## waiting
+waiting | claimed | illegal
+waiting | cancel | illegal
+waiting | lease lost | illegal
+waiting | ended queued | illegal
+waiting | ended queued, its job's turn | illegal
+waiting | ended running | illegal
+waiting | ended running, its job's turn | illegal
+waiting | ended waiting | illegal
+waiting | ended waiting, its job's turn | illegal
+waiting | ended succeeded | illegal
+waiting | ended succeeded, its job's turn | illegal
+waiting | ended failed | illegal
+waiting | ended failed, its job's turn | illegal
+waiting | ended cancelled | illegal
+waiting | ended cancelled, its job's turn | illegal
+waiting | ended timed_out | illegal
+waiting | ended timed_out, its job's turn | illegal
+waiting | ended interrupted | illegal
+waiting | ended interrupted, its job's turn | illegal
+waiting | ended lost | illegal
+waiting | ended lost, its job's turn | illegal
+
+## succeeded
+succeeded | claimed | illegal
+succeeded | cancel | illegal
+succeeded | lease lost | illegal
+succeeded | ended queued | illegal
+succeeded | ended queued, its job's turn | illegal
+succeeded | ended running | illegal
+succeeded | ended running, its job's turn | illegal
+succeeded | ended waiting | illegal
+succeeded | ended waiting, its job's turn | illegal
+succeeded | ended succeeded | illegal
+succeeded | ended succeeded, its job's turn | illegal
+succeeded | ended failed | illegal
+succeeded | ended failed, its job's turn | illegal
+succeeded | ended cancelled | illegal
+succeeded | ended cancelled, its job's turn | illegal
+succeeded | ended timed_out | illegal
+succeeded | ended timed_out, its job's turn | illegal
+succeeded | ended interrupted | illegal
+succeeded | ended interrupted, its job's turn | illegal
+succeeded | ended lost | illegal
+succeeded | ended lost, its job's turn | illegal
+
+## failed
+failed | claimed | illegal
+failed | cancel | illegal
+failed | lease lost | illegal
+failed | ended queued | illegal
+failed | ended queued, its job's turn | illegal
+failed | ended running | illegal
+failed | ended running, its job's turn | illegal
+failed | ended waiting | illegal
+failed | ended waiting, its job's turn | illegal
+failed | ended succeeded | illegal
+failed | ended succeeded, its job's turn | illegal
+failed | ended failed | illegal
+failed | ended failed, its job's turn | illegal
+failed | ended cancelled | illegal
+failed | ended cancelled, its job's turn | illegal
+failed | ended timed_out | illegal
+failed | ended timed_out, its job's turn | illegal
+failed | ended interrupted | illegal
+failed | ended interrupted, its job's turn | illegal
+failed | ended lost | illegal
+failed | ended lost, its job's turn | illegal
+
+## cancelled
+cancelled | claimed | illegal
+cancelled | cancel | illegal
+cancelled | lease lost | illegal
+cancelled | ended queued | illegal
+cancelled | ended queued, its job's turn | illegal
+cancelled | ended running | illegal
+cancelled | ended running, its job's turn | illegal
+cancelled | ended waiting | illegal
+cancelled | ended waiting, its job's turn | illegal
+cancelled | ended succeeded | illegal
+cancelled | ended succeeded, its job's turn | illegal
+cancelled | ended failed | illegal
+cancelled | ended failed, its job's turn | illegal
+cancelled | ended cancelled | illegal
+cancelled | ended cancelled, its job's turn | illegal
+cancelled | ended timed_out | illegal
+cancelled | ended timed_out, its job's turn | illegal
+cancelled | ended interrupted | illegal
+cancelled | ended interrupted, its job's turn | illegal
+cancelled | ended lost | illegal
+cancelled | ended lost, its job's turn | illegal
+
+## timed_out
+timed_out | claimed | illegal
+timed_out | cancel | illegal
+timed_out | lease lost | illegal
+timed_out | ended queued | illegal
+timed_out | ended queued, its job's turn | illegal
+timed_out | ended running | illegal
+timed_out | ended running, its job's turn | illegal
+timed_out | ended waiting | illegal
+timed_out | ended waiting, its job's turn | illegal
+timed_out | ended succeeded | illegal
+timed_out | ended succeeded, its job's turn | illegal
+timed_out | ended failed | illegal
+timed_out | ended failed, its job's turn | illegal
+timed_out | ended cancelled | illegal
+timed_out | ended cancelled, its job's turn | illegal
+timed_out | ended timed_out | illegal
+timed_out | ended timed_out, its job's turn | illegal
+timed_out | ended interrupted | illegal
+timed_out | ended interrupted, its job's turn | illegal
+timed_out | ended lost | illegal
+timed_out | ended lost, its job's turn | illegal
+
+## interrupted
+interrupted | claimed | illegal
+interrupted | cancel | illegal
+interrupted | lease lost | illegal
+interrupted | ended queued | illegal
+interrupted | ended queued, its job's turn | illegal
+interrupted | ended running | illegal
+interrupted | ended running, its job's turn | illegal
+interrupted | ended waiting | illegal
+interrupted | ended waiting, its job's turn | illegal
+interrupted | ended succeeded | illegal
+interrupted | ended succeeded, its job's turn | illegal
+interrupted | ended failed | illegal
+interrupted | ended failed, its job's turn | illegal
+interrupted | ended cancelled | illegal
+interrupted | ended cancelled, its job's turn | illegal
+interrupted | ended timed_out | illegal
+interrupted | ended timed_out, its job's turn | illegal
+interrupted | ended interrupted | illegal
+interrupted | ended interrupted, its job's turn | illegal
+interrupted | ended lost | illegal
+interrupted | ended lost, its job's turn | illegal

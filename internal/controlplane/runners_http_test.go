@@ -14,6 +14,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -98,12 +100,12 @@ func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
 		t.Fatalf("events = %d: %s", response.StatusCode, body)
 	}
 
-	completion := runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
+	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 	response, body = f.call(t, http.MethodPost, path+"/complete", f.token, completion)
 	if response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
-	assertTicketState(t, f, run, tickets.StateDone)
+	assertTicketState(t, f, run, string(jobs.Done))
 
 	for _, suffix := range []string{"/heartbeat", "/complete"} {
 		response, body = f.call(t, http.MethodPost, path+suffix, f.token, completion)
@@ -120,7 +122,7 @@ func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
 func assertTicketState(t *testing.T, f *fixture, run runnerv1.RunRequest, want string) {
 	t.Helper()
 	ticket, err := f.store.Ticket(t.Context(), run.TicketID)
-	if err != nil || ticket.State != want {
+	if err != nil || ticket.State != jobs.State(want) {
 		t.Fatalf("ticket = %+v, err = %v", ticket, err)
 	}
 }

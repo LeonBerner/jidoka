@@ -16,6 +16,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -119,7 +120,7 @@ func accessScope(access jidokav1.Access) (string, bool) {
 }
 
 // writeConnectError refuses a Connect unary call the way Connect does, for a
-// refusal that comes before any handler runs. The Connect code follows from the
+// refusal that comes before any handler history. The Connect code follows from the
 // HTTP status.
 func writeConnectError(w http.ResponseWriter, status int, err error) {
 	code := connect.CodeInternal
@@ -146,10 +147,10 @@ func apiError(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, tickets.ErrLastAdmin):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, tickets.ErrNoCheckpoint), errors.Is(err, tickets.ErrInvalidResumeStep):
+	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, jobs.ErrNoCheckpoint), errors.Is(err, tickets.ErrInvalidResumeStep):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, tickets.ErrRunNotActive), errors.Is(err, tickets.ErrRunnerBusy), errors.Is(err, tickets.ErrRunnerOnline),
-		errors.Is(err, tickets.ErrTicketEnded), errors.Is(err, tickets.ErrStillWorking), errors.Is(err, tickets.ErrNotWaiting), errors.Is(err, errGateUnresumable):
+		errors.Is(err, jobs.ErrEnded), errors.Is(err, jobs.ErrStillWorking), errors.Is(err, jobs.ErrNotWaiting), errors.Is(err, errGateUnresumable):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

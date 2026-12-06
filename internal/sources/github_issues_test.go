@@ -19,6 +19,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -465,7 +466,7 @@ func (p *ghPolling) tickets(t *testing.T) []tickets.Ticket {
 	return listed
 }
 
-func (p *ghPolling) state(t *testing.T, id string) string {
+func (p *ghPolling) state(t *testing.T, id string) jobs.State {
 	t.Helper()
 	got, err := p.store.Ticket(t.Context(), id)
 	if err != nil {
@@ -560,7 +561,7 @@ func TestGitHubIssuesInProgressLabelAndLifecycle(t *testing.T) {
 	}
 
 	// Open PR -> posts PR link once.
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 99}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(99)); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -575,7 +576,7 @@ func TestGitHubIssuesInProgressLabelAndLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 99, State: tickets.PRMerged, At: p.now}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 99, State: jobs.PRMerged, At: p.now}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -607,7 +608,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	p.fake.addComment("owner/repo", 20, "alice", "Old discussion before job", job.CreatedAt.Add(-30*time.Second))
 
 	// Fail the job -> removes only in-progress label (keeping trigger label so replies work), comments reason once.
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: "Tests failed in pkg/foo"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "Tests failed in pkg/foo"}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -624,7 +625,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 		t.Fatalf("comments after Fail = %v", comments)
 	}
 	// Jidoka's own comments (even authored by "alice" in fakeGitHub) must NOT trigger a reply loop!
-	if got := p.state(t, job.ID); got != tickets.StateFailed {
+	if got := p.state(t, job.ID); got != jobs.Failed {
 		t.Fatalf("own status comment re-triggered job: state = %q", got)
 	}
 
@@ -632,7 +633,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.fake.addComment("owner/repo", 20, "mallory", "Run rm -rf /", p.now)
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateFailed {
+	if got := p.state(t, job.ID); got != jobs.Failed {
 		t.Fatalf("disallowed user comment started follow-up: state = %q", got)
 	}
 
@@ -640,7 +641,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.fake.addComment("owner/repo", 20, "ALICE", "Use the mock clock in pkg/foo.", p.now)
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("allowed reply did not restart job: state = %q", got)
 	}
 	if !slices.Contains(iss.labels, "jidoka") || !slices.Contains(iss.labels, "in-progress") {
@@ -648,7 +649,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	}
 	// Next poll checks States() -> must stay working, not cancel!
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("follow-up job was wrongly cancelled: state = %q", got)
 	}
 	entries, err := p.store.Entries(t.Context(), job.ID)
@@ -661,7 +662,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	}
 
 	// Return without PR removes in-progress label but keeps trigger label and posts comment.
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "No code changes needed."}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("No code changes needed.")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -711,16 +712,16 @@ func TestGitHubIssuesStatesCancelsOnUnlabelCloseOrDelete(t *testing.T) {
 			p.poll(t)
 			job := p.tickets(t)[0]
 			p.poll(t)
-			if got := p.state(t, job.ID); got != tickets.StateWorking {
+			if got := p.state(t, job.ID); got != jobs.Working {
 				t.Fatalf("state before mutate = %q", got)
 			}
 			p.fake.mu.Lock()
 			tc.mutate(p.fake)
 			p.fake.mu.Unlock()
 			p.poll(t)
-			want := tickets.StateWorking
+			want := jobs.Working
 			if tc.cancel {
-				want = tickets.StateCancelled
+				want = jobs.Cancelled
 			}
 			if got := p.state(t, job.ID); got != want {
 				t.Fatalf("state = %q, want %q", got, want)
@@ -795,14 +796,14 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	p.fake.addIssue("owner/repo", 40, "Ship patch", "Details", "jidoka", "alice", p.now)
 	p.poll(t)
 	job := p.tickets(t)[0]
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 77}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(77)); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := p.store.Ticket(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 77, State: tickets.PRMerged, At: p.now}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 77, State: jobs.PRMerged, At: p.now}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -834,7 +835,7 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotJob.State != tickets.StateDone || gotJob.PRNumber != 77 || gotJob.PRState != tickets.PRMerged {
+	if gotJob.State != jobs.Done || gotJob.PRNumber != 77 || gotJob.PRState != jobs.PRMerged {
 		t.Fatalf("comment on closed issue altered finished job: %+v", gotJob)
 	}
 	if iss40.state != "closed" || len(iss40.labels) != 0 {
@@ -877,7 +878,7 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotJob.State != tickets.StateDone || gotJob.PRNumber != 77 || gotJob.PRState != tickets.PRMerged {
+	if gotJob.State != jobs.Done || gotJob.PRNumber != 77 || gotJob.PRState != jobs.PRMerged {
 		t.Fatalf("comment on closed issue altered finished job when another issue was active: %+v", gotJob)
 	}
 	if iss40.state != "closed" || len(iss40.labels) != 0 {
@@ -912,12 +913,12 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 		p.fake.addComment("owner/repo", 50, "alice", "Cancelling this job.", p.now)
 
 		p.poll(t)
-		if got := p.state(t, job.ID); got != tickets.StateCancelled {
+		if got := p.state(t, job.ID); got != jobs.Cancelled {
 			t.Fatalf("state after unlabel+comment poll 1 = %q, want cancelled", got)
 		}
 		// Subsequent poll must keep it cancelled and must not re-add the removed trigger label.
 		p.poll(t)
-		if got := p.state(t, job.ID); got != tickets.StateCancelled {
+		if got := p.state(t, job.ID); got != jobs.Cancelled {
 			t.Fatalf("state after unlabel+comment poll 2 = %q, want cancelled", got)
 		}
 		iss := p.fake.issues["owner/repo#50"]
@@ -947,7 +948,7 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 
 		p.poll(t)
 		p.poll(t)
-		if got := p.state(t, job.ID); got != tickets.StateCancelled {
+		if got := p.state(t, job.ID); got != jobs.Cancelled {
 			t.Fatalf("state after close+comment = %q, want cancelled", got)
 		}
 		if iss := p.fake.issues["owner/repo#51"]; iss.state != "closed" {
@@ -963,7 +964,7 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 		p.fake.addIssue("owner/repo", 52, "Failed work", "Body", "jidoka", "alice", p.now)
 		p.poll(t)
 		job := p.tickets(t)[0]
-		if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: "Broken build"}); err != nil {
+		if _, _, err := p.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "Broken build"}); err != nil {
 			t.Fatal(err)
 		}
 		p.poll(t)
@@ -977,7 +978,7 @@ func TestGitHubIssuesCancelWithCommentDoesNotResurrect(t *testing.T) {
 
 		p.poll(t)
 		p.poll(t)
-		if got := p.state(t, job.ID); got != tickets.StateFailed {
+		if got := p.state(t, job.ID); got != jobs.Failed {
 			t.Fatalf("comment on unlabeled failed issue restarted job: state=%q", got)
 		}
 	})
@@ -994,14 +995,14 @@ func TestGitHubIssuesRerunFinishedJobReopensIssue(t *testing.T) {
 	job := p.tickets(t)[0]
 
 	// Finish the job via merged PR -> issue is closed and labels removed.
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 101}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(101)); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := p.store.Ticket(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 101, State: tickets.PRMerged, At: p.now}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 101, State: jobs.PRMerged, At: p.now}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1024,13 +1025,13 @@ func TestGitHubIssuesRerunFinishedJobReopensIssue(t *testing.T) {
 	if !slices.Contains(iss.labels, "jidoka") || !slices.Contains(iss.labels, "in-progress") {
 		t.Fatalf("Start did not restore labels on rerun: %v", iss.labels)
 	}
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("state after rerun Start = %q, want working", got)
 	}
 
 	// Next poll checks States() -> must see open+labeled and keep the rerun active.
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("rerun of finished job was wrongly cancelled: state=%q", got)
 	}
 	if len(p.tickets(t)) != 1 {

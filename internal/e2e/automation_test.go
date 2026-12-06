@@ -10,7 +10,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 // installAutomation adds a weekday automation that runs the default preset.
@@ -31,7 +31,7 @@ func TestAutomationRunsTheDefaultPreset(t *testing.T) {
 	if job.Source != "schedule" || job.Pipeline != "default" {
 		t.Fatalf("job = %v", job)
 	}
-	s.waitForState(t, job.Id, tickets.StateDone)
+	s.waitForState(t, job.Id, jobs.Done)
 	if view := s.job(t, job.Id); view.PullRequest == nil {
 		t.Fatalf("job = %v", view)
 	}

@@ -11,6 +11,8 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -328,14 +330,14 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	f.github.SetBranchPR("jidoka/"+created.ID, 42, "OPEN", false)
 	tok, cost := int64(5000), 0.75
 	completion := runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Tokens: &tok,
 		Cost:   &cost,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42"},
 		Stages: []runnerv1.StageResult{
-			{Name: "checkout", Kind: "step", State: tickets.RunSucceeded, DurationMillis: 1200},
-			{Name: "implement", Kind: "step", State: tickets.RunSucceeded, DurationMillis: 9000},
-			{Name: "publish", Kind: "step", State: tickets.RunSucceeded, DurationMillis: 800},
+			{Name: "checkout", Kind: "step", State: string(runs.Succeeded), DurationMillis: 1200},
+			{Name: "implement", Kind: "step", State: string(runs.Succeeded), DurationMillis: 9000},
+			{Name: "publish", Kind: "step", State: string(runs.Succeeded), DurationMillis: 800},
 		},
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
@@ -343,13 +345,13 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 	}
 
 	finished := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, botToken, "get_job", map[string]any{"id": created.ID}))
-	if finished.State != mcpJobNeedsYou || finished.PRNumber != 42 || finished.PRState != tickets.PROpen || finished.PRURL != "https://github.com/owner/repo/pull/42" {
+	if finished.State != mcpJobNeedsYou || finished.PRNumber != 42 || finished.PRState != string(jobs.PROpen) || finished.PRURL != "https://github.com/owner/repo/pull/42" {
 		t.Fatalf("finished = %+v", finished)
 	}
 	if finished.LatestAction != "Running go test ./..." || finished.Summary != "Opened PR #42" || finished.Tokens != 5000 || finished.CostUSD == nil || *finished.CostUSD != 0.75 {
 		t.Fatalf("finished details = %+v", finished)
 	}
-	if len(finished.Steps) != 3 || finished.Steps[2].State != tickets.RunSucceeded || finished.Steps[1].DurationMillis != 9000 {
+	if len(finished.Steps) != 3 || finished.Steps[2].State != string(runs.Succeeded) || finished.Steps[1].DurationMillis != 9000 {
 		t.Fatalf("finished steps = %+v", finished.Steps)
 	}
 
@@ -538,54 +540,35 @@ func TestMCPPRReadyStatesAndMergeGate(t *testing.T) {
 	// Create tickets covering waiting_for_ci, held needs_you, unshipped needs_you,
 	// non-object shipping needs_you, and done.
 	waiting := f.assign(t, "mcp-ci")
-	if _, _, err := f.store.Apply(t.Context(), waiting.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 101,
-		Shipping: `{"since":"2026-11-27T15:00:00Z","head":"abc123"}`,
-		MergeGate: &tickets.MergeGate{
-			Decision: "auto_merge",
-			Risk:     "low",
-			Reason:   "Scoped documentation and test update.",
-		},
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), waiting.ID, prOpened(101, `{"since":"2026-11-27T15:00:00Z","head":"abc123"}`, &jobs.MergeGate{
+		Decision: "auto_merge",
+		Risk:     "low",
+		Reason:   "Scoped documentation and test update.",
+	})); err != nil {
 		t.Fatal(err)
 	}
 
 	held := f.assign(t, "mcp-held")
-	if _, _, err := f.store.Apply(t.Context(), held.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 102,
-		Shipping: `{"since":"2026-11-27T15:00:00Z","hold":"merge gate requires human review"}`,
-		MergeGate: &tickets.MergeGate{
-			Decision: "human_review",
-			Risk:     "medium",
-			Reason:   "Modifies authentication middleware.",
-		},
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), held.ID, prOpened(102, `{"since":"2026-11-27T15:00:00Z","hold":"merge gate requires human review"}`, &jobs.MergeGate{
+		Decision: "human_review",
+		Risk:     "medium",
+		Reason:   "Modifies authentication middleware.",
+	})); err != nil {
 		t.Fatal(err)
 	}
 
 	unshipped := f.assign(t, "mcp-unshipped")
-	if _, _, err := f.store.Apply(t.Context(), unshipped.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 103,
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), unshipped.ID, prOpened(103, "", nil)); err != nil {
 		t.Fatal(err)
 	}
 
 	badWatch := f.assign(t, "mcp-bad-watch")
-	if _, _, err := f.store.Apply(t.Context(), badWatch.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 104,
-		Shipping: "null",
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), badWatch.ID, prOpened(104, "null", nil)); err != nil {
 		t.Fatal(err)
 	}
 
 	done := f.assign(t, "mcp-done")
-	if _, _, err := f.store.Apply(t.Context(), done.ID, tickets.StateWorking, tickets.Transition{
-		State: tickets.StateDone,
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), done.ID, noChange("")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -682,16 +665,11 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 		"repo":   "owner/repo",
 		"prompt": "Fix retry loop",
 	}))
-	if _, _, err := f.store.Apply(t.Context(), started.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 55,
-		Shipping: `{"hold":"human review"}`,
-		MergeGate: &tickets.MergeGate{
-			Decision: "human_review",
-			Risk:     "high",
-			Reason:   "Needs careful check.",
-		},
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), started.ID, prOpened(55, `{"hold":"human review"}`, &jobs.MergeGate{
+		Decision: "human_review",
+		Risk:     "high",
+		Reason:   "Needs careful check.",
+	})); err != nil {
 		t.Fatal(err)
 	}
 
@@ -931,7 +909,7 @@ func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
 		"id":     waiting1.ID,
 		"reason": "  looks solid  ",
 	}))
-	if approved.State != JobQueued || approved.Gate == nil || approved.Gate.Decision != tickets.GateDecisionApproved || approved.Gate.DecidedBy != "mcp-operator" || approved.Gate.DecidedAt == nil || approved.Gate.Reason != "looks solid" {
+	if approved.State != JobQueued || approved.Gate == nil || approved.Gate.Decision != jobs.Approved || approved.Gate.DecidedBy != "mcp-operator" || approved.Gate.DecidedAt == nil || approved.Gate.Reason != "looks solid" {
 		t.Fatalf("approve_job result = %+v", approved)
 	}
 	if !hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.approved", waiting1.ID, "mcp-operator") {
@@ -942,7 +920,7 @@ func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
 	denied := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "deny_job", map[string]any{
 		"id": waiting2.ID,
 	}))
-	if denied.State != JobCancelled || denied.Gate == nil || denied.Gate.Decision != tickets.GateDecisionDenied || denied.Gate.DecidedBy != "mcp-operator" || denied.Gate.DecidedAt == nil || denied.Gate.Reason != "" {
+	if denied.State != JobCancelled || denied.Gate == nil || denied.Gate.Decision != jobs.Denied || denied.Gate.DecidedBy != "mcp-operator" || denied.Gate.DecidedAt == nil || denied.Gate.Reason != "" {
 		t.Fatalf("deny_job result = %+v", denied)
 	}
 	if !hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.denied", waiting2.ID, "mcp-operator") {

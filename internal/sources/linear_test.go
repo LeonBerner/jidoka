@@ -16,6 +16,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -752,7 +753,7 @@ func TestAPullRequestIsCommentedOnItsIssueOnce(t *testing.T) {
 	p.linear.assign("a1", "ENG", "octo", p.now)
 	p.poll(t)
 	job := p.tickets(t)[0]
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -833,7 +834,7 @@ func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at t
 	return listed[0]
 }
 
-func (p *polling) state(t *testing.T, id string) string {
+func (p *polling) state(t *testing.T, id string) jobs.State {
 	t.Helper()
 	ticket, err := p.store.Ticket(t.Context(), id)
 	if err != nil {
@@ -861,7 +862,7 @@ func TestPickingUpAnIssueMovesItToInProgressOnce(t *testing.T) {
 func TestAJobWithNoPullRequestHandsItsIssueBackWithTheResult(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Not enough to go on: which page has the broken toast?"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Not enough to go on: which page has the broken toast?")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -878,7 +879,7 @@ func TestAJobWithNoPullRequestHandsItsIssueBackWithTheResult(t *testing.T) {
 func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Which page?"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -887,7 +888,7 @@ func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 	p.linear.reply("a1", "stranger", "Delete everything", p.now.Add(time.Second))
 	p.linear.reply("a1", "octo", "The checkout page.", p.now.Add(2*time.Second))
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("job state = %q", got)
 	}
 	entries, err := p.store.Entries(t.Context(), job.ID)
@@ -902,11 +903,11 @@ func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 		t.Fatalf("issue state = %q", got)
 	}
 	// Reading the same replies again starts nothing more.
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Fixed."}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Fixed.")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateDone {
+	if got := p.state(t, job.ID); got != jobs.Done {
 		t.Fatalf("job ran again on an old reply: %q", got)
 	}
 }
@@ -914,14 +915,14 @@ func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 func TestAReplyOnADelegatedIssueRunsTheJobAgain(t *testing.T) {
 	p := newPolling(t)
 	job := p.delegated(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Which page?"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.reply("a1", "octo", "The checkout page.", p.now)
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("job state = %q", got)
 	}
 	entries, err := p.store.Entries(t.Context(), job.ID)
@@ -947,11 +948,11 @@ func TestAReplyWhileTheJobRunsWaitsForTheRunToEnd(t *testing.T) {
 	if strings.Contains(tickets.RenderLog(entries), "footer") {
 		t.Fatal("a reply joined a running job")
 	}
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("job state = %q", got)
 	}
 	entries, _ = p.store.Entries(t.Context(), job.ID)
@@ -963,7 +964,7 @@ func TestAReplyWhileTheJobRunsWaitsForTheRunToEnd(t *testing.T) {
 func TestAFailedJobMovesItsIssueBackWithTheReason(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: "The tests would not pass."}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "The tests would not pass."}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -992,14 +993,14 @@ func TestMovingOrUnassigningAnIssueCancelsItsJob(t *testing.T) {
 			p := newPolling(t)
 			job := p.started(t)
 			p.poll(t)
-			if got := p.state(t, job.ID); got != tickets.StateWorking {
+			if got := p.state(t, job.ID); got != jobs.Working {
 				t.Fatalf("state before the change = %q", got)
 			}
 			p.linear.set("a1", test.change)
 			p.poll(t)
-			want := tickets.StateWorking
+			want := jobs.Working
 			if test.cancel {
-				want = tickets.StateCancelled
+				want = jobs.Cancelled
 			}
 			if got := p.state(t, job.ID); got != want {
 				t.Fatalf("state = %q, want %q", got, want)
@@ -1024,14 +1025,14 @@ func TestRemovingTheDelegateCancelsItsJob(t *testing.T) {
 			p := newPolling(t)
 			job := p.delegated(t)
 			p.poll(t)
-			if got := p.state(t, job.ID); got != tickets.StateWorking {
+			if got := p.state(t, job.ID); got != jobs.Working {
 				t.Fatalf("state before the change = %q", got)
 			}
 			p.linear.set("a1", test.change)
 			p.poll(t)
-			want := tickets.StateWorking
+			want := jobs.Working
 			if test.cancel {
-				want = tickets.StateCancelled
+				want = jobs.Cancelled
 			}
 			if got := p.state(t, job.ID); got != want {
 				t.Fatalf("state = %q, want %q", got, want)
@@ -1053,7 +1054,7 @@ func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
 	// The issue is still in Todo, because the move failed. That is not a
 	// person moving it, so the job keeps going and the move is tried again.
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("state = %q", got)
 	}
 	if got := p.linear.stateOf("a1"); got != "s-progress" {
@@ -1064,11 +1065,11 @@ func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
 func TestAMergedPullRequestMovesItsIssueToDoneOnce(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
-	if err := p.setPR(t, job.ID, tickets.PRMerged); err != nil {
+	if err := p.setPR(t, job.ID, jobs.PRMerged); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1085,10 +1086,10 @@ func TestAMergedPullRequestMovesItsIssueToDoneOnce(t *testing.T) {
 func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.setPR(t, job.ID, tickets.PRClosed); err != nil {
+	if err := p.setPR(t, job.ID, jobs.PRClosed); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1103,7 +1104,7 @@ func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 }
 
 // setPR records what GitHub says about the job's pull request #7.
-func (p *polling) setPR(t *testing.T, id, state string) error {
+func (p *polling) setPR(t *testing.T, id string, state jobs.PRState) error {
 	t.Helper()
 	listed, err := p.store.Ticket(t.Context(), id)
 	if err != nil {
@@ -1116,10 +1117,10 @@ func (p *polling) setPR(t *testing.T, id, state string) error {
 func TestRunningAMergedJobAgainMovesItsIssueBackToInProgress(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.setPR(t, job.ID, tickets.PRMerged); err != nil {
+	if err := p.setPR(t, job.ID, jobs.PRMerged); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1134,17 +1135,17 @@ func TestRunningAMergedJobAgainMovesItsIssueBackToInProgress(t *testing.T) {
 	if got := p.linear.stateOf("a1"); got != "s-progress" {
 		t.Fatalf("issue state = %q", got)
 	}
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("job state = %q", got)
 	}
 }
 
 func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T) {
-	for _, ended := range []string{tickets.PRMerged, tickets.PRClosed} {
-		t.Run(ended, func(t *testing.T) {
+	for _, ended := range []jobs.PRState{jobs.PRMerged, jobs.PRClosed} {
+		t.Run(string(ended), func(t *testing.T) {
 			p := newPolling(t)
 			job := p.started(t)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 				t.Fatal(err)
 			}
 			if err := p.setPR(t, job.ID, ended); err != nil {
@@ -1155,7 +1156,7 @@ func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T)
 			if _, err := p.store.Rerun(t.Context(), job.ID, "octo"); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 8}); err != nil {
+			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(8)); err != nil {
 				t.Fatal(err)
 			}
 			p.poll(t)
@@ -1169,11 +1170,11 @@ func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T)
 }
 
 func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T) {
-	for _, ended := range []string{tickets.PRClosed, tickets.PRMerged} {
-		t.Run(ended, func(t *testing.T) {
+	for _, ended := range []jobs.PRState{jobs.PRClosed, jobs.PRMerged} {
+		t.Run(string(ended), func(t *testing.T) {
 			p := newPolling(t)
 			job := p.started(t)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 				t.Fatal(err)
 			}
 			if err := p.setPR(t, job.ID, ended); err != nil {
@@ -1181,11 +1182,11 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 			}
 			p.poll(t)
 			before := len(p.linear.news("a1"))
-			if _, err := p.store.Reply(t.Context(), job.ID, "octo", []tickets.Comment{{Body: "No change needed?"}}); err != nil {
+			if _, err := p.store.Reply(t.Context(), job.ID, "octo", []jobs.Comment{{Body: "No change needed?"}}); err != nil {
 				t.Fatal(err)
 			}
 			p.poll(t)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Nothing to change"}); err != nil {
+			if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Nothing to change")); err != nil {
 				t.Fatal(err)
 			}
 			p.poll(t)
@@ -1205,14 +1206,14 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 func TestRunningAJobAgainOnItsOpenPullRequestDoesNotCommentItAgain(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
 	if _, err := p.store.Rerun(t.Context(), job.ID, "octo"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1226,7 +1227,7 @@ func TestRepliesAtTheSameMomentGoIntoOneRun(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
 	p.linear.reply("a1", "octo", "Comment from before the job.", job.CreatedAt.Add(-30*time.Second))
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Which page?"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1248,7 +1249,7 @@ func TestRepliesAtTheSameMomentGoIntoOneRun(t *testing.T) {
 func TestRepliesWaitPastTheHourlyCap(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Which page?"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1256,12 +1257,12 @@ func TestRepliesWaitPastTheHourlyCap(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.linear.reply("a1", "octo", "The checkout page.", p.now)
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateDone {
+	if got := p.state(t, job.ID); got != jobs.Done {
 		t.Fatalf("a reply ran past the cap: %q", got)
 	}
 	p.now = p.now.Add(time.Hour)
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("the reply was lost: %q", got)
 	}
 }
@@ -1269,7 +1270,7 @@ func TestRepliesWaitPastTheHourlyCap(t *testing.T) {
 func TestAHugeReplyBacklogIsReadInShorterSpans(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Which page?"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1281,7 +1282,7 @@ func TestAHugeReplyBacklogIsReadInShorterSpans(t *testing.T) {
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("the reply in the backlog was never read: %q", got)
 	}
 }

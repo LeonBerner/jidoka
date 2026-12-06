@@ -1,6 +1,9 @@
 package tickets
 
 import (
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"testing"
 	"time"
@@ -103,32 +106,30 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		wantVars := map[string]string{"environment": "staging", "region": "us-east-1"}
 		_, transitioned, err := store.CompleteRun(ctx, RunCompletion{
 			RunID:  claim.Run.ID,
-			Status: RunSucceeded,
-		}, func(_ Ticket, _ string) Transition {
-			return Transition{
-				State: StateDone,
-				Triggers: []PendingTrigger{
-					{
-						SourceKey:      "trigger:" + claim.Run.ID + ":step-b",
-						ParentTicketID: parent.ID,
-						Preset:         "deploy",
-						Repo:           parent.Repo,
-						Prompt:         "Deploy B",
-						Vars:           wantVars,
-						SourceURL:      "https://example.test/#/jobs/" + parent.ID,
-						CreatedBy:      OriginTrigger,
-					},
-					{
-						SourceKey:      "trigger:" + claim.Run.ID + ":step-a",
-						ParentTicketID: parent.ID,
-						Preset:         "notify",
-						Repo:           parent.Repo,
-						Prompt:         "Notify A",
-						CreatedBy:      OriginTrigger,
-					},
-				},
-			}
-		})
+			Status: runs.Succeeded,
+		}, jobs.RunEnded{
+			Report:       &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"},
+			StepTriggers: true,
+		}, []PendingTrigger{
+			{
+				SourceKey:      "trigger:" + claim.Run.ID + ":step-b",
+				ParentTicketID: parent.ID,
+				Preset:         "deploy",
+				Repo:           parent.Repo,
+				Prompt:         "Deploy B",
+				Vars:           wantVars,
+				SourceURL:      "https://example.test/#/jobs/" + parent.ID,
+				CreatedBy:      OriginTrigger,
+			},
+			{
+				SourceKey:      "trigger:" + claim.Run.ID + ":step-a",
+				ParentTicketID: parent.ID,
+				Preset:         "notify",
+				Repo:           parent.Repo,
+				Prompt:         "Notify A",
+				CreatedBy:      OriginTrigger,
+			},
+		}, nil)
 		if err != nil || !transitioned {
 			t.Fatalf("CompleteRun: transitioned=%v err=%v", transitioned, err)
 		}
@@ -164,13 +165,13 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 	})
 
-	t.Run("SetPRState persists on_merge triggers only on non-cancelled PRMerged", func(t *testing.T) {
+	t.Run("SetPRState persists on_merge triggers only on non-cancelled jobs.PRMerged", func(t *testing.T) {
 		store := openStore(t)
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
-		// Active PRMerged persists trigger.
+		// Active jobs.PRMerged persists trigger.
 		tk1 := createTicket(t, store, "pt-pr-merged")
-		if _, _, err := store.Apply(ctx, tk1.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 10}); err != nil {
+		if _, _, err := store.Apply(ctx, tk1.ID, endedAsPR(jobs.PRReady, 10)); err != nil {
 			t.Fatal(err)
 		}
 		listed1, err := store.Ticket(ctx, tk1.ID)
@@ -179,7 +180,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 		_, same, err := store.SetPRState(ctx, listed1, PRUpdate{
 			Number: 10,
-			State:  PRMerged,
+			State:  jobs.PRMerged,
 			At:     now,
 			Triggers: []PendingTrigger{{
 				SourceKey:      "on_merge:" + tk1.ID + ":0:deploy",
@@ -197,7 +198,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 
 		// Cancelled ticket whose PR merges must NOT persist triggers.
 		tk2 := createTicket(t, store, "pt-pr-cancelled")
-		if _, _, err := store.Apply(ctx, tk2.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 11}); err != nil {
+		if _, _, err := store.Apply(ctx, tk2.ID, endedAsPR(jobs.PRReady, 11)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.Cancel(ctx, tk2.ID, "alice"); err != nil {
@@ -209,7 +210,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 		_, same, err = store.SetPRState(ctx, listed2, PRUpdate{
 			Number: 11,
-			State:  PRMerged,
+			State:  jobs.PRMerged,
 			At:     now,
 			Triggers: []PendingTrigger{{
 				SourceKey:      "on_merge:" + tk2.ID + ":0:deploy",
@@ -226,7 +227,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 
 		// Closed PR must NOT persist triggers.
 		tk3 := createTicket(t, store, "pt-pr-closed")
-		if _, _, err := store.Apply(ctx, tk3.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 12}); err != nil {
+		if _, _, err := store.Apply(ctx, tk3.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
 			t.Fatal(err)
 		}
 		listed3, err := store.Ticket(ctx, tk3.ID)
@@ -235,7 +236,7 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		}
 		_, same, err = store.SetPRState(ctx, listed3, PRUpdate{
 			Number: 12,
-			State:  PRClosed,
+			State:  jobs.PRClosed,
 			At:     now,
 			Triggers: []PendingTrigger{{
 				SourceKey:      "on_merge:" + tk3.ID + ":0:deploy",
@@ -261,11 +262,11 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 		tk := createTicket(t, store, "pt-shipping")
-		if _, _, err := store.Apply(ctx, tk.ID, StateWorking, Transition{
-			State:    StatePRReady,
+		if _, _, err := store.Apply(ctx, tk.ID, runEnd{
+			State:    jobs.PRReady,
 			PRNumber: 20,
 			Shipping: `{"head":"sha1"}`,
-		}); err != nil {
+		}.ended()); err != nil {
 			t.Fatal(err)
 		}
 		listed, err := store.Ticket(ctx, tk.ID)

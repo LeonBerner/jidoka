@@ -10,6 +10,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -52,8 +54,8 @@ func childTriggerOrigin(child tickets.Ticket, requestKey string) string {
 	return ""
 }
 
-func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run, started []string, state string) []childStepView {
-	if len(runs) == 0 {
+func buildChildSteps(preset []stepView, child tickets.Ticket, history []tickets.Run, started []string, state string) []childStepView {
+	if len(history) == 0 {
 		if len(preset) == 0 {
 			return nil
 		}
@@ -64,12 +66,12 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 		return steps
 	}
 
-	// Stitch gate-resumed runs into the latest logical execution.
-	start := len(runs) - 1
-	for start > 0 && runs[start].ResumeFromStep != "" && runs[start-1].Status == tickets.RunWaiting {
+	// Stitch gate-resumed history into the latest logical execution.
+	start := len(history) - 1
+	for start > 0 && history[start].ResumeFromStep != "" && history[start-1].Status == runs.Waiting {
 		start--
 	}
-	group := runs[start:]
+	group := history[start:]
 
 	order := make([]string, 0)
 	seen := make(map[string]childStepView)
@@ -83,11 +85,11 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 	for idx, run := range group {
 		isContinuation := idx > 0 && run.ResumeFromStep != ""
 		isLast := idx == len(group)-1
-		going := run.Status == tickets.RunRunning || run.Status == tickets.RunQueued
+		going := run.Status == runs.Running || run.Status == runs.Queued
 		if isContinuation {
 			for name, existing := range seen {
 				if existing.State == runnerv1.StageWaiting {
-					existing.State = tickets.GateDecisionApproved
+					existing.State = string(jobs.Approved)
 					seen[name] = existing
 				}
 			}
@@ -103,7 +105,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 						continue
 					}
 					if stage.State == runnerv1.StageSkipped {
-						if prev, ok := seen[stage.Name]; ok && (prev.State == "succeeded" || prev.State == tickets.GateDecisionApproved) {
+						if prev, ok := seen[stage.Name]; ok && (prev.State == "succeeded" || prev.State == string(jobs.Approved)) {
 							continue
 						}
 					}
@@ -143,27 +145,27 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 	}
 
 	latestRun := group[len(group)-1]
-	going := latestRun.Status == tickets.RunRunning || latestRun.Status == tickets.RunQueued
-	resumingAfterGate := child.State == tickets.StateWorking && child.Gate != nil && child.Gate.Decision == tickets.GateDecisionApproved
+	going := latestRun.Status == runs.Running || latestRun.Status == runs.Queued
+	resumingAfterGate := child.State == jobs.Working && child.Gate != nil && child.Gate.Decision == jobs.Approved
 
 	gateResolved := false
 	for _, name := range order {
 		existing := seen[name]
 		if existing.State == runnerv1.StageWaiting {
-			if child.State == tickets.StateWaiting {
+			if child.State == jobs.Waiting {
 				gateResolved = true
 				continue
 			}
 			switch {
-			case child.Gate != nil && child.Gate.Decision == tickets.GateDecisionApproved:
-				existing.State = tickets.GateDecisionApproved
+			case child.Gate != nil && child.Gate.Decision == jobs.Approved:
+				existing.State = string(jobs.Approved)
 				if resumingAfterGate {
 					gateResolved = true
 				}
-			case child.Gate != nil && child.Gate.Decision == tickets.GateDecisionDenied:
-				existing.State = tickets.GateDecisionDenied
-			case child.Gate != nil && child.Gate.Decision == tickets.GateDecisionTimedOut:
-				existing.State = tickets.GateDecisionTimedOut
+			case child.Gate != nil && child.Gate.Decision == jobs.Denied:
+				existing.State = string(jobs.Denied)
+			case child.Gate != nil && child.Gate.Decision == jobs.TimedOut:
+				existing.State = string(jobs.TimedOut)
 			default:
 				existing.State = "cancelled"
 			}
@@ -202,7 +204,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, runs []tickets.Run
 	}
 
 	unreached := runnerv1.StageSkipped
-	if going || child.State == tickets.StateWaiting || resumingAfterGate {
+	if going || child.State == jobs.Waiting || resumingAfterGate {
 		unreached = "pending"
 	}
 	steps := make([]childStepView, 0, len(preset))
@@ -226,38 +228,38 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 	}
 	views := make([]childJobView, 0, len(children))
 	for _, child := range children {
-		runs, err := s.store.Runs(ctx, child.ID)
+		history, err := s.store.Runs(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
-		state := stateOf(child, runs)
+		state := stateOf(child, history)
 		requestKey, err := s.store.RequestKey(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
 		var runnerName, summary, gateStep, gateMessage string
 		var startedSteps []string
-		if len(runs) > 0 {
-			latestRun := &runs[len(runs)-1]
+		if len(history) > 0 {
+			latestRun := &history[len(history)-1]
 			runnerName = latestRun.Runner
 			if latestRun.Report != nil {
 				summary = strings.TrimSpace(latestRun.Report.Summary)
 			}
-			if len(latestRun.Stages) == 0 && (latestRun.Status == tickets.RunRunning || latestRun.Status == tickets.RunQueued) {
+			if len(latestRun.Stages) == 0 && (latestRun.Status == runs.Running || latestRun.Status == runs.Queued) {
 				startedSteps, err = s.store.RunStartedSteps(ctx, latestRun.ID)
 				if err != nil {
 					return nil, err
 				}
 			}
 		}
-		if summary == "" && (child.State == tickets.StateFailed || child.State == tickets.StateCancelled) {
+		if summary == "" && (child.State == jobs.Failed || child.State == jobs.Cancelled) {
 			msg, err := s.store.LatestMessage(ctx, child.ID)
 			if err != nil {
 				return nil, err
 			}
 			summary = strings.TrimSpace(msg)
 		}
-		if child.State == tickets.StateWaiting && child.Gate != nil {
+		if child.State == jobs.Waiting && child.Gate != nil {
 			gateStep = child.Gate.Step
 			gateMessage = strings.TrimSpace(child.Gate.Message)
 		}
@@ -272,7 +274,7 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 			Summary:       summary,
 			GateStep:      gateStep,
 			GateMessage:   gateMessage,
-			Steps:         buildChildSteps(s.presetStepsForJob(ctx, child, runs), child, runs, startedSteps, state),
+			Steps:         buildChildSteps(s.presetStepsForJob(ctx, child, history), child, history, startedSteps, state),
 		})
 	}
 	return views, nil
@@ -292,13 +294,13 @@ func effectiveRunsOnFrom(loaded *factory.Factory, ticket tickets.Ticket) []strin
 	return engine.EffectiveRunsOn(preset, ticket.RunsOn)
 }
 
-// factoryForJob returns the factory that governs a job. While one of its runs
+// factoryForJob returns the factory that governs a job. While one of its history
 // is queued or running, that is the factory the run was queued with, so a
 // reload does not change the pipeline drawn for it. Otherwise it is the
 // server's current factory.
-func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, runs []tickets.Run) *factory.Factory {
-	if s.engine != nil && ticket.State == tickets.StateWorking && len(runs) > 0 {
-		if last := runs[len(runs)-1]; last.Status == tickets.RunQueued || last.Status == tickets.RunRunning {
+func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, history []tickets.Run) *factory.Factory {
+	if s.engine != nil && ticket.State == jobs.Working && len(history) > 0 {
+		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
 			return s.engine.FactoryForRun(ctx, last)
 		}
 	}
@@ -306,10 +308,10 @@ func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, runs 
 }
 
 // presetStepsForJob lists the steps of a preset, in order, with the agents
-// each runs, so the UI can draw a job's pipeline before its first run starts.
+// each history, so the UI can draw a job's pipeline before its first run starts.
 // A preset that is gone has none.
-func (s *Server) presetStepsForJob(ctx context.Context, ticket tickets.Ticket, runs []tickets.Run) []stepView {
-	return presetStepsFrom(s.factoryForJob(ctx, ticket, runs), ticket.Agent, ticket.Harness, ticket.Model)
+func (s *Server) presetStepsForJob(ctx context.Context, ticket tickets.Ticket, history []tickets.Run) []stepView {
+	return presetStepsFrom(s.factoryForJob(ctx, ticket, history), ticket.Agent, ticket.Harness, ticket.Model)
 }
 
 func presetStepsFrom(loaded *factory.Factory, name, harnessName, model string) []stepView {
@@ -346,8 +348,8 @@ func (s *Server) approveGate(ctx context.Context, id, by, reason string) (ticket
 	if err != nil {
 		return tickets.Ticket{}, err
 	}
-	if existing.State != tickets.StateWaiting {
-		return tickets.Ticket{}, tickets.ErrNotWaiting
+	if existing.State != jobs.Waiting {
+		return tickets.Ticket{}, jobs.ErrNotWaiting
 	}
 	gateStep := ""
 	if existing.Gate != nil {
@@ -390,7 +392,7 @@ func (s *Server) denyGate(ctx context.Context, id, by, reason string) (tickets.T
 	return ticket, nil
 }
 
-// stepView is one step and the agents it runs, with their harness and model.
+// stepView is one step and the agents it history, with their harness and model.
 type stepView struct {
 	Name   string           `json:"name"`
 	Agents []runnerv1.Agent `json:"agents"`

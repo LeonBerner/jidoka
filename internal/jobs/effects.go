@@ -1,0 +1,98 @@
+package jobs
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Effect is something storage does besides saving the job Decide returned,
+// in the same transaction.
+type Effect interface{ String() string }
+
+// Post is a message from Jidoka on the job, posted to its issue if it has one.
+type Post struct{ Body string }
+
+// Report is the agent's report, added to the job's log.
+type Report struct{ Body string }
+
+// Log adds the event's input to the job's log.
+type Log struct{ Input Input }
+
+// Note adds a person's comment to the job's log.
+type Note struct {
+	By      string
+	Comment Comment
+}
+
+// Prompt adds what PR Steward asks the next run to fix to the job's log.
+type Prompt struct{ Body string }
+
+// StopRuns cancels the job's queued runs and asks its running run to stop.
+type StopRuns struct{}
+
+// DropCheckpoints deletes the job's saved checkpoints, except the one the
+// run that just ended saved when KeepRun is set.
+type DropCheckpoints struct{ KeepRun bool }
+
+// FailRun records the run that just ended as failed at Step, without its checkpoint.
+type FailRun struct{ Step string }
+
+// StartLinked starts the linked jobs the run's trigger steps asked for, or
+// with OnMerge, the ones on_merge rules start.
+type StartLinked struct{ OnMerge bool }
+
+// RecordTouch records a time a person stepped in.
+type RecordTouch struct {
+	Touch Touch
+	By    string
+}
+
+// ForgetTouches drops the touches counted against a finished pull request.
+type ForgetTouches struct{}
+
+// Retell makes the job's issue tracker hear these milestones again.
+type Retell struct{ Milestones []Milestone }
+
+// Milestone is one thing an issue tracker is told about a job, once.
+type Milestone string
+
+const (
+	MilestoneStarted  Milestone = "started"
+	MilestoneGate     Milestone = "gate"
+	MilestonePR       Milestone = "pr"
+	MilestoneFailed   Milestone = "failed"
+	MilestoneMerged   Milestone = "merged"
+	MilestoneClosed   Milestone = "closed"
+	MilestoneFinished Milestone = "finished"
+)
+
+func (e Post) String() string   { return fmt.Sprintf("post %q", e.Body) }
+func (e Report) String() string { return fmt.Sprintf("report %q", e.Body) }
+func (e Log) String() string {
+	return fmt.Sprintf("log %s from %s %q", e.Input.Kind, e.Input.By, e.Input.Body)
+}
+func (e Note) String() string    { return fmt.Sprintf("note from %s %q", e.By, e.Comment.Body) }
+func (e Prompt) String() string  { return fmt.Sprintf("prompt %q", e.Body) }
+func (StopRuns) String() string  { return "stop runs" }
+func (e FailRun) String() string { return fmt.Sprintf("fail the run at %q", e.Step) }
+func (e DropCheckpoints) String() string {
+	if e.KeepRun {
+		return "drop checkpoints but this run's"
+	}
+	return "drop checkpoints"
+}
+func (e StartLinked) String() string {
+	if e.OnMerge {
+		return "start on_merge jobs"
+	}
+	return "start triggered jobs"
+}
+func (e RecordTouch) String() string { return fmt.Sprintf("record %s by %s", e.Touch, e.By) }
+func (ForgetTouches) String() string { return "forget touches" }
+func (e Retell) String() string {
+	names := make([]string, len(e.Milestones))
+	for i, m := range e.Milestones {
+		names[i] = string(m)
+	}
+	return "retell " + strings.Join(names, ",")
+}

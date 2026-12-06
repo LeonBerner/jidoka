@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -37,14 +39,14 @@ steps:
 
 func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
 	s, ticket := startSteps(t, "test -f built.txt && echo tested > tested.txt")
-	s.waitForState(t, ticket.ID, tickets.StateDone)
+	s.waitForState(t, ticket.ID, jobs.Done)
 
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runs) != 1 {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	history, err := s.store.Runs(t.Context(), ticket.ID)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	run := runs[0]
-	if run.Status != tickets.RunSucceeded || run.Report.Summary != "tested" {
+	run := history[0]
+	if run.Status != runs.Succeeded || run.Report.Summary != "tested" {
 		t.Fatalf("run = %+v", run)
 	}
 	if got := stepStates(run); got != "checkout=succeeded build=succeeded test=succeeded check=succeeded" {
@@ -57,14 +59,14 @@ func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
 
 func TestAFailedStepEndsTheRun(t *testing.T) {
 	s, ticket := startSteps(t, "echo the tests failed >&2; exit 3")
-	s.waitForState(t, ticket.ID, tickets.StateFailed)
+	s.waitForState(t, ticket.ID, jobs.Failed)
 
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runs) != 1 {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	history, err := s.store.Runs(t.Context(), ticket.ID)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	run := runs[0]
-	if run.Status != tickets.RunFailed || run.Report != nil || run.Stages[2].Error == "" {
+	run := history[0]
+	if run.Status != runs.Failed || run.Report != nil || run.Stages[2].Error == "" {
 		t.Fatalf("run = %+v", run)
 	}
 	entries, err := s.store.Entries(t.Context(), ticket.ID)

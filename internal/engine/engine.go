@@ -17,6 +17,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -195,14 +197,14 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 	}
 	if attempts >= maxAttempts {
 		message := fmt.Sprintf("Stopped after %d attempts, because the runner was lost each time.", maxAttempts)
-		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: message})
+		return e.cannotRun(ctx, ticket.ID, message)
 	}
 	cfg := e.currentConfig()
 	if _, ok := cfg.factory.Preset(ticket.Agent); !ok {
-		return e.apply(ctx, ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: missingPresetMessage(ticket.Agent)})
+		return e.cannotRun(ctx, ticket.ID, missingPresetMessage(ticket.Agent))
 	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, cfg.hash, cfg.body); errors.Is(err, tickets.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, cfg.hash, cfg.body); errors.Is(err, jobs.ErrNotWorking) {
 		return nil
 	}
 	return err
@@ -272,9 +274,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	preset, ok := cfg.factory.Preset(claim.Ticket.Agent)
 	if !ok {
 		message := missingPresetMessage(claim.Ticket.Agent)
-		return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
-			return tickets.Transition{State: tickets.StateFailed, Message: message}
-		})
+		return nil, e.refuse(ctx, claim.Run.ID, message)
 	}
 	timeout := cfg.runTimeout
 	if preset.Timeout > 0 {
@@ -284,9 +284,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	if claim.Ticket.RemainingTimeoutMillis != nil {
 		if *claim.Ticket.RemainingTimeoutMillis <= 0 {
 			message := "The job ran out of its run timeout budget before resuming."
-			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
-				return tickets.Transition{State: tickets.StateFailed, Message: message}
-			})
+			return nil, e.refuse(ctx, claim.Run.ID, message)
 		}
 		timeoutMillis = *claim.Ticket.RemainingTimeoutMillis
 	}
@@ -297,9 +295,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 	}
 	if failure != "" {
-		return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
-			return tickets.Transition{State: tickets.StateFailed, Message: failure}
-		})
+		return nil, e.refuse(ctx, claim.Run.ID, failure)
 	}
 	preset = preset.WithOverride(claim.Ticket.Harness, claim.Ticket.Model)
 	steps := make([]runnerv1.Step, len(preset.Steps))
@@ -311,9 +307,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		checkpoint, err = e.Store.RunCheckpoint(ctx, claim.Run.CheckpointRunID)
 		if err != nil {
 			message := "Jidoka could not load the saved checkpoint for this run."
-			return nil, e.completeRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunFailed}, func(tickets.Ticket, string) tickets.Transition {
-				return tickets.Transition{State: tickets.StateFailed, Message: message}
-			})
+			return nil, e.refuse(ctx, claim.Run.ID, message)
 		}
 	}
 	var inputs map[string]string
@@ -408,7 +402,7 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if run.Status != tickets.RunRunning {
+	if run.Status != runs.Running {
 		return "", tickets.ErrRunNotActive
 	}
 	ticket, err := e.Store.Ticket(ctx, run.TicketID)
@@ -433,9 +427,8 @@ func (e *Engine) Heartbeat(ctx context.Context, runID string) (bool, error) {
 
 // Complete records the end of a run and applies its row of the state table.
 func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1.Completion) error {
-	switch completion.State {
-	case tickets.RunSucceeded, tickets.RunFailed, tickets.RunCancelled, tickets.RunTimedOut, tickets.RunWaiting:
-	default:
+	runStatus := runs.State(completion.State)
+	if !runStatus.Reportable() {
 		return fmt.Errorf("%w: unknown state %q", ErrInvalidCompletion, completion.State)
 	}
 	if len(completion.Patch) > runnerv1.MaxPatchBytes {
@@ -461,38 +454,26 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	var pr *forge.PR
 	var err error
-	if completion.State != tickets.RunWaiting {
+	if runStatus != runs.Waiting {
 		pr, err = e.findPR(ctx, runID)
 		if err != nil {
 			return err
 		}
 	}
-	runStatus := completion.State
-	checkpoint := completion.Checkpoint
 	var remainingTimeoutMillis *int64
 	var gateStepName string
 	var gate *runnerv1.Gate
-	var automationNoTimeout bool
 	loadedRun, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return err
 	}
 	cfg := e.configForRun(ctx, loadedRun)
 	runFac := cfg.factory
-	var loadedTicket tickets.Ticket
-	var ticketLoaded bool
-	loadTicket := func() error {
-		if ticketLoaded {
-			return nil
-		}
-		var loadErr error
-		if loadedTicket, loadErr = e.Store.Ticket(ctx, loadedRun.TicketID); loadErr != nil {
-			return loadErr
-		}
-		ticketLoaded = true
-		return nil
+	loadedTicket, err := e.Store.Ticket(ctx, loadedRun.TicketID)
+	if err != nil {
+		return err
 	}
-	if completion.State == tickets.RunWaiting {
+	if runStatus == runs.Waiting {
 		gateStepName = completion.GateStep
 		if gateStepName == "" && completion.Checkpoint != nil {
 			gateStepName = completion.Checkpoint.FailedStep
@@ -505,19 +486,10 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 				}
 			}
 		}
-		if err := loadTicket(); err != nil {
-			return err
-		}
 		gate = lookupGateIn(runFac, loadedTicket.Agent, gateStepName)
-		if loadedTicket.Automation() && (gate == nil || gate.TimeoutMillis <= 0) {
-			automationNoTimeout = true
-			runStatus = tickets.RunFailed
-			checkpoint = nil
-		} else {
-			remainingTimeoutMillis = e.remainingBudgetMillisFor(cfg, loadedRun, loadedTicket)
-		}
+		remainingTimeoutMillis = e.remainingBudgetMillisFor(cfg, loadedRun, loadedTicket)
 	}
-	var reviews *tickets.Reviews
+	var reviews *jobs.Reviews
 	if pr != nil && pr.Merged {
 		mergedAt := pr.ChangedAt
 		if mergedAt.IsZero() {
@@ -528,19 +500,17 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	runReport := report
-	if runStatus == tickets.RunSucceeded {
+	if runStatus == runs.Succeeded {
 		runReport = reached(report, pr)
 	}
 	failedStep := completion.FailedStep
-	if automationNoTimeout {
-		failedStep = gateStepName
-	} else if runStatus == tickets.RunFailed || runStatus == tickets.RunTimedOut {
+	if runStatus == runs.Failed || runStatus == runs.TimedOut {
 		if failedStep == "" && completion.Checkpoint != nil {
 			failedStep = completion.Checkpoint.FailedStep
 		}
 		if failedStep == "" {
 			for _, stage := range completion.Stages {
-				if stage.State == tickets.RunFailed || stage.State == tickets.RunTimedOut {
+				if state := runs.State(stage.State); state == runs.Failed || state == runs.TimedOut {
 					failedStep = stage.Name
 					break
 				}
@@ -549,13 +519,10 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	var stepTriggers []tickets.PendingTrigger
 	var onMergeTriggers []tickets.PendingTrigger
-	wantStepTriggers := len(completion.Triggers) > 0 && (runStatus == tickets.RunSucceeded || runStatus == tickets.RunWaiting)
-	wantOnMerge := pr != nil && pr.Merged && runStatus == tickets.RunSucceeded
+	wantStepTriggers := len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting)
+	wantOnMerge := pr != nil && pr.Merged && runStatus == runs.Succeeded
 	if wantStepTriggers || wantOnMerge {
-		if err := loadTicket(); err != nil {
-			return err
-		}
-		if loadedRun.Kind == tickets.RunKindAgent && loadedRun.Status == tickets.RunRunning && !loadedRun.CancelRequested && loadedTicket.State == tickets.StateWorking {
+		if loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedTicket.State == jobs.Working {
 			if wantStepTriggers {
 				stepTriggers = e.resolveTriggers(ctx, runFac, loadedTicket, loadedRun, runStatus, gateStepName, completion.Triggers)
 			}
@@ -564,68 +531,32 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 		}
 	}
-	var enqueuedTriggers int
-	ticket, transitioned, err := e.completeRunWithResult(ctx, tickets.RunCompletion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: checkpoint}, func(ticket tickets.Ticket, status string) tickets.Transition {
-		enqueuedTriggers = 0
-		if automationNoTimeout {
-			return tickets.Transition{
-				State:   tickets.StateFailed,
-				Message: fmt.Sprintf("Gate %q has no timeout and cannot pause an automated job.", gateStepName),
-			}
+	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews}
+	if runStatus == runs.Waiting {
+		ended.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
+		if gate != nil {
+			ended.Gate.Message = gate.Message
+			ended.Gate.Timeout = time.Duration(gate.TimeoutMillis) * time.Millisecond
 		}
-		transition := decide(status, report, reason, pr)
-		if transition.State == tickets.StateWaiting {
-			if remainingTimeoutMillis != nil {
-				transition.RemainingTimeoutMillis = remainingTimeoutMillis
-			}
-			now := e.now()
-			waitingSince := now
-			gateInfo := &tickets.Gate{
-				Step:         gateStepName,
-				Details:      completion.GateDetails,
-				WaitingSince: &waitingSince,
-			}
-			if gate != nil {
-				gateInfo.Message = gate.Message
-				if gate.TimeoutMillis > 0 {
-					timeoutAt := now.Add(time.Duration(gate.TimeoutMillis) * time.Millisecond)
-					gateInfo.TimeoutAt = &timeoutAt
-				}
-			}
-			transition.Gate = gateInfo
+		ended.Budget = remainingTimeoutMillis
+	}
+	if pr != nil {
+		ended.PR = &jobs.PR{Number: pr.Number, Closed: pr.Closed, Merged: pr.Merged, OpenedAt: pr.OpenedAt, ChangedAt: pr.ChangedAt}
+		if loadedTicket.IssueNumber != 0 {
+			ended.PRLink = e.forges().PRURL(loadedTicket.Repo, pr.Number)
 		}
-		if transition.State == tickets.StateFailed && len(completion.Patch) > 0 {
-			transition.Message = sentence(transition.Message) + " " + PatchSaved
+	}
+	if completion.Ship != nil {
+		if handed := handedOverShip(runFac, loadedTicket.Agent, completion.Ship); handed != nil {
+			ended.Handover = &jobs.Handover{Watch: e.startWatch(*handed), MergeGate: mergeGateOf(*handed)}
 		}
-		if pr != nil && ticket.PRNumber == 0 {
-			transition.FirstPR = e.firstPR(ticket, pr.Number)
-		}
-		if handed := handedOverShip(runFac, ticket.Agent, completion.Ship); handed != nil {
-			if transition.State == tickets.StatePRReady {
-				transition.Shipping = e.startWatch(*handed)
-			}
-			if transition.State == tickets.StatePRReady || transition.State == tickets.StateDone {
-				transition.MergeGate = mergeGateOf(*handed)
-			}
-		}
-		if transition.MergedAt != nil {
-			transition.Reviews = reviews
-		}
-		if transition.State != tickets.StateFailed && transition.State != tickets.StateCancelled {
-			if (status == tickets.RunSucceeded || status == tickets.RunWaiting) && len(stepTriggers) > 0 {
-				transition.Triggers = append(transition.Triggers, stepTriggers...)
-			}
-			if transition.MergedAt != nil && pr != nil && pr.Merged && len(onMergeTriggers) > 0 {
-				transition.Triggers = append(transition.Triggers, onMergeTriggers...)
-			}
-		}
-		enqueuedTriggers = len(transition.Triggers)
-		return transition
-	})
+	}
+	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
+	ticket, transitioned, err := e.completeRun(ctx, tickets.RunCompletion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint}, ended, stepTriggers, onMergeTriggers)
 	if err != nil {
 		return err
 	}
-	if transitioned && enqueuedTriggers > 0 {
+	if transitioned && (len(stepTriggers) > 0 || len(onMergeTriggers) > 0) {
 		e.deliverTriggersBestEffort(ctx, ticket.ID)
 	}
 	return nil
@@ -640,7 +571,7 @@ func presetStepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run tickets.Run, runStatus, gateStepName string, triggers []runnerv1.TriggerRequest) []tickets.PendingTrigger {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run tickets.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []tickets.PendingTrigger {
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -668,7 +599,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			break
 		}
 	}
-	if runStatus == tickets.RunWaiting {
+	if runStatus == runs.Waiting {
 		gateIdx := presetStepIndex(parentPreset.Steps, gateStepName)
 		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(parentPreset.Steps) || parentPreset.Steps[gateIdx].Gate == nil {
 			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in preset %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
@@ -739,7 +670,7 @@ func (e *Engine) hasOnMerge(presetName string) bool {
 }
 
 func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, mergeSHA string) []tickets.PendingTrigger {
-	if parent.State == tickets.StateCancelled || fac == nil {
+	if parent.State == jobs.Cancelled || fac == nil {
 		return nil
 	}
 	parentPreset, ok := fac.Preset(parent.Agent)
@@ -943,35 +874,37 @@ func handedOverShip(fac *factory.Factory, presetName string, reported *runnerv1.
 	return &handed
 }
 
-func mergeGateOf(request runnerv1.Ship) *tickets.MergeGate {
+func mergeGateOf(request runnerv1.Ship) *jobs.MergeGate {
 	decision := strings.TrimSpace(request.MergeGateDecision)
 	risk := strings.TrimSpace(request.MergeGateRisk)
 	reason := strings.TrimSpace(request.MergeGateReason)
 	if decision == "" && risk == "" && reason == "" {
 		return nil
 	}
-	return &tickets.MergeGate{
+	return &jobs.MergeGate{
 		Decision: decision,
 		Risk:     risk,
 		Reason:   reason,
 	}
 }
 
-func (e *Engine) apply(ctx context.Context, ticketID, from string, transition tickets.Transition) error {
-	ticket, applied, err := e.Store.Apply(ctx, ticketID, from, transition)
+// cannotRun fails a working job that the control plane cannot run at all.
+func (e *Engine) cannotRun(ctx context.Context, ticketID, reason string) error {
+	ticket, applied, err := e.Store.Apply(ctx, ticketID, jobs.CannotRun{Reason: reason})
 	if err == nil && applied {
 		e.notifyIfNeeded(ticket)
 	}
 	return err
 }
 
-func (e *Engine) completeRun(ctx context.Context, completion tickets.RunCompletion, decide func(tickets.Ticket, string) tickets.Transition) error {
-	_, _, err := e.completeRunWithResult(ctx, completion, decide)
+// refuse ends a claimed run before it starts, failing its job with reason.
+func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
+	_, _, err := e.completeRun(ctx, tickets.RunCompletion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
 	return err
 }
 
-func (e *Engine) completeRunWithResult(ctx context.Context, completion tickets.RunCompletion, decide func(tickets.Ticket, string) tickets.Transition) (tickets.Ticket, bool, error) {
-	ticket, transitioned, err := e.Store.CompleteRun(ctx, completion, decide)
+func (e *Engine) completeRun(ctx context.Context, completion tickets.RunCompletion, ended jobs.RunEnded, triggers, onMerge []tickets.PendingTrigger) (tickets.Ticket, bool, error) {
+	ticket, transitioned, err := e.Store.CompleteRun(ctx, completion, ended, triggers, onMerge)
 	if err == nil && transitioned {
 		e.notifyIfNeeded(ticket)
 	}
@@ -997,10 +930,6 @@ func (e *Engine) notifyIfNeeded(ticket tickets.Ticket) {
 	}
 	e.Notify.Notify(ticket)
 }
-
-// PatchSaved is what a failed job whose change was saved as a patch tells the
-// person, so they can recover the work without paying for the agent again.
-const PatchSaved = "The change is saved as a patch: download it from the job page and apply it with git am."
 
 // sentence ends text with a full stop, unless it has one, so another can follow.
 func sentence(text string) string {
@@ -1028,14 +957,6 @@ func reached(report *runnerv1.Report, pr *forge.PR) *runnerv1.Report {
 	return &labelled
 }
 
-func (e *Engine) firstPR(ticket tickets.Ticket, number int) *tickets.FirstPR {
-	first := &tickets.FirstPR{}
-	if ticket.IssueNumber != 0 {
-		first.Link = "Opened a PR: " + e.forges().PRURL(ticket.Repo, number)
-	}
-	return first
-}
-
 // findPR looks up the ticket's PR after an agent run. An error is returned to
 // the runner, which retries, so a passing GitHub failure cannot lose a report.
 func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
@@ -1046,7 +967,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if run.Kind != tickets.RunKindAgent || run.Status != tickets.RunRunning {
+	if run.Kind != tickets.RunKindAgent || run.Status != runs.Running {
 		return nil, nil
 	}
 	ticket, err := e.Store.Ticket(ctx, run.TicketID)
@@ -1068,7 +989,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 
 // readReviews reads the reviews of a run's merged pull request up to mergedAt.
 // Nil means they were not read.
-func (e *Engine) readReviews(ctx context.Context, runID string, number int, mergedAt time.Time) (*tickets.Reviews, error) {
+func (e *Engine) readReviews(ctx context.Context, runID string, number int, mergedAt time.Time) (*jobs.Reviews, error) {
 	if e.forges() == nil {
 		return nil, nil
 	}
@@ -1085,83 +1006,6 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 		return nil, err
 	}
 	return &reviews, nil
-}
-
-// decide is the state table for the end of a run. A job ends done (with a pull
-// request or without one), waiting at a gate, or failed.
-func decide(status string, report *runnerv1.Report, reason string, pr *forge.PR) tickets.Transition {
-	transition := tickets.Transition{}
-	if pr != nil {
-		transition.PRNumber = pr.Number
-		if !pr.OpenedAt.IsZero() {
-			opened := pr.OpenedAt
-			transition.PROpenedAt = &opened
-		}
-	}
-	if status == tickets.RunInterrupted {
-		transition.State = tickets.StateWorking
-		return transition
-	}
-	if status == tickets.RunWaiting {
-		transition.State = tickets.StateWaiting
-		if report != nil {
-			transition.Report = report.Outcome + ": " + report.Summary
-			transition.Message = report.Summary
-		}
-		return transition
-	}
-	if status != tickets.RunSucceeded {
-		transition.State = tickets.StateFailed
-		if report != nil {
-			transition.Report = report.Outcome + ": " + report.Summary
-			transition.Message = report.Summary
-			return transition
-		}
-		if reason == "" {
-			reason = status
-		}
-		transition.Message = "The run ended without a report: " + reason
-		return transition
-	}
-	if report == nil {
-		if reason == "" {
-			reason = status
-		}
-		transition.State = tickets.StateFailed
-		transition.Message = "The run ended without a report: " + reason
-		return transition
-	}
-	transition.Report = report.Outcome + ": " + report.Summary
-	switch report.Outcome {
-	case runnerv1.OutcomePRReady:
-		if pr != nil && !pr.Closed {
-			transition.State = tickets.StatePRReady
-		} else {
-			transition.State = tickets.StateFailed
-			transition.Message = "Reported a PR but none is open for this branch."
-		}
-	case runnerv1.OutcomeNoChange:
-		// A step that opened a pull request and left it for a person reports
-		// nothing more: the open pull request is what makes the job pr_ready.
-		// The runner cannot tell what became of the pull request, so the
-		// report is labelled with what the job reached.
-		transition.State, transition.Message = tickets.StateDone, report.Summary
-		if pr != nil && !pr.Closed && !pr.Merged {
-			transition.State = tickets.StatePRReady
-			transition.Report = runnerv1.OutcomePRReady + ": " + report.Summary
-		}
-		if pr != nil && pr.Merged {
-			transition.Report = "merged: " + report.Summary
-			at := pr.ChangedAt
-			if at.IsZero() {
-				at = time.Now()
-			}
-			transition.MergedAt = &at
-		}
-	default:
-		transition.State, transition.Message = tickets.StateFailed, report.Summary
-	}
-	return transition
 }
 
 // HasAll says whether have holds every name in want.

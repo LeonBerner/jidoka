@@ -14,6 +14,8 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -95,7 +97,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		if !ok {
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("states: %s is not a job state", state))
 		}
-		filter.States = append(filter.States, name)
+		filter.States = append(filter.States, string(name))
 	}
 	if msg.Sort == jidokav1.JobSort_JOB_SORT_UPDATED {
 		filter.Sort = "updated"
@@ -167,7 +169,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
-	runs, err := s.store.Runs(ctx, id)
+	history, err := s.store.Runs(ctx, id)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -179,9 +181,9 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
-	loaded := s.factoryForJob(ctx, ticket, runs)
+	loaded := s.factoryForJob(ctx, ticket, history)
 	response := &jidokav1.GetJobResponse{
-		Job:      s.jobMessage(ticket, jobStateOf(ticket, anyRunning(runs)), effectiveRunsOnFrom(loaded, ticket)),
+		Job:      s.jobMessage(ticket, jobStateOf(ticket, anyRunning(history)), effectiveRunsOnFrom(loaded, ticket)),
 		Figures:  figuresMessage(figures),
 		Steps:    pipelineSteps(presetStepsFrom(loaded, ticket.Agent, ticket.Harness, ticket.Model)),
 		Children: childJobMessages(children),
@@ -196,10 +198,10 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 			ConsumedByRun: entry.ConsumedByRun,
 		})
 	}
-	for _, run := range runs {
+	for _, run := range history {
 		response.Runs = append(response.Runs, runMessage(run))
 	}
-	if len(runs) > 0 && runs[len(runs)-1].Status == tickets.RunQueued {
+	if len(history) > 0 && history[len(history)-1].Status == runs.Queued {
 		runners, _, err := s.store.Fleet(ctx)
 		if err != nil {
 			return nil, apiError(err)
@@ -301,7 +303,7 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 	return r
 }
 
-// rerunJob runs a job that ended again, from its first step, or from fromStep
+// rerunJob history a job that ended again, from its first step, or from fromStep
 // when the latest run saved a checkpoint to resume from.
 func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (tickets.Ticket, error) {
 	if fromStep == "" {
@@ -311,8 +313,8 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (tickets
 	if err != nil {
 		return tickets.Ticket{}, err
 	}
-	if existing.State == tickets.StateWorking || existing.State == tickets.StateWaiting {
-		return tickets.Ticket{}, tickets.ErrStillWorking
+	if existing.State == jobs.Working || existing.State == jobs.Waiting {
+		return tickets.Ticket{}, jobs.ErrStillWorking
 	}
 	if loaded := s.state().factory; loaded != nil {
 		if preset, ok := loaded.Preset(existing.Agent); ok {
@@ -340,16 +342,16 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (tickets
 
 // jobFor is the API's job for a ticket the caller just changed.
 func (s *Server) jobFor(ctx context.Context, ticket tickets.Ticket) (*jidokav1.Job, error) {
-	runs, err := s.store.Runs(ctx, ticket.ID)
+	history, err := s.store.Runs(ctx, ticket.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.jobMessage(ticket, jobStateOf(ticket, anyRunning(runs)), effectiveRunsOnFrom(s.factoryForJob(ctx, ticket, runs), ticket)), nil
+	return s.jobMessage(ticket, jobStateOf(ticket, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, ticket, history), ticket)), nil
 }
 
-func anyRunning(runs []tickets.Run) bool {
-	for _, run := range runs {
-		if run.Status == tickets.RunRunning {
+func anyRunning(history []tickets.Run) bool {
+	for _, run := range history {
+		if run.Status == runs.Running {
 			return true
 		}
 	}

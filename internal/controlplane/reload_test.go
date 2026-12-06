@@ -24,6 +24,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -461,7 +463,7 @@ github:
 		t.Fatalf("heartbeat job-1 = %d %s", resp.StatusCode, body)
 	}
 	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runningReq.RunID+"/complete", runnerToken, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 	}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete job-1 = %d %s", resp.StatusCode, body)
@@ -831,7 +833,7 @@ github:
 			t.Fatal(err)
 		}
 		if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+firstReq.RunID+"/complete", runnerToken, runnerv1.Completion{
-			State:  tickets.RunSucceeded,
+			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		}); resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("complete initial = %d %s", resp.StatusCode, body)
@@ -843,7 +845,7 @@ github:
 		}
 
 		// Reply on the finished ticket to start a new post-reload run.
-		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", []tickets.Comment{{Body: "Try again."}}); err != nil {
+		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", []jobs.Comment{{Body: "Try again."}}); err != nil {
 			t.Fatal(err)
 		}
 		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {

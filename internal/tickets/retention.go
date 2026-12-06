@@ -3,6 +3,9 @@ package tickets
 import (
 	"context"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 const (
@@ -77,16 +80,16 @@ func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (Prun
 	checkpointCutoff := stamp(now.Add(-policy.CheckpointTTL))
 
 	blobArgs := []any{
-		RunQueued, RunRunning,
+		runs.Queued, runs.Running,
 		blobCutoff,
-		StateWorking, StateWaiting, StatePRReady,
-		RunQueued, RunRunning,
+		jobs.Working, jobs.Waiting, jobs.PRReady,
+		runs.Queued, runs.Running,
 	}
 	checkpointArgs := []any{
-		RunQueued, RunRunning,
+		runs.Queued, runs.Running,
 		checkpointCutoff,
-		StateWorking, StateWaiting, StatePRReady,
-		RunQueued, RunRunning,
+		jobs.Working, jobs.Waiting, jobs.PRReady,
+		runs.Queued, runs.Running,
 	}
 
 	var result PruneResult

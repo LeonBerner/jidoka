@@ -2,6 +2,8 @@ package tickets
 
 import (
 	"context"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"testing"
 	"time"
 
@@ -17,9 +19,7 @@ func finishRun(t *testing.T, store *Store, ticketID string, report *runnerv1.Rep
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	_, _, err = store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded, Report: report, Tokens: &tokens, Cost: cost}, func(Ticket, string) Transition {
-		return Transition{State: StatePRReady}
-	})
+	_, _, err = store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: cost}, endedAs(jobs.PRReady), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestLedgerAveragesMergedHumanTickets(t *testing.T) {
 
 // markMerged records a merged PR the way the GitHub follow-ups used to.
 func markMerged(store *Store, ticketID string, humanCommits int, mergedAt time.Time) error {
-	_, err := store.q().ExecContext(context.Background(), `UPDATE tickets SET state=?,human_commits=?,merged_at=? WHERE id=?`, StateDone, humanCommits, stamp(mergedAt), ticketID)
+	_, err := store.q().ExecContext(context.Background(), `UPDATE tickets SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, stamp(mergedAt), ticketID)
 	return err
 }
 
@@ -115,9 +115,7 @@ func TestTicketElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
 		at(ended)
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, func(Ticket, string) Transition {
-			return Transition{State: StatePRReady}
-		}); err != nil {
+		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, endedAs(jobs.PRReady), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

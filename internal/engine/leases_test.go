@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"path/filepath"
 	"testing"
 	"time"
@@ -23,10 +25,10 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	run, err := e.Store.Run(t.Context(), lost.RunID)
-	if err != nil || run.Status != tickets.RunInterrupted {
+	if err != nil || run.Status != runs.Interrupted {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateWorking {
+	if got := state(t, e, ticket.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
 	replacement, err := e.Assign(t.Context(), "runner-2", []string{"steps"}, nil, false)
@@ -52,7 +54,7 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	run, _ := e.Store.Run(t.Context(), request.RunID)
-	if run.Status != tickets.RunRunning {
+	if run.Status != runs.Running {
 		t.Fatalf("status = %s", run.Status)
 	}
 }
@@ -93,7 +95,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatalf("lease lost in restart: %v", err)
 	}
-	if err = second.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}); err != nil {
+	if err = second.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}); err != nil {
 		t.Fatal(err)
 	}
 }

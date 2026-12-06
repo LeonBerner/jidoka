@@ -19,13 +19,13 @@ type protoEnum interface {
 // maps stored names to it, would be sent as the fallback: a state that is wrong
 // and that no test sees. This fails when a table misses a value, and when a name
 // does not go to its value and back.
-func checkTable[E protoEnum](t *testing.T, table names[E]) {
+func checkTable[E protoEnum, N ~string](t *testing.T, table names[N, E]) {
 	t.Helper()
 	var zero E
 	descriptor := zero.Descriptor()
 	t.Run(string(descriptor.Name()), func(t *testing.T) {
-		listed := map[E]string{}
-		stored := map[string]bool{}
+		listed := map[E]N{}
+		stored := map[N]bool{}
 		for _, entry := range table {
 			if entry.value == 0 {
 				t.Errorf("%q maps to the unspecified value, which is never sent", entry.name)

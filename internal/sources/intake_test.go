@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -200,7 +201,7 @@ func TestRetriedTextRunAfterTheTicketEndedReturnsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, created, err := intake.Run(t.Context(), request, "alice")
-	if err != nil || created || again.ID != first.ID || again.State != tickets.StateCancelled {
+	if err != nil || created || again.ID != first.ID || again.State != jobs.Cancelled {
 		t.Fatalf("again = %+v, created = %v, err = %v", again, created, err)
 	}
 }

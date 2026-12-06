@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -28,10 +30,10 @@ func TestControlPlaneRestartDoesNotDisturbARun(t *testing.T) {
 	})
 	s.restart(t)
 	writeFile(t, filepath.Join(s.output, "release"), "", 0o600)
-	s.waitForState(t, ticket.ID, tickets.StateDone)
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runs) != 1 || runs[0].Status != tickets.RunSucceeded || runs[0].Report.Summary != "The work needed no change." {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	s.waitForState(t, ticket.ID, jobs.Done)
+	history, err := s.store.Runs(t.Context(), ticket.ID)
+	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "The work needed no change." {
+		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 	listed, err := s.store.ListTickets(t.Context(), tickets.TicketFilter{})
 	if err != nil || len(listed) != 1 {

@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -136,7 +137,7 @@ func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State:    tickets.RunSucceeded,
+		State:    string(runs.Succeeded),
 		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		Triggers: []runnerv1.TriggerRequest{{Step: "trigger-deploy", Preset: "deploy"}},
 	}); resp.StatusCode != http.StatusNoContent {

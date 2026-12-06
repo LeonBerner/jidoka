@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -76,7 +77,7 @@ func TestFirstSightWaitsForTheNextOccurrence(t *testing.T) {
 func endAll(t *testing.T, c *clockedSchedule) {
 	t.Helper()
 	for _, ticket := range c.tickets(t) {
-		if ticket.State == tickets.StateWorking {
+		if ticket.State == jobs.Working {
 			if _, err := c.store.Cancel(t.Context(), ticket.ID, "test"); err != nil {
 				t.Fatal(err)
 			}
@@ -181,7 +182,7 @@ func TestStatusShowsNextDueAndLastTicket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := c.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: "Could not reach the API"}); err != nil {
+	if _, _, err := c.store.Apply(t.Context(), ticket.ID, jobs.CannotRun{Reason: "Could not reach the API"}); err != nil {
 		t.Fatal(err)
 	}
 	statuses, err = c.schedule.Status(t.Context())

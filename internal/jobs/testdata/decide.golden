@@ -1,0 +1,611 @@
+# Every job state against every event, from Decide. Rewrite with -update.
+# now = 2026-01-02T12:00:00Z
+
+## working
+working | run ended: runner lost | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+working | run ended: waiting at a gate with a timeout | -> waiting
+    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set RemainingTimeoutMillis = "300000"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints but this run's
+working | run ended: waiting at a gate without a timeout | -> waiting
+    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints but this run's
+working | run ended: pull request ready and open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Shipping = "watch-2"
+    set MergeGateDecision = "approve"
+    set MergeGateRisk = "low"
+    set MergeGateReason = "small"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+working | run ended: pull request ready and open, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+working | run ended: pull request ready but none open | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Opened a fix."
+    do  post "Reported a PR but none is open for this branch."
+    do  drop checkpoints
+working | run ended: no change | -> done
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "no_change: Nothing to do."
+    do  post "Nothing to do."
+    do  drop checkpoints
+working | run ended: no change, pull request left open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Left it for review."
+    do  post "Left it for review."
+    do  drop checkpoints
+working | run ended: no change, pull request merged | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergedAt = 2026-01-02T11:00:00Z
+    set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "merged: Merged it."
+    do  post "Merged it."
+    do  drop checkpoints
+    do  start triggered jobs
+    do  start on_merge jobs
+working | run ended: reported failed, patch saved | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "failed: Tests fail"
+    do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints
+working | run ended: no report | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "The run ended without a report: result.json is missing"
+    do  drop checkpoints
+working | run ended: step failed | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "failed: Lint failed."
+    do  post "Lint failed."
+    do  drop checkpoints but this run's
+working | run ended: timed out | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "The run ended without a report: timed_out"
+    do  drop checkpoints but this run's
+working | run ended: refused | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  drop checkpoints but this run's
+working | cannot run | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "Preset \"fix\" is not in the factory."
+working | input added | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log comment from ana "Also fix the docs."
+working | input added, automation busy | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log ci from jidoka "CI failed."
+working | gate approved | illegal: the job is not waiting at a gate
+working | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working | gate denied | illegal: the job is not waiting at a gate
+working | gate timed out | illegal: the job is not waiting at a gate
+working | cancel | -> cancelled
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+working | run again | illegal: the job is still running
+working | run again from a step | illegal: the job is still running
+working | run again from a step, no checkpoint | illegal: the job is still running
+working | run again, still busy | illegal: the job is still running
+working | pull request seen open | illegal: the job changed since it was listed
+working | pull request seen merged | illegal: the job changed since it was listed
+working | pull request seen closed | illegal: the job changed since it was listed
+working | pull request seen, job changed since listed | illegal: the job changed since it was listed
+working | checks seen merged | illegal: the job changed since it was listed
+working | checks seen failed | illegal: the job changed since it was listed
+working | checks seen still running | illegal: the job changed since it was listed
+working | checks seen unchanged | illegal: the job changed since it was listed
+working | steward requeue | illegal: the job changed since it was listed
+working | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## working (automation)
+working (automation) | run ended: runner lost | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+working (automation) | run ended: waiting at a gate with a timeout | -> waiting
+    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set RemainingTimeoutMillis = "300000"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints but this run's
+working (automation) | run ended: waiting at a gate without a timeout | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  fail the run at "approve"
+    do  post "Gate \"approve\" has no timeout and cannot pause an automated job."
+    do  drop checkpoints but this run's
+working (automation) | run ended: pull request ready and open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Shipping = "watch-2"
+    set MergeGateDecision = "approve"
+    set MergeGateRisk = "low"
+    set MergeGateReason = "small"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+working (automation) | run ended: pull request ready and open, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+working (automation) | run ended: pull request ready but none open | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Opened a fix."
+    do  post "Reported a PR but none is open for this branch."
+    do  drop checkpoints
+working (automation) | run ended: no change | -> done
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "no_change: Nothing to do."
+    do  post "Nothing to do."
+    do  drop checkpoints
+working (automation) | run ended: no change, pull request left open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "pr_ready: Left it for review."
+    do  post "Left it for review."
+    do  drop checkpoints
+working (automation) | run ended: no change, pull request merged | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergedAt = 2026-01-02T11:00:00Z
+    set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "merged: Merged it."
+    do  post "Merged it."
+    do  drop checkpoints
+    do  start triggered jobs
+    do  start on_merge jobs
+working (automation) | run ended: reported failed, patch saved | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "failed: Tests fail"
+    do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints
+working (automation) | run ended: no report | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "The run ended without a report: result.json is missing"
+    do  drop checkpoints
+working (automation) | run ended: step failed | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  report "failed: Lint failed."
+    do  post "Lint failed."
+    do  drop checkpoints but this run's
+working (automation) | run ended: timed out | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "The run ended without a report: timed_out"
+    do  drop checkpoints but this run's
+working (automation) | run ended: refused | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  drop checkpoints but this run's
+working (automation) | cannot run | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "Preset \"fix\" is not in the factory."
+working (automation) | input added | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log comment from ana "Also fix the docs."
+working (automation) | input added, automation busy | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log ci from jidoka "CI failed."
+working (automation) | gate approved | illegal: the job is not waiting at a gate
+working (automation) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (automation) | gate denied | illegal: the job is not waiting at a gate
+working (automation) | gate timed out | illegal: the job is not waiting at a gate
+working (automation) | cancel | -> cancelled
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+working (automation) | run again | illegal: the job is still running
+working (automation) | run again from a step | illegal: the job is still running
+working (automation) | run again from a step, no checkpoint | illegal: the job is still running
+working (automation) | run again, still busy | illegal: the job is still running
+working (automation) | pull request seen open | illegal: the job changed since it was listed
+working (automation) | pull request seen merged | illegal: the job changed since it was listed
+working (automation) | pull request seen closed | illegal: the job changed since it was listed
+working (automation) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+working (automation) | checks seen merged | illegal: the job changed since it was listed
+working (automation) | checks seen failed | illegal: the job changed since it was listed
+working (automation) | checks seen still running | illegal: the job changed since it was listed
+working (automation) | checks seen unchanged | illegal: the job changed since it was listed
+working (automation) | steward requeue | illegal: the job changed since it was listed
+working (automation) | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## waiting
+waiting | run ended: runner lost | illegal: the job is not working
+waiting | run ended: waiting at a gate with a timeout | illegal: the job is not working
+waiting | run ended: waiting at a gate without a timeout | illegal: the job is not working
+waiting | run ended: pull request ready and open | illegal: the job is not working
+waiting | run ended: pull request ready and open, input waiting | illegal: the job is not working
+waiting | run ended: pull request ready but none open | illegal: the job is not working
+waiting | run ended: no change | illegal: the job is not working
+waiting | run ended: no change, pull request left open | illegal: the job is not working
+waiting | run ended: no change, pull request merged | illegal: the job is not working
+waiting | run ended: reported failed, patch saved | illegal: the job is not working
+waiting | run ended: no report | illegal: the job is not working
+waiting | run ended: step failed | illegal: the job is not working
+waiting | run ended: timed out | illegal: the job is not working
+waiting | run ended: refused | illegal: the job is not working
+waiting | cannot run | illegal: the job is not working
+waiting | input added | -> waiting
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log comment from ana "Also fix the docs."
+waiting | input added, automation busy | -> waiting
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log ci from jidoka "CI failed."
+waiting | gate approved | -> working
+    set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"approved" Reason:"looks right"}
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Approved gate \"approve\": looks right"
+    do  retell gate
+waiting | gate approved, no checkpoint | illegal: no saved checkpoint is available to resume from
+waiting | gate denied | -> cancelled
+    set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"denied" Reason:"wrong plan"}
+    set RemainingTimeoutMillis = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  stop runs
+    do  post "Denied by ana: wrong plan"
+    do  drop checkpoints
+waiting | gate timed out | -> cancelled
+    set Gate = {DecidedAt:2026-01-02T12:00:00Z Decision:"timed_out"}
+    set RemainingTimeoutMillis = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  stop runs
+    do  post "Gate timed out after 1h."
+    do  drop checkpoints
+waiting | cancel | -> cancelled
+    set Gate = nil
+    set RemainingTimeoutMillis = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+waiting | run again | illegal: the job is still running
+waiting | run again from a step | illegal: the job is still running
+waiting | run again from a step, no checkpoint | illegal: the job is still running
+waiting | run again, still busy | illegal: the job is still running
+waiting | pull request seen open | illegal: the job changed since it was listed
+waiting | pull request seen merged | illegal: the job changed since it was listed
+waiting | pull request seen closed | illegal: the job changed since it was listed
+waiting | pull request seen, job changed since listed | illegal: the job changed since it was listed
+waiting | checks seen merged | illegal: the job changed since it was listed
+waiting | checks seen failed | illegal: the job changed since it was listed
+waiting | checks seen still running | illegal: the job changed since it was listed
+waiting | checks seen unchanged | illegal: the job changed since it was listed
+waiting | steward requeue | illegal: the job changed since it was listed
+waiting | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## pr_ready
+pr_ready | run ended: runner lost | illegal: the job is not working
+pr_ready | run ended: waiting at a gate with a timeout | illegal: the job is not working
+pr_ready | run ended: waiting at a gate without a timeout | illegal: the job is not working
+pr_ready | run ended: pull request ready and open | illegal: the job is not working
+pr_ready | run ended: pull request ready and open, input waiting | illegal: the job is not working
+pr_ready | run ended: pull request ready but none open | illegal: the job is not working
+pr_ready | run ended: no change | illegal: the job is not working
+pr_ready | run ended: no change, pull request left open | illegal: the job is not working
+pr_ready | run ended: no change, pull request merged | illegal: the job is not working
+pr_ready | run ended: reported failed, patch saved | illegal: the job is not working
+pr_ready | run ended: no report | illegal: the job is not working
+pr_ready | run ended: step failed | illegal: the job is not working
+pr_ready | run ended: timed out | illegal: the job is not working
+pr_ready | run ended: refused | illegal: the job is not working
+pr_ready | cannot run | illegal: the job is not working
+pr_ready | input added | -> working
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  log comment from ana "Also fix the docs."
+pr_ready | input added, automation busy | illegal: the job is still running
+pr_ready | gate approved | illegal: the job is not waiting at a gate
+pr_ready | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready | gate denied | illegal: the job is not waiting at a gate
+pr_ready | gate timed out | illegal: the job is not waiting at a gate
+pr_ready | cancel | -> cancelled
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+pr_ready | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set StewardRetries = "0"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Try again."
+    do  record reply by ana
+    do  retell started,gate,failed,merged,closed,finished
+pr_ready | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set StewardRetries = "0"
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  retell started,gate,failed,merged,closed,finished
+pr_ready | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready | run again, still busy | illegal: the job is still running
+pr_ready | pull request seen open | -> pr_ready
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+pr_ready | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints
+    do  start on_merge jobs
+pr_ready | pull request seen closed | -> done
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints
+pr_ready | pull request seen, job changed since listed | illegal: the job changed since it was listed
+pr_ready | checks seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  post "Merged."
+pr_ready | checks seen failed | -> failed
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  post "Check test failed."
+pr_ready | checks seen still running | -> pr_ready
+    set Shipping = "watch-2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+pr_ready | checks seen unchanged | illegal: nothing changes
+pr_ready | steward requeue | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set StewardRetries = "2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  prompt "Fix the failing check."
+pr_ready | steward requeue, retries used up | illegal: nothing changes
+
+## done
+done | run ended: runner lost | illegal: the job is not working
+done | run ended: waiting at a gate with a timeout | illegal: the job is not working
+done | run ended: waiting at a gate without a timeout | illegal: the job is not working
+done | run ended: pull request ready and open | illegal: the job is not working
+done | run ended: pull request ready and open, input waiting | illegal: the job is not working
+done | run ended: pull request ready but none open | illegal: the job is not working
+done | run ended: no change | illegal: the job is not working
+done | run ended: no change, pull request left open | illegal: the job is not working
+done | run ended: no change, pull request merged | illegal: the job is not working
+done | run ended: reported failed, patch saved | illegal: the job is not working
+done | run ended: no report | illegal: the job is not working
+done | run ended: step failed | illegal: the job is not working
+done | run ended: timed out | illegal: the job is not working
+done | run ended: refused | illegal: the job is not working
+done | cannot run | illegal: the job is not working
+done | input added | illegal: the job has ended
+done | input added, automation busy | illegal: the job has ended
+done | gate approved | illegal: the job is not waiting at a gate
+done | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+done | gate denied | illegal: the job is not waiting at a gate
+done | gate timed out | illegal: the job is not waiting at a gate
+done | cancel | illegal: the job has ended
+done | run again | -> working
+    set PRNumber = "0"
+    set PreviousPRNumber = "7"
+    set PRState = ""
+    set PRStateAt = nil
+    set PROpenedAt = nil
+    set MergedAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Try again."
+    do  forget touches
+    do  retell pr
+    do  record reply by ana
+    do  retell started,gate,failed,merged,closed,finished
+done | run again from a step | -> working
+    set PRNumber = "0"
+    set PreviousPRNumber = "7"
+    set PRState = ""
+    set PRStateAt = nil
+    set PROpenedAt = nil
+    set MergedAt = nil
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Retry from step test."
+    do  forget touches
+    do  retell pr
+    do  record rerun by ana
+    do  retell started,gate,failed,merged,closed,finished
+done | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+done | run again, still busy | illegal: the job is still running
+done | pull request seen open | illegal: the job changed since it was listed
+done | pull request seen merged | illegal: the job changed since it was listed
+done | pull request seen closed | illegal: the job changed since it was listed
+done | pull request seen, job changed since listed | illegal: the job changed since it was listed
+done | checks seen merged | illegal: the job changed since it was listed
+done | checks seen failed | illegal: the job changed since it was listed
+done | checks seen still running | illegal: the job changed since it was listed
+done | checks seen unchanged | illegal: the job changed since it was listed
+done | steward requeue | illegal: the job changed since it was listed
+done | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## failed
+failed | run ended: runner lost | illegal: the job is not working
+failed | run ended: waiting at a gate with a timeout | illegal: the job is not working
+failed | run ended: waiting at a gate without a timeout | illegal: the job is not working
+failed | run ended: pull request ready and open | illegal: the job is not working
+failed | run ended: pull request ready and open, input waiting | illegal: the job is not working
+failed | run ended: pull request ready but none open | illegal: the job is not working
+failed | run ended: no change | illegal: the job is not working
+failed | run ended: no change, pull request left open | illegal: the job is not working
+failed | run ended: no change, pull request merged | illegal: the job is not working
+failed | run ended: reported failed, patch saved | illegal: the job is not working
+failed | run ended: no report | illegal: the job is not working
+failed | run ended: step failed | illegal: the job is not working
+failed | run ended: timed out | illegal: the job is not working
+failed | run ended: refused | illegal: the job is not working
+failed | cannot run | illegal: the job is not working
+failed | input added | illegal: the job has ended
+failed | input added, automation busy | illegal: the job has ended
+failed | gate approved | illegal: the job is not waiting at a gate
+failed | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed | gate denied | illegal: the job is not waiting at a gate
+failed | gate timed out | illegal: the job is not waiting at a gate
+failed | cancel | illegal: the job has ended
+failed | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Try again."
+    do  record reply by ana
+    do  retell started,gate,failed,merged,closed,finished
+failed | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  retell started,gate,failed,merged,closed,finished
+failed | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+failed | run again, still busy | illegal: the job is still running
+failed | pull request seen open | -> failed
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+failed | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  drop checkpoints
+    do  start on_merge jobs
+failed | pull request seen closed | -> failed
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+failed | pull request seen, job changed since listed | illegal: the job changed since it was listed
+failed | checks seen merged | illegal: the job changed since it was listed
+failed | checks seen failed | illegal: the job changed since it was listed
+failed | checks seen still running | illegal: the job changed since it was listed
+failed | checks seen unchanged | illegal: the job changed since it was listed
+failed | steward requeue | illegal: the job changed since it was listed
+failed | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## cancelled
+cancelled | run ended: runner lost | illegal: the job is not working
+cancelled | run ended: waiting at a gate with a timeout | illegal: the job is not working
+cancelled | run ended: waiting at a gate without a timeout | illegal: the job is not working
+cancelled | run ended: pull request ready and open | illegal: the job is not working
+cancelled | run ended: pull request ready and open, input waiting | illegal: the job is not working
+cancelled | run ended: pull request ready but none open | illegal: the job is not working
+cancelled | run ended: no change | illegal: the job is not working
+cancelled | run ended: no change, pull request left open | illegal: the job is not working
+cancelled | run ended: no change, pull request merged | illegal: the job is not working
+cancelled | run ended: reported failed, patch saved | illegal: the job is not working
+cancelled | run ended: no report | illegal: the job is not working
+cancelled | run ended: step failed | illegal: the job is not working
+cancelled | run ended: timed out | illegal: the job is not working
+cancelled | run ended: refused | illegal: the job is not working
+cancelled | cannot run | illegal: the job is not working
+cancelled | input added | illegal: the job has ended
+cancelled | input added, automation busy | illegal: the job has ended
+cancelled | gate approved | illegal: the job is not waiting at a gate
+cancelled | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+cancelled | gate denied | illegal: the job is not waiting at a gate
+cancelled | gate timed out | illegal: the job is not waiting at a gate
+cancelled | cancel | illegal: the job has ended
+cancelled | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Try again."
+    do  record reply by ana
+    do  retell started,gate,failed,merged,closed,finished
+cancelled | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  retell started,gate,failed,merged,closed,finished
+cancelled | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+cancelled | run again, still busy | illegal: the job is still running
+cancelled | pull request seen open | -> cancelled
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+cancelled | pull request seen merged | -> cancelled
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+cancelled | pull request seen closed | -> cancelled
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+cancelled | pull request seen, job changed since listed | illegal: the job changed since it was listed
+cancelled | checks seen merged | illegal: the job changed since it was listed
+cancelled | checks seen failed | illegal: the job changed since it was listed
+cancelled | checks seen still running | illegal: the job changed since it was listed
+cancelled | checks seen unchanged | illegal: the job changed since it was listed
+cancelled | steward requeue | illegal: the job changed since it was listed
+cancelled | steward requeue, retries used up | illegal: the job changed since it was listed

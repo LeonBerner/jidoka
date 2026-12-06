@@ -6,6 +6,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -21,18 +23,9 @@ func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket tickets.Ticket, me
 	}
 	if _, _, err := p.store.CompleteRun(t.Context(), tickets.RunCompletion{
 		RunID:      run.ID,
-		Status:     tickets.RunWaiting,
+		Status:     runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
-	}, func(tickets.Ticket, string) tickets.Transition {
-		return tickets.Transition{
-			State: tickets.StateWaiting,
-			Gate: &tickets.Gate{
-				Step:    "approve-spec",
-				Message: message,
-				Details: details,
-			},
-		}
-	}); err != nil {
+	}, jobs.RunEnded{Gate: &jobs.Pause{Step: "approve-spec", Message: message, Details: details}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -62,7 +55,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.State != tickets.StateWaiting || got.Gate == nil || got.Gate.Step != "approve-spec" {
+	if got.State != jobs.Waiting || got.Gate == nil || got.Gate.Step != "approve-spec" {
 		t.Fatalf("ticket after reply while waiting = %+v", got)
 	}
 
@@ -71,7 +64,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 	if _, err := p.store.ApproveGate(t.Context(), ticket.ID, "octo", "ok", "implement"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Finished."}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), ticket.ID, noChange("Finished.")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -82,7 +75,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.State != tickets.StateWorking {
+	if got.State != jobs.Working {
 		t.Fatalf("state after deferred reply = %q, want working", got.State)
 	}
 	entries, err := p.store.Entries(t.Context(), ticket.ID)
@@ -123,7 +116,7 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
 			got, err := p.store.Ticket(t.Context(), ticket.ID)
-			if err != nil || got.State != tickets.StateWaiting {
+			if err != nil || got.State != jobs.Waiting {
 				t.Fatalf("ticket before move = (%+v, %v), want waiting", got, err)
 			}
 
@@ -132,7 +125,7 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
 			got, err = p.store.Ticket(t.Context(), ticket.ID)
-			if err != nil || got.State != tickets.StateCancelled {
+			if err != nil || got.State != jobs.Cancelled {
 				t.Fatalf("ticket after %s = (%+v, %v), want cancelled", tc.name, got, err)
 			}
 		})

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 // JobCounts counts jobs by where they are now.
@@ -212,16 +214,16 @@ type Stats struct {
 	Steps []string `json:"steps"`
 }
 
-func countJob(counts *JobCounts, state string) {
+func countJob(counts *JobCounts, state jobs.State) {
 	counts.Total++
 	switch state {
-	case StateWorking:
+	case jobs.Working:
 		counts.Active++
-	case StateWaiting:
+	case jobs.Waiting:
 		counts.Waiting++
-	case StatePRReady, StateDone:
+	case jobs.PRReady, jobs.Done:
 		counts.Done++
-	case StateCancelled:
+	case jobs.Cancelled:
 		counts.Cancelled++
 	default:
 		counts.Failed++
@@ -281,14 +283,15 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 	}
 
 	jobsWhere, jobsArgs := repoClause("repo", repo, []any{stamp(first)})
-	jobs, err := s.q().QueryContext(ctx, `SELECT substr(created_at,1,10),state,agent,repo,origin FROM tickets WHERE created_at>=?`+jobsWhere, jobsArgs...)
+	jobRows, err := s.q().QueryContext(ctx, `SELECT substr(created_at,1,10),state,agent,repo,origin FROM tickets WHERE created_at>=?`+jobsWhere, jobsArgs...)
 	if err != nil {
 		return Stats{}, err
 	}
-	defer jobs.Close()
-	for jobs.Next() {
-		var day, state, preset, repoName, source string
-		if err := jobs.Scan(&day, &state, &preset, &repoName, &source); err != nil {
+	defer jobRows.Close()
+	for jobRows.Next() {
+		var day, preset, repoName, source string
+		var state jobs.State
+		if err := jobRows.Scan(&day, &state, &preset, &repoName, &source); err != nil {
 			return Stats{}, err
 		}
 		countJob(&stats.Jobs, state)
@@ -299,12 +302,12 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 			stats.Daily[i].Jobs++
 		}
 	}
-	if err := jobs.Err(); err != nil {
+	if err := jobRows.Err(); err != nil {
 		return Stats{}, err
 	}
 
 	runsWhere, runsArgs := repoClause("t.repo", repo, []any{stamp(first)})
-	runs, err := s.q().QueryContext(ctx, `SELECT r.status,r.queued_at,r.started_at,r.ended_at,
+	runRows, err := s.q().QueryContext(ctx, `SELECT r.status,r.queued_at,r.started_at,r.ended_at,
   COALESCE(r.tokens,(SELECT CAST(SUM(s.tokens) AS BIGINT) FROM run_stages s WHERE s.run=r.id),0),
   COALESCE(r.cost,(SELECT SUM(s.cost) FROM run_stages s WHERE s.run=r.id)),
   EXISTS (SELECT 1 FROM run_stages s WHERE s.run=r.id AND s.cost_unknown<>0),
@@ -313,16 +316,17 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 	if err != nil {
 		return Stats{}, err
 	}
-	defer runs.Close()
+	defer runRows.Close()
 	var lengths, waits []int64
 	presetLengths, repoLengths, sourceLengths := map[string][]int64{}, map[string][]int64{}, map[string][]int64{}
-	for runs.Next() {
-		var status, preset, repoName, source string
+	for runRows.Next() {
+		var preset, repoName, source string
+		var status runs.State
 		var queued, started, ended sql.NullString
 		var tokens int64
 		var cost sql.NullFloat64
 		var costUnknown bool
-		if err := runs.Scan(&status, &queued, &started, &ended, &tokens, &cost, &costUnknown, &preset, &repoName, &source); err != nil {
+		if err := runRows.Scan(&status, &queued, &started, &ended, &tokens, &cost, &costUnknown, &preset, &repoName, &source); err != nil {
 			return Stats{}, err
 		}
 		stats.Tokens += tokens
@@ -366,17 +370,17 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 			}
 		}
 		switch status {
-		case RunSucceeded:
+		case runs.Succeeded:
 			stats.Runs.Succeeded++
 			if day >= 0 {
 				stats.Daily[day].Succeeded++
 			}
-		case RunCancelled:
+		case runs.Cancelled:
 			stats.Runs.Cancelled++
 			if day >= 0 {
 				stats.Daily[day].Cancelled++
 			}
-		case RunWaiting:
+		case runs.Waiting:
 			// A run that paused at a gate did not fail and does not affect SuccessRate.
 		default:
 			stats.Runs.Failed++
@@ -397,7 +401,7 @@ func (s *Store) Stats(ctx context.Context, days int, repo string) (Stats, error)
 			waits = append(waits, startedAt.Sub(*queuedAt).Milliseconds())
 		}
 	}
-	if err := runs.Err(); err != nil {
+	if err := runRows.Err(); err != nil {
 		return Stats{}, err
 	}
 	if finished := stats.Runs.Succeeded + stats.Runs.Failed; finished > 0 {
@@ -590,18 +594,19 @@ func (s *Store) pullRequestStats(ctx context.Context, stats *Stats, first time.T
 	}
 	defer touches.Close()
 	for touches.Next() {
-		var day, kind string
+		var day string
+		var kind jobs.Touch
 		var count int
 		if err := touches.Scan(&day, &kind, &count); err != nil {
 			return err
 		}
 		switch kind {
-		case TouchReply:
+		case jobs.TouchReply:
 			stats.Touches.Replies += count
 			if i, ok := index[day]; ok {
 				stats.Daily[i].Touches += count
 			}
-		case TouchRerun:
+		case jobs.TouchRerun:
 			stats.Touches.Reruns += count
 			if i, ok := index[day]; ok {
 				stats.Daily[i].Touches += count
@@ -631,7 +636,8 @@ func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Tim
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var rawDecision, rawRisk, rawReason, prState string
+		var rawDecision, rawRisk, rawReason string
+		var prState jobs.PRState
 		var merged, hasFirstReview bool
 		var humanReviews int
 		if err := rows.Scan(&rawDecision, &rawRisk, &rawReason, &prState, &merged, &humanReviews, &hasFirstReview); err != nil {
@@ -656,7 +662,7 @@ func (s *Store) mergeGateStats(ctx context.Context, stats *Stats, first time.Tim
 		}
 		if decision == "approve" && risk == "low" {
 			mg.Approved++
-			if (prState == PRMerged || merged) && humanReviews == 0 && !hasFirstReview {
+			if (prState == jobs.PRMerged || merged) && humanReviews == 0 && !hasFirstReview {
 				mg.AutoMerged++
 			}
 			continue
@@ -752,7 +758,7 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
   (SELECT COUNT(*) FROM human_touches h WHERE h.ticket_id=t.id AND h.kind IN (?,?) AND (t.merged_at IS NULL OR h.at<=t.merged_at))
   FROM run_stages s JOIN runs r ON r.id=s.run JOIN tickets t ON t.id=r.ticket_id
   WHERE r.ended_at>=? AND s.state<>? AND s.agents<>''`+where,
-		append([]any{TouchReply, TouchRerun}, args...)...)
+		append([]any{jobs.TouchReply, jobs.TouchRerun}, args...)...)
 	if err != nil {
 		return err
 	}
@@ -776,7 +782,8 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 	}
 
 	for rows.Next() {
-		var runID, ticketID, stepName, state, agentsRaw string
+		var runID, ticketID, stepName, agentsRaw string
+		var state runs.State
 		var tokens sql.NullInt64
 		var cost sql.NullFloat64
 		var costUnknownInt int
@@ -831,11 +838,11 @@ func (s *Store) modelStats(ctx context.Context, stats *Stats, first time.Time, r
 			acc.tickets[ticketID] = struct{}{}
 			acc.steps++
 			switch state {
-			case RunSucceeded:
+			case runs.Succeeded:
 				acc.passed++
-			case RunCancelled:
+			case runs.Cancelled:
 				acc.cancelled++
-			case RunWaiting:
+			case runs.Waiting:
 				// Gate pause stage is not a failure.
 			default:
 				acc.failed++

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,13 +54,109 @@ func claimRun(t *testing.T, store *Store, ticket Ticket) *Claim {
 	return claim
 }
 
-func completeTo(state string) func(Ticket, string) Transition {
-	return func(Ticket, string) Transition { return Transition{State: state} }
+// endedAs is the end of a run that takes its job to state. A job cannot end a
+// run cancelled: use moveTo, or jobs.Cancel.
+func endedAs(state jobs.State) jobs.RunEnded {
+	return endedAsPR(state, 0)
 }
 
-func completeRun(t *testing.T, store *Store, runID, state string) {
+// endedAsPR is endedAs for a job whose run opened pull request number.
+func endedAsPR(state jobs.State, number int) jobs.RunEnded {
+	report := func(outcome string) *runnerv1.Report { return &runnerv1.Report{Outcome: outcome, Summary: "ended"} }
+	switch state {
+	case jobs.Working:
+		return jobs.RunEnded{Status: runs.Interrupted, PR: prFor(number)}
+	case jobs.Waiting:
+		return jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve"}, PR: prFor(number)}
+	case jobs.PRReady:
+		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomePRReady), PR: &jobs.PR{Number: number}}
+	case jobs.Done:
+		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomeNoChange), PR: prFor(number)}
+	case jobs.Failed:
+		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomeFailed), PR: prFor(number)}
+	}
+	panic("a run cannot end a job " + string(state))
+}
+
+func prFor(number int) *jobs.PR {
+	if number == 0 {
+		return nil
+	}
+	return &jobs.PR{Number: number}
+}
+
+// runEnd is a run's end described by what it leaves its job: the state, and
+// the pull request it opened, merged and had judged.
+type runEnd struct {
+	State                jobs.State
+	PRNumber             int
+	PROpenedAt, MergedAt *time.Time
+	Reviews              *jobs.Reviews
+	MergeGate            *jobs.MergeGate
+	Shipping             string
+	// Message is what a failed run says.
+	Message string
+}
+
+func (e runEnd) ended() jobs.RunEnded {
+	ended := endedAsPR(e.State, e.PRNumber)
+	if pr := ended.PR; pr != nil {
+		if e.PROpenedAt != nil {
+			pr.OpenedAt = *e.PROpenedAt
+		}
+		if e.MergedAt != nil {
+			pr.Merged, pr.ChangedAt = true, *e.MergedAt
+			ended.Reviews = e.Reviews
+		} else if e.State == jobs.Done {
+			pr.Closed = true
+		}
+	}
+	if e.Message != "" {
+		ended.Report.Summary = e.Message
+	}
+	if e.MergeGate != nil || e.Shipping != "" {
+		ended.Handover = &jobs.Handover{Watch: e.Shipping, MergeGate: e.MergeGate}
+	}
+	return ended
+}
+
+// dropReports forgets the report entries of a job, so a test that counts a
+// job's entries counts the ones it added.
+func dropReports(t *testing.T, store *Store, ticketID string) {
 	t.Helper()
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: runID, Status: RunSucceeded}, completeTo(state)); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM ticket_entries WHERE ticket_id=? AND kind=?`, ticketID, EntryReport); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// failedWith is the end of a run that reported summary and failed.
+func failedWith(summary string) jobs.RunEnded {
+	return jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary}}
+}
+
+// moveTo is the event that takes a working job to state.
+func moveTo(state jobs.State) jobs.Event {
+	if state == jobs.Cancelled {
+		return jobs.Cancel{By: "test"}
+	}
+	return endedAs(state)
+}
+
+// reported is the status a runner reports to take its job to state: a
+// cancelled turn is how a job goes on working.
+func reported(state jobs.State) runs.State {
+	switch state {
+	case jobs.Working:
+		return runs.Cancelled
+	case jobs.Waiting:
+		return runs.Waiting
+	}
+	return runs.Succeeded
+}
+
+func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
+	t.Helper()
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: runID, Status: reported(state)}, endedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -75,7 +173,7 @@ func reload(t *testing.T, store *Store, id string) Ticket {
 func TestCreateTicketHasIDBranchAndFirstEntry(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
-	if len(ticket.ID) != 18 || !strings.HasPrefix(ticket.ID, "t_") || ticket.State != StateWorking || ticket.Branch() != "jidoka/"+ticket.ID {
+	if len(ticket.ID) != 18 || !strings.HasPrefix(ticket.ID, "t_") || ticket.State != jobs.Working || ticket.Branch() != "jidoka/"+ticket.ID {
 		t.Fatalf("ticket = %+v", ticket)
 	}
 	entries, err := store.Entries(t.Context(), ticket.ID)
@@ -142,7 +240,7 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
-	if err != nil || claim == nil || claim.Ticket.ID != second.ID || claim.Run.Runner != "runner-1" || claim.Run.Status != RunRunning {
+	if err != nil || claim == nil || claim.Ticket.ID != second.ID || claim.Run.Runner != "runner-1" || claim.Run.Status != runs.Running {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
 	}
 	if claim.Entries[0].ConsumedByRun != claim.Run.ID {
@@ -162,24 +260,22 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	claim := claimRun(t, store, ticket)
 	tokens, cost := int64(12), 0.5
 	report := &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Stuck"}
-	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded, Report: report, Tokens: &tokens, Cost: &cost}, func(Ticket, string) Transition {
-		return Transition{State: StateFailed, Report: "failed: Stuck", Message: "Stuck"}
-	})
+	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.RunEnded{Report: report}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reload(t, store, ticket.ID); got.State != StateFailed {
+	if got := reload(t, store, ticket.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s", got.State)
 	}
 	run, _ := store.Run(t.Context(), claim.Run.ID)
-	if run.Status != RunSucceeded || *run.Tokens != 12 || *run.Cost != 0.5 || run.Report.Summary != "Stuck" || run.EndedAt == nil {
+	if run.Status != runs.Succeeded || *run.Tokens != 12 || *run.Cost != 0.5 || run.Report.Summary != "Stuck" || run.EndedAt == nil {
 		t.Fatalf("run = %+v", run)
 	}
 	entries, _ := store.Entries(t.Context(), ticket.ID)
 	if entries[1].Kind != EntryReport || entries[2].Kind != EntryMessage || entries[2].Body != "Stuck" {
 		t.Fatalf("entries = %+v", entries)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded}, completeTo(StateDone)); !errors.Is(err, ErrRunNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); !errors.Is(err, ErrRunNotActive) {
 		t.Fatalf("second completion: %v", err)
 	}
 }
@@ -192,7 +288,7 @@ func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 		t.Fatalf("patch before completion: %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n\x00binary")
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunFailed, Patch: patch}, completeTo(StateFailed)); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if body, err := store.RunPatch(t.Context(), claim.Run.ID); err != nil || string(body) != string(patch) {
@@ -208,7 +304,7 @@ func TestARunWithoutAPatchSaysSo(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:1")
 	claim := claimRun(t, store, ticket)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunFailed}, completeTo(StateFailed)); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Failed}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if run, err := store.Run(t.Context(), claim.Run.ID); err != nil || run.Patch {
@@ -229,7 +325,7 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 		{Name: "test", Kind: "script", State: "failed", DurationMillis: 20, Error: "command exited with status 1"},
 		{Name: "review", Kind: "agent", State: runnerv1.StageSkipped, Tokens: &tokens, CostUnknown: true},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunFailed, Stages: stages}, completeTo(StateFailed)); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	runs, err := store.Runs(t.Context(), ticket.ID)
@@ -255,8 +351,8 @@ func TestWaitingInputReturnsTicketToWorking(t *testing.T) {
 	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "bob", Body: "Also this", SourceKey: "github:comment:2"}); err != nil {
 		t.Fatal(err)
 	}
-	completeRun(t, store, claim.Run.ID, StatePRReady)
-	if got := reload(t, store, ticket.ID); got.State != StateWorking {
+	completeRun(t, store, claim.Run.ID, jobs.PRReady)
+	if got := reload(t, store, ticket.ID); got.State != jobs.Working {
 		t.Fatalf("state = %s", got.State)
 	}
 }
@@ -268,10 +364,10 @@ func TestAFailedRunIgnoresWaitingInput(t *testing.T) {
 	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryCI, Author: "github", Body: "CI failed on abc", SourceKey: "github:ci:abc"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded}, completeTo(StateFailed)); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := reload(t, store, ticket.ID); got.State != StateFailed {
+	if got := reload(t, store, ticket.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s", got.State)
 	}
 }
@@ -283,18 +379,14 @@ func TestEndedTicketIgnoresWaitingInputAndCompletion(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	called := false
-	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunCancelled}, func(Ticket, string) Transition {
-		called = true
-		return Transition{State: StateDone}
-	})
-	if err != nil || called {
-		t.Fatalf("called = %v, err = %v", called, err)
+	_, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil)
+	if err != nil {
+		t.Fatalf("err = %v", err)
 	}
-	if got := reload(t, store, ticket.ID); got.State != StateCancelled {
+	if got := reload(t, store, ticket.ID); got.State != jobs.Cancelled {
 		t.Fatalf("state = %s", got.State)
 	}
-	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != RunCancelled {
+	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != runs.Cancelled {
 		t.Fatalf("status = %s", run.Status)
 	}
 	if _, added, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "bob", Body: "late"}); err != nil || added {
@@ -304,16 +396,17 @@ func TestEndedTicketIgnoresWaitingInputAndCompletion(t *testing.T) {
 
 func TestAddInputFollowsStateRows(t *testing.T) {
 	for _, test := range []struct {
-		from, kind, want string
+		from, want jobs.State
+		kind       string
 	}{
-		{StateWorking, EntryComment, StateWorking},
-		{StatePRReady, EntryReview, StateWorking},
-		{StatePRReady, EntryCI, StateWorking},
-		{StatePRReady, EntryComment, StateWorking},
+		{jobs.Working, jobs.Working, EntryComment},
+		{jobs.PRReady, jobs.Working, EntryReview},
+		{jobs.PRReady, jobs.Working, EntryCI},
+		{jobs.PRReady, jobs.Working, EntryComment},
 	} {
 		store := openStore(t)
 		ticket := createTicket(t, store, "api:1")
-		if _, _, err := store.Apply(t.Context(), ticket.ID, StateWorking, Transition{State: test.from}); err != nil {
+		if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(test.from)); err != nil {
 			t.Fatal(err)
 		}
 		got, added, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"})
@@ -336,9 +429,10 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("create first schedule ticket: created=%v err=%v", created, err)
 	}
-	if _, _, err := store.Apply(ctx, first.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 10}); err != nil {
+	if _, _, err := store.Apply(ctx, first.ID, endedAsPR(jobs.PRReady, 10)); err != nil {
 		t.Fatal(err)
 	}
+	dropReports(t, store, first.ID)
 
 	// A second ticket for the same schedule can legitimately start working while
 	// the earlier ticket is in pr_ready.
@@ -350,34 +444,34 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	}
 
 	// Adding fresh input with a SourceKey to the pr_ready ticket must fail with
-	// ErrStillWorking instead of silently returning (ticket, false, nil).
+	// jobs.ErrStillWorking instead of silently returning (ticket, false, nil).
 	_, added, err := store.AddInput(ctx, first.ID, Input{
 		Kind:      EntryComment,
 		Author:    "bob",
 		Body:      "Please update the tests",
 		SourceKey: "github:comment:fresh-1",
 	})
-	if !errors.Is(err, ErrStillWorking) || added {
-		t.Fatalf("AddInput with fresh SourceKey during schedule contention: added=%v err=%v, want added=false err=ErrStillWorking", added, err)
+	if !errors.Is(err, jobs.ErrStillWorking) || added {
+		t.Fatalf("AddInput with fresh SourceKey during schedule contention: added=%v err=%v, want added=false err=jobs.ErrStillWorking", added, err)
 	}
 	if _, err := store.TicketBySourceKey(ctx, "github:comment:fresh-1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("fresh SourceKey should not be recorded on contention: err=%v", err)
 	}
-	if got := reload(t, store, first.ID); got.State != StatePRReady {
-		t.Fatalf("first ticket state = %s, want %s", got.State, StatePRReady)
+	if got := reload(t, store, first.ID); got.State != jobs.PRReady {
+		t.Fatalf("first ticket state = %s, want %s", got.State, jobs.PRReady)
 	}
 	entries, err := store.Entries(ctx, first.ID)
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("entries after contended AddInput = %+v, err=%v", entries, err)
 	}
 
-	// Empty SourceKey must also return ErrStillWorking.
+	// Empty SourceKey must also return jobs.ErrStillWorking.
 	if _, added, err := store.AddInput(ctx, first.ID, Input{
 		Kind:   EntryComment,
 		Author: "bob",
 		Body:   "No source key",
-	}); !errors.Is(err, ErrStillWorking) || added {
-		t.Fatalf("AddInput without SourceKey during schedule contention: added=%v err=%v, want added=false err=ErrStillWorking", added, err)
+	}); !errors.Is(err, jobs.ErrStillWorking) || added {
+		t.Fatalf("AddInput without SourceKey during schedule contention: added=%v err=%v, want added=false err=jobs.ErrStillWorking", added, err)
 	}
 
 	// An already-recorded SourceKey remains idempotent even during contention.
@@ -400,7 +494,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 
 	// Once the contending ticket on the same schedule leaves working, retrying
 	// AddInput with the fresh SourceKey succeeds.
-	if _, _, err := store.Apply(ctx, second.ID, StateWorking, Transition{State: StateDone}); err != nil {
+	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
 	updated, added, err := store.AddInput(ctx, first.ID, Input{
@@ -409,7 +503,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		Body:      "Please update the tests",
 		SourceKey: "github:comment:fresh-1",
 	})
-	if err != nil || !added || updated.State != StateWorking {
+	if err != nil || !added || updated.State != jobs.Working {
 		t.Fatalf("AddInput after contention cleared: updated=%+v added=%v err=%v", updated, added, err)
 	}
 	if got, err := store.TicketBySourceKey(ctx, "github:comment:fresh-1"); err != nil || got.ID != first.ID {
@@ -428,10 +522,10 @@ func TestTurnsSinceHumanRestartsOnHumanInput(t *testing.T) {
 	}
 	assertTurns(0)
 	claim := claimRun(t, store, ticket)
-	completeRun(t, store, claim.Run.ID, StateWorking)
+	completeRun(t, store, claim.Run.ID, jobs.Working)
 	assertTurns(1)
 	claim = claimRun(t, store, ticket)
-	completeRun(t, store, claim.Run.ID, StatePRReady)
+	completeRun(t, store, claim.Run.ID, jobs.PRReady)
 	assertTurns(2)
 	if _, _, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "alice", Body: "Answer"}); err != nil {
 		t.Fatal(err)
@@ -439,7 +533,7 @@ func TestTurnsSinceHumanRestartsOnHumanInput(t *testing.T) {
 	assertTurns(0)
 	claim = claimRun(t, store, ticket)
 	assertTurns(1)
-	completeRun(t, store, claim.Run.ID, StateWorking)
+	completeRun(t, store, claim.Run.ID, jobs.Working)
 }
 
 func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
@@ -459,13 +553,13 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	if count, err := store.ExpireLeases(t.Context()); err != nil || count != 1 {
 		t.Fatalf("count = %d, err = %v", count, err)
 	}
-	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != RunInterrupted {
+	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}
 	if _, err := store.RenewLease(t.Context(), claim.Run.ID, now); !errors.Is(err, ErrRunNotActive) {
 		t.Fatalf("expired run renewed: %v", err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: RunSucceeded}, completeTo(StateDone)); !errors.Is(err, ErrRunNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); !errors.Is(err, ErrRunNotActive) {
 		t.Fatalf("expired run completed: %v", err)
 	}
 	if _, err := store.RenewLease(t.Context(), "run_unknown", now); !errors.Is(err, ErrNotFound) {
@@ -483,7 +577,7 @@ func TestHeartbeatTellsRunnerToStopAfterCancel(t *testing.T) {
 	if cancel, err := store.RenewLease(t.Context(), claim.Run.ID, time.Now().Add(time.Minute)); err != nil || !cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
-	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); !errors.Is(err, ErrTicketEnded) {
+	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrEnded) {
 		t.Fatalf("second cancel: %v", err)
 	}
 }
@@ -498,7 +592,7 @@ func TestCancelStopsQueuedRun(t *testing.T) {
 	if _, err = store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.Run(t.Context(), run.ID); got.Status != RunCancelled {
+	if got, _ := store.Run(t.Context(), run.ID); got.Status != runs.Cancelled {
 		t.Fatalf("status = %s", got.Status)
 	}
 	if claim, _ := store.ClaimRun(context.Background(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -512,7 +606,7 @@ func TestQueueRunRefusesATicketThatIsNotWorking(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); !errors.Is(err, ErrNotWorking) {
+	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); !errors.Is(err, jobs.ErrNotWorking) {
 		t.Fatalf("err = %v", err)
 	}
 	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -528,7 +622,7 @@ func TestTicketsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Apply(t.Context(), paused.ID, StateWorking, Transition{State: StatePRReady}); err != nil {
+	if _, _, err := store.Apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
 		t.Fatal(err)
 	}
 	tickets, err := store.TicketsAwaitingRun(t.Context())
@@ -563,7 +657,7 @@ func TestIngestRunEventsIsOrderedAndIdempotent(t *testing.T) {
 	if err != nil || page.Cursor != 3 || len(page.Events) != 2 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
-	completeRun(t, store, id, StateDone)
+	completeRun(t, store, id, jobs.Done)
 	if _, err := store.IngestRunEvents(t.Context(), id, []json.RawMessage{event(4, "d")}); !errors.Is(err, ErrRunNotActive) {
 		t.Fatalf("ended run accepted events: %v", err)
 	}
@@ -675,7 +769,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	if run, err := reopened.Run(t.Context(), claim.Run.ID); err != nil || run.Status != RunRunning {
+	if run, err := reopened.Run(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
 }
@@ -696,7 +790,7 @@ func TestOpenFailsJobsLeftWaitingForAnAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	if got := reload(t, reopened, ticket.ID); got.State != StateFailed {
+	if got := reload(t, reopened, ticket.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s", got.State)
 	}
 }
@@ -825,15 +919,15 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 	queuedTicket := newFrom("linear", "linear:2")
 	prReadyTicket := newFrom("linear", "linear:3")
-	if _, _, err := store.Apply(t.Context(), prReadyTicket.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := store.Apply(t.Context(), prReadyTicket.ID, endedAsPR(jobs.PRReady, 7)); err != nil {
 		t.Fatal(err)
 	}
 	doneTicket := newFrom("api", "api:1")
-	if _, _, err := store.Apply(t.Context(), doneTicket.ID, StateWorking, Transition{State: StateDone}); err != nil {
+	if _, _, err := store.Apply(t.Context(), doneTicket.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
 	failedTicket := newFrom("web", "web:1")
-	if _, _, err := store.Apply(t.Context(), failedTicket.ID, StateWorking, Transition{State: StateFailed}); err != nil {
+	if _, _, err := store.Apply(t.Context(), failedTicket.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
 	cancelledTicket := newFrom("web", "web:2")
@@ -852,7 +946,7 @@ func TestListTicketsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 
 	// Multi-state filter done + pr_ready matches both done jobs and still reports full counts and sources.
-	donePage, err := store.ListTicketsPage(t.Context(), TicketFilter{States: []string{StateDone, StatePRReady}, Limit: 1, Offset: 0})
+	donePage, err := store.ListTicketsPage(t.Context(), TicketFilter{States: []string{string(jobs.Done), string(jobs.PRReady)}, Limit: 1, Offset: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -899,7 +993,7 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	reviewIDs := map[string]bool{}
 	for i := range 2 {
 		ticket := createTicket(t, store, fmt.Sprintf("api:review:%d", i))
-		if _, _, err := store.Apply(t.Context(), ticket.ID, StateWorking, Transition{State: StatePRReady}); err != nil {
+		if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(jobs.PRReady)); err != nil {
 			t.Fatal(err)
 		}
 		reviewIDs[ticket.ID] = true
@@ -909,13 +1003,13 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	finished := make([]Ticket, 0, 25)
 	for i := range 25 {
 		ticket := createTicket(t, store, fmt.Sprintf("api:done:%d", i))
-		state := StateDone
+		state := jobs.Done
 		if i%3 == 1 {
-			state = StateFailed
+			state = jobs.Failed
 		} else if i%3 == 2 {
-			state = StateCancelled
+			state = jobs.Cancelled
 		}
-		if _, _, err := store.Apply(t.Context(), ticket.ID, StateWorking, Transition{State: state}); err != nil {
+		if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(state)); err != nil {
 			t.Fatal(err)
 		}
 		finished = append(finished, ticket)
@@ -936,12 +1030,12 @@ func TestListBoardTicketsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	gotReview := 0
 	gotDone := make([]string, 0, 20)
 	for _, ticket := range page.Tickets {
-		if ticket.State == StateWorking {
+		if ticket.State == jobs.Working {
 			if !activeIDs[ticket.ID] {
 				t.Fatalf("unexpected active ticket %s", ticket.ID)
 			}
 			gotActive++
-		} else if ticket.State == StatePRReady {
+		} else if ticket.State == jobs.PRReady {
 			if !reviewIDs[ticket.ID] {
 				t.Fatalf("unexpected review ticket %s", ticket.ID)
 			}
@@ -1006,7 +1100,7 @@ func TestAnAutomationTicketWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) 
 	if again, created, err := store.CreateTicket(t.Context(), scheduled("schedule:nightly:2")); err != nil || created || again.ID != first.ID {
 		t.Fatalf("a second ticket started while the first works: %+v, %v, %v", again, created, err)
 	}
-	completeRun(t, store, claimRun(t, store, first).Run.ID, StatePRReady)
+	completeRun(t, store, claimRun(t, store, first).Run.ID, jobs.PRReady)
 	if next, created, err := store.CreateTicket(t.Context(), scheduled("schedule:nightly:3")); err != nil || !created || next.ID == first.ID {
 		t.Fatalf("next = %+v, created = %v, err = %v", next, created, err)
 	}
@@ -1040,7 +1134,7 @@ func TestOpenCancelsQueuedReviewerRunsFromBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	if got, err := reopened.Run(t.Context(), run.ID); err != nil || got.Status != RunCancelled {
+	if got, err := reopened.Run(t.Context(), run.ID); err != nil || got.Status != runs.Cancelled {
 		t.Fatalf("run = %+v, err = %v", got, err)
 	}
 }
@@ -1048,14 +1142,14 @@ func TestOpenCancelsQueuedReviewerRunsFromBefore(t *testing.T) {
 func TestRerunReopensAnEndedTicket(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:rerun")
-	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); err != ErrStillWorking {
+	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("working: err = %v", err)
 	}
-	if _, _, err := store.Apply(t.Context(), ticket.ID, StateWorking, Transition{State: StateFailed}); err != nil {
+	if _, _, err := store.Apply(t.Context(), ticket.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
-	if err != nil || again.State != StateWorking {
+	if err != nil || again.State != jobs.Working {
 		t.Fatalf("ticket = %+v, err = %v", again, err)
 	}
 	entries, _ := store.Entries(t.Context(), ticket.ID)
@@ -1155,7 +1249,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); !errors.Is(err, ErrStillWorking) {
+	if _, err := store.Rerun(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("rerun while the cancelled run is still going: err = %v", err)
 	}
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
@@ -1163,19 +1257,19 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	}
 
 	// Even with the ticket working again, the cancelled run stays cancelled.
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET state=? WHERE id=?`, StateWorking, ticket.ID); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET state=? WHERE id=?`, jobs.Working, ticket.ID); err != nil {
 		t.Fatal(err)
 	}
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
 		t.Fatalf("revived: stop = %v, err = %v", stop, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: old.ID, Status: RunSucceeded}, completeTo(StatePRReady)); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: old.ID, Status: runs.Succeeded}, endedAs(jobs.PRReady), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != StateWorking {
+	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != jobs.Working {
 		t.Fatalf("the cancelled run's result landed: state = %s", got.State)
 	}
-	if got, _ := store.Run(t.Context(), old.ID); got.Status != RunCancelled {
+	if got, _ := store.Run(t.Context(), old.ID); got.Status != runs.Cancelled {
 		t.Fatalf("old run status = %s", got.Status)
 	}
 }
@@ -1187,19 +1281,19 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: old.ID, Status: RunCancelled}, completeTo(StateFailed)); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: old.ID, Status: runs.Cancelled}, endedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
-	if err != nil || again.State != StateWorking {
+	if err != nil || again.State != jobs.Working {
 		t.Fatalf("ticket = %+v, err = %v", again, err)
 	}
 	next := claimRun(t, store, again).Run
 	if stop, err := store.RenewLease(t.Context(), next.ID, time.Now().Add(time.Minute)); err != nil || stop {
 		t.Fatalf("the rerun was told to stop: stop = %v, err = %v", stop, err)
 	}
-	completeRun(t, store, next.ID, StatePRReady)
-	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != StatePRReady {
+	completeRun(t, store, next.ID, jobs.PRReady)
+	if got, _ := store.Ticket(t.Context(), ticket.ID); got.State != jobs.PRReady {
 		t.Fatalf("state = %s", got.State)
 	}
 }
@@ -1209,9 +1303,10 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	ticket := createTicket(t, store, "api:reply-merged")
 	run := claimRun(t, store, ticket).Run
 	merged := time.Now().Add(-time.Hour)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run.ID, Status: RunSucceeded}, func(Ticket, string) Transition {
-		return Transition{State: StateDone, PRNumber: 7, MergedAt: &merged}
-	}); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run.ID, Status: runs.Succeeded}, jobs.RunEnded{
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"},
+		PR:     &jobs.PR{Number: 7, Merged: true, ChangedAt: merged},
+	}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), ticket.ID, "alice")
@@ -1223,9 +1318,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	}
 	// A subsequent rerun after failing with no PR preserves PreviousPRNumber.
 	second := claimRun(t, store, again).Run
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: second.ID, Status: RunFailed}, func(Ticket, string) Transition {
-		return Transition{State: StateFailed, Message: "boom"}
-	}); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	third, err := store.Rerun(t.Context(), ticket.ID, "alice")
@@ -1241,12 +1334,10 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	store := openStore(t)
 	ticket := createTicket(t, store, "api:reply-open")
 	run := claimRun(t, store, ticket).Run
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run.ID, Status: RunSucceeded}, func(Ticket, string) Transition {
-		return Transition{State: StatePRReady, PRNumber: 7}
-	}); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run.ID, Status: runs.Succeeded}, endedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Reply(t.Context(), ticket.ID, "alice", []Comment{{Body: "Rename it."}})
+	again, err := store.Reply(t.Context(), ticket.ID, "alice", []jobs.Comment{{Body: "Rename it."}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1258,7 +1349,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 func TestUnpostedMessagesOnlyIncludesIssueTickets(t *testing.T) {
 	store := openStore(t)
 	webTicket := createTicket(t, store, "run:web-1")
-	if _, _, err := store.Apply(t.Context(), webTicket.ID, StateWorking, Transition{State: StateFailed, PRNumber: 42, Message: "The run ended without a report: exit 1"}); err != nil {
+	if _, _, err := store.Apply(t.Context(), webTicket.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1", PR: &jobs.PR{Number: 42}}); err != nil {
 		t.Fatal(err)
 	}
 	// Even a legacy row with posted_at IS NULL on a non-issue ticket with a PR must not be posted.
@@ -1392,7 +1483,7 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 	ctx := t.Context()
 
-	populate := func(t *testing.T, store *Store, key, finalState string) (Ticket, string, string) {
+	populate := func(t *testing.T, store *Store, key string, finalState jobs.State) (Ticket, string, string) {
 		t.Helper()
 		ticket := createTicket(t, store, key)
 		claim := claimRun(t, store, ticket)
@@ -1403,9 +1494,9 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 		}
 		completion := RunCompletion{
 			RunID:      claim.Run.ID,
-			Status:     RunFailed,
+			Status:     runs.Failed,
 			FailedStep: "work",
-			Stages:     []runnerv1.StageResult{{Name: "work", Kind: "step", State: RunFailed, DurationMillis: 100}},
+			Stages:     []runnerv1.StageResult{{Name: "work", Kind: "step", State: string(runs.Failed), DurationMillis: 100}},
 			Patch:      []byte("diff --git a/a b/a\n"),
 			Checkpoint: &runnerv1.Checkpoint{
 				FailedStep:   "work",
@@ -1415,7 +1506,7 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 				ControlFiles: map[string]string{"note.txt": "hi"},
 			},
 		}
-		if _, _, err := store.CompleteRun(ctx, completion, completeTo(StateFailed)); err != nil {
+		if _, _, err := store.CompleteRun(ctx, completion, endedAs(jobs.Failed), nil, nil); err != nil {
 			t.Fatalf("CompleteRun: %v", err)
 		}
 		// Rerun once to record a human touch, then settle into finalState.
@@ -1423,17 +1514,17 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 			t.Fatalf("Rerun: %v", err)
 		}
 		checkpointRunID := claim.Run.ID
-		if finalState == StateCancelled {
+		if finalState == jobs.Cancelled {
 			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
 				t.Fatalf("Cancel: %v", err)
 			}
 		} else {
 			claim2 := claimRun(t, store, ticket)
-			if finalState == StateFailed {
+			if finalState == jobs.Failed {
 				checkpointRunID = claim2.Run.ID
 				if _, _, err := store.CompleteRun(ctx, RunCompletion{
 					RunID:      claim2.Run.ID,
-					Status:     RunFailed,
+					Status:     runs.Failed,
 					FailedStep: "work",
 					Checkpoint: &runnerv1.Checkpoint{
 						FailedStep: "work",
@@ -1441,14 +1532,14 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 						BaseRef:    "main",
 						Patch:      []byte("patch2"),
 					},
-				}, completeTo(StateFailed)); err != nil {
+				}, endedAs(jobs.Failed), nil, nil); err != nil {
 					t.Fatalf("CompleteRun(failed): %v", err)
 				}
 			} else {
 				completeRun(t, store, claim2.Run.ID, finalState)
 			}
 		}
-		if err := store.MarkReported(ctx, ticket.ID, ReportStarted); err != nil {
+		if err := store.MarkReported(ctx, ticket.ID, jobs.MilestoneStarted); err != nil {
 			t.Fatalf("MarkReported: %v", err)
 		}
 		return ticket, claim.Run.ID, checkpointRunID
@@ -1463,11 +1554,11 @@ func TestDeleteTicketRemovesAllRelatedRows(t *testing.T) {
 		return n
 	}
 
-	for _, state := range []string{StateDone, StateFailed, StateCancelled, StatePRReady} {
-		t.Run(state, func(t *testing.T) {
+	for _, state := range []jobs.State{jobs.Done, jobs.Failed, jobs.Cancelled, jobs.PRReady} {
+		t.Run(string(state), func(t *testing.T) {
 			store := openStore(t)
-			victim, victimRunID, victimCheckpointRunID := populate(t, store, "victim:"+state, state)
-			survivor, survivorRunID, survivorCheckpointRunID := populate(t, store, "survivor:"+state, StateFailed)
+			victim, victimRunID, victimCheckpointRunID := populate(t, store, "victim:"+string(state), state)
+			survivor, survivorRunID, survivorCheckpointRunID := populate(t, store, "survivor:"+string(state), jobs.Failed)
 
 			if err := store.DeleteTicket(ctx, victim.ID); err != nil {
 				t.Fatalf("DeleteTicket(%s): %v", state, err)
@@ -1535,14 +1626,14 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 	t.Run("working and queued", func(t *testing.T) {
 		store := openStore(t)
 		working := createTicket(t, store, "api:working")
-		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, ErrStillWorking) {
-			t.Fatalf("working ticket = %v, want ErrStillWorking", err)
+		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
+			t.Fatalf("working ticket = %v, want jobs.ErrStillWorking", err)
 		}
 		if _, err := store.QueueRun(ctx, working.ID, "claude", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, ErrStillWorking) {
-			t.Fatalf("queued ticket = %v, want ErrStillWorking", err)
+		if err := store.DeleteTicket(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
+			t.Fatalf("queued ticket = %v, want jobs.ErrStillWorking", err)
 		}
 	})
 
@@ -1556,15 +1647,15 @@ func TestDeleteTicketRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		if _, err := store.Cancel(ctx, running.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.DeleteTicket(ctx, running.ID); !errors.Is(err, ErrStillWorking) {
-			t.Fatalf("cancelled ticket with active run = %v, want ErrStillWorking", err)
+		if err := store.DeleteTicket(ctx, running.ID); !errors.Is(err, jobs.ErrStillWorking) {
+			t.Fatalf("cancelled ticket with active run = %v, want jobs.ErrStillWorking", err)
 		}
 		if _, err := store.Ticket(ctx, running.ID); err != nil {
 			t.Fatalf("refused deletion should leave ticket intact: %v", err)
 		}
 
 		// Once the running run finishes, the cancelled ticket can be deleted.
-		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: RunCancelled}, completeTo(StateDone)); err != nil {
+		if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteTicket(ctx, running.ID); err != nil {

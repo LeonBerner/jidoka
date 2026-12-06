@@ -155,7 +155,7 @@ a Slack-compatible JSON post (with a link from `server.public_url` and, for gate
 `gate.message` — never `gate.details`, prompts, or agent output) when a job pauses at a gate,
 needs a person, or fails. See [Factory files](docs/factory.md#pipelines).
 
-| Internal state | Meaning |
+| State | Meaning |
 | --- | --- |
 | `working` | A run is queued or running |
 | `waiting` | Paused at a human approval gate with a saved checkpoint; runner slot is free until approved, denied, cancelled, or timed out |
@@ -170,8 +170,55 @@ the pipeline's `timeout` or `server.run_timeout`. A step that prints nothing for
 records tokens and cost reported by agents, but does not enforce a spend cap. Use your model
 provider's spend limits.
 
-The full state table is in the
-[earlier design](docs/designs/jidoka-redesign.md#ticket-states), and every row has a test.
+A job's lifecycle is one pure function, `jobs.Decide`. It takes a job and an event and
+returns the job that results, with its effects, such as messages, log entries, checkpoints
+to drop and linked jobs to start. `Decide` does no I/O. Storage loads the job, calls
+`Decide` and records the result. `runs.Decide` does the same for a run. The table lists the
+common moves:
+
+| From | Event | To |
+| --- | --- | --- |
+| working | run ended: pull request ready and open | pr_ready |
+| working | run ended: pull request ready and open, input waiting | working |
+| working | run ended: pull request ready but none open | failed |
+| working | run ended: no change | done |
+| working | run ended: no change, pull request left open | pr_ready |
+| working | run ended: no change, pull request merged | done |
+| working | run ended: waiting at a gate with a timeout | waiting |
+| working | run ended: waiting at a gate without a timeout | waiting |
+| working (automation) | run ended: waiting at a gate without a timeout | failed |
+| working | run ended: step failed | failed |
+| working | run ended: timed out | failed |
+| working | run ended: no report | failed |
+| working | run ended: refused | failed |
+| working | run ended: runner lost | working |
+| working | cannot run | failed |
+| working | cancel | cancelled |
+| waiting | gate approved | working |
+| waiting | gate denied | cancelled |
+| waiting | gate timed out | cancelled |
+| waiting | cancel | cancelled |
+| pr_ready | input added | working |
+| pr_ready | checks seen merged | done |
+| pr_ready | checks seen failed | failed |
+| pr_ready | steward requeue | working |
+| pr_ready | pull request seen merged | done |
+| pr_ready | pull request seen closed | done |
+| pr_ready | run again | working |
+| pr_ready | cancel | cancelled |
+| failed | pull request seen merged | done |
+| failed | run again | working |
+| done | run again | working |
+| cancelled | run again | working |
+
+The control plane refuses a run that a runner has claimed when the run's pipeline is gone,
+its run timeout is used up, its repository or token cannot be reached, or its checkpoint
+cannot be loaded. A job fails with `cannot run` before a run is queued, when its pipeline
+is gone or its runner was lost three times. The golden table in
+[`internal/jobs/testdata/decide.golden`](internal/jobs/testdata/decide.golden) lists every
+state against every event, including the moves a job cannot make. A test checks each row
+of the table above against it.
+
 
 ## Intake
 
@@ -265,8 +312,11 @@ api/jidoka/v1          the public API as protobuf, with its generated Go message
 api/runner/v1          the runner protocol: every payload between control plane and runners, and the rules both apply, such as what a merge step is
 internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
-internal/tickets       jobs (tickets), runs, automations, users, sessions, invites, tokens, leases, in SQLite or PostgreSQL
-internal/engine        job state machine, run queue, leases, PR Steward, webhooks and posted messages
+internal/jobs          a job's lifecycle as one pure state machine, Decide, with its golden table
+internal/runs          a run's lifecycle as one pure state machine
+internal/tickets       stores jobs (tickets), runs, automations, users, sessions, invites, tokens and leases in SQLite or PostgreSQL, recording what Decide returns
+internal/engine        run queue, leases, PR Steward, webhooks and posted messages; turns what runners and forges report into events
+
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
 internal/sources       schedules, Linear poller and the single intake path
 internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states

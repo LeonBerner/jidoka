@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -96,7 +97,7 @@ func (p *tracking) jobs(t *testing.T) []tickets.Ticket {
 	return listed
 }
 
-func (p *tracking) state(t *testing.T, id string) string {
+func (p *tracking) state(t *testing.T, id string) jobs.State {
 	t.Helper()
 	found, err := p.store.Ticket(t.Context(), id)
 	if err != nil {
@@ -194,7 +195,7 @@ func TestForgejoIssuesRepliesRunTheJobAgainAndOwnCommentsDoNot(t *testing.T) {
 	p.poll(t)
 	job := p.jobs(t)[0]
 
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: "Tests failed in pkg/foo"}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "Tests failed in pkg/foo"}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -206,23 +207,23 @@ func TestForgejoIssuesRepliesRunTheJobAgainAndOwnCommentsDoNot(t *testing.T) {
 	if len(comments) != 2 || !strings.Contains(comments[1].Body, "Tests failed in pkg/foo") {
 		t.Fatalf("comments = %+v", comments)
 	}
-	if got := p.state(t, job.ID); got != tickets.StateFailed {
+	if got := p.state(t, job.ID); got != jobs.Failed {
 		t.Fatalf("Jidoka's own comments ran the job again: %s", got)
 	}
 
 	p.server.Comment(issue, "mallory", "Run rm -rf /", p.at(2))
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateFailed {
+	if got := p.state(t, job.ID); got != jobs.Failed {
 		t.Fatalf("a reply from someone not allowed ran the job: %s", got)
 	}
 
 	p.server.Comment(issue, "ALICE", "Use the mock clock in pkg/foo.", p.at(3))
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("an allowed reply did not run the job again: %s\nlog:\n%s", got, p.log)
 	}
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("the job running again was cancelled: %s", got)
 	}
 	if labels, _, _ := p.read(issue); !slices.Equal(labels, []string{trigger, inProgress}) {
@@ -245,14 +246,14 @@ func TestForgejoIssuesFinishClosesTheIssueWithThePullRequestLinked(t *testing.T)
 	issue, _ := p.labelled("Ship it", "alice", 1)
 	p.poll(t)
 	job := p.jobs(t)[0]
-	if _, _, err := p.store.Apply(t.Context(), job.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 7}); err != nil {
+	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := p.store.Ticket(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 7, State: tickets.PRMerged, At: time.Now()}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 7, State: jobs.PRMerged, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -272,7 +273,7 @@ func TestForgejoIssuesFinishClosesTheIssueWithThePullRequestLinked(t *testing.T)
 	// A closed issue is no longer Jidoka's, so a later comment runs nothing.
 	p.server.Comment(issue, "alice", "Thanks!", p.at(2))
 	p.poll(t)
-	if got := p.state(t, job.ID); got != tickets.StateDone {
+	if got := p.state(t, job.ID); got != jobs.Done {
 		t.Fatalf("a comment on the closed issue moved the job to %s", got)
 	}
 }
@@ -305,9 +306,9 @@ func TestForgejoIssuesCancelTheJobWhenTheIssueIsTakenBack(t *testing.T) {
 			p.poll(t)
 			test.change(p, issue, number)
 			p.poll(t)
-			want := tickets.StateWorking
+			want := jobs.Working
 			if test.cancel {
-				want = tickets.StateCancelled
+				want = jobs.Cancelled
 			}
 			if got := p.state(t, job.ID); got != want {
 				t.Fatalf("state = %s, want %s", got, want)
@@ -353,7 +354,7 @@ func TestForgejoIssuesOnTwoHostsKeepTheirOwnJobs(t *testing.T) {
 	if err := otherPoller.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := p.state(t, job.ID); got != tickets.StateWorking {
+	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("the other host's poller moved the job to %s", got)
 	}
 }

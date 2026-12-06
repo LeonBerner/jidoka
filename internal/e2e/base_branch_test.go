@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 func seedCustomBaseBranch(t *testing.T, remote string) {
@@ -83,8 +83,8 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("started.BaseBranch = %q, want feature/batch", started.BaseBranch)
 	}
 
-	done := s.waitForState(t, started.Id, tickets.StateDone)
-	if done.PRState != tickets.PRMerged || done.BaseBranch != "feature/batch" {
+	done := s.waitForState(t, started.Id, jobs.Done)
+	if done.PRState != jobs.PRMerged || done.BaseBranch != "feature/batch" {
 		t.Fatalf("done ticket = %+v", done)
 	}
 
@@ -150,7 +150,7 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	if err := s.rerunJob(t, started.Id); err != nil {
 		t.Fatalf("rerun: %v", err)
 	}
-	s.waitForState(t, started.Id, tickets.StateDone)
+	s.waitForState(t, started.Id, jobs.Done)
 	aheadAfterRerun := git(t, s.remote, "rev-list", "--count", "refs/heads/feature/batch..refs/heads/"+branch)
 	if aheadAfterRerun != "2" {
 		t.Fatalf("commits ahead of feature/batch after rerun = %q, want 2", aheadAfterRerun)
@@ -165,7 +165,7 @@ func TestEndToEndMissingRemoteBaseBranchFailsCheckoutClearly(t *testing.T) {
 		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Try missing base branch"},
 	})
 
-	failed := s.waitForState(t, started.Id, tickets.StateFailed)
+	failed := s.waitForState(t, started.Id, jobs.Failed)
 	runs, err := s.store.Runs(t.Context(), failed.ID)
 	if err != nil || len(runs) == 0 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)

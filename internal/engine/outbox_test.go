@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"strings"
 	"testing"
 	"time"
@@ -52,7 +54,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 	posts := recordPosts(e)
 	ticket := newTicket(t, e, "run")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "exit 1"}); err != nil {
+	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Deliver(t.Context()); err != nil {
@@ -142,7 +144,7 @@ func TestDeliverTruncatesLongMessages(t *testing.T) {
 	e := newEngine(t)
 	posts := recordPosts(e)
 	ticket := newIssueTicket(t, e)
-	if _, _, err := e.Store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed, Message: strings.Repeat("é", maxPostBytes)}); err != nil {
+	if _, _, err := e.Store.Apply(t.Context(), ticket.ID, jobs.CannotRun{Reason: strings.Repeat("é", maxPostBytes)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Deliver(t.Context()); err != nil {

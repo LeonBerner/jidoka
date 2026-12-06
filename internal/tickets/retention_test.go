@@ -3,6 +3,8 @@ package tickets
 import (
 	"encoding/json"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"strings"
 	"testing"
 	"time"
@@ -39,12 +41,12 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 	t.Run("resumed step rerun succeeds into done or pr_ready or mid-run working", func(t *testing.T) {
 		for _, tc := range []struct {
 			name        string
-			finalState  string
+			finalState  jobs.State
 			addMidInput bool
 		}{
-			{name: "done", finalState: StateDone},
-			{name: "pr_ready", finalState: StatePRReady},
-			{name: "mid-run input working", finalState: StatePRReady, addMidInput: true},
+			{name: "done", finalState: jobs.Done},
+			{name: "pr_ready", finalState: jobs.PRReady},
+			{name: "mid-run input working", finalState: jobs.PRReady, addMidInput: true},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				store := openStore(t)
@@ -54,10 +56,10 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				sibClaim := claimRun(t, store, sibling)
 				if _, _, err := store.CompleteRun(ctx, RunCompletion{
 					RunID:      sibClaim.Run.ID,
-					Status:     RunFailed,
+					Status:     runs.Failed,
 					FailedStep: "review",
 					Checkpoint: testCheckpoint("review"),
-				}, completeTo(StateFailed)); err != nil {
+				}, endedAs(jobs.Failed), nil, nil); err != nil {
 					t.Fatal(err)
 				}
 
@@ -74,11 +76,9 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				}
 				if _, _, err := store.CompleteRun(ctx, RunCompletion{
 					RunID:  run2.ID,
-					Status: RunSucceeded,
+					Status: runs.Succeeded,
 					Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Done"},
-				}, func(Ticket, string) Transition {
-					return Transition{State: tc.finalState, PRNumber: 12}
-				}); err != nil {
+				}, runEnd{State: tc.finalState, PRNumber: 12}.ended(), nil, nil); err != nil {
 					t.Fatal(err)
 				}
 				assertCheckpointExists(t, store, run1.ID, false)
@@ -90,7 +90,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 	t.Run("approved gate resumed run succeeds clears gate checkpoint", func(t *testing.T) {
 		store := openStore(t)
 		ticket := createTicket(t, store, "api:gate-approve-cleanup")
-		_, gateRun := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Ship?"}, nil, true)
+		_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Ship?"}, nil, true)
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
 		if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "go", "implement"); err != nil {
@@ -112,8 +112,8 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		// Interrupted resumed run preserves gate checkpoint for automatic retry.
 		if _, _, err := store.CompleteRun(ctx, RunCompletion{
 			RunID:  resumed.ID,
-			Status: RunInterrupted,
-		}, completeTo(StateWorking)); err != nil {
+			Status: runs.Cancelled,
+		}, endedAs(jobs.Working), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
@@ -131,8 +131,8 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		if _, _, err := store.CompleteRun(ctx, RunCompletion{
 			RunID:  retryRun.ID,
-			Status: RunSucceeded,
-		}, completeTo(StateDone)); err != nil {
+			Status: runs.Succeeded,
+		}, endedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, false)
@@ -141,13 +141,13 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 	t.Run("second gate or second failure supersedes earlier checkpoint while preserving latest", func(t *testing.T) {
 		store := openStore(t)
 		ticket := createTicket(t, store, "api:two-gates")
-		_, gate1Run := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
+		_, gate1Run := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
 		assertCheckpointExists(t, store, gate1Run.ID, true)
 
 		if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); err != nil {
 			t.Fatal(err)
 		}
-		_, gate2Run := pauseAtGate(t, store, ticket, Gate{Step: "approve-prod", Message: "Prod?"}, nil, true)
+		_, gate2Run := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-prod", Message: "Prod?"}, nil, true)
 		assertCheckpointExists(t, store, gate1Run.ID, false)
 		assertCheckpointExists(t, store, gate2Run.ID, true)
 
@@ -163,10 +163,10 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		if _, _, err := store.CompleteRun(ctx, RunCompletion{
 			RunID:      run3.ID,
-			Status:     RunFailed,
+			Status:     runs.Failed,
 			FailedStep: "deploy",
 			Checkpoint: testCheckpoint("deploy"),
-		}, completeTo(StateFailed)); err != nil {
+		}, endedAs(jobs.Failed), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gate2Run.ID, false)
@@ -182,7 +182,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		t.Run("cancel waiting ticket", func(t *testing.T) {
 			store := openStore(t)
 			ticket := createTicket(t, store, "api:cancel-wait")
-			_, gateRun := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
+			_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
 			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
 				t.Fatal(err)
 			}
@@ -192,7 +192,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		t.Run("deny gate", func(t *testing.T) {
 			store := openStore(t)
 			ticket := createTicket(t, store, "api:deny-gate")
-			_, gateRun := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
+			_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
 			if _, err := store.DenyGate(ctx, ticket.ID, "alice", "no"); err != nil {
 				t.Fatal(err)
 			}
@@ -205,7 +205,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			store.SetClock(func() time.Time { return now })
 			ticket := createTicket(t, store, "api:expire-gate")
 			timeout := now.Add(time.Hour)
-			_, gateRun := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Spec?", TimeoutAt: &timeout}, nil, true)
+			_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Spec?", TimeoutAt: &timeout}, nil, true)
 			expired, err := store.ExpireGates(ctx, timeout.Add(time.Minute))
 			if err != nil || len(expired) != 1 {
 				t.Fatalf("ExpireGates = (%d, %v)", len(expired), err)
@@ -219,14 +219,14 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			claim := claimRun(t, store, ticket)
 			if _, _, err := store.CompleteRun(ctx, RunCompletion{
 				RunID:      claim.Run.ID,
-				Status:     RunFailed,
+				Status:     runs.Failed,
 				FailedStep: "review",
 				Checkpoint: testCheckpoint("review"),
-			}, completeTo(StateFailed)); err != nil {
+			}, endedAs(jobs.Failed), nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, true)
-			if _, applied, err := store.Apply(ctx, ticket.ID, StateFailed, Transition{State: StateDone}); err != nil || !applied {
+			if _, applied, err := store.Apply(ctx, ticket.ID, jobs.PRSeen{Listed: reload(t, store, ticket.ID).Generation(), State: jobs.PRMerged, At: store.now()}); err != nil || !applied {
 				t.Fatalf("Apply = (%v, %v)", applied, err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, false)
@@ -240,12 +240,10 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			claim := claimRun(t, store, ticket)
 			if _, _, err := store.CompleteRun(ctx, RunCompletion{
 				RunID:      claim.Run.ID,
-				Status:     RunFailed,
+				Status:     runs.Failed,
 				FailedStep: "merge-gate",
 				Checkpoint: testCheckpoint("merge-gate"),
-			}, func(Ticket, string) Transition {
-				return Transition{State: StateFailed, PRNumber: 77}
-			}); err != nil {
+			}, endedAsPR(jobs.Failed, 77), nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, true)
@@ -253,8 +251,8 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			if err != nil || len(openTickets) != 1 {
 				t.Fatalf("TicketsWithOpenPRs = (%d, %v)", len(openTickets), err)
 			}
-			updated, same, err := store.SetPRState(ctx, openTickets[0], PRUpdate{Number: 77, State: PRMerged, At: now.Add(time.Minute)})
-			if err != nil || !same || updated.State != StateDone {
+			updated, same, err := store.SetPRState(ctx, openTickets[0], PRUpdate{Number: 77, State: jobs.PRMerged, At: now.Add(time.Minute)})
+			if err != nil || !same || updated.State != jobs.Done {
 				t.Fatalf("SetPRState = (%+v, %v, %v)", updated, same, err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, false)
@@ -270,7 +268,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	now := base
 	store.SetClock(func() time.Time { return now })
 
-	populateRunBlobs := func(t *testing.T, key string, runStatus, ticketState string, withCheckpoint bool, gate *Gate) (Ticket, string) {
+	populateRunBlobs := func(t *testing.T, key string, runStatus runs.State, ticketState jobs.State, withCheckpoint bool, gate *jobs.Gate) (Ticket, string) {
 		t.Helper()
 		ticket := createTicket(t, store, key)
 		if _, err := store.QueueRun(ctx, ticket.ID, "claude", "", nil); err != nil {
@@ -294,24 +292,38 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 		}
 		tokens := int64(500)
 		cost := 0.25
+		// A runner cannot report a lost runner: it stops, and the job decides it was lost.
+		reportStatus, ended := runStatus, endedAs(jobs.Failed)
+		if runStatus == runs.Interrupted {
+			reportStatus = runs.Cancelled
+		}
+		switch ticketState {
+		case jobs.Done, jobs.Failed, jobs.Working:
+			ended = endedAs(ticketState)
+		case jobs.PRReady:
+			ended = endedAsPR(ticketState, 10)
+		case jobs.Waiting:
+			ended = endedAs(jobs.Waiting)
+			ended.Gate = &jobs.Pause{Step: gate.Step, Message: gate.Message}
+		case jobs.Cancelled:
+			ended = endedAs(jobs.Failed)
+			// Cancelling the job stops its running run, which then ends cancelled.
+			if _, err := store.Cancel(ctx, ticket.ID, "alice"); err != nil {
+				t.Fatalf("Cancel(%s): %v", key, err)
+			}
+		}
 		if _, _, err := store.CompleteRun(ctx, RunCompletion{
 			RunID:      claim.Run.ID,
-			Status:     runStatus,
+			Status:     reportStatus,
 			FailedStep: "work",
 			Tokens:     &tokens,
 			Cost:       &cost,
 			Patch:      []byte("diff --git a/x b/x\n"),
 			Checkpoint: cp,
 			Stages: []runnerv1.StageResult{
-				{Name: "work", Kind: "step", State: runStatus, DurationMillis: 250, Tokens: &tokens, Cost: &cost},
+				{Name: "work", Kind: "step", State: string(runStatus), DurationMillis: 250, Tokens: &tokens, Cost: &cost},
 			},
-		}, func(Ticket, string) Transition {
-			tr := Transition{State: ticketState, Gate: gate}
-			if ticketState == StatePRReady {
-				tr.PRNumber = 10
-			}
-			return tr
-		}); err != nil {
+		}, ended, nil, nil); err != nil {
 			t.Fatalf("CompleteRun(%s): %v", key, err)
 		}
 		return ticket, claim.Run.ID
@@ -320,42 +332,42 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	// Day 0: create aged tickets in every state.
 	// 1. Old done ticket (>30d at day 31). Also insert a legacy pre-existing checkpoint row
 	// directly to simulate checkpoints left over before immediate cleanup shipped.
-	oldDone, oldDoneRun := populateRunBlobs(t, "old-done", RunSucceeded, StateDone, false, nil)
+	oldDone, oldDoneRun := populateRunBlobs(t, "old-done", runs.Succeeded, jobs.Done, false, nil)
 	if _, err := store.q().ExecContext(ctx, `INSERT INTO run_checkpoints(run,failed_step,head_sha,base_ref,base_sha,patch,worktree,control_files) VALUES(?,?,?,?,?,?,?,?)`,
 		oldDoneRun, "work", "abc", "main", "base", []byte("legacy-cp"), []byte(nil), ""); err != nil {
 		t.Fatalf("insert legacy checkpoint: %v", err)
 	}
 
 	// 2. Old cancelled ticket (>30d at day 31).
-	oldCancelled, oldCancelledRun := populateRunBlobs(t, "old-cancelled", RunFailed, StateCancelled, false, nil)
+	oldCancelled, oldCancelledRun := populateRunBlobs(t, "old-cancelled", runs.Failed, jobs.Cancelled, false, nil)
 
 	// 3. Old failed ticket with checkpoint (>30d at day 31; checkpoint >7d at day 10).
-	oldFailed, oldFailedRun := populateRunBlobs(t, "old-failed", RunFailed, StateFailed, true, nil)
+	oldFailed, oldFailedRun := populateRunBlobs(t, "old-failed", runs.Failed, jobs.Failed, true, nil)
 
 	// 4. Active waiting gate ticket (>30d at day 31) - MUST NEVER BE PRUNED.
 	waitingSince := now
-	_, oldWaitingRun := populateRunBlobs(t, "old-waiting", RunWaiting, StateWaiting, true, &Gate{
+	_, oldWaitingRun := populateRunBlobs(t, "old-waiting", runs.Waiting, jobs.Waiting, true, &jobs.Gate{
 		Step:         "approve-spec",
 		Message:      "Approve?",
 		WaitingSince: &waitingSince,
 	})
 
 	// 5. Active pr_ready ticket (>30d at day 31) - MUST NEVER BE PRUNED.
-	_, oldPRReadyRun := populateRunBlobs(t, "old-pr-ready", RunSucceeded, StatePRReady, false, nil)
+	_, oldPRReadyRun := populateRunBlobs(t, "old-pr-ready", runs.Succeeded, jobs.PRReady, false, nil)
 
 	// 6. Active working ticket with an old finished run + active queued run (>30d) - MUST NEVER BE PRUNED.
-	oldWorking, oldWorkingRun := populateRunBlobs(t, "old-working", RunInterrupted, StateWorking, true, nil)
+	oldWorking, oldWorkingRun := populateRunBlobs(t, "old-working", runs.Interrupted, jobs.Working, true, nil)
 	if _, err := store.QueueRun(ctx, oldWorking.ID, "claude", "", nil); err != nil {
 		t.Fatalf("QueueRun active working: %v", err)
 	}
 
 	// Day 20: create a mid-age failed ticket (11 days old at day 31 -> checkpoint >7d, blobs <30d).
 	now = base.Add(20 * 24 * time.Hour)
-	_, midFailedRun := populateRunBlobs(t, "mid-failed", RunFailed, StateFailed, true, nil)
+	_, midFailedRun := populateRunBlobs(t, "mid-failed", runs.Failed, jobs.Failed, true, nil)
 
 	// Day 28: create a recent failed ticket (3 days old at day 31 -> checkpoint <7d, blobs <30d).
 	now = base.Add(28 * 24 * time.Hour)
-	_, recentFailedRun := populateRunBlobs(t, "recent-failed", RunFailed, StateFailed, true, nil)
+	_, recentFailedRun := populateRunBlobs(t, "recent-failed", runs.Failed, jobs.Failed, true, nil)
 
 	// Advance to Day 31 and run PruneRunBlobs with default policy (30d blobs, 7d checkpoints).
 	now = base.Add(31 * 24 * time.Hour)

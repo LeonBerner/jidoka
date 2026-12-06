@@ -9,6 +9,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -73,7 +74,7 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 		case "/events":
 			body = runnerv1.RunEventBatch{}
 		case "/complete":
-			body = runnerv1.Completion{State: tickets.RunFailed, Error: "forged"}
+			body = runnerv1.Completion{State: string(runs.Failed), Error: "forged"}
 		}
 		response, data := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+path, other, body)
 		if response.StatusCode != http.StatusForbidden {
@@ -81,7 +82,7 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 		}
 	}
 	got, err := f.store.Run(t.Context(), run.RunID)
-	if err != nil || got.Status != tickets.RunRunning {
+	if err != nil || got.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", got, err)
 	}
 	if response, data := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/heartbeat", f.token, struct{}{}); response.StatusCode != http.StatusOK {
@@ -113,7 +114,7 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, path, other, struct{}{}); response.StatusCode != http.StatusForbidden {
 		t.Fatalf("another runner = %d: %s", response.StatusCode, body)
 	}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: tickets.RunFailed, Error: "done"}); response.StatusCode != http.StatusNoContent {
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: string(runs.Failed), Error: "done"}); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
 	if response, body := f.call(t, http.MethodPost, path, f.token, struct{}{}); response.StatusCode != http.StatusConflict {

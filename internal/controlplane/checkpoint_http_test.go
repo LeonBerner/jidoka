@@ -10,7 +10,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestRerunFromStepHTTP(t *testing.T) {
@@ -43,7 +43,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 
 	// Complete run1 as failed at review with a checkpoint.
 	completion := runnerv1.Completion{
-		State:      tickets.RunFailed,
+		State:      string(runs.Failed),
 		Error:      "step review: exit 1",
 		FailedStep: "review",
 		Checkpoint: &runnerv1.Checkpoint{
@@ -102,7 +102,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 
 	// Complete run2 as failed WITHOUT a checkpoint (e.g. checkout failed).
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run2.RunID+"/complete", f.token, runnerv1.Completion{
-		State:      tickets.RunFailed,
+		State:      string(runs.Failed),
 		Error:      "step checkout: exit 1",
 		FailedStep: "checkout",
 	}); resp.StatusCode != http.StatusNoContent {
@@ -134,10 +134,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 func TestRerunWhileWaitingReturnsConflict(t *testing.T) {
 	f := newFixture(t)
 	ticket := f.assign(t, "waiting-rerun")
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{
-		State: tickets.StateWaiting,
-		Gate:  &tickets.Gate{Step: "approve", Message: "Proceed?"},
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), ticket.ID, pausedAt("approve", "Proceed?")); err != nil {
 		t.Fatal(err)
 	}
 
