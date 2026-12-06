@@ -10,6 +10,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -152,26 +153,26 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 	if pr == nil {
 		return nil
 	}
-	state := tickets.PROpen
+	state := jobs.PROpen
 	switch {
 	case pr.Merged:
-		state = tickets.PRMerged
+		state = jobs.PRMerged
 	case pr.Closed:
-		state = tickets.PRClosed
+		state = jobs.PRClosed
 	}
 	at := pr.ChangedAt
 	if at.IsZero() {
 		at = e.now()
 	}
 	update := tickets.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
-	if state == tickets.PRMerged {
+	if state == jobs.PRMerged {
 		reviews, err := e.humanReviews(ctx, listed.Repo, pr.Number, at)
 		if err != nil {
 			return fmt.Errorf("job %s (%s): reviews: %w", listed.ID, listed.Repo, err)
 		}
 		update.Reviews = &reviews
 	}
-	if state == tickets.PRMerged && listed.State != tickets.StateCancelled {
+	if state == jobs.PRMerged && listed.State != jobs.Cancelled {
 		update.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), listed, pr.MergeSHA)
 	}
 	ticket, same, err := e.Store.SetPRState(ctx, listed, update)
@@ -183,9 +184,9 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 		// what was asked about it is out of date.
 		return nil
 	}
-	if state != tickets.PROpen {
+	if state != jobs.PROpen {
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", ticket.ID, pr.Number, state)
-		if state == tickets.PRMerged && ticket.State != tickets.StateCancelled && len(update.Triggers) > 0 {
+		if state == jobs.PRMerged && ticket.State != jobs.Cancelled && len(update.Triggers) > 0 {
 			e.deliverTriggersBestEffort(ctx, ticket.ID)
 		}
 		return nil
@@ -194,7 +195,7 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 	// is recorded against its newest pull request result. Terminal jobs
 	// (failed or cancelled) only reconcile PR state and never run shipping
 	// checks, auto-merge, or PR Steward.
-	if ticket.State == tickets.StatePRReady && ticket.Shipping != "" {
+	if ticket.State == jobs.PRReady && ticket.Shipping != "" {
 		if err := e.lookAt(ctx, ticket, pr.Number); err != nil {
 			return fmt.Errorf("job %s (%s): pull request #%d: %w", ticket.ID, listed.Repo, pr.Number, err)
 		}
@@ -217,7 +218,7 @@ func (e *Engine) startWatch(request runnerv1.Ship) string {
 // next look.
 func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) error {
 	forges := e.forges()
-	if forges == nil || ticket.State != tickets.StatePRReady {
+	if forges == nil || ticket.State != jobs.PRReady {
 		return nil
 	}
 	host, repo, err := forges.Resolve(ticket.Repo)
@@ -280,7 +281,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 			}
 			current, loadErr := e.Store.Ticket(ctx, ticket.ID)
 			if loadErr != nil ||
-				current.State != tickets.StatePRReady ||
+				current.State != jobs.PRReady ||
 				current.Shipping == "" ||
 				!sameTime(current.PRStateAt, ticket.PRStateAt) ||
 				current.StewardRetries < maxRetries {
@@ -338,7 +339,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 	if err != nil {
 		return err
 	}
-	if changed && shipped.Merged && updated.State != tickets.StateCancelled && len(shipped.Triggers) > 0 {
+	if changed && shipped.Merged && updated.State != jobs.Cancelled && len(shipped.Triggers) > 0 {
 		e.deliverTriggersBestEffort(ctx, updated.ID)
 	}
 	return nil
@@ -355,16 +356,16 @@ func (e *Engine) lookUpPR(ctx context.Context, ticket tickets.Ticket) (*forge.PR
 
 // humanReviews counts the reviews people submitted on a pull request up to
 // until (when non-zero). Bots' reviews and post-merge reviews are left out.
-func (e *Engine) humanReviews(ctx context.Context, repository string, number int, until time.Time) (tickets.Reviews, error) {
+func (e *Engine) humanReviews(ctx context.Context, repository string, number int, until time.Time) (jobs.Reviews, error) {
 	host, repo, err := e.forges().Resolve(repository)
 	if err != nil {
-		return tickets.Reviews{}, err
+		return jobs.Reviews{}, err
 	}
 	found, err := host.Reviews(ctx, repo, number)
 	if err != nil {
-		return tickets.Reviews{}, err
+		return jobs.Reviews{}, err
 	}
-	var reviews tickets.Reviews
+	var reviews jobs.Reviews
 	for _, review := range found {
 		if review.Bot || (!until.IsZero() && review.SubmittedAt.After(until)) {
 			continue

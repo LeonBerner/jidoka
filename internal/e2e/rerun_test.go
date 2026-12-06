@@ -7,7 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 // A failed job runs its preset again from the first step when someone asks.
@@ -18,11 +18,11 @@ func TestRerunStartsAFailedJobAgain(t *testing.T) {
 		writeFile(t, filepath.Join(directory, "presets", "flaky.yaml"), fmt.Sprintf("description: Test.\ntimeout: 1m\nsteps:\n  - name: flaky\n    run: '%s'\n", step), 0o600)
 	}})
 	created := s.createPromptJob(t, "flaky-1", "flaky", "Try it")
-	s.waitForState(t, created.Id, tickets.StateFailed)
+	s.waitForState(t, created.Id, jobs.Failed)
 	if err := s.rerunJob(t, created.Id); err != nil {
 		t.Fatalf("rerun: %v", err)
 	}
-	s.waitForState(t, created.Id, tickets.StateDone)
+	s.waitForState(t, created.Id, jobs.Done)
 	if err := s.rerunJob(t, "missing"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: %v", err)
 	}

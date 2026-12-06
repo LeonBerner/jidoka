@@ -14,7 +14,8 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func issueJob(key string, number int32) *jidokav1.CreateJobRequest {
@@ -169,16 +170,16 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	if _, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false); err != nil {
 		t.Fatal(err)
 	}
-	apply := func(id string, transition tickets.Transition) {
+	apply := func(id string, event jobs.Event) {
 		t.Helper()
-		if _, _, err := f.store.Apply(t.Context(), id, tickets.StateWorking, transition); err != nil {
+		if _, _, err := f.store.Apply(t.Context(), id, event); err != nil {
 			t.Fatal(err)
 		}
 	}
-	apply(failed.Id, tickets.Transition{State: tickets.StateFailed})
-	apply(waiting.Id, tickets.Transition{State: tickets.StateWaiting, Gate: &tickets.Gate{Step: "approve", Message: "Go?"}})
-	apply(prReady.Id, tickets.Transition{State: tickets.StatePRReady, PRNumber: 3})
-	apply(done.Id, tickets.Transition{State: tickets.StateDone})
+	apply(failed.Id, jobs.CannotRun{})
+	apply(waiting.Id, pausedAt("approve", "Go?"))
+	apply(prReady.Id, prOpened(3, "", nil))
+	apply(done.Id, noChange(""))
 	if _, err := f.store.Cancel(t.Context(), cancelled.Id, "alice"); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	if first := list.Jobs[0].Id; first != cancelled.Id {
 		t.Errorf("newest first = %s, want %s", first, cancelled.Id)
 	}
-	if _, err := f.store.Reply(t.Context(), done.Id, "alice", []tickets.Comment{{Body: "One more thing."}}); err != nil {
+	if _, err := f.store.Reply(t.Context(), done.Id, "alice", []jobs.Comment{{Body: "One more thing."}}); err != nil {
 		t.Fatal(err)
 	}
 	byCreated := f.jobList(t, &jidokav1.ListJobsRequest{Sort: jidokav1.JobSort_JOB_SORT_CREATED}).Jobs
@@ -254,7 +255,7 @@ func TestListJobsBoardShowsActiveJobsAndTheLatestFinishedOnes(t *testing.T) {
 	var finished []string
 	for i := range 5 {
 		job := f.run(t, "finished-"+string(rune('a'+i)))
-		if _, _, err := f.store.Apply(t.Context(), job.Id, tickets.StateWorking, tickets.Transition{State: tickets.StateDone}); err != nil {
+		if _, _, err := f.store.Apply(t.Context(), job.Id, noChange("")); err != nil {
 			t.Fatal(err)
 		}
 		finished = append(finished, job.Id)
@@ -308,7 +309,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	}
 	tokens, cost := int64(900), 0.25
 	completion := runnerv1.Completion{
-		State:      tickets.RunFailed,
+		State:      string(runs.Failed),
 		Error:      "step publish: rejected",
 		FailedStep: "publish",
 		Tokens:     &tokens,

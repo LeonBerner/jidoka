@@ -3,6 +3,8 @@ package tickets
 import (
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -12,7 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate Gate, remainingMS *int64, withCheckpoint bool) (Ticket, Run) {
+func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (Ticket, Run) {
 	t.Helper()
 	run, err := store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
 	if err != nil {
@@ -35,24 +37,21 @@ func pauseAtGate(t *testing.T, store *Store, ticket Ticket, gate Gate, remaining
 			ControlFiles: map[string]string{"spec.md": "the spec"},
 		}
 	}
+	pause := jobs.Pause{Step: gate.Step, Message: gate.Message, Details: gate.Details}
+	if gate.TimeoutAt != nil {
+		pause.Timeout = gate.TimeoutAt.Sub(store.now())
+	}
 	updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{
 		RunID:      run.ID,
-		Status:     RunWaiting,
+		Status:     runs.Waiting,
 		Checkpoint: cp,
 		Stages: []runnerv1.StageResult{
-			{Name: "checkout", Kind: "step", State: RunSucceeded},
-			{Name: gate.Step, Kind: "gate", State: RunWaiting},
+			{Name: "checkout", Kind: "step", State: string(runs.Succeeded)},
+			{Name: gate.Step, Kind: "gate", State: string(runs.Waiting)},
 		},
-	}, func(Ticket, string) Transition {
-		g := gate
-		return Transition{
-			State:                  StateWaiting,
-			Gate:                   &g,
-			RemainingTimeoutMillis: remainingMS,
-		}
-	})
+	}, jobs.RunEnded{Gate: &pause, Budget: remainingMS}, nil, nil)
 	if err != nil || !transitioned {
-		t.Fatalf("CompleteRun(RunWaiting) = (%+v, %v, %v)", updated, transitioned, err)
+		t.Fatalf("CompleteRun(runs.Waiting) = (%+v, %v, %v)", updated, transitioned, err)
 	}
 	return updated, run
 }
@@ -69,14 +68,14 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 	ticket := createTicket(t, store, "api:gate-reopen")
 	timeoutAt := now.Add(24 * time.Hour)
 	remaining := int64(45 * time.Minute / time.Millisecond)
-	paused, run := pauseAtGate(t, store, ticket, Gate{
+	paused, run := pauseAtGate(t, store, ticket, jobs.Gate{
 		Step:      "approve-spec",
 		Message:   "Build this spec?",
 		Details:   "# Spec\nDetails here",
 		TimeoutAt: &timeoutAt,
 	}, &remaining, true)
 
-	if paused.State != StateWaiting || paused.Gate == nil {
+	if paused.State != jobs.Waiting || paused.Gate == nil {
 		t.Fatalf("paused = %+v", paused)
 	}
 	if err := store.Close(); err != nil {
@@ -93,8 +92,8 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.State != StateWaiting {
-		t.Fatalf("state = %q, want %q", got.State, StateWaiting)
+	if got.State != jobs.Waiting {
+		t.Fatalf("state = %q, want %q", got.State, jobs.Waiting)
 	}
 	if got.Gate == nil || got.Gate.Step != "approve-spec" || got.Gate.Message != "Build this spec?" || got.Gate.Details != "# Spec\nDetails here" {
 		t.Fatalf("gate = %+v", got.Gate)
@@ -122,20 +121,20 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 
 	ticket := createTicket(t, store, "api:approve")
 
-	// Approving before waiting returns ErrNotWaiting.
-	if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); !errors.Is(err, ErrNotWaiting) {
-		t.Fatalf("ApproveGate while working = %v, want ErrNotWaiting", err)
+	// Approving before waiting returns jobs.ErrNotWaiting.
+	if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); !errors.Is(err, jobs.ErrNotWaiting) {
+		t.Fatalf("ApproveGate while working = %v, want jobs.ErrNotWaiting", err)
 	}
 
 	// Simulate an interrupted attempt before the gate so TurnsSinceHuman > 1.
 	claim0 := claimRun(t, store, ticket)
-	if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim0.Run.ID, Status: RunInterrupted}, completeTo(StateWorking)); err != nil {
+	if _, _, err := store.CompleteRun(ctx, RunCompletion{RunID: claim0.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Working), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	timeoutAt := now.Add(72 * time.Hour)
 	remaining := int64(30 * time.Minute / time.Millisecond)
-	_, gateRun := pauseAtGate(t, store, ticket, Gate{
+	_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{
 		Step:      "approve-spec",
 		Message:   "Build this spec?",
 		Details:   "spec body",
@@ -145,7 +144,7 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 	if turns, err := store.TurnsSinceHuman(ctx, ticket.ID); err != nil || turns < 2 {
 		t.Fatalf("TurnsSinceHuman before approve = (%d, %v), want >= 2", turns, err)
 	}
-	if err := store.MarkReported(ctx, ticket.ID, ReportGate); err != nil {
+	if err := store.MarkReported(ctx, ticket.ID, jobs.MilestoneGate); err != nil {
 		t.Fatal(err)
 	}
 
@@ -159,8 +158,8 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
-	if approved.State != StateWorking {
-		t.Fatalf("state = %q, want %q", approved.State, StateWorking)
+	if approved.State != jobs.Working {
+		t.Fatalf("state = %q, want %q", approved.State, jobs.Working)
 	}
 	if approved.Gate == nil {
 		t.Fatal("expected decision history in Gate, got nil")
@@ -168,7 +167,7 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 	if approved.Gate.Step != "" || approved.Gate.Message != "" || approved.Gate.Details != "" || approved.Gate.WaitingSince != nil || approved.Gate.TimeoutAt != nil {
 		t.Fatalf("active wait fields not cleared: %+v", approved.Gate)
 	}
-	if approved.Gate.DecidedBy != "alice" || approved.Gate.Decision != GateDecisionApproved || approved.Gate.Reason != "ship it" || approved.Gate.DecidedAt == nil || !approved.Gate.DecidedAt.Equal(now) {
+	if approved.Gate.DecidedBy != "alice" || approved.Gate.Decision != jobs.Approved || approved.Gate.Reason != "ship it" || approved.Gate.DecidedAt == nil || !approved.Gate.DecidedAt.Equal(now) {
 		t.Fatalf("decision history = %+v", approved.Gate)
 	}
 	if approved.RemainingTimeoutMillis == nil || *approved.RemainingTimeoutMillis != remaining {
@@ -203,13 +202,13 @@ func TestApproveGateRequiresCheckpoint(t *testing.T) {
 	ctx := t.Context()
 
 	ticket := createTicket(t, store, "api:approve-no-cp")
-	pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Build?"}, nil, false)
+	pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Build?"}, nil, false)
 
-	if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "", "implement"); !errors.Is(err, ErrNoCheckpoint) {
-		t.Fatalf("ApproveGate without checkpoint = %v, want ErrNoCheckpoint", err)
+	if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "", "implement"); !errors.Is(err, jobs.ErrNoCheckpoint) {
+		t.Fatalf("ApproveGate without checkpoint = %v, want jobs.ErrNoCheckpoint", err)
 	}
 	got := reload(t, store, ticket.ID)
-	if got.State != StateWaiting {
+	if got.State != jobs.Waiting {
 		t.Fatalf("ticket state changed on failed ApproveGate: %q", got.State)
 	}
 }
@@ -222,19 +221,19 @@ func TestDenyGateTransitionsToCancelledWithDecisionHistory(t *testing.T) {
 
 	t.Run("with reason", func(t *testing.T) {
 		ticket := createTicket(t, store, "api:deny-reason")
-		if _, err := store.DenyGate(ctx, ticket.ID, "alice", "nope"); !errors.Is(err, ErrNotWaiting) {
-			t.Fatalf("DenyGate while working = %v, want ErrNotWaiting", err)
+		if _, err := store.DenyGate(ctx, ticket.ID, "alice", "nope"); !errors.Is(err, jobs.ErrNotWaiting) {
+			t.Fatalf("DenyGate while working = %v, want jobs.ErrNotWaiting", err)
 		}
 		remaining := int64(60_000)
-		pauseAtGate(t, store, ticket, Gate{Step: "approve-prod", Message: "Promote?"}, &remaining, true)
+		pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-prod", Message: "Promote?"}, &remaining, true)
 
 		now = now.Add(time.Minute)
 		denied, err := store.DenyGate(ctx, ticket.ID, "alice", "metrics look bad")
 		if err != nil {
 			t.Fatalf("DenyGate: %v", err)
 		}
-		if denied.State != StateCancelled {
-			t.Fatalf("state = %q, want %q", denied.State, StateCancelled)
+		if denied.State != jobs.Cancelled {
+			t.Fatalf("state = %q, want %q", denied.State, jobs.Cancelled)
 		}
 		if denied.RemainingTimeoutMillis != nil {
 			t.Fatalf("remaining_timeout_ms = %v, want nil", denied.RemainingTimeoutMillis)
@@ -242,7 +241,7 @@ func TestDenyGateTransitionsToCancelledWithDecisionHistory(t *testing.T) {
 		if denied.Gate == nil || denied.Gate.Step != "" || denied.Gate.WaitingSince != nil || denied.Gate.TimeoutAt != nil {
 			t.Fatalf("active wait fields not cleared: %+v", denied.Gate)
 		}
-		if denied.Gate.DecidedBy != "alice" || denied.Gate.Decision != GateDecisionDenied || denied.Gate.Reason != "metrics look bad" || denied.Gate.DecidedAt == nil || !denied.Gate.DecidedAt.Equal(now) {
+		if denied.Gate.DecidedBy != "alice" || denied.Gate.Decision != jobs.Denied || denied.Gate.Reason != "metrics look bad" || denied.Gate.DecidedAt == nil || !denied.Gate.DecidedAt.Equal(now) {
 			t.Fatalf("decision history = %+v", denied.Gate)
 		}
 		msg, err := store.LatestMessage(ctx, ticket.ID)
@@ -253,13 +252,13 @@ func TestDenyGateTransitionsToCancelledWithDecisionHistory(t *testing.T) {
 
 	t.Run("without reason", func(t *testing.T) {
 		ticket := createTicket(t, store, "api:deny-no-reason")
-		pauseAtGate(t, store, ticket, Gate{Step: "approve-prod", Message: "Promote?"}, nil, true)
+		pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-prod", Message: "Promote?"}, nil, true)
 
 		denied, err := store.DenyGate(ctx, ticket.ID, "bob", "")
 		if err != nil {
 			t.Fatalf("DenyGate: %v", err)
 		}
-		if denied.State != StateCancelled || denied.Gate == nil || denied.Gate.Decision != GateDecisionDenied || denied.Gate.DecidedBy != "bob" || denied.Gate.Reason != "" {
+		if denied.State != jobs.Cancelled || denied.Gate == nil || denied.Gate.Decision != jobs.Denied || denied.Gate.DecidedBy != "bob" || denied.Gate.Reason != "" {
 			t.Fatalf("denied = %+v", denied)
 		}
 		msg, err := store.LatestMessage(ctx, ticket.ID)
@@ -278,20 +277,20 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 	ticket := createTicket(t, store, "api:guards-waiting")
 	timeoutAt := now.Add(time.Hour)
 	remaining := int64(120_000)
-	pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Build?", TimeoutAt: &timeoutAt}, &remaining, true)
+	pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Build?", TimeoutAt: &timeoutAt}, &remaining, true)
 
-	// Rerun, RerunFromStep, Reply, and DeleteTicket all return ErrStillWorking while waiting.
-	if _, err := store.Rerun(ctx, ticket.ID, "alice"); !errors.Is(err, ErrStillWorking) {
-		t.Fatalf("Rerun while waiting = %v, want ErrStillWorking", err)
+	// Rerun, RerunFromStep, Reply, and DeleteTicket all return jobs.ErrStillWorking while waiting.
+	if _, err := store.Rerun(ctx, ticket.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("Rerun while waiting = %v, want jobs.ErrStillWorking", err)
 	}
-	if _, err := store.RerunFromStep(ctx, ticket.ID, "alice", "implement"); !errors.Is(err, ErrStillWorking) {
-		t.Fatalf("RerunFromStep while waiting = %v, want ErrStillWorking", err)
+	if _, err := store.RerunFromStep(ctx, ticket.ID, "alice", "implement"); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("RerunFromStep while waiting = %v, want jobs.ErrStillWorking", err)
 	}
-	if _, err := store.Reply(ctx, ticket.ID, "alice", []Comment{{Body: "hello"}}); !errors.Is(err, ErrStillWorking) {
-		t.Fatalf("Reply while waiting = %v, want ErrStillWorking", err)
+	if _, err := store.Reply(ctx, ticket.ID, "alice", []jobs.Comment{{Body: "hello"}}); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("Reply while waiting = %v, want jobs.ErrStillWorking", err)
 	}
-	if err := store.DeleteTicket(ctx, ticket.ID); !errors.Is(err, ErrStillWorking) {
-		t.Fatalf("DeleteTicket while waiting = %v, want ErrStillWorking", err)
+	if err := store.DeleteTicket(ctx, ticket.ID); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("DeleteTicket while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 
 	// Cancel cancels a waiting job and clears active wait fields.
@@ -299,8 +298,8 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Cancel while waiting: %v", err)
 	}
-	if cancelled.State != StateCancelled {
-		t.Fatalf("state = %q, want %q", cancelled.State, StateCancelled)
+	if cancelled.State != jobs.Cancelled {
+		t.Fatalf("state = %q, want %q", cancelled.State, jobs.Cancelled)
 	}
 	if cancelled.Gate != nil {
 		t.Fatalf("expected nil Gate after cancel, got %+v", cancelled.Gate)
@@ -325,7 +324,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		if err != nil || !created {
 			t.Fatalf("create first = (%+v, %v, %v)", first, created, err)
 		}
-		pauseAtGate(t, store, first, Gate{Step: "approve", Message: "Go?"}, nil, true)
+		pauseAtGate(t, store, first, jobs.Gate{Step: "approve", Message: "Go?"}, nil, true)
 
 		req2 := request("gh:issue:2")
 		req2.IssueNumber = 42
@@ -346,7 +345,9 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		if err != nil || !created {
 			t.Fatalf("create first = (%+v, %v, %v)", first, created, err)
 		}
-		pauseAtGate(t, store, first, Gate{Step: "approve", Message: "Deploy?"}, nil, true)
+		// A schedule's job never waits for a person without a timeout.
+		timeoutAt := store.now().Add(time.Hour)
+		pauseAtGate(t, store, first, jobs.Gate{Step: "approve", Message: "Deploy?", TimeoutAt: &timeoutAt}, nil, true)
 
 		req2 := request("sched:2")
 		req2.Source = "schedule:deploy"
@@ -362,7 +363,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.Apply(ctx, prTicket.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 9}); err != nil {
+		if _, _, err := store.Apply(ctx, prTicket.ID, endedAsPR(jobs.PRReady, 9)); err != nil {
 			t.Fatal(err)
 		}
 		waitingReq := request("sched:waiting")
@@ -371,15 +372,15 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		if err != nil || !created {
 			t.Fatalf("create waiting schedule ticket = (%+v, %v, %v)", waitingTicket, created, err)
 		}
-		pauseAtGate(t, store, waitingTicket, Gate{Step: "approve", Message: "Deploy?"}, nil, true)
+		pauseAtGate(t, store, waitingTicket, jobs.Gate{Step: "approve", Message: "Deploy?", TimeoutAt: &timeoutAt}, nil, true)
 
 		if _, added, err := store.AddInput(ctx, prTicket.ID, Input{
 			Kind:      EntryComment,
 			Author:    "alice",
 			Body:      "Follow up",
 			SourceKey: "sched:pr:comment",
-		}); !errors.Is(err, ErrStillWorking) || added {
-			t.Fatalf("AddInput while another schedule ticket is waiting = (added=%v, err=%v), want (false, ErrStillWorking)", added, err)
+		}); !errors.Is(err, jobs.ErrStillWorking) || added {
+			t.Fatalf("AddInput while another schedule ticket is waiting = (added=%v, err=%v), want (false, jobs.ErrStillWorking)", added, err)
 		}
 	})
 }
@@ -392,14 +393,14 @@ func TestExpireGatesTransitionsExpiredOnlyAtomically(t *testing.T) {
 
 	expiredTicket := createTicket(t, store, "api:expire-1")
 	tExp := t0.Add(24 * time.Hour)
-	pauseAtGate(t, store, expiredTicket, Gate{Step: "approve-prod", Message: "Promote?", TimeoutAt: &tExp}, nil, true)
+	pauseAtGate(t, store, expiredTicket, jobs.Gate{Step: "approve-prod", Message: "Promote?", TimeoutAt: &tExp}, nil, true)
 
 	futureTicket := createTicket(t, store, "api:expire-future")
 	tFuture := t0.Add(48 * time.Hour)
-	pauseAtGate(t, store, futureTicket, Gate{Step: "approve-prod", Message: "Promote?", TimeoutAt: &tFuture}, nil, true)
+	pauseAtGate(t, store, futureTicket, jobs.Gate{Step: "approve-prod", Message: "Promote?", TimeoutAt: &tFuture}, nil, true)
 
 	noTimeoutTicket := createTicket(t, store, "api:expire-none")
-	pauseAtGate(t, store, noTimeoutTicket, Gate{Step: "approve-prod", Message: "Promote?"}, nil, true)
+	pauseAtGate(t, store, noTimeoutTicket, jobs.Gate{Step: "approve-prod", Message: "Promote?"}, nil, true)
 
 	// Sweep before deadline expires nothing.
 	got, err := store.ExpireGates(ctx, t0.Add(23*time.Hour))
@@ -412,10 +413,10 @@ func TestExpireGatesTransitionsExpiredOnlyAtomically(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].ID != expiredTicket.ID {
 		t.Fatalf("ExpireGates at deadline = (%+v, %v)", got, err)
 	}
-	if got[0].State != StateCancelled {
-		t.Fatalf("expired state = %q, want %q", got[0].State, StateCancelled)
+	if got[0].State != jobs.Cancelled {
+		t.Fatalf("expired state = %q, want %q", got[0].State, jobs.Cancelled)
 	}
-	if got[0].Gate == nil || got[0].Gate.Decision != GateDecisionTimedOut || got[0].Gate.DecidedAt == nil || !got[0].Gate.DecidedAt.Equal(tExp) || got[0].Gate.WaitingSince != nil || got[0].Gate.TimeoutAt != nil {
+	if got[0].Gate == nil || got[0].Gate.Decision != jobs.TimedOut || got[0].Gate.DecidedAt == nil || !got[0].Gate.DecidedAt.Equal(tExp) || got[0].Gate.WaitingSince != nil || got[0].Gate.TimeoutAt != nil {
 		t.Fatalf("expired gate = %+v", got[0].Gate)
 	}
 	msg, err := store.LatestMessage(ctx, expiredTicket.ID)
@@ -424,10 +425,10 @@ func TestExpireGatesTransitionsExpiredOnlyAtomically(t *testing.T) {
 	}
 
 	// Other two tickets remain waiting.
-	if reload(t, store, futureTicket.ID).State != StateWaiting {
+	if reload(t, store, futureTicket.ID).State != jobs.Waiting {
 		t.Fatal("futureTicket should still be waiting")
 	}
-	if reload(t, store, noTimeoutTicket.ID).State != StateWaiting {
+	if reload(t, store, noTimeoutTicket.ID).State != jobs.Waiting {
 		t.Fatal("noTimeoutTicket should still be waiting")
 	}
 
@@ -446,7 +447,7 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 
 	ticket := createTicket(t, store, "api:gate-race")
 	tExp := t0.Add(time.Hour)
-	pauseAtGate(t, store, ticket, Gate{Step: "approve", Message: "Go?", TimeoutAt: &tExp}, nil, true)
+	pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve", Message: "Go?", TimeoutAt: &tExp}, nil, true)
 
 	var approvedCount atomic.Int32
 	var expiredCount atomic.Int32
@@ -459,7 +460,7 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 		_, err := store.ApproveGate(ctx, ticket.ID, "alice", "go", "implement")
 		if err == nil {
 			approvedCount.Add(1)
-		} else if !errors.Is(err, ErrNotWaiting) {
+		} else if !errors.Is(err, jobs.ErrNotWaiting) {
 			errCh <- fmt.Errorf("ApproveGate: %w", err)
 		}
 	}()
@@ -488,19 +489,19 @@ func TestWaitingTicketCountsBoardAndStatsSuccessRate(t *testing.T) {
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
 
-	// 1 succeeded ticket, 1 waiting ticket (via RunWaiting), 1 failed ticket, 1 active ticket.
+	// 1 succeeded ticket, 1 waiting ticket (via runs.Waiting), 1 failed ticket, 1 active ticket.
 	succeeded := createTicket(t, store, "api:stats-ok")
-	timedRun(t, store, &now, succeeded, RunSucceeded, StateDone, 1, 5)
+	timedRun(t, store, &now, succeeded, runs.Succeeded, jobs.Done, 1, 5)
 
 	waiting := createTicket(t, store, "api:stats-wait")
-	pauseAtGate(t, store, waiting, Gate{Step: "approve", Message: "Go?"}, nil, true)
+	pauseAtGate(t, store, waiting, jobs.Gate{Step: "approve", Message: "Go?"}, nil, true)
 
 	failed := createTicket(t, store, "api:stats-fail")
-	timedRun(t, store, &now, failed, RunFailed, StateFailed, 1, 2)
+	timedRun(t, store, &now, failed, runs.Failed, jobs.Failed, 1, 2)
 
 	_ = createTicket(t, store, "api:stats-active")
 
-	// Stats: JobCounts.Waiting == 1 (not in Done), and RunWaiting does NOT count as failed in SuccessRate.
+	// Stats: JobCounts.Waiting == 1 (not in Done), and runs.Waiting does NOT count as failed in SuccessRate.
 	stats, err := store.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
@@ -513,7 +514,7 @@ func TestWaitingTicketCountsBoardAndStatsSuccessRate(t *testing.T) {
 		t.Fatalf("stats.Runs = %+v, want total=3 succeeded=1 failed=1", stats.Runs)
 	}
 	if stats.SuccessRate == nil || *stats.SuccessRate != 0.5 {
-		t.Fatalf("SuccessRate = %v, want 0.5 (RunWaiting must not count as failed)", stats.SuccessRate)
+		t.Fatalf("SuccessRate = %v, want 0.5 (runs.Waiting must not count as failed)", stats.SuccessRate)
 	}
 
 	// TicketCounts and ListBoardTickets treat waiting as active/needs_person, NOT Done.
@@ -544,14 +545,14 @@ func TestWaitingTicketCountsBoardAndStatsSuccessRate(t *testing.T) {
 func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 	ctx := t.Context()
 
-	t.Run("RunSucceeded with queued input clears remaining timeout and preserves gate history", func(t *testing.T) {
+	t.Run("runs.Succeeded with queued input clears remaining timeout and preserves gate history", func(t *testing.T) {
 		store := openStore(t)
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		store.SetClock(func() time.Time { return now })
 
 		ticket := createTicket(t, store, "api:gate-queued-input")
 		remaining := (15 * time.Minute).Milliseconds()
-		_, gateRun := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
+		_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
 		now = now.Add(5 * time.Minute)
 		approvedAt := now
@@ -585,20 +586,18 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 
 		updated, transitioned, err := store.CompleteRun(ctx, RunCompletion{
 			RunID:  resumedRun.ID,
-			Status: RunSucceeded,
-		}, func(Ticket, string) Transition {
-			return Transition{State: StatePRReady, PRNumber: 42}
-		})
+			Status: runs.Succeeded,
+		}, endedAsPR(jobs.PRReady, 42), nil, nil)
 		if err != nil || !transitioned {
 			t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 		}
-		if updated.State != StateWorking {
-			t.Fatalf("state = %q, want %q", updated.State, StateWorking)
+		if updated.State != jobs.Working {
+			t.Fatalf("state = %q, want %q", updated.State, jobs.Working)
 		}
 		if updated.RemainingTimeoutMillis != nil {
 			t.Fatalf("RemainingTimeoutMillis = %d, want nil", *updated.RemainingTimeoutMillis)
 		}
-		if updated.Gate == nil || updated.Gate.Decision != GateDecisionApproved || updated.Gate.DecidedBy != "alice" || updated.Gate.Reason != "looks good" || updated.Gate.DecidedAt == nil || !updated.Gate.DecidedAt.Equal(approvedAt) {
+		if updated.Gate == nil || updated.Gate.Decision != jobs.Approved || updated.Gate.DecidedBy != "alice" || updated.Gate.Reason != "looks good" || updated.Gate.DecidedAt == nil || !updated.Gate.DecidedAt.Equal(approvedAt) {
 			t.Fatalf("gate decision history = %+v, want preserved approval", updated.Gate)
 		}
 
@@ -611,15 +610,15 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		}
 	})
 
-	for _, status := range []string{RunFailed, RunTimedOut} {
-		t.Run(status+" returning to working clears remaining timeout", func(t *testing.T) {
+	for _, status := range []runs.State{runs.Failed, runs.TimedOut} {
+		t.Run(string(status)+" fails the job and clears remaining timeout", func(t *testing.T) {
 			store := openStore(t)
 			now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 			store.SetClock(func() time.Time { return now })
 
-			ticket := createTicket(t, store, "api:gate-terminal-"+status)
+			ticket := createTicket(t, store, "api:gate-terminal-"+string(status))
 			remaining := (15 * time.Minute).Milliseconds()
-			pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
+			pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
 			if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); err != nil {
 				t.Fatalf("ApproveGate: %v", err)
@@ -637,39 +636,35 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			updated, transitioned, err := store.CompleteRun(ctx, RunCompletion{
 				RunID:  run.ID,
 				Status: status,
-			}, completeTo(StateWorking))
+			}, failedWith("Tests fail."), nil, nil)
 			if err != nil || !transitioned {
 				t.Fatalf("CompleteRun(%s) = (%+v, %v, %v)", status, updated, transitioned, err)
 			}
-			if updated.State != StateWorking {
-				t.Fatalf("state = %q, want %q", updated.State, StateWorking)
+			if updated.State != jobs.Failed {
+				t.Fatalf("state = %q, want %q", updated.State, jobs.Failed)
 			}
 			if updated.RemainingTimeoutMillis != nil {
 				t.Fatalf("RemainingTimeoutMillis = %d, want nil", *updated.RemainingTimeoutMillis)
 			}
-			nextRun, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
-			if err != nil {
-				t.Fatalf("QueueRun next: %v", err)
-			}
-			if nextRun.ResumeFromStep != "" || nextRun.CheckpointRunID != "" {
-				t.Fatalf("nextRun resume = (%q, %q), want empty", nextRun.ResumeFromStep, nextRun.CheckpointRunID)
+			if updated.ResumeFromStep != "" || updated.ResumeCheckpointRun != "" {
+				t.Fatalf("resume = (%q, %q), want empty", updated.ResumeFromStep, updated.ResumeCheckpointRun)
 			}
 		})
 	}
 
-	t.Run("RunInterrupted preserves remaining timeout and resume metadata", func(t *testing.T) {
+	t.Run("runs.Interrupted preserves remaining timeout and resume metadata", func(t *testing.T) {
 		store := openStore(t)
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		store.SetClock(func() time.Time { return now })
 
 		ticket := createTicket(t, store, "api:gate-interrupted")
 		remaining := (15 * time.Minute).Milliseconds()
-		_, gateRun := pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
+		_, gateRun := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
 		if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
-		for i, reportStatus := range []string{RunInterrupted, RunCancelled} {
+		for i, reportStatus := range []runs.State{runs.Cancelled, runs.Cancelled} {
 			run, err := store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil)
 			if err != nil {
 				t.Fatalf("attempt %d QueueRun: %v", i, err)
@@ -685,12 +680,12 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			updated, transitioned, err := store.CompleteRun(ctx, RunCompletion{
 				RunID:  run.ID,
 				Status: reportStatus,
-			}, completeTo(StateWorking))
+			}, endedAs(jobs.Working), nil, nil)
 			if err != nil || !transitioned {
 				t.Fatalf("attempt %d CompleteRun(%s) = (%+v, %v, %v)", i, reportStatus, updated, transitioned, err)
 			}
-			if updated.State != StateWorking {
-				t.Fatalf("attempt %d state = %q, want %q", i, updated.State, StateWorking)
+			if updated.State != jobs.Working {
+				t.Fatalf("attempt %d state = %q, want %q", i, updated.State, jobs.Working)
 			}
 			if updated.RemainingTimeoutMillis == nil || *updated.RemainingTimeoutMillis != remaining {
 				t.Fatalf("attempt %d RemainingTimeoutMillis = %v, want %d", i, updated.RemainingTimeoutMillis, remaining)
@@ -705,22 +700,22 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		}
 	})
 
-	t.Run("RunWaiting on resumed run updates remaining timeout", func(t *testing.T) {
+	t.Run("runs.Waiting on resumed run updates remaining timeout", func(t *testing.T) {
 		store := openStore(t)
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		store.SetClock(func() time.Time { return now })
 
 		ticket := createTicket(t, store, "api:gate-second-pause")
 		remaining1 := (15 * time.Minute).Milliseconds()
-		pauseAtGate(t, store, ticket, Gate{Step: "approve-spec", Message: "Spec?"}, &remaining1, true)
+		pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, &remaining1, true)
 
 		if _, err := store.ApproveGate(ctx, ticket.ID, "alice", "ok", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		remaining2 := (5 * time.Minute).Milliseconds()
-		paused2, _ := pauseAtGate(t, store, ticket, Gate{Step: "approve-prod", Message: "Prod?"}, &remaining2, true)
-		if paused2.State != StateWaiting {
-			t.Fatalf("state = %q, want %q", paused2.State, StateWaiting)
+		paused2, _ := pauseAtGate(t, store, ticket, jobs.Gate{Step: "approve-prod", Message: "Prod?"}, &remaining2, true)
+		if paused2.State != jobs.Waiting {
+			t.Fatalf("state = %q, want %q", paused2.State, jobs.Waiting)
 		}
 		if paused2.RemainingTimeoutMillis == nil || *paused2.RemainingTimeoutMillis != remaining2 {
 			t.Fatalf("RemainingTimeoutMillis = %v, want %d", paused2.RemainingTimeoutMillis, remaining2)

@@ -20,6 +20,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -54,7 +56,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticke
 		t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Id, err)
 	}
 	completion := runnerv1.Completion{
-		State:       tickets.RunWaiting,
+		State:       string(runs.Waiting),
 		GateStep:    "approve-spec",
 		GateDetails: details,
 		Checkpoint: &runnerv1.Checkpoint{
@@ -80,7 +82,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticke
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.State != tickets.StateWaiting {
+	if tk.State != jobs.Waiting {
 		t.Fatalf("ticket state = %q, want waiting", tk.State)
 	}
 	return tk
@@ -354,7 +356,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 			t.Fatalf("assign = %+v (want ticket %s), err = %v", runReq, created.Job.ID, err)
 		}
 		if err := of.server.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
-			State:       tickets.RunWaiting,
+			State:       string(runs.Waiting),
 			GateStep:    "approve-spec",
 			GateDetails: "spec",
 			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "111", Patch: []byte("p")},
@@ -484,7 +486,7 @@ steps:
 			t.Fatalf("assign = %+v, err = %v", runReq, err)
 		}
 		if err := srv.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
-			State:       tickets.RunWaiting,
+			State:       string(runs.Waiting),
 			GateStep:    "approve-spec",
 			GateDetails: "spec text",
 			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc", Patch: []byte("p")},
@@ -549,7 +551,7 @@ steps:
 		t.Fatalf("approve after gate step removed: err = %v", err)
 	}
 	stillWaiting, err := store.Ticket(t.Context(), tDeletedStep.ID)
-	if err != nil || stillWaiting.State != tickets.StateWaiting {
+	if err != nil || stillWaiting.State != jobs.Waiting {
 		t.Fatalf("ticket should stay waiting after failed approve: %+v, err=%v", stillWaiting, err)
 	}
 	if hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.approved", tDeletedStep.ID, "") {
@@ -571,7 +573,7 @@ steps:
 		t.Fatalf("approve after preset removed: err = %v", err)
 	}
 	stillWaiting, err = store.Ticket(t.Context(), tDeletedPreset.ID)
-	if err != nil || stillWaiting.State != tickets.StateWaiting {
+	if err != nil || stillWaiting.State != jobs.Waiting {
 		t.Fatalf("ticket should stay waiting after missing-preset approve: %+v, err=%v", stillWaiting, err)
 	}
 }

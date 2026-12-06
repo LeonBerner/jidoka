@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"path/filepath"
 	"testing"
 	"time"
@@ -231,19 +233,19 @@ func TestOpenReconcilesDuplicateWorkingScheduledTickets(t *testing.T) {
 
 	ctx := context.Background()
 	oldTicket, err := store.Ticket(ctx, "t_old")
-	if err != nil || oldTicket.State != StateCancelled {
+	if err != nil || oldTicket.State != jobs.Cancelled {
 		t.Fatalf("t_old = (%+v, %v), want cancelled", oldTicket, err)
 	}
 	oldRun, err := store.Run(ctx, "run_old")
-	if err != nil || oldRun.Status != RunCancelled {
+	if err != nil || oldRun.Status != runs.Cancelled {
 		t.Fatalf("run_old = (%+v, %v), want cancelled", oldRun, err)
 	}
 	newTicket, err := store.Ticket(ctx, "t_new")
-	if err != nil || newTicket.State != StateWorking {
+	if err != nil || newTicket.State != jobs.Working {
 		t.Fatalf("t_new = (%+v, %v), want working", newTicket, err)
 	}
-	// Rerunning the older ticket while t_new is working must return ErrStillWorking.
-	if _, err := store.Rerun(ctx, "t_old", "alice"); !errors.Is(err, ErrStillWorking) {
-		t.Fatalf("Rerun while another schedule ticket is working: err = %v, want ErrStillWorking", err)
+	// Rerunning the older ticket while t_new is working must return jobs.ErrStillWorking.
+	if _, err := store.Rerun(ctx, "t_old", "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("Rerun while another schedule ticket is working: err = %v, want jobs.ErrStillWorking", err)
 	}
 }

@@ -17,6 +17,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -69,13 +71,11 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	}
 	if _, _, err := store.CompleteRun(ctx, tickets.RunCompletion{
 		RunID:      claim1.Run.ID,
-		Status:     tickets.RunFailed,
+		Status:     runs.Failed,
 		FailedStep: "work",
 		Patch:      []byte("patch-old"),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("cp-old")},
-	}, func(tickets.Ticket, string) tickets.Transition {
-		return tickets.Transition{State: tickets.StateFailed}
-	}); err != nil {
+	}, jobs.RunEnded{}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -104,18 +104,12 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, base time.Tim
 	}); err != nil {
 		t.Fatal(err)
 	}
-	waitingSince := base
 	if _, _, err := store.CompleteRun(ctx, tickets.RunCompletion{
 		RunID:      claim2.Run.ID,
-		Status:     tickets.RunWaiting,
+		Status:     runs.Waiting,
 		Patch:      []byte("patch-wait"),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "bbb", BaseRef: "main", Patch: []byte("cp-wait")},
-	}, func(tickets.Ticket, string) tickets.Transition {
-		return tickets.Transition{
-			State: tickets.StateWaiting,
-			Gate:  &tickets.Gate{Step: "approve-spec", Message: "Approve?", WaitingSince: &waitingSince},
-		}
-	}); err != nil {
+	}, pausedAt("approve-spec", "Approve?"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 

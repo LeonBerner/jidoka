@@ -1,0 +1,208 @@
+// Package jobs is a job's lifecycle as one state machine. Decide takes a job
+// and an event and returns the job it becomes and what else must happen. It
+// does no I/O: storage loads the job, asks Decide, and records the answer.
+package jobs
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// State is where a job is in its lifecycle.
+type State string
+
+const (
+	// Working has a run queued or running, or about to be queued.
+	Working State = "working"
+	// Waiting is paused at a gate with a saved checkpoint. No runner is held.
+	Waiting State = "waiting"
+	// PRReady has an open pull request and no run.
+	PRReady State = "pr_ready"
+	// Done finished with no open pull request.
+	Done State = "done"
+	// Failed stopped and needs a person.
+	Failed State = "failed"
+	// Cancelled was cancelled, denied at a gate, or its gate timed out.
+	Cancelled State = "cancelled"
+)
+
+// States lists every state, in lifecycle order.
+var States = []State{Working, Waiting, PRReady, Done, Failed, Cancelled}
+
+// Active reports whether the job can still change without a person running it again.
+func (s State) Active() bool { return s == Working || s == Waiting || s == PRReady }
+
+// PRState is what Jidoka last read of a job's pull request.
+type PRState string
+
+const (
+	PROpen   PRState = "open"
+	PRMerged PRState = "merged"
+	PRClosed PRState = "closed"
+)
+
+// GateDecision is how a gate was resolved.
+type GateDecision string
+
+const (
+	Approved GateDecision = "approved"
+	Denied   GateDecision = "denied"
+	TimedOut GateDecision = "timed_out"
+)
+
+// Gate is the gate a waiting job is paused at, or, once it is resolved, how
+// it was resolved.
+type Gate struct {
+	Step         string       `json:"step,omitempty"`
+	Message      string       `json:"message,omitempty"`
+	Details      string       `json:"details,omitempty"`
+	WaitingSince *time.Time   `json:"waiting_since,omitempty"`
+	TimeoutAt    *time.Time   `json:"timeout_at,omitempty"`
+	DecidedBy    string       `json:"decided_by,omitempty"`
+	DecidedAt    *time.Time   `json:"decided_at,omitempty"`
+	Decision     GateDecision `json:"decision,omitempty"`
+	Reason       string       `json:"reason,omitempty"`
+}
+
+// orNil is the gate, or nil when it holds nothing.
+func (g Gate) orNil() *Gate {
+	if g == (Gate{}) {
+		return nil
+	}
+	return &g
+}
+
+// MergeGate is the merge gate's judgment of a job's pull request.
+type MergeGate struct {
+	Decision string
+	Risk     string
+	Reason   string
+}
+
+// Reviews are the reviews people left on a pull request. Bots' reviews are left out.
+type Reviews struct {
+	Count int
+	First *time.Time
+}
+
+// Job is everything Decide reads and changes: a job's lifecycle, apart from
+// what it is (its repository, pipeline and log).
+type Job struct {
+	State State `json:"state"`
+	// Automation says the job came from a schedule, so it never waits for a person.
+	Automation bool `json:"-"`
+
+	PRNumber int `json:"pr_number,omitempty"`
+	// PreviousPRNumber is the highest pull request number that merged or closed
+	// before the job ran again, so later runs on the same branch do not attach it.
+	PreviousPRNumber int `json:"-"`
+	// PRState is what Jidoka last read of the pull request, and PRStateAt
+	// when. Both are empty until the job has a pull request.
+	PRState    PRState    `json:"pr_state,omitempty"`
+	PRStateAt  *time.Time `json:"pr_state_at,omitempty"`
+	PROpenedAt *time.Time `json:"-"`
+	MergedAt   *time.Time `json:"merged_at,omitempty"`
+	Reviews    *Reviews   `json:"-"`
+
+	// Shipping is what the control plane keeps while it waits for the pull
+	// request's checks, to merge it or report a failed one. Empty when nothing waits.
+	Shipping string `json:"shipping,omitempty"`
+	// MergeGateDecision, MergeGateRisk and MergeGateReason record the merge
+	// gate's judgment. All are empty when no merge gate ran.
+	MergeGateDecision string `json:"merge_gate_decision,omitempty"`
+	MergeGateRisk     string `json:"merge_gate_risk,omitempty"`
+	MergeGateReason   string `json:"merge_gate_reason,omitempty"`
+	// StewardRetries is how many times PR Steward ran the job again after a
+	// failed check or a merge conflict.
+	StewardRetries int `json:"steward_retries,omitempty"`
+
+	// Gate is the gate the job waits at, or how its last gate was resolved.
+	Gate *Gate `json:"gate,omitempty"`
+	// RemainingTimeoutMillis is the run timeout left across a gate pause.
+	// Nil means the whole timeout applies.
+	RemainingTimeoutMillis *int64 `json:"-"`
+	// ResumeFromStep and ResumeCheckpointRun say where the next run starts:
+	// at that step, from the checkpoint that run saved. Empty starts afresh.
+	ResumeFromStep      string `json:"-"`
+	ResumeCheckpointRun string `json:"-"`
+
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (j Job) mergeGate(gate *MergeGate) Job {
+	if gate == nil {
+		gate = &MergeGate{}
+	}
+	j.MergeGateDecision, j.MergeGateRisk, j.MergeGateReason = gate.Decision, gate.Risk, gate.Reason
+	return j
+}
+
+func (j Job) resume(step, checkpointRun string) Job {
+	j.ResumeFromStep, j.ResumeCheckpointRun = step, checkpointRun
+	return j
+}
+
+// leaveGate clears the gate the job waited at and keeps how its last gate was resolved.
+func (j Job) leaveGate() Job {
+	if j.Gate == nil {
+		return j
+	}
+	j.Gate = Gate{DecidedBy: j.Gate.DecidedBy, DecidedAt: j.Gate.DecidedAt, Decision: j.Gate.Decision, Reason: j.Gate.Reason}.orNil()
+	return j
+}
+
+// decideGate records how the gate the job waited at was resolved.
+func (j Job) decideGate(by string, at time.Time, decision GateDecision, reason string) Job {
+	j = j.leaveGate()
+	j.Gate = &Gate{DecidedBy: by, DecidedAt: &at, Decision: decision, Reason: reason}
+	return j
+}
+
+// Generation is a job as a caller listed it, before it looked at the job's
+// pull request. A job no longer in the same generation changed meanwhile.
+type Generation struct {
+	State     State
+	PRStateAt *time.Time
+}
+
+// Generation is the job's current generation.
+func (j Job) Generation() Generation { return Generation{State: j.State, PRStateAt: j.PRStateAt} }
+
+func (j Job) in(g Generation) bool {
+	same := j.PRStateAt == nil && g.PRStateAt == nil ||
+		j.PRStateAt != nil && g.PRStateAt != nil && j.PRStateAt.Equal(*g.PRStateAt)
+	return same && j.State == g.State
+}
+
+var (
+	// ErrEnded means the job has ended, so only running it again changes it.
+	ErrEnded = errors.New("the job has ended")
+	// ErrNotWorking means the job has no run going or due.
+	ErrNotWorking = errors.New("the job is not working")
+	// ErrNotWaiting means the job is not paused at a gate.
+	ErrNotWaiting = errors.New("the job is not waiting at a gate")
+	// ErrStillWorking means the job, or another job of its automation, has a
+	// run going or about to, so it cannot run again yet.
+	ErrStillWorking = errors.New("the job is still running")
+	// ErrNoCheckpoint means no saved checkpoint is there to resume from.
+	ErrNoCheckpoint = errors.New("no saved checkpoint is available to resume from")
+	// ErrStale means the job changed since the caller listed it.
+	ErrStale = errors.New("the job changed since it was listed")
+	// ErrNoChange means the event changes nothing about the job.
+	ErrNoChange = errors.New("nothing changes")
+)
+
+// IllegalError is a job that cannot take an event in its state. Reason is
+// one of the errors above.
+type IllegalError struct {
+	From   State
+	Event  Event
+	Reason error
+}
+
+func (e *IllegalError) Error() string {
+	return fmt.Sprintf("a %s job cannot take %q: %v", e.From, e.Event, e.Reason)
+}
+
+func (e *IllegalError) Unwrap() error { return e.Reason }

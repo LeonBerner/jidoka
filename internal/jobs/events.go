@@ -1,0 +1,187 @@
+package jobs
+
+import (
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/runs"
+)
+
+// Event is something that happens to a job. Each carries what Decide needs
+// to know about it, so Decide reads nothing else.
+type Event interface{ String() string }
+
+// RunEnded is the end of a run that was its job's turn.
+type RunEnded struct {
+	// Status is the run's state as runs.Decide recorded it.
+	Status runs.State
+	// Report is what the run reported, or nil when it reported nothing valid.
+	Report *runnerv1.Report
+	// Reason says why there is no report.
+	Reason string
+	// Refused, when set, says why the control plane would not start the run.
+	Refused string
+	// PR is the job branch's pull request, if it has one.
+	PR *PR
+	// PRLink is the pull request's address, posted the first time the job has
+	// one. It is empty when the job has no issue to post it on.
+	PRLink string
+	// Gate is the gate a waiting run stopped at.
+	Gate *Pause
+	// Budget is the run timeout left for the run that resumes after the gate.
+	Budget *int64
+	// PatchSaved says the run saved its change as a patch it could not push.
+	PatchSaved bool
+	// Handover is set when the run handed its pull request to the control
+	// plane to wait for checks and merge.
+	Handover *Handover
+	// Reviews are the people's reviews of a pull request the run merged.
+	Reviews *Reviews
+	// StepTriggers and MergeTriggers say the run has linked jobs to start: from
+	// trigger steps, and from on_merge rules for a pull request it merged.
+	StepTriggers  bool
+	MergeTriggers bool
+	// UnreadInput says input arrived during the run, so the job works on.
+	UnreadInput bool
+}
+
+// PR is a pull request as the forge last reported it.
+type PR struct {
+	Number int
+	// Closed means closed without merging.
+	Closed    bool
+	Merged    bool
+	OpenedAt  time.Time
+	ChangedAt time.Time
+}
+
+// Pause is the gate a run stopped at, as the pipeline declares it.
+type Pause struct {
+	Step    string
+	Message string
+	Details string
+	// Timeout is how long the gate waits. Zero waits until a person decides.
+	Timeout time.Duration
+}
+
+// Handover is a pull request handed to the control plane to ship.
+type Handover struct {
+	// Watch is what the control plane keeps while it waits for checks.
+	Watch     string
+	MergeGate *MergeGate
+}
+
+// CannotRun is the control plane finding it cannot run a working job at all.
+type CannotRun struct{ Reason string }
+
+// InputAdded is new input for an active job: a reply, a review or a CI result.
+type InputAdded struct {
+	Input Input
+	// ScheduleBusy says another job of the same automation is working.
+	ScheduleBusy bool
+}
+
+// Input is one entry for the job's log. Decide does not read Kind.
+type Input struct {
+	Kind string
+	By   string
+	Body string
+	Key  string
+}
+
+// GateApproved is a person approving the gate a job waits at. The next run
+// resumes at NextStep from the checkpoint CheckpointRun saved.
+type GateApproved struct {
+	By, Reason              string
+	NextStep, CheckpointRun string
+}
+
+// GateDenied is a person denying the gate a job waits at.
+type GateDenied struct{ By, Reason string }
+
+// GateTimedOut is the clock passing a waiting gate's timeout.
+type GateTimedOut struct{}
+
+// Cancel is a person cancelling the job.
+type Cancel struct{ By string }
+
+// RunAgain is a person running the job again, with comments for its log.
+// With FromStep set, the run resumes there from the checkpoint CheckpointRun saved.
+type RunAgain struct {
+	By       string
+	Touch    Touch
+	Comments []Comment
+	FromStep string
+	// CheckpointRun is the run whose checkpoint a resumed run starts from.
+	CheckpointRun string
+	// Busy says a run of the job, or another job of its automation, is going.
+	Busy bool
+}
+
+// Comment is one comment for a job's log. Key, when set, keeps it from being
+// added twice.
+type Comment struct {
+	Body string
+	Key  string
+}
+
+// Touch is the kind of time a person had to step in.
+type Touch string
+
+const (
+	TouchReply Touch = "reply"
+	TouchRerun Touch = "rerun"
+)
+
+// PRSeen is the forge's word on the pull request of a job listed in Listed.
+type PRSeen struct {
+	Listed Generation
+	Number int
+	State  PRState
+	// At is when the pull request merged or closed, or now while it is open.
+	At time.Time
+	// OpenedAt is when it opened. Zero means the forge did not say.
+	OpenedAt time.Time
+	Reviews  *Reviews
+	// MergeTriggers says on_merge rules start linked jobs when it merged.
+	MergeTriggers bool
+}
+
+// ChecksSeen is one look at the checks of a pull request whose job waits to
+// ship it, listed in Listed.
+type ChecksSeen struct {
+	Listed Generation
+	// Watch is what to keep for the next look. Empty ends the wait.
+	Watch string
+	// Merged ends the job done, with its pull request merged at At.
+	Merged bool
+	// Failed ends the job failed, because a check failed.
+	Failed  bool
+	At      time.Time
+	Message string
+	Reviews *Reviews
+	// MergeTriggers says on_merge rules start linked jobs when it merged.
+	MergeTriggers bool
+}
+
+// StewardRequeue is PR Steward running a shipping job again to fix a failed
+// check or a merge conflict, with Prompt saying what to fix.
+type StewardRequeue struct {
+	Listed     Generation
+	MaxRetries int
+	Prompt     string
+	// Busy says a run of the job, or another job of its automation, is going.
+	Busy bool
+}
+
+func (RunEnded) String() string       { return "run ended" }
+func (CannotRun) String() string      { return "cannot run" }
+func (InputAdded) String() string     { return "input added" }
+func (GateApproved) String() string   { return "gate approved" }
+func (GateDenied) String() string     { return "gate denied" }
+func (GateTimedOut) String() string   { return "gate timed out" }
+func (Cancel) String() string         { return "cancel" }
+func (RunAgain) String() string       { return "run again" }
+func (PRSeen) String() string         { return "pull request seen" }
+func (ChecksSeen) String() string     { return "checks seen" }
+func (StewardRequeue) String() string { return "steward requeue" }

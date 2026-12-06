@@ -3,6 +3,7 @@ package tickets
 import (
 	"bytes"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"testing"
 	"time"
 )
@@ -22,7 +23,7 @@ func queueSnapshotRun(t *testing.T, store *Store, key, hash string, claim, finis
 		}
 	}
 	if finish {
-		completeRun(t, store, run.ID, StatePRReady)
+		completeRun(t, store, run.ID, jobs.PRReady)
 	}
 	return run
 }

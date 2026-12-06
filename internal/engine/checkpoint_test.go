@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -39,7 +40,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		Patch:      make([]byte, runnerv1.MaxPatchBytes+1),
 	}
 	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-		State:      tickets.RunFailed,
+		State:      string(runs.Failed),
 		Error:      "step review: exit 1",
 		FailedStep: "review",
 		Checkpoint: oversized,
@@ -55,7 +56,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		ControlFiles: map[string]string{"assumptions.md": "Small change.\n"},
 	}
 	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-		State:      tickets.RunFailed,
+		State:      string(runs.Failed),
 		Error:      "step review: exit 1",
 		FailedStep: "review",
 		Checkpoint: cp,
@@ -87,7 +88,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// If runner is lost (RunInterrupted), the automatic retry still carries ResumeFromStep and Checkpoint.
-	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
+	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Tick(t.Context()); err != nil {
@@ -102,7 +103,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// Fail req3 without checkpoint -> full Rerun starts from scratch without checkpoint.
-	if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "boom"}); err != nil {
+	if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Store.Rerun(t.Context(), ticket.ID, "alice"); err != nil {

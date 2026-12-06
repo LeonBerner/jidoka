@@ -35,8 +35,17 @@ var runnerSide = []string{
 	"internal/forgeauth/...",
 }
 
+// cores are the lifecycles as pure state machines: decide(state, event) →
+// (state, effects), with no I/O.
+var cores = []string{
+	"internal/jobs",
+	"internal/runs",
+}
+
 // controlPlane decides and records. It shares only the kernel with runners.
 var controlPlane = []string{
+	"internal/jobs",
+	"internal/runs",
 	"internal/controlplane/...",
 	"internal/engine/...",
 	"internal/tickets/...",
@@ -80,10 +89,16 @@ var rules = []rule{
 		why:     "runners share only the shared kernel with the control plane",
 	},
 	{
-		from:    []string{"internal/tickets/..."},
-		mayOnly: shared,
-		why:     "storage persists decisions and never makes them",
+		from:    cores,
+		mayOnly: append([]string{"api/runner/v1"}, cores...),
+		why:     "a lifecycle is pure: it reads the contract and other lifecycles, and nothing that does I/O",
 	},
+	{
+		from:    []string{"internal/tickets/..."},
+		mayOnly: append(append([]string{}, shared...), cores...),
+		why:     "storage records what the lifecycles decide and never decides itself",
+	},
+
 	{
 		from:    controlPlane,
 		mustNot: runnerSide,

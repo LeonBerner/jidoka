@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 // TicketsWithOpenPRs lists the jobs whose pull request was open when
@@ -12,7 +14,7 @@ import (
 // leaves this list.
 func (s *Store) TicketsWithOpenPRs(ctx context.Context) ([]Ticket, error) {
 	rows, err := s.q().QueryContext(ctx, `SELECT `+ticketColumns+` FROM tickets WHERE state IN (?,?,?) AND COALESCE(pr_number,0)>0 AND COALESCE(pr_state,'') IN ('',?) ORDER BY created_at`,
-		StatePRReady, StateFailed, StateCancelled, PROpen)
+		jobs.PRReady, jobs.Failed, jobs.Cancelled, jobs.PROpen)
 	if err != nil {
 		return nil, err
 	}
@@ -28,26 +30,18 @@ func (s *Store) TicketsWithOpenPRs(ctx context.Context) ([]Ticket, error) {
 	return found, rows.Err()
 }
 
-func tracksOpenPR(state string) bool {
-	return state == StatePRReady || state == StateFailed || state == StateCancelled
-}
-
-func openPRState(prState string) bool {
-	return prState == "" || prState == PROpen
-}
-
 // PRUpdate is what GitHub says about a job's pull request.
 type PRUpdate struct {
 	Number int
-	State  string
+	State  jobs.PRState
 	// At is when the pull request merged or closed, or now while it is open.
 	At time.Time
 	// OpenedAt is when the pull request was opened. Zero means GitHub did not say.
 	OpenedAt time.Time
 	// Reviews, when set, are the people's reviews. Jidoka reads them once,
 	// when the pull request merges.
-	Reviews *Reviews
-	// Triggers, when set on a PRMerged update for a non-cancelled ticket, are
+	Reviews *jobs.Reviews
+	// Triggers, when set on a jobs.PRMerged update for a non-cancelled ticket, are
 	// persisted in the same transaction for durable child-job creation.
 	Triggers []PendingTrigger
 }
@@ -66,69 +60,38 @@ type PRUpdate struct {
 // so the caller acts on nothing it listed. The job returned carries any new
 // pr_state_at, so a later SetShipping matches it.
 func (s *Store) SetPRState(ctx context.Context, listed Ticket, update PRUpdate) (Ticket, bool, error) {
-	ticketID := listed.ID
+	event := jobs.PRSeen{
+		Listed: listed.Generation(), Number: update.Number, State: update.State, At: update.At, OpenedAt: update.OpenedAt,
+		Reviews: update.Reviews, MergeTriggers: len(update.Triggers) > 0,
+	}
+	return s.watch(ctx, listed.ID, event, linked{onMerge: update.Triggers}, true)
+}
+
+// watch records what jobs.Decide makes of an event from the pull request
+// watcher. It returns the job as it now stands, and false when the job could
+// not take the event, as when it changed since it was listed. With
+// unchanged, an event that changes nothing still counts as taken.
+func (s *Store) watch(ctx context.Context, ticketID string, event jobs.Event, with linked, unchanged bool) (Ticket, bool, error) {
 	var current Ticket
-	var same bool
+	var taken bool
 	err := s.inTx(ctx, func(tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, ticketID)
 		if err != nil {
 			return err
 		}
-		current = ticket
-		if !tracksOpenPR(ticket.State) || ticket.State != listed.State || !openPRState(ticket.PRState) || !sameTime(ticket.PRStateAt, listed.PRStateAt) {
+		current, err = decide(ctx, tx, ticket, event, with, s.now())
+		var illegal *jobs.IllegalError
+		if errors.As(err, &illegal) {
+			current, taken = ticket, unchanged && errors.Is(err, jobs.ErrNoChange)
 			return nil
 		}
-		same = true
-		if !update.OpenedAt.IsZero() {
-			// GitHub's time is the true one, so it replaces the time Jidoka
-			// first saw the pull request.
-			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET pr_opened_at=? WHERE id=?`, stamp(update.OpenedAt), ticketID); err != nil {
-				return err
-			}
-		}
-		if update.State == PROpen {
-			if update.Number != ticket.PRNumber || ticket.PRState != PROpen {
-				if _, err = tx.ExecContext(ctx, `UPDATE tickets SET pr_number=?,pr_state=?,pr_state_at=?,updated_at=? WHERE id=?`, update.Number, PROpen, stamp(update.At), stamp(s.now()), ticketID); err != nil {
-					return err
-				}
-			}
-		} else {
-			nextState := ticket.State
-			switch {
-			case ticket.State == StatePRReady:
-				nextState = StateDone
-			case ticket.State == StateFailed && update.State == PRMerged:
-				nextState = StateDone
-			}
-			var merged any
-			if update.State == PRMerged {
-				merged = stamp(update.At)
-			}
-			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET state=?,pr_number=?,pr_state=?,pr_state_at=?,merged_at=COALESCE(?,merged_at),shipping=NULL,updated_at=? WHERE id=?`,
-				nextState, update.Number, update.State, stamp(update.At), merged, stamp(s.now()), ticketID); err != nil {
-				return err
-			}
-			if err = setReviews(ctx, tx, ticketID, update.Reviews); err != nil {
-				return err
-			}
-			if nextState == StateDone {
-				if err = deleteTicketCheckpoints(ctx, tx, ticketID, ""); err != nil {
-					return err
-				}
-			}
-			if update.State == PRMerged && ticket.State != StateCancelled && len(update.Triggers) > 0 {
-				if err = insertPendingTriggers(ctx, tx, update.Triggers, s.now()); err != nil {
-					return err
-				}
-			}
-		}
-		current, err = loadTicket(ctx, tx, ticketID)
+		taken = err == nil
 		return err
 	})
 	if err != nil {
 		return Ticket{}, false, err
 	}
-	return current, same, nil
+	return current, taken, nil
 }
 
 // Shipped is what one look at a job's waiting pull request changed.
@@ -144,7 +107,7 @@ type Shipped struct {
 	// Message, when set, tells the person what happened.
 	Message string
 	// Reviews, when set, are the people's reviews of a pull request that merged.
-	Reviews *Reviews
+	Reviews *jobs.Reviews
 	// Triggers, when set on a Merged update, are persisted in the same
 	// transaction for durable child-job creation.
 	Triggers []PendingTrigger
@@ -155,54 +118,11 @@ type Shipped struct {
 // changed since, such as one that ran again meanwhile, is left alone, as in
 // SetPRState. It returns the updated ticket and true if the ticket changed.
 func (s *Store) SetShipping(ctx context.Context, listed Ticket, shipped Shipped) (Ticket, bool, error) {
-	var updated Ticket
-	var changed bool
-	err := s.inTx(ctx, func(tx querier) error {
-		ticket, err := s.loadTicketForUpdate(ctx, tx, listed.ID)
-		if err != nil || ticket.State != StatePRReady || ticket.Shipping == "" || !sameTime(ticket.PRStateAt, listed.PRStateAt) {
-			return err
-		}
-		now := s.now()
-		switch {
-		case shipped.Merged:
-			_, err = tx.ExecContext(ctx, `UPDATE tickets SET state=?,pr_state=?,pr_state_at=?,merged_at=COALESCE(merged_at,?),shipping=NULL,updated_at=? WHERE id=?`,
-				StateDone, PRMerged, stamp(shipped.At), stamp(shipped.At), stamp(now), ticket.ID)
-			if err == nil {
-				err = setReviews(ctx, tx, ticket.ID, shipped.Reviews)
-			}
-			if err == nil {
-				err = deleteTicketCheckpoints(ctx, tx, ticket.ID, "")
-			}
-			if err == nil && len(shipped.Triggers) > 0 {
-				err = insertPendingTriggers(ctx, tx, shipped.Triggers, now)
-			}
-		case shipped.Failed:
-			_, err = tx.ExecContext(ctx, `UPDATE tickets SET state=?,shipping=NULL,updated_at=? WHERE id=?`, StateFailed, stamp(now), ticket.ID)
-		default:
-			if shipped.Shipping == ticket.Shipping {
-				return nil
-			}
-			_, err = tx.ExecContext(ctx, `UPDATE tickets SET shipping=?,updated_at=? WHERE id=?`, nullableString(shipped.Shipping), stamp(now), ticket.ID)
-		}
-		if err != nil {
-			return err
-		}
-		if shipped.Message != "" {
-			if err = insertMessage(ctx, tx, ticket, shipped.Message, nil, now); err != nil {
-				return err
-			}
-		}
-		updated, err = loadTicket(ctx, tx, ticket.ID)
-		if err != nil {
-			return err
-		}
-		changed = true
-		return nil
-	})
-	if err != nil {
-		return Ticket{}, false, err
+	event := jobs.ChecksSeen{
+		Listed: listed.Generation(), Watch: shipped.Shipping, Merged: shipped.Merged, Failed: shipped.Failed, At: shipped.At,
+		Message: shipped.Message, Reviews: shipped.Reviews, MergeTriggers: len(shipped.Triggers) > 0,
 	}
-	return updated, changed, nil
+	return s.watch(ctx, listed.ID, event, linked{onMerge: shipped.Triggers}, false)
 }
 
 // StewardRequeueRequest describes an automatic PR Steward requeue after a
@@ -218,63 +138,42 @@ type StewardRequeueRequest struct {
 // StewardRequeue clears a waiting pull request's shipping watch, increments
 // its persisted steward_retries count, appends the steward timeline/prompt
 // entry, and returns the ticket to working on the same branch without
-// recording a human touch (TouchRerun). It returns false without modifying the
+// recording a human touch (jobs.TouchRerun). It returns false without modifying the
 // ticket when the ticket has changed since listed, already has an active run,
 // has reached request.MaxRetries, or another ticket for the same schedule is
 // currently working.
 func (s *Store) StewardRequeue(ctx context.Context, listed Ticket, request StewardRequeueRequest) (Ticket, bool, error) {
-	var updated Ticket
+	var current Ticket
 	var requeued bool
 	err := s.inTx(ctx, func(tx querier) error {
 		ticket, err := s.loadTicketForUpdate(ctx, tx, listed.ID)
 		if err != nil {
 			return err
 		}
-		updated = ticket
-		if ticket.State != StatePRReady || ticket.Shipping == "" || !sameTime(ticket.PRStateAt, listed.PRStateAt) {
+		event := jobs.StewardRequeue{Listed: listed.Generation(), MaxRetries: request.MaxRetries, Prompt: request.Prompt}
+		if event.Busy, err = busy(ctx, tx, ticket); err != nil {
+			return err
+		}
+		current, err = decide(ctx, tx, ticket, event, linked{}, s.now())
+		var illegal *jobs.IllegalError
+		if errors.As(err, &illegal) {
+			current = ticket
 			return nil
 		}
-		if request.MaxRetries <= 0 || ticket.StewardRetries >= request.MaxRetries {
-			return nil
-		}
-		otherWorking, err := hasOtherWorkingScheduleTicket(ctx, tx, ticket)
-		if err != nil {
-			return err
-		}
-		if otherWorking {
-			return nil
-		}
-		var active int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE ticket_id=? AND status IN (?,?)`, ticket.ID, RunQueued, RunRunning).Scan(&active); err != nil {
-			return err
-		}
-		if active > 0 {
-			return nil
-		}
-		now := s.now()
-		if err = insertEntry(ctx, tx, ticket.ID, EntryCI, authorJidoka, request.Prompt, nil, now); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, `UPDATE tickets SET state=?,pr_state=NULL,pr_state_at=NULL,shipping=NULL,merge_gate_decision='',merge_gate_risk='',merge_gate_reason='',resume_from_step='',resume_checkpoint_run='',steward_retries=steward_retries+1,updated_at=? WHERE id=?`, StateWorking, stamp(now), ticket.ID); err != nil {
-			return err
-		}
-		updated, err = loadTicket(ctx, tx, ticket.ID)
-		if err != nil {
-			return err
-		}
-		requeued = true
-		return nil
+		requeued = err == nil
+		return err
 	})
 	if err != nil {
 		if isScheduleActiveUniqueViolation(err) {
-			if current, loadErr := s.Ticket(ctx, listed.ID); loadErr == nil {
-				return current, false, nil
+			current, loadErr := s.Ticket(ctx, listed.ID)
+			if loadErr != nil {
+				return Ticket{}, false, nil
 			}
-			return updated, false, nil
+			return current, false, nil
 		}
 		return Ticket{}, false, err
 	}
-	return updated, requeued, nil
+	return current, requeued, nil
 }
 
 // StillShipping reports whether listed is still waiting to ship on the same
@@ -291,24 +190,10 @@ func (s *Store) StillShipping(ctx context.Context, listed Ticket) (bool, error) 
 			}
 			return err
 		}
-		ok = ticket.State == StatePRReady && ticket.Shipping != "" && sameTime(ticket.PRStateAt, listed.PRStateAt)
+		ok = ticket.State == jobs.PRReady && ticket.Shipping != "" && sameTime(ticket.PRStateAt, listed.PRStateAt)
 		return nil
 	})
 	return ok, err
-}
-
-// setReviews records the people's reviews of a job's pull request. Nil
-// leaves what is stored.
-func setReviews(ctx context.Context, q querier, ticketID string, reviews *Reviews) error {
-	if reviews == nil {
-		return nil
-	}
-	var first any
-	if reviews.First != nil {
-		first = stamp(*reviews.First)
-	}
-	_, err := q.ExecContext(ctx, `UPDATE tickets SET human_reviews=?,first_review_at=? WHERE id=?`, reviews.Count, first, ticketID)
-	return err
 }
 
 func sameTime(a, b *time.Time) bool {

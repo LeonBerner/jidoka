@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"net/url"
 	"os"
 	"strings"
@@ -294,10 +297,8 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 			defer wg.Done()
 			_, transitioned, err := store.CompleteRun(ctx, RunCompletion{
 				RunID:  claim.Run.ID,
-				Status: RunSucceeded,
-			}, func(_ Ticket, _ string) Transition {
-				return Transition{State: StateDone, Message: "Finished", Report: "Done"}
-			})
+				Status: runs.Succeeded,
+			}, jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished"}}, nil, nil)
 			switch {
 			case err == nil && transitioned:
 				succeeded.Add(1)
@@ -559,7 +560,7 @@ func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
 	ctx := t.Context()
 
 	ticket := createTicket(t, store, "concurrent:add-input:base")
-	if _, _, err := store.Apply(ctx, ticket.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 12}); err != nil {
+	if _, _, err := store.Apply(ctx, ticket.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -612,7 +613,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
-			if _, _, err := store.Apply(ctx, first.ID, StateWorking, Transition{State: StatePRReady, PRNumber: 100 + i}); err != nil {
+			if _, _, err := store.Apply(ctx, first.ID, endedAsPR(jobs.PRReady, 100+i)); err != nil {
 				t.Fatal(err)
 			}
 
@@ -652,15 +653,15 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 				if secondCreated {
 					t.Fatalf("iter %d: both AddInput and CreateTicket transitioned to working", i)
 				}
-			case errors.Is(inputErr, ErrStillWorking):
+			case errors.Is(inputErr, jobs.ErrStillWorking):
 				if inputAdded {
-					t.Fatalf("iter %d: AddInput returned added=true with ErrStillWorking", i)
+					t.Fatalf("iter %d: AddInput returned added=true with jobs.ErrStillWorking", i)
 				}
 				if !secondCreated {
-					t.Fatalf("iter %d: AddInput got ErrStillWorking without second ticket created", i)
+					t.Fatalf("iter %d: AddInput got jobs.ErrStillWorking without second ticket created", i)
 				}
 				if _, err := store.TicketBySourceKey(ctx, freshKey); !errors.Is(err, ErrNotFound) {
-					t.Fatalf("iter %d: fresh SourceKey recorded despite ErrStillWorking: err=%v", i, err)
+					t.Fatalf("iter %d: fresh SourceKey recorded despite jobs.ErrStillWorking: err=%v", i, err)
 				}
 			default:
 				t.Fatalf("iter %d: unexpected AddInput err = %v", i, inputErr)
@@ -678,11 +679,11 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
-			if _, _, err := store.Apply(ctx, first.ID, StateWorking, Transition{
-				State:    StatePRReady,
+			if _, _, err := store.Apply(ctx, first.ID, runEnd{
+				State:    jobs.PRReady,
 				PRNumber: 200 + i,
 				Shipping: `{"head":"sha1"}`,
-			}); err != nil {
+			}.ended()); err != nil {
 				t.Fatal(err)
 			}
 			listed, err := store.Ticket(ctx, first.ID)

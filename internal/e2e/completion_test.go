@@ -7,7 +7,7 @@ import (
 	"time"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 // A finished run that cannot be recorded, here because GitHub refuses the pull
@@ -33,5 +33,5 @@ func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 		t.Fatalf("job = %v", view)
 	}
 	s.github.Recover()
-	s.waitForState(t, created.Id, tickets.StateDone)
+	s.waitForState(t, created.Id, jobs.Done)
 }

@@ -1,6 +1,8 @@
 package tickets
 
 import (
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"math"
 	"slices"
 	"testing"
@@ -11,7 +13,7 @@ import (
 
 // timedRun queues a run at start, starts it waitMinutes later and ends it
 // runMinutes after that, moving the ticket to state.
-func timedRun(t *testing.T, store *Store, at *time.Time, ticket Ticket, status, state string, waitMinutes, runMinutes int) {
+func timedRun(t *testing.T, store *Store, at *time.Time, ticket Ticket, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); err != nil {
 		t.Fatal(err)
@@ -23,9 +25,7 @@ func timedRun(t *testing.T, store *Store, at *time.Time, ticket Ticket, status, 
 	}
 	*at = at.Add(time.Duration(runMinutes) * time.Minute)
 	tokens := int64(10)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, func(Ticket, string) Transition {
-		return Transition{State: state}
-	}); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, endedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -44,11 +44,11 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	timedRun(t, store, &at, first, RunSucceeded, StatePRReady, 1, 10)
+	timedRun(t, store, &at, first, runs.Succeeded, jobs.PRReady, 1, 10)
 
 	at = time.Date(2026, 5, 10, 9, 0, 0, 0, time.UTC)
 	second := createTicket(t, store, "api:second")
-	timedRun(t, store, &at, second, RunFailed, StateFailed, 3, 2)
+	timedRun(t, store, &at, second, runs.Failed, jobs.Failed, 3, 2)
 	createTicket(t, store, "api:waiting")
 
 	stats, err := store.Stats(t.Context(), 7, "")
@@ -85,13 +85,13 @@ func TestStatsWithNothingHasNoRates(t *testing.T) {
 	}
 }
 
-// runTo claims the ticket's next run and ends it with transition and stages.
-func runTo(t *testing.T, store *Store, ticket Ticket, transition Transition, stages ...runnerv1.StageResult) {
+// runTo claims the ticket's next run and ends it with end and stages.
+func runTo(t *testing.T, store *Store, ticket Ticket, end runEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
-	runWithStatus(t, store, ticket, RunSucceeded, transition, stages...)
+	runWithStatus(t, store, ticket, runs.Succeeded, end, stages...)
 }
 
-func runWithStatus(t *testing.T, store *Store, ticket Ticket, status string, transition Transition, stages ...runnerv1.StageResult) {
+func runWithStatus(t *testing.T, store *Store, ticket Ticket, status runs.State, end runEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), ticket.ID, "claude", "", nil); err != nil {
 		t.Fatal(err)
@@ -101,9 +101,7 @@ func runWithStatus(t *testing.T, store *Store, ticket Ticket, status string, tra
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	tokens, cost := runnerv1.Totals(stages)
-	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: status, Tokens: tokens, Cost: cost, Stages: stages}, func(Ticket, string) Transition {
-		return transition
-	}); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{RunID: claim.Run.ID, Status: status, Tokens: tokens, Cost: cost, Stages: stages}, end.ended(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -129,25 +127,25 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	merged := createTicket(t, store, "api:merged")
 	opened := clock(9, 30)
 	at = clock(9, 40)
-	runTo(t, store, merged, Transition{State: StatePRReady, PRNumber: 7, PROpenedAt: &opened},
-		runnerv1.StageResult{Name: "checkout", State: RunSucceeded},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, Agents: agent},
-		runnerv1.StageResult{Name: "review", State: RunSucceeded, Agents: agent},
-		runnerv1.StageResult{Name: "revise", State: RunSucceeded},
+	runTo(t, store, merged, runEnd{State: jobs.PRReady, PRNumber: 7, PROpenedAt: &opened},
+		runnerv1.StageResult{Name: "checkout", State: string(runs.Succeeded)},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Agents: agent},
+		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), Agents: agent},
+		runnerv1.StageResult{Name: "revise", State: string(runs.Succeeded)},
 		runnerv1.StageResult{Name: "publish", State: runnerv1.StageSkipped, Agents: agent})
 	at = clock(10, 0)
-	if _, err := store.Reply(ctx, merged.ID, "linear", []Comment{{Body: "Use the other name."}}); err != nil {
+	if _, err := store.Reply(ctx, merged.ID, "linear", []jobs.Comment{{Body: "Use the other name."}}); err != nil {
 		t.Fatal(err)
 	}
 	at = clock(10, 20)
-	runTo(t, store, merged, Transition{State: StatePRReady, PRNumber: 7}, runnerv1.StageResult{Name: "revise", State: RunSucceeded, Agents: agent})
+	runTo(t, store, merged, runEnd{State: jobs.PRReady, PRNumber: 7}, runnerv1.StageResult{Name: "revise", State: string(runs.Succeeded), Agents: agent})
 	listed, err := store.TicketsWithOpenPRs(ctx)
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
 	reviewed := clock(11, 0)
 	at = clock(12, 1)
-	if _, _, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 7, State: PRMerged, At: clock(12, 0), OpenedAt: opened, Reviews: &Reviews{Count: 2, First: &reviewed}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 7, State: jobs.PRMerged, At: clock(12, 0), OpenedAt: opened, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,14 +153,14 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	// never opened one.
 	at = clock(13, 0)
 	open := createTicket(t, store, "api:open")
-	runTo(t, store, open, Transition{State: StateFailed})
+	runTo(t, store, open, runEnd{State: jobs.Failed})
 	if _, err := store.Rerun(ctx, open.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	at = clock(14, 0)
-	runTo(t, store, open, Transition{State: StatePRReady, PRNumber: 8},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, Agents: agent},
-		runnerv1.StageResult{Name: "merge", State: RunSucceeded})
+	runTo(t, store, open, runEnd{State: jobs.PRReady, PRNumber: 8},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Agents: agent},
+		runnerv1.StageResult{Name: "merge", State: string(runs.Succeeded)})
 	createTicket(t, store, "api:no-pr")
 
 	stats, err := store.Stats(ctx, 7, "")
@@ -204,7 +202,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	// touches count — the previous PR's reply is not inherited.
 	opened2 := clock(15, 10)
 	at = clock(15, 15)
-	runTo(t, store, merged, Transition{State: StatePRReady, PRNumber: 9, PROpenedAt: &opened2})
+	runTo(t, store, merged, runEnd{State: jobs.PRReady, PRNumber: 9, PROpenedAt: &opened2})
 	listed, err = store.TicketsWithOpenPRs(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +214,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		}
 	}
 	at = clock(16, 0)
-	if _, _, err := store.SetPRState(ctx, rerunTicket, PRUpdate{Number: 9, State: PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &Reviews{}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, rerunTicket, PRUpdate{Number: 9, State: jobs.PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &jobs.Reviews{}}); err != nil {
 		t.Fatal(err)
 	}
 	if stats, err = store.Stats(ctx, 7, ""); err != nil || stats.Touches.Replies != 0 || stats.Touches.Reruns != 1 || stats.Touches.Reviews != 0 || stats.Touches.PerPR == nil || *stats.Touches.PerPR != 1 {
@@ -232,23 +230,23 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	at := time.Date(2026, 4, 28, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 	april := createTicket(t, store, "api:april")
-	runTo(t, store, april, Transition{State: StateDone},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, Tokens: int64Ptr(5000), Cost: float64Ptr(1.00), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
+	runTo(t, store, april, runEnd{State: jobs.Done},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(5000), Cost: float64Ptr(1.00), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
 	// Early May run: inside May MTD, outside a 7-day rolling window on May 20.
 	at = time.Date(2026, 5, 2, 10, 0, 0, 0, time.UTC)
 	earlyMay := createTicket(t, store, "api:early-may")
 	earlyMerged := at.Add(30 * time.Minute)
-	runTo(t, store, earlyMay, Transition{State: StateDone, PRNumber: 1, PROpenedAt: &at, MergedAt: &earlyMerged},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, Tokens: int64Ptr(10_000), Cost: float64Ptr(2.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
+	runTo(t, store, earlyMay, runEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &at, MergedAt: &earlyMerged},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(10_000), Cost: float64Ptr(2.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
 	// Recent May run: metered Claude + unmetered Antigravity in the same run.
 	at = time.Date(2026, 5, 19, 10, 0, 0, 0, time.UTC)
 	recent := createTicket(t, store, "api:recent")
 	recentMerged := at.Add(time.Hour)
-	runTo(t, store, recent, Transition{State: StateDone, PRNumber: 2, PROpenedAt: &at, MergedAt: &recentMerged},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, Tokens: int64Ptr(20_000), Cost: float64Ptr(1.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
-		runnerv1.StageResult{Name: "review", State: RunSucceeded, Tokens: int64Ptr(30_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
+	runTo(t, store, recent, runEnd{State: jobs.Done, PRNumber: 2, PROpenedAt: &at, MergedAt: &recentMerged},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(20_000), Cost: float64Ptr(1.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
+		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), Tokens: int64Ptr(30_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
 
 	// Purely unmetered run on May 20.
 	at = time.Date(2026, 5, 20, 10, 0, 0, 0, time.UTC)
@@ -259,8 +257,8 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	unmeteredMerged := at.Add(20 * time.Minute)
-	runTo(t, store, unmeteredTicket, Transition{State: StateDone, PRNumber: 3, PROpenedAt: &at, MergedAt: &unmeteredMerged},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}})
+	runTo(t, store, unmeteredTicket, runEnd{State: jobs.Done, PRNumber: 3, PROpenedAt: &at, MergedAt: &unmeteredMerged},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}})
 
 	// 7-day stats on May 20: rolling window is May 14..20, MTD is May 1..20.
 	stats, err := store.Stats(ctx, 7, "")
@@ -322,24 +320,24 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	openedA1 := at.Add(10 * time.Minute)
-	runTo(t, store, tA1, Transition{State: StatePRReady, PRNumber: 10, PROpenedAt: &openedA1},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, DurationMillis: 60_000, Tokens: int64Ptr(15_000), Cost: float64Ptr(0.40), Agents: claude},
-		runnerv1.StageResult{Name: "review", State: RunSucceeded, DurationMillis: 30_000, Tokens: int64Ptr(12_000), CostUnknown: true, Agents: gemini},
+	runTo(t, store, tA1, runEnd{State: jobs.PRReady, PRNumber: 10, PROpenedAt: &openedA1},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 60_000, Tokens: int64Ptr(15_000), Cost: float64Ptr(0.40), Agents: claude},
+		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), DurationMillis: 30_000, Tokens: int64Ptr(12_000), CostUnknown: true, Agents: gemini},
 		runnerv1.StageResult{Name: "publish", State: runnerv1.StageSkipped, Agents: claude})
 	at = at.Add(20 * time.Minute)
-	if _, err := store.Reply(ctx, tA1.ID, "alice", []Comment{{Body: "Rename helper"}}); err != nil {
+	if _, err := store.Reply(ctx, tA1.ID, "alice", []jobs.Comment{{Body: "Rename helper"}}); err != nil {
 		t.Fatal(err)
 	}
 	at = at.Add(10 * time.Minute)
-	runTo(t, store, tA1, Transition{State: StatePRReady, PRNumber: 10},
-		runnerv1.StageResult{Name: "revise", State: RunSucceeded, DurationMillis: 20_000, Tokens: int64Ptr(5_000), Cost: float64Ptr(0.10), Agents: claude})
+	runTo(t, store, tA1, runEnd{State: jobs.PRReady, PRNumber: 10},
+		runnerv1.StageResult{Name: "revise", State: string(runs.Succeeded), DurationMillis: 20_000, Tokens: int64Ptr(5_000), Cost: float64Ptr(0.10), Agents: claude})
 	listed, err := store.TicketsWithOpenPRs(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	at = at.Add(30 * time.Minute)
 	reviewedAt := at.Add(-10 * time.Minute)
-	if _, _, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 10, State: PRMerged, At: at, OpenedAt: openedA1, Reviews: &Reviews{Count: 1, First: &reviewedAt}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 10, State: jobs.PRMerged, At: at, OpenedAt: openedA1, Reviews: &jobs.Reviews{Count: 1, First: &reviewedAt}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -351,15 +349,15 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	at = at.Add(10 * time.Minute)
-	runWithStatus(t, store, tA2, RunFailed, Transition{State: StateFailed},
-		runnerv1.StageResult{Name: "implement", State: RunFailed, DurationMillis: 90_000, Tokens: int64Ptr(10_000), Cost: float64Ptr(0.20), Agents: claude})
+	runWithStatus(t, store, tA2, runs.Failed, runEnd{State: jobs.Failed},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Failed), DurationMillis: 90_000, Tokens: int64Ptr(10_000), Cost: float64Ptr(0.20), Agents: claude})
 	if _, err := store.Rerun(ctx, tA2.ID, "bob"); err != nil {
 		t.Fatal(err)
 	}
 	at = at.Add(10 * time.Minute)
 	openedA2 := at
-	runTo(t, store, tA2, Transition{State: StatePRReady, PRNumber: 11, PROpenedAt: &openedA2},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, DurationMillis: 45_000, Tokens: int64Ptr(25_000), CostUnknown: true, Agents: gemini})
+	runTo(t, store, tA2, runEnd{State: jobs.PRReady, PRNumber: 11, PROpenedAt: &openedA2},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 45_000, Tokens: int64Ptr(25_000), CostUnknown: true, Agents: gemini})
 
 	// Repo B, Job 1: separate repo & preset to verify repo filtering and preset/repo spend.
 	reqB1 := request("api:b1")
@@ -370,8 +368,8 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	}
 	at = at.Add(10 * time.Minute)
 	mergedB1 := at.Add(5 * time.Minute)
-	runTo(t, store, tB1, Transition{State: StateDone, PRNumber: 1, PROpenedAt: &at, MergedAt: &mergedB1},
-		runnerv1.StageResult{Name: "implement", State: RunSucceeded, DurationMillis: 15_000, Tokens: int64Ptr(8_000), Cost: float64Ptr(0.80), Agents: claude})
+	runTo(t, store, tB1, runEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &at, MergedAt: &mergedB1},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: int64Ptr(8_000), Cost: float64Ptr(0.80), Agents: claude})
 
 	// Unfiltered stats: sees both repos.
 	all, err := store.Stats(ctx, 7, "")
@@ -468,11 +466,11 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	stewardRetry := func(ticket Ticket, pr int, attempt int, at *time.Time) Ticket {
 		t.Helper()
 		*at = at.Add(time.Minute)
-		if _, _, err := store.Apply(ctx, ticket.ID, StateWorking, Transition{
-			State:    StatePRReady,
+		if _, _, err := store.Apply(ctx, ticket.ID, runEnd{
+			State:    jobs.PRReady,
 			PRNumber: pr,
 			Shipping: `{"head":"sha"}`,
-		}); err != nil {
+		}.ended()); err != nil {
 			t.Fatal(err)
 		}
 		listed, err := store.Ticket(ctx, ticket.ID)
@@ -502,7 +500,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	stewardRetry(oldTicket, 1, 1, &at)
 	oldMerged := at.Add(5 * time.Minute)
 	at = oldMerged
-	if _, _, err := store.Apply(ctx, oldTicket.ID, StateWorking, Transition{State: StateDone, PRNumber: 1, PROpenedAt: &oldMerged, MergedAt: &oldMerged}); err != nil {
+	if _, _, err := store.Apply(ctx, oldTicket.ID, runEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &oldMerged, MergedAt: &oldMerged}.ended()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -518,7 +516,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	stewardRetry(rescuedApp, 10, 2, &at)
 	mergedAppAt := at.Add(10 * time.Minute)
 	at = mergedAppAt
-	if _, _, err := store.Apply(ctx, rescuedApp.ID, StateWorking, Transition{State: StateDone, PRNumber: 10, PROpenedAt: &mergedAppAt, MergedAt: &mergedAppAt}); err != nil {
+	if _, _, err := store.Apply(ctx, rescuedApp.ID, runEnd{State: jobs.Done, PRNumber: 10, PROpenedAt: &mergedAppAt, MergedAt: &mergedAppAt}.ended()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -542,7 +540,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	}
 	cleanMergedAt := at.Add(5 * time.Minute)
 	at = cleanMergedAt
-	if _, _, err := store.Apply(ctx, cleanApp.ID, StateWorking, Transition{State: StateDone, PRNumber: 12, PROpenedAt: &cleanMergedAt, MergedAt: &cleanMergedAt}); err != nil {
+	if _, _, err := store.Apply(ctx, cleanApp.ID, runEnd{State: jobs.Done, PRNumber: 12, PROpenedAt: &cleanMergedAt, MergedAt: &cleanMergedAt}.ended()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -557,7 +555,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	stewardRetry(rescuedAPI, 20, 1, &at)
 	mergedAPIAt := at.Add(5 * time.Minute)
 	at = mergedAPIAt
-	if _, _, err := store.Apply(ctx, rescuedAPI.ID, StateWorking, Transition{State: StateDone, PRNumber: 20, PROpenedAt: &mergedAPIAt, MergedAt: &mergedAPIAt}); err != nil {
+	if _, _, err := store.Apply(ctx, rescuedAPI.ID, runEnd{State: jobs.Done, PRNumber: 20, PROpenedAt: &mergedAPIAt, MergedAt: &mergedAPIAt}.ended()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -606,12 +604,12 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	store.SetClock(func() time.Time { return at })
 	oldMerged := at.Add(15 * time.Minute)
 	oldTicket := createInRepo("api:mg-old", "owner/app")
-	runTo(t, store, oldTicket, Transition{
-		State:      StateDone,
+	runTo(t, store, oldTicket, runEnd{
+		State:      jobs.Done,
 		PRNumber:   1,
 		PROpenedAt: &at,
 		MergedAt:   &oldMerged,
-		MergeGate:  &MergeGate{Decision: "approve", Risk: "low", Reason: "Small doc typo."},
+		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small doc typo."},
 	})
 
 	// Tickets inside the 7-day window on June 15.
@@ -620,84 +618,84 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	// No merge-gate verdict recorded: excluded from evaluated count.
 	noGate := createInRepo("api:mg-none", "owner/app")
 	noGateMerged := at.Add(10 * time.Minute)
-	runTo(t, store, noGate, Transition{State: StateDone, PRNumber: 2, PROpenedAt: &at, MergedAt: &noGateMerged})
+	runTo(t, store, noGate, runEnd{State: jobs.Done, PRNumber: 2, PROpenedAt: &at, MergedAt: &noGateMerged})
 
 	// 1. Approved + low risk + merged with zero human reviews -> auto_merged.
 	autoMerged := createInRepo("api:mg-auto", "owner/app")
 	t1Merged := at.Add(20 * time.Minute)
-	runTo(t, store, autoMerged, Transition{
-		State:      StateDone,
+	runTo(t, store, autoMerged, runEnd{
+		State:      jobs.Done,
 		PRNumber:   3,
 		PROpenedAt: &at,
 		MergedAt:   &t1Merged,
-		MergeGate:  &MergeGate{Decision: "approve", Risk: "low", Reason: "Covered by unit tests."},
+		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Covered by unit tests."},
 	})
 
 	// 2. Approved + low risk + merged with a human review (e.g. observe mode) -> approved, not auto_merged.
 	reviewedApproved := createInRepo("api:mg-observed", "owner/app")
 	t2Reviewed := at.Add(25 * time.Minute)
 	t2Merged := at.Add(30 * time.Minute)
-	runTo(t, store, reviewedApproved, Transition{
-		State:      StateDone,
+	runTo(t, store, reviewedApproved, runEnd{
+		State:      jobs.Done,
 		PRNumber:   4,
 		PROpenedAt: &at,
 		MergedAt:   &t2Merged,
-		Reviews:    &Reviews{Count: 1, First: &t2Reviewed},
-		MergeGate:  &MergeGate{Decision: "approve", Risk: "low", Reason: "Low-risk refactor."},
+		Reviews:    &jobs.Reviews{Count: 1, First: &t2Reviewed},
+		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Low-risk refactor."},
 	})
 
 	// 3. Approved + low risk + still open -> approved, not auto_merged.
 	openApproved := createInRepo("api:mg-open", "owner/app")
-	runTo(t, store, openApproved, Transition{
-		State:      StatePRReady,
+	runTo(t, store, openApproved, runEnd{
+		State:      jobs.PRReady,
 		PRNumber:   5,
 		PROpenedAt: &at,
-		MergeGate:  &MergeGate{Decision: "approve", Risk: "low", Reason: "Waiting on CI."},
+		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Waiting on CI."},
 	})
 
 	// 4. Approved decision but medium risk -> held_policy, not approved.
 	mediumApproved := createInRepo("api:mg-med-approve", "owner/app")
-	runTo(t, store, mediumApproved, Transition{
-		State:      StatePRReady,
+	runTo(t, store, mediumApproved, runEnd{
+		State:      jobs.PRReady,
 		PRNumber:   6,
 		PROpenedAt: &at,
-		MergeGate:  &MergeGate{Decision: "approve", Risk: "medium", Reason: "Changes API response schema."},
+		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "medium", Reason: "Changes API response schema."},
 	})
 
 	// 5. Human review + high risk (policy) -> held_policy.
 	highPolicy := createInRepo("api:mg-high-policy", "owner/app")
-	runTo(t, store, highPolicy, Transition{
-		State:      StatePRReady,
+	runTo(t, store, highPolicy, runEnd{
+		State:      jobs.PRReady,
 		PRNumber:   7,
 		PROpenedAt: &at,
-		MergeGate:  &MergeGate{Decision: "human_review", Risk: "high", Reason: "Alters authentication flow."},
+		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Alters authentication flow."},
 	})
 
 	// 6. Human review + medium risk + Tripwire prefix -> held_tripwire.
 	medTripwire := createInRepo("api:mg-med-tripwire", "owner/app")
-	runTo(t, store, medTripwire, Transition{
-		State:      StatePRReady,
+	runTo(t, store, medTripwire, runEnd{
+		State:      jobs.PRReady,
 		PRNumber:   8,
 		PROpenedAt: &at,
-		MergeGate:  &MergeGate{Decision: "human_review", Risk: "medium", Reason: "Tripwire: modified .github/workflows/ci.yml"},
+		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "medium", Reason: "Tripwire: modified .github/workflows/ci.yml"},
 	})
 
 	// 7. Separate repo: human review + low risk + Tripwire prefix -> held_tripwire + low_risk.
 	apiTripwire := createInRepo("api:mg-api-tripwire", "owner/api")
-	runTo(t, store, apiTripwire, Transition{
-		State:      StatePRReady,
+	runTo(t, store, apiTripwire, runEnd{
+		State:      jobs.PRReady,
 		PRNumber:   9,
 		PROpenedAt: &at,
-		MergeGate:  &MergeGate{Decision: "human_review", Risk: "low", Reason: "Tripwire: touched deploy manifest"},
+		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "low", Reason: "Tripwire: touched deploy manifest"},
 	})
 
 	// 8. Separate repo: approved + low risk + merged via SetPRState with 0 reviews -> auto_merged.
 	apiAuto := createInRepo("api:mg-api-auto", "owner/api")
-	runTo(t, store, apiAuto, Transition{
-		State:      StatePRReady,
+	runTo(t, store, apiAuto, runEnd{
+		State:      jobs.PRReady,
 		PRNumber:   10,
 		PROpenedAt: &at,
-		MergeGate:  &MergeGate{Decision: "approve", Risk: "low", Reason: "Safe formatting change."},
+		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe formatting change."},
 	})
 	listed, err := store.TicketsWithOpenPRs(ctx)
 	if err != nil {
@@ -705,7 +703,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	}
 	for _, tk := range listed {
 		if tk.ID == apiAuto.ID {
-			if _, _, err := store.SetPRState(ctx, tk, PRUpdate{Number: 10, State: PRMerged, At: at.Add(40 * time.Minute), OpenedAt: at, Reviews: &Reviews{}}); err != nil {
+			if _, _, err := store.SetPRState(ctx, tk, PRUpdate{Number: 10, State: jobs.PRMerged, At: at.Add(40 * time.Minute), OpenedAt: at, Reviews: &jobs.Reviews{}}); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -4,20 +4,22 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // names maps the strings the store and the runners keep to the enum values the
 // API sends. Every string-to-enum conversion in the API goes through one of the
 // tables below, so a state the store adds is one line here.
-type names[E ~int32] []struct {
-	name  string
+type names[N ~string, E ~int32] []struct {
+	name  N
 	value E
 }
 
 // value is the enum value for a stored name, or fallback for a name the table
 // does not list.
-func (table names[E]) value(name string, fallback E) E {
+func (table names[N, E]) value(name N, fallback E) E {
 	for _, entry := range table {
 		if entry.name == name {
 			return entry.value
@@ -28,7 +30,7 @@ func (table names[E]) value(name string, fallback E) E {
 
 // name is the stored name for an enum value, and false for a value the table
 // does not list.
-func (table names[E]) name(value E) (string, bool) {
+func (table names[N, E]) name(value E) (N, bool) {
 	for _, entry := range table {
 		if entry.value == value {
 			return entry.name, true
@@ -41,20 +43,20 @@ func (table names[E]) name(value E) (string, bool) {
 // ticket the store calls working is queued or running by whether a run is
 // running, so those two are listed by the names the store's list filter uses
 // for them. A state this table does not list is a failure.
-var jobStates = names[jidokav1.JobState]{
+var jobStates = names[jobs.State, jidokav1.JobState]{
 	{"queued", jidokav1.JobState_JOB_STATE_QUEUED},
 	{"running", jidokav1.JobState_JOB_STATE_RUNNING},
-	{tickets.StateWaiting, jidokav1.JobState_JOB_STATE_WAITING},
-	{tickets.StatePRReady, jidokav1.JobState_JOB_STATE_PR_READY},
-	{tickets.StateDone, jidokav1.JobState_JOB_STATE_DONE},
-	{tickets.StateFailed, jidokav1.JobState_JOB_STATE_FAILED},
-	{tickets.StateCancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
+	{jobs.Waiting, jidokav1.JobState_JOB_STATE_WAITING},
+	{jobs.PRReady, jidokav1.JobState_JOB_STATE_PR_READY},
+	{jobs.Done, jidokav1.JobState_JOB_STATE_DONE},
+	{jobs.Failed, jidokav1.JobState_JOB_STATE_FAILED},
+	{jobs.Cancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
 }
 
 // jobState is the state of a ticket. running says a run of it is running.
 func jobStateOf(ticket tickets.Ticket, running bool) jidokav1.JobState {
 	name := ticket.State
-	if name == tickets.StateWorking {
+	if name == jobs.Working {
 		name = "queued"
 		if running {
 			name = "running"
@@ -72,33 +74,33 @@ func jobStateFromMCP(name string) (state jidokav1.JobState, waitsForChecks bool)
 	case mcpJobWaitingForCI:
 		return jidokav1.JobState_JOB_STATE_PR_READY, true
 	}
-	return jobStates.value(name, jidokav1.JobState_JOB_STATE_FAILED), false
+	return jobStates.value(jobs.State(name), jidokav1.JobState_JOB_STATE_FAILED), false
 }
 
-var runStates = names[jidokav1.RunState]{
-	{tickets.RunQueued, jidokav1.RunState_RUN_STATE_QUEUED},
-	{tickets.RunRunning, jidokav1.RunState_RUN_STATE_RUNNING},
-	{tickets.RunWaiting, jidokav1.RunState_RUN_STATE_WAITING},
-	{tickets.RunSucceeded, jidokav1.RunState_RUN_STATE_SUCCEEDED},
-	{tickets.RunFailed, jidokav1.RunState_RUN_STATE_FAILED},
-	{tickets.RunCancelled, jidokav1.RunState_RUN_STATE_CANCELLED},
-	{tickets.RunTimedOut, jidokav1.RunState_RUN_STATE_TIMED_OUT},
-	{tickets.RunInterrupted, jidokav1.RunState_RUN_STATE_INTERRUPTED},
+var runStates = names[runs.State, jidokav1.RunState]{
+	{runs.Queued, jidokav1.RunState_RUN_STATE_QUEUED},
+	{runs.Running, jidokav1.RunState_RUN_STATE_RUNNING},
+	{runs.Waiting, jidokav1.RunState_RUN_STATE_WAITING},
+	{runs.Succeeded, jidokav1.RunState_RUN_STATE_SUCCEEDED},
+	{runs.Failed, jidokav1.RunState_RUN_STATE_FAILED},
+	{runs.Cancelled, jidokav1.RunState_RUN_STATE_CANCELLED},
+	{runs.TimedOut, jidokav1.RunState_RUN_STATE_TIMED_OUT},
+	{runs.Interrupted, jidokav1.RunState_RUN_STATE_INTERRUPTED},
 }
 
 // stepStates names the states a step is in, as a runner reports them and as
 // the control plane works out the rest. A runner leaves the state empty for a
 // step it did not record, which is STEP_STATE_UNSPECIFIED.
-var stepStates = names[jidokav1.StepState]{
+var stepStates = names[string, jidokav1.StepState]{
 	{"pending", jidokav1.StepState_STEP_STATE_PENDING},
 	{"running", jidokav1.StepState_STEP_STATE_RUNNING},
 	{"succeeded", jidokav1.StepState_STEP_STATE_SUCCEEDED},
 	{"failed", jidokav1.StepState_STEP_STATE_FAILED},
 	{runnerv1.StageSkipped, jidokav1.StepState_STEP_STATE_SKIPPED},
 	{runnerv1.StageWaiting, jidokav1.StepState_STEP_STATE_WAITING},
-	{tickets.GateDecisionApproved, jidokav1.StepState_STEP_STATE_APPROVED},
-	{tickets.GateDecisionDenied, jidokav1.StepState_STEP_STATE_DENIED},
-	{tickets.GateDecisionTimedOut, jidokav1.StepState_STEP_STATE_TIMED_OUT},
+	{string(jobs.Approved), jidokav1.StepState_STEP_STATE_APPROVED},
+	{string(jobs.Denied), jidokav1.StepState_STEP_STATE_DENIED},
+	{string(jobs.TimedOut), jidokav1.StepState_STEP_STATE_TIMED_OUT},
 	{"cancelled", jidokav1.StepState_STEP_STATE_CANCELLED},
 	{"held", jidokav1.StepState_STEP_STATE_HELD},
 	{"unknown", jidokav1.StepState_STEP_STATE_UNKNOWN},
@@ -113,38 +115,38 @@ func stepState(name string) jidokav1.StepState {
 }
 
 // stepKinds are the kinds of step a runner reports.
-var stepKinds = names[jidokav1.StepKind]{
+var stepKinds = names[string, jidokav1.StepKind]{
 	{"step", jidokav1.StepKind_STEP_KIND_COMMAND},
 	{"gate", jidokav1.StepKind_STEP_KIND_GATE},
 	{"trigger", jidokav1.StepKind_STEP_KIND_TRIGGER},
 }
 
-var gateDecisions = names[jidokav1.GateDecision]{
-	{tickets.GateDecisionApproved, jidokav1.GateDecision_GATE_DECISION_APPROVED},
-	{tickets.GateDecisionDenied, jidokav1.GateDecision_GATE_DECISION_DENIED},
-	{tickets.GateDecisionTimedOut, jidokav1.GateDecision_GATE_DECISION_TIMED_OUT},
+var gateDecisions = names[jobs.GateDecision, jidokav1.GateDecision]{
+	{jobs.Approved, jidokav1.GateDecision_GATE_DECISION_APPROVED},
+	{jobs.Denied, jidokav1.GateDecision_GATE_DECISION_DENIED},
+	{jobs.TimedOut, jidokav1.GateDecision_GATE_DECISION_TIMED_OUT},
 }
 
-var pullRequestStates = names[jidokav1.PullRequestState]{
-	{tickets.PROpen, jidokav1.PullRequestState_PULL_REQUEST_STATE_OPEN},
-	{tickets.PRMerged, jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED},
-	{tickets.PRClosed, jidokav1.PullRequestState_PULL_REQUEST_STATE_CLOSED},
+var pullRequestStates = names[jobs.PRState, jidokav1.PullRequestState]{
+	{jobs.PROpen, jidokav1.PullRequestState_PULL_REQUEST_STATE_OPEN},
+	{jobs.PRMerged, jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED},
+	{jobs.PRClosed, jidokav1.PullRequestState_PULL_REQUEST_STATE_CLOSED},
 }
 
 // mergeDecisions and mergeRisks are what the merge gate's agent writes. One
 // that says something else is unspecified.
-var mergeDecisions = names[jidokav1.MergeDecision]{
+var mergeDecisions = names[string, jidokav1.MergeDecision]{
 	{"approve", jidokav1.MergeDecision_MERGE_DECISION_APPROVE},
 	{"human_review", jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW},
 }
 
-var mergeRisks = names[jidokav1.MergeRisk]{
+var mergeRisks = names[string, jidokav1.MergeRisk]{
 	{"low", jidokav1.MergeRisk_MERGE_RISK_LOW},
 	{"medium", jidokav1.MergeRisk_MERGE_RISK_MEDIUM},
 	{"high", jidokav1.MergeRisk_MERGE_RISK_HIGH},
 }
 
-var historyKinds = names[jidokav1.HistoryKind]{
+var historyKinds = names[string, jidokav1.HistoryKind]{
 	{tickets.EntryRequest, jidokav1.HistoryKind_HISTORY_KIND_REQUEST},
 	{tickets.EntryComment, jidokav1.HistoryKind_HISTORY_KIND_COMMENT},
 	{tickets.EntryReview, jidokav1.HistoryKind_HISTORY_KIND_REVIEW},
@@ -153,7 +155,7 @@ var historyKinds = names[jidokav1.HistoryKind]{
 	{tickets.EntryMessage, jidokav1.HistoryKind_HISTORY_KIND_MESSAGE},
 }
 
-var factoryFileStatuses = names[jidokav1.FactoryFileStatus]{
+var factoryFileStatuses = names[string, jidokav1.FactoryFileStatus]{
 	{string(factory.FileCurrent), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_CURRENT},
 	{string(factory.FileCustomized), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_CUSTOMIZED},
 	{string(factory.FileOutdated), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
@@ -162,13 +164,13 @@ var factoryFileStatuses = names[jidokav1.FactoryFileStatus]{
 }
 
 // authMethods are how a session signed in.
-var authMethods = names[jidokav1.AuthMethod]{
+var authMethods = names[string, jidokav1.AuthMethod]{
 	{tickets.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},
 	{tickets.AuthMethodGitHub, jidokav1.AuthMethod_AUTH_METHOD_GITHUB},
 }
 
 // userRoles are the roles a person has.
-var userRoles = names[jidokav1.UserRole]{
+var userRoles = names[string, jidokav1.UserRole]{
 	{tickets.UserRoleAdmin, jidokav1.UserRole_USER_ROLE_ADMIN},
 	{tickets.UserRoleMember, jidokav1.UserRole_USER_ROLE_MEMBER},
 	{tickets.UserRoleViewer, jidokav1.UserRole_USER_ROLE_VIEWER},
@@ -176,7 +178,7 @@ var userRoles = names[jidokav1.UserRole]{
 
 // tokenRoles are what a token is for. A token from before roles, which has none,
 // is for both.
-var tokenRoles = names[jidokav1.TokenRole]{
+var tokenRoles = names[string, jidokav1.TokenRole]{
 	{tickets.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
 	{tickets.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
 	{tickets.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
@@ -185,7 +187,7 @@ var tokenRoles = names[jidokav1.TokenRole]{
 // tokenScopes are how much an operator token may do. The store keeps full as no
 // scope, which is also what a runner token has, so a runner token is told apart
 // by its role, in tokenMessage.
-var tokenScopes = names[jidokav1.TokenScope]{
+var tokenScopes = names[string, jidokav1.TokenScope]{
 	{tickets.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
 	{tickets.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},
 	{tickets.ScopeAll, jidokav1.TokenScope_TOKEN_SCOPE_FULL},

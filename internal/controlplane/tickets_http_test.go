@@ -19,6 +19,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -31,7 +33,7 @@ func (f *fixture) connect(t *testing.T) {
 func TestCreateJobReportsWhetherItCreatedTheJob(t *testing.T) {
 	f := newFixture(t)
 	first := f.assign(t, "r1")
-	if first.CreatedBy != "runner-1" || first.State != tickets.StateWorking || first.Title != "T" {
+	if first.CreatedBy != "runner-1" || first.State != jobs.Working || first.Title != "T" {
 		t.Fatalf("ticket = %+v", first)
 	}
 	request := promptJob("r1")
@@ -58,7 +60,7 @@ func TestListJobsFiltersNewestFirst(t *testing.T) {
 	first := f.assign(t, "r1")
 	time.Sleep(2 * time.Millisecond)
 	second := f.assign(t, "r2")
-	if _, _, err := f.store.Apply(t.Context(), second.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), second.ID, jobs.CannotRun{}); err != nil {
 		t.Fatal(err)
 	}
 	list := func(request *jidokav1.ListJobsRequest) []*jidokav1.Job {
@@ -105,11 +107,11 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		state := tickets.StateDone
+		var event jobs.Event = noChange("")
 		if i%2 == 1 {
-			state = tickets.StateFailed
+			event = jobs.CannotRun{}
 		}
-		if _, _, err := f.store.Apply(t.Context(), created.ID, tickets.StateWorking, tickets.Transition{State: state}); err != nil {
+		if _, _, err := f.store.Apply(t.Context(), created.ID, event); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -237,7 +239,7 @@ func TestARunsSavedPatchDownloads(t *testing.T) {
 		t.Fatalf("before completion: err = %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n" + strings.Repeat("+x\n", 1<<20))
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: patch}); response.StatusCode != http.StatusNoContent {
+	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: patch}); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
 	}
 	got, err := f.getRunPatch(t, run.RunID, f.token)
@@ -328,7 +330,7 @@ func TestAutomationRoutes(t *testing.T) {
 	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "missing"}); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing automation: err = %v", err)
 	}
-	if _, _, err := f.store.Apply(t.Context(), first.Job.Id, tickets.StateWorking, tickets.Transition{State: tickets.StateDone, Message: "Checked 3 PRs"}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), first.Job.Id, noChange("Checked 3 PRs")); err != nil {
 		t.Fatal(err)
 	}
 	listed = f.automations(t)
@@ -486,7 +488,7 @@ func TestRerunJobAndPipelineSteps(t *testing.T) {
 	if _, err := f.rerunJob(t, ticket.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("working: err = %v", err)
 	}
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{State: tickets.StateFailed}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), ticket.ID, jobs.CannotRun{}); err != nil {
 		t.Fatal(err)
 	}
 	rerun, err := f.rerunJob(t, ticket.ID, "", f.token)
@@ -550,7 +552,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		}
 		return ticket
 	}
-	complete := func(ticket tickets.Ticket, merged bool, gate *tickets.MergeGate, stages ...runnerv1.StageResult) {
+	complete := func(ticket tickets.Ticket, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
 		t.Helper()
 		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, "", nil); err != nil {
 			t.Fatal(err)
@@ -561,14 +563,13 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		}
 		tokens, cost := runnerv1.Totals(stages)
 		now := time.Now().UTC()
-		transition := tickets.Transition{State: tickets.StatePRReady, PRNumber: 1, PROpenedAt: &now, MergeGate: gate}
+		ended := prOpened(1, "", gate)
+		ended.PR.OpenedAt = now
 		if merged {
-			transition.State = tickets.StateDone
-			transition.MergedAt = &now
+			ended.Report.Outcome = runnerv1.OutcomeNoChange
+			ended.PR.Merged, ended.PR.ChangedAt = true, now
 		}
-		if _, _, err := f.store.CompleteRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: tickets.RunSucceeded, Tokens: tokens, Cost: cost, Stages: stages}, func(tickets.Ticket, string) tickets.Transition {
-			return transition
-		}); err != nil {
+		if _, _, err := f.store.CompleteRun(ctx, tickets.RunCompletion{RunID: claim.Run.ID, Status: runs.Succeeded, Tokens: tokens, Cost: cost, Stages: stages}, ended, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -577,12 +578,12 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	apiTicket := assignRepo("r-api", "owner/api")
 	tok1, cost1 := int64(10_000), 1.25
 	tok2 := int64(25_000)
-	complete(appTicket, true, &tickets.MergeGate{Decision: "approve", Risk: "low", Reason: "Small test-backed fix."},
-		runnerv1.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 40_000, Tokens: &tok1, Cost: &cost1, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
-		runnerv1.StageResult{Name: "review", State: tickets.RunSucceeded, DurationMillis: 20_000, Tokens: &tok2, CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
+	complete(appTicket, true, &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small test-backed fix."},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 40_000, Tokens: &tok1, Cost: &cost1, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
+		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), DurationMillis: 20_000, Tokens: &tok2, CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
 	tok3, cost3 := int64(5_000), 0.50
-	complete(apiTicket, false, &tickets.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
-		runnerv1.StageResult{Name: "implement", State: tickets.RunSucceeded, DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
+	complete(apiTicket, false, &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
 	spend := func(stats *jidokav1.GetStatsResponse) float64 { return stats.MonthSpend.CostUsd }
 	perMergedPR := func(stats *jidokav1.GetStatsResponse) float64 {
@@ -723,7 +724,7 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || !beat.Cancel {
 		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
 	}
-	completion := runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Old result"}}
+	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Old result"}}
 	if response, body := f.call(t, http.MethodPost, runPath+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
@@ -755,15 +756,11 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 		}
 	}
 
-	if _, _, err := f.store.Apply(t.Context(), ticket.ID, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 42,
-		MergeGate: &tickets.MergeGate{
-			Decision: "human_review",
-			Risk:     "high",
-			Reason:   "Alters authentication token handling.",
-		},
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), ticket.ID, prOpened(42, "", &jobs.MergeGate{
+		Decision: "human_review",
+		Risk:     "high",
+		Reason:   "Alters authentication token handling.",
+	})); err != nil {
 		t.Fatal(err)
 	}
 	want := &jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Alters authentication token handling."}
@@ -800,7 +797,7 @@ func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
 		waiting.ID: `{"since":"2026-11-27T15:00:00Z","head":"abc"}`,
 		held.ID:    `{"since":"2026-11-27T15:00:00Z","head":"abc","hold":"human_review"}`,
 	} {
-		if _, _, err := f.store.Apply(t.Context(), id, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 42, Shipping: shipping}); err != nil {
+		if _, _, err := f.store.Apply(t.Context(), id, prOpened(42, shipping, nil)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -919,7 +916,7 @@ func TestDeleteJob(t *testing.T) {
 
 	// An admin deletes a job with a pull request that is ready.
 	prReady := f.assign(t, "del-pr-ready")
-	if _, _, err := f.store.Apply(t.Context(), prReady.ID, tickets.StateWorking, tickets.Transition{State: tickets.StatePRReady, PRNumber: 42}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), prReady.ID, prOpened(42, "", nil)); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.deleteJob(t, prReady.ID, adminTok); err != nil {
@@ -943,7 +940,7 @@ func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	f.github.SetBranchPR("jidoka/"+run.TicketID, 42, "OPEN", false)
-	completion := runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #42"}}
+	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #42"}}
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}

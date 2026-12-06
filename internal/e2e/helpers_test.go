@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 // deadlineGrace is how long before the test binary's deadline a wait gives up,
@@ -26,12 +26,12 @@ func waitDeadline(t *testing.T) time.Time {
 // stateReached says whether a ticket in state has reached want. It returns an
 // error when the ticket has ended in another final state, since it will not
 // move again without a person.
-func stateReached(state, want string) (bool, error) {
+func stateReached(state, want jobs.State) (bool, error) {
 	if state == want {
 		return true, nil
 	}
 	switch state {
-	case tickets.StateDone, tickets.StateFailed, tickets.StateCancelled:
+	case jobs.Done, jobs.Failed, jobs.Cancelled:
 		return false, fmt.Errorf("ticket ended %s, want %s", state, want)
 	}
 	return false, nil
@@ -50,17 +50,17 @@ func eventually(t *testing.T, what string, condition func() bool) {
 
 func TestStateReachedWaitsOnlyWhileTheTicketCanStillMove(t *testing.T) {
 	for _, test := range []struct {
-		state, want string
+		state, want jobs.State
 		reached     bool
 		ended       bool
 	}{
-		{tickets.StateDone, tickets.StateDone, true, false},
-		{tickets.StateWorking, tickets.StateDone, false, false},
-		{tickets.StatePRReady, tickets.StateDone, false, false},
-		{tickets.StateFailed, tickets.StateDone, false, true},
-		{tickets.StateCancelled, tickets.StateDone, false, true},
-		{tickets.StateDone, tickets.StateFailed, false, true},
-		{tickets.StateFailed, tickets.StateFailed, true, false},
+		{jobs.Done, jobs.Done, true, false},
+		{jobs.Working, jobs.Done, false, false},
+		{jobs.PRReady, jobs.Done, false, false},
+		{jobs.Failed, jobs.Done, false, true},
+		{jobs.Cancelled, jobs.Done, false, true},
+		{jobs.Done, jobs.Failed, false, true},
+		{jobs.Failed, jobs.Failed, true, false},
 	} {
 		reached, err := stateReached(test.state, test.want)
 		if reached != test.reached || (err != nil) != test.ended {

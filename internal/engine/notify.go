@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -54,20 +55,20 @@ func BuildNotification(ticket tickets.Ticket, publicURL string) Notification {
 		TicketID:  ticket.ID,
 		Title:     ticket.Title,
 		Repo:      ticket.Repo,
-		State:     ticket.State,
+		State:     string(ticket.State),
 		CreatedBy: ticket.CreatedBy,
 		URL:       ticketURL,
 	}
 }
 
 func notificationText(ticket tickets.Ticket, ticketURL string) string {
-	action := ticket.State
+	action := string(ticket.State)
 	switch ticket.State {
-	case tickets.StatePRReady:
+	case jobs.PRReady:
 		action = "PR ready"
-	case tickets.StateWaiting:
+	case jobs.Waiting:
 		action = "waiting for approval"
-	case tickets.StateFailed:
+	case jobs.Failed:
 		action = "failed"
 	}
 	var b strings.Builder
@@ -81,7 +82,7 @@ func notificationText(ticket tickets.Ticket, ticketURL string) string {
 		b.WriteString(": ")
 		b.WriteString(title)
 	}
-	if ticket.State == tickets.StateWaiting && ticket.Gate != nil {
+	if ticket.State == jobs.Waiting && ticket.Gate != nil {
 		if message := strings.TrimSpace(ticket.Gate.Message); message != "" {
 			b.WriteString(" — ")
 			b.WriteString(message)
@@ -105,9 +106,9 @@ func notificationText(ticket tickets.Ticket, ticketURL string) string {
 // approval gate, failed, or pr_ready with no control-plane auto-merge / check
 // watch still running.
 func needsPerson(ticket tickets.Ticket) bool {
-	return ticket.State == tickets.StateWaiting ||
-		ticket.State == tickets.StateFailed ||
-		(ticket.State == tickets.StatePRReady && ticket.Shipping == "")
+	return ticket.State == jobs.Waiting ||
+		ticket.State == jobs.Failed ||
+		(ticket.State == jobs.PRReady && ticket.Shipping == "")
 }
 
 // WebhookNotifier posts one JSON message per qualifying transition to a webhook

@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"maps"
 	"strings"
 	"testing"
@@ -83,14 +85,14 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	// Completing it, on yet another engine, still reads the pipeline it ran.
 	third := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules three")), time.Minute, "bot-three", false)
 	if err := third.Complete(t.Context(), request.RunID, runnerv1.Completion{
-		State:      tickets.RunWaiting,
+		State:      string(runs.Waiting),
 		GateStep:   "approve",
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc123"},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := third.Store.Ticket(t.Context(), ticket.ID)
-	if err != nil || got.State != tickets.StateWaiting || got.Gate == nil || got.Gate.Message != "Ship it?" {
+	if err != nil || got.State != jobs.Waiting || got.Gate == nil || got.Gate.Message != "Ship it?" {
 		t.Fatalf("ticket = %+v, err = %v", got, err)
 	}
 }

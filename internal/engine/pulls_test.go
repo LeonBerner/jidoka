@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"strings"
 	"testing"
 	"time"
@@ -54,13 +56,13 @@ func ticketOf(t *testing.T, e *Engine, id string) tickets.Ticket {
 
 func TestAMergedPRIsRecordedAndThenNoLongerChecked(t *testing.T) {
 	e, github, ticket := jobWithOpenPR(t)
-	if got := ticketOf(t, e, ticket.ID); got.PRState != tickets.PROpen || got.PRStateAt == nil {
+	if got := ticketOf(t, e, ticket.ID); got.PRState != jobs.PROpen || got.PRStateAt == nil {
 		t.Fatalf("a job that opened a PR: %+v", got)
 	}
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StatePRReady || got.PRState != tickets.PROpen {
+	if got := ticketOf(t, e, ticket.ID); got.State != jobs.PRReady || got.PRState != jobs.PROpen {
 		t.Fatalf("still open: %+v", got)
 	}
 	merged := time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)
@@ -69,7 +71,7 @@ func TestAMergedPRIsRecordedAndThenNoLongerChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := ticketOf(t, e, ticket.ID)
-	if got.State != tickets.StateDone || got.PRState != tickets.PRMerged || !got.PRStateAt.Equal(merged) || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
+	if got.State != jobs.Done || got.PRState != jobs.PRMerged || !got.PRStateAt.Equal(merged) || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
 		t.Fatalf("merged: %+v", got)
 	}
 	calls := github.calls
@@ -88,7 +90,7 @@ func TestAClosedPRIsRecordedWithoutAMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := ticketOf(t, e, ticket.ID)
-	if got.State != tickets.StateDone || got.PRState != tickets.PRClosed || got.PRStateAt == nil || got.MergedAt != nil {
+	if got.State != jobs.Done || got.PRState != jobs.PRClosed || got.PRStateAt == nil || got.MergedAt != nil {
 		t.Fatalf("closed: %+v", got)
 	}
 }
@@ -135,7 +137,7 @@ func TestARerunJobIsNotMovedByAnOldPRCheck(t *testing.T) {
 	if err := e.CheckPRs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if github.calls != 0 || state(t, e, ticket.ID) != tickets.StateWorking {
+	if github.calls != 0 || state(t, e, ticket.ID) != jobs.Working {
 		t.Fatalf("calls = %d, state = %s", github.calls, state(t, e, ticket.ID))
 	}
 }
@@ -227,7 +229,7 @@ func TestAMergedPRWaitsWhenItsReviewsCannotBeRead(t *testing.T) {
 	if err := e.CheckPRs(t.Context()); err == nil || !strings.Contains(err.Error(), "rate limited") {
 		t.Fatalf("err = %v", err)
 	}
-	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StatePRReady {
+	if got := ticketOf(t, e, ticket.ID); got.State != jobs.PRReady {
 		t.Fatalf("the job moved on without its reviews: %+v", got)
 	}
 }
@@ -279,10 +281,10 @@ func TestCheckPRsContinuesPastNonRateLimitFailureOnOtherRepos(t *testing.T) {
 	if len(checked) != 3 {
 		t.Fatalf("checked = %v, want all 3 repositories checked", checked)
 	}
-	if got := ticketOf(t, e, good.ID); got.State != tickets.StateDone || got.PRState != tickets.PRMerged {
+	if got := ticketOf(t, e, good.ID); got.State != jobs.Done || got.PRState != jobs.PRMerged {
 		t.Fatalf("good repo PR was not updated: %+v", got)
 	}
-	if got := ticketOf(t, e, broken.ID); got.State != tickets.StatePRReady {
+	if got := ticketOf(t, e, broken.ID); got.State != jobs.PRReady {
 		t.Fatalf("broken repo PR unexpectedly changed: %+v", got)
 	}
 }
@@ -325,7 +327,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	// CI fails, so the job transitions to failed with an open PR.
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/fail"}}
 	checkPRs(t, e)
-	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed || got.PRState != tickets.PROpen || got.Shipping != "" {
+	if got := ticketOf(t, e, ticket.ID); got.State != jobs.Failed || got.PRState != jobs.PROpen || got.Shipping != "" {
 		t.Fatalf("after check failure: %+v", got)
 	}
 
@@ -345,7 +347,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 
 	checkPRs(t, e)
 	got := ticketOf(t, e, ticket.ID)
-	if got.State != tickets.StateDone || got.PRState != tickets.PRMerged || got.PRStateAt == nil || !got.PRStateAt.Equal(merged) || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
+	if got.State != jobs.Done || got.PRState != jobs.PRMerged || got.PRStateAt == nil || !got.PRStateAt.Equal(merged) || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
 		t.Fatalf("after manual merge: %+v", got)
 	}
 	if reviewCalls != 1 {
@@ -378,7 +380,7 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 	checkPRs(t, e)
-	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed || got.PRState != tickets.PROpen {
+	if got := ticketOf(t, e, ticket.ID); got.State != jobs.Failed || got.PRState != jobs.PROpen {
 		t.Fatalf("after check failure: %+v", got)
 	}
 
@@ -388,7 +390,7 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 
 	checkPRs(t, e)
 	got := ticketOf(t, e, ticket.ID)
-	if got.State != tickets.StateFailed || got.PRState != tickets.PRClosed || got.PRStateAt == nil || !got.PRStateAt.Equal(closed) || got.MergedAt != nil {
+	if got.State != jobs.Failed || got.PRState != jobs.PRClosed || got.PRStateAt == nil || !got.PRStateAt.Equal(closed) || got.MergedAt != nil {
 		t.Fatalf("after manual close: %+v", got)
 	}
 
@@ -407,17 +409,17 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *testing.T) {
 	for name, outcome := range map[string]struct {
 		pr        forge.PR
-		wantState string
+		wantState jobs.PRState
 		wantMerge bool
 	}{
 		"merged": {
 			pr:        forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)},
-			wantState: tickets.PRMerged,
+			wantState: jobs.PRMerged,
 			wantMerge: true,
 		},
 		"closed": {
 			pr:        forge.PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 26, 12, 5, 0, 0, time.UTC)},
-			wantState: tickets.PRClosed,
+			wantState: jobs.PRClosed,
 			wantMerge: false,
 		},
 	} {
@@ -442,7 +444,7 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 			checkPRs(t, e)
 
 			got := ticketOf(t, e, ticket.ID)
-			if got.State != tickets.StateCancelled || got.PRState != outcome.wantState || got.PRStateAt == nil || !got.PRStateAt.Equal(outcome.pr.ChangedAt) || (got.MergedAt != nil) != outcome.wantMerge {
+			if got.State != jobs.Cancelled || got.PRState != outcome.wantState || got.PRStateAt == nil || !got.PRStateAt.Equal(outcome.pr.ChangedAt) || (got.MergedAt != nil) != outcome.wantMerge {
 				t.Fatalf("after %s: %+v", name, got)
 			}
 			if outcome.wantMerge && !got.MergedAt.Equal(outcome.pr.ChangedAt) {
@@ -466,18 +468,18 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		setup func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket tickets.Ticket)
-		want  string
+		want  jobs.State
 	}{
 		{
 			name: "failed",
 			setup: func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket tickets.Ticket) {
 				pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 				checkPRs(t, e)
-				if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed {
+				if got := ticketOf(t, e, ticket.ID); got.State != jobs.Failed {
 					t.Fatalf("setup failed: got state %s", got.State)
 				}
 			},
-			want: tickets.StateFailed,
+			want: jobs.Failed,
 		},
 		{
 			name: "cancelled",
@@ -486,7 +488,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			want: tickets.StateCancelled,
+			want: jobs.Cancelled,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -514,7 +516,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 				t.Fatalf("ship client called on %s job: looks=%d merged=%v updated=%d", tc.name, pull.Looks, pull.Merged, pull.Updated)
 			}
 			got := ticketOf(t, e, ticket.ID)
-			if got.State != tc.want || got.PRState != tickets.PROpen || got.StewardRetries != 0 {
+			if got.State != tc.want || got.PRState != jobs.PROpen || got.StewardRetries != 0 {
 				t.Fatalf("after CheckPRs on %s job: %+v", tc.name, got)
 			}
 
@@ -529,7 +531,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 				t.Fatalf("ship client called on %s job with green checks: looks=%d merged=%v updated=%d", tc.name, pull.Looks, pull.Merged, pull.Updated)
 			}
 			got = ticketOf(t, e, ticket.ID)
-			if got.State != tc.want || got.PRState != tickets.PROpen || got.StewardRetries != 0 {
+			if got.State != tc.want || got.PRState != jobs.PROpen || got.StewardRetries != 0 {
 				t.Fatalf("after second CheckPRs on %s job: %+v", tc.name, got)
 			}
 		})
@@ -543,7 +545,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 	merged := time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: merged.Add(-time.Hour)}
 	checkPRs(t, e)
-	if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateDone || got.PRNumber != 42 || got.PRState != tickets.PRMerged {
+	if got := ticketOf(t, e, ticket.ID); got.State != jobs.Done || got.PRNumber != 42 || got.PRState != jobs.PRMerged {
 		t.Fatalf("after merge: %+v", got)
 	}
 
@@ -558,12 +560,12 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 	}
 	req := assignRun(t, e)
-	if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "tests failed"}); err != nil {
+	if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "tests failed"}); err != nil {
 		t.Fatal(err)
 	}
 
 	got := ticketOf(t, e, ticket.ID)
-	if got.State != tickets.StateFailed || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
+	if got.State != jobs.Failed || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
 		t.Fatalf("after failed rerun: %+v", got)
 	}
 	if reviewCalls != 0 {
@@ -574,7 +576,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 	github.calls = 0
 	checkPRs(t, e)
 	got = ticketOf(t, e, ticket.ID)
-	if got.State != tickets.StateFailed || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
+	if got.State != jobs.Failed || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
 		t.Fatalf("after CheckPRs: %+v", got)
 	}
 	if github.calls != 0 {
@@ -614,7 +616,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			}
 
 			// Reply to the job; the rerun finishes no_change without opening a new PR.
-			if _, err := e.Store.Reply(t.Context(), ticket.ID, "alice", []tickets.Comment{{Body: "Please double-check this."}}); err != nil {
+			if _, err := e.Store.Reply(t.Context(), ticket.ID, "alice", []jobs.Comment{{Body: "Please double-check this."}}); err != nil {
 				t.Fatal(err)
 			}
 			var reviewCalls int
@@ -628,7 +630,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			}
 
 			got := ticketOf(t, e, ticket.ID)
-			if got.State != tickets.StateDone || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
+			if got.State != jobs.Done || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
 				t.Fatalf("after no_change reply: %+v", got)
 			}
 			if reviewCalls != 0 {
@@ -642,16 +644,16 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			}
 
 			// The rerun's stored report must remain no_change (not relabelled to merged).
-			runs, err := e.Store.Runs(t.Context(), ticket.ID)
-			if err != nil || len(runs) != 2 || runs[1].Report == nil || runs[1].Report.Outcome != runnerv1.OutcomeNoChange {
-				t.Fatalf("runs = %+v, err = %v", runs, err)
+			runList, err := e.Store.Runs(t.Context(), ticket.ID)
+			if err != nil || len(runList) != 2 || runList[1].Report == nil || runList[1].Report.Outcome != runnerv1.OutcomeNoChange {
+				t.Fatalf("runs = %+v, err = %v", runList, err)
 			}
 
 			// CheckPRs must leave the finished job untouched.
 			github.calls = 0
 			checkPRs(t, e)
 			got = ticketOf(t, e, ticket.ID)
-			if got.State != tickets.StateDone || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
+			if got.State != jobs.Done || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
 				t.Fatalf("after CheckPRs: %+v", got)
 			}
 		})
@@ -676,7 +678,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		prReady(t, e, ticket)
 
 		got := ticketOf(t, e, ticket.ID)
-		if got.State != tickets.StatePRReady || got.PRNumber != 43 || got.PRState != tickets.PROpen {
+		if got.State != jobs.PRReady || got.PRNumber != 43 || got.PRState != jobs.PROpen {
 			t.Fatalf("after new PR: %+v", got)
 		}
 		all := messages(t, e, ticket.ID)
@@ -706,7 +708,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
-		if got.State != tickets.StateDone || got.PRNumber != 43 || got.PRState != tickets.PRMerged || got.MergedAt == nil || !got.MergedAt.Equal(secondMerged) {
+		if got.State != jobs.Done || got.PRNumber != 43 || got.PRState != jobs.PRMerged || got.MergedAt == nil || !got.MergedAt.Equal(secondMerged) {
 			t.Fatalf("after new merged PR: %+v", got)
 		}
 		if reviewedPR != 43 {
@@ -724,18 +726,18 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		}
 		github.pr = forge.PR{Number: 43}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "ci failed"}); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "ci failed"}); err != nil {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
-		if got.State != tickets.StateFailed || got.PRNumber != 43 {
+		if got.State != jobs.Failed || got.PRNumber != 43 {
 			t.Fatalf("after failed rerun with new open PR: %+v", got)
 		}
 		merged := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
 		github.pr = forge.PR{Number: 43, Merged: true, ChangedAt: merged}
 		checkPRs(t, e)
 		got = ticketOf(t, e, ticket.ID)
-		if got.State != tickets.StateDone || got.PRNumber != 43 || got.PRState != tickets.PRMerged {
+		if got.State != jobs.Done || got.PRNumber != 43 || got.PRState != jobs.PRMerged {
 			t.Fatalf("after human merged #43: %+v", got)
 		}
 	})
@@ -750,10 +752,10 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: tickets.RunFailed, Error: "boom"}); err != nil {
+		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"}); err != nil {
 			t.Fatal(err)
 		}
-		if got := ticketOf(t, e, ticket.ID); got.State != tickets.StateFailed || got.PRNumber != 0 {
+		if got := ticketOf(t, e, ticket.ID); got.State != jobs.Failed || got.PRNumber != 0 {
 			t.Fatalf("after first rerun: %+v", got)
 		}
 
@@ -766,7 +768,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
-		if got.State != tickets.StateDone || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
+		if got.State != jobs.Done || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
 			t.Fatalf("after second rerun: %+v", got)
 		}
 	})
@@ -782,12 +784,12 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		// Someone reopens PR #42 on GitHub before the rerun completes.
 		github.pr = forge.PR{Number: 42}
 		prReady(t, e, ticket)
-		if got := ticketOf(t, e, ticket.ID); got.State != tickets.StatePRReady || got.PRNumber != 42 || got.PRState != tickets.PROpen {
+		if got := ticketOf(t, e, ticket.ID); got.State != jobs.PRReady || got.PRNumber != 42 || got.PRState != jobs.PROpen {
 			t.Fatalf("after reopened PR: %+v", got)
 		}
 
 		// Replying while #42 is open keeps it attached; merging during the run records it.
-		if _, err := e.Store.Reply(t.Context(), ticket.ID, "alice", []tickets.Comment{{Body: "Merge it"}}); err != nil {
+		if _, err := e.Store.Reply(t.Context(), ticket.ID, "alice", []jobs.Comment{{Body: "Merge it"}}); err != nil {
 			t.Fatal(err)
 		}
 		merged := time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)
@@ -797,7 +799,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := ticketOf(t, e, ticket.ID)
-		if got.State != tickets.StateDone || got.PRNumber != 42 || got.PRState != tickets.PRMerged || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
+		if got.State != jobs.Done || got.PRNumber != 42 || got.PRState != jobs.PRMerged || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
 			t.Fatalf("after merging reopened PR: %+v", got)
 		}
 	})

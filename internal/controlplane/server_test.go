@@ -21,6 +21,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -310,7 +312,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 
 	run := f.queueRun(t)
 	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{
-		State: tickets.RunFailed,
+		State: string(runs.Failed),
 		Error: "private failure details",
 	})
 	if response.StatusCode != http.StatusNoContent {
@@ -320,7 +322,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	select {
 	case payload := <-received:
 		wantURL := "https://jidoka.example.com/#/jobs/" + run.TicketID
-		if payload["ticket_id"] != run.TicketID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != tickets.StateFailed || payload["created_by"] != "alice" || payload["url"] != wantURL {
+		if payload["ticket_id"] != run.TicketID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != string(jobs.Failed) || payload["created_by"] != "alice" || payload["url"] != wantURL {
 			t.Fatalf("payload = %+v", payload)
 		}
 		text, _ := payload["text"].(string)
@@ -397,7 +399,7 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 	}
 	pollResp.Body.Close()
 
-	compBody, _ := json.Marshal(runnerv1.Completion{State: tickets.RunFailed, Error: "boom"})
+	compBody, _ := json.Marshal(runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
 	compReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runs/"+run.RunID+"/complete", bytes.NewReader(compBody))
 	compReq.Header.Set("Authorization", "Bearer "+token)
 	compReq.Header.Set("Content-Type", "application/json")
@@ -503,7 +505,7 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 	}
 	pollResp.Body.Close()
 
-	compBody, _ := json.Marshal(runnerv1.Completion{State: tickets.RunFailed, Error: "boom"})
+	compBody, _ := json.Marshal(runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
 	compReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runs/"+run.RunID+"/complete", bytes.NewReader(compBody))
 	compReq.Header.Set("Authorization", "Bearer "+token)
 	compReq.Header.Set("Content-Type", "application/json")

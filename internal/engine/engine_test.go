@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -82,7 +84,7 @@ func prompt(t *testing.T, request *runnerv1.RunRequest) string {
 	return request.Prompt
 }
 
-func state(t *testing.T, e *Engine, id string) string {
+func state(t *testing.T, e *Engine, id string) jobs.State {
 	t.Helper()
 	ticket, err := e.Store.Ticket(t.Context(), id)
 	if err != nil {
@@ -106,7 +108,7 @@ func lastMessage(t *testing.T, e *Engine, id string) string {
 }
 
 func succeed(outcome, summary string) runnerv1.Completion {
-	return runnerv1.Completion{State: tickets.RunSucceeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}}
+	return runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: outcome, Summary: summary}}
 }
 
 func TestAssignBuildsTheRunRequest(t *testing.T) {
@@ -209,7 +211,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 				t.Fatalf("request = %+v, err = %v", request, err)
 			}
 			if test.fails {
-				if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != tickets.StateFailed || !strings.Contains(message, `step "work" may run 2h0m0s`) {
+				if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != jobs.Failed || !strings.Contains(message, `step "work" may run 2h0m0s`) {
 					t.Fatalf("message = %q", message)
 				}
 			}
@@ -242,7 +244,7 @@ func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
-	if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != tickets.StateFailed || !strings.Contains(message, "bot account") {
+	if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != jobs.Failed || !strings.Contains(message, "bot account") {
 		t.Fatalf("message = %q", message)
 	}
 }
@@ -259,7 +261,7 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateFailed {
+	if got := state(t, e, ticket.ID); got != jobs.Failed {
 		t.Fatalf("state = %q", got)
 	}
 	if message := lastMessage(t, e, ticket.ID); !strings.Contains(message, "not installed on owner/repo") {
@@ -280,7 +282,7 @@ func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
-	if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != tickets.StateFailed || !strings.Contains(message, "cannot reach the repository") || !strings.Contains(message, "codeberg.org/owner/repo") {
+	if message := lastMessage(t, e, ticket.ID); state(t, e, ticket.ID) != jobs.Failed || !strings.Contains(message, "cannot reach the repository") || !strings.Contains(message, "codeberg.org/owner/repo") {
 		t.Fatalf("message = %q", message)
 	}
 }
@@ -315,9 +317,9 @@ func TestTickQueuesOneRunPerTicket(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runs, err := e.Store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runs) != 1 || runs[0].Status != tickets.RunQueued || runs[0].Kind != tickets.RunKindAgent {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	runList, err := e.Store.Runs(t.Context(), ticket.ID)
+	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != tickets.RunKindAgent {
+		t.Fatalf("runs = %+v, err = %v", runList, err)
 	}
 }
 
@@ -355,9 +357,9 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		}
 		// The run's own report carries the same outcome, so the job page and
 		// the API agree with the ticket.
-		runs, err := e.Store.Runs(t.Context(), ticket.ID)
-		if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Outcome+": Done" != test.want {
-			t.Fatalf("pr %+v: runs = %+v, err = %v", test.pr, runs, err)
+		runList, err := e.Store.Runs(t.Context(), ticket.ID)
+		if err != nil || len(runList) != 1 || runList[0].Report == nil || runList[0].Report.Outcome+": Done" != test.want {
+			t.Fatalf("pr %+v: runs = %+v, err = %v", test.pr, runList, err)
 		}
 	}
 }
@@ -368,22 +370,22 @@ func TestReportRows(t *testing.T) {
 		name       string
 		completion runnerv1.Completion
 		pr         *forge.PR
-		want       string
+		want       jobs.State
 		message    string
 	}{
-		{"pr ready with PR", succeed("pr_ready", "Opened"), found, tickets.StatePRReady, ""},
-		{"pr ready without PR", succeed("pr_ready", "Opened"), nil, tickets.StateFailed, "Reported a PR but none is open for this branch."},
-		{"pr ready with only a closed PR", succeed("pr_ready", "Opened"), &forge.PR{Number: 42, Closed: true}, tickets.StateFailed, "Reported a PR but none is open for this branch."},
-		{"no change", succeed("no_change", "Nothing to do"), nil, tickets.StateDone, "Nothing to do"},
-		{"no change with an open PR", succeed("no_change", "Left open: needs a decision"), found, tickets.StatePRReady, "Left open: needs a decision"},
-		{"no change with a merged PR", succeed("no_change", "Merged"), &forge.PR{Number: 42, Merged: true}, tickets.StateDone, "Merged"},
-		{"no change with a closed PR", succeed("no_change", "Closed"), &forge.PR{Number: 42, Closed: true}, tickets.StateDone, "Closed"},
-		{"failed report", succeed("failed", "Tests cannot run"), nil, tickets.StateFailed, "Tests cannot run"},
-		{"no report", runnerv1.Completion{State: tickets.RunSucceeded}, nil, tickets.StateFailed, "The run ended without a report: succeeded"},
-		{"malformed report", succeed("complete", "old"), nil, tickets.StateFailed, "The run ended without a report: report outcome"},
-		{"run failed", runnerv1.Completion{State: tickets.RunFailed, Error: "exit 7"}, nil, tickets.StateFailed, "The run ended without a report: exit 7"},
-		{"run failed with report", runnerv1.Completion{State: tickets.RunFailed, Error: "step check: exit 1", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Check test failed: https://ci.example.test/1"}}, found, tickets.StateFailed, "Check test failed: https://ci.example.test/1"},
-		{"deadline", runnerv1.Completion{State: tickets.RunTimedOut, Error: "command exceeded timeout"}, nil, tickets.StateFailed, "The run ended without a report: command exceeded"},
+		{"pr ready with PR", succeed("pr_ready", "Opened"), found, jobs.PRReady, ""},
+		{"pr ready without PR", succeed("pr_ready", "Opened"), nil, jobs.Failed, "Reported a PR but none is open for this branch."},
+		{"pr ready with only a closed PR", succeed("pr_ready", "Opened"), &forge.PR{Number: 42, Closed: true}, jobs.Failed, "Reported a PR but none is open for this branch."},
+		{"no change", succeed("no_change", "Nothing to do"), nil, jobs.Done, "Nothing to do"},
+		{"no change with an open PR", succeed("no_change", "Left open: needs a decision"), found, jobs.PRReady, "Left open: needs a decision"},
+		{"no change with a merged PR", succeed("no_change", "Merged"), &forge.PR{Number: 42, Merged: true}, jobs.Done, "Merged"},
+		{"no change with a closed PR", succeed("no_change", "Closed"), &forge.PR{Number: 42, Closed: true}, jobs.Done, "Closed"},
+		{"failed report", succeed("failed", "Tests cannot run"), nil, jobs.Failed, "Tests cannot run"},
+		{"no report", runnerv1.Completion{State: string(runs.Succeeded)}, nil, jobs.Failed, "The run ended without a report: succeeded"},
+		{"malformed report", succeed("complete", "old"), nil, jobs.Failed, "The run ended without a report: report outcome"},
+		{"run failed", runnerv1.Completion{State: string(runs.Failed), Error: "exit 7"}, nil, jobs.Failed, "The run ended without a report: exit 7"},
+		{"run failed with report", runnerv1.Completion{State: string(runs.Failed), Error: "step check: exit 1", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Check test failed: https://ci.example.test/1"}}, found, jobs.Failed, "Check test failed: https://ci.example.test/1"},
+		{"deadline", runnerv1.Completion{State: string(runs.TimedOut), Error: "command exceeded timeout"}, nil, jobs.Failed, "The run ended without a report: command exceeded"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
@@ -406,7 +408,7 @@ func TestReportRows(t *testing.T) {
 			// A job that merged its own pull request counts as merged.
 			merged := test.pr != nil && test.pr.Merged
 			figures, err := e.Store.TicketFigures(t.Context(), ticket.ID)
-			if err != nil || figures.Merged != merged || (got.PRState == tickets.PRMerged) != merged {
+			if err != nil || figures.Merged != merged || (got.PRState == jobs.PRMerged) != merged {
 				t.Fatalf("merged = %v, pr state = %q, err = %v, want merged %v", figures.Merged, got.PRState, err, merged)
 			}
 		})
@@ -414,14 +416,14 @@ func TestReportRows(t *testing.T) {
 }
 
 func TestAutomationNeverWaitsForAPerson(t *testing.T) {
-	for _, completion := range []runnerv1.Completion{succeed("failed", "Broken"), succeed("pr_ready", "Opened"), {State: tickets.RunFailed, Error: "exit 1"}} {
+	for _, completion := range []runnerv1.Completion{succeed("failed", "Broken"), succeed("pr_ready", "Opened"), {State: string(runs.Failed), Error: "exit 1"}} {
 		e := newEngine(t)
 		ticket := newTicket(t, e, "schedule:nightly")
 		request := assignRun(t, e)
 		if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
 			t.Fatal(err)
 		}
-		if got := state(t, e, ticket.ID); got != tickets.StateFailed {
+		if got := state(t, e, ticket.ID); got != jobs.Failed {
 			t.Fatalf("%+v: state = %s", completion, got)
 		}
 	}
@@ -433,11 +435,11 @@ func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	e := newEngine(t)
 	ticket := newTicket(t, e, "api")
 	request := assignRun(t, e)
-	completion := runnerv1.Completion{State: tickets.RunFailed, Error: "step publish: GitHub rejected the push", Patch: []byte("Subject: [PATCH] Use Postgres\n")}
+	completion := runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: []byte("Subject: [PATCH] Use Postgres\n")}
 	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
 		t.Fatal(err)
 	}
-	want := "The run ended without a report: step publish: GitHub rejected the push. " + PatchSaved
+	want := "The run ended without a report: step publish: GitHub rejected the push. " + jobs.PatchSaved
 	if message := lastMessage(t, e, ticket.ID); message != want {
 		t.Fatalf("message = %q\nwant %q", message, want)
 	}
@@ -450,7 +452,7 @@ func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 	e := newEngine(t)
 	newTicket(t, e, "api")
 	request := assignRun(t, e)
-	completion := runnerv1.Completion{State: tickets.RunFailed, Patch: make([]byte, runnerv1.MaxPatchBytes+1)}
+	completion := runnerv1.Completion{State: string(runs.Failed), Patch: make([]byte, runnerv1.MaxPatchBytes+1)}
 	if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
@@ -486,13 +488,13 @@ func TestPRLookupFailureLeavesRunActiveSoRunnerRetries(t *testing.T) {
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err == nil {
 		t.Fatal("lookup failure hidden")
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateWorking {
+	if got := state(t, e, ticket.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateDone {
+	if got := state(t, e, ticket.ID); got != jobs.Done {
 		t.Fatalf("state = %s", got)
 	}
 }
@@ -501,14 +503,14 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	e := newEngine(t)
 	ticket := newTicket(t, e, "api")
 	first := assignRun(t, e)
-	if err := e.Complete(t.Context(), first.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
+	if err := e.Complete(t.Context(), first.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateWorking {
+	if got := state(t, e, ticket.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
 	run, _ := e.Store.Run(t.Context(), first.RunID)
-	if run.Status != tickets.RunInterrupted {
+	if run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}
 	second := assignRun(t, e)
@@ -522,14 +524,14 @@ func TestALostRunnerIsRetriedAtMostThreeTimes(t *testing.T) {
 	ticket := newTicket(t, e, "api")
 	for range maxAttempts {
 		request := assignRun(t, e)
-		if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
+		if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateFailed {
+	if got := state(t, e, ticket.ID); got != jobs.Failed {
 		t.Fatalf("state = %s", got)
 	}
 	if message := lastMessage(t, e, ticket.ID); !strings.Contains(message, "Stopped after 3 attempts") {
@@ -546,7 +548,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 		if err := e.Complete(t.Context(), request.RunID, succeed(outcome, "Summary")); err != nil {
 			t.Fatal(err)
 		}
-		if got := state(t, e, ticket.ID); got == tickets.StateWorking {
+		if got := state(t, e, ticket.ID); got == jobs.Working {
 			t.Fatalf("%s: the job is still working", outcome)
 		}
 	}
@@ -568,7 +570,7 @@ func TestMissingPresetFailsTheJob(t *testing.T) {
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateFailed {
+	if got := state(t, e, ticket.ID); got != jobs.Failed {
 		t.Fatalf("state = %s", got)
 	}
 	if message := lastMessage(t, e, ticket.ID); !strings.Contains(message, "default") {
@@ -586,7 +588,7 @@ func TestPresetRemovedAfterQueueingFailsTheJob(t *testing.T) {
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateFailed {
+	if got := state(t, e, ticket.ID); got != jobs.Failed {
 		t.Fatalf("state = %s", got)
 	}
 }
@@ -604,10 +606,10 @@ func TestRunnerIsToldToStopAfterCancel(t *testing.T) {
 	if cancel, err := e.Heartbeat(t.Context(), request.RunID); err != nil || !cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
+	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateCancelled {
+	if got := state(t, e, ticket.ID); got != jobs.Cancelled {
 		t.Fatalf("state = %s", got)
 	}
 }

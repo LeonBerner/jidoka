@@ -13,6 +13,8 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -88,15 +90,15 @@ func TestJobStateFollowsTheTicket(t *testing.T) {
 		running bool
 		want    jidokav1.JobState
 	}{
-		{tickets.StateWorking, false, jidokav1.JobState_JOB_STATE_QUEUED},
-		{tickets.StateWorking, true, jidokav1.JobState_JOB_STATE_RUNNING},
-		{tickets.StateWaiting, false, jidokav1.JobState_JOB_STATE_WAITING},
-		{tickets.StatePRReady, false, jidokav1.JobState_JOB_STATE_PR_READY},
-		{tickets.StateDone, false, jidokav1.JobState_JOB_STATE_DONE},
-		{tickets.StateFailed, false, jidokav1.JobState_JOB_STATE_FAILED},
-		{tickets.StateCancelled, false, jidokav1.JobState_JOB_STATE_CANCELLED},
+		{string(jobs.Working), false, jidokav1.JobState_JOB_STATE_QUEUED},
+		{string(jobs.Working), true, jidokav1.JobState_JOB_STATE_RUNNING},
+		{string(jobs.Waiting), false, jidokav1.JobState_JOB_STATE_WAITING},
+		{string(jobs.PRReady), false, jidokav1.JobState_JOB_STATE_PR_READY},
+		{string(jobs.Done), false, jidokav1.JobState_JOB_STATE_DONE},
+		{string(jobs.Failed), false, jidokav1.JobState_JOB_STATE_FAILED},
+		{string(jobs.Cancelled), false, jidokav1.JobState_JOB_STATE_CANCELLED},
 	} {
-		if got := jobStateOf(tickets.Ticket{State: test.state}, test.running); got != test.want {
+		if got := jobStateOf(tickets.Ticket{Job: jobs.Job{State: jobs.State(test.state)}}, test.running); got != test.want {
 			t.Errorf("%s running=%v = %s, want %s", test.state, test.running, got, test.want)
 		}
 	}
@@ -161,7 +163,7 @@ func TestJobShowsProgressTokensAndCost(t *testing.T) {
 	}
 
 	tokens, cost := int64(1200), 0.42
-	completion := runnerv1.Completion{State: tickets.RunSucceeded, Tokens: &tokens, Cost: &cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
+	completion := runnerv1.Completion{State: string(runs.Succeeded), Tokens: &tokens, Cost: &cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("complete = %d: %s", response.StatusCode, body)
 	}
@@ -193,7 +195,7 @@ func TestJobCostMatchesTicketFigures(t *testing.T) {
 			t.Fatalf("poll = %d: %s", response.StatusCode, body)
 		}
 		tokens := int64(100)
-		completion := runnerv1.Completion{State: tickets.RunSucceeded, Tokens: &tokens, Cost: cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
+		completion := runnerv1.Completion{State: string(runs.Succeeded), Tokens: &tokens, Cost: cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
 		if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
 			t.Fatalf("complete = %d: %s", response.StatusCode, body)
 		}
@@ -244,15 +246,11 @@ func TestJobMergeGateIsSentOnceItRan(t *testing.T) {
 	}
 
 	// After persisting a merge-gate verdict, both the single and the list job carry it.
-	if _, _, err := f.store.Apply(t.Context(), created.Id, tickets.StateWorking, tickets.Transition{
-		State:    tickets.StatePRReady,
-		PRNumber: 91,
-		MergeGate: &tickets.MergeGate{
-			Decision: "human_review",
-			Risk:     "medium",
-			Reason:   "Modifies control plane HTTP response fields.",
-		},
-	}); err != nil {
+	if _, _, err := f.store.Apply(t.Context(), created.Id, prOpened(91, "", &jobs.MergeGate{
+		Decision: "human_review",
+		Risk:     "medium",
+		Reason:   "Modifies control plane HTTP response fields.",
+	})); err != nil {
 		t.Fatal(err)
 	}
 	check := func(where string, job *jidokav1.Job) {

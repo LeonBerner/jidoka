@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"strings"
 	"testing"
 
@@ -29,7 +31,7 @@ func prReady(t *testing.T, e *Engine, ticket tickets.Ticket) {
 	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StatePRReady {
+	if got := state(t, e, ticket.ID); got != jobs.PRReady {
 		t.Fatalf("state = %s", got)
 	}
 }
@@ -85,7 +87,7 @@ func TestInputDuringRunStartsTheNextRunAtOnce(t *testing.T) {
 	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateWorking {
+	if got := state(t, e, ticket.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
 	if next := assignRun(t, e); !strings.Contains(prompt(t, next), "Also this") {
@@ -110,7 +112,7 @@ func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, _ := e.Store.Ticket(t.Context(), ticket.ID)
-			if got.State != tickets.StateCancelled || lastMessage(t, e, ticket.ID) != "Cancelled by alice" {
+			if got.State != jobs.Cancelled || lastMessage(t, e, ticket.ID) != "Cancelled by alice" {
 				t.Fatalf("ticket = %+v, message = %q", got, lastMessage(t, e, ticket.ID))
 			}
 			if running != "" {
@@ -118,7 +120,7 @@ func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
 					t.Fatalf("cancel = %v, err = %v", cancel, err)
 				}
 			}
-			if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); err != tickets.ErrTicketEnded {
+			if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); !errors.Is(err, jobs.ErrEnded) {
 				t.Fatalf("error = %v", err)
 			}
 		})
@@ -138,7 +140,7 @@ func TestEndedTicketIgnoresEveryEvent(t *testing.T) {
 		t.Fatalf("added = %v, err = %v", added, err)
 	}
 	got, _ := e.Store.Ticket(t.Context(), ticket.ID)
-	if got.State != tickets.StateCancelled || got.MergedAt != nil || len(messages(t, e, ticket.ID)) != before {
+	if got.State != jobs.Cancelled || got.MergedAt != nil || len(messages(t, e, ticket.ID)) != before {
 		t.Fatalf("ticket = %+v", got)
 	}
 }

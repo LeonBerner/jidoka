@@ -2,6 +2,8 @@ package tickets
 
 import (
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"testing"
 	"time"
 
@@ -25,8 +27,8 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 
 	// No checkpoint before any run fails.
-	if _, _, err := store.LatestCheckpoint(t.Context(), ticket.ID); !errors.Is(err, ErrNoCheckpoint) {
-		t.Fatalf("LatestCheckpoint = %v, want ErrNoCheckpoint", err)
+	if _, _, err := store.LatestCheckpoint(t.Context(), ticket.ID); !errors.Is(err, jobs.ErrNoCheckpoint) {
+		t.Fatalf("LatestCheckpoint = %v, want jobs.ErrNoCheckpoint", err)
 	}
 
 	run1, err := store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
@@ -49,7 +51,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{
 		RunID:      run1.ID,
-		Status:     RunFailed,
+		Status:     runs.Failed,
 		FailedStep: "review",
 		Checkpoint: wantCP,
 		Stages: []runnerv1.StageResult{
@@ -57,18 +59,16 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 			{Name: "implement", Kind: "step", State: "succeeded"},
 			{Name: "review", Kind: "step", State: "failed", Error: "exit 1"},
 		},
-	}, func(Ticket, string) Transition {
-		return Transition{State: StateFailed, Message: "step review failed"}
-	}); err != nil {
+	}, failedWith("step review failed"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	runs, err := store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runs) != 1 {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	all, err := store.Runs(t.Context(), ticket.ID)
+	if err != nil || len(all) != 1 {
+		t.Fatalf("runs = %+v, err = %v", all, err)
 	}
-	if !runs[0].Checkpoint || runs[0].FailedStep != "review" {
-		t.Fatalf("run1 = %+v", runs[0])
+	if !all[0].Checkpoint || all[0].FailedStep != "review" {
+		t.Fatalf("run1 = %+v", all[0])
 	}
 
 	cpRunID, gotCP, err := store.LatestCheckpoint(t.Context(), ticket.ID)
@@ -84,12 +84,12 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resumedTicket.State != StateWorking {
+	if resumedTicket.State != jobs.Working {
 		t.Fatalf("resumedTicket.State = %q", resumedTicket.State)
 	}
 	// Cannot rerun while working.
-	if _, err := store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); !errors.Is(err, ErrStillWorking) {
-		t.Fatalf("expected ErrStillWorking, got %v", err)
+	if _, err := store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("expected jobs.ErrStillWorking, got %v", err)
 	}
 
 	run2, err := store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, "", nil)
@@ -104,21 +104,19 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("claim2 = %+v, err = %v", claim2, err)
 	}
 
-	// Succeed run2; afterwards LatestCheckpoint returns ErrNoCheckpoint because the latest run succeeded.
+	// Succeed run2; afterwards LatestCheckpoint returns jobs.ErrNoCheckpoint because the latest run succeeded.
 	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{
 		RunID:  run2.ID,
-		Status: RunSucceeded,
+		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "All good"},
-	}, func(Ticket, string) Transition {
-		return Transition{State: StateDone, Message: "All good"}
-	}); err != nil {
+	}, jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "All good"}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.LatestCheckpoint(t.Context(), ticket.ID); !errors.Is(err, ErrNoCheckpoint) {
-		t.Fatalf("expected ErrNoCheckpoint after succeeded run, got %v", err)
+	if _, _, err := store.LatestCheckpoint(t.Context(), ticket.ID); !errors.Is(err, jobs.ErrNoCheckpoint) {
+		t.Fatalf("expected jobs.ErrNoCheckpoint after succeeded run, got %v", err)
 	}
-	if _, err := store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); !errors.Is(err, ErrNoCheckpoint) {
-		t.Fatalf("expected ErrNoCheckpoint on RerunFromStep after succeeded run, got %v", err)
+	if _, err := store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); !errors.Is(err, jobs.ErrNoCheckpoint) {
+		t.Fatalf("expected jobs.ErrNoCheckpoint on RerunFromStep after succeeded run, got %v", err)
 	}
 
 	// Full Rerun clears resume state and queues a fresh run.
@@ -158,7 +156,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, Run,
 	}
 	if _, _, err := store.CompleteRun(t.Context(), RunCompletion{
 		RunID:      run1.ID,
-		Status:     RunFailed,
+		Status:     runs.Failed,
 		FailedStep: "review",
 		Checkpoint: &runnerv1.Checkpoint{
 			FailedStep: "review",
@@ -166,9 +164,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Ticket, Run,
 			BaseRef:    "origin/HEAD",
 			Patch:      []byte("patch-bytes"),
 		},
-	}, func(Ticket, string) Transition {
-		return Transition{State: StateFailed, Message: "step review failed"}
-	}); err != nil {
+	}, failedWith("step review failed"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.RerunFromStep(t.Context(), ticket.ID, "alice", "review"); err != nil {
@@ -203,19 +199,17 @@ func TestResumedRunWithMidRunInputClearsCheckpointFields(t *testing.T) {
 	}
 
 	// The resumed run succeeds with a PRReady transition, which CompleteRun converts
-	// to StateWorking because of the unconsumed mid-run input.
+	// to jobs.Working because of the unconsumed mid-run input.
 	updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{
 		RunID:  run2.ID,
-		Status: RunSucceeded,
+		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR"},
-	}, func(Ticket, string) Transition {
-		return Transition{State: StatePRReady, PRNumber: 42, Message: "Opened PR"}
-	})
+	}, jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR"}, PR: &jobs.PR{Number: 42}}, nil, nil)
 	if err != nil || !transitioned {
 		t.Fatalf("CompleteRun = transitioned:%v err:%v", transitioned, err)
 	}
-	if updated.State != StateWorking {
-		t.Fatalf("updated.State = %q, want %q", updated.State, StateWorking)
+	if updated.State != jobs.Working {
+		t.Fatalf("updated.State = %q, want %q", updated.State, jobs.Working)
 	}
 
 	// The follow-up run must not inherit the stale checkpoint fields from run1.
@@ -238,26 +232,31 @@ func TestResumedRunWithMidRunInputClearsCheckpointFields(t *testing.T) {
 func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		status     string
+		status     runs.State
 		wantRetain bool
 	}{
-		{name: "succeeded clears", status: RunSucceeded, wantRetain: false},
-		{name: "failed clears", status: RunFailed, wantRetain: false},
-		{name: "timed out clears", status: RunTimedOut, wantRetain: false},
-		{name: "interrupted retains", status: RunInterrupted, wantRetain: true},
-		{name: "runner stopped retains", status: RunCancelled, wantRetain: true},
+		{name: "succeeded clears", status: runs.Succeeded, wantRetain: false},
+		{name: "interrupted retains", status: runs.Cancelled, wantRetain: true},
+		{name: "runner stopped retains", status: runs.Cancelled, wantRetain: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := openStore(t)
-			ticket, run1, run2 := setupResumedRun(t, store, "api:status:"+tc.status)
+			ticket, run1, run2 := setupResumedRun(t, store, "api:status:"+string(tc.status))
 
+			// A run that succeeded leaves its job working when input arrived
+			// during the run: the job would be pr_ready, and goes back to work.
+			ended := endedAs(jobs.Working)
+			if tc.status == runs.Succeeded {
+				if _, added, err := store.AddInput(t.Context(), ticket.ID, Input{Kind: EntryComment, Author: "bob", Body: "Follow up", SourceKey: "api:mid-run"}); err != nil || !added {
+					t.Fatalf("AddInput = (%v, %v)", added, err)
+				}
+				ended = endedAs(jobs.PRReady)
+			}
 			updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{
 				RunID:  run2.ID,
 				Status: tc.status,
-			}, func(Ticket, string) Transition {
-				return Transition{State: StateWorking}
-			})
-			if err != nil || !transitioned || updated.State != StateWorking {
+			}, ended, nil, nil)
+			if err != nil || !transitioned || updated.State != jobs.Working {
 				t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 			}
 
@@ -273,6 +272,20 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 				if run3.ResumeFromStep != "" || run3.CheckpointRunID != "" {
 					t.Fatalf("run3 = %+v, want cleared resume fields", run3)
 				}
+			}
+		})
+	}
+
+	for _, status := range []runs.State{runs.Failed, runs.TimedOut} {
+		t.Run(string(status)+" fails the job and clears where to resume", func(t *testing.T) {
+			store := openStore(t)
+			ticket, _, run2 := setupResumedRun(t, store, "api:status:"+string(status))
+			updated, transitioned, err := store.CompleteRun(t.Context(), RunCompletion{RunID: run2.ID, Status: status}, failedWith("Tests fail."), nil, nil)
+			if err != nil || !transitioned || updated.State != jobs.Failed {
+				t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
+			}
+			if updated.ID != ticket.ID || updated.ResumeFromStep != "" || updated.ResumeCheckpointRun != "" {
+				t.Fatalf("resume = (%q, %q), want cleared", updated.ResumeFromStep, updated.ResumeCheckpointRun)
 			}
 		})
 	}

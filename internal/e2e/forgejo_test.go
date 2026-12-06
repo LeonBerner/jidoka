@@ -9,6 +9,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -56,11 +57,11 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 	eventually(t, "the control plane to read the pending check", func() bool {
 		return slices.ContainsFunc(server.Calls(), func(call string) bool { return strings.Contains(call, "/commits/") })
 	})
-	if ticket, _ := s.store.Ticket(t.Context(), id); ticket.State == tickets.StateDone {
+	if ticket, _ := s.store.Ticket(t.Context(), id); ticket.State == jobs.Done {
 		t.Fatal("the job finished while its check was pending")
 	}
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
-	finished := s.waitForState(t, id, tickets.StateDone)
+	finished := s.waitForState(t, id, jobs.Done)
 
 	if view := s.pullRequest(t, id); view.GetNumber() != 1 || view.GetUrl() != "https://forgejo.test/owner/app/pulls/1" {
 		t.Fatalf("ticket = PR #%d at %q", view.GetNumber(), view.GetUrl())
@@ -104,11 +105,11 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	s, server, app := startWithForgejo(t)
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
 	forgejoJob := s.runOn(t, "forgejo:1", "forgejo.test/owner/app")
-	s.waitForState(t, forgejoJob, tickets.StateDone)
+	s.waitForState(t, forgejoJob, jobs.Done)
 	forgejoCalls := len(server.Calls())
 
 	githubJob := s.runOn(t, "github:1", "owner/repo")
-	s.waitForState(t, githubJob, tickets.StateDone)
+	s.waitForState(t, githubJob, jobs.Done)
 
 	if view := s.pullRequest(t, githubJob); view.GetUrl() != "https://github.com/owner/repo/pull/7" {
 		t.Fatalf("GitHub job's PR = %q", view.GetUrl())
@@ -168,7 +169,7 @@ forges:
 	if job.Source != "forgejo" || job.Repo != "forgejo.test/owner/app" {
 		t.Fatalf("job = %+v", job)
 	}
-	s.waitForState(t, job.ID, tickets.StateDone)
+	s.waitForState(t, job.ID, jobs.Done)
 	// Finish closes the issue before it posts the closing comment, so wait
 	// for both.
 	eventually(t, "the issue to close with a closing comment", func() bool {

@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,26 +30,11 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 	future := newTicket(t, e, "api-future")
 	noTimeout := newTicket(t, e, "api-no-timeout")
 
-	tExp := now.Add(time.Hour)
-	tFuture := now.Add(3 * time.Hour)
-	if _, _, err := e.Store.Apply(t.Context(), expired.ID, tickets.StateWorking, tickets.Transition{
-		State: tickets.StateWaiting,
-		Gate:  &tickets.Gate{Step: "approve", Message: "Go?", TimeoutAt: &tExp},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := e.Store.Apply(t.Context(), future.ID, tickets.StateWorking, tickets.Transition{
-		State: tickets.StateWaiting,
-		Gate:  &tickets.Gate{Step: "approve", Message: "Go?", TimeoutAt: &tFuture},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := e.Store.Apply(t.Context(), noTimeout.ID, tickets.StateWorking, tickets.Transition{
-		State: tickets.StateWaiting,
-		Gate:  &tickets.Gate{Step: "approve", Message: "Go?"},
-	}); err != nil {
-		t.Fatal(err)
-	}
+	waitAtGates(t, e, map[string]jobs.Pause{
+		expired.ID:   {Step: "approve", Message: "Go?", Timeout: time.Hour},
+		future.ID:    {Step: "approve", Message: "Go?", Timeout: 3 * time.Hour},
+		noTimeout.ID: {Step: "approve", Message: "Go?"},
+	})
 
 	now = now.Add(2 * time.Hour)
 	if err := e.Tick(t.Context()); err != nil {
@@ -58,16 +45,16 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotExpired.State != tickets.StateCancelled || gotExpired.Gate == nil || gotExpired.Gate.Decision != tickets.GateDecisionTimedOut {
+	if gotExpired.State != jobs.Cancelled || gotExpired.Gate == nil || gotExpired.Gate.Decision != jobs.TimedOut {
 		t.Fatalf("expired ticket = %+v", gotExpired)
 	}
 	if msg := lastMessage(t, e, expired.ID); msg != "Gate timed out after 1h." {
 		t.Fatalf("expired message = %q, want %q", msg, "Gate timed out after 1h.")
 	}
-	if state(t, e, future.ID) != tickets.StateWaiting {
+	if state(t, e, future.ID) != jobs.Waiting {
 		t.Fatalf("future ticket state = %q, want waiting", state(t, e, future.ID))
 	}
-	if state(t, e, noTimeout.ID) != tickets.StateWaiting {
+	if state(t, e, noTimeout.ID) != jobs.Waiting {
 		t.Fatalf("noTimeout ticket state = %q, want waiting", state(t, e, noTimeout.ID))
 	}
 
@@ -105,11 +92,11 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	now = now.Add(15 * time.Minute)
 	cp := &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123", BaseRef: "origin/main"}
 	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-		State:      tickets.RunWaiting,
+		State:      string(runs.Waiting),
 		Checkpoint: cp,
 		Stages: []runnerv1.StageResult{
-			{Name: "checkout", Kind: "step", State: tickets.RunSucceeded},
-			{Name: "spec", Kind: "step", State: tickets.RunSucceeded},
+			{Name: "checkout", Kind: "step", State: string(runs.Succeeded)},
+			{Name: "spec", Kind: "step", State: string(runs.Succeeded)},
 		},
 	}); err != nil {
 		t.Fatalf("Complete(RunWaiting): %v", err)
@@ -119,7 +106,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paused.State != tickets.StateWaiting {
+	if paused.State != jobs.Waiting {
 		t.Fatalf("state = %q, want waiting", paused.State)
 	}
 	wantRemaining := (45 * time.Minute).Milliseconds()
@@ -145,7 +132,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	// Run 2 runs for another 20 minutes and hits a second gate -> 25m remaining.
 	now = now.Add(20 * time.Minute)
 	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{
-		State:      tickets.RunWaiting,
+		State:      string(runs.Waiting),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "def456", BaseRef: "origin/main"},
 	}); err != nil {
 		t.Fatalf("Complete(second RunWaiting): %v", err)
@@ -191,7 +178,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}
 		now = now.Add(45 * time.Minute)
 		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123", BaseRef: "origin/main"},
 		}); err != nil {
@@ -229,13 +216,13 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.State != tickets.StateWorking {
-			t.Fatalf("state = %q, want %q", got.State, tickets.StateWorking)
+		if got.State != jobs.Working {
+			t.Fatalf("state = %q, want %q", got.State, jobs.Working)
 		}
 		if got.RemainingTimeoutMillis != nil {
 			t.Fatalf("RemainingTimeoutMillis = %d, want nil", *got.RemainingTimeoutMillis)
 		}
-		if got.Gate == nil || got.Gate.Decision != tickets.GateDecisionApproved || got.Gate.DecidedBy != "alice" || got.Gate.Reason != "ship it" {
+		if got.Gate == nil || got.Gate.Decision != jobs.Approved || got.Gate.DecidedBy != "alice" || got.Gate.Reason != "ship it" {
 			t.Fatalf("gate history = %+v, want preserved approval", got.Gate)
 		}
 
@@ -252,7 +239,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		// If Run 3 pauses at a gate after 20m, remaining budget is computed from full 60m (40m), not stale 15m.
 		now = now.Add(20 * time.Minute)
 		if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "def456", BaseRef: "origin/main"},
 		}); err != nil {
@@ -292,7 +279,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		req1 := assignRun(t, e)
 		now = now.Add(30 * time.Minute)
 		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 		}); err != nil {
@@ -348,7 +335,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		req1 := assignRun(t, e)
 		now = now.Add(45 * time.Minute)
 		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 		}); err != nil {
@@ -365,7 +352,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}
 
 		// Runner shutdown reports RunCancelled on a working ticket -> RunInterrupted.
-		if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: tickets.RunCancelled}); err != nil {
+		if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 			t.Fatalf("Complete(RunCancelled): %v", err)
 		}
 		req3 := assignRun(t, e)
@@ -394,7 +381,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	// Run consumes entire 1h budget before pausing at gate.
 	now = now.Add(65 * time.Minute)
 	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
-		State:      tickets.RunWaiting,
+		State:      string(runs.Waiting),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc123"},
 	}); err != nil {
 		t.Fatalf("Complete(RunWaiting): %v", err)
@@ -418,8 +405,8 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	if err != nil || req2 != nil {
 		t.Fatalf("Assign with exhausted budget = (%+v, %v), want (nil, nil)", req2, err)
 	}
-	if got := state(t, e, ticket.ID); got != tickets.StateFailed {
-		t.Fatalf("state = %q, want %q", got, tickets.StateFailed)
+	if got := state(t, e, ticket.ID); got != jobs.Failed {
+		t.Fatalf("state = %q, want %q", got, jobs.Failed)
 	}
 	if msg := lastMessage(t, e, ticket.ID); msg == "" {
 		t.Fatal("expected failure message when budget exhausted")
@@ -456,7 +443,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 
 	now = now.Add(10 * time.Minute)
 	if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
-		State:       tickets.RunWaiting,
+		State:       string(runs.Waiting),
 		GateStep:    "approve-spec",
 		GateDetails: "# Spec\nBuild it.",
 		Checkpoint: &runnerv1.Checkpoint{
@@ -467,8 +454,8 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 			ControlFiles: map[string]string{"spec.md": "# Spec\nBuild it.\n"},
 		},
 		Stages: []runnerv1.StageResult{
-			{Name: "checkout", Kind: "step", State: tickets.RunSucceeded},
-			{Name: "spec", Kind: "step", State: tickets.RunSucceeded},
+			{Name: "checkout", Kind: "step", State: string(runs.Succeeded)},
+			{Name: "spec", Kind: "step", State: string(runs.Succeeded)},
 			{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
 			{Name: "implement", Kind: "step", State: runnerv1.StageSkipped},
 		},
@@ -489,7 +476,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.State != tickets.StateWaiting || got.Gate == nil {
+	if got.State != jobs.Waiting || got.Gate == nil {
 		t.Fatalf("ticket = %+v", got)
 	}
 	if got.Gate.Step != "approve-spec" || got.Gate.Message != "Build this spec?" || got.Gate.Details != "# Spec\nBuild it." {
@@ -541,7 +528,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		}
 		req := assignRun(t, e)
 		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-prod",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
 		}); err != nil {
@@ -552,16 +539,16 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.State != tickets.StateFailed {
-			t.Fatalf("state = %q, want %q", got.State, tickets.StateFailed)
+		if got.State != jobs.Failed {
+			t.Fatalf("state = %q, want %q", got.State, jobs.Failed)
 		}
 		wantMsg := `Gate "approve-prod" has no timeout and cannot pause an automated job.`
 		if msg := lastMessage(t, e, tk.ID); msg != wantMsg {
 			t.Fatalf("message = %q, want %q", msg, wantMsg)
 		}
-		runs, err := e.Store.Runs(t.Context(), tk.ID)
-		if err != nil || len(runs) != 1 || runs[0].Status != tickets.RunFailed || runs[0].FailedStep != "approve-prod" {
-			t.Fatalf("runs = %+v, err = %v", runs, err)
+		runList, err := e.Store.Runs(t.Context(), tk.ID)
+		if err != nil || len(runList) != 1 || runList[0].Status != runs.Failed || runList[0].FailedStep != "approve-prod" {
+			t.Fatalf("runs = %+v, err = %v", runList, err)
 		}
 	})
 
@@ -603,7 +590,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		}
 		req := assignRun(t, e)
 		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
-			State:       tickets.RunWaiting,
+			State:       string(runs.Waiting),
 			GateStep:    "approve-prod",
 			GateDetails: "smoke passed",
 			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
@@ -615,7 +602,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.State != tickets.StateWaiting || got.Gate == nil {
+		if got.State != jobs.Waiting || got.Gate == nil {
 			t.Fatalf("ticket = %+v", got)
 		}
 		if got.Gate.Step != "approve-prod" || got.Gate.Message != "Promote?" || got.Gate.Details != "smoke passed" {
@@ -765,7 +752,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded.State != tickets.StateWaiting || reloaded.Gate == nil || reloaded.Gate.Step != "approve-spec" || reloaded.Gate.Message != "Build this spec?" || !strings.Contains(reloaded.Gate.Details, "Ship feature.") {
+	if reloaded.State != jobs.Waiting || reloaded.Gate == nil || reloaded.Gate.Step != "approve-spec" || reloaded.Gate.Message != "Build this spec?" || !strings.Contains(reloaded.Gate.Details, "Ship feature.") {
 		t.Fatalf("reloaded ticket = %+v", reloaded)
 	}
 
@@ -810,8 +797,8 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if final.State != tickets.StateDone {
-		t.Fatalf("final.State = %q, want %q", final.State, tickets.StateDone)
+	if final.State != jobs.Done {
+		t.Fatalf("final.State = %q, want %q", final.State, jobs.Done)
 	}
 }
 
@@ -854,7 +841,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 	t.Run("missing run returns ErrNotFound", func(t *testing.T) {
 		e := newEngine(t)
 		err := e.Complete(t.Context(), "run_missing", runnerv1.Completion{
-			State:    tickets.RunWaiting,
+			State:    string(runs.Waiting),
 			GateStep: "approve-spec",
 		})
 		if !errors.Is(err, tickets.ErrNotFound) {
@@ -893,7 +880,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 		transientErr := context.DeadlineExceeded
 		ctx := &failFirstContext{Context: t.Context(), err: transientErr}
 		err = e.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-prod",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
 		})
@@ -906,27 +893,50 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.State != tickets.StateWorking {
-			t.Fatalf("state after transient error = %q, want %q", got.State, tickets.StateWorking)
+		if got.State != jobs.Working {
+			t.Fatalf("state after transient error = %q, want %q", got.State, jobs.Working)
 		}
 		run, err := e.Store.Run(t.Context(), req.RunID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if run.Status != tickets.RunRunning {
-			t.Fatalf("run.Status = %q, want %q", run.Status, tickets.RunRunning)
+		if run.Status != runs.Running {
+			t.Fatalf("run.Status = %q, want %q", run.Status, runs.Running)
 		}
 
 		// Retrying once the transient error clears enforces the automation rule cleanly.
 		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
-			State:      tickets.RunWaiting,
+			State:      string(runs.Waiting),
 			GateStep:   "approve-prod",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
 		}); err != nil {
 			t.Fatalf("Complete retry: %v", err)
 		}
-		if got := state(t, e, tk.ID); got != tickets.StateFailed {
-			t.Fatalf("state after retry = %q, want %q", got, tickets.StateFailed)
+		if got := state(t, e, tk.ID); got != jobs.Failed {
+			t.Fatalf("state after retry = %q, want %q", got, jobs.Failed)
 		}
 	})
+}
+
+// waitAtGates claims a run for each ticket and ends it waiting at its gate, so
+// the tickets wait the way a run that reached a gate leaves them. The store
+// clock gives each gate its timeout from the time the run stopped.
+func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
+	t.Helper()
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for range gates {
+		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+		if err != nil || request == nil {
+			t.Fatalf("request = %v, err = %v", request, err)
+		}
+		pause, ok := gates[request.TicketID]
+		if !ok {
+			t.Fatalf("run %s is for ticket %s, which has no gate", request.RunID, request.TicketID)
+		}
+		if _, _, err := e.Store.CompleteRun(t.Context(), tickets.RunCompletion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

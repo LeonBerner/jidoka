@@ -26,9 +26,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -374,7 +375,7 @@ steps:
 // as the test binary may run, not a fixed time, so a slow machine only makes it
 // slower. It fails at once when the ticket ends in another final state, so a
 // broken run does not wait out the deadline.
-func (s *system) waitForState(t *testing.T, id, want string) tickets.Ticket {
+func (s *system) waitForState(t *testing.T, id string, want jobs.State) tickets.Ticket {
 	t.Helper()
 	deadline := waitDeadline(t)
 	for {
@@ -410,16 +411,16 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	s := start(t)
 	created := s.createPromptJob(t, "linear:ENG-1", "default", "Add a thing\n\nTHE REQUEST")
 
-	finished := s.waitForState(t, created.Id, tickets.StateDone)
+	finished := s.waitForState(t, created.Id, jobs.Done)
 	if view := s.job(t, created.Id); view.State != jidokav1.JobState_JOB_STATE_DONE || view.PullRequest.GetNumber() != 7 || view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_APPROVE || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_LOW || view.MergeGate.GetReason() != "Low-risk change covered by tests." {
 		t.Fatalf("job = %v", view)
 	}
-	runs, err := s.store.Runs(t.Context(), created.Id)
-	if err != nil || len(runs) != 1 {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	history, err := s.store.Runs(t.Context(), created.Id)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	run := runs[0]
-	if run.Status != tickets.RunSucceeded || run.Runner != "runner-1" || run.Harness != runnerv1.StepsHarness {
+	run := history[0]
+	if run.Status != runs.Succeeded || run.Runner != "runner-1" || run.Harness != runnerv1.StepsHarness {
 		t.Fatalf("run = %+v", run)
 	}
 	if got := stepStates(run); got != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
@@ -545,7 +546,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 				writeFile(t, filepath.Join(s.output, "verdict"), test.verdict, 0o600)
 			}
 			ticket := s.createTicketWithPipeline(t, test.pipeline)
-			s.waitForState(t, ticket.ID, tickets.StatePRReady)
+			s.waitForState(t, ticket.ID, jobs.PRReady)
 			if merged := s.github.Merged(); len(merged) != 0 {
 				t.Fatalf("merged = %v", merged)
 			}
@@ -580,9 +581,9 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 			s := startWith(t, options{claude: claudeScript, factory: installReviewPipeline})
 			writeFile(t, filepath.Join(s.output, "verdicts"), test.verdicts, 0o600)
 			ticket := s.createTicketWithPipeline(t, "with-review")
-			want := tickets.StatePRReady
+			want := jobs.PRReady
 			if test.merged {
-				want = tickets.StateDone
+				want = jobs.Done
 			}
 			s.waitForState(t, ticket.ID, want)
 			reviews := strings.Fields(s.read(t, "reviews"))
@@ -602,7 +603,7 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n"})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
 	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, tickets.StateFailed)
+	s.waitForState(t, ticket.ID, jobs.Failed)
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
 	}
@@ -631,7 +632,7 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 		return err == nil && len(runs) >= 2 && runs[1].StartedAt != nil
 	})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/3"}})
-	s.waitForState(t, ticket.ID, tickets.StateDone)
+	s.waitForState(t, ticket.ID, jobs.Done)
 	if merged := s.github.Merged(); len(merged) != 1 {
 		t.Fatalf("merged = %v, want 1 merged PR", merged)
 	}
@@ -655,10 +656,10 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
 	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, tickets.StatePRReady)
-	runs, err := s.store.Runs(t.Context(), ticket.ID)
-	if err != nil || len(runs) != 1 || runs[0].Status != tickets.RunSucceeded || runs[0].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
-		t.Fatalf("runs = %+v, err = %v", runs, err)
+	s.waitForState(t, ticket.ID, jobs.PRReady)
+	history, err := s.store.Runs(t.Context(), ticket.ID)
+	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
+		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 	// The runner takes the next job while the first one's checks run.
 	next, _, err := s.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Another", Body: "MORE", Agent: "default", CreatedBy: "alice", SourceKey: "api:2"})
@@ -666,17 +667,17 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the next job to start", func() bool {
-		runs, err := s.store.Runs(t.Context(), next.ID)
-		return err == nil && len(runs) > 0 && runs[0].StartedAt != nil
+		history, err := s.store.Runs(t.Context(), next.ID)
+		return err == nil && len(history) > 0 && history[0].StartedAt != nil
 	})
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged while a check ran: %v", merged)
 	}
-	if got, err := s.store.Ticket(t.Context(), ticket.ID); err != nil || got.State != tickets.StatePRReady {
+	if got, err := s.store.Ticket(t.Context(), ticket.ID); err != nil || got.State != jobs.PRReady {
 		t.Fatalf("ticket = %+v, err = %v", got, err)
 	}
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/1"}})
-	s.waitForState(t, ticket.ID, tickets.StateDone)
+	s.waitForState(t, ticket.ID, jobs.Done)
 	if merged := s.github.Merged(); len(merged) == 0 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
@@ -695,7 +696,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	}})
 	writeFile(t, filepath.Join(s.remote, "hooks", "pre-receive"), "#!/bin/sh\necho 'refusing to allow a GitHub App to create or update workflow without workflows permission' >&2\nexit 1\n", 0o700)
 	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, tickets.StateFailed)
+	s.waitForState(t, ticket.ID, jobs.Failed)
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
 	}
@@ -719,7 +720,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	if view := s.job(t, ticket.ID); view.PullRequest != nil {
 		t.Fatalf("job = %v", view)
 	}
-	if !strings.HasSuffix(last, engine.PatchSaved) || !runs[0].Patch {
+	if !strings.HasSuffix(last, jobs.PatchSaved) || !runs[0].Patch {
 		t.Fatalf("the result does not say the change is saved: %s (run %+v)", last, runs[0])
 	}
 	s.waitForCleanup(t, runs[0].ID)
@@ -748,7 +749,7 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + "cat > /dev/null\n"
 	}})
 	ticket := s.createTicket(t)
-	s.waitForState(t, ticket.ID, tickets.StateDone)
+	s.waitForState(t, ticket.ID, jobs.Done)
 	runs, err := s.store.Runs(t.Context(), ticket.ID)
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
@@ -772,7 +773,7 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	ticket := s.createTicket(t)
-	held := s.waitForState(t, ticket.ID, tickets.StatePRReady)
+	held := s.waitForState(t, ticket.ID, jobs.PRReady)
 	if held.MergeGateDecision != "human_review" || held.MergeGateRisk != "high" || held.MergeGateReason != "Adds a destructive SQL database migration." {
 		t.Fatalf("persisted merge gate = %+v", held)
 	}

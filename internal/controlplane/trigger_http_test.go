@@ -15,6 +15,8 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
@@ -191,7 +193,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"environment": "staging"}},
@@ -310,7 +312,7 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 
 	// Complete the in-flight run with its pre-reload trigger step.
 	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Preset: "deploy", Vars: map[string]string{"env": "staging"}},
@@ -377,7 +379,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #7."},
 		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "fakehead"},
 	}); resp.StatusCode != http.StatusNoContent {
@@ -459,7 +461,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("Assign parent = %+v, err = %v", parentReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State:    tickets.RunSucceeded,
+		State:    string(runs.Succeeded),
 		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{{Step: "start-deploy", Preset: "deploy"}},
 	}); resp.StatusCode != http.StatusNoContent {
@@ -513,7 +515,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 
 	// 3. Waiting at gate: exposes gate_step, gate_message, pre-gate durations, and pending post-gate step.
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/complete", deployToken1, runnerv1.Completion{
-		State:      tickets.RunWaiting,
+		State:      string(runs.Waiting),
 		GateStep:   "approve-prod",
 		Checkpoint: &runnerv1.Checkpoint{Patch: []byte("stage-patch")},
 		Stages: []runnerv1.StageResult{
@@ -551,7 +553,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("Assign child run 2 = %+v, err = %v", childReq2, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq2.RunID+"/complete", deployToken2, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Promoted to production."},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded", DurationMillis: 1000},
@@ -623,7 +625,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		t.Fatalf("Assign parent = %+v, err = %v", parentReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Triggered children."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "trigger-a", Preset: "gated"},
@@ -648,7 +650,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		t.Fatalf("Assign gated = %+v, err = %v", gatedReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+gatedReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State:      tickets.RunWaiting,
+		State:      string(runs.Waiting),
 		GateStep:   "approve",
 		Checkpoint: &runnerv1.Checkpoint{Patch: []byte("p")},
 		Stages: []runnerv1.StageResult{
@@ -672,7 +674,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		t.Fatalf("Assign simple = %+v, err = %v", simpleReq, err)
 	}
 	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+simpleReq.RunID+"/complete", f.token, runnerv1.Completion{
-		State: tickets.RunFailed,
+		State: string(runs.Failed),
 		Error: "step check: exit status 1",
 		Stages: []runnerv1.StageResult{
 			{Name: "check", Kind: "step", State: "failed", DurationMillis: 900, Error: "exit status 1"},
@@ -717,7 +719,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 	runs := []tickets.Run{
 		{
 			ID:     "run_1",
-			Status: tickets.RunWaiting,
+			Status: runs.Waiting,
 			Stages: []runnerv1.StageResult{
 				{Name: "plan", Kind: "step", State: "succeeded", DurationMillis: 1200},
 				{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting},
@@ -726,10 +728,10 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		},
 	}
 
-	resumingChild := tickets.Ticket{
-		State: tickets.StateWorking,
-		Gate:  &tickets.Gate{Step: "approve", Decision: tickets.GateDecisionApproved},
-	}
+	resumingChild := tickets.Ticket{Job: jobs.Job{
+		State: jobs.Working,
+		Gate:  &jobs.Gate{Step: "approve", Decision: jobs.Approved},
+	}}
 	wantResuming := []childStepView{
 		{Name: "plan", State: "succeeded", DurationMillis: 1200},
 		{Name: "approve", State: "approved"},
@@ -739,10 +741,10 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		t.Fatalf("resuming child steps = %+v, want %+v", got, wantResuming)
 	}
 
-	cancelledChild := tickets.Ticket{
-		State: tickets.StateCancelled,
-		Gate:  &tickets.Gate{Step: "approve", Decision: tickets.GateDecisionApproved},
-	}
+	cancelledChild := tickets.Ticket{Job: jobs.Job{
+		State: jobs.Cancelled,
+		Gate:  &jobs.Gate{Step: "approve", Decision: jobs.Approved},
+	}}
 	wantCancelled := []childStepView{
 		{Name: "plan", State: "succeeded", DurationMillis: 1200},
 		{Name: "approve", State: "approved"},
@@ -893,7 +895,7 @@ steps:
 		t.Fatal(err)
 	}
 	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, runnerv1.Completion{
-		State:  tickets.RunSucceeded,
+		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "kick-deploy", Preset: "deploy"},

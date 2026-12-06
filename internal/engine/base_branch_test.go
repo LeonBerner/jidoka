@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"strings"
 	"testing"
 
@@ -80,7 +81,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			checkPRs(t, e)
 
 			got := ticketOf(t, e, ticket.ID)
-			if got.State != tickets.StateWorking || got.StewardRetries != 1 {
+			if got.State != jobs.Working || got.StewardRetries != 1 {
 				t.Fatalf("ticket after steward requeue = %+v", got)
 			}
 
