@@ -1912,7 +1912,7 @@ var File_jidoka_v1_insights_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\n" +
-	"\x18jidoka/v1/insights.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"E\n" +
+	"\x18jidoka/v1/insights.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x13jidoka/v1/mcp.proto\"E\n" +
 	"\x0fGetStatsRequest\x12\x12\n" +
 	"\x04days\x18\x01 \x01(\x05R\x04days\x12\x1e\n" +
 	"\n" +
@@ -2097,9 +2097,9 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\rhuman_commits\x18\x03 \x01(\x01R\fhumanCommits\x12\x16\n" +
 	"\x06tokens\x18\x04 \x01(\x01R\x06tokens\x12\x1e\n" +
 	"\bcost_usd\x18\x05 \x01(\x01H\x00R\acostUsd\x88\x01\x01B\v\n" +
-	"\t_cost_usd2\xfe\x01\n" +
-	"\x0fInsightsService\x12L\n" +
-	"\bGetStats\x12\x1a.jidoka.v1.GetStatsRequest\x1a\x1b.jidoka.v1.GetStatsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12L\n" +
+	"\t_cost_usd2\x82\x02\n" +
+	"\x0fInsightsService\x12P\n" +
+	"\bGetStats\x12\x1a.jidoka.v1.GetStatsRequest\x1a\x1b.jidoka.v1.GetStatsResponse\"\v\x88\xb5\x18\x02\x90\xb5\x18\x01\x90\x02\x01\x12L\n" +
 	"\bGetUsage\x12\x1a.jidoka.v1.GetUsageRequest\x1a\x1b.jidoka.v1.GetUsageResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12O\n" +
 	"\tGetLedger\x12\x1b.jidoka.v1.GetLedgerRequest\x1a\x1c.jidoka.v1.GetLedgerResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
@@ -2188,6 +2188,7 @@ func file_jidoka_v1_insights_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_mcp_proto_init()
 	file_jidoka_v1_insights_proto_msgTypes[1].OneofWrappers = []any{}
 	file_jidoka_v1_insights_proto_msgTypes[6].OneofWrappers = []any{}
 	file_jidoka_v1_insights_proto_msgTypes[9].OneofWrappers = []any{}

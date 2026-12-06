@@ -238,16 +238,6 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatalf("the child is listed %d times with its parent", listed)
 	}
 
-	// 4. Check MCP get_job on parent and child.
-	mcpParentDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": parentJob.Id}))
-	if len(mcpParentDetail.Children) != 1 || mcpParentDetail.Children[0].ID != child.Id || mcpParentDetail.Children[0].Pipeline != "deploy" || mcpParentDetail.Children[0].State != JobQueued {
-		t.Fatalf("MCP get_job parent children = %+v", mcpParentDetail.Children)
-	}
-
-	mcpChildDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": child.Id}))
-	if mcpChildDetail.ParentID != parentJob.Id || mcpChildDetail.Source != jobstore.OriginTrigger {
-		t.Fatalf("MCP get_job child = %+v", mcpChildDetail)
-	}
 }
 
 func TestReloadRejectsTriggerCycle(t *testing.T) {
@@ -739,7 +729,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		{Name: "approve", State: "approved"},
 		{Name: "apply", State: "pending"},
 	}
-	if got := buildChildSteps(pipeline, resumingChild, runs, nil, JobQueued); !slices.Equal(got, wantResuming) {
+	if got := buildChildSteps(pipeline, resumingChild, runs, nil, false); !slices.Equal(got, wantResuming) {
 		t.Fatalf("resuming child steps = %+v, want %+v", got, wantResuming)
 	}
 
@@ -752,7 +742,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		{Name: "approve", State: "approved"},
 		{Name: "apply", State: "skipped"},
 	}
-	if got := buildChildSteps(pipeline, cancelledChild, runs, nil, JobCancelled); !slices.Equal(got, wantCancelled) {
+	if got := buildChildSteps(pipeline, cancelledChild, runs, nil, false); !slices.Equal(got, wantCancelled) {
 		t.Fatalf("cancelled-after-approval child steps = %+v, want %+v", got, wantCancelled)
 	}
 }
@@ -852,18 +842,7 @@ steps:
 		}
 	}
 
-	// 6. MCP run_job rejects empty caller override.
-	mcpResult := rf.mcpTool(t, rf.token, "run_job", map[string]any{
-		"repo":     "owner/alpha",
-		"pipeline": "default",
-		"vars":     map[string]string{"environment": ""},
-		"prompt":   "Empty MCP override should fail",
-	})
-	if !mcpResult.IsError || !strings.Contains(mcpResult.Content[0].Text, "must not be empty") {
-		t.Fatalf("MCP run_job(env=\"\") = %+v, want error containing must not be empty", mcpResult)
-	}
-
-	// 7. UI automation create rejects empty caller override; valid creation succeeds;
+	// 6. UI automation create rejects empty caller override; valid creation succeeds;
 	//    UI automation update rejects empty override; RunAutomation rejects empty override.
 	deployAuto := func(inputs map[string]string) *jidokav1.AutomationSpec {
 		return &jidokav1.AutomationSpec{Repository: "owner/alpha", Pipeline: "default", Prompt: "Deploy nightly", Inputs: inputs}
@@ -882,7 +861,7 @@ steps:
 		t.Fatalf("RunAutomation (env=\"\") err = %v, want INVALID_ARGUMENT must not be empty", err)
 	}
 
-	// 8. Submitting default (without empty override) creates the parent job and delivers the child trigger.
+	// 7. Submitting default (without empty override) creates the parent job and delivers the child trigger.
 	runnerToken := rf.newToken(t, "runner-inherited", identity.RoleRunner)
 	parent := rf.mustRunWith(t, "valid-default-inherited", "default", "owner/alpha", "Ship with inherited default", map[string]string{"notes": ""})
 	if err := rf.server.engine.Tick(t.Context()); err != nil {
@@ -910,7 +889,7 @@ steps:
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)
 	}
 
-	// 9. Running the automation without an empty override succeeds with the non-empty default.
+	// 8. Running the automation without an empty override succeeds with the non-empty default.
 	started, err := rf.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-auto"})
 	if err != nil || !started.Created {
 		t.Fatalf("RunAutomation (default) = %v, err = %v, want a new job", started, err)

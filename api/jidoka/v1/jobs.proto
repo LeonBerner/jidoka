@@ -5,6 +5,7 @@ package jidoka.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/mcp.proto";
 import "jidoka/v1/runners.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
@@ -19,6 +20,7 @@ service JobService {
   // repository that is not connected.
   rpc CreateJob(CreateJobRequest) returns (CreateJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // ListJobs returns jobs, newest first unless sorted otherwise, either as a
@@ -26,6 +28,7 @@ service JobService {
   rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // GetJob returns everything about one job: the job, its history, its runs and
@@ -34,6 +37,7 @@ service JobService {
   rpc GetJob(GetJobRequest) returns (GetJobResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // CancelJob stops a job that has not ended, or holds a pull request for
@@ -41,6 +45,7 @@ service JobService {
   // that ID, and with FAILED_PRECONDITION when the job ended already.
   rpc CancelJob(CancelJobRequest) returns (CancelJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // RerunJob runs a job that ended again, from its first step or from the step
@@ -49,6 +54,7 @@ service JobService {
   // INVALID_ARGUMENT when from_step cannot be resumed from.
   rpc RerunJob(RerunJobRequest) returns (RerunJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // ApproveGate lets a job that waits at an approval gate carry on with the
@@ -57,6 +63,7 @@ service JobService {
   // is no longer in its pipeline.
   rpc ApproveGate(ApproveGateRequest) returns (ApproveGateResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // DenyGate ends a job that waits at an approval gate. It fails with
@@ -64,6 +71,7 @@ service JobService {
   // job does not wait at a gate.
   rpc DenyGate(DenyGateRequest) returns (DenyGateResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.mcp_tool) = true;
   }
 
   // DeleteJob removes a job that ended, with its runs, logs and history, for

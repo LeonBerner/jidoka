@@ -2,8 +2,8 @@
 # Regenerates everything derived from a source of truth:
 #   - the typed queries of each module, from its queries/*.sql and the goose
 #     migrations, into internal/<module>/internal/{sqlitedb,postgresdb}
-#   - the Go messages and Connect handlers next to the protos, and the TypeScript
-#     client in the web app, from api/jidoka/v1
+#   - the Go messages and Connect handlers next to the protos, the MCP tool list,
+#     and the TypeScript client in the web app, from api/jidoka/v1
 # Needs `npm ci` in internal/controlplane/web first, for buf and protoc-gen-es.
 set -euo pipefail
 
@@ -22,7 +22,7 @@ for sqlite in internal/*/internal/sqlitedb internal/*/*/internal/sqlitedb; do
 done
 
 # Start from nothing, so a deleted proto leaves no stale output behind.
-rm -rf api/jidoka/v1/jidokav1connect internal/controlplane/web/src/gen
+rm -rf api/jidoka/v1/jidokav1connect api/jidoka/v1/jidokav1mcp internal/controlplane/web/src/gen
 rm -f api/jidoka/v1/*.pb.go
 buf lint
 buf generate

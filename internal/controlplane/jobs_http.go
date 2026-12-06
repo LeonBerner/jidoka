@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -22,24 +23,10 @@ var errGateUnresumable = errors.New("gate cannot be resumed")
 
 // childStepView is one step in a triggered child job's current/latest pipeline.
 type childStepView struct {
-	Name           string `json:"name"`
-	State          string `json:"state"`
-	DurationMillis int64  `json:"duration_millis,omitempty"`
-	Error          string `json:"error,omitempty"`
-}
-
-// childJobView is one direct child job triggered by a parent job.
-type childJobView struct {
-	ID            string          `json:"id"`
-	Pipeline      string          `json:"pipeline"`
-	State         string          `json:"state"`
-	Title         string          `json:"title"`
-	Runner        string          `json:"runner,omitempty"`
-	TriggerOrigin string          `json:"trigger_origin,omitempty"`
-	Summary       string          `json:"summary,omitempty"`
-	GateStep      string          `json:"gate_step,omitempty"`
-	GateMessage   string          `json:"gate_message,omitempty"`
-	Steps         []childStepView `json:"steps,omitempty"`
+	Name           string
+	State          string
+	DurationMillis int64
+	Error          string
 }
 
 func childTriggerOrigin(child jobstore.Job, requestKey string) string {
@@ -54,7 +41,9 @@ func childTriggerOrigin(child jobstore.Job, requestKey string) string {
 	return ""
 }
 
-func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore.Run, started []string, state string) []childStepView {
+// buildChildSteps is the steps of a child job. held says its pull request waits
+// for a person, so a merge step that succeeded was held, not done.
+func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore.Run, started []string, held bool) []childStepView {
 	if len(history) == 0 {
 		if len(pipeline) == 0 {
 			return nil
@@ -176,7 +165,7 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 		}
 	}
 
-	if state == mcpJobNeedsYou {
+	if held {
 		if mergeStep, ok := seen["merge"]; ok && mergeStep.State == "succeeded" {
 			mergeStep.State = "held"
 			seen["merge"] = mergeStep
@@ -218,21 +207,18 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 	return steps
 }
 
-func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(jobstore.Job, []runstore.Run) string) ([]childJobView, error) {
+// childJobs are the jobs a job started, as the API sends them.
+func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
 	children, err := s.store.ChildJobs(ctx, parentID)
 	if err != nil {
 		return nil, err
 	}
-	if len(children) == 0 {
-		return nil, nil
-	}
-	views := make([]childJobView, 0, len(children))
+	var views []*jidokav1.ChildJob
 	for _, child := range children {
 		history, err := s.runs.ForJob(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
-		state := stateOf(child, history)
 		requestKey, err := s.store.RequestKey(ctx, child.ID)
 		if err != nil {
 			return nil, err
@@ -263,18 +249,24 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 			gateStep = child.Gate.Step
 			gateMessage = strings.TrimSpace(child.Gate.Message)
 		}
-		views = append(views, childJobView{
-			ID:            child.ID,
-			Pipeline:      child.Agent,
-			State:         state,
-			Title:         child.Title,
-			Runner:        runnerName,
-			TriggerOrigin: childTriggerOrigin(child, requestKey),
-			Summary:       summary,
-			GateStep:      gateStep,
-			GateMessage:   gateMessage,
-			Steps:         buildChildSteps(s.pipelineStepsForJob(ctx, child, history), child, history, startedSteps, state),
-		})
+		waitsForChecks := isWaitingForCI(child)
+		view := &jidokav1.ChildJob{
+			Id:             child.ID,
+			Pipeline:       child.Agent,
+			State:          jobStateOf(child, anyRunning(history)),
+			WaitsForChecks: waitsForChecks,
+			Title:          child.Title,
+			Runner:         runnerName,
+			TriggerOrigin:  childTriggerOrigin(child, requestKey),
+			Summary:        summary,
+			GateStep:       gateStep,
+			GateMessage:    gateMessage,
+		}
+		held := child.State == jobs.PRReady && !waitsForChecks
+		for _, step := range buildChildSteps(s.pipelineStepsForJob(ctx, child, history), child, history, startedSteps, held) {
+			view.Steps = append(view.Steps, &jidokav1.ChildStep{Name: step.Name, State: stepState(step.State), Duration: millis(step.DurationMillis), Error: step.Error})
+		}
+		views = append(views, view)
 	}
 	return views, nil
 }
@@ -331,6 +323,18 @@ func pipelineStepIndex(pipeline factory.Pipeline, name string) int {
 		}
 	}
 	return -1
+}
+
+// truncateUTF8 cuts value to at most limit bytes without splitting a character.
+func truncateUTF8(value string, limit int) string {
+	if len(value) <= limit {
+		return value
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
+		cut--
+	}
+	return value[:cut]
 }
 
 func normalizeGateReason(reason string) string {
@@ -391,10 +395,11 @@ func (s *Server) denyGate(ctx context.Context, id, by, reason string) (jobstore.
 	return job, nil
 }
 
-// stepView is one step and the agents it history, with their harness and model.
+// stepView is one step of a pipeline and the agents that run it, with their
+// harness and model.
 type stepView struct {
-	Name   string           `json:"name"`
-	Agents []runnerv1.Agent `json:"agents"`
+	Name   string
+	Agents []runnerv1.Agent
 }
 
 func stepViews(loaded *factory.Factory, pipeline factory.Pipeline) []stepView {

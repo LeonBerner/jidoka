@@ -119,6 +119,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"ApproveGate", http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"DenyGate", http.MethodPost, "/api/jidoka.v1.JobService/DenyGate", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"ListRunEvents", http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
+		{"GetRunOutput", http.MethodPost, "/api/jidoka.v1.RunService/GetRunOutput", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
 		{"GetRunPatch", http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},
 		{"GetSetup", http.MethodPost, "/api/jidoka.v1.SetupService/GetSetup", map[string]any{}, 401, 403, 403, 200, 403},
 		{"GetGitHubSettings", http.MethodPost, "/api/jidoka.v1.SetupService/GetGitHubSettings", map[string]any{}, 401, 403, 403, 200, 403},
@@ -180,17 +181,17 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		})
 	}
 
-	// MCP: cookie ignored (401); read-scoped bearer calling run_job returns HTTP 200 + JSON-RPC isError: true; run-scoped succeeds.
+	// MCP: cookie ignored (401); read-scoped bearer calling create_job returns HTTP 200 + JSON-RPC isError: true; run-scoped succeeds.
 	mcpCall := map[string]any{
 		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-		"params": map[string]any{"name": "run_job", "arguments": map[string]any{"repo": "owner/repo", "prompt": "do it"}},
+		"params": map[string]any{"name": "create_job", "arguments": map[string]any{"key": "mcp-rbac", "repository": "owner/repo", "prompt": "do it"}},
 	}
 	if rec := of.doReq(http.MethodPost, "/mcp", adminCookie, "", mcpCall); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("MCP with cookie = %d, want 401", rec.Code)
 	}
 	rec := of.doReq(http.MethodPost, "/mcp", nil, readTok, mcpCall)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"isError":true`) {
-		t.Fatalf("MCP read token on run_job = %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("MCP read token on create_job = %d: %s", rec.Code, rec.Body.String())
 	}
 	rec = of.doReq(http.MethodPost, "/mcp", nil, runTok, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "ping"})
 	if rec.Code != http.StatusOK {

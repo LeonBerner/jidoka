@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -64,7 +65,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			Harness:    msg.Harness,
 			Model:      msg.Model,
 			RunsOn:     msg.RunsOn,
-			Origin:     requestOrigin(request.Header()),
+			Origin:     requestOrigin(ctx, request.Header()),
 		}, caller.Name)
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%w: send either prompt or issue_number", sources.ErrInvalidRequest))
@@ -82,9 +83,13 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	return connect.NewResponse(&jidokav1.CreateJobResponse{Job: job, Created: created}), nil
 }
 
-// requestOrigin is web for a call signed in with the web app's session cookie,
-// and api for one that sends its token in the Authorization header.
-func requestOrigin(header http.Header) string {
+// requestOrigin is mcp for a call from the MCP endpoint, web for a call signed
+// in with the web app's session cookie, and api for one that sends its token in
+// the Authorization header.
+func requestOrigin(ctx context.Context, header http.Header) string {
+	if viaMCP, _ := ctx.Value(mcpCallKey{}).(bool); viaMCP {
+		return jobstore.OriginMCP
+	}
 	if strings.HasPrefix(header.Get("Authorization"), "Bearer ") {
 		return jobstore.OriginAPI
 	}
@@ -165,7 +170,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	id := request.Msg.GetJobId()
 	record, err := s.store.Job(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", id, err)
 	}
 	entries, err := s.store.Entries(ctx, id)
 	if err != nil {
@@ -179,7 +184,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
-	children, err := s.childJobViews(ctx, id, mcpJobState)
+	children, err := s.childJobs(ctx, id)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -188,7 +193,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		Job:      s.jobMessage(record, jobStateOf(record, anyRunning(history)), effectiveRunsOnFrom(loaded, record)),
 		Figures:  figuresMessage(figures),
 		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Harness, record.Model)),
-		Children: childJobMessages(children),
+		Children: children,
 	}
 	for _, entry := range entries {
 		response.History = append(response.History, &jidokav1.HistoryEntry{
@@ -218,7 +223,7 @@ func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1
 	caller, _ := principalFromContext(ctx)
 	record, err := s.store.Cancel(ctx, request.Msg.GetJobId(), caller.Name)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "job.cancelled", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -233,7 +238,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	caller, _ := principalFromContext(ctx)
 	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, strings.TrimSpace(request.Msg.GetFromStep()))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "job.rerun", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -248,7 +253,7 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidoka
 	caller, _ := principalFromContext(ctx)
 	record, err := s.approveGate(ctx, request.Msg.GetJobId(), caller.Name, normalizeGateReason(request.Msg.GetReason()))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "gate.approved", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -263,7 +268,7 @@ func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.
 	caller, _ := principalFromContext(ctx)
 	record, err := s.denyGate(ctx, request.Msg.GetJobId(), caller.Name, normalizeGateReason(request.Msg.GetReason()))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "gate.denied", record.ID)
 	job, err := s.jobFor(ctx, record)
@@ -277,7 +282,7 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	s := a.server
 	id := request.Msg.GetJobId()
 	if err := s.store.DeleteJob(ctx, id); err != nil {
-		return nil, apiError(err)
+		return nil, lookupError("job", id, err)
 	}
 	s.auditAPI(ctx, request, "job.deleted", id)
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
@@ -411,6 +416,26 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 	return job
 }
 
+// isWaitingForCI reports whether a pr_ready job is waiting on CI checks to
+// auto-merge rather than held for human review. A JSON-encoded ship.Watch with
+// an empty or absent hold means Jidoka will merge once checks pass.
+func isWaitingForCI(job jobstore.Job) bool {
+	if job.State != jobs.PRReady {
+		return false
+	}
+	raw := strings.TrimSpace(job.Shipping)
+	if raw == "" || raw[0] != '{' {
+		return false
+	}
+	var watch struct {
+		Hold string `json:"hold"`
+	}
+	if err := json.Unmarshal([]byte(raw), &watch); err != nil {
+		return false
+	}
+	return watch.Hold == ""
+}
+
 func runMessage(run runstore.Run) *jidokav1.Run {
 	message := &jidokav1.Run{
 		Id:              run.ID,
@@ -473,30 +498,6 @@ func pipelineSteps(steps []stepView) []*jidokav1.PipelineStep {
 	message := make([]*jidokav1.PipelineStep, 0, len(steps))
 	for _, step := range steps {
 		message = append(message, &jidokav1.PipelineStep{Name: step.Name, Agents: agentRefs(step.Agents)})
-	}
-	return message
-}
-
-func childJobMessages(children []childJobView) []*jidokav1.ChildJob {
-	var message []*jidokav1.ChildJob
-	for _, child := range children {
-		state, waitsForChecks := jobStateFromMCP(child.State)
-		converted := &jidokav1.ChildJob{
-			Id:             child.ID,
-			Pipeline:       child.Pipeline,
-			State:          state,
-			WaitsForChecks: waitsForChecks,
-			Title:          child.Title,
-			Runner:         child.Runner,
-			TriggerOrigin:  child.TriggerOrigin,
-			Summary:        child.Summary,
-			GateStep:       child.GateStep,
-			GateMessage:    child.GateMessage,
-		}
-		for _, step := range child.Steps {
-			converted.Steps = append(converted.Steps, &jidokav1.ChildStep{Name: step.Name, State: stepState(step.State), Duration: millis(step.DurationMillis), Error: step.Error})
-		}
-		message = append(message, converted)
 	}
 	return message
 }

@@ -274,11 +274,11 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 	if res := f.mcpTool(t, readCreated.Secret, "get_stats", nil); res.IsError {
 		t.Fatalf("read token get_stats failed: %s", res.Content[0].Text)
 	}
-	if res := f.mcpTool(t, readCreated.Secret, "run_job", map[string]any{"repo": "owner/repo", "prompt": "Denied"}); !res.IsError || !strings.Contains(res.Content[0].Text, "scope") {
-		t.Fatalf("read token run_job = %+v, want scope error", res)
+	if res := f.mcpTool(t, readCreated.Secret, "create_job", map[string]any{"key": "denied", "repository": "owner/repo", "prompt": "Denied"}); !res.IsError || !strings.Contains(res.Content[0].Text, "permission_denied") {
+		t.Fatalf("read token create_job = %+v, want permission_denied", res)
 	}
-	if res := f.mcpTool(t, runCreated.Secret, "run_job", map[string]any{"repo": "owner/repo", "prompt": "Allowed"}); res.IsError {
-		t.Fatalf("run token run_job failed: %s", res.Content[0].Text)
+	if res := f.mcpTool(t, runCreated.Secret, "create_job", map[string]any{"key": "allowed", "repository": "owner/repo", "prompt": "Allowed"}); res.IsError {
+		t.Fatalf("run token create_job failed: %s", res.Content[0].Text)
 	}
 
 	// Regenerating preserves scope.

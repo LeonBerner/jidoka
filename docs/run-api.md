@@ -246,6 +246,27 @@ calling the [MCP endpoint](mcp.md), `schedule` for an automation, `trigger` for 
 }
 ```
 
+`jidoka.v1.RunService/GetRunOutput` returns the same output as text. It decodes the output, joins it, and splits it by the
+step that printed it. `step` keeps one step's output. `maxBytes` caps a page (32768 by default, 131072 at most). While `hasMore` is true, call it again with
+`nextCursor`. Take the run ID from the `runs` of `JobService/GetJob`.
+
+<!-- jidoka.v1.RunService/GetRunOutput request -->
+```json
+{"runId": "r_5d2b1e90", "afterCursor": 0}
+```
+
+<!-- jidoka.v1.RunService/GetRunOutput response -->
+```json
+{
+  "runState": "RUN_STATE_RUNNING",
+  "output": "Cloning into 'work'...\n",
+  "steps": [{"name": "checkout", "output": "Cloning into 'work'...\n"}],
+  "nextCursor": 2,
+  "hasMore": false,
+  "truncated": false
+}
+```
+
 A run that could not push its change saves it as a patch (`hasPatch` on the run).
 `jidoka.v1.RunService/GetRunPatch` returns it, ready for `git am`.
 

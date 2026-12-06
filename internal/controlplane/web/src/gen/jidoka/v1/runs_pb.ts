@@ -7,13 +7,16 @@ import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_jidoka_v1_access } from "./access_pb";
+import type { RunState } from "./jobs_pb";
+import { file_jidoka_v1_jobs } from "./jobs_pb";
+import { file_jidoka_v1_mcp } from "./mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file jidoka/v1/runs.proto.
  */
 export const file_jidoka_v1_runs: GenFile = /*@__PURE__*/
-  fileDesc("ChRqaWRva2EvdjEvcnVucy5wcm90bxIJamlkb2thLnYxIjwKFExpc3RSdW5FdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIUCgxhZnRlcl9jdXJzb3IYAiABKAMiUQoVTGlzdFJ1bkV2ZW50c1Jlc3BvbnNlEiMKBmV2ZW50cxgBIAMoCzITLmppZG9rYS52MS5SdW5FdmVudBITCgtuZXh0X2N1cnNvchgCIAEoAyKDAQoIUnVuRXZlbnQSEAoIc2VxdWVuY2UYASABKAMSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdHlwZRgDIAEoCRIOCgZzdHJlYW0YBCABKAkSDwoHbWVzc2FnZRgFIAEoCRIMCgRkYXRhGAYgASgMIiQKEkdldFJ1blBhdGNoUmVxdWVzdBIOCgZydW5faWQYASABKAkiNwoTR2V0UnVuUGF0Y2hSZXNwb25zZRINCgVwYXRjaBgBIAEoDBIRCglmaWxlX25hbWUYAiABKAkywAEKClJ1blNlcnZpY2USWwoNTGlzdFJ1bkV2ZW50cxIfLmppZG9rYS52MS5MaXN0UnVuRXZlbnRzUmVxdWVzdBogLmppZG9rYS52MS5MaXN0UnVuRXZlbnRzUmVzcG9uc2UiB5ACAYi1GAISVQoLR2V0UnVuUGF0Y2gSHS5qaWRva2EudjEuR2V0UnVuUGF0Y2hSZXF1ZXN0Gh4uamlkb2thLnYxLkdldFJ1blBhdGNoUmVzcG9uc2UiB5ACAYi1GAJCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
+  fileDesc("ChRqaWRva2EvdjEvcnVucy5wcm90bxIJamlkb2thLnYxIjwKFExpc3RSdW5FdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIUCgxhZnRlcl9jdXJzb3IYAiABKAMiUQoVTGlzdFJ1bkV2ZW50c1Jlc3BvbnNlEiMKBmV2ZW50cxgBIAMoCzITLmppZG9rYS52MS5SdW5FdmVudBITCgtuZXh0X2N1cnNvchgCIAEoAyKDAQoIUnVuRXZlbnQSEAoIc2VxdWVuY2UYASABKAMSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdHlwZRgDIAEoCRIOCgZzdHJlYW0YBCABKAkSDwoHbWVzc2FnZRgFIAEoCRIMCgRkYXRhGAYgASgMIlwKE0dldFJ1bk91dHB1dFJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHN0ZXAYAiABKAkSFAoMYWZ0ZXJfY3Vyc29yGAMgASgDEhEKCW1heF9ieXRlcxgEIAEoBSKuAQoUR2V0UnVuT3V0cHV0UmVzcG9uc2USJgoJcnVuX3N0YXRlGAEgASgOMhMuamlkb2thLnYxLlJ1blN0YXRlEg4KBm91dHB1dBgCIAEoCRIkCgVzdGVwcxgDIAMoCzIVLmppZG9rYS52MS5TdGVwT3V0cHV0EhMKC25leHRfY3Vyc29yGAQgASgDEhAKCGhhc19tb3JlGAUgASgIEhEKCXRydW5jYXRlZBgGIAEoCCIqCgpTdGVwT3V0cHV0EgwKBG5hbWUYASABKAkSDgoGb3V0cHV0GAIgASgJIiQKEkdldFJ1blBhdGNoUmVxdWVzdBIOCgZydW5faWQYASABKAkiNwoTR2V0UnVuUGF0Y2hSZXNwb25zZRINCgVwYXRjaBgBIAEoDBIRCglmaWxlX25hbWUYAiABKAkyngIKClJ1blNlcnZpY2USWwoNTGlzdFJ1bkV2ZW50cxIfLmppZG9rYS52MS5MaXN0UnVuRXZlbnRzUmVxdWVzdBogLmppZG9rYS52MS5MaXN0UnVuRXZlbnRzUmVzcG9uc2UiB5ACAYi1GAISXAoMR2V0UnVuT3V0cHV0Eh4uamlkb2thLnYxLkdldFJ1bk91dHB1dFJlcXVlc3QaHy5qaWRva2EudjEuR2V0UnVuT3V0cHV0UmVzcG9uc2UiC5ACAYi1GAKQtRgBElUKC0dldFJ1blBhdGNoEh0uamlkb2thLnYxLkdldFJ1blBhdGNoUmVxdWVzdBoeLmppZG9rYS52MS5HZXRSdW5QYXRjaFJlc3BvbnNlIgeQAgGItRgCQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs, file_jidoka_v1_mcp]);
 
 /**
  * ListRunEventsRequest names the run and where to read from.
@@ -134,6 +137,137 @@ export const RunEventSchema: GenMessage<RunEvent> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runs, 2);
 
 /**
+ * GetRunOutputRequest names the run and which part of its output to read.
+ *
+ * @generated from message jidoka.v1.GetRunOutputRequest
+ */
+export type GetRunOutputRequest = Message<"jidoka.v1.GetRunOutputRequest"> & {
+  /**
+   * run_id identifies the run.
+   *
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * step keeps the output of the step with this name. It is empty for every
+   * step.
+   *
+   * @generated from field: string step = 2;
+   */
+  step: string;
+
+  /**
+   * after_cursor is the next_cursor of the previous page. It is 0 to read from
+   * the start.
+   *
+   * @generated from field: int64 after_cursor = 3;
+   */
+  afterCursor: bigint;
+
+  /**
+   * max_bytes is the most output to return. It is from 1 to 131072, and 32768
+   * when it is 0.
+   *
+   * @generated from field: int32 max_bytes = 4;
+   */
+  maxBytes: number;
+};
+
+/**
+ * Describes the message jidoka.v1.GetRunOutputRequest.
+ * Use `create(GetRunOutputRequestSchema)` to create a new message.
+ */
+export const GetRunOutputRequestSchema: GenMessage<GetRunOutputRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_runs, 3);
+
+/**
+ * GetRunOutputResponse is a page of a run's output.
+ *
+ * @generated from message jidoka.v1.GetRunOutputResponse
+ */
+export type GetRunOutputResponse = Message<"jidoka.v1.GetRunOutputResponse"> & {
+  /**
+   * run_state is the state of the run now.
+   *
+   * @generated from field: jidoka.v1.RunState run_state = 1;
+   */
+  runState: RunState;
+
+  /**
+   * output is the text the run printed in this page, in order.
+   *
+   * @generated from field: string output = 2;
+   */
+  output: string;
+
+  /**
+   * steps is the same text split by the step that printed it.
+   *
+   * @generated from field: repeated jidoka.v1.StepOutput steps = 3;
+   */
+  steps: StepOutput[];
+
+  /**
+   * next_cursor is the cursor to read the next page from. It is the request's
+   * after_cursor when the run printed nothing more.
+   *
+   * @generated from field: int64 next_cursor = 4;
+   */
+  nextCursor: bigint;
+
+  /**
+   * has_more says the run printed more than fit in max_bytes, so another call
+   * with next_cursor returns more.
+   *
+   * @generated from field: bool has_more = 5;
+   */
+  hasMore: boolean;
+
+  /**
+   * truncated says one piece of output was longer than max_bytes and was cut.
+   *
+   * @generated from field: bool truncated = 6;
+   */
+  truncated: boolean;
+};
+
+/**
+ * Describes the message jidoka.v1.GetRunOutputResponse.
+ * Use `create(GetRunOutputResponseSchema)` to create a new message.
+ */
+export const GetRunOutputResponseSchema: GenMessage<GetRunOutputResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_runs, 4);
+
+/**
+ * StepOutput is the text one step printed.
+ *
+ * @generated from message jidoka.v1.StepOutput
+ */
+export type StepOutput = Message<"jidoka.v1.StepOutput"> & {
+  /**
+   * name is the step's name.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * output is the text it printed.
+   *
+   * @generated from field: string output = 2;
+   */
+  output: string;
+};
+
+/**
+ * Describes the message jidoka.v1.StepOutput.
+ * Use `create(StepOutputSchema)` to create a new message.
+ */
+export const StepOutputSchema: GenMessage<StepOutput> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_runs, 5);
+
+/**
  * GetRunPatchRequest names the run.
  *
  * @generated from message jidoka.v1.GetRunPatchRequest
@@ -152,7 +286,7 @@ export type GetRunPatchRequest = Message<"jidoka.v1.GetRunPatchRequest"> & {
  * Use `create(GetRunPatchRequestSchema)` to create a new message.
  */
 export const GetRunPatchRequestSchema: GenMessage<GetRunPatchRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runs, 3);
+  messageDesc(file_jidoka_v1_runs, 6);
 
 /**
  * GetRunPatchResponse is a run's saved change.
@@ -180,7 +314,7 @@ export type GetRunPatchResponse = Message<"jidoka.v1.GetRunPatchResponse"> & {
  * Use `create(GetRunPatchResponseSchema)` to create a new message.
  */
 export const GetRunPatchResponseSchema: GenMessage<GetRunPatchResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runs, 4);
+  messageDesc(file_jidoka_v1_runs, 7);
 
 /**
  * RunService is what a run did: its output as it ran, and the change it could
@@ -201,6 +335,22 @@ export const RunService: GenService<{
     methodKind: "unary";
     input: typeof ListRunEventsRequestSchema;
     output: typeof ListRunEventsResponseSchema;
+  },
+  /**
+   * GetRunOutput returns what a run printed as text, one page at a time. It is
+   * ListRunEvents for a reader that wants the words, not the events: it decodes
+   * the output, joins it and says which step printed what. Call it again with
+   * next_cursor while has_more is true, or later to follow a run that is still
+   * going. Get the run's ID from GetJob. It fails with NOT_FOUND when no run
+   * has that ID, and with INVALID_ARGUMENT for a cursor or size that is not
+   * valid.
+   *
+   * @generated from rpc jidoka.v1.RunService.GetRunOutput
+   */
+  getRunOutput: {
+    methodKind: "unary";
+    input: typeof GetRunOutputRequestSchema;
+    output: typeof GetRunOutputResponseSchema;
   },
   /**
    * GetRunPatch returns the change a run saved as a patch because it could not

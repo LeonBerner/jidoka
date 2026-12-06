@@ -36,6 +36,8 @@ const (
 	// RunServiceListRunEventsProcedure is the fully-qualified name of the RunService's ListRunEvents
 	// RPC.
 	RunServiceListRunEventsProcedure = "/jidoka.v1.RunService/ListRunEvents"
+	// RunServiceGetRunOutputProcedure is the fully-qualified name of the RunService's GetRunOutput RPC.
+	RunServiceGetRunOutputProcedure = "/jidoka.v1.RunService/GetRunOutput"
 	// RunServiceGetRunPatchProcedure is the fully-qualified name of the RunService's GetRunPatch RPC.
 	RunServiceGetRunPatchProcedure = "/jidoka.v1.RunService/GetRunPatch"
 )
@@ -46,6 +48,14 @@ type RunServiceClient interface {
 	// cursor. Call it again with next_cursor until a page comes back empty to
 	// follow a run. It fails with NOT_FOUND when no run has that ID.
 	ListRunEvents(context.Context, *connect.Request[v1.ListRunEventsRequest]) (*connect.Response[v1.ListRunEventsResponse], error)
+	// GetRunOutput returns what a run printed as text, one page at a time. It is
+	// ListRunEvents for a reader that wants the words, not the events: it decodes
+	// the output, joins it and says which step printed what. Call it again with
+	// next_cursor while has_more is true, or later to follow a run that is still
+	// going. Get the run's ID from GetJob. It fails with NOT_FOUND when no run
+	// has that ID, and with INVALID_ARGUMENT for a cursor or size that is not
+	// valid.
+	GetRunOutput(context.Context, *connect.Request[v1.GetRunOutputRequest]) (*connect.Response[v1.GetRunOutputResponse], error)
 	// GetRunPatch returns the change a run saved as a patch because it could not
 	// push it, ready for git am. It fails with NOT_FOUND when no run has that ID
 	// or the run saved no patch.
@@ -70,6 +80,13 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getRunOutput: connect.NewClient[v1.GetRunOutputRequest, v1.GetRunOutputResponse](
+			httpClient,
+			baseURL+RunServiceGetRunOutputProcedure,
+			connect.WithSchema(runServiceMethods.ByName("GetRunOutput")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		getRunPatch: connect.NewClient[v1.GetRunPatchRequest, v1.GetRunPatchResponse](
 			httpClient,
 			baseURL+RunServiceGetRunPatchProcedure,
@@ -83,12 +100,18 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 // runServiceClient implements RunServiceClient.
 type runServiceClient struct {
 	listRunEvents *connect.Client[v1.ListRunEventsRequest, v1.ListRunEventsResponse]
+	getRunOutput  *connect.Client[v1.GetRunOutputRequest, v1.GetRunOutputResponse]
 	getRunPatch   *connect.Client[v1.GetRunPatchRequest, v1.GetRunPatchResponse]
 }
 
 // ListRunEvents calls jidoka.v1.RunService.ListRunEvents.
 func (c *runServiceClient) ListRunEvents(ctx context.Context, req *connect.Request[v1.ListRunEventsRequest]) (*connect.Response[v1.ListRunEventsResponse], error) {
 	return c.listRunEvents.CallUnary(ctx, req)
+}
+
+// GetRunOutput calls jidoka.v1.RunService.GetRunOutput.
+func (c *runServiceClient) GetRunOutput(ctx context.Context, req *connect.Request[v1.GetRunOutputRequest]) (*connect.Response[v1.GetRunOutputResponse], error) {
+	return c.getRunOutput.CallUnary(ctx, req)
 }
 
 // GetRunPatch calls jidoka.v1.RunService.GetRunPatch.
@@ -102,6 +125,14 @@ type RunServiceHandler interface {
 	// cursor. Call it again with next_cursor until a page comes back empty to
 	// follow a run. It fails with NOT_FOUND when no run has that ID.
 	ListRunEvents(context.Context, *connect.Request[v1.ListRunEventsRequest]) (*connect.Response[v1.ListRunEventsResponse], error)
+	// GetRunOutput returns what a run printed as text, one page at a time. It is
+	// ListRunEvents for a reader that wants the words, not the events: it decodes
+	// the output, joins it and says which step printed what. Call it again with
+	// next_cursor while has_more is true, or later to follow a run that is still
+	// going. Get the run's ID from GetJob. It fails with NOT_FOUND when no run
+	// has that ID, and with INVALID_ARGUMENT for a cursor or size that is not
+	// valid.
+	GetRunOutput(context.Context, *connect.Request[v1.GetRunOutputRequest]) (*connect.Response[v1.GetRunOutputResponse], error)
 	// GetRunPatch returns the change a run saved as a patch because it could not
 	// push it, ready for git am. It fails with NOT_FOUND when no run has that ID
 	// or the run saved no patch.
@@ -122,6 +153,13 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	runServiceGetRunOutputHandler := connect.NewUnaryHandler(
+		RunServiceGetRunOutputProcedure,
+		svc.GetRunOutput,
+		connect.WithSchema(runServiceMethods.ByName("GetRunOutput")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	runServiceGetRunPatchHandler := connect.NewUnaryHandler(
 		RunServiceGetRunPatchProcedure,
 		svc.GetRunPatch,
@@ -133,6 +171,8 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		switch r.URL.Path {
 		case RunServiceListRunEventsProcedure:
 			runServiceListRunEventsHandler.ServeHTTP(w, r)
+		case RunServiceGetRunOutputProcedure:
+			runServiceGetRunOutputHandler.ServeHTTP(w, r)
 		case RunServiceGetRunPatchProcedure:
 			runServiceGetRunPatchHandler.ServeHTTP(w, r)
 		default:
@@ -146,6 +186,10 @@ type UnimplementedRunServiceHandler struct{}
 
 func (UnimplementedRunServiceHandler) ListRunEvents(context.Context, *connect.Request[v1.ListRunEventsRequest]) (*connect.Response[v1.ListRunEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.RunService.ListRunEvents is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) GetRunOutput(context.Context, *connect.Request[v1.GetRunOutputRequest]) (*connect.Response[v1.GetRunOutputResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.RunService.GetRunOutput is not implemented"))
 }
 
 func (UnimplementedRunServiceHandler) GetRunPatch(context.Context, *connect.Request[v1.GetRunPatchRequest]) (*connect.Response[v1.GetRunPatchResponse], error) {

@@ -229,6 +229,230 @@ func (x *RunEvent) GetData() []byte {
 	return nil
 }
 
+// GetRunOutputRequest names the run and which part of its output to read.
+type GetRunOutputRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// run_id identifies the run.
+	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// step keeps the output of the step with this name. It is empty for every
+	// step.
+	Step string `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
+	// after_cursor is the next_cursor of the previous page. It is 0 to read from
+	// the start.
+	AfterCursor int64 `protobuf:"varint,3,opt,name=after_cursor,json=afterCursor,proto3" json:"after_cursor,omitempty"`
+	// max_bytes is the most output to return. It is from 1 to 131072, and 32768
+	// when it is 0.
+	MaxBytes      int32 `protobuf:"varint,4,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRunOutputRequest) Reset() {
+	*x = GetRunOutputRequest{}
+	mi := &file_jidoka_v1_runs_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRunOutputRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRunOutputRequest) ProtoMessage() {}
+
+func (x *GetRunOutputRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_runs_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRunOutputRequest.ProtoReflect.Descriptor instead.
+func (*GetRunOutputRequest) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetRunOutputRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *GetRunOutputRequest) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *GetRunOutputRequest) GetAfterCursor() int64 {
+	if x != nil {
+		return x.AfterCursor
+	}
+	return 0
+}
+
+func (x *GetRunOutputRequest) GetMaxBytes() int32 {
+	if x != nil {
+		return x.MaxBytes
+	}
+	return 0
+}
+
+// GetRunOutputResponse is a page of a run's output.
+type GetRunOutputResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// run_state is the state of the run now.
+	RunState RunState `protobuf:"varint,1,opt,name=run_state,json=runState,proto3,enum=jidoka.v1.RunState" json:"run_state,omitempty"`
+	// output is the text the run printed in this page, in order.
+	Output string `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
+	// steps is the same text split by the step that printed it.
+	Steps []*StepOutput `protobuf:"bytes,3,rep,name=steps,proto3" json:"steps,omitempty"`
+	// next_cursor is the cursor to read the next page from. It is the request's
+	// after_cursor when the run printed nothing more.
+	NextCursor int64 `protobuf:"varint,4,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	// has_more says the run printed more than fit in max_bytes, so another call
+	// with next_cursor returns more.
+	HasMore bool `protobuf:"varint,5,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// truncated says one piece of output was longer than max_bytes and was cut.
+	Truncated     bool `protobuf:"varint,6,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRunOutputResponse) Reset() {
+	*x = GetRunOutputResponse{}
+	mi := &file_jidoka_v1_runs_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRunOutputResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRunOutputResponse) ProtoMessage() {}
+
+func (x *GetRunOutputResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_runs_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRunOutputResponse.ProtoReflect.Descriptor instead.
+func (*GetRunOutputResponse) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetRunOutputResponse) GetRunState() RunState {
+	if x != nil {
+		return x.RunState
+	}
+	return RunState_RUN_STATE_UNSPECIFIED
+}
+
+func (x *GetRunOutputResponse) GetOutput() string {
+	if x != nil {
+		return x.Output
+	}
+	return ""
+}
+
+func (x *GetRunOutputResponse) GetSteps() []*StepOutput {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *GetRunOutputResponse) GetNextCursor() int64 {
+	if x != nil {
+		return x.NextCursor
+	}
+	return 0
+}
+
+func (x *GetRunOutputResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+func (x *GetRunOutputResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// StepOutput is the text one step printed.
+type StepOutput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// name is the step's name.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// output is the text it printed.
+	Output        string `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepOutput) Reset() {
+	*x = StepOutput{}
+	mi := &file_jidoka_v1_runs_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepOutput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepOutput) ProtoMessage() {}
+
+func (x *StepOutput) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_runs_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepOutput.ProtoReflect.Descriptor instead.
+func (*StepOutput) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *StepOutput) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *StepOutput) GetOutput() string {
+	if x != nil {
+		return x.Output
+	}
+	return ""
+}
+
 // GetRunPatchRequest names the run.
 type GetRunPatchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -240,7 +464,7 @@ type GetRunPatchRequest struct {
 
 func (x *GetRunPatchRequest) Reset() {
 	*x = GetRunPatchRequest{}
-	mi := &file_jidoka_v1_runs_proto_msgTypes[3]
+	mi := &file_jidoka_v1_runs_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -252,7 +476,7 @@ func (x *GetRunPatchRequest) String() string {
 func (*GetRunPatchRequest) ProtoMessage() {}
 
 func (x *GetRunPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runs_proto_msgTypes[3]
+	mi := &file_jidoka_v1_runs_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -265,7 +489,7 @@ func (x *GetRunPatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunPatchRequest.ProtoReflect.Descriptor instead.
 func (*GetRunPatchRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{3}
+	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetRunPatchRequest) GetRunId() string {
@@ -288,7 +512,7 @@ type GetRunPatchResponse struct {
 
 func (x *GetRunPatchResponse) Reset() {
 	*x = GetRunPatchResponse{}
-	mi := &file_jidoka_v1_runs_proto_msgTypes[4]
+	mi := &file_jidoka_v1_runs_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -300,7 +524,7 @@ func (x *GetRunPatchResponse) String() string {
 func (*GetRunPatchResponse) ProtoMessage() {}
 
 func (x *GetRunPatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runs_proto_msgTypes[4]
+	mi := &file_jidoka_v1_runs_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -313,7 +537,7 @@ func (x *GetRunPatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunPatchResponse.ProtoReflect.Descriptor instead.
 func (*GetRunPatchResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{4}
+	return file_jidoka_v1_runs_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetRunPatchResponse) GetPatch() []byte {
@@ -334,7 +558,7 @@ var File_jidoka_v1_runs_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_runs_proto_rawDesc = "" +
 	"\n" +
-	"\x14jidoka/v1/runs.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"P\n" +
+	"\x14jidoka/v1/runs.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"P\n" +
 	"\x14ListRunEventsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12!\n" +
 	"\fafter_cursor\x18\x02 \x01(\x03R\vafterCursor\"e\n" +
@@ -348,15 +572,33 @@ const file_jidoka_v1_runs_proto_rawDesc = "" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x12\x16\n" +
 	"\x06stream\x18\x04 \x01(\tR\x06stream\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\x12\x12\n" +
-	"\x04data\x18\x06 \x01(\fR\x04data\"+\n" +
+	"\x04data\x18\x06 \x01(\fR\x04data\"\x80\x01\n" +
+	"\x13GetRunOutputRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04step\x18\x02 \x01(\tR\x04step\x12!\n" +
+	"\fafter_cursor\x18\x03 \x01(\x03R\vafterCursor\x12\x1b\n" +
+	"\tmax_bytes\x18\x04 \x01(\x05R\bmaxBytes\"\xe7\x01\n" +
+	"\x14GetRunOutputResponse\x120\n" +
+	"\trun_state\x18\x01 \x01(\x0e2\x13.jidoka.v1.RunStateR\brunState\x12\x16\n" +
+	"\x06output\x18\x02 \x01(\tR\x06output\x12+\n" +
+	"\x05steps\x18\x03 \x03(\v2\x15.jidoka.v1.StepOutputR\x05steps\x12\x1f\n" +
+	"\vnext_cursor\x18\x04 \x01(\x03R\n" +
+	"nextCursor\x12\x19\n" +
+	"\bhas_more\x18\x05 \x01(\bR\ahasMore\x12\x1c\n" +
+	"\ttruncated\x18\x06 \x01(\bR\ttruncated\"8\n" +
+	"\n" +
+	"StepOutput\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06output\x18\x02 \x01(\tR\x06output\"+\n" +
 	"\x12GetRunPatchRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"H\n" +
 	"\x13GetRunPatchResponse\x12\x14\n" +
 	"\x05patch\x18\x01 \x01(\fR\x05patch\x12\x1b\n" +
-	"\tfile_name\x18\x02 \x01(\tR\bfileName2\xc0\x01\n" +
+	"\tfile_name\x18\x02 \x01(\tR\bfileName2\x9e\x02\n" +
 	"\n" +
 	"RunService\x12[\n" +
-	"\rListRunEvents\x12\x1f.jidoka.v1.ListRunEventsRequest\x1a .jidoka.v1.ListRunEventsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12U\n" +
+	"\rListRunEvents\x12\x1f.jidoka.v1.ListRunEventsRequest\x1a .jidoka.v1.ListRunEventsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12\\\n" +
+	"\fGetRunOutput\x12\x1e.jidoka.v1.GetRunOutputRequest\x1a\x1f.jidoka.v1.GetRunOutputResponse\"\v\x88\xb5\x18\x02\x90\xb5\x18\x01\x90\x02\x01\x12U\n" +
 	"\vGetRunPatch\x12\x1d.jidoka.v1.GetRunPatchRequest\x1a\x1e.jidoka.v1.GetRunPatchResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
@@ -371,27 +613,35 @@ func file_jidoka_v1_runs_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_runs_proto_rawDescData
 }
 
-var file_jidoka_v1_runs_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_jidoka_v1_runs_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_jidoka_v1_runs_proto_goTypes = []any{
 	(*ListRunEventsRequest)(nil),  // 0: jidoka.v1.ListRunEventsRequest
 	(*ListRunEventsResponse)(nil), // 1: jidoka.v1.ListRunEventsResponse
 	(*RunEvent)(nil),              // 2: jidoka.v1.RunEvent
-	(*GetRunPatchRequest)(nil),    // 3: jidoka.v1.GetRunPatchRequest
-	(*GetRunPatchResponse)(nil),   // 4: jidoka.v1.GetRunPatchResponse
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*GetRunOutputRequest)(nil),   // 3: jidoka.v1.GetRunOutputRequest
+	(*GetRunOutputResponse)(nil),  // 4: jidoka.v1.GetRunOutputResponse
+	(*StepOutput)(nil),            // 5: jidoka.v1.StepOutput
+	(*GetRunPatchRequest)(nil),    // 6: jidoka.v1.GetRunPatchRequest
+	(*GetRunPatchResponse)(nil),   // 7: jidoka.v1.GetRunPatchResponse
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(RunState)(0),                 // 9: jidoka.v1.RunState
 }
 var file_jidoka_v1_runs_proto_depIdxs = []int32{
 	2, // 0: jidoka.v1.ListRunEventsResponse.events:type_name -> jidoka.v1.RunEvent
-	5, // 1: jidoka.v1.RunEvent.time:type_name -> google.protobuf.Timestamp
-	0, // 2: jidoka.v1.RunService.ListRunEvents:input_type -> jidoka.v1.ListRunEventsRequest
-	3, // 3: jidoka.v1.RunService.GetRunPatch:input_type -> jidoka.v1.GetRunPatchRequest
-	1, // 4: jidoka.v1.RunService.ListRunEvents:output_type -> jidoka.v1.ListRunEventsResponse
-	4, // 5: jidoka.v1.RunService.GetRunPatch:output_type -> jidoka.v1.GetRunPatchResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	8, // 1: jidoka.v1.RunEvent.time:type_name -> google.protobuf.Timestamp
+	9, // 2: jidoka.v1.GetRunOutputResponse.run_state:type_name -> jidoka.v1.RunState
+	5, // 3: jidoka.v1.GetRunOutputResponse.steps:type_name -> jidoka.v1.StepOutput
+	0, // 4: jidoka.v1.RunService.ListRunEvents:input_type -> jidoka.v1.ListRunEventsRequest
+	3, // 5: jidoka.v1.RunService.GetRunOutput:input_type -> jidoka.v1.GetRunOutputRequest
+	6, // 6: jidoka.v1.RunService.GetRunPatch:input_type -> jidoka.v1.GetRunPatchRequest
+	1, // 7: jidoka.v1.RunService.ListRunEvents:output_type -> jidoka.v1.ListRunEventsResponse
+	4, // 8: jidoka.v1.RunService.GetRunOutput:output_type -> jidoka.v1.GetRunOutputResponse
+	7, // 9: jidoka.v1.RunService.GetRunPatch:output_type -> jidoka.v1.GetRunPatchResponse
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_runs_proto_init() }
@@ -400,13 +650,15 @@ func file_jidoka_v1_runs_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_jobs_proto_init()
+	file_jidoka_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_runs_proto_rawDesc), len(file_jidoka_v1_runs_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
