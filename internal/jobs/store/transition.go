@@ -32,16 +32,18 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 	return loadJob(ctx, tx, job.ID)
 }
 
-// record saves the job jobs.Decide returned and carries out its effects.
+// record saves the job jobs.Decide returned and carries out its effects. It appends the
+// event last, whatever the order of the effects, so its snapshot holds what they wrote.
 func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
 	if err := saveJob(ctx, tx, job.ID, next); err != nil {
 		return err
 	}
+	var logged *jobs.Append
 	for _, effect := range effects {
 		var err error
 		switch effect := effect.(type) {
 		case jobs.Append:
-			err = appendEvent(ctx, tx, job.ID, effect.Actor, effect.Body, now)
+			logged = &effect
 		case jobs.Post:
 			err = insertMessage(ctx, tx, job, effect.Body, now)
 		case jobs.Report:
@@ -81,7 +83,10 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			return err
 		}
 	}
-	return nil
+	if logged == nil {
+		return nil
+	}
+	return appendEvent(ctx, tx, job.ID, logged.Actor, logged.Body, now)
 }
 
 // Cancel ends a job. A queued run stops here. A running run is marked, and

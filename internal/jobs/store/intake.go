@@ -133,14 +133,6 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		}); err != nil {
 			return err
 		}
-		// The job is new, so no other transaction can append to it yet.
-		if err = appendEvent(ctx, tx, id, createdActor(request.CreatedBy), eventsv1.Created{
-			Move:   eventsv1.Move{To: string(jobs.Working)},
-			Source: request.Source, Origin: origin, Repo: request.Repo, BaseBranch: request.BaseBranch,
-			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID,
-		}, now); err != nil {
-			return err
-		}
 		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
 			return err
 		}
@@ -148,6 +140,14 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, "Working on this as job "+id+".", "", now); err != nil {
 				return err
 			}
+		}
+		// The job is new, so no other transaction can append to it yet.
+		if err = appendEvent(ctx, tx, id, createdActor(request.CreatedBy), eventsv1.Created{
+			Move:   eventsv1.Move{To: string(jobs.Working)},
+			Source: request.Source, Origin: origin, Repo: request.Repo, BaseBranch: request.BaseBranch,
+			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID,
+		}, now); err != nil {
+			return err
 		}
 		created = true
 		job, err = loadJob(ctx, tx, id)

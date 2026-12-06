@@ -14,11 +14,19 @@ A job's lifecycle, and the store that records it.
 
 - `Decide` is the only place a job's state changes. The store records what `Decide` returned.
   It never decides.
-- Every accepted `Decide` returns exactly one `Append`, first, and the store writes it in the
-  transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
+- Every accepted `Decide` returns exactly one `Append`, first, and the store writes it, after
+  the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a
   row it just inserted). A row is deleted only with its job. The bodies and their versioning
   rules are in `api/events/v1` ([ADR 0007](../../docs/adr/0007-job-event-log.md)).
+- Every write to `jobs` or `human_touches` happens in a transaction that appends an event, and
+  the event's snapshot (`job_events.job`) holds the result: the job's row and its touches, read
+  back after every write for the event. `record` appends last, so the store's order is the one
+  place that guarantees it. A job's projection is the snapshot of its last event, so the board,
+  the job page and the stats read tables that `jidoka admin rebuild-projections`
+  (`Store.RebuildProjections`) can rebuild from the log alone. A migration that adds, renames or
+  drops a column of either table must also rewrite the snapshots. `job_entries`,
+  `pending_triggers`, `tracker_reports`, `source_cursors` and the runs are not projections.
 - `Store.OnChange` is called once for each change a transaction made, only after it commits and
   never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
   run), and `DeleteJob` (job). A change that writes the job's log or a run's lifecycle marks the
@@ -36,4 +44,6 @@ A job's lifecycle, and the store that records it.
 ## Tests
 
 - `go test ./internal/jobs` (unit)
-- `go test ./internal/jobs/store` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL)
+- `go test ./internal/jobs/store` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL).
+  `TestEveryJobProjectsFromItsEventsAlone` drives jobs through every event type and compares the
+  projection of each log with the live tables. A new event type belongs in its walk.

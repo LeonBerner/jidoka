@@ -11,6 +11,12 @@ import (
 // to know about it, so Decide reads nothing else.
 type Event interface{ String() string }
 
+// RunStarted is a runner taking one of a working job's queued runs.
+type RunStarted struct {
+	// Run is the run that started, for the job's event log.
+	Run string
+}
+
 // RunEnded is the end of a run that was its job's turn.
 type RunEnded struct {
 	// Run is the run that ended, for the job's event log.
@@ -176,6 +182,7 @@ type StewardRequeue struct {
 	Busy bool
 }
 
+func (RunStarted) String() string     { return "run started" }
 func (RunEnded) String() string       { return "run ended" }
 func (CannotRun) String() string      { return "cannot run" }
 func (InputAdded) String() string     { return "input added" }

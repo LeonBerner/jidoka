@@ -6,7 +6,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -150,7 +149,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 		var claim *Claim
 		err = s.inTx(ctx, func(tx transaction) error {
 			// Global lock order: jobs FOR UPDATE before updating runs.
-			_, err := loadJobForUpdate(ctx, tx, candidate.JobID)
+			locked, err := loadJobForUpdate(ctx, tx, candidate.JobID)
 			if errors.Is(err, ErrNotFound) {
 				return runstore.ErrContended
 			}
@@ -161,8 +160,12 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 			if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
 				return err
 			}
-			// The job moves from queued to running, so it has changed.
-			if err = tx.TouchJob(ctx, sqlitedb.TouchJobParams{UpdatedAt: database.Stamp(now), ID: candidate.JobID}); err != nil {
+			tx.changed(candidate.JobID, candidate.ID)
+			// The job moves from queued to running, so it has changed. A job that is no longer
+			// working has not, and still hands over the run.
+			job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
+			var illegal *jobs.IllegalError
+			if err != nil && !errors.As(err, &illegal) {
 				return err
 			}
 			if candidate.Kind == runstore.KindAgent {
@@ -176,16 +179,11 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 			if err != nil {
 				return err
 			}
-			job, err := loadJob(ctx, tx, candidate.JobID)
-			if err != nil {
-				return err
-			}
 			entries, err := loadEntries(ctx, tx, candidate.JobID)
 			if err != nil {
 				return err
 			}
 			claim = &Claim{Run: run, Job: job, Entries: entries}
-			tx.changed(candidate.JobID, candidate.ID)
 			return nil
 		})
 		if errors.Is(err, runstore.ErrContended) {

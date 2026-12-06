@@ -8,6 +8,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
+type HumanTouch = sqlitedb.HumanTouch
+
 type Job = sqlitedb.Job
 
 type JobEvent = sqlitedb.JobEvent

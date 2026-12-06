@@ -139,7 +139,7 @@ export BOOTSTRAP_ADMIN="github:your-github-login"
 
 ### Direct CLI Administration
 
-`jidoka user`, `jidoka invite`, and `jidoka token` connect directly to PostgreSQL when `DATABASE_URL` is set in your environment (e.g. via Cloud SQL Auth Proxy or a one-off Cloud Run Job):
+`jidoka user`, `jidoka invite`, `jidoka token` and `jidoka admin` connect directly to PostgreSQL when `DATABASE_URL` is set in your environment (e.g. via Cloud SQL Auth Proxy or a one-off Cloud Run Job):
 
 ```bash
 DATABASE_URL="postgres://..." jidoka user list
