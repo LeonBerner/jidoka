@@ -296,7 +296,8 @@ them for you. A stream can end at any time, such as when a proxy closes it. Open
 
 `jidoka.v1.JobService/WatchJob` streams one job's event log and names each of its runs that changes. It sends every
 event after `sinceSeq` in order, each once, then each new one as it is written. Leave `sinceSeq` out to start from now,
-or send `0` for the whole log. The first message has no `event` and no `runId`; its `seq` is where the stream starts.
+or send `0` for the whole log. A `sinceSeq` past the end of the log is `INVALID_ARGUMENT`, and a job that is
+deleted while you watch ends the stream with `NOT_FOUND`. The first message has no `event` and no `runId`; its `seq` is where the stream starts.
 Keep the `seq` of the last message you read, and pass it as `sinceSeq` when you open the stream again, so you miss no
 event and see none twice. A message with a `runId` says that run was queued, started, ended or printed more: read its
 output with `ListRunEvents`.
