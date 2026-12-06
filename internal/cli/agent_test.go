@@ -190,10 +190,10 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 
 	request := runnerv1.RunRequest{
 		RunID:      "run_0123456789abcdef01234567",
-		JobID:      "t_1",
+		JobID:      "j_1",
 		Pipeline:   "neon",
 		Repository: "owner/repo",
-		Branch:     "jidoka/t_1",
+		Branch:     "jidoka/j_1",
 		Vars:       map[string]string{"repo": "owner/repo"},
 		Prompt:     "Add feature X.",
 		Files: map[string]string{

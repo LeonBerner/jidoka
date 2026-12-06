@@ -33,10 +33,10 @@ func fixtureConfig() config.Docker {
 func fixtureRequest() runnerv1.RunRequest {
 	return runnerv1.RunRequest{
 		RunID:         fixtureRun,
-		JobID:         "t_1",
+		JobID:         "j_1",
 		Pipeline:      "default",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/t_1",
+		Branch:        "jidoka/j_1",
 		Prompt:        "Do the work",
 		Steps:         []runnerv1.Step{{Name: "work", Run: "true"}},
 		TimeoutMillis: time.Minute.Milliseconds(),
@@ -1014,7 +1014,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	}
 
 	req := fixtureRequest()
-	req.ParentJobID = "t_parent_docker"
+	req.ParentJobID = "j_parent_docker"
 	req.Steps = []runnerv1.Step{
 		{Name: "staging", Run: "deploy.sh staging"},
 		{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
@@ -1023,8 +1023,8 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	}
 
 	result := c.Execute(t.Context(), req, dataDir)
-	if gotRequest.ParentJobID != "t_parent_docker" {
-		t.Fatalf("sandbox received ParentTicketID = %q, want t_parent_docker", gotRequest.ParentJobID)
+	if gotRequest.ParentJobID != "j_parent_docker" {
+		t.Fatalf("sandbox received ParentJobID = %q, want j_parent_docker", gotRequest.ParentJobID)
 	}
 	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Pipeline != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
 		t.Fatalf("sandbox received trigger step = %+v", gotRequest.Steps)

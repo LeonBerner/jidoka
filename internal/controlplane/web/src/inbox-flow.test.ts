@@ -14,7 +14,7 @@ import { buttonNamed, click, eventually, openApp, press, query, queryAll, setVal
 beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(Date.parse(now)); });
 
 const gateJob = job({
-  id: "t_gate",
+  id: "j_gate",
   title: "Backfill the customer region column before the EU split",
   state: JobState.WAITING,
   repository: "acme/api",
@@ -29,10 +29,10 @@ const gateJob = job({
   },
 });
 const factoryJobs = [
-  job({ id: "t_queued", title: "Migrate the settings form to the shared validation schema", state: JobState.QUEUED, repository: "acme/web", source: "web", createdBy: "mlindqvist", updatedAt: "2026-06-01T11:48:10Z" }),
+  job({ id: "j_queued", title: "Migrate the settings form to the shared validation schema", state: JobState.QUEUED, repository: "acme/web", source: "web", createdBy: "mlindqvist", updatedAt: "2026-06-01T11:48:10Z" }),
   gateJob,
-  job({ id: "t_failed", title: "Backport the invoice rounding fix to the June release", state: JobState.FAILED, repository: "acme/api", source: "web", createdBy: "mlindqvist", updatedAt: "2026-06-01T10:12:50Z" }),
-  job({ id: "t_long_output", title: "nightly-e2e", state: JobState.FAILED, repository: "acme/web", source: "schedule", createdBy: "schedule", updatedAt: "2026-06-01T02:41:24Z" }),
+  job({ id: "j_failed", title: "Backport the invoice rounding fix to the June release", state: JobState.FAILED, repository: "acme/api", source: "web", createdBy: "mlindqvist", updatedAt: "2026-06-01T10:12:50Z" }),
+  job({ id: "j_long_output", title: "nightly-e2e", state: JobState.FAILED, repository: "acme/web", source: "schedule", createdBy: "schedule", updatedAt: "2026-06-01T02:41:24Z" }),
 ];
 
 const unary = [AgentService, AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService, TokenService]
@@ -68,8 +68,7 @@ function serve(scenario = "factory") {
 type Api = ReturnType<typeof serve>;
 
 const inboxLink = () => query('nav[aria-label="Primary"] a[href="#/inbox"]');
-const gateTicket = { id: "t_gate", title: "Backfill the customer region column before the EU split" };
-const gateRow = () => `[data-inbox-gate="${gateTicket.id}"]`;
+const gateRow = () => `[data-inbox-gate="${gateJob.id}"]`;
 const decisions = (api: Api) => unary.flatMap(method => api.calls(method)).filter(call => call.http === "POST").map(call => ({ method: call.http, url: call.url, body: call.wire }));
 const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.states.length);
 
@@ -78,7 +77,7 @@ test("the inbox lists the gate I can decide and the job I started that failed, a
   await openApp("#/inbox");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Inbox"));
   await eventually(() => query(gateRow()));
-  expect(queryAll("[data-inbox-failed]").map(row => row.dataset.inboxFailed), "a failed job someone else started is not mine").toStrictEqual(["t_failed"]);
+  expect(queryAll("[data-inbox-failed]").map(row => row.dataset.inboxFailed), "a failed job someone else started is not mine").toStrictEqual(["j_failed"]);
   expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you");
   expect(inboxLink().getAttribute("aria-current")).toBe("page");
   expect(query("[data-inbox-count]", inboxLink()).textContent).toBe("2");
@@ -92,12 +91,12 @@ test("a gate approved from the inbox sends the decision with its reason and leav
   await eventually(() => query(gateRow()));
   const gate = query(gateRow());
   const reason = query<HTMLInputElement>("input", gate);
-  expect(query(`label[for="${reason.id}"]`).textContent).toBe(`Reason for ${gateTicket.title}`);
+  expect(query(`label[for="${reason.id}"]`).textContent).toBe(`Reason for ${gateJob.title}`);
   await setValue(reason, "Checked the plan with the DBA");
   await click(buttonNamed("Approve", gate));
 
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate", reason: "Checked the plan with the DBA" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "j_gate", reason: "Checked the plan with the DBA" } }]);
   await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 1 waiting on you"));
 });
 
@@ -107,7 +106,7 @@ test("a gate denied from the inbox sends a denial", async () => {
   await eventually(() => query(gateRow()));
   await click(buttonNamed("Deny", query(gateRow())));
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/DenyGate", body: { jobId: "t_gate" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/DenyGate", body: { jobId: "j_gate" } }]);
 });
 
 test("a decision the API refuses stays in the inbox with the reason it failed", async () => {
@@ -202,14 +201,14 @@ test("the palette finds a job by title, ID or repository and opens it", async ()
   await eventually(() => inboxLink());
   const field = await palette();
   await eventually(() => expect(api.calls(JobService.method.listJobs).some(call => !call.request.states.length && call.request.sort === JobSort.UPDATED && call.request.limit === 100)).toBeTruthy());
-  for (const search of ["invoice rounding", "t_failed", "release"]) {
+  for (const search of ["invoice rounding", "j_failed", "release"]) {
     await setValue(field, search);
     await eventually(() => expect(queryAll('[role="option"]').some(option => option.textContent?.startsWith("Backport the invoice rounding fix")), search).toBeTruthy());
   }
-  await setValue(field, "t_failed");
+  await setValue(field, "j_failed");
   await eventually(() => expect(activeOption(field).textContent).toMatch(/Backport the invoice rounding fix/));
   await press(field, "Enter");
-  await eventually(() => expect(window.location.hash).toBe("#/jobs/t_failed"));
+  await eventually(() => expect(window.location.hash).toBe("#/jobs/j_failed"));
 });
 
 test("a gate approved from the palette sends the same decision and says so", async () => {
@@ -222,7 +221,7 @@ test("a gate approved from the palette sends the same decision and says so", asy
   await press(field, "Enter");
 
   await eventually(() => expect(liveRegion().textContent).toMatch(/^Approved\. “Backfill the customer region column before the EU split” runs on\.$/));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "t_gate" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "j_gate" } }]);
   await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 1 waiting on you"));
   expect(document.querySelector('[role="dialog"]'), "the palette stays open, so the result is read out").toBeTruthy();
 });

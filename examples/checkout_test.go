@@ -64,7 +64,7 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool) (string, 
 	cmd.Env = append(os.Environ(),
 		"PATH="+binDir+":"+os.Getenv("PATH"),
 		"JIDOKA_REPO=owner/repo",
-		"JIDOKA_BRANCH=jidoka/t_1",
+		"JIDOKA_BRANCH=jidoka/j_1",
 		"JIDOKA_CLONE_RETRY_DELAY=0",
 	)
 	output, runErr := cmd.CombinedOutput()
@@ -89,8 +89,8 @@ func TestCheckoutRetriesTransientCloneFailures(t *testing.T) {
 	if attempts != 3 {
 		t.Fatalf("attempts = %d, want 3\noutput:\n%s", attempts, output)
 	}
-	if branch != "jidoka/t_1" {
-		t.Fatalf("branch = %q, want jidoka/t_1", branch)
+	if branch != "jidoka/j_1" {
+		t.Fatalf("branch = %q, want jidoka/j_1", branch)
 	}
 }
 
@@ -109,7 +109,7 @@ func TestCheckoutSucceedsOnFirstAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
 	}
-	if attempts != 1 || branch != "jidoka/t_1" {
+	if attempts != 1 || branch != "jidoka/j_1" {
 		t.Fatalf("attempts = %d, branch = %q", attempts, branch)
 	}
 }

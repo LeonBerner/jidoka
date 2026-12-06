@@ -12,7 +12,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     test.use({ viewport: size });
 
     test("the gate comes first, and Tab walks its controls in order, each with a focus ring", async ({ page }) => {
-      await open(page, "#/jobs/t_gate");
+      await open(page, "#/jobs/j_gate");
       const gate = page.locator("[data-gate]");
       const facts = page.locator("[data-job-facts]");
       expect((await gate.boundingBox()).y, "the gate sits above the facts").toBeLessThan((await facts.boundingBox()).y);
@@ -20,7 +20,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
 
       const order = [
         page.locator('[data-job-page] > a[href="#/jobs"]'),
-        page.getByRole("button", { name: "Copy job ID t_gate" }),
+        page.getByRole("button", { name: "Copy job ID j_gate" }),
         page.getByRole("button", { name: "Cancel job" }),
         // The details scroll, so the keyboard can reach them to scroll them.
         gate.locator("[data-gate-details]"),
@@ -37,7 +37,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     });
 
     test("Cancel job asks in place, and Escape gives focus back", async ({ page }) => {
-      await open(page, "#/jobs/t_running");
+      await open(page, "#/jobs/j_running");
       const cancel = page.getByRole("button", { name: "Cancel job" });
       await cancel.focus();
       await page.keyboard.press("Enter");
@@ -51,11 +51,11 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await cancel.click();
       const cancelled = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/CancelJob");
       await page.getByRole("group", { name: "Cancel this job?" }).getByRole("button", { name: "Cancel job" }).click();
-      expect((await cancelled).postDataJSON()).toEqual({ jobId: "t_running" });
+      expect((await cancelled).postDataJSON()).toEqual({ jobId: "j_running" });
     });
 
     test("a failed attempt opens its failing step at the end of its log", async ({ page }) => {
-      await open(page, "#/jobs/t_long_output");
+      await open(page, "#/jobs/j_long_output");
       const failing = page.locator('li[data-step][data-state="failed"]');
       await expect(failing.getByRole("button").first()).toHaveAttribute("aria-expanded", "true");
       const log = failing.locator("[data-log]");
@@ -67,7 +67,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     });
 
     test("a pipeline node opens its step from the keyboard", async ({ page }) => {
-      await open(page, "#/jobs/t_long_output");
+      await open(page, "#/jobs/j_long_output");
       const checkout = page.locator('li[data-step="checkout"]');
       await expect(checkout.locator("[data-log]")).toHaveCount(0);
       await expect(page.locator('[data-pipeline] li[data-state="skipped"] [data-pipeline-node]').first(), "a skipped step has nothing to open").toBeDisabled();

@@ -20,7 +20,7 @@ test("a new job is a CreateJob request with a key of its own", () => {
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "", model: "opus" })).toStrictEqual(expected({ model: "opus" }));
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "  release/1.2  ", prompt: "Fix it" })).toStrictEqual(expected({ baseBranch: "release/1.2" }));
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "   ", prompt: "Fix it" })).toStrictEqual(expected());
-  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", inputs: { repo: "other/repo", ticket: "ENG-4" } }).inputs, "an input called repo never reaches the API, which refuses it").toStrictEqual({ ticket: "ENG-4" });
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", inputs: { repo: "other/repo", issue: "ENG-4" } }).inputs, "an input called repo never reaches the API, which refuses it").toStrictEqual({ issue: "ENG-4" });
 });
 
 test("a job needs a pipeline, a repository and a prompt", () => {
@@ -134,7 +134,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     }))
     .on(SetupService.method.listRepositories, () => ({ repositories: ["owner/repo"] }))
     .on(RunnerService.method.listRunners, () => ({ runners: [] }))
-    .on(JobService.method.createJob, () => ({ job: { id: "t_deploy1" }, created: true }));
+    .on(JobService.method.createJob, () => ({ job: { id: "j_deploy1" }, created: true }));
   const posted = () => api.calls(JobService.method.createJob).map(call => call.request);
   await render(React.createElement(NewJobPage));
   await eventually(() => expect(document.querySelector("#new-job-pipeline")).toBeTruthy());
@@ -176,7 +176,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
   expect(posted()[0].pipeline).toBe("deploy");
   expect(posted()[0].repository).toBe("owner/repo");
   expect(posted()[0].inputs).toStrictEqual({ environment: "staging", region: "us-east-1" });
-  expect(window.location.hash, "the new job opens").toBe("#/jobs/t_deploy1");
+  expect(window.location.hash, "the new job opens").toBe("#/jobs/j_deploy1");
 });
 
 test("NewJobPage lets you pick an optional harness and model and clears model when switching harness", async () => {
@@ -191,7 +191,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
       ],
       queue: { waiting: 0 },
     }))
-    .on(JobService.method.createJob, () => ({ job: { id: "t_1", state: JobState.QUEUED }, created: true }));
+    .on(JobService.method.createJob, () => ({ job: { id: "j_1", state: JobState.QUEUED }, created: true }));
   const submitted = () => api.calls(JobService.method.createJob).map(call => call.wire);
   await render(React.createElement(NewJobPage));
 

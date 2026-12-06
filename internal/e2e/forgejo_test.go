@@ -64,7 +64,7 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 	finished := s.waitForState(t, id, jobs.Done)
 
 	if view := s.pullRequest(t, id); view.GetNumber() != 1 || view.GetUrl() != "https://forgejo.test/owner/app/pulls/1" {
-		t.Fatalf("ticket = PR #%d at %q", view.GetNumber(), view.GetUrl())
+		t.Fatalf("job = PR #%d at %q", view.GetNumber(), view.GetUrl())
 	}
 	head := git(t, app.Remote, "rev-parse", finished.Branch())
 	server.Read(func() {

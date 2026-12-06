@@ -32,7 +32,7 @@ func stateReached(state, want jobs.State) (bool, error) {
 	}
 	switch state {
 	case jobs.Done, jobs.Failed, jobs.Cancelled:
-		return false, fmt.Errorf("ticket ended %s, want %s", state, want)
+		return false, fmt.Errorf("job ended %s, want %s", state, want)
 	}
 	return false, nil
 }

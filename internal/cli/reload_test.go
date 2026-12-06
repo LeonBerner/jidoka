@@ -50,12 +50,12 @@ func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
 	directory := inTempDirectory(t)
 
 	writeConfigFile(t, directory, "factory/agents/implement.md", "---\nharness: claude\n---\nImplement v1.\n")
-	writeConfigFile(t, directory, "factory/presets/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
+	writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
 
 github:
   handle: jidoka-bot
@@ -83,9 +83,9 @@ github:
 	// 1. Good reload with config and factory edits (no --url, no --token).
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
 
 github:
   handle: jidoka-bot
@@ -94,7 +94,7 @@ github:
     - owner/two
 `)
 	writeConfigFile(t, directory, "factory/agents/implement.md", "---\nharness: codex\n---\nImplement v2.\n")
-	writeConfigFile(t, directory, "factory/presets/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
+	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
 
 	var stdout, stderr bytes.Buffer
 	if code := Execute(ctx, []string{"reload"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
@@ -129,21 +129,21 @@ github:
 	}
 
 	// 3. Bad factory returns an error and leaves the control plane running with its previous state.
-	writeConfigFile(t, directory, "factory/presets/quick.yaml", "description: Broken.\nsteps:\n  - name: bad\n    agent: missing-agent\n")
+	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Broken.\nsteps:\n  - name: bad\n    agent: missing-agent\n")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(ctx, []string{"reload"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "missing-agent") {
 		t.Fatalf("bad factory reload: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 	// Restore valid quick.yaml.
-	writeConfigFile(t, directory, "factory/presets/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
+	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
 
 	// 4. Settings that need a restart are named and not applied, even though server.listen and server.database changed in config.yaml.
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
   database: .jidoka/other.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
 
 github:
   handle: updated-bot
@@ -169,7 +169,7 @@ github:
 	}
 
 	// 5. Explicit --url and --token also work without touching local config.
-	db, err := database.Open(filepath.Join(directory, ".jidoka", "tickets.db"))
+	db, err := database.Open(filepath.Join(directory, ".jidoka", "jobs.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

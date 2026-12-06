@@ -102,9 +102,9 @@ func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
 	write := func(issues string) {
 		writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:0
-  database: .jidoka/tickets.db
+  database: .jidoka/jobs.db
   factory: factory
-  default_preset: default
+  default_pipeline: default
   run_timeout: 30m
 
 github:

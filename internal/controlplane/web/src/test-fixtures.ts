@@ -46,7 +46,7 @@ export function at(value: Instant): Timestamp {
 // The builders fill what a test leaves out with the generated defaults, and take
 // times as ISO strings, Dates or milliseconds, and durations as milliseconds.
 //
-//   job({ id: "t_1", state: JobState.RUNNING, createdAt: "2026-06-01T12:00:00Z" })
+//   job({ id: "j_1", state: JobState.RUNNING, createdAt: "2026-06-01T12:00:00Z" })
 const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue", "lastSeenAt", "disabledAt", "expiresAt", "lastUsedAt", "revokedAt", "lastContact", "stepStartedAt", "oldestQueuedAt"] as const;
 const durationFields = ["duration", "elapsed", "timeout", "idleTimeout", "pollInterval"] as const;
 type TimeField = (typeof timeFields)[number];

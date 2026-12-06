@@ -522,7 +522,7 @@ var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubern
 
 func conformanceRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
-		RunID: localRun, JobID: "t_1", Pipeline: "default", Repository: "owner/repo", Branch: "jidoka/t_0123456789abcdef",
+		RunID: localRun, JobID: "j_1", Pipeline: "default", Repository: "owner/repo", Branch: "jidoka/j_0123456789abcdef",
 		Vars: map[string]string{"repo": "owner/repo"}, Prompt: "Do the work", Steps: steps,
 		TimeoutMillis: time.Minute.Milliseconds(), GitName: "bot", GitEmail: "bot@example.test",
 	}

@@ -269,33 +269,10 @@ func installFactory(directory string, output io.Writer) error {
 			return err
 		}
 		if entry.IsDir() {
-			if rel == "." || rel == "pipelines" {
-				// Avoid creating an empty factory/pipelines directory on legacy
-				// factory/presets installations; parent directories are created
-				// when a file is actually installed.
+			if rel == "." {
 				return nil
 			}
 			return ensureDirectory(filepath.Join(factoryDir, filepath.FromSlash(rel)))
-		}
-		// If this is a legacy factory/presets/ installation, keep the existing
-		// pipeline file instead of creating a conflicting factory/pipelines/ copy.
-		if rest, ok := strings.CutPrefix(rel, "pipelines/"); ok {
-			targetPath := filepath.Join(factoryDir, filepath.FromSlash(rel))
-			if _, statErr := os.Lstat(targetPath); errors.Is(statErr, fs.ErrNotExist) {
-				legacyRel := "presets/" + rest
-				legacyPath := filepath.Join(factoryDir, filepath.FromSlash(legacyRel))
-				if info, legacyErr := os.Lstat(legacyPath); legacyErr == nil {
-					if !info.Mode().IsRegular() {
-						return fmt.Errorf("%s/%s already exists and is not a regular file", starterFactory, legacyRel)
-					}
-					fmt.Fprintf(output, "kept %s/%s\n", starterFactory, legacyRel)
-					return nil
-				} else if !errors.Is(legacyErr, fs.ErrNotExist) {
-					return fmt.Errorf("inspect existing %s/%s: %w", starterFactory, legacyRel, legacyErr)
-				}
-			} else if statErr != nil {
-				return fmt.Errorf("inspect existing %s/%s: %w", starterFactory, rel, statErr)
-			}
 		}
 		parent := filepath.Dir(filepath.Join(factoryDir, filepath.FromSlash(rel)))
 		if err := ensureDirectory(parent); err != nil {

@@ -10,12 +10,12 @@ func TestTriggerStepsAndCycleDetection(t *testing.T) {
 	t.Run("shorthand, mapping, parent inputs, and extends", func(t *testing.T) {
 		dir := writeFiles(t, map[string]string{
 			"agents/work.md": "---\nharness: claude\n---\nWork.\n",
-			"presets/gpu-tests.yaml": `description: Run GPU test suite.
+			"pipelines/gpu-tests.yaml": `description: Run GPU test suite.
 steps:
   - name: test
     run: echo gpu
 `,
-			"presets/deploy.yaml": `description: Deploy to an environment.
+			"pipelines/deploy.yaml": `description: Deploy to an environment.
 inputs:
   environment:
     description: Target environment
@@ -26,7 +26,7 @@ steps:
   - name: deploy
     run: echo deploy
 `,
-			"presets/default.yaml": `description: Build and trigger downstream jobs.
+			"pipelines/default.yaml": `description: Build and trigger downstream jobs.
 harness: claude
 model: sonnet
 inputs:
@@ -40,15 +40,15 @@ steps:
     trigger: gpu-tests
   - name: deploy-default
     trigger:
-      preset: deploy
+      pipeline: deploy
   - name: deploy-explicit
     trigger:
-      preset: deploy
+      pipeline: deploy
       vars:
         environment: production
         release_tag: v1.2.3
 `,
-			"presets/staging-only.yaml": `extends: default
+			"pipelines/staging-only.yaml": `extends: default
 steps:
   - name: deploy-explicit
     trigger:
@@ -70,7 +70,7 @@ steps:
 			t.Fatalf("default steps = %d, want 4", len(def.Steps))
 		}
 		if got := def.Steps[1].Trigger; got == nil || got.Pipeline != "gpu-tests" || len(got.Vars) != 0 {
-			t.Fatalf("shorthand trigger = %+v, want preset=gpu-tests", got)
+			t.Fatalf("shorthand trigger = %+v, want pipeline=gpu-tests", got)
 		}
 		if def.Steps[1].Harness != "" || def.Steps[1].Model != "" {
 			t.Fatalf("trigger step should not inherit harness/model: %+v", def.Steps[1])
@@ -108,7 +108,7 @@ steps:
 		baseFiles := func(extra map[string]string) map[string]string {
 			files := map[string]string{
 				"agents/work.md": "---\nharness: claude\n---\nWork.\n",
-				"presets/target.yaml": `description: Target preset.
+				"pipelines/target.yaml": `description: Target pipeline.
 inputs:
   environment:
     description: Required target environment
@@ -132,162 +132,162 @@ steps:
 			{
 				name: "trigger combined with run",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    run: true\n    trigger: target\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    run: true\n    trigger: target\n",
 				}),
 				want: "trigger cannot be combined with agent, run, or gate",
 			},
 			{
 				name: "trigger combined with agent",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    agent: work\n    trigger: target\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    agent: work\n    trigger: target\n",
 				}),
 				want: "trigger cannot be combined with agent, run, or gate",
 			},
 			{
 				name: "trigger combined with gate",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    run: true\n  - name: b\n    gate: Continue?\n    trigger: target\n  - name: c\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    run: true\n  - name: b\n    gate: Continue?\n    trigger: target\n  - name: c\n    run: true\n",
 				}),
 				want: "gate cannot be combined with trigger",
 			},
 			{
 				name: "trigger with step timeout",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: target\n    timeout: 5m\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: target\n    timeout: 5m\n",
 				}),
 				want: "trigger steps cannot set timeout or idle_timeout",
 			},
 			{
 				name: "trigger with harness",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: target\n    harness: claude\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: target\n    harness: claude\n",
 				}),
 				want: "trigger steps cannot set harness or model",
 			},
 			{
 				name: "unknown key inside trigger mapping",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      preset: target\n      unknown: yes\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      unknown: yes\n",
 				}),
 				want: "unknown key trigger.unknown",
 			},
 			{
-				name: "missing target preset",
+				name: "missing target pipeline",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: does-not-exist\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: does-not-exist\n",
 				}),
 				want: `trigger references unknown pipeline "does-not-exist"`,
 			},
 			{
 				name: "missing required child input",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: target\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger: target\n",
 				}),
 				want: `requires input "environment"`,
 			},
 			{
 				name: "empty required child input in trigger vars",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      preset: target\n      vars:\n        environment: \"\"\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      vars:\n        environment: \"\"\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "unknown child input in trigger vars",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      preset: target\n      vars:\n        environment: prod\n        bogus: val\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      vars:\n        environment: prod\n        bogus: val\n",
 				}),
 				want: `trigger var "bogus" is not an input of pipeline "target"`,
 			},
 			{
 				name: "reserved repo in trigger vars",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      preset: target\n      vars:\n        environment: prod\n        repo: owner/other\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      vars:\n        environment: prod\n        repo: owner/other\n",
 				}),
 				want: `trigger var "repo" is reserved`,
 			},
 			{
 				name: "oversize trigger var value",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      preset: target\n      vars:\n        environment: \"" + strings.Repeat("x", MaxInputBytes+1) + "\"\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      vars:\n        environment: \"" + strings.Repeat("x", MaxInputBytes+1) + "\"\n",
 				}),
 				want: "at most 1024 bytes",
 			},
 			{
 				name: "NUL byte in trigger var value",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      preset: target\n      vars:\n        environment: \"prod\\0bad\"\n",
+					"pipelines/default.yaml": "description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      vars:\n        environment: \"prod\\0bad\"\n",
 				}),
 				want: "must not contain NUL bytes",
 			},
 			{
 				name: "self cycle",
 				files: map[string]string{
-					"presets/a.yaml": "description: Self cycle.\nsteps:\n  - name: loop\n    trigger: a\n",
+					"pipelines/a.yaml": "description: Self cycle.\nsteps:\n  - name: loop\n    trigger: a\n",
 				},
 				want: "trigger cycle: a -> a",
 			},
 			{
-				name: "two-preset cycle",
+				name: "two-pipeline cycle",
 				files: map[string]string{
-					"presets/a.yaml": "description: A.\nsteps:\n  - name: go-b\n    trigger: b\n",
-					"presets/b.yaml": "description: B.\nsteps:\n  - name: go-a\n    trigger: a\n",
+					"pipelines/a.yaml": "description: A.\nsteps:\n  - name: go-b\n    trigger: b\n",
+					"pipelines/b.yaml": "description: B.\nsteps:\n  - name: go-a\n    trigger: a\n",
 				},
 				want: "trigger cycle: a -> b -> a",
 			},
 			{
 				name: "cycle through extends",
 				files: map[string]string{
-					"presets/base.yaml":  "description: Base.\nsteps:\n  - name: go-b\n    trigger: b\n",
-					"presets/child.yaml": "extends: base\n",
-					"presets/b.yaml":     "description: B.\nsteps:\n  - name: go-child\n    trigger: child\n",
+					"pipelines/base.yaml":  "description: Base.\nsteps:\n  - name: go-b\n    trigger: b\n",
+					"pipelines/child.yaml": "extends: base\n",
+					"pipelines/b.yaml":     "description: B.\nsteps:\n  - name: go-child\n    trigger: child\n",
 				},
 				want: "trigger cycle: b -> child -> b",
 			},
 			{
 				name: "empty parent default inherited by trigger step",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: kick\n    trigger: target\n",
+					"pipelines/default.yaml": "description: Bad.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: kick\n    trigger: target\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "empty parent default inherited by trigger step via extends input override",
 				files: baseFiles(map[string]string{
-					"presets/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: target\n",
-					"presets/child.yaml": "extends: base\ninputs:\n  environment:\n    default: \"\"\n",
+					"pipelines/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: target\n",
+					"pipelines/child.yaml": "extends: base\ninputs:\n  environment:\n    default: \"\"\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "empty parent default inherited by trigger step added via extends",
 				files: baseFiles(map[string]string{
-					"presets/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",
-					"presets/child.yaml": "extends: base\nsteps:\n  - name: kick\n    trigger: target\n",
+					"pipelines/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/child.yaml": "extends: base\nsteps:\n  - name: kick\n    trigger: target\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "empty parent default inherited after extends clears trigger vars",
 				files: baseFiles(map[string]string{
-					"presets/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: kick\n    trigger:\n      preset: target\n      vars:\n        environment: prod\n",
-					"presets/child.yaml": "extends: base\nsteps:\n  - name: kick\n    trigger:\n      vars: null\n",
+					"pipelines/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: kick\n    trigger:\n      pipeline: target\n      vars:\n        environment: prod\n",
+					"pipelines/child.yaml": "extends: base\nsteps:\n  - name: kick\n    trigger:\n      vars: null\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "chained trigger graph with empty parent default",
 				files: baseFiles(map[string]string{
-					"presets/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: to-target\n    trigger: target\n",
-					"presets/entry.yaml":  "description: Entry.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: to-middle\n    trigger: middle\n",
+					"pipelines/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: to-target\n    trigger: target\n",
+					"pipelines/entry.yaml":  "description: Entry.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: to-middle\n    trigger: middle\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "chained trigger graph with explicit empty vars override",
 				files: baseFiles(map[string]string{
-					"presets/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: to-target\n    trigger: target\n",
-					"presets/entry.yaml":  "description: Entry.\nsteps:\n  - name: to-middle\n    trigger:\n      preset: middle\n      vars:\n        environment: \"\"\n",
+					"pipelines/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: to-target\n    trigger: target\n",
+					"pipelines/entry.yaml":  "description: Entry.\nsteps:\n  - name: to-middle\n    trigger:\n      pipeline: middle\n      vars:\n        environment: \"\"\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
@@ -307,7 +307,7 @@ steps:
 func TestOnMergeParsingInheritanceValidationAndCycles(t *testing.T) {
 	t.Run("single mapping, list, parent inputs, extends inheritance and replacement", func(t *testing.T) {
 		dir := writeFiles(t, map[string]string{
-			"presets/deploy.yaml": `description: Deploy a merged commit.
+			"pipelines/deploy.yaml": `description: Deploy a merged commit.
 inputs:
   environment:
     description: Target environment
@@ -318,46 +318,46 @@ steps:
   - name: deploy
     run: echo deploy
 `,
-			"presets/notify.yaml": `description: Notify release channel.
+			"pipelines/notify.yaml": `description: Notify release channel.
 steps:
   - name: notify
     run: echo notify
 `,
-			"presets/single.yaml": `description: Single on_merge mapping.
+			"pipelines/single.yaml": `description: Single on_merge mapping.
 inputs:
   environment:
     description: Inherited env
     default: staging
 on_merge:
-  preset: deploy
+  pipeline: deploy
 steps:
   - name: build
     run: echo build
 `,
-			"presets/multi.yaml": `description: Multi-target on_merge list.
+			"pipelines/multi.yaml": `description: Multi-target on_merge list.
 on_merge:
-  - preset: deploy
+  - pipeline: deploy
     vars:
       environment: staging
-  - preset: deploy
+  - pipeline: deploy
     vars:
       environment: production
       region: eu-west-1
-  - preset: notify
+  - pipeline: notify
 steps:
   - name: build
     run: echo build
 `,
-			"presets/child-inherit.yaml": `extends: single
+			"pipelines/child-inherit.yaml": `extends: single
 `,
-			"presets/child-replace.yaml": `extends: multi
+			"pipelines/child-replace.yaml": `extends: multi
 on_merge:
-  preset: notify
+  pipeline: notify
 `,
-			"presets/child-clear-list.yaml": `extends: single
+			"pipelines/child-clear-list.yaml": `extends: single
 on_merge: []
 `,
-			"presets/child-clear-null.yaml": `extends: single
+			"pipelines/child-clear-null.yaml": `extends: single
 on_merge: null
 `,
 		})
@@ -417,7 +417,7 @@ on_merge: null
 	t.Run("validation errors and combined cycles", func(t *testing.T) {
 		baseFiles := func(extra map[string]string) map[string]string {
 			files := map[string]string{
-				"presets/target.yaml": `description: Target preset.
+				"pipelines/target.yaml": `description: Target pipeline.
 inputs:
   environment:
     description: Required env
@@ -441,133 +441,133 @@ steps:
 			{
 				name: "scalar on_merge rejected",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge: target\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge: target\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: "on_merge must be a mapping or list of mappings",
 			},
 			{
 				name: "non-mapping list entry rejected",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  - target\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  - target\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: "on_merge entry must be a mapping",
 			},
 			{
-				name: "missing preset in on_merge mapping",
+				name: "missing pipeline in on_merge mapping",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  vars:\n    environment: prod\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  vars:\n    environment: prod\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: "on_merge pipeline is required",
 			},
 			{
 				name: "unknown key inside on_merge mapping",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  preset: target\n  extra: nope\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  pipeline: target\n  extra: nope\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: "unknown key on_merge.extra",
 			},
 			{
-				name: "missing target preset",
+				name: "missing target pipeline",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  preset: does-not-exist\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  pipeline: does-not-exist\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: `on_merge references unknown pipeline "does-not-exist"`,
 			},
 			{
 				name: "missing required input",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  preset: target\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  pipeline: target\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: `requires input "environment"`,
 			},
 			{
 				name: "empty required input in on_merge vars",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  preset: target\n  vars:\n    environment: \"\"\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  pipeline: target\n  vars:\n    environment: \"\"\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "unknown input in on_merge vars",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  preset: target\n  vars:\n    environment: prod\n    bogus: val\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  pipeline: target\n  vars:\n    environment: prod\n    bogus: val\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: `on_merge var "bogus" is not an input of pipeline "target"`,
 			},
 			{
 				name: "reserved repo in on_merge vars",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\non_merge:\n  preset: target\n  vars:\n    environment: prod\n    repo: owner/other\nsteps:\n  - name: a\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\non_merge:\n  pipeline: target\n  vars:\n    environment: prod\n    repo: owner/other\nsteps:\n  - name: a\n    run: true\n",
 				}),
 				want: `on_merge var "repo" is reserved`,
 			},
 			{
 				name: "on_merge self cycle",
 				files: map[string]string{
-					"presets/a.yaml": "description: Self cycle.\non_merge:\n  preset: a\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/a.yaml": "description: Self cycle.\non_merge:\n  pipeline: a\nsteps:\n  - name: work\n    run: true\n",
 				},
 				want: "trigger cycle: a -> a",
 			},
 			{
-				name: "on_merge two-preset cycle",
+				name: "on_merge two-pipeline cycle",
 				files: map[string]string{
-					"presets/a.yaml": "description: A.\non_merge:\n  preset: b\nsteps:\n  - name: work\n    run: true\n",
-					"presets/b.yaml": "description: B.\non_merge:\n  preset: a\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/a.yaml": "description: A.\non_merge:\n  pipeline: b\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/b.yaml": "description: B.\non_merge:\n  pipeline: a\nsteps:\n  - name: work\n    run: true\n",
 				},
 				want: "trigger cycle: a -> b -> a",
 			},
 			{
 				name: "combined trigger step and on_merge cycle",
 				files: map[string]string{
-					"presets/a.yaml": "description: A.\nsteps:\n  - name: go-b\n    trigger: b\n",
-					"presets/b.yaml": "description: B.\non_merge:\n  preset: a\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/a.yaml": "description: A.\nsteps:\n  - name: go-b\n    trigger: b\n",
+					"pipelines/b.yaml": "description: B.\non_merge:\n  pipeline: a\nsteps:\n  - name: work\n    run: true\n",
 				},
 				want: "trigger cycle: a -> b -> a",
 			},
 			{
 				name: "combined on_merge and trigger step cycle via extends",
 				files: map[string]string{
-					"presets/base.yaml":  "description: Base.\non_merge:\n  preset: b\nsteps:\n  - name: work\n    run: true\n",
-					"presets/child.yaml": "extends: base\n",
-					"presets/b.yaml":     "description: B.\nsteps:\n  - name: go-child\n    trigger: child\n",
+					"pipelines/base.yaml":  "description: Base.\non_merge:\n  pipeline: b\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/child.yaml": "extends: base\n",
+					"pipelines/b.yaml":     "description: B.\nsteps:\n  - name: go-child\n    trigger: child\n",
 				},
 				want: "trigger cycle: b -> child -> b",
 			},
 			{
 				name: "empty parent default inherited by single on_merge",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\ninputs:\n  environment:\n    default: \"\"\non_merge:\n  preset: target\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\ninputs:\n  environment:\n    default: \"\"\non_merge:\n  pipeline: target\nsteps:\n  - name: work\n    run: true\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "empty parent default inherited by list on_merge entry",
 				files: baseFiles(map[string]string{
-					"presets/default.yaml": "description: Bad.\ninputs:\n  environment:\n    default: \"\"\non_merge:\n  - preset: target\n    vars:\n      environment: staging\n  - preset: target\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/default.yaml": "description: Bad.\ninputs:\n  environment:\n    default: \"\"\non_merge:\n  - pipeline: target\n    vars:\n      environment: staging\n  - pipeline: target\nsteps:\n  - name: work\n    run: true\n",
 				}),
 				want: `on_merge[1] pipeline "target" requires non-empty input "environment"`,
 			},
 			{
 				name: "empty parent default inherited by on_merge via extends",
 				files: baseFiles(map[string]string{
-					"presets/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: staging\non_merge:\n  preset: target\nsteps:\n  - name: work\n    run: true\n",
-					"presets/child.yaml": "extends: base\ninputs:\n  environment:\n    default: \"\"\n",
+					"pipelines/base.yaml":  "description: Base.\ninputs:\n  environment:\n    default: staging\non_merge:\n  pipeline: target\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/child.yaml": "extends: base\ninputs:\n  environment:\n    default: \"\"\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "chained trigger to on_merge graph with empty parent default",
 				files: baseFiles(map[string]string{
-					"presets/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\non_merge:\n  preset: target\nsteps:\n  - name: work\n    run: true\n",
-					"presets/entry.yaml":  "description: Entry.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: kick\n    trigger: middle\n",
+					"pipelines/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\non_merge:\n  pipeline: target\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/entry.yaml":  "description: Entry.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: kick\n    trigger: middle\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
 			{
 				name: "chained on_merge to trigger graph with empty parent default",
 				files: baseFiles(map[string]string{
-					"presets/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: target\n",
-					"presets/entry.yaml":  "description: Entry.\ninputs:\n  environment:\n    default: \"\"\non_merge:\n  preset: middle\nsteps:\n  - name: work\n    run: true\n",
+					"pipelines/middle.yaml": "description: Middle.\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: target\n",
+					"pipelines/entry.yaml":  "description: Entry.\ninputs:\n  environment:\n    default: \"\"\non_merge:\n  pipeline: middle\nsteps:\n  - name: work\n    run: true\n",
 				}),
 				want: `requires non-empty input "environment"`,
 			},
@@ -586,7 +586,7 @@ steps:
 
 func TestInheritedRequiredInputsResolveVarsAndValidCases(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"presets/deploy.yaml": `description: Deploy target.
+		"pipelines/deploy.yaml": `description: Deploy target.
 inputs:
   environment:
     description: Required target environment
@@ -597,19 +597,19 @@ steps:
   - name: deploy
     run: true
 `,
-		"presets/middle.yaml": `description: Middle preset inheriting environment to deploy.
+		"pipelines/middle.yaml": `description: Middle pipeline inheriting environment to deploy.
 inputs:
   environment:
     default: staging
   notes:
     default: ""
 on_merge:
-  preset: deploy
+  pipeline: deploy
 steps:
   - name: work
     run: true
 `,
-		"presets/default.yaml": `description: Default preset with trigger and optional non-empty default.
+		"pipelines/default.yaml": `description: Default pipeline with trigger and optional non-empty default.
 inputs:
   environment:
     default: staging
@@ -621,7 +621,7 @@ steps:
   - name: kick
     trigger: deploy
 `,
-		"presets/entry-chained.yaml": `description: Chained entry inheriting environment through middle to deploy.
+		"pipelines/entry-chained.yaml": `description: Chained entry inheriting environment through middle to deploy.
 inputs:
   environment:
     default: dev
@@ -629,25 +629,25 @@ steps:
   - name: kick
     trigger: middle
 `,
-		"presets/entry-uses-middle-default.yaml": `description: Entry without environment relies on middle non-empty default.
+		"pipelines/entry-uses-middle-default.yaml": `description: Entry without environment relies on middle non-empty default.
 steps:
   - name: kick
     trigger: middle
 `,
-		"presets/explicit-override.yaml": `description: Empty default is allowed when explicit trigger vars satisfy required input.
+		"pipelines/explicit-override.yaml": `description: Empty default is allowed when explicit trigger vars satisfy required input.
 inputs:
   environment:
     default: ""
 steps:
   - name: kick
     trigger:
-      preset: deploy
+      pipeline: deploy
       vars:
         environment: production
 `,
-		"presets/child-extends.yaml": `extends: default
+		"pipelines/child-extends.yaml": `extends: default
 `,
-		"presets/child-cleared.yaml": `extends: middle
+		"pipelines/child-cleared.yaml": `extends: middle
 on_merge: []
 inputs:
   environment:
@@ -659,7 +659,7 @@ inputs:
 	if err != nil {
 		t.Fatalf("Load() unexpected error: %v", err)
 	}
-	// default has no directly required inputs, so it remains a valid default_preset.
+	// default has no directly required inputs, so it remains a valid default_pipeline.
 	if err := loaded.Validate("default", []string{"owner/repo"}); err != nil {
 		t.Fatalf("Validate(default) unexpected error: %v", err)
 	}
@@ -668,7 +668,7 @@ inputs:
 	for _, pipelineName := range []string{"default", "middle", "entry-chained", "child-extends"} {
 		pipeline, ok := loaded.Pipeline(pipelineName)
 		if !ok {
-			t.Fatalf("Preset(%q) not found", pipelineName)
+			t.Fatalf("Pipeline(%q) not found", pipelineName)
 		}
 		if len(pipeline.RequiredInputs()) != 0 {
 			t.Fatalf("%s.RequiredInputs() = %v, want empty", pipelineName, pipeline.RequiredInputs())
@@ -712,9 +712,9 @@ inputs:
 
 	// File automation setting empty string for an inherited required input is rejected by Validate.
 	autoDir := writeFiles(t, map[string]string{
-		"presets/deploy.yaml":  "description: Deploy.\ninputs:\n  environment:\n    description: Env\n  region:\n    description: Region\nsteps:\n  - name: deploy\n    run: true\n",
-		"presets/default.yaml": "description: Default.\ninputs:\n  environment:\n    default: staging\n  region:\n    default: us-east-1\nsteps:\n  - name: kick\n    trigger: deploy\n",
-		"automations/bad.md":   "---\nrepo: owner/repo\npreset: default\nvars:\n  environment: \"\"\n  region: \"\"\n---\nRun deploy.\n",
+		"pipelines/deploy.yaml":  "description: Deploy.\ninputs:\n  environment:\n    description: Env\n  region:\n    description: Region\nsteps:\n  - name: deploy\n    run: true\n",
+		"pipelines/default.yaml": "description: Default.\ninputs:\n  environment:\n    default: staging\n  region:\n    default: us-east-1\nsteps:\n  - name: kick\n    trigger: deploy\n",
+		"automations/bad.md":     "---\nrepo: owner/repo\npipeline: default\nvars:\n  environment: \"\"\n  region: \"\"\n---\nRun deploy.\n",
 	})
 	autoLoaded, err := Load(autoDir)
 	if err != nil {
@@ -727,9 +727,9 @@ inputs:
 	// Child pipeline overriding an empty base default to non-empty while adding a trigger is valid,
 	// and the base pipeline without triggers continues to allow empty values.
 	overrideDir := writeFiles(t, map[string]string{
-		"presets/deploy.yaml": "description: Deploy.\ninputs:\n  environment:\n    description: Env\nsteps:\n  - name: deploy\n    run: true\n",
-		"presets/base.yaml":   "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",
-		"presets/child.yaml":  "extends: base\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: deploy\n",
+		"pipelines/deploy.yaml": "description: Deploy.\ninputs:\n  environment:\n    description: Env\nsteps:\n  - name: deploy\n    run: true\n",
+		"pipelines/base.yaml":   "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",
+		"pipelines/child.yaml":  "extends: base\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: deploy\n",
 	})
 	overrideLoaded, err := Load(overrideDir)
 	if err != nil {

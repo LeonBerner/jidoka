@@ -13,14 +13,6 @@ test("each Settings page has its own route", () => {
   }
 });
 
-test("#/settings/presets redirects cleanly to #/settings/pipelines", () => {
-  for (const role of [UserRole.ADMIN, UserRole.MEMBER, UserRole.VIEWER]) {
-    expect(routeFromHash("#/settings/presets", role)).toStrictEqual({ view: "settings", jobID: "", page: "pipelines" });
-    expect(redirectFor("#/settings/presets", role)).toBe("#/settings/pipelines");
-    expect(redirectFor("#settings/presets", role)).toBe("#/settings/pipelines");
-  }
-});
-
 test("Settings with no page, or one it does not have, opens the overview", () => {
   for (const hash of ["#/settings", "#/settings/", "#/settings/nope"]) {
     expect(routeFromHash(hash)).toStrictEqual({ view: "settings", jobID: "", page: "overview" });
@@ -31,7 +23,7 @@ test("Settings with no page, or one it does not have, opens the overview", () =>
 test("the old setup page redirects to the Settings overview", () => {
   expect(redirectFor("#/setup")).toBe("#/settings/overview");
   expect(redirectFor("#setup")).toBe("#/settings/overview");
-  for (const hash of ["", "#/", "#/jobs", "#/jobs/t_1", "#/dashboard"]) expect(redirectFor(hash), hash).toBe("");
+  for (const hash of ["", "#/", "#/jobs", "#/jobs/j_1", "#/dashboard"]) expect(redirectFor(hash), hash).toBe("");
 });
 
 test("the app opens on the dashboard, and unknown routes return to it", () => {
@@ -40,7 +32,7 @@ test("the app opens on the dashboard, and unknown routes return to it", () => {
 });
 
 test("a job has its own route", () => {
-  expect(routeFromHash("#/jobs/t_123")).toStrictEqual({ view: "job", jobID: "t_123" });
+  expect(routeFromHash("#/jobs/j_123")).toStrictEqual({ view: "job", jobID: "j_123" });
   expect(routeFromHash(jobHref("t/1"))).toStrictEqual({ view: "job", jobID: "t/1" });
 });
 
@@ -56,7 +48,7 @@ const addresses: [string, Route][] = [
   ["#/dashboard", { view: "dashboard", jobID: "" }],
   ["#/jobs", { view: "jobs", jobID: "" }],
   ["#/jobs/", { view: "jobs", jobID: "" }],
-  ["#/jobs/t_123", { view: "job", jobID: "t_123" }],
+  ["#/jobs/j_123", { view: "job", jobID: "j_123" }],
   ["#/automations", { view: "automations", jobID: "" }],
   ["#/new", { view: "new", jobID: "" }],
   ["#/runners", { view: "runners", jobID: "" }],
@@ -72,9 +64,9 @@ test("every address from before the inbox still opens the same page", () => {
 
 test("every old address resolves for every role, through redirectFor where it moved", () => {
   const moved = {
-    [UserRole.ADMIN]: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "" },
-    [UserRole.MEMBER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account" },
-    [UserRole.VIEWER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
+    [UserRole.ADMIN]: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/team": "" },
+    [UserRole.MEMBER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/team": "#/settings/account" },
+    [UserRole.VIEWER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
   };
   for (const [name, redirects] of Object.entries(moved)) {
     const role = Number(name);
@@ -101,7 +93,7 @@ test("a nav item goes to its page, and Settings to the first one the role may se
   expect(navHref("inbox")).toBe("#/inbox");
   expect(navHref("settings", UserRole.ADMIN)).toBe("#/settings/overview");
   expect(navHref("settings", UserRole.VIEWER)).toBe("#/settings/account");
-  expect(navPage(routeFromHash("#/jobs/t_1"))).toBe("jobs");
+  expect(navPage(routeFromHash("#/jobs/j_1"))).toBe("jobs");
   expect(navPage(routeFromHash("#/new"))).toBe("jobs");
   expect(navPage(routeFromHash("#/settings/github"))).toBe("settings");
 });

@@ -27,7 +27,7 @@ func TestCheckpointCapturesASandboxedWorkspaceInsideTheSandbox(t *testing.T) {
 		}
 	}
 	runTestGit(t, directory, "clone", "--quiet", bare, ".")
-	runTestGit(t, directory, "switch", "-qc", "jidoka/t_1")
+	runTestGit(t, directory, "switch", "-qc", "jidoka/j_1")
 	if err := os.WriteFile(filepath.Join(directory, "feature.txt"), []byte("feature\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestCheckpointCapturesASandboxedWorkspaceInsideTheSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cp, err := captureCheckpoint(Workspace{Directory: directory, Control: control, Environment: environment, Sandbox: policy}, "jidoka/t_1", "main", "review")
+	cp, err := captureCheckpoint(Workspace{Directory: directory, Control: control, Environment: environment, Sandbox: policy}, "jidoka/j_1", "main", "review")
 	if err != nil {
 		t.Fatalf("captureCheckpoint: %v", err)
 	}

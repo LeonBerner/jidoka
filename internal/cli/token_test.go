@@ -25,7 +25,7 @@ func runToken(t *testing.T, path string, args ...string) (int, string, string) {
 }
 
 func TestTokenLifecycle(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
+	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
 	code, stdout, stderr := runToken(t, path, "create", "alice")
 	token := strings.TrimSpace(stdout)
 	if code != 0 || !strings.HasPrefix(token, identity.TokenPrefix) || len(token) != len(identity.TokenPrefix)+64 {
@@ -35,7 +35,7 @@ func TestTokenLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if jidokaConfig.Server.Database != filepath.Join(filepath.Dir(path), "tickets.db") {
+	if jidokaConfig.Server.Database != filepath.Join(filepath.Dir(path), "jobs.db") {
 		t.Fatalf("database = %s", jidokaConfig.Server.Database)
 	}
 	valid := func() error {
@@ -75,7 +75,7 @@ func TestTokenLifecycle(t *testing.T) {
 }
 
 func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
+	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
 	jidokaConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 }
 
 func TestTokenCreateGivesARole(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
+	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
 	if code, _, stderr := runToken(t, path, "create", "alice"); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
@@ -121,7 +121,7 @@ func TestTokenCreateGivesARole(t *testing.T) {
 // shell does not have. The token commands only open the database, so they
 // must not need them.
 func TestTokenCommandsRunWithoutLinearCredentials(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n\nlinear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
+	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n\nlinear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
 	t.Setenv(config.LinearTokenEnv, "")
 	t.Setenv(config.LinearClientIDEnv, "")
 	t.Setenv(config.LinearClientSecretEnv, "")
@@ -137,7 +137,7 @@ func TestTokenCommandsRunWithoutLinearCredentials(t *testing.T) {
 }
 
 func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: tickets.db\n\ngithub:\n  handle: bot\n")
+	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
 	code, outRun, stderr := runToken(t, path, "create", "grokbot", "--scope", "run")
 	if code != 0 {
 		t.Fatalf("create run: code = %d, stderr = %q", code, stderr)

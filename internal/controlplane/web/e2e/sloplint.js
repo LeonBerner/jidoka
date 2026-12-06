@@ -16,7 +16,7 @@ const web = fileURLToPath(new URL("..", import.meta.url));
 const sloplint = fileURLToPath(new URL("../node_modules/hallmark/skills/hallmark/scripts/sloplint.mjs", import.meta.url));
 const baselineFile = new URL("./sloplint-baseline.json", import.meta.url);
 const port = 4174;
-const routes = ["#/inbox", "#/dashboard", "#/jobs", "#/jobs/t_gate", "#/automations", "#/new", "#/runners", "#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/account", "#/settings/pipelines", "#/gallery"];
+const routes = ["#/inbox", "#/dashboard", "#/jobs", "#/jobs/j_gate", "#/automations", "#/new", "#/runners", "#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/account", "#/settings/pipelines", "#/gallery"];
 
 // key names a finding without its line number or the figures it measured, so
 // an edit above it, or a render a pixel wider on another machine, does not make

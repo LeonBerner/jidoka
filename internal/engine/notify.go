@@ -35,7 +35,7 @@ type Notifier interface {
 // sent.
 type Notification struct {
 	Text      string `json:"text"`
-	JobID     string `json:"ticket_id"`
+	JobID     string `json:"job_id"`
 	Title     string `json:"title"`
 	Repo      string `json:"repo"`
 	State     string `json:"state"`

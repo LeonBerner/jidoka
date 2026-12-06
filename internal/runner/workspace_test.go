@@ -19,10 +19,10 @@ const testRunID = "run_0123456789abcdef01234567"
 func stepsRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
 		RunID:         testRunID,
-		JobID:         "t_1",
+		JobID:         "j_1",
 		Pipeline:      "coding",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/t_1",
+		Branch:        "jidoka/j_1",
 		Vars:          map[string]string{"repo": "owner/repo"},
 		Prompt:        "THE PROMPT",
 		Steps:         steps,
@@ -62,14 +62,14 @@ func TestPrepareWorkspaceIsEmptyAndThePromptIsBesideIt(t *testing.T) {
 
 func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 	result, workspace := run(t, stepsRequest(
-		runnerv1.Step{Name: "plan", Run: `printf '%s|%s|%s|%s|%s' "$JIDOKA_JOB_ID" "$JIDOKA_PRESET" "$JIDOKA_REPO" "$JIDOKA_BRANCH" "$GIT_AUTHOR_NAME" > PLAN.md`},
+		runnerv1.Step{Name: "plan", Run: `printf '%s|%s|%s|%s|%s' "$JIDOKA_JOB_ID" "$JIDOKA_PIPELINE" "$JIDOKA_REPO" "$JIDOKA_BRANCH" "$GIT_AUTHOR_NAME" > PLAN.md`},
 		runnerv1.Step{Name: "build", Run: `cat PLAN.md > out; printf '|' >> out; cat >> out`},
 	))
 	if result.State != StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != defaultSummary {
 		t.Fatalf("result = %+v", result)
 	}
 	out, err := os.ReadFile(filepath.Join(workspace.Directory, "out"))
-	if err != nil || string(out) != "t_1|coding|owner/repo|jidoka/t_1|jidoka-bot|THE PROMPT" {
+	if err != nil || string(out) != "j_1|coding|owner/repo|jidoka/j_1|jidoka-bot|THE PROMPT" {
 		t.Fatalf("out = %q, err = %v", out, err)
 	}
 	if len(result.Stages) != 2 || result.Stages[0].State != string(StateSucceeded) || result.Stages[1].Kind != "step" {
@@ -278,7 +278,7 @@ func TestControlFilesMustBeSmallRegularFiles(t *testing.T) {
 }
 
 func TestRunStepsRejectsNoStepsAndBadVars(t *testing.T) {
-	if result, _ := run(t, stepsRequest()); result.State != StateFailed || result.Error != "the preset has no steps" {
+	if result, _ := run(t, stepsRequest()); result.State != StateFailed || result.Error != "the pipeline has no steps" {
 		t.Fatalf("result = %+v", result)
 	}
 	request := stepsRequest(runnerv1.Step{Name: "x", Run: "true"})
@@ -523,7 +523,7 @@ func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
 func TestStepsReceivePipelineInputsWithoutCollidingWithBuiltins(t *testing.T) {
 	request := stepsRequest(runnerv1.Step{
 		Name: "inspect",
-		Run:  `printf '%s|%s|%s|%s|%s|%s|%s|%s' "$JIDOKA_REPO" "$JIDOKA_AUTO_MERGE" "$JIDOKA_BRANCH" "$JIDOKA_PRESET" "$JIDOKA_INPUT_ENVIRONMENT" "$JIDOKA_INPUT_BRANCH" "$JIDOKA_INPUT_AUTO_MERGE" "${JIDOKA_INPUT_EMPTY+set}:${JIDOKA_INPUT_EMPTY}" > out`,
+		Run:  `printf '%s|%s|%s|%s|%s|%s|%s|%s' "$JIDOKA_REPO" "$JIDOKA_AUTO_MERGE" "$JIDOKA_BRANCH" "$JIDOKA_PIPELINE" "$JIDOKA_INPUT_ENVIRONMENT" "$JIDOKA_INPUT_BRANCH" "$JIDOKA_INPUT_AUTO_MERGE" "${JIDOKA_INPUT_EMPTY+set}:${JIDOKA_INPUT_EMPTY}" > out`,
 	})
 	request.Vars["auto_merge"] = "false"
 	request.Inputs = map[string]string{
@@ -540,7 +540,7 @@ func TestStepsReceivePipelineInputsWithoutCollidingWithBuiltins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "owner/repo|false|jidoka/t_1|coding|staging|release/2026|true|set:"
+	want := "owner/repo|false|jidoka/j_1|coding|staging|release/2026|true|set:"
 	if string(out) != want {
 		t.Fatalf("out = %q, want %q", string(out), want)
 	}

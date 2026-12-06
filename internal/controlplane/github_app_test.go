@@ -95,7 +95,7 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 		want       string
 	}{
 		{"a step with no timeout gets the whole run_timeout", "2h", testFactory(), `pipeline "default" step "work" may run 2h0m0s (run_timeout)`},
-		{"a step with no timeout gets the whole preset timeout", "", pipeline(90*time.Minute, 0), `pipeline "default" step "step1" may run 1h30m0s (the pipeline's timeout)`},
+		{"a step with no timeout gets the whole pipeline timeout", "", pipeline(90*time.Minute, 0), `pipeline "default" step "step1" may run 1h30m0s (the pipeline's timeout)`},
 		{"a step timeout longer than a token", "", pipeline(3*time.Hour, 30*time.Minute, 2*time.Hour), `pipeline "default" step "step2" may run 2h0m0s (its own timeout)`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

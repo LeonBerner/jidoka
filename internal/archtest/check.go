@@ -1,5 +1,6 @@
-// Package archtest holds Jidoka's dependency rule as a test. See
-// docs/adr/0001-modular-monolith.md for the rule and why it exists.
+// Package archtest holds Jidoka's architecture rules as tests: the dependency
+// rule, which docs/adr/0001-modular-monolith.md explains, and the vocabulary
+// rule, which keeps the old names for a job and a pipeline out of the repository.
 package archtest
 
 import (

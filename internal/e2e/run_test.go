@@ -232,7 +232,7 @@ func startWith(t *testing.T, chosen options) *system {
 		chosen.factory(t, factoryDirectory)
 	}
 	configPath := filepath.Join(root, "config.yaml")
-	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: tickets.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
+	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
 	jidokaConfig, err := config.LoadConfig(configPath)
 	if err != nil {
 		t.Fatal(err)
@@ -654,7 +654,7 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	}
 	got, err := s.store.Job(t.Context(), job.ID)
 	if err != nil || got.StewardRetries != 1 {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 	stats, err := s.store.Stats(t.Context(), 7, "")
 	if err != nil || stats.Touches.Reruns != 0 {
@@ -687,7 +687,7 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 		t.Fatalf("merged while a check ran: %v", merged)
 	}
 	if got, err := s.store.Job(t.Context(), job.ID); err != nil || got.State != jobs.PRReady {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/1"}})
 	s.waitForState(t, job.ID, jobs.Done)

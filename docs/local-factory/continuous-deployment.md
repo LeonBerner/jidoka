@@ -39,11 +39,11 @@ instead. That mode needs no snapshot class and verifies the snapshot is `READY`.
    before changing anything.
 5. Updates the agent image in the runner's ConfigMap, removes the temporary Pod, and rolls out
    the proxy and control plane.
-6. Checks that `/healthz` reports this release and that saved tickets survived, then starts
+6. Checks that `/healthz` reports this release and that saved jobs survived, then starts
    the runner.
 
 It writes a release record (`release.json` by default, set with `--output`) with the source
-revision, current and previous digests, snapshot name and preserved ticket count.
+revision, current and previous digests, snapshot name and preserved job count.
 Snapshots use `Retain` and must be managed separately for cost and retention. The same-disk
 SQLite copy is useful for recovery but is not the independent backup; the completed disk
 snapshot is.

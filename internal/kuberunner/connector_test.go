@@ -27,7 +27,7 @@ func configuration() config.Kubernetes {
 }
 
 func fixtureRequest() runnerv1.RunRequest {
-	return runnerv1.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "jidoka/t_1", TimeoutMillis: time.Minute.Milliseconds()}
+	return runnerv1.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "jidoka/j_1", TimeoutMillis: time.Minute.Milliseconds()}
 }
 
 func TestReceiveAcceptsOneBoundedJSONRequest(t *testing.T) {
@@ -741,7 +741,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	}
 
 	req := fixtureRequest()
-	req.ParentJobID = "t_parent_kube"
+	req.ParentJobID = "j_parent_kube"
 	req.Steps = []runnerv1.Step{
 		{Name: "staging", Run: "deploy.sh staging"},
 		{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
@@ -753,8 +753,8 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	if !deleted {
 		t.Fatal("expected Kubernetes Job to be deleted")
 	}
-	if gotRequest.ParentJobID != "t_parent_kube" {
-		t.Fatalf("sandbox received ParentTicketID = %q, want t_parent_kube", gotRequest.ParentJobID)
+	if gotRequest.ParentJobID != "j_parent_kube" {
+		t.Fatalf("sandbox received ParentJobID = %q, want j_parent_kube", gotRequest.ParentJobID)
 	}
 	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Pipeline != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
 		t.Fatalf("sandbox received trigger step = %+v", gotRequest.Steps)

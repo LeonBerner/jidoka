@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -19,28 +18,13 @@ const (
 	repoVar = "repo"
 )
 
-// ResolvePipelineAlias resolves a primary pipeline name against its legacy
-// preset alias, returning an error if both are non-empty and disagree.
-func ResolvePipelineAlias(pipeline, legacyPreset string) (string, error) {
-	p := strings.TrimSpace(pipeline)
-	leg := strings.TrimSpace(legacyPreset)
-	if p != "" && leg != "" && p != leg {
-		return "", fmt.Errorf("conflicting pipeline %q and preset %q; specify only pipeline", p, leg)
-	}
-	if p != "" {
-		return p, nil
-	}
-	return leg, nil
-}
-
 // RunRequest starts a job. Any system can send one: a tracker, a schedule or curl.
 type RunRequest struct {
-	Key          string            `json:"key"`
-	Pipeline     string            `json:"pipeline,omitempty"`
-	LegacyPreset string            `json:"preset,omitempty"`
-	BaseBranch   string            `json:"base_branch,omitempty"`
-	Vars         map[string]string `json:"vars"`
-	Prompt       string            `json:"prompt"`
+	Key        string            `json:"key"`
+	Pipeline   string            `json:"pipeline,omitempty"`
+	BaseBranch string            `json:"base_branch,omitempty"`
+	Vars       map[string]string `json:"vars"`
+	Prompt     string            `json:"prompt"`
 	// Title names the job. It is the prompt's first line when empty.
 	Title   string   `json:"title,omitempty"`
 	Harness string   `json:"harness,omitempty"`
@@ -60,10 +44,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	pipeline, err := ResolvePipelineAlias(request.Pipeline, request.LegacyPreset)
-	if err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
-	}
+	pipeline := strings.TrimSpace(request.Pipeline)
 	harnessName := strings.TrimSpace(request.Harness)
 	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)

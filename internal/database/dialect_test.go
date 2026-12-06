@@ -15,8 +15,8 @@ func TestEngineRebind(t *testing.T) {
 	}{
 		{
 			name: "basic placeholders",
-			in:   "SELECT * FROM tickets WHERE id=? AND state=?",
-			want: "SELECT * FROM tickets WHERE id=$1 AND state=$2",
+			in:   "SELECT * FROM jobs WHERE id=? AND state=?",
+			want: "SELECT * FROM jobs WHERE id=$1 AND state=$2",
 		},
 		{
 			name: "preserves question mark inside single quotes and escaped quotes",

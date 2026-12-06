@@ -65,7 +65,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 				SourceKey:  "run:steward-custom-" + tc.name,
 			})
 			if err != nil || !created {
-				t.Fatalf("CreateTicket: created=%v err=%v", created, err)
+				t.Fatalf("CreateJob: created=%v err=%v", created, err)
 			}
 			firstRun := assignRun(t, e)
 			if firstRun.BaseBranch != "release/1.2" {
@@ -82,7 +82,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 
 			got := jobOf(t, e, job.ID)
 			if got.State != jobs.Working || got.StewardRetries != 1 {
-				t.Fatalf("ticket after steward requeue = %+v", got)
+				t.Fatalf("job after steward requeue = %+v", got)
 			}
 
 			stewardRun := assignRun(t, e)

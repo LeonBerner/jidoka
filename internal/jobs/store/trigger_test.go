@@ -82,7 +82,7 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil {
-		t.Fatalf("ChildTickets: %v", err)
+		t.Fatalf("ChildJobs: %v", err)
 	}
 	if len(children) != 2 || children[0].ID != child1.ID || children[1].ID != child2.ID {
 		t.Fatalf("children = %+v, want [%s, %s]", children, child1.ID, child2.ID)
@@ -93,7 +93,7 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 
 	empty, err := store.ChildJobs(ctx, "")
 	if err != nil || len(empty) != 0 {
-		t.Fatalf("ChildTickets(\"\") = %v, %v", empty, err)
+		t.Fatalf("ChildJobs(\"\") = %v, %v", empty, err)
 	}
 }
 
@@ -159,11 +159,11 @@ func TestPendingTriggersAtomicWithCompleteRunSetPRStateAndSetShipping(t *testing
 
 		// DeleteJob removes remaining pending triggers for the deleted parent.
 		if err := store.DeleteJob(ctx, parent.ID); err != nil {
-			t.Fatalf("DeleteTicket: %v", err)
+			t.Fatalf("DeleteJob: %v", err)
 		}
 		afterDelete, err := store.PendingTriggers(ctx)
 		if err != nil || len(afterDelete) != 0 {
-			t.Fatalf("PendingTriggers after DeleteTicket = %+v, err = %v", afterDelete, err)
+			t.Fatalf("PendingTriggers after DeleteJob = %+v, err = %v", afterDelete, err)
 		}
 	})
 

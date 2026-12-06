@@ -369,7 +369,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	}
 	open, err := e.Store.JobsWithOpenPRs(t.Context())
 	if err != nil || len(open) != 0 {
-		t.Fatalf("TicketsWithOpenPRs() = %+v, err = %v", open, err)
+		t.Fatalf("JobsWithOpenPRs() = %+v, err = %v", open, err)
 	}
 }
 
@@ -402,7 +402,7 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 	}
 	open, err := e.Store.JobsWithOpenPRs(t.Context())
 	if err != nil || len(open) != 0 {
-		t.Fatalf("TicketsWithOpenPRs() = %+v, err = %v", open, err)
+		t.Fatalf("JobsWithOpenPRs() = %+v, err = %v", open, err)
 	}
 }
 

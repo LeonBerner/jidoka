@@ -103,7 +103,7 @@ test("a pipeline is a Panel, a strip of numbered steps, and its facts in a descr
 
   const facts = (name: string) => queryAll("[data-slot=description-list] > div", card(name)).map(row => [query("dt", row).textContent, query("dd", row).textContent]);
   expect(facts("default")).toStrictEqual([
-    ["Inputs", "base_branchDefault mainThe branch the pull request targetsticketRequiredThe issue this change answers"],
+    ["Inputs", "base_branchDefault mainThe branch the pull request targetsissueRequiredThe issue this change answers"],
     ["On merge", "webchannel=releasesenv=staging"],
   ]);
   expect(facts("web")).toStrictEqual([["Runs on", "linux"]]);
@@ -260,7 +260,7 @@ test("while the factory loads the page shows its own layout: pipeline panels wit
 test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", () => {
   const sources = scanned(import.meta.glob<string>(["./settings/pipelines/*", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx"], { query: "?raw", import: "default", eager: true }),
     "./settings/pipelines/", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx");
-  const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|ticket-meta|label|panel|preset-[\w-]+|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
+  const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|label|panel|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
   for (const [file, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
@@ -270,7 +270,7 @@ test("Pipelines draws on the tokens alone: no legacy class, colour literal or le
     // pipelines.ts is where the kinds are classified, and so where they are named.
     if (!file.endsWith("/pipelines.ts")) expect(code, `${file} branches on a step kind the table already names`).not.toMatch(/kind === "(?:gate|trigger|shell|agent)"/);
   }
-  expect(appStyles, "the screen's styles.css blocks are gone").not.toMatch(/\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/);
+  expect(appStyles, "the screen's styles.css blocks are gone").not.toMatch(/\.(?:pipeline|inspector|step-|agent-|runner-label)/);
   expect(Object.keys(import.meta.glob("./settings-pages.jsx")), "the old page is gone").toStrictEqual([]);
 });
 

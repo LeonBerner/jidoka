@@ -170,8 +170,8 @@ func reload(t *testing.T, store *Store, id string) Job {
 func TestCreateJobHasIDBranchAndFirstEntry(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
-	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "t_") || job.State != jobs.Working || job.Branch() != "jidoka/"+job.ID {
-		t.Fatalf("ticket = %+v", job)
+	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "j_") || job.State != jobs.Working || job.Branch() != "jidoka/"+job.ID {
+		t.Fatalf("job = %+v", job)
 	}
 	entries, err := store.Entries(t.Context(), job.ID)
 	if err != nil || len(entries) != 1 || entries[0].Kind != EntryRequest || entries[0].Body != "Do the work" {
@@ -203,7 +203,7 @@ func TestOneActiveJobPerIssueAndAcknowledgement(t *testing.T) {
 	withIssue.SourceKey = "api:2"
 	second, created, err := store.CreateJob(t.Context(), withIssue)
 	if err != nil || created || second.ID != first.ID {
-		t.Fatalf("second ticket for an active issue: %+v, %v", second, err)
+		t.Fatalf("second job for an active issue: %+v, %v", second, err)
 	}
 	if _, err = store.Cancel(t.Context(), first.ID, "alice"); err != nil {
 		t.Fatal(err)
@@ -211,7 +211,7 @@ func TestOneActiveJobPerIssueAndAcknowledgement(t *testing.T) {
 	withIssue.SourceKey = "api:3"
 	third, created, err := store.CreateJob(t.Context(), withIssue)
 	if err != nil || !created || third.ID == first.ID {
-		t.Fatalf("ended ticket blocked a new one: %+v, %v", third, err)
+		t.Fatalf("ended job blocked a new one: %+v, %v", third, err)
 	}
 }
 
@@ -424,7 +424,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	firstReq.Source = "schedule:nightly"
 	first, created, err := store.CreateJob(ctx, firstReq)
 	if err != nil || !created {
-		t.Fatalf("create first schedule ticket: created=%v err=%v", created, err)
+		t.Fatalf("create first schedule job: created=%v err=%v", created, err)
 	}
 	if _, _, err := store.Apply(ctx, first.ID, endedAsPR(jobs.PRReady, 10)); err != nil {
 		t.Fatal(err)
@@ -437,7 +437,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	secondReq.Source = "schedule:nightly"
 	second, created, err := store.CreateJob(ctx, secondReq)
 	if err != nil || !created || second.ID == first.ID {
-		t.Fatalf("create second schedule ticket: second=%+v created=%v err=%v", second, created, err)
+		t.Fatalf("create second schedule job: second=%+v created=%v err=%v", second, created, err)
 	}
 
 	// Adding fresh input with a SourceKey to the pr_ready job must fail with
@@ -455,7 +455,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("fresh SourceKey should not be recorded on contention: err=%v", err)
 	}
 	if got := reload(t, store, first.ID); got.State != jobs.PRReady {
-		t.Fatalf("first ticket state = %s, want %s", got.State, jobs.PRReady)
+		t.Fatalf("first job state = %s, want %s", got.State, jobs.PRReady)
 	}
 	entries, err := store.Entries(ctx, first.ID)
 	if err != nil || len(entries) != 1 {
@@ -486,7 +486,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	otherReq := request("sched:other:1")
 	otherReq.Source = "schedule:other"
 	if _, created, err := store.CreateJob(ctx, otherReq); err != nil || !created {
-		t.Fatalf("create other schedule ticket: created=%v err=%v", created, err)
+		t.Fatalf("create other schedule job: created=%v err=%v", created, err)
 	}
 
 	// Once the contending job on the same schedule leaves working, retrying
@@ -504,7 +504,7 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("AddInput after contention cleared: updated=%+v added=%v err=%v", updated, added, err)
 	}
 	if got, err := store.JobBySourceKey(ctx, "github:comment:fresh-1"); err != nil || got.ID != first.ID {
-		t.Fatalf("TicketBySourceKey = (%+v, %v), want %s", got, err, first.ID)
+		t.Fatalf("JobBySourceKey = (%+v, %v), want %s", got, err, first.ID)
 	}
 }
 
@@ -607,7 +607,7 @@ func TestQueueRunRefusesAJobThatIsNotWorking(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
-		t.Fatal("a cancelled ticket got a run")
+		t.Fatal("a cancelled job got a run")
 	}
 }
 
@@ -624,7 +624,7 @@ func TestJobsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	}
 	awaiting, err := store.JobsAwaitingRun(t.Context())
 	if err != nil || len(awaiting) != 1 || awaiting[0].ID != waiting.ID {
-		t.Fatalf("tickets = %+v, err = %v", awaiting, err)
+		t.Fatalf("jobs = %+v, err = %v", awaiting, err)
 	}
 }
 
@@ -661,7 +661,7 @@ func TestIngestRunEventsIsOrderedAndIdempotent(t *testing.T) {
 }
 
 func TestOpenRestoresDataAfterRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tickets.db")
+	path := filepath.Join(t.TempDir(), "jobs.db")
 	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -919,12 +919,12 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	for _, job := range page.Jobs {
 		if job.State == jobs.Working {
 			if !activeIDs[job.ID] {
-				t.Fatalf("unexpected active ticket %s", job.ID)
+				t.Fatalf("unexpected active job %s", job.ID)
 			}
 			gotActive++
 		} else if job.State == jobs.PRReady {
 			if !reviewIDs[job.ID] {
-				t.Fatalf("unexpected review ticket %s", job.ID)
+				t.Fatalf("unexpected review job %s", job.ID)
 			}
 			gotReview++
 		} else {
@@ -958,7 +958,7 @@ func TestAnAutomationJobWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
 	if again, created, err := store.CreateJob(t.Context(), scheduled("schedule:nightly:2")); err != nil || created || again.ID != first.ID {
-		t.Fatalf("a second ticket started while the first works: %+v, %v, %v", again, created, err)
+		t.Fatalf("a second job started while the first works: %+v, %v, %v", again, created, err)
 	}
 	completeRun(t, store, claimRun(t, store, first).Run.ID, jobs.PRReady)
 	if next, created, err := store.CreateJob(t.Context(), scheduled("schedule:nightly:3")); err != nil || !created || next.ID == first.ID {
@@ -977,7 +977,7 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice")
 	if err != nil || again.State != jobs.Working {
-		t.Fatalf("ticket = %+v, err = %v", again, err)
+		t.Fatalf("job = %+v, err = %v", again, err)
 	}
 	entries, _ := store.Entries(t.Context(), job.ID)
 	last := entries[len(entries)-1]
@@ -987,7 +987,7 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	if turns, _ := store.TurnsSinceHuman(t.Context(), job.ID); turns != 0 {
 		t.Fatalf("turns = %d", turns)
 	}
-	if _, err := store.Rerun(t.Context(), "t_missing", "alice"); err != ErrNotFound {
+	if _, err := store.Rerun(t.Context(), "j_missing", "alice"); err != ErrNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
@@ -1061,7 +1061,7 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice")
 	if err != nil || again.State != jobs.Working {
-		t.Fatalf("ticket = %+v, err = %v", again, err)
+		t.Fatalf("job = %+v, err = %v", again, err)
 	}
 	next := claimRun(t, store, again).Run
 	if stop, err := store.RenewLease(t.Context(), next.ID, time.Now().Add(time.Minute)); err != nil || stop {
@@ -1233,11 +1233,11 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 			survivor, survivorRunID, survivorCheckpointRunID := populate(t, store, "survivor:"+string(state), jobs.Failed)
 
 			if err := store.DeleteJob(ctx, victim.ID); err != nil {
-				t.Fatalf("DeleteTicket(%s): %v", state, err)
+				t.Fatalf("DeleteJob(%s): %v", state, err)
 			}
 
 			if _, err := store.Job(ctx, victim.ID); !errors.Is(err, ErrNotFound) {
-				t.Fatalf("deleted ticket lookup = %v, want ErrNotFound", err)
+				t.Fatalf("deleted job lookup = %v, want ErrNotFound", err)
 			}
 			for _, check := range []struct {
 				name, query string
@@ -1255,13 +1255,13 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE job_id=?`, victim.ID},
 			} {
 				if n := count(t, store, check.query, check.arg); n != 0 {
-					t.Fatalf("%s still has %d rows for deleted ticket", check.name, n)
+					t.Fatalf("%s still has %d rows for deleted job", check.name, n)
 				}
 			}
 
 			// Ensure sibling job and its child rows were untouched.
 			if _, err := store.Job(ctx, survivor.ID); err != nil {
-				t.Fatalf("survivor ticket missing: %v", err)
+				t.Fatalf("survivor job missing: %v", err)
 			}
 			for _, check := range []struct {
 				name, query string
@@ -1290,8 +1290,8 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 
 	t.Run("missing", func(t *testing.T) {
 		store := openStore(t)
-		if err := store.DeleteJob(ctx, "t_missing"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("missing ticket = %v, want ErrNotFound", err)
+		if err := store.DeleteJob(ctx, "j_missing"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("missing job = %v, want ErrNotFound", err)
 		}
 	})
 
@@ -1299,13 +1299,13 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		store := openStore(t)
 		working := createJob(t, store, "api:working")
 		if err := store.DeleteJob(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
-			t.Fatalf("working ticket = %v, want jobs.ErrStillWorking", err)
+			t.Fatalf("working job = %v, want jobs.ErrStillWorking", err)
 		}
 		if _, err := store.QueueRun(ctx, working.ID, "claude", nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
-			t.Fatalf("queued ticket = %v, want jobs.ErrStillWorking", err)
+			t.Fatalf("queued job = %v, want jobs.ErrStillWorking", err)
 		}
 	})
 
@@ -1320,10 +1320,10 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, running.ID); !errors.Is(err, jobs.ErrStillWorking) {
-			t.Fatalf("cancelled ticket with active run = %v, want jobs.ErrStillWorking", err)
+			t.Fatalf("cancelled job with active run = %v, want jobs.ErrStillWorking", err)
 		}
 		if _, err := store.Job(ctx, running.ID); err != nil {
-			t.Fatalf("refused deletion should leave ticket intact: %v", err)
+			t.Fatalf("refused deletion should leave job intact: %v", err)
 		}
 
 		// Once the running run finishes, the cancelled job can be deleted.
@@ -1331,10 +1331,10 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, running.ID); err != nil {
-			t.Fatalf("DeleteTicket after run ended = %v", err)
+			t.Fatalf("DeleteJob after run ended = %v", err)
 		}
 		if _, err := store.Job(ctx, running.ID); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("deleted ticket lookup = %v, want ErrNotFound", err)
+			t.Fatalf("deleted job lookup = %v, want ErrNotFound", err)
 		}
 	})
 }
@@ -1358,13 +1358,13 @@ func TestJobHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
 		SourceKey: "schedule:audit-deps:manual:1",
 	})
 	if err != nil || !createdJob {
-		t.Fatalf("create ticket = %+v, %v, %v", job, createdJob, err)
+		t.Fatalf("create job = %+v, %v, %v", job, createdJob, err)
 	}
 	if job.Harness != "codex" || job.Model != "gpt-5-codex" || len(job.RunsOn) != 2 || job.RunsOn[0] != "gpu" || job.RunsOn[1] != "linux" || !maps.Equal(job.Vars, map[string]string{"environment": "staging", "notes": ""}) {
-		t.Fatalf("ticket overrides = harness:%q model:%q runs_on:%v vars:%v", job.Harness, job.Model, job.RunsOn, job.Vars)
+		t.Fatalf("job overrides = harness:%q model:%q runs_on:%v vars:%v", job.Harness, job.Model, job.RunsOn, job.Vars)
 	}
 	reloaded, err := store.Job(ctx, job.ID)
 	if err != nil || reloaded.Harness != "codex" || reloaded.Model != "gpt-5-codex" || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
-		t.Fatalf("reloaded ticket = %+v, %v", reloaded, err)
+		t.Fatalf("reloaded job = %+v, %v", reloaded, err)
 	}
 }

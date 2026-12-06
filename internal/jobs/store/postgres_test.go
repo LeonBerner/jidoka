@@ -94,7 +94,7 @@ func TestConcurrentCreateJobDeduplication(t *testing.T) {
 		wg.Wait()
 		close(errCh)
 		for err := range errCh {
-			t.Fatalf("CreateTicket error: %v", err)
+			t.Fatalf("CreateJob error: %v", err)
 		}
 		if createdCount.Load() != 1 {
 			t.Fatalf("createdCount = %d, want 1", createdCount.Load())
@@ -102,7 +102,7 @@ func TestConcurrentCreateJobDeduplication(t *testing.T) {
 		uniqueIDs := 0
 		ids.Range(func(_, _ any) bool { uniqueIDs++; return true })
 		if uniqueIDs != 1 {
-			t.Fatalf("unique ticket IDs = %d, want 1", uniqueIDs)
+			t.Fatalf("unique job IDs = %d, want 1", uniqueIDs)
 		}
 	})
 
@@ -131,7 +131,7 @@ func TestConcurrentCreateJobDeduplication(t *testing.T) {
 		wg.Wait()
 		close(errCh)
 		for err := range errCh {
-			t.Fatalf("CreateTicket schedule error: %v", err)
+			t.Fatalf("CreateJob schedule error: %v", err)
 		}
 		if createdCount.Load() != 1 {
 			t.Fatalf("schedule createdCount = %d, want 1", createdCount.Load())
@@ -139,7 +139,7 @@ func TestConcurrentCreateJobDeduplication(t *testing.T) {
 		uniqueIDs := 0
 		ids.Range(func(_, _ any) bool { uniqueIDs++; return true })
 		if uniqueIDs != 1 {
-			t.Fatalf("unique schedule ticket IDs = %d, want 1", uniqueIDs)
+			t.Fatalf("unique schedule job IDs = %d, want 1", uniqueIDs)
 		}
 	})
 }
@@ -223,7 +223,7 @@ func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
 				return
 			}
 			if got.ID != job.ID {
-				errCh <- fmt.Errorf("got ticket ID %q, want %q", got.ID, job.ID)
+				errCh <- fmt.Errorf("got job ID %q, want %q", got.ID, job.ID)
 				return
 			}
 			if added {
@@ -244,7 +244,7 @@ func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
 func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 	ctx := t.Context()
 
-	t.Run("AddInput vs CreateTicket", func(t *testing.T) {
+	t.Run("AddInput vs CreateJob", func(t *testing.T) {
 		store := openStore(t)
 		for i := range 10 {
 			schedule := fmt.Sprintf("schedule:race-input-%d", i)
@@ -284,7 +284,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			wg.Wait()
 
 			if secondErr != nil {
-				t.Fatalf("iter %d: CreateTicket err = %v", i, secondErr)
+				t.Fatalf("iter %d: CreateJob err = %v", i, secondErr)
 			}
 			switch {
 			case inputErr == nil:
@@ -292,14 +292,14 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 					t.Fatalf("iter %d: AddInput silently dropped fresh SourceKey (added=false, err=nil)", i)
 				}
 				if secondCreated {
-					t.Fatalf("iter %d: both AddInput and CreateTicket transitioned to working", i)
+					t.Fatalf("iter %d: both AddInput and CreateJob transitioned to working", i)
 				}
 			case errors.Is(inputErr, jobs.ErrStillWorking):
 				if inputAdded {
 					t.Fatalf("iter %d: AddInput returned added=true with jobs.ErrStillWorking", i)
 				}
 				if !secondCreated {
-					t.Fatalf("iter %d: AddInput got jobs.ErrStillWorking without second ticket created", i)
+					t.Fatalf("iter %d: AddInput got jobs.ErrStillWorking without second job created", i)
 				}
 				if _, err := store.JobBySourceKey(ctx, freshKey); !errors.Is(err, ErrNotFound) {
 					t.Fatalf("iter %d: fresh SourceKey recorded despite jobs.ErrStillWorking: err=%v", i, err)
@@ -310,7 +310,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 		}
 	})
 
-	t.Run("StewardRequeue vs CreateTicket", func(t *testing.T) {
+	t.Run("StewardRequeue vs CreateJob", func(t *testing.T) {
 		store := openStore(t)
 		for i := range 10 {
 			schedule := fmt.Sprintf("schedule:race-steward-%d", i)
@@ -355,16 +355,16 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			wg.Wait()
 
 			if secondErr != nil {
-				t.Fatalf("iter %d: CreateTicket err = %v", i, secondErr)
+				t.Fatalf("iter %d: CreateJob err = %v", i, secondErr)
 			}
 			if stewardErr != nil {
 				t.Fatalf("iter %d: StewardRequeue returned error %v, want nil", i, stewardErr)
 			}
 			if requeued && secondCreated {
-				t.Fatalf("iter %d: both StewardRequeue and CreateTicket transitioned to working", i)
+				t.Fatalf("iter %d: both StewardRequeue and CreateJob transitioned to working", i)
 			}
 			if !requeued && !secondCreated {
-				t.Fatalf("iter %d: neither StewardRequeue nor CreateTicket succeeded", i)
+				t.Fatalf("iter %d: neither StewardRequeue nor CreateJob succeeded", i)
 			}
 		}
 	})

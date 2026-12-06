@@ -93,7 +93,7 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	}
 	got, err := third.Store.Job(t.Context(), job.ID)
 	if err != nil || got.State != jobs.Waiting || got.Gate == nil || got.Gate.Message != "Ship it?" {
-		t.Fatalf("ticket = %+v, err = %v", got, err)
+		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 }
 
@@ -117,10 +117,10 @@ func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	}{{before, 3, "rules one"}, {after, 1, "rules two"}} {
 		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
 		if err != nil || request == nil || request.JobID != want.job.ID {
-			t.Fatalf("request = %+v, err = %v, want ticket %s", request, err, want.job.ID)
+			t.Fatalf("request = %+v, err = %v, want job %s", request, err, want.job.ID)
 		}
 		if len(request.Steps) != want.steps || request.Files["prompts/rules.md"] != want.rules {
-			t.Fatalf("ticket %s ran %d steps with rules %q", want.job.ID, len(request.Steps), request.Files["prompts/rules.md"])
+			t.Fatalf("job %s ran %d steps with rules %q", want.job.ID, len(request.Steps), request.Files["prompts/rules.md"])
 		}
 	}
 }

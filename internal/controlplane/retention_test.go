@@ -285,9 +285,9 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 	fakegh.Install(t, "jidoka-bot")
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
-	writeFile(t, filepath.Join(factoryDir, "presets", "default.yaml"), "description: Default test preset.\nsteps:\n  - name: work\n    run: \"true\"\n")
+	writeFile(t, filepath.Join(factoryDir, "pipelines", "default.yaml"), "description: Default test pipeline.\nsteps:\n  - name: work\n    run: \"true\"\n")
 	cfgPath := filepath.Join(dir, "config.yaml")
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n  default_preset: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
+	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
 
 	loadedCfg, err := config.LoadConfig(cfgPath)
 	if err != nil {
@@ -303,7 +303,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/tickets.db\n  factory: factory\n  default_preset: default\n  retention_days: 14\n  checkpoint_retention_days: 3\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
+	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  retention_days: 14\n  checkpoint_retention_days: 3\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
 
 	res, err := srv.Reload(t.Context())
 	if err != nil {

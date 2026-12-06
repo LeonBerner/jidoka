@@ -28,29 +28,29 @@ func newForge(server *fakeforgejo.Server) *Forge {
 func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 	server, app := newServer(t)
 	host := newForge(server)
-	if found, err := host.FindPR(t.Context(), repo, "jidoka/t_1"); err != nil || found != nil {
+	if found, err := host.FindPR(t.Context(), repo, "jidoka/j_1"); err != nil || found != nil {
 		t.Fatalf("FindPR with none = %+v, %v", found, err)
 	}
-	closed := server.AddPull(app, "jidoka/t_1", "main")
-	open := server.AddPull(app, "jidoka/t_1", "main")
-	fork := server.AddPull(app, "jidoka/t_1", "main")
+	closed := server.AddPull(app, "jidoka/j_1", "main")
+	open := server.AddPull(app, "jidoka/j_1", "main")
+	fork := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() {
 		closed.Closed, closed.ChangedAt = true, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 		fork.Fork = true
 	})
-	found, err := host.FindPR(t.Context(), repo, "jidoka/t_1")
+	found, err := host.FindPR(t.Context(), repo, "jidoka/j_1")
 	if err != nil || found == nil || found.Number != open.Number || found.Closed || found.Merged || found.OpenedAt.IsZero() {
 		t.Fatalf("FindPR = %+v, %v; want the open #%d", found, err, open.Number)
 	}
 	// Every lookup names the branch, so a Forgejo that filters by head
 	// sends back only its pull requests.
 	for _, call := range server.Calls() {
-		if strings.HasPrefix(call, "GET /repos/owner/app/pulls?") && !strings.Contains(call, "head=jidoka%2Ft_1") {
+		if strings.HasPrefix(call, "GET /repos/owner/app/pulls?") && !strings.Contains(call, "head=jidoka%2Fj_1") {
 			t.Errorf("call %q does not filter by head", call)
 		}
 	}
 	server.Update(func() { open.Closed = true })
-	found, err = host.FindPR(t.Context(), repo, "jidoka/t_1")
+	found, err = host.FindPR(t.Context(), repo, "jidoka/j_1")
 	if err != nil || found == nil || found.Number != open.Number || !found.Closed {
 		t.Fatalf("FindPR with only closed ones = %+v, %v; want the newest, #%d", found, err, open.Number)
 	}
@@ -60,7 +60,7 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 // page; FindPR still finds the branch's own.
 func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 	server, app := newServer(t)
-	mine := server.AddPull(app, "jidoka/t_1", "main")
+	mine := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() {
 		mine.Merged, mine.MergeSHA, mine.MergedHead, mine.ChangedAt = true, "landed", "head", time.Now()
 	})
@@ -73,7 +73,7 @@ func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 		}
 	})
 	server.IgnoresHead = true
-	found, err := newForge(server).FindPR(t.Context(), repo, "jidoka/t_1")
+	found, err := newForge(server).FindPR(t.Context(), repo, "jidoka/j_1")
 	if err != nil || found == nil || found.Number != mine.Number || !found.Merged || found.MergeSHA != "landed" || found.ChangedAt.IsZero() {
 		t.Fatalf("FindPR = %+v, %v", found, err)
 	}
@@ -96,7 +96,7 @@ func TestPullRequestMapsMergeability(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/t_1", "main")
+			pull := server.AddPull(app, "jidoka/j_1", "main")
 			server.Update(func() {
 				pull.HeadSHA, pull.BaseSHA, pull.MergeBase, pull.Unmergeable = "head", "base", test.mergeBase, test.unmergeable
 			})
@@ -127,7 +127,7 @@ func TestPullRequestReadsMergedAndClosedStates(t *testing.T) {
 
 func TestChecksReadTheHeadCommitsStatuses(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() {
 		pull.HeadSHA = "head"
 		app.Statuses["head"] = []fakeforgejo.Status{
@@ -165,7 +165,7 @@ func TestChecksReadTheHeadCommitsStatuses(t *testing.T) {
 
 func TestChecksAreEmptyWhenTheCommitHasNone(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() { pull.HeadSHA = "head" })
 	if checks, err := newForge(server).Checks(t.Context(), repo, pull.Number); err != nil || len(checks) != 0 {
 		t.Fatalf("checks = %+v, %v", checks, err)
@@ -185,7 +185,7 @@ func TestMergePinsTheHeadDeletesTheBranchAndUsesTheFirstAllowedStyle(t *testing.
 	} {
 		t.Run(test.want, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/t_1", "main")
+			pull := server.AddPull(app, "jidoka/j_1", "main")
 			server.Update(func() { app.MergeStyles, pull.HeadSHA = test.allowed, "head" })
 			sha, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head")
 			if err != nil || sha != "merge-head" {
@@ -216,7 +216,7 @@ func TestMergeRefusals(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/t_1", "main")
+			pull := server.AddPull(app, "jidoka/j_1", "main")
 			server.Update(func() { pull.HeadSHA = "head"; test.setup(app, pull) })
 			_, err := newForge(server).Merge(t.Context(), repo, pull.Number, test.head)
 			if forge.KindOf(err) != test.kind || err.Error() != test.message {
@@ -230,7 +230,7 @@ func TestMergeRefusals(t *testing.T) {
 // it cannot delete it. The merge stands.
 func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() { pull.HeadSHA, pull.Merged, pull.MergedHead, pull.MergeSHA = "head", true, "head", "landed" })
 	server.Fail("POST", "/repos/owner/app/pulls/1/merge", http.StatusForbidden, "insufficient permission to delete head branch", 1)
 	if sha, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head"); err != nil || sha != "landed" {
@@ -240,7 +240,7 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 
 func TestUpdateBranchUsesTheRepositorysUpdateStyle(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() { app.UpdateStyle = "rebase" })
 	host := newForge(server)
 	if err := host.UpdateBranch(t.Context(), repo, pull.Number); err != nil {
@@ -257,7 +257,7 @@ func TestUpdateBranchUsesTheRepositorysUpdateStyle(t *testing.T) {
 
 func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	at := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	server.Update(func() {
 		pull.Reviews = []fakeforgejo.Review{
@@ -279,7 +279,7 @@ func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 
 func TestCommentsAndLabels(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() { app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka: merge-gate", Color: "0e8a16"}} })
 	host := newForge(server)
 	if err := host.Comment(t.Context(), repo, pull.Number, "Merged."); err != nil {
@@ -309,7 +309,7 @@ func TestCommentsAndLabels(t *testing.T) {
 func TestIssueTellsPullRequestsApart(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Issues[5] = &fakeforgejo.Issue{Title: "Add a thing", Body: "Please."} })
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	host := newForge(server)
 	if issue, err := host.Issue(t.Context(), repo, 5); err != nil || issue != (forge.Issue{Title: "Add a thing", Body: "Please."}) {
 		t.Fatalf("Issue(5) = %+v, %v", issue, err)
@@ -417,7 +417,7 @@ func TestEveryRequestSendsTheToken(t *testing.T) {
 func TestPullDiffReadsThePullRequestsDiffWhole(t *testing.T) {
 	server, app := newServer(t)
 	host := newForge(server)
-	pull := server.AddPull(app, "jidoka/t_1", "main")
+	pull := server.AddPull(app, "jidoka/j_1", "main")
 	want := "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-a\n+b\n"
 	server.Update(func() { pull.Diff = want })
 	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err != nil || got != want {

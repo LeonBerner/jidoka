@@ -70,7 +70,7 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 		t.Fatalf("daily = %+v", stats.Daily)
 	}
 	if len(stats.Pipelines) != 2 || stats.Pipelines[0].Name != "default" || stats.Pipelines[0].Total != 2 || stats.Pipelines[1].Name != "coding" || *stats.Pipelines[1].RunMillis != 10*60_000 {
-		t.Fatalf("presets = %+v", stats.Pipelines)
+		t.Fatalf("pipelines = %+v", stats.Pipelines)
 	}
 	if len(stats.Repos) != 2 || stats.Repos[0].Name != "owner/repo" {
 		t.Fatalf("repos = %+v", stats.Repos)
@@ -454,7 +454,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatalf("filtered stats = %+v", filtered)
 	}
 	if len(filtered.Repos) != 1 || filtered.Repos[0].Name != "owner/app" || len(filtered.Pipelines) != 1 || filtered.Pipelines[0].Name != "coding" {
-		t.Fatalf("filtered groups = repos:%+v presets:%+v", filtered.Repos, filtered.Pipelines)
+		t.Fatalf("filtered groups = repos:%+v pipelines:%+v", filtered.Repos, filtered.Pipelines)
 	}
 	if len(filtered.Models) != 2 || filtered.Models[0].Steps != 3 || !approx(filtered.Models[0].Cost, 0.70) {
 		t.Fatalf("filtered models = %+v", filtered.Models)

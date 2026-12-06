@@ -201,7 +201,7 @@ func TestMCPPipelineAliasesConflictsAndViews(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// tools/list documents pipeline as primary parameter and keeps preset alias.
+	// tools/list documents the pipeline parameter.
 	tool, ok := findMCPTool("run_job")
 	if !ok {
 		t.Fatal("run_job tool missing")
@@ -210,11 +210,8 @@ func TestMCPPipelineAliasesConflictsAndViews(t *testing.T) {
 	if _, hasPipeline := props["pipeline"]; !hasPipeline {
 		t.Fatal("run_job schema missing pipeline property")
 	}
-	if _, hasPipeline := props["preset"]; !hasPipeline {
-		t.Fatal("run_job schema missing legacy preset property")
-	}
 
-	// run_job with pipeline succeeds and returns both pipeline and pipeline.
+	// run_job with a pipeline succeeds and returns it.
 	res := f.mcpTool(t, f.token, "run_job", map[string]any{
 		"repo":     "owner/repo",
 		"prompt":   "Run via MCP pipeline",
@@ -224,50 +221,29 @@ func TestMCPPipelineAliasesConflictsAndViews(t *testing.T) {
 		t.Fatalf("run_job with pipeline failed: %s", res.Content[0].Text)
 	}
 	ran := decodeMCPToolJSON[mcpRunJobResult](t, res)
-	if ran.Pipeline != "fast" || ran.LegacyPreset != "fast" {
-		t.Fatalf("run_job result = pipeline:%q preset:%q", ran.Pipeline, ran.LegacyPreset)
+	if ran.Pipeline != "fast" {
+		t.Fatalf("run_job result pipeline = %q", ran.Pipeline)
 	}
 
-	// run_job with legacy preset alias still works.
-	res = f.mcpTool(t, f.token, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Run via MCP preset",
-		"preset": "fast",
-	})
-	if res.IsError {
-		t.Fatalf("run_job with preset failed: %s", res.Content[0].Text)
-	}
-
-	// run_job with conflicting pipeline and pipeline fails cleanly.
-	res = f.mcpTool(t, f.token, "run_job", map[string]any{
-		"repo":     "owner/repo",
-		"prompt":   "Conflict",
-		"pipeline": "fast",
-		"preset":   "default",
-	})
-	if !res.IsError || !strings.Contains(res.Content[0].Text, "conflicting pipeline") {
-		t.Fatalf("run_job conflict = %+v, want conflicting pipeline error", res)
-	}
-
-	// list_jobs includes pipeline and pipeline.
+	// list_jobs includes the pipeline.
 	listRes := decodeMCPToolJSON[struct {
 		Jobs []mcpJobSummary `json:"jobs"`
 	}](t, f.mcpTool(t, f.token, "list_jobs", nil))
-	if len(listRes.Jobs) < 2 || listRes.Jobs[0].Pipeline != "fast" || listRes.Jobs[0].LegacyPreset != "fast" {
+	if len(listRes.Jobs) < 1 || listRes.Jobs[0].Pipeline != "fast" {
 		t.Fatalf("list_jobs = %+v", listRes.Jobs)
 	}
 
-	// get_job includes pipeline and pipeline.
+	// get_job includes the pipeline.
 	getRes := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": ran.ID}))
-	if getRes.Pipeline != "fast" || getRes.LegacyPreset != "fast" {
-		t.Fatalf("get_job = pipeline:%q preset:%q", getRes.Pipeline, getRes.LegacyPreset)
+	if getRes.Pipeline != "fast" {
+		t.Fatalf("get_job pipeline = %q", getRes.Pipeline)
 	}
 
-	// list_automations includes pipeline and pipeline.
+	// list_automations includes the pipeline.
 	autoRes := decodeMCPToolJSON[struct {
 		Automations []mcpAutomation `json:"automations"`
 	}](t, f.mcpTool(t, f.token, "list_automations", nil))
-	if len(autoRes.Automations) != 1 || autoRes.Automations[0].Pipeline != "fast" || autoRes.Automations[0].LegacyPreset != "fast" {
+	if len(autoRes.Automations) != 1 || autoRes.Automations[0].Pipeline != "fast" {
 		t.Fatalf("list_automations = %+v", autoRes.Automations)
 	}
 }

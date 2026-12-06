@@ -88,7 +88,7 @@ working | run ended: refused | -> failed
     do  drop checkpoints but this run's
 working | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  post "Preset \"fix\" is not in the factory."
+    do  post "Pipeline \"fix\" is not in the factory."
 working | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  log comment from ana "Also fix the docs."
@@ -207,7 +207,7 @@ working (automation) | run ended: refused | -> failed
     do  drop checkpoints but this run's
 working (automation) | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  post "Preset \"fix\" is not in the factory."
+    do  post "Pipeline \"fix\" is not in the factory."
 working (automation) | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  log comment from ana "Also fix the docs."

@@ -8,25 +8,30 @@ import sys
 import time
 from pathlib import Path
 
+# The control plane runs with --config=/var/lib/jidoka/config.yaml, and its
+# default database sits in the state directory next to that file
+# (defaultDatabase in internal/config/config.go).
+DATABASE = '.jidoka/jobs.db'
+
 STATUS = r'''
 import json, pathlib, sqlite3, urllib.request
 try:
  version=json.load(urllib.request.urlopen('http://127.0.0.1:7341/healthz',timeout=10))['version']
 except Exception:
  version=None
-path=pathlib.Path('/var/lib/jidoka/tickets.db')
-tickets,runs={},0
+path=pathlib.Path('/var/lib/jidoka/@DATABASE@')
+jobs,runs={},0
 if path.is_file():
  with sqlite3.connect('file:'+str(path)+'?mode=ro',uri=True) as db:
-  tickets=dict(db.execute('select id,state from tickets'))
+  jobs=dict(db.execute('select id,state from jobs'))
   runs=db.execute("select count(*) from runs where status in ('queued','running')").fetchone()[0]
-print(json.dumps({'version':version,'tickets':tickets,'active_runs':runs}))
-'''
+print(json.dumps({'version':version,'jobs':jobs,'active_runs':runs}))
+'''.replace('@DATABASE@', DATABASE)
 BACKUP = r'''
 import pathlib, sqlite3, sys, os
 root=pathlib.Path('/var/lib/jidoka')
-source_path=next((root/name for name in ['tickets.db','jobs.db','factory.db'] if (root/name).is_file()),None)
-if source_path is None: raise RuntimeError('No authoritative SQLite database exists')
+source_path=root/'@DATABASE@'
+if not source_path.is_file(): raise RuntimeError('No authoritative SQLite database exists')
 target=root/'deployments'/sys.argv[1]
 target.mkdir(parents=True,exist_ok=False,mode=0o700)
 copy=target/source_path.name
@@ -36,7 +41,7 @@ with sqlite3.connect('file:'+str(source_path)+'?mode=ro',uri=True) as source, sq
 os.chmod(copy,0o600)
 (target/'release.json').write_text(sys.argv[2])
 print('Private SQLite backup completed; runtime will be captured by the disk snapshot.')
-'''
+'''.replace('@DATABASE@', DATABASE)
 
 
 def pinned(image):
@@ -51,8 +56,8 @@ def require_idle(status):
 
 
 def preserved(before, after):
-    if not set(before['tickets']) <= set(after['tickets']):
-        raise RuntimeError('Saved tickets changed during deployment')
+    if not set(before['jobs']) <= set(after['jobs']):
+        raise RuntimeError('Saved jobs changed during deployment')
 
 
 def with_runner_image(text, image):
@@ -113,7 +118,7 @@ class Deployment:
         old_image=old['spec']['template']['spec']['containers'][0]['image']
         proxy=self.get('deployment','jidoka-egress',namespace='jidoka-runners')
         name='jidoka-deploy-'+revision[:8]+'-'+str(int(time.time()))
-        release={'revision':revision,'control_plane':control_plane,'runner':runner,'previous_control_plane':old_image,'previous_proxy':proxy['spec']['template']['spec']['containers'][0]['image'],'snapshot':name,'snapshot_backend':self.snapshot_backend,'tickets_preserved':len(before['tickets'])}
+        release={'revision':revision,'control_plane':control_plane,'runner':runner,'previous_control_plane':old_image,'previous_proxy':proxy['spec']['template']['spec']['containers'][0]['image'],'snapshot':name,'snapshot_backend':self.snapshot_backend,'jobs_preserved':len(before['jobs'])}
         self.k('scale','deployment/jidoka-runner','--replicas=0')
         self.k('wait','--for=delete','pod','-l','app=jidoka-runner','--timeout=180s')
         self.k('scale','deployment/jidoka-control-plane','--replicas=0')

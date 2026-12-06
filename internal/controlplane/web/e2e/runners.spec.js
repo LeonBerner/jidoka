@@ -30,7 +30,7 @@ test("a runner that stopped answering is removed from the keyboard, and Escape k
   // The job on the runner below comes next in the reading order, and opens.
   await focusTo(page, firstJob, 5);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#\/jobs\/t_running$/);
+  await expect(page).toHaveURL(/#\/jobs\/j_running$/);
 });
 
 test("queued runs with no runner online lead the screen with a warning", async ({ page }) => {

@@ -16,7 +16,7 @@ import (
 // installAutomation adds a weekday automation that runs the default pipeline.
 func installAutomation(t *testing.T, directory string) {
 	t.Helper()
-	writeFile(t, filepath.Join(directory, "automations/tidy-readme.md"), "---\nschedule: \"0 9 * * 1-5\"\ntimezone: UTC\nrepo: owner/repo\npreset: default\n---\nTidy the README.\n", 0o600)
+	writeFile(t, filepath.Join(directory, "automations/tidy-readme.md"), "---\nschedule: \"0 9 * * 1-5\"\ntimezone: UTC\nrepo: owner/repo\npipeline: default\n---\nTidy the README.\n", 0o600)
 }
 
 // CUJ 6: an automation run now starts a job that opens a pull request.

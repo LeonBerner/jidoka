@@ -22,7 +22,7 @@ func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
 
 func linearConfig(projects, teams map[string]string) config.Config {
 	var loaded config.Config
-	loaded.Server.LegacyDefaultPreset = "default"
+	loaded.Server.DefaultPipeline = "default"
 	loaded.GitHub.Repositories = []string{"owner/jidoka", "owner/airtime"}
 	loaded.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Projects: projects, Teams: teams, Token: "lin_api_key"}
 	return loaded
@@ -82,20 +82,20 @@ func TestLinearRejectsPipelineWithRequiredInputs(t *testing.T) {
 
 	// Pipeline with only optional inputs (including empty-string default) is allowed.
 	if poller, err := linearPoller(t.Context(), linearConfig(nil, map[string]string{"ENG": "owner/jidoka"}), loaded, intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
-		t.Fatalf("optional-input preset rejected: poller = %v, err = %v", poller, err)
+		t.Fatalf("optional-input pipeline rejected: poller = %v, err = %v", poller, err)
 	}
 
-	// Explicit linear.preset with required inputs is rejected.
+	// Explicit linear.pipeline with required inputs is rejected.
 	cfg := linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
-	cfg.Linear.LegacyPreset = "deploy"
+	cfg.Linear.Pipeline = "deploy"
 	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
-		t.Fatalf("linear.preset with required input err = %v", err)
+		t.Fatalf("linear.pipeline with required input err = %v", err)
 	}
 
-	// Fallback to default_preset with required inputs is also rejected.
+	// Fallback to default_pipeline with required inputs is also rejected.
 	cfg = linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
-	cfg.Server.LegacyDefaultPreset = "deploy"
+	cfg.Server.DefaultPipeline = "deploy"
 	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
-		t.Fatalf("fallback default_preset with required input err = %v", err)
+		t.Fatalf("fallback default_pipeline with required input err = %v", err)
 	}
 }

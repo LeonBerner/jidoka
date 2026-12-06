@@ -165,7 +165,7 @@
             "jobs": [
               {
                 "runId": "run_running_1",
-                "jobId": "t_running",
+                "jobId": "j_running",
                 "title": "Add cursor pagination to the invoices endpoint",
                 "startedAt": "2026-06-01T11:47:05Z",
                 "step": "implement",
@@ -3549,7 +3549,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_queued",
+            "id": "j_queued",
             "title": "Migrate the settings form to the shared validation schema",
             "state": "JOB_STATE_QUEUED",
             "repository": "acme/web",
@@ -3560,7 +3560,7 @@
             "updatedAt": "2026-06-01T11:48:10Z"
           },
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -3572,7 +3572,7 @@
             "updatedAt": "2026-06-01T11:47:05Z"
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -3596,7 +3596,7 @@
             }
           },
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -3614,7 +3614,7 @@
             }
           },
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -3637,7 +3637,7 @@
             }
           },
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -3649,7 +3649,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -3671,7 +3671,7 @@
             }
           },
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -3693,7 +3693,7 @@
             }
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -3704,7 +3704,7 @@
             "updatedAt": "2026-06-01T02:41:24Z"
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -3727,7 +3727,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -3749,7 +3749,7 @@
             }
           },
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -3783,7 +3783,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -3806,7 +3806,7 @@
             }
           },
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -3824,7 +3824,7 @@
             }
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -3848,7 +3848,7 @@
             }
           },
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -3860,7 +3860,7 @@
             "updatedAt": "2026-06-01T11:47:05Z"
           },
           {
-            "id": "t_queued",
+            "id": "j_queued",
             "title": "Migrate the settings form to the shared validation schema",
             "state": "JOB_STATE_QUEUED",
             "repository": "acme/web",
@@ -3871,7 +3871,7 @@
             "updatedAt": "2026-06-01T11:48:10Z"
           },
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -3883,7 +3883,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -3905,7 +3905,7 @@
             }
           },
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -3927,7 +3927,7 @@
             }
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -3938,7 +3938,7 @@
             "updatedAt": "2026-06-01T02:41:24Z"
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -3961,7 +3961,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -3983,7 +3983,7 @@
             }
           },
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -4019,7 +4019,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_queued",
+            "id": "j_queued",
             "title": "Migrate the settings form to the shared validation schema",
             "state": "JOB_STATE_QUEUED",
             "repository": "acme/web",
@@ -4030,7 +4030,7 @@
             "updatedAt": "2026-06-01T11:48:10Z"
           },
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -4042,7 +4042,7 @@
             "updatedAt": "2026-06-01T11:47:05Z"
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -4066,7 +4066,7 @@
             }
           },
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -4084,7 +4084,7 @@
             }
           },
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -4107,7 +4107,7 @@
             }
           },
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -4119,7 +4119,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -4141,7 +4141,7 @@
             }
           },
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4163,7 +4163,7 @@
             }
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -4174,7 +4174,7 @@
             "updatedAt": "2026-06-01T02:41:24Z"
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4197,7 +4197,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4219,7 +4219,7 @@
             }
           },
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -4253,7 +4253,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -4290,7 +4290,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -4325,7 +4325,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -4348,7 +4348,7 @@
             }
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -4372,7 +4372,7 @@
             }
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -4394,7 +4394,7 @@
             }
           },
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4416,7 +4416,7 @@
             }
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4439,7 +4439,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4486,7 +4486,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -4510,7 +4510,7 @@
             }
           },
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -4533,7 +4533,7 @@
             }
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -4555,7 +4555,7 @@
             }
           },
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4577,7 +4577,7 @@
             }
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4600,7 +4600,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -4645,7 +4645,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -4657,7 +4657,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -4693,7 +4693,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -4705,7 +4705,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -4739,7 +4739,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -4762,7 +4762,7 @@
             }
           },
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -4780,7 +4780,7 @@
             }
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -4829,7 +4829,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -4853,7 +4853,7 @@
             }
           },
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -4871,7 +4871,7 @@
             }
           },
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -4917,7 +4917,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -4953,7 +4953,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -4987,7 +4987,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -5005,7 +5005,7 @@
             }
           },
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -5037,7 +5037,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -5055,7 +5055,7 @@
             }
           },
           {
-            "id": "t_cancelled",
+            "id": "j_cancelled",
             "title": "Rename the legacy billing_v1 tables",
             "state": "JOB_STATE_CANCELLED",
             "repository": "acme/api",
@@ -5085,7 +5085,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -5108,7 +5108,7 @@
             }
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -5132,7 +5132,7 @@
             }
           },
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -5144,7 +5144,7 @@
             "updatedAt": "2026-06-01T11:47:05Z"
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -5188,7 +5188,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_running",
+            "id": "j_running",
             "title": "Add cursor pagination to the invoices endpoint",
             "state": "JOB_STATE_RUNNING",
             "repository": "acme/api",
@@ -5200,7 +5200,7 @@
             "updatedAt": "2026-06-01T11:47:05Z"
           },
           {
-            "id": "t_rate_limit",
+            "id": "j_rate_limit",
             "title": "Rate limit the password reset endpoint",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/api",
@@ -5224,7 +5224,7 @@
             }
           },
           {
-            "id": "t_review",
+            "id": "j_review",
             "title": "Show retry counts on the webhook deliveries table",
             "state": "JOB_STATE_PR_READY",
             "repository": "acme/web",
@@ -5247,7 +5247,7 @@
             }
           },
           {
-            "id": "t_retried",
+            "id": "j_retried",
             "title": "Support keyboard navigation in the date range picker",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -5289,7 +5289,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -5311,7 +5311,7 @@
             }
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -5342,7 +5342,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_dep_bump",
+            "id": "j_dep_bump",
             "title": "weekly-deps",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -5364,7 +5364,7 @@
             }
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -5393,7 +5393,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_queued",
+            "id": "j_queued",
             "title": "Migrate the settings form to the shared validation schema",
             "state": "JOB_STATE_QUEUED",
             "repository": "acme/web",
@@ -5404,7 +5404,7 @@
             "updatedAt": "2026-06-01T11:48:10Z"
           },
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -5416,7 +5416,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -5438,7 +5438,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -5481,7 +5481,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_queued",
+            "id": "j_queued",
             "title": "Migrate the settings form to the shared validation schema",
             "state": "JOB_STATE_QUEUED",
             "repository": "acme/web",
@@ -5492,7 +5492,7 @@
             "updatedAt": "2026-06-01T11:48:10Z"
           },
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -5504,7 +5504,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_done",
+            "id": "j_done",
             "title": "Return 404 instead of 500 for unknown webhook IDs",
             "state": "JOB_STATE_DONE",
             "repository": "acme/api",
@@ -5526,7 +5526,7 @@
             }
           },
           {
-            "id": "t_csp_header",
+            "id": "j_csp_header",
             "title": "Send a strict Content-Security-Policy header",
             "state": "JOB_STATE_DONE",
             "repository": "acme/web",
@@ -5563,10 +5563,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_running\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_running\"}": {
       "body": {
         "job": {
-          "id": "t_running",
+          "id": "j_running",
           "title": "Add cursor pagination to the invoices endpoint",
           "state": "JOB_STATE_RUNNING",
           "repository": "acme/api",
@@ -5639,10 +5639,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_queued\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_queued\"}": {
       "body": {
         "job": {
-          "id": "t_queued",
+          "id": "j_queued",
           "title": "Migrate the settings form to the shared validation schema",
           "state": "JOB_STATE_QUEUED",
           "repository": "acme/web",
@@ -5740,10 +5740,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_fresh\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_fresh\"}": {
       "body": {
         "job": {
-          "id": "t_fresh",
+          "id": "j_fresh",
           "title": "Add a dark mode toggle to the account menu",
           "state": "JOB_STATE_QUEUED",
           "repository": "acme/web",
@@ -5830,10 +5830,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_gate\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_gate\"}": {
       "body": {
         "job": {
-          "id": "t_gate",
+          "id": "j_gate",
           "title": "Backfill the customer region column before the EU split",
           "state": "JOB_STATE_WAITING",
           "repository": "acme/api",
@@ -5948,10 +5948,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_review\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_review\"}": {
       "body": {
         "job": {
-          "id": "t_review",
+          "id": "j_review",
           "title": "Show retry counts on the webhook deliveries table",
           "state": "JOB_STATE_PR_READY",
           "repository": "acme/web",
@@ -6117,10 +6117,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_rate_limit\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_rate_limit\"}": {
       "body": {
         "job": {
-          "id": "t_rate_limit",
+          "id": "j_rate_limit",
           "title": "Rate limit the password reset endpoint",
           "state": "JOB_STATE_PR_READY",
           "repository": "acme/api",
@@ -6280,10 +6280,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_done\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_done\"}": {
       "body": {
         "job": {
-          "id": "t_done",
+          "id": "j_done",
           "title": "Return 404 instead of 500 for unknown webhook IDs",
           "state": "JOB_STATE_DONE",
           "repository": "acme/api",
@@ -6449,10 +6449,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_failed\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_failed\"}": {
       "body": {
         "job": {
-          "id": "t_failed",
+          "id": "j_failed",
           "title": "Backport the invoice rounding fix to the June release",
           "state": "JOB_STATE_FAILED",
           "repository": "acme/api",
@@ -6563,10 +6563,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_retried\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_retried\"}": {
       "body": {
         "job": {
-          "id": "t_retried",
+          "id": "j_retried",
           "title": "Support keyboard navigation in the date range picker",
           "state": "JOB_STATE_DONE",
           "repository": "acme/web",
@@ -6813,10 +6813,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_cancelled\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_cancelled\"}": {
       "body": {
         "job": {
-          "id": "t_cancelled",
+          "id": "j_cancelled",
           "title": "Rename the legacy billing_v1 tables",
           "state": "JOB_STATE_CANCELLED",
           "repository": "acme/api",
@@ -6941,10 +6941,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_long_output\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_long_output\"}": {
       "body": {
         "job": {
-          "id": "t_long_output",
+          "id": "j_long_output",
           "title": "nightly-e2e",
           "state": "JOB_STATE_FAILED",
           "repository": "acme/web",
@@ -7087,10 +7087,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_dep_bump\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_dep_bump\"}": {
       "body": {
         "job": {
-          "id": "t_dep_bump",
+          "id": "j_dep_bump",
           "title": "weekly-deps",
           "state": "JOB_STATE_DONE",
           "repository": "acme/web",
@@ -7256,10 +7256,10 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"t_csp_header\"}": {
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_csp_header\"}": {
       "body": {
         "job": {
-          "id": "t_csp_header",
+          "id": "j_csp_header",
           "title": "Send a strict Content-Security-Policy header",
           "state": "JOB_STATE_DONE",
           "repository": "acme/web",
@@ -9274,7 +9274,7 @@
       "body": {
         "jobs": [
           {
-            "id": "t_gate",
+            "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
             "state": "JOB_STATE_WAITING",
             "repository": "acme/api",
@@ -9292,7 +9292,7 @@
             }
           },
           {
-            "id": "t_failed",
+            "id": "j_failed",
             "title": "Backport the invoice rounding fix to the June release",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/api",
@@ -9304,7 +9304,7 @@
             "updatedAt": "2026-06-01T10:12:50Z"
           },
           {
-            "id": "t_long_output",
+            "id": "j_long_output",
             "title": "nightly-e2e",
             "state": "JOB_STATE_FAILED",
             "repository": "acme/web",
@@ -9319,10 +9319,10 @@
         "limit": 100
       }
     },
-    "POST /api/jidoka.v1.JobService/ApproveGate {\"jobId\":\"t_gate\"}": {
+    "POST /api/jidoka.v1.JobService/ApproveGate {\"jobId\":\"j_gate\"}": {
       "body": {
         "job": {
-          "id": "t_gate",
+          "id": "j_gate",
           "title": "Backfill the customer region column before the EU split",
           "state": "JOB_STATE_RUNNING",
           "repository": "acme/api",
@@ -9342,10 +9342,10 @@
         }
       }
     },
-    "POST /api/jidoka.v1.JobService/DenyGate {\"jobId\":\"t_gate\"}": {
+    "POST /api/jidoka.v1.JobService/DenyGate {\"jobId\":\"j_gate\"}": {
       "body": {
         "job": {
-          "id": "t_gate",
+          "id": "j_gate",
           "title": "Backfill the customer region column before the EU split",
           "state": "JOB_STATE_FAILED",
           "repository": "acme/api",
@@ -9381,7 +9381,7 @@
             "editable": false,
             "lastJob": {
               "job": {
-                "id": "t_long_output",
+                "id": "j_long_output",
                 "title": "nightly-e2e",
                 "state": "JOB_STATE_FAILED",
                 "repository": "acme/web",
@@ -9415,7 +9415,7 @@
             "editable": false,
             "lastJob": {
               "job": {
-                "id": "t_dep_bump",
+                "id": "j_dep_bump",
                 "title": "weekly-deps",
                 "state": "JOB_STATE_DONE",
                 "repository": "acme/web",
@@ -9457,7 +9457,7 @@
             "editable": true,
             "lastJob": {
               "job": {
-                "id": "t_queued",
+                "id": "j_queued",
                 "title": "stale-branches",
                 "state": "JOB_STATE_QUEUED",
                 "repository": "acme/api",

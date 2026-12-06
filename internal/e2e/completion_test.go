@@ -15,7 +15,7 @@ import (
 // runner's retry records it.
 func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
-		writeFile(t, filepath.Join(directory, "presets", "quick.yaml"), "description: Test.\ntimeout: 1m\nsteps:\n  - name: quick\n    run: \"true\"\n", 0o600)
+		writeFile(t, filepath.Join(directory, "pipelines", "quick.yaml"), "description: Test.\ntimeout: 1m\nsteps:\n  - name: quick\n    run: \"true\"\n", 0o600)
 	}})
 	s.github.FailOn("pr list", "HTTP 401: Bad credentials")
 	created := s.createPromptJob(t, "quick-1", "quick", "Say hello")

@@ -135,9 +135,9 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
     updatedAt: now,
   });
   const { QUEUED, DONE, FAILED } = c.JobState;
-  const boardJobs = [makeJob("t_1", QUEUED), makeJob("t_2", DONE)];
-  const listPage1 = [makeJob("t_1", QUEUED), makeJob("t_2", DONE), makeJob("t_3", FAILED)];
-  const listPage2 = [makeJob("t_4", DONE)];
+  const boardJobs = [makeJob("j_1", QUEUED), makeJob("j_2", DONE)];
+  const listPage1 = [makeJob("j_1", QUEUED), makeJob("j_2", DONE), makeJob("j_3", FAILED)];
+  const listPage2 = [makeJob("j_4", DONE)];
   const counts = { queued: 1, running: 0, done: 2, failed: 1, needsPerson: 0, cancelled: 0 };
   const jobsReply = (fields: Parameters<typeof c.listJobs>[0]) => c.listJobs({ counts, sources: ["linear"], ...fields });
   const pending: { asked: c.ListJobsRequest; resolve: (reply: c.ListJobsResponse) => void }[] = [];
@@ -209,7 +209,7 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     .on(JobService.method.getJob, () => detail.promise)
     .on(RunService.method.listRunEvents, () => events.promise);
 
-  await render(React.createElement(JobPage, { jobID: "t_99" }));
+  await render(React.createElement(JobPage, { jobID: "j_99" }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
   expect(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads").toBeTruthy();
@@ -220,7 +220,7 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
 
   // Resolve job detail with a running run that has no stages yet -> step list renders skeleton while events load.
   await act(async () => detail.resolve(c.getJob({
-    job: c.job({ id: "t_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
+    job: c.job({ id: "j_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
     steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
     runs: [c.run({ id: "run_99", state: c.RunState.RUNNING, runner: "vm-1", startedAt: now })],
   })));

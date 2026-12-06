@@ -48,16 +48,11 @@ func (k sourceKind) problem(relative string, err error) error {
 var (
 	agentsKind      = sourceKind{"agents", "*.md", "agent"}
 	automationsKind = sourceKind{"automations", "*.md", "automation"}
-	// pipelineKinds are read in this order, and a name may appear in only one.
-	pipelineKinds = []sourceKind{
-		{"pipelines", "*.yaml", "pipeline"},
-		{"presets", "*.yaml", "pipeline"},
-	}
+	pipelinesKind   = sourceKind{"pipelines", "*.yaml", "pipeline"}
 	// sourceKinds is read in this order, so agents are known before pipelines.
 	sourceKinds = []sourceKind{
 		agentsKind,
-		pipelineKinds[0],
-		pipelineKinds[1],
+		pipelinesKind,
 		{"prompts", "*.md", ""},
 		{"scripts", "*", ""},
 		automationsKind,
@@ -66,10 +61,8 @@ var (
 
 // Load reads and validates a factory directory.
 func Load(directory string) (*Factory, error) {
-	for _, subdir := range []string{"pipelines", "presets"} {
-		if old, _ := filepath.Glob(filepath.Join(directory, subdir, "*.toml")); len(old) > 0 {
-			return nil, fmt.Errorf("pipeline: %s is TOML, and Jidoka now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
-		}
+	if old, _ := filepath.Glob(filepath.Join(directory, "pipelines", "*.toml")); len(old) > 0 {
+		return nil, fmt.Errorf("pipeline: %s is TOML, and Jidoka now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
 	}
 	sources, err := readSources(directory)
 	if err != nil {
@@ -178,23 +171,15 @@ func parse(sources map[string]string) (*Factory, error) {
 		return nil, err
 	}
 	rawPipelines := map[string]rawPipeline{}
-	pipelineSources := map[string]string{}
-	for _, kind := range pipelineKinds {
-		if err := eachSource(sources, kind, func(name, body string) error {
-			relPath := kind.directory + "/" + name + ".yaml"
-			if prev, exists := pipelineSources[name]; exists {
-				return fmt.Errorf("duplicate pipeline %q defined in both %s and %s", name, prev, relPath)
-			}
-			pipeline, err := parsePipeline(name, body, factory.Agents)
-			if err != nil {
-				return err
-			}
-			rawPipelines[name] = pipeline
-			pipelineSources[name] = relPath
-			return nil
-		}); err != nil {
-			return nil, err
+	if err := eachSource(sources, pipelinesKind, func(name, body string) error {
+		pipeline, err := parsePipeline(name, body, factory.Agents)
+		if err != nil {
+			return err
 		}
+		rawPipelines[name] = pipeline
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	if len(rawPipelines) == 0 {
 		return nil, errNoPipelines

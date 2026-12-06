@@ -41,7 +41,7 @@ func TestRenderLogKeepsJobTextAndNewestEntriesWithinLimit(t *testing.T) {
 		t.Fatalf("log is %d bytes", len(rendered))
 	}
 	if !strings.Contains(rendered, "The original request") || !strings.Contains(rendered, "comment-199") {
-		t.Fatal("lost the ticket text or the newest entry")
+		t.Fatal("lost the job text or the newest entry")
 	}
 	if strings.Contains(rendered, "comment-000") || !strings.Contains(rendered, "earlier entries omitted") {
 		t.Fatal("oldest comments should be omitted and noted")

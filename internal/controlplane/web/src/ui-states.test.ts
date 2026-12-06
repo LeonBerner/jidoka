@@ -408,7 +408,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
     .on(c.JobService.method.getJob, () => {
       jobCalls += 1;
       if (jobCalls === 1) return connectFailure("internal", "job fetch failed");
-      return c.getJob({ job: c.job({ id: "t_42", title: "Demo", repository: "o/r", pipeline: "ship", state: c.JobState.DONE, createdBy: "alice", createdAt: "2026-11-28T00:00:00Z" }) });
+      return c.getJob({ job: c.job({ id: "j_42", title: "Demo", repository: "o/r", pipeline: "ship", state: c.JobState.DONE, createdBy: "alice", createdAt: "2026-11-28T00:00:00Z" }) });
     })
     .on(c.SetupService.method.getGitHubSettings, () => {
       githubCalls += 1;
@@ -437,7 +437,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await eventually(() => expect(document.querySelector("[data-slot=\"error-banner\"]")).toBe(null));
 
   // JobPage
-  await render(React.createElement(JobPage, { jobID: "t_42" }));
+  await render(React.createElement(JobPage, { jobID: "j_42" }));
   await eventually(() => expect(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/job fetch failed/));
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));

@@ -1078,13 +1078,13 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 	iss2 := p.fake.addIssue("owner/repo", 102, "Spec issue", "Use spec-and-build", "jidoka", "alice", p.now.Add(time.Second))
 	iss2.labels = append(iss2.labels, " Pipeline: spec-and-build ")
 
-	// 3. Legacy preset:<name> alias -> routes to cross-model-review.
-	iss3 := p.fake.addIssue("owner/repo", 103, "Review issue", "Use preset alias", "jidoka", "alice", p.now.Add(2*time.Second))
-	iss3.labels = append(iss3.labels, "Preset:cross-model-review")
+	// 3. PIPELINE:<name> with no space after the colon -> routes to cross-model-review.
+	iss3 := p.fake.addIssue("owner/repo", 103, "Review issue", "Use cross-model-review", "jidoka", "alice", p.now.Add(2*time.Second))
+	iss3.labels = append(iss3.labels, "PIPELINE:cross-model-review")
 
-	// 4. Agreeing pipeline: and pipeline: labels -> accepted cleanly.
+	// 4. Repeated pipeline: labels naming one pipeline -> accepted cleanly.
 	iss4 := p.fake.addIssue("owner/repo", 104, "Agreeing labels", "Same pipeline", "jidoka", "alice", p.now.Add(3*time.Second))
-	iss4.labels = append(iss4.labels, "pipeline:spec-and-build", "preset:spec-and-build")
+	iss4.labels = append(iss4.labels, "pipeline:spec-and-build", "pipeline:spec-and-build")
 
 	p.poll(t)
 
@@ -1093,13 +1093,13 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 		byTitle[tk.Title] = tk
 	}
 	if len(byTitle) != 4 {
-		t.Fatalf("tickets = %+v, want 4", byTitle)
+		t.Fatalf("jobs = %+v, want 4", byTitle)
 	}
 	if got := byTitle["Plain issue"].Agent; got != "default" {
 		t.Fatalf("#101 pipeline = %q, want default", got)
 	}
 	if tk := byTitle["Spec issue"]; tk.Agent != "spec-and-build" || tk.Vars["region"] != "eu-west-1" {
-		t.Fatalf("#102 ticket = %+v, want agent=spec-and-build vars[region]=eu-west-1", tk)
+		t.Fatalf("#102 job = %+v, want agent=spec-and-build vars[region]=eu-west-1", tk)
 	}
 	if got := byTitle["Review issue"].Agent; got != "cross-model-review" {
 		t.Fatalf("#103 pipeline = %q, want cross-model-review", got)
@@ -1140,7 +1140,7 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 
 	// 3. Conflicting pipeline labels.
 	iss3 := p.fake.addIssue("owner/repo", 203, "Conflicting", "Body", "jidoka", "alice", p.now.Add(2*time.Second))
-	iss3.labels = append(iss3.labels, "pipeline:spec-and-build", "preset:cross-model-review")
+	iss3.labels = append(iss3.labels, "pipeline:spec-and-build", "pipeline:cross-model-review")
 
 	// 4. Unauthorized user applying trigger label with bad pipeline label -> ignored silently.
 	iss4 := p.fake.addIssue("owner/repo", 204, "Untrusted", "Body", "jidoka", "eve", p.now.Add(3*time.Second))
@@ -1198,6 +1198,6 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 	p.poll(t)
 	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Title != "Unknown" || listed[0].Agent != "spec-and-build" {
-		t.Fatalf("tickets after fixing #201 = %+v, want #201 with spec-and-build", listed)
+		t.Fatalf("jobs after fixing #201 = %+v, want #201 with spec-and-build", listed)
 	}
 }
