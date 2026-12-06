@@ -1,0 +1,275 @@
+package factory
+
+import (
+	"fmt"
+	"maps"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+type rawPipeline struct {
+	name        string
+	extends     string
+	description string
+	timeout     time.Duration
+	harness     string
+	model       string
+	runsOn      []string
+	hasRunsOn   bool
+	inputs      map[string]Input
+	onMerge     []TriggerSpec
+	hasOnMerge  bool
+	steps       []rawStep
+}
+
+type rawGate struct {
+	message       string
+	hasMessage    bool
+	timeoutMillis int64
+	hasTimeout    bool
+	details       string
+	hasDetails    bool
+}
+
+type rawGateYAML struct {
+	set        bool
+	message    string
+	hasMessage bool
+	timeout    string
+	hasTimeout bool
+	details    string
+	hasDetails bool
+}
+
+func (g *rawGateYAML) UnmarshalYAML(value *yaml.Node) error {
+	g.set = true
+	switch value.Kind {
+	case yaml.ScalarNode:
+		if value.Tag != "!!str" {
+			return fmt.Errorf("line %d: gate must be a message string or mapping", value.Line)
+		}
+		g.message = value.Value
+		g.hasMessage = true
+		return nil
+	case yaml.MappingNode:
+		for i := 0; i < len(value.Content); i += 2 {
+			keyNode := value.Content[i]
+			valNode := value.Content[i+1]
+			if keyNode.Kind != yaml.ScalarNode {
+				return fmt.Errorf("line %d: gate key must be a string", keyNode.Line)
+			}
+			switch keyNode.Value {
+			case "message":
+				if g.hasMessage {
+					return fmt.Errorf("line %d: duplicate gate key %q", keyNode.Line, keyNode.Value)
+				}
+				if valNode.Kind != yaml.ScalarNode || valNode.Tag != "!!str" {
+					return fmt.Errorf("line %d: gate message must be a string", valNode.Line)
+				}
+				g.message = valNode.Value
+				g.hasMessage = true
+			case "timeout":
+				if g.hasTimeout {
+					return fmt.Errorf("line %d: duplicate gate key %q", keyNode.Line, keyNode.Value)
+				}
+				if valNode.Kind != yaml.ScalarNode || (valNode.Tag != "!!str" && valNode.Tag != "!!null") {
+					return fmt.Errorf("line %d: gate timeout must be a duration string", valNode.Line)
+				}
+				if valNode.Tag != "!!null" {
+					g.timeout = valNode.Value
+				}
+				g.hasTimeout = true
+			case "details":
+				if g.hasDetails {
+					return fmt.Errorf("line %d: duplicate gate key %q", keyNode.Line, keyNode.Value)
+				}
+				if valNode.Kind != yaml.ScalarNode || (valNode.Tag != "!!str" && valNode.Tag != "!!null") {
+					return fmt.Errorf("line %d: gate details must be a filename string", valNode.Line)
+				}
+				if valNode.Tag != "!!null" {
+					g.details = valNode.Value
+				}
+				g.hasDetails = true
+			default:
+				return fmt.Errorf("unknown key gate.%s on line %d", keyNode.Value, keyNode.Line)
+			}
+		}
+		return nil
+	default:
+		return fmt.Errorf("line %d: gate must be a message string or mapping", value.Line)
+	}
+}
+
+type rawTrigger struct {
+	pipeline    string
+	hasPipeline bool
+	vars        map[string]string
+	hasVars     bool
+}
+
+func cloneRawTrigger(trigger *rawTrigger) *rawTrigger {
+	if trigger == nil {
+		return nil
+	}
+	copied := *trigger
+	if len(trigger.vars) > 0 {
+		copied.vars = maps.Clone(trigger.vars)
+	}
+	return &copied
+}
+
+type rawTriggerYAML struct {
+	set         bool
+	pipeline    string
+	hasPipeline bool
+	vars        map[string]string
+	hasVars     bool
+}
+
+func unmarshalTriggerMapping(value *yaml.Node, fieldName string) (pipeline string, hasPipeline bool, vars map[string]string, hasVars bool, err error) {
+	var hasPipelineKey bool
+	for i := 0; i < len(value.Content); i += 2 {
+		keyNode := value.Content[i]
+		valNode := value.Content[i+1]
+		if keyNode.Kind != yaml.ScalarNode {
+			return "", false, nil, false, fmt.Errorf("line %d: %s key must be a string", keyNode.Line, fieldName)
+		}
+		switch keyNode.Value {
+		case "pipeline":
+			if hasPipelineKey {
+				return "", false, nil, false, fmt.Errorf("line %d: duplicate %s key %q", keyNode.Line, fieldName, keyNode.Value)
+			}
+			if valNode.Kind != yaml.ScalarNode || valNode.Tag != "!!str" {
+				return "", false, nil, false, fmt.Errorf("line %d: %s pipeline must be a string", valNode.Line, fieldName)
+			}
+			pipeline = valNode.Value
+			hasPipelineKey = true
+			hasPipeline = true
+		case "vars":
+			if hasVars {
+				return "", false, nil, false, fmt.Errorf("line %d: duplicate %s key %q", keyNode.Line, fieldName, keyNode.Value)
+			}
+			if valNode.Kind == yaml.ScalarNode && valNode.Tag == "!!null" {
+				hasVars = true
+				vars = nil
+				continue
+			}
+			if valNode.Kind != yaml.MappingNode {
+				return "", false, nil, false, fmt.Errorf("line %d: %s vars must be a mapping of string values", valNode.Line, fieldName)
+			}
+			parsed := make(map[string]string, len(valNode.Content)/2)
+			for j := 0; j < len(valNode.Content); j += 2 {
+				varKey := valNode.Content[j]
+				varVal := valNode.Content[j+1]
+				if varKey.Kind != yaml.ScalarNode || varKey.Tag != "!!str" {
+					return "", false, nil, false, fmt.Errorf("line %d: %s var name must be a string", varKey.Line, fieldName)
+				}
+				if _, dup := parsed[varKey.Value]; dup {
+					return "", false, nil, false, fmt.Errorf("line %d: duplicate %s var %q", varKey.Line, fieldName, varKey.Value)
+				}
+				if varVal.Kind != yaml.ScalarNode || varVal.Tag != "!!str" {
+					return "", false, nil, false, fmt.Errorf("line %d: %s var %q must be a string", varVal.Line, fieldName, varKey.Value)
+				}
+				parsed[varKey.Value] = varVal.Value
+			}
+			vars = parsed
+			hasVars = true
+		default:
+			return "", false, nil, false, fmt.Errorf("unknown key %s.%s on line %d", fieldName, keyNode.Value, keyNode.Line)
+		}
+	}
+	return pipeline, hasPipeline, vars, hasVars, nil
+}
+
+func (t *rawTriggerYAML) UnmarshalYAML(value *yaml.Node) error {
+	t.set = true
+	switch value.Kind {
+	case yaml.ScalarNode:
+		if value.Tag != "!!str" {
+			return fmt.Errorf("line %d: trigger must be a pipeline name or mapping", value.Line)
+		}
+		t.pipeline = value.Value
+		t.hasPipeline = true
+		return nil
+	case yaml.MappingNode:
+		pipeline, hasPipeline, vars, hasVars, err := unmarshalTriggerMapping(value, "trigger")
+		if err != nil {
+			return err
+		}
+		t.pipeline = pipeline
+		t.hasPipeline = hasPipeline
+		t.vars = vars
+		t.hasVars = hasVars
+		return nil
+	default:
+		return fmt.Errorf("line %d: trigger must be a pipeline name or mapping", value.Line)
+	}
+}
+
+func parseOnMerge(value *yaml.Node) ([]TriggerSpec, bool, error) {
+	if value == nil || value.Kind == 0 {
+		return nil, false, nil
+	}
+	decodeItem := func(node *yaml.Node) (TriggerSpec, error) {
+		if node.Kind != yaml.MappingNode {
+			return TriggerSpec{}, fmt.Errorf("line %d: on_merge entry must be a mapping", node.Line)
+		}
+		pipeline, _, vars, _, err := unmarshalTriggerMapping(node, "on_merge")
+		if err != nil {
+			return TriggerSpec{}, err
+		}
+		pipeline = strings.TrimSpace(pipeline)
+		if pipeline == "" {
+			return TriggerSpec{}, fmt.Errorf("line %d: on_merge pipeline is required", node.Line)
+		}
+		var copiedVars map[string]string
+		if len(vars) > 0 {
+			copiedVars = maps.Clone(vars)
+		}
+		return TriggerSpec{Pipeline: pipeline, Vars: copiedVars}, nil
+	}
+	switch value.Kind {
+	case yaml.ScalarNode:
+		if value.Tag == "!!null" {
+			return nil, true, nil
+		}
+		return nil, false, fmt.Errorf("line %d: on_merge must be a mapping or list of mappings", value.Line)
+	case yaml.MappingNode:
+		spec, err := decodeItem(value)
+		if err != nil {
+			return nil, false, err
+		}
+		return []TriggerSpec{spec}, true, nil
+	case yaml.SequenceNode:
+		if len(value.Content) == 0 {
+			return nil, true, nil
+		}
+		specs := make([]TriggerSpec, 0, len(value.Content))
+		for _, item := range value.Content {
+			spec, err := decodeItem(item)
+			if err != nil {
+				return nil, false, err
+			}
+			specs = append(specs, spec)
+		}
+		return specs, true, nil
+	default:
+		return nil, false, fmt.Errorf("line %d: on_merge must be a mapping or list of mappings", value.Line)
+	}
+}
+
+type rawStep struct {
+	name              string
+	before            string
+	after             string
+	run               string
+	hasCommand        bool
+	gate              *rawGate
+	trigger           *rawTrigger
+	timeoutMillis     int64
+	idleTimeoutMillis int64
+	harness           string
+	model             string
+}
