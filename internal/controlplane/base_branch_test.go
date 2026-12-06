@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -129,46 +128,5 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 	override, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &develop})
 	if err != nil || !override.Created || override.Job.BaseBranch != "develop" {
 		t.Fatalf("override run = %v, err = %v", override, err)
-	}
-}
-
-func TestMCPRunJobBaseBranchValidationAndResponses(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-
-	// Invalid base_branch returns MCP tool error.
-	for _, bad := range []string{"-flag", "a..b", "space branch", "tab\tbranch"} {
-		result := f.mcpTool(t, f.token, "run_job", map[string]any{
-			"repo":        "owner/repo",
-			"base_branch": bad,
-			"prompt":      "Do work",
-		})
-		if !result.IsError {
-			t.Fatalf("base_branch %q: expected MCP tool error, got %+v", bad, result)
-		}
-	}
-
-	// Valid custom base_branch succeeds and appears in run_job, get_job, and list_jobs.
-	result := f.mcpTool(t, f.token, "run_job", map[string]any{
-		"repo":        "owner/repo",
-		"base_branch": "develop",
-		"prompt":      "Ship to develop",
-	})
-	if result.IsError {
-		t.Fatalf("unexpected MCP error: %+v", result)
-	}
-	created := decodeMCPToolJSON[mcpRunJobResult](t, result)
-	if created.BaseBranch != "develop" {
-		t.Fatalf("created.BaseBranch = %q, want develop", created.BaseBranch)
-	}
-
-	getResult := f.mcpTool(t, f.token, "get_job", map[string]any{"id": created.ID})
-	if getResult.IsError || !strings.Contains(getResult.Content[0].Text, `"base_branch":"develop"`) {
-		t.Fatalf("get_job result = %+v", getResult)
-	}
-
-	listResult := f.mcpTool(t, f.token, "list_jobs", map[string]any{})
-	if listResult.IsError || !strings.Contains(listResult.Content[0].Text, `"base_branch":"develop"`) {
-		t.Fatalf("list_jobs result = %+v", listResult)
 	}
 }

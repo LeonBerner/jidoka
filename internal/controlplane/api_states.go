@@ -66,18 +66,6 @@ func jobStateOf(job jobstore.Job, running bool) jidokav1.JobState {
 	return jobStates.value(name, jidokav1.JobState_JOB_STATE_FAILED)
 }
 
-// jobStateFromMCP is the state of a job the MCP server names, and whether its
-// pull request waits for checks.
-func jobStateFromMCP(name string) (state jidokav1.JobState, waitsForChecks bool) {
-	switch name {
-	case mcpJobNeedsYou:
-		return jidokav1.JobState_JOB_STATE_PR_READY, false
-	case mcpJobWaitingForCI:
-		return jidokav1.JobState_JOB_STATE_PR_READY, true
-	}
-	return jobStates.value(jobs.State(name), jidokav1.JobState_JOB_STATE_FAILED), false
-}
-
 var runStates = names[runs.State, jidokav1.RunState]{
 	{runs.Queued, jidokav1.RunState_RUN_STATE_QUEUED},
 	{runs.Running, jidokav1.RunState_RUN_STATE_RUNNING},

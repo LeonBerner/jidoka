@@ -5,17 +5,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1mcp"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Response, []byte) {
@@ -23,25 +29,22 @@ func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Respon
 	return f.call(t, http.MethodPost, "/mcp", token, payload)
 }
 
+// mcpTool calls a tool over /mcp and returns its result. A tool that fails is a
+// result with IsError set, not a failure of the test.
 func (f *fixture) mcpTool(t *testing.T, token, name string, args map[string]any) mcpCallResult {
 	t.Helper()
-	req := map[string]any{
+	resp, body := f.mcpCall(t, token, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      1,
 		"method":  "tools/call",
-		"params": map[string]any{
-			"name":      name,
-			"arguments": args,
-		},
-	}
-	resp, body := f.mcpCall(t, token, req)
+		"params":  map[string]any{"name": name, "arguments": args},
+	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("MCP tools/call %s: status = %d: %s", name, resp.StatusCode, body)
 	}
 	var rpc struct {
-		JSONRPC string         `json:"jsonrpc"`
-		Error   *jsonRPCError  `json:"error"`
-		Result  *mcpCallResult `json:"result"`
+		Error  *jsonRPCError  `json:"error"`
+		Result *mcpCallResult `json:"result"`
 	}
 	if err := json.Unmarshal(body, &rpc); err != nil {
 		t.Fatalf("decode RPC response: %v: %s", err, body)
@@ -55,16 +58,26 @@ func (f *fixture) mcpTool(t *testing.T, token, name string, args map[string]any)
 	return *rpc.Result
 }
 
-func decodeMCPToolJSON[T any](t *testing.T, result mcpCallResult) T {
+// mcpOutput reads the response message out of a tool's result.
+func mcpOutput[M proto.Message](t *testing.T, result mcpCallResult, message M) M {
 	t.Helper()
 	if result.IsError {
-		t.Fatalf("unexpected tool error: %s", result.Content[0].Text)
+		t.Fatalf("tool error: %s", result.Content[0].Text)
 	}
-	var out T
-	if err := json.Unmarshal([]byte(result.Content[0].Text), &out); err != nil {
-		t.Fatalf("decode tool JSON: %v: %s", err, result.Content[0].Text)
+	if err := protojson.Unmarshal([]byte(result.Content[0].Text), message); err != nil {
+		t.Fatalf("result is not a %T: %v: %s", message, err, result.Content[0].Text)
 	}
-	return out
+	return message
+}
+
+// mcpFailure is the text of a tool error, and fails the test when the call
+// succeeded.
+func mcpFailure(t *testing.T, result mcpCallResult) string {
+	t.Helper()
+	if !result.IsError {
+		t.Fatalf("tool call succeeded, want an error: %s", result.Content[0].Text)
+	}
+	return result.Content[0].Text
 }
 
 func TestMCPHandshakeAndProtocol(t *testing.T) {
@@ -106,10 +119,7 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 	}
 
 	// notifications/initialized returns 202 Accepted with no body.
-	resp, body = f.mcpCall(t, runToken, map[string]any{
-		"jsonrpc": "2.0",
-		"method":  "notifications/initialized",
-	})
+	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
 	if resp.StatusCode != http.StatusAccepted || len(bytes.TrimSpace(body)) != 0 {
 		t.Fatalf("notification status = %d, body = %q", resp.StatusCode, body)
 	}
@@ -118,26 +128,6 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "ping"})
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"result":{}`) {
 		t.Fatalf("ping = %d: %s", resp.StatusCode, body)
-	}
-
-	// tools/list returns all ten tools.
-	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
-	var listResp struct {
-		Result struct {
-			Tools []mcpTool `json:"tools"`
-		} `json:"result"`
-	}
-	if err := json.Unmarshal(body, &listResp); err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("tools/list = %d: %s, err = %v", resp.StatusCode, body, err)
-	}
-	gotNames := map[string]bool{}
-	for _, tool := range listResp.Result.Tools {
-		gotNames[tool.Name] = true
-	}
-	for _, want := range []string{"list_jobs", "list_automations", "run_job", "get_job", "get_job_output", "cancel_job", "approve_job", "deny_job", "rerun_job", "get_stats"} {
-		if !gotNames[want] {
-			t.Fatalf("tools/list missing %q: %+v", want, listResp.Result.Tools)
-		}
 	}
 
 	// Unknown method returns -32601; unknown tool returns -32602.
@@ -150,861 +140,324 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 		t.Fatalf("unknown tool = %d: %s", resp.StatusCode, body)
 	}
 
-	// GET /mcp returns 405 Method Not Allowed when authenticated.
-	resp, _ = f.call(t, http.MethodGet, "/mcp", runToken, nil)
-	if resp.StatusCode != http.StatusMethodNotAllowed {
-		t.Fatalf("GET /mcp status = %d, want 405", resp.StatusCode)
-	}
-
-	// Session cookie alone does not authenticate /mcp (bearer token required).
-	req, err := http.NewRequest(http.MethodPost, f.http.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: f.token})
-	cookieResp, err := f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cookieResp.Body.Close()
-	if cookieResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("cookie auth on /mcp = %d, want 401", cookieResp.StatusCode)
-	}
-}
-
-func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	loaded := &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"default": {
-				Name: "default",
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "true"},
-					{Name: "implement", Run: "true"},
-					{Name: "publish", Run: "true"},
-				},
-			},
-		},
-	}
-	f.server.factory = loaded
-	f.server.engine.Factory = loaded
-	botToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-
-	// 1. run_job starts a custom job with repo and prompt.
-	created := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Add MCP support\n\nInclude scope checks.",
-		"key":    "slack:C1:100",
-	}))
-	if !created.Created || created.State != JobQueued || created.Repo != "owner/repo" || created.Source != jobstore.OriginMCP || created.CreatedBy != "grokbot" {
-		t.Fatalf("created = %+v", created)
-	}
-	if len(created.Steps) != 3 || created.Steps[0].Name != "checkout" || created.Steps[0].State != "pending" {
-		t.Fatalf("queued steps = %+v", created.Steps)
-	}
-
-	// Reusing the same idempotency key returns the same job with created=false.
-	repeated := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Add MCP support\n\nInclude scope checks.",
-		"key":    "slack:C1:100",
-	}))
-	if repeated.Created || repeated.ID != created.ID {
-		t.Fatalf("repeated = %+v", repeated)
-	}
-
-	// get_job_output before any run returns empty queued output cleanly.
-	beforeRun := decodeMCPToolJSON[mcpJobOutput](t, f.mcpTool(t, botToken, "get_job_output", map[string]any{"id": created.ID}))
-	if beforeRun.State != JobQueued || beforeRun.Output != "" || beforeRun.Cursor != 0 || beforeRun.HasMore {
-		t.Fatalf("beforeRun = %+v", beforeRun)
-	}
-
-	// 2. Runner claims the job and streams events across two steps.
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if pollResp.StatusCode != http.StatusOK {
-		t.Fatalf("poll = %d: %s", pollResp.StatusCode, pollBody)
-	}
-	var runReq runnerv1.RunRequest
-	if err := json.Unmarshal(pollBody, &runReq); err != nil {
-		t.Fatal(err)
-	}
-
-	batch := runnerv1.RunEventBatch{Events: []json.RawMessage{
-		stepEvent(1, "checkout"),
-		outputEvent(2, "stdout", "Cloning owner/repo...\n"),
-		stepEvent(3, "implement"),
-		outputEvent(4, "stdout", "▸ Reading internal/controlplane/server.go\nWriting mcp_http.go\n"),
-		outputEvent(5, "stderr", "go test ok\n"),
-	}}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/events", f.token, batch); resp.StatusCode != http.StatusOK {
-		t.Fatalf("ingest events = %d: %s", resp.StatusCode, body)
-	}
-
-	// 3. get_job shows running state, steps, current step, and latest action.
-	running := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, botToken, "get_job", map[string]any{"id": created.ID}))
-	if running.State != JobRunning || running.CurrentStep != "implement" || running.LatestAction != "Reading internal/controlplane/server.go" || running.LatestRunID != runReq.RunID {
-		t.Fatalf("running = %+v", running)
-	}
-	if len(running.Steps) != 3 || running.Steps[0].State != "succeeded" || running.Steps[1].State != "running" || running.Steps[2].State != "pending" {
-		t.Fatalf("running steps = %+v", running.Steps)
-	}
-
-	// 4. list_jobs finds the running job and supports filtering.
-	listed := decodeMCPToolJSON[struct {
-		Jobs  []mcpJobSummary `json:"jobs"`
-		Total int             `json:"total"`
-	}](t, f.mcpTool(t, botToken, "list_jobs", map[string]any{"repo": "owner/repo", "state": "running", "source": "mcp"}))
-	if listed.Total != 1 || len(listed.Jobs) != 1 || listed.Jobs[0].ID != created.ID || listed.Jobs[0].CurrentStep != "implement" {
-		t.Fatalf("listed = %+v", listed)
-	}
-	emptyList := decodeMCPToolJSON[struct {
-		Jobs []mcpJobSummary `json:"jobs"`
-	}](t, f.mcpTool(t, botToken, "list_jobs", map[string]any{"state": "failed"}))
-	if len(emptyList.Jobs) != 0 {
-		t.Fatalf("expected 0 failed jobs, got %+v", emptyList.Jobs)
-	}
-
-	// 5. get_job_output returns decoded output, supports step filter and cursor tailing.
-	out := decodeMCPToolJSON[mcpJobOutput](t, f.mcpTool(t, botToken, "get_job_output", map[string]any{"id": created.ID}))
-	if out.Cursor != 5 || out.HasMore || !strings.Contains(out.Output, "Cloning owner/repo...") || !strings.Contains(out.Output, "go test ok") {
-		t.Fatalf("out = %+v", out)
-	}
-	if len(out.Steps) != 2 || out.Steps[0].Name != "checkout" || out.Steps[1].Name != "implement" {
-		t.Fatalf("out.Steps = %+v", out.Steps)
-	}
-
-	// Filter to one step only.
-	implOut := decodeMCPToolJSON[mcpJobOutput](t, f.mcpTool(t, botToken, "get_job_output", map[string]any{"id": created.ID, "step": "implement"}))
-	if strings.Contains(implOut.Output, "Cloning") || !strings.Contains(implOut.Output, "Writing mcp_http.go") || !strings.Contains(implOut.Output, "go test ok") {
-		t.Fatalf("implOut = %+v", implOut)
-	}
-
-	// Incremental tailing using after=cursor sees only new output.
-	moreBatch := runnerv1.RunEventBatch{Events: []json.RawMessage{
-		outputEvent(6, "stdout", "▸ Running go test ./...\nPASS\n"),
-	}}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/events", f.token, moreBatch); resp.StatusCode != http.StatusOK {
-		t.Fatalf("ingest more events = %d: %s", resp.StatusCode, body)
-	}
-	tail := decodeMCPToolJSON[mcpJobOutput](t, f.mcpTool(t, botToken, "get_job_output", map[string]any{"id": created.ID, "after": out.Cursor}))
-	if tail.Cursor != 6 || strings.Contains(tail.Output, "Cloning") || !strings.Contains(tail.Output, "PASS") || len(tail.Steps) != 1 || tail.Steps[0].Name != "implement" {
-		t.Fatalf("tail = %+v", tail)
-	}
-
-	// max_bytes paginates without dropping bytes.
-	page1 := decodeMCPToolJSON[mcpJobOutput](t, f.mcpTool(t, botToken, "get_job_output", map[string]any{"id": created.ID, "max_bytes": 30}))
-	if !page1.HasMore || page1.Cursor >= 6 || page1.Output == "" {
-		t.Fatalf("page1 = %+v", page1)
-	}
-	page2 := decodeMCPToolJSON[mcpJobOutput](t, f.mcpTool(t, botToken, "get_job_output", map[string]any{"id": created.ID, "after": page1.Cursor, "max_bytes": 1024}))
-	if page2.HasMore || page2.Cursor != 6 || page1.Output+page2.Output != out.Output+tail.Output {
-		t.Fatalf("paginated mismatch:\np1=%q\np2=%q\nfull=%q", page1.Output, page2.Output, out.Output+tail.Output)
-	}
-
-	// 6. Complete the run with a PR and verify get_job returns the PR link and recorded steps.
-	f.github.SetBranchPR("jidoka/"+created.ID, 42, "OPEN", false)
-	tok, cost := int64(5000), 0.75
-	completion := runnerv1.Completion{
-		State:  string(runs.Succeeded),
-		Tokens: &tok,
-		Cost:   &cost,
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42"},
-		Stages: []runnerv1.StageResult{
-			{Name: "checkout", Kind: "step", State: string(runs.Succeeded), DurationMillis: 1200},
-			{Name: "implement", Kind: "step", State: string(runs.Succeeded), DurationMillis: 9000},
-			{Name: "publish", Kind: "step", State: string(runs.Succeeded), DurationMillis: 800},
-		},
-	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", resp.StatusCode, body)
-	}
-
-	finished := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, botToken, "get_job", map[string]any{"id": created.ID}))
-	if finished.State != mcpJobNeedsYou || finished.PRNumber != 42 || finished.PRState != string(jobs.PROpen) || finished.PRURL != "https://github.com/owner/repo/pull/42" {
-		t.Fatalf("finished = %+v", finished)
-	}
-	if finished.LatestAction != "Running go test ./..." || finished.Summary != "Opened PR #42" || finished.Tokens != 5000 || finished.CostUSD == nil || *finished.CostUSD != 0.75 {
-		t.Fatalf("finished details = %+v", finished)
-	}
-	if len(finished.Steps) != 3 || finished.Steps[2].State != string(runs.Succeeded) || finished.Steps[1].DurationMillis != 9000 {
-		t.Fatalf("finished steps = %+v", finished.Steps)
-	}
-
-	// 7. Start a second job and cancel it via cancel_job.
-	second := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Cancel me",
-	}))
-	cancelled := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, botToken, "cancel_job", map[string]any{"id": second.ID}))
-	if cancelled.State != JobCancelled || !strings.Contains(cancelled.LatestMessage, "Cancelled by grokbot") {
-		t.Fatalf("cancelled = %+v", cancelled)
-	}
-	// Cancelling an already ended job returns a tool error.
-	again := f.mcpTool(t, botToken, "cancel_job", map[string]any{"id": second.ID})
-	if !again.IsError || !strings.Contains(again.Content[0].Text, "already ended") {
-		t.Fatalf("cancel ended = %+v", again)
-	}
-}
-
-func TestMCPAutomationsListAndRun(t *testing.T) {
-	f := newFixture(t)
-	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
-		t.Fatal(err)
-	}
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly-deps", Repo: "owner/repo", Pipeline: "default", Prompt: "Update dependencies", Cron: cron},
-	}
-	botToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-
-	// list_automations returns the configured automation.
-	before := decodeMCPToolJSON[struct {
-		Automations []mcpAutomation `json:"automations"`
-	}](t, f.mcpTool(t, botToken, "list_automations", nil))
-	if len(before.Automations) != 1 || before.Automations[0].Name != "nightly-deps" || before.Automations[0].Repo != "owner/repo" || before.Automations[0].Pipeline != "default" || before.Automations[0].LastJob != nil {
-		t.Fatalf("before = %+v", before)
-	}
-
-	// run_job with automation name starts the automation.
-	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{"automation": "nightly-deps"}))
-	if !started.Created || started.State != JobQueued || started.Source != jobstore.OriginSchedule || started.CreatedBy != "grokbot" {
-		t.Fatalf("started = %+v", started)
-	}
-
-	// Running the same automation while active returns the active job with created=false.
-	dedup := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{"automation": "nightly-deps"}))
-	if dedup.Created || dedup.ID != started.ID {
-		t.Fatalf("dedup = %+v", dedup)
-	}
-
-	// list_automations now includes last_job.
-	after := decodeMCPToolJSON[struct {
-		Automations []mcpAutomation `json:"automations"`
-	}](t, f.mcpTool(t, botToken, "list_automations", map[string]any{}))
-	if len(after.Automations) != 1 || after.Automations[0].LastJob == nil || after.Automations[0].LastJob.ID != started.ID || after.Automations[0].LastJob.State != JobQueued {
-		t.Fatalf("after = %+v", after)
-	}
-
-	// Validation errors return isError=true.
-	for _, bad := range []map[string]any{
-		{"automation": "missing"},
-		{"automation": "nightly-deps", "repo": "owner/repo", "prompt": "both"},
-		{"repo": "owner/repo"},
-		{},
-	} {
-		res := f.mcpTool(t, botToken, "run_job", bad)
-		if !res.IsError {
-			t.Fatalf("expected error for %+v, got %+v", bad, res)
-		}
-	}
-}
-
-func TestMCPScopeChecksAndTokenRevocation(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly", Repo: "owner/repo", Pipeline: "default", Prompt: "Check deps", Cron: cron},
-	}
-
-	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
-	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-	operatorToken := f.newToken(t, "alice", identity.RoleOperator)
-	runnerToken := f.newToken(t, "vm-runner", identity.RoleRunner)
-
-	// Start a job using the run-scoped token.
-	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Investigate latency",
-	}))
-
-	// A read-scoped token can use all read tools...
-	for _, tc := range []struct {
-		tool string
-		args map[string]any
-	}{
-		{"list_jobs", nil},
-		{"list_automations", nil},
-		{"get_job", map[string]any{"id": started.ID}},
-		{"get_job_output", map[string]any{"id": started.ID}},
-		{"get_stats", nil},
-	} {
-		res := f.mcpTool(t, readToken, tc.tool, tc.args)
-		if res.IsError {
-			t.Fatalf("read token calling %s failed: %s", tc.tool, res.Content[0].Text)
-		}
-	}
-
-	// ...but cannot call run_job, cancel_job, or rerun_job.
-	for _, tc := range []struct {
-		tool string
-		args map[string]any
-	}{
-		{"run_job", map[string]any{"repo": "owner/repo", "prompt": "Unauthorized"}},
-		{"run_job", map[string]any{"automation": "nightly"}},
-		{"cancel_job", map[string]any{"id": started.ID}},
-		{"rerun_job", map[string]any{"job_id": started.ID}},
-	} {
-		res := f.mcpTool(t, readToken, tc.tool, tc.args)
-		if !res.IsError || !strings.Contains(res.Content[0].Text, "scope") {
-			t.Fatalf("read token calling %s = %+v, want scope error", tc.tool, res)
-		}
-	}
-	// Confirm the job is still queued (not cancelled by the read token).
-	check := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, readToken, "get_job", map[string]any{"id": started.ID}))
-	if check.State != JobQueued {
-		t.Fatalf("job state after denied cancel = %q", check.State)
-	}
-
-	// Existing unscoped operator and legacy tokens keep full MCP access.
-	for _, token := range []string{operatorToken, f.token} {
-		job := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, token, "run_job", map[string]any{
-			"repo":   "owner/repo",
-			"prompt": "Started by full token",
-		}))
-		cancelled := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, token, "cancel_job", map[string]any{"id": job.ID}))
-		if cancelled.State != JobCancelled {
-			t.Fatalf("full token cancel = %+v", cancelled)
-		}
-	}
-
-	// A runner token is rejected on /mcp with 403 Forbidden.
-	resp, body := f.mcpCall(t, runnerToken, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("runner on /mcp = %d: %s", resp.StatusCode, body)
-	}
-
-	// Revoking grokbot immediately blocks grokbot on /mcp with 401 while watcher still works.
-	if err := f.identity.RevokeToken(t.Context(), "grokbot"); err != nil {
-		t.Fatal(err)
-	}
-	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-	if resp.StatusCode != http.StatusUnauthorized || resp.Header.Get("WWW-Authenticate") != "Bearer" {
-		t.Fatalf("revoked token on /mcp = %d, header=%q, body=%s", resp.StatusCode, resp.Header.Get("WWW-Authenticate"), body)
-	}
-	if res := f.mcpTool(t, readToken, "list_jobs", nil); res.IsError {
-		t.Fatalf("watcher token failed after revoking grokbot: %s", res.Content[0].Text)
-	}
-
-	// Verify batch JSON-RPC request works over /mcp.
-	batchResp, batchBody := f.mcpCall(t, readToken, []map[string]any{
+	// A batch answers every request and stays silent for a notification.
+	resp, body = f.mcpCall(t, runToken, []map[string]any{
 		{"jsonrpc": "2.0", "id": 10, "method": "ping"},
 		{"jsonrpc": "2.0", "method": "notifications/initialized"},
 		{"jsonrpc": "2.0", "id": 11, "method": "tools/list"},
 	})
-	if batchResp.StatusCode != http.StatusOK {
-		t.Fatalf("batch status = %d: %s", batchResp.StatusCode, batchBody)
-	}
 	var replies []jsonRPCResponse
-	if err := json.Unmarshal(batchBody, &replies); err != nil || len(replies) != 2 {
-		t.Fatalf("batch replies = %+v, err = %v", replies, err)
+	if err := json.Unmarshal(body, &replies); err != nil || resp.StatusCode != http.StatusOK || len(replies) != 2 {
+		t.Fatalf("batch = %d: %s, err = %v", resp.StatusCode, body, err)
+	}
+
+	// GET /mcp returns 405 Method Not Allowed when authenticated.
+	if resp, _ = f.call(t, http.MethodGet, "/mcp", runToken, nil); resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /mcp status = %d, want 405", resp.StatusCode)
 	}
 }
 
-func TestMCPPRReadyStatesAndMergeGate(t *testing.T) {
+func TestMCPRefusesCallersWithoutAUsableBearerToken(t *testing.T) {
 	f := newFixture(t)
-	f.connect(t)
-	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
-
-	// Create jobs covering waiting_for_ci, held needs_you, unshipped needs_you,
-	// non-object shipping needs_you, and done.
-	waiting := f.assign(t, "mcp-ci")
-	if _, _, err := f.store.Apply(t.Context(), waiting.ID, prOpened(101, `{"since":"2026-11-27T15:00:00Z","head":"abc123"}`, &jobs.MergeGate{
-		Decision: "auto_merge",
-		Risk:     "low",
-		Reason:   "Scoped documentation and test update.",
-	})); err != nil {
+	runnerToken := f.newToken(t, "vm-runner", identity.RoleRunner)
+	revoked := f.newScopedToken(t, "grokbot", identity.ScopeRun)
+	if err := f.identity.RevokeToken(t.Context(), "grokbot"); err != nil {
 		t.Fatal(err)
 	}
+	list := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
 
-	held := f.assign(t, "mcp-held")
-	if _, _, err := f.store.Apply(t.Context(), held.ID, prOpened(102, `{"since":"2026-11-27T15:00:00Z","hold":"merge gate requires human review"}`, &jobs.MergeGate{
-		Decision: "human_review",
-		Risk:     "medium",
-		Reason:   "Modifies authentication middleware.",
-	})); err != nil {
-		t.Fatal(err)
-	}
-
-	unshipped := f.assign(t, "mcp-unshipped")
-	if _, _, err := f.store.Apply(t.Context(), unshipped.ID, prOpened(103, "", nil)); err != nil {
-		t.Fatal(err)
-	}
-
-	badWatch := f.assign(t, "mcp-bad-watch")
-	if _, _, err := f.store.Apply(t.Context(), badWatch.ID, prOpened(104, "null", nil)); err != nil {
-		t.Fatal(err)
-	}
-
-	done := f.assign(t, "mcp-done")
-	if _, _, err := f.store.Apply(t.Context(), done.ID, noChange("")); err != nil {
-		t.Fatal(err)
-	}
-
-	// get_job reports distinct states and merge_gate when present, omitting merge_gate when absent.
-	waitingRes := f.mcpTool(t, readToken, "get_job", map[string]any{"id": waiting.ID})
-	waitingJob := decodeMCPToolJSON[mcpJobDetail](t, waitingRes)
-	if waitingJob.State != mcpJobWaitingForCI || waitingJob.MergeGate == nil || waitingJob.MergeGate.Decision != "auto_merge" || waitingJob.MergeGate.Risk != "low" || waitingJob.MergeGate.Reason != "Scoped documentation and test update." {
-		t.Fatalf("waitingJob = %+v", waitingJob)
-	}
-
-	heldJob := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, readToken, "get_job", map[string]any{"id": held.ID}))
-	if heldJob.State != mcpJobNeedsYou || heldJob.MergeGate == nil || heldJob.MergeGate.Decision != "human_review" || heldJob.MergeGate.Risk != "medium" || heldJob.MergeGate.Reason != "Modifies authentication middleware." {
-		t.Fatalf("heldJob = %+v", heldJob)
-	}
-
-	unshippedRes := f.mcpTool(t, readToken, "get_job", map[string]any{"id": unshipped.ID})
-	if strings.Contains(unshippedRes.Content[0].Text, `"merge_gate"`) {
-		t.Fatalf("expected merge_gate omitted when absent: %s", unshippedRes.Content[0].Text)
-	}
-	unshippedJob := decodeMCPToolJSON[mcpJobDetail](t, unshippedRes)
-	if unshippedJob.State != mcpJobNeedsYou || unshippedJob.MergeGate != nil {
-		t.Fatalf("unshippedJob = %+v", unshippedJob)
-	}
-
-	badWatchJob := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, readToken, "get_job", map[string]any{"id": badWatch.ID}))
-	if badWatchJob.State != mcpJobNeedsYou {
-		t.Fatalf("badWatchJob = %+v", badWatchJob)
-	}
-
-	doneJob := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, readToken, "get_job", map[string]any{"id": done.ID}))
-	if doneJob.State != JobDone || doneJob.MergeGate != nil {
-		t.Fatalf("doneJob = %+v", doneJob)
-	}
-
-	// list_jobs filters by waiting_for_ci, needs_you (with limit/total/has_more), and done (excluding pr_ready).
-	type listResult struct {
-		Jobs    []mcpJobSummary `json:"jobs"`
-		Total   int             `json:"total"`
-		HasMore bool            `json:"has_more"`
-	}
-
-	ciList := decodeMCPToolJSON[listResult](t, f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "waiting_for_ci"}))
-	if ciList.Total != 1 || ciList.HasMore || len(ciList.Jobs) != 1 || ciList.Jobs[0].ID != waiting.ID || ciList.Jobs[0].State != mcpJobWaitingForCI || ciList.Jobs[0].MergeGate == nil || ciList.Jobs[0].MergeGate.Decision != "auto_merge" {
-		t.Fatalf("ciList = %+v", ciList)
-	}
-
-	needsList := decodeMCPToolJSON[listResult](t, f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "needs_you"}))
-	if needsList.Total != 3 || needsList.HasMore || len(needsList.Jobs) != 3 {
-		t.Fatalf("needsList = %+v", needsList)
-	}
-	seenNeeds := map[string]mcpJobSummary{}
-	for _, job := range needsList.Jobs {
-		if job.State != mcpJobNeedsYou {
-			t.Fatalf("expected needs_you state in list, got %+v", job)
-		}
-		seenNeeds[job.ID] = job
-	}
-	if seenNeeds[held.ID].MergeGate == nil || seenNeeds[held.ID].MergeGate.Risk != "medium" || seenNeeds[unshipped.ID].MergeGate != nil || seenNeeds[badWatch.ID].ID != badWatch.ID {
-		t.Fatalf("seenNeeds = %+v", seenNeeds)
-	}
-
-	needsLimited := decodeMCPToolJSON[listResult](t, f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "needs_you", "limit": 2}))
-	if needsLimited.Total != 3 || !needsLimited.HasMore || len(needsLimited.Jobs) != 2 {
-		t.Fatalf("needsLimited = %+v", needsLimited)
-	}
-
-	doneListRes := f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "done"})
-	if strings.Contains(doneListRes.Content[0].Text, `"merge_gate"`) {
-		t.Fatalf("expected merge_gate omitted on done list item: %s", doneListRes.Content[0].Text)
-	}
-	doneList := decodeMCPToolJSON[listResult](t, doneListRes)
-	if doneList.Total != 1 || len(doneList.Jobs) != 1 || doneList.Jobs[0].ID != done.ID || doneList.Jobs[0].State != JobDone {
-		t.Fatalf("doneList = %+v", doneList)
-	}
-
-	// Unknown state reports all valid states.
-	badState := f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "bogus"})
-	if !badState.IsError || !strings.Contains(badState.Content[0].Text, "waiting_for_ci") || !strings.Contains(badState.Content[0].Text, "needs_you") {
-		t.Fatalf("badState = %+v", badState)
-	}
-}
-
-func TestMCPRerunJobAndGetStats(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	if err := f.server.factoryStore.AddProject(t.Context(), "owner/other", "alice"); err != nil {
-		t.Fatal(err)
-	}
-	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
-
-	// Start a job on owner/repo and transition it to held pr_ready with a merge-gate verdict.
-	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Fix retry loop",
-	}))
-	if _, _, err := f.store.Apply(t.Context(), started.ID, prOpened(55, `{"hold":"human review"}`, &jobs.MergeGate{
-		Decision: "human_review",
-		Risk:     "high",
-		Reason:   "Needs careful check.",
-	})); err != nil {
-		t.Fatal(err)
-	}
-
-	// rerun_job starts a new queued attempt and clears stale merge_gate.
-	rerun := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "rerun_job", map[string]any{"job_id": started.ID}))
-	if rerun.ID != started.ID || rerun.State != JobQueued || rerun.MergeGate != nil {
-		t.Fatalf("rerun = %+v", rerun)
-	}
-
-	// Calling rerun_job while the job is active returns a tool error.
-	stillWorking := f.mcpTool(t, runToken, "rerun_job", map[string]any{"job_id": started.ID})
-	if !stillWorking.IsError || !strings.Contains(stillWorking.Content[0].Text, "still working") {
-		t.Fatalf("stillWorking = %+v", stillWorking)
-	}
-
-	// Validation and not-found errors for rerun_job.
-	for _, tc := range []struct {
-		args map[string]any
-		want string
+	for name, test := range map[string]struct {
+		token string
+		want  int
 	}{
-		{map[string]any{"job_id": ""}, "job_id is required"},
-		{map[string]any{"job_id": "j_missing"}, "not found"},
+		"no token":      {"", http.StatusUnauthorized},
+		"unknown token": {"jd_nope", http.StatusUnauthorized},
+		"revoked token": {revoked, http.StatusUnauthorized},
+		"runner token":  {runnerToken, http.StatusForbidden},
 	} {
-		res := f.mcpTool(t, runToken, "rerun_job", tc.args)
-		if !res.IsError || !strings.Contains(res.Content[0].Text, tc.want) {
-			t.Fatalf("rerun_job %+v = %+v, want %q", tc.args, res, tc.want)
+		if resp, body := f.mcpCall(t, test.token, list); resp.StatusCode != test.want {
+			t.Errorf("%s: status = %d, want %d: %s", name, resp.StatusCode, test.want, body)
 		}
 	}
 
-	// Create a second job in owner/other to test get_stats repo filtering.
-	_ = decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":   "owner/other",
-		"prompt": "Other repo task",
-	}))
-
-	// get_stats works with read scope, defaults to 14 days, and supports days & repo filters.
-	defaultStats := decodeMCPToolJSON[insights.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
-	if defaultStats.Days != 14 || defaultStats.Repo != "" || defaultStats.Jobs.Total != 2 {
-		t.Fatalf("defaultStats = %+v", defaultStats)
-	}
-
-	repoStats := decodeMCPToolJSON[insights.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
-	if repoStats.Days != 7 || repoStats.Repo != "owner/repo" || repoStats.Jobs.Total != 1 {
-		t.Fatalf("repoStats = %+v", repoStats)
-	}
-
-	thirtyStats := decodeMCPToolJSON[insights.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
-	if thirtyStats.Days != 30 || thirtyStats.Jobs.Total != 2 {
-		t.Fatalf("thirtyStats = %+v", thirtyStats)
-	}
-
-	for _, badDays := range []int{0, -5, 91} {
-		res := f.mcpTool(t, readToken, "get_stats", map[string]any{"days": badDays})
-		if !res.IsError || !strings.Contains(res.Content[0].Text, "days") {
-			t.Fatalf("get_stats days=%d = %+v, want error", badDays, res)
-		}
-	}
-}
-
-func TestMCPRunJobSupportsPipelineVars(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	regionDefault := "us-east-1"
-	f.server.factory.Pipelines["deploy"] = factory.Pipeline{
-		Name:        "deploy",
-		Description: "Deploy service.",
-		Inputs: map[string]factory.Input{
-			"environment": {Description: "Target environment"},
-			"region":      {Description: "Region", Default: &regionDefault},
-		},
-		Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
-	}
-	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly", Repo: "owner/repo", Pipeline: "default", Prompt: "Check"},
-	}
-	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-
-	// Valid custom job with pipeline inputs applies defaults and persists vars.
-	created := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":     "owner/repo",
-		"pipeline": "deploy",
-		"prompt":   "Deploy staging",
-		"vars":     map[string]string{"environment": "staging"},
-	}))
-	if !created.Created || created.Vars["environment"] != "staging" || created.Vars["region"] != "us-east-1" || len(created.Vars) != 2 {
-		t.Fatalf("created = %+v", created)
-	}
-	got := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "get_job", map[string]any{"id": created.ID}))
-	if got.Vars["environment"] != "staging" || got.Vars["region"] != "us-east-1" {
-		t.Fatalf("get_job vars = %+v", got.Vars)
-	}
-
-	// Missing required var, unknown var, reserved repo in vars, and vars with automation all return tool errors.
-	for name, args := range map[string]map[string]any{
-		"missing required": {"repo": "owner/repo", "pipeline": "deploy", "prompt": "Deploy"},
-		"unknown var":      {"repo": "owner/repo", "pipeline": "deploy", "prompt": "Deploy", "vars": map[string]string{"environment": "staging", "bogus": "1"}},
-		"reserved repo":    {"repo": "owner/repo", "pipeline": "deploy", "prompt": "Deploy", "vars": map[string]string{"repo": "owner/other", "environment": "staging"}},
-		"with automation":  {"automation": "nightly", "vars": map[string]string{"environment": "staging"}},
-	} {
-		res := f.mcpTool(t, runToken, "run_job", args)
-		if !res.IsError {
-			t.Fatalf("%s: expected tool error, got %+v", name, res)
-		}
-	}
-}
-
-func TestMCPRunJobAcceptsHarnessAndModel(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
+	// A session cookie alone does not authenticate /mcp.
+	request, err := http.NewRequest(http.MethodPost, f.http.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly-review", Repo: "owner/repo", Pipeline: "default", Prompt: "Review open PRs", Cron: cron},
+	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: f.token})
+	response, err := f.http.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
 	}
-	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-
-	// Custom job with harness and model overrides.
-	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":    "owner/repo",
-		"prompt":  "Refactor parser",
-		"harness": "claude",
-		"model":   "opus",
-	}))
-	if !started.Created || started.Harness != "claude" || started.Model != "opus" {
-		t.Fatalf("started = %+v", started)
-	}
-	got := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "get_job", map[string]any{"id": started.ID}))
-	if got.Harness != "claude" || got.Model != "opus" {
-		t.Fatalf("get_job = %+v", got)
-	}
-
-	// Invalid harness on custom job returns a tool error.
-	bad := f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":    "owner/repo",
-		"prompt":  "Bad harness",
-		"harness": "nope",
-	})
-	if !bad.IsError || !strings.Contains(bad.Content[0].Text, "harness must be one of") {
-		t.Fatalf("bad custom harness = %+v", bad)
-	}
-
-	// Automation run with harness and model overrides.
-	autoStarted := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"automation": "nightly-review",
-		"harness":    "codex",
-		"model":      "gpt-5-codex",
-	}))
-	if !autoStarted.Created || autoStarted.Harness != "codex" || autoStarted.Model != "gpt-5-codex" {
-		t.Fatalf("autoStarted = %+v", autoStarted)
-	}
-
-	// Invalid harness on automation run returns a tool error.
-	badAuto := f.mcpTool(t, runToken, "run_job", map[string]any{
-		"automation": "nightly-review",
-		"harness":    "invalid",
-	})
-	if !badAuto.IsError || !strings.Contains(badAuto.Content[0].Text, "harness must be one of") {
-		t.Fatalf("bad automation harness = %+v", badAuto)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("cookie auth on /mcp = %d, want 401", response.StatusCode)
 	}
 }
 
-func TestMCPGateListGetApproveDenyAndScope(t *testing.T) {
+// The tool list is the contract: one tool for each method that opts in, named
+// after the method, taking the fields of its request.
+func TestMCPToolListIsTheContract(t *testing.T) {
+	type contractTool struct {
+		procedure string
+		fields    []string
+		readOnly  bool
+	}
+	want := map[string]contractTool{}
+	protoregistry.GlobalFiles.RangeFilesByPackage("jidoka.v1", func(file protoreflect.FileDescriptor) bool {
+		for i := range file.Services().Len() {
+			service := file.Services().Get(i)
+			for j := range service.Methods().Len() {
+				method := service.Methods().Get(j)
+				options, _ := method.Options().(*descriptorpb.MethodOptions)
+				if !proto.GetExtension(options, jidokav1.E_McpTool).(bool) {
+					continue
+				}
+				var fields []string
+				for k := range method.Input().Fields().Len() {
+					fields = append(fields, string(method.Input().Fields().Get(k).Name()))
+				}
+				slices.Sort(fields)
+				name := strings.ToLower(regexp.MustCompile(`([a-z0-9])([A-Z])`).ReplaceAllString(string(method.Name()), "${1}_${2}"))
+				want[name] = contractTool{
+					procedure: "/" + string(service.FullName()) + "/" + string(method.Name()),
+					fields:    fields,
+					readOnly:  options.GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+				}
+			}
+		}
+		return true
+	})
+	if len(want) == 0 {
+		t.Fatal("no method of the contract opts in to MCP")
+	}
+
 	f := newFixture(t)
-	var auditBuf bytes.Buffer
-	f.server.auditLog = newAuditLogger(&auditBuf)
+	_, body := f.mcpCall(t, f.newScopedToken(t, "watcher", identity.ScopeRead), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	var reply struct {
+		Result struct {
+			Tools []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+				InputSchema struct {
+					Type                 string                     `json:"type"`
+					Properties           map[string]json.RawMessage `json:"properties"`
+					AdditionalProperties bool                       `json:"additionalProperties"`
+				} `json:"inputSchema"`
+				Annotations struct {
+					ReadOnlyHint bool `json:"readOnlyHint"`
+				} `json:"annotations"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(body, &reply); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+
+	listed := map[string]bool{}
+	for _, tool := range reply.Result.Tools {
+		expected, ok := want[tool.Name]
+		if !ok {
+			t.Errorf("tools/list offers %s, which no method of the contract opts in", tool.Name)
+			continue
+		}
+		listed[tool.Name] = true
+		properties := make([]string, 0, len(tool.InputSchema.Properties))
+		for name := range tool.InputSchema.Properties {
+			properties = append(properties, name)
+		}
+		slices.Sort(properties)
+		if !slices.Equal(properties, expected.fields) {
+			t.Errorf("%s takes %v, its request has %v", tool.Name, properties, expected.fields)
+		}
+		if tool.InputSchema.Type != "object" || tool.InputSchema.AdditionalProperties {
+			t.Errorf("%s input schema = %+v, want a closed object", tool.Name, tool.InputSchema)
+		}
+		if tool.Annotations.ReadOnlyHint != expected.readOnly {
+			t.Errorf("%s readOnlyHint = %v, want %v", tool.Name, tool.Annotations.ReadOnlyHint, expected.readOnly)
+		}
+		if tool.Description == "" {
+			t.Errorf("%s has no description", tool.Name)
+		}
+		index := slices.IndexFunc(jidokav1mcp.Tools, func(generated jidokav1mcp.Tool) bool { return generated.Name == tool.Name })
+		if index < 0 {
+			t.Errorf("%s is not in jidokav1mcp.Tools", tool.Name)
+		} else if got := jidokav1mcp.Tools[index].Procedure; got != expected.procedure {
+			t.Errorf("%s runs %s, want %s", tool.Name, got, expected.procedure)
+		}
+	}
+	for name := range want {
+		if !listed[name] {
+			t.Errorf("tools/list does not offer %s", name)
+		}
+	}
+}
+
+// docs/mcp.md lists the tools by name, and no tool is missing from it.
+func TestMCPDocListsEveryTool(t *testing.T) {
+	page, err := os.ReadFile("../../docs/mcp.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var documented []string
+	for _, row := range regexp.MustCompile("(?m)^\\| `([a-z_]+)` \\|").FindAllStringSubmatch(string(page), -1) {
+		documented = append(documented, row[1])
+	}
+	var generated []string
+	for _, tool := range jidokav1mcp.Tools {
+		generated = append(generated, tool.Name)
+	}
+	slices.Sort(documented)
+	slices.Sort(generated)
+	if !slices.Equal(documented, generated) {
+		t.Fatalf("docs/mcp.md lists tools %v, the contract has %v", documented, generated)
+	}
+}
+
+// Every tool runs the Connect procedure it is generated from, as the token that
+// called it, so a call means what the same call to /api means.
+func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
+	f := newFixture(t)
+	f.connect(t)
+	var audit bytes.Buffer
+	f.server.auditLog = newAuditLogger(&audit)
+	run := f.newScopedToken(t, "grokbot", identity.ScopeRun)
+	read := f.newScopedToken(t, "watcher", identity.ScopeRead)
+
+	// create_job starts a job that records MCP as its source, and a repeated key
+	// finds it.
+	arguments := map[string]any{"key": "slack:C1:100", "repository": "owner/repo", "prompt": "Add MCP support\n\nInclude scope checks."}
+	created := mcpOutput(t, f.mcpTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{})
+	if !created.Created || created.Job.Source != jobstore.OriginMCP || created.Job.CreatedBy != "grokbot" || created.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("created = %v", created)
+	}
+	jobID := created.Job.Id
+	if again := mcpOutput(t, f.mcpTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{}); again.Created || again.Job.Id != jobID {
+		t.Fatalf("repeated = %v", again)
+	}
+	if record, err := f.store.Job(t.Context(), jobID); err != nil || record.Origin != jobstore.OriginMCP {
+		t.Fatalf("stored job = %+v, err = %v", record, err)
+	}
+	// A call to the same procedure with the same token is not MCP.
+	if direct, err := f.createJob(t, run, promptJob("direct")); err != nil || direct.Job.Source != jobstore.OriginAPI {
+		t.Fatalf("direct = %v, err = %v", direct, err)
+	}
+
+	// get_job and list_jobs answer as their procedures do.
+	got := mcpOutput(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
+	if got.Job.Id != jobID || got.Job.Repository != "owner/repo" {
+		t.Fatalf("get_job = %v", got)
+	}
+	listed := mcpOutput(t, f.mcpTool(t, read, "list_jobs", map[string]any{"source": "mcp", "states": []string{"JOB_STATE_QUEUED"}}), &jidokav1.ListJobsResponse{})
+	if len(listed.Jobs) != 1 || listed.Jobs[0].Id != jobID {
+		t.Fatalf("list_jobs = %v", listed)
+	}
+
+	// get_run_output reads what the job's run printed, as text.
+	if err := f.server.engine.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	_, polled := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
+	var runRequest runnerv1.RunRequest
+	if err := json.Unmarshal(polled, &runRequest); err != nil || runRequest.JobID != jobID {
+		t.Fatalf("polled %s for the job, err = %v", polled, err)
+	}
+	f.ingest(t, runRequest.RunID, stepEvent(1, "work"), outputEvent(2, "stdout", "Cloning owner/repo...\n"))
+	withRun := mcpOutput(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
+	if len(withRun.Runs) != 1 || withRun.Runs[0].Id != runRequest.RunID {
+		t.Fatalf("runs = %v", withRun.Runs)
+	}
+	output := mcpOutput(t, f.mcpTool(t, read, "get_run_output", map[string]any{"run_id": withRun.Runs[0].Id}), &jidokav1.GetRunOutputResponse{})
+	if output.Output != "Cloning owner/repo...\n" || output.NextCursor != 2 || len(output.Steps) != 1 || output.Steps[0].Name != "work" {
+		t.Fatalf("get_run_output = %v", output)
+	}
+
+	// A call that does not parse is refused before it reaches the procedure.
+	if text := mcpFailure(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID, "reason": "because"})); !strings.Contains(text, "invalid arguments") {
+		t.Fatalf("unknown argument: %s", text)
+	}
+	if text := mcpFailure(t, f.mcpTool(t, run, "list_jobs", map[string]any{"limit": "many"})); !strings.Contains(text, "invalid arguments") {
+		t.Fatalf("wrong type: %s", text)
+	}
+
+	// An error of the procedure comes back as its Connect code and message.
+	if text := mcpFailure(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": "j_missing"})); !strings.HasPrefix(text, "not_found: ") {
+		t.Fatalf("missing job: %s", text)
+	}
+
+	// The access of the procedure holds: a read token cannot change a job.
+	if text := mcpFailure(t, f.mcpTool(t, read, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "permission_denied: ") {
+		t.Fatalf("read token cancel_job: %s", text)
+	}
+	if still, err := f.store.Job(t.Context(), jobID); err != nil || still.State == "cancelled" {
+		t.Fatalf("job after a refused cancel = %+v, err = %v", still, err)
+	}
+
+	// cancel_job ends a job, a second cancel is refused, and rerun_job starts it again.
+	cancelled := mcpOutput(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID}), &jidokav1.CancelJobResponse{})
+	if cancelled.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED {
+		t.Fatalf("cancelled = %v", cancelled)
+	}
+	if text := mcpFailure(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "failed_precondition: ") {
+		t.Fatalf("second cancel: %s", text)
+	}
+	ended := mcpOutput(t, f.mcpTool(t, run, "create_job", map[string]any{"key": "ended", "repository": "owner/repo", "prompt": "End me"}), &jidokav1.CreateJobResponse{})
+	mcpOutput(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": ended.Job.Id}), &jidokav1.CancelJobResponse{})
+	rerun := mcpOutput(t, f.mcpTool(t, run, "rerun_job", map[string]any{"job_id": ended.Job.Id}), &jidokav1.RerunJobResponse{})
+	if rerun.Job.Id != ended.Job.Id || rerun.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun = %v", rerun)
+	}
+
+	// Automations and stats.
+	if _, err := f.createAutomation(t, "nightly", automationSpec("Update dependencies")); err != nil {
+		t.Fatal(err)
+	}
+	if automations := mcpOutput(t, f.mcpTool(t, read, "list_automations", nil), &jidokav1.ListAutomationsResponse{}); len(automations.Automations) != 1 || automations.Automations[0].Name != "nightly" {
+		t.Fatalf("list_automations = %v", automations)
+	}
+	started := mcpOutput(t, f.mcpTool(t, run, "run_automation", map[string]any{"name": "nightly"}), &jidokav1.RunAutomationResponse{})
+	if !started.Created || started.Job.CreatedBy != "grokbot" {
+		t.Fatalf("run_automation = %v", started)
+	}
+	if stats := mcpOutput(t, f.mcpTool(t, read, "get_stats", map[string]any{"days": 7}), &jidokav1.GetStatsResponse{}); stats.Days != 7 {
+		t.Fatalf("get_stats = %v", stats)
+	}
+
+	// What the tools changed is in the audit log, under the token that did it.
+	records := parseAuditRecords(t, audit.String())
+	for action, target := range map[string]string{"job.started": jobID, "job.cancelled": jobID, "job.rerun": ended.Job.Id} {
+		if !hasAudit(records, action, target, "grokbot") {
+			t.Errorf("no %s audit record for %s by grokbot in %s", action, target, audit.String())
+		}
+	}
+}
+
+// approve_gate and deny_gate decide a job waiting at a gate, as the token that
+// called them.
+func TestMCPToolsDecideGates(t *testing.T) {
+	f := newFixture(t)
 	loaded := gatedFactory()
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
-
-	readToken := f.newScopedToken(t, "mcp-reader", identity.ScopeRead)
-	runToken := f.newScopedToken(t, "mcp-operator", identity.ScopeRun)
+	run := f.newScopedToken(t, "mcp-operator", identity.ScopeRun)
 
 	plain := f.run(t, "mcp-plain")
-	waiting1 := pauseJobAtGate(t, f, "mcp-gate-1", "# Spec 1\nDetails for gate 1")
-	waiting2 := pauseJobAtGate(t, f, "mcp-gate-2", "# Spec 2\nDetails for gate 2")
+	approving := pauseJobAtGate(t, f, "mcp-gate-1", "# Spec 1")
+	denying := pauseJobAtGate(t, f, "mcp-gate-2", "# Spec 2")
 
-	// list_jobs(state="waiting") returns only waiting jobs with gate metadata.
-	type listResult struct {
-		Jobs    []mcpJobSummary `json:"jobs"`
-		Total   int             `json:"total"`
-		HasMore bool            `json:"has_more"`
-	}
-	listed := decodeMCPToolJSON[listResult](t, f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "waiting"}))
-	if listed.Total != 2 || len(listed.Jobs) != 2 || listed.HasMore {
-		t.Fatalf("list_jobs(waiting) = %+v", listed)
-	}
-	for _, item := range listed.Jobs {
-		if item.State != JobWaiting || item.Gate == nil || item.Gate.Step != "approve-spec" || item.Gate.Message != "Build this spec?" || item.Gate.Details == "" || item.Gate.WaitingSince == nil || item.Gate.TimeoutAt == nil {
-			t.Fatalf("list_jobs waiting item = %+v", item)
+	for _, tool := range []string{"approve_gate", "deny_gate"} {
+		if text := mcpFailure(t, f.mcpTool(t, run, tool, map[string]any{"job_id": plain.Id})); !strings.HasPrefix(text, "failed_precondition: ") {
+			t.Errorf("%s on a job that is not waiting: %s", tool, text)
 		}
 	}
 
-	// get_job returns gate metadata and waiting step state.
-	detail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, readToken, "get_job", map[string]any{"id": waiting1.ID}))
-	if detail.State != JobWaiting || detail.Gate == nil {
-		t.Fatalf("get_job waiting = %+v", detail)
+	approved := mcpOutput(t, f.mcpTool(t, run, "approve_gate", map[string]any{"job_id": approving.ID, "reason": "  looks solid  "}), &jidokav1.ApproveGateResponse{})
+	if approved.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || approved.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved.Job.Gate.DecidedBy != "mcp-operator" || approved.Job.Gate.Reason != "looks solid" {
+		t.Fatalf("approved = %v", approved)
 	}
-	if detail.Gate.Step != "approve-spec" || detail.Gate.Message != "Build this spec?" || detail.Gate.Details != "# Spec 1\nDetails for gate 1" || detail.Gate.WaitingSince == nil || detail.Gate.TimeoutAt == nil {
-		t.Fatalf("get_job gate = %+v", detail.Gate)
-	}
-	foundWaitingStep := false
-	for _, step := range detail.Steps {
-		if step.Name == "approve-spec" && step.State == runnerv1.StageWaiting {
-			foundWaitingStep = true
-		}
-	}
-	if !foundWaitingStep {
-		t.Fatalf("expected approve-spec step in waiting state, got %+v", detail.Steps)
-	}
-
-	// Scope enforcement: read token cannot call approve_job or deny_job.
-	for _, tool := range []string{"approve_job", "deny_job"} {
-		res := f.mcpTool(t, readToken, tool, map[string]any{"id": waiting1.ID})
-		if !res.IsError || !strings.Contains(res.Content[0].Text, `scope "run" is required`) {
-			t.Fatalf("read token calling %s = %+v, want scope error", tool, res)
-		}
-	}
-
-	// Calling approve_job / deny_job on non-waiting or missing job returns a tool error.
-	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": plain.Id}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
-		t.Fatalf("approve_job on non-waiting = %+v", res)
-	}
-	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": plain.Id}); !res.IsError || !strings.Contains(res.Content[0].Text, "not waiting") {
-		t.Fatalf("deny_job on non-waiting = %+v", res)
-	}
-	if res := f.mcpTool(t, runToken, "approve_job", map[string]any{"id": "j_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {
-		t.Fatalf("approve_job on missing = %+v", res)
-	}
-	if res := f.mcpTool(t, runToken, "deny_job", map[string]any{"id": "j_missing"}); !res.IsError || !strings.Contains(res.Content[0].Text, "not found") {
-		t.Fatalf("deny_job on missing = %+v", res)
-	}
-
-	// run token approves waiting1 with reason -> transitions to queued with decision metadata + audit log.
-	approved := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "approve_job", map[string]any{
-		"id":     waiting1.ID,
-		"reason": "  looks solid  ",
-	}))
-	if approved.State != JobQueued || approved.Gate == nil || approved.Gate.Decision != jobs.Approved || approved.Gate.DecidedBy != "mcp-operator" || approved.Gate.DecidedAt == nil || approved.Gate.Reason != "looks solid" {
-		t.Fatalf("approve_job result = %+v", approved)
-	}
-	if !hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.approved", waiting1.ID, "mcp-operator") {
-		t.Fatalf("missing gate.approved audit record for MCP approve_job: %s", auditBuf.String())
-	}
-
-	// run token denies waiting2 without reason -> transitions to cancelled with decision metadata + audit log.
-	denied := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "deny_job", map[string]any{
-		"id": waiting2.ID,
-	}))
-	if denied.State != JobCancelled || denied.Gate == nil || denied.Gate.Decision != jobs.Denied || denied.Gate.DecidedBy != "mcp-operator" || denied.Gate.DecidedAt == nil || denied.Gate.Reason != "" {
-		t.Fatalf("deny_job result = %+v", denied)
-	}
-	if !hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.denied", waiting2.ID, "mcp-operator") {
-		t.Fatalf("missing gate.denied audit record for MCP deny_job: %s", auditBuf.String())
-	}
-
-	// After both decisions, list_jobs(state="waiting") is empty.
-	after := decodeMCPToolJSON[listResult](t, f.mcpTool(t, readToken, "list_jobs", map[string]any{"state": "waiting"}))
-	if after.Total != 0 || len(after.Jobs) != 0 {
-		t.Fatalf("list_jobs(waiting) after decisions = %+v", after)
-	}
-}
-
-func TestMCPRunAndCancelJobAudit(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	var auditBuf bytes.Buffer
-	f.server.auditLog = newAuditLogger(&auditBuf)
-
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.server.schedule.Automations = []factory.Automation{
-		{Name: "nightly-deps", Repo: "owner/repo", Pipeline: "default", Prompt: "Update dependencies", Cron: cron},
-	}
-
-	runToken := f.newScopedToken(t, "mcp-runner", identity.ScopeRun)
-	auth, err := f.identity.Authenticate(t.Context(), runToken)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if auth.ID == "" {
-		t.Fatalf("expected non-empty token ID for %q", auth.Name)
-	}
-
-	// Custom job via run_job records job.started.
-	custom := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Audit custom job",
-		"key":    "mcp-audit-custom-1",
-	}))
-	if !custom.Created {
-		t.Fatalf("expected custom job to be created: %+v", custom)
-	}
-
-	// Idempotent repeat of custom job does not record a duplicate audit entry.
-	repeat := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"repo":   "owner/repo",
-		"prompt": "Audit custom job",
-		"key":    "mcp-audit-custom-1",
-	}))
-	if repeat.Created || repeat.ID != custom.ID {
-		t.Fatalf("expected deduplicated custom job, got %+v", repeat)
-	}
-
-	// Automation run via run_job records job.started.
-	auto := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"automation": "nightly-deps",
-	}))
-	if !auto.Created {
-		t.Fatalf("expected automation job to be created: %+v", auto)
-	}
-
-	// Active automation dedup does not record a duplicate audit entry.
-	autoRepeat := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, runToken, "run_job", map[string]any{
-		"automation": "nightly-deps",
-	}))
-	if autoRepeat.Created || autoRepeat.ID != auto.ID {
-		t.Fatalf("expected deduplicated automation job, got %+v", autoRepeat)
-	}
-
-	// Invalid run_job does not record an audit entry.
-	if res := f.mcpTool(t, runToken, "run_job", map[string]any{"repo": "owner/repo"}); !res.IsError {
-		t.Fatalf("expected error for invalid run_job, got %+v", res)
-	}
-
-	// cancel_job records job.cancelled.
-	cancelled := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, runToken, "cancel_job", map[string]any{
-		"id": custom.ID,
-	}))
-	if cancelled.State != JobCancelled {
-		t.Fatalf("cancelled = %+v", cancelled)
-	}
-
-	// Failed cancel_job calls (already ended / missing) do not record audit entries.
-	if res := f.mcpTool(t, runToken, "cancel_job", map[string]any{"id": custom.ID}); !res.IsError {
-		t.Fatalf("expected error cancelling ended job, got %+v", res)
-	}
-	if res := f.mcpTool(t, runToken, "cancel_job", map[string]any{"id": "j_missing"}); !res.IsError {
-		t.Fatalf("expected error cancelling missing job, got %+v", res)
-	}
-
-	records := parseAuditRecords(t, auditBuf.String())
-	want := []auditRecord{
-		{Audit: true, Action: "job.started", ActorID: auth.ID, ActorName: "mcp-runner", Target: custom.ID, Outcome: "succeeded"},
-		{Audit: true, Action: "job.started", ActorID: auth.ID, ActorName: "mcp-runner", Target: auto.ID, Outcome: "succeeded"},
-		{Audit: true, Action: "job.cancelled", ActorID: auth.ID, ActorName: "mcp-runner", Target: custom.ID, Outcome: "succeeded"},
-	}
-	if len(records) != len(want) {
-		t.Fatalf("audit records = %+v, want %+v\nraw:\n%s", records, want, auditBuf.String())
-	}
-	for i := range want {
-		if records[i] != want[i] {
-			t.Errorf("audit record[%d] = %+v, want %+v", i, records[i], want[i])
-		}
+	denied := mcpOutput(t, f.mcpTool(t, run, "deny_gate", map[string]any{"job_id": denying.ID}), &jidokav1.DenyGateResponse{})
+	if denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.DecidedBy != "mcp-operator" {
+		t.Fatalf("denied = %v", denied)
 	}
 }
