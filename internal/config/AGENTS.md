@@ -1,0 +1,26 @@
+# internal/config
+
+Loading and checking `config.yaml` for the control plane and `runner.yaml` for runners.
+
+## Owns
+
+- `internal/config`: `LoadConfig`, `LoadRunner`, `DecodeStrict`, the defaults, and the names of
+  the environment variables that hold secrets. The keys are documented in
+  [docs/configuration.md](../../docs/configuration.md).
+
+## Invariants
+
+- A key the types do not define is an error that names it. An old key fails at startup instead
+  of being ignored (`TestLoadConfigNamesOldKeys`, `TestLoadRunnerNamesOldKeys`). There are no
+  aliases for renamed keys ([ADR 0002](../../docs/adr/0002-no-backward-compatibility.md)).
+- Secrets come from the environment or from secret files, never from the YAML. Their fields are
+  `yaml:"-"`, so a secret in the file is an unknown key (`TestForgesNeverReadATokenFromTheFile`).
+- Relative paths resolve from the config file's directory, not the working directory.
+- `examples/config.yaml` must load (`TestExampleConfigurationLoads`), and so must the Cloud Run
+  example (`TestCloudRunConfigExampleLoads`). Change them with the types.
+- `config` is part of the shared kernel and imports only the kernel
+  (`internal/archtest/imports_test.go`).
+
+## Tests
+
+- `go test ./internal/config` (unit)

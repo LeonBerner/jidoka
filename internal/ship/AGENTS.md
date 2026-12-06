@@ -1,0 +1,31 @@
+# internal/ship
+
+The deterministic end of a job: the review's verdict, the merge gate, the tripwire, and the
+rules for when a pull request may merge.
+
+## Owns
+
+- `internal/ship`: `review.json` and `merge-gate.json` and their strict readers, the tripwire,
+  `Push`, `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
+  handed-over pull request's checks. The `jidoka push`, `pr`, `merge`, `verdict` and `gate`
+  commands run this code inside a step.
+
+## Invariants
+
+- No agent decides whether a change merges. `Blocker` needs auto-merge on, no hold, a merge
+  gate (when there is one) that approves at low risk, and an accepted review, or no review
+  with `--without-review`.
+- Only the head commit the review and merge gate judged, or the one Jidoka's own branch update
+  made from it, may merge. A head that moved holds the pull request (`ErrHeadMoved`), and a
+  hand-off with no head never merges (`ErrNoHead`).
+- `jidoka merge` hands over only as a step's whole command (`ErrNoHandoff`).
+- The tripwire is code, not judgment: changes to CI workflows, the merge policy or migrations,
+  or newly skipped tests, force `human_review` at high risk whatever the gate said.
+- `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
+- `ship` is part of the shared kernel and imports only the kernel
+  (`internal/archtest/imports_test.go`).
+
+## Tests
+
+- `go test ./internal/ship` (contract). Its tests make git commits, so on a machine that signs
+  commits run `GIT_CONFIG_GLOBAL=/dev/null go test ./internal/ship`.

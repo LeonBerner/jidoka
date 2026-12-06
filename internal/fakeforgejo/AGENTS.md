@@ -1,0 +1,27 @@
+# internal/fakeforgejo
+
+A fake Forgejo server for tests.
+
+## Owns
+
+- `internal/fakeforgejo`: `Server`, an `httptest` server with the part of Forgejo's REST API
+  Jidoka uses, over repositories, pull requests, issues, labels, statuses and reviews held in
+  memory.
+
+## Invariants
+
+- It answers as Forgejo does, for the endpoints `internal/forge/forgejo` calls. A new call there
+  needs an answer here that matches Forgejo's, or the adapter's tests prove nothing.
+- Every request must carry the server's `Token`. One without it is refused.
+- A repository may be backed by a local Git remote, which its `clone_url` names. Its pull
+  requests then read their head and base commits from what steps really pushed.
+- Change state with `Update` and read it with `Read` while requests may be running.
+
+## Tests
+
+It has no tests of its own. These use it:
+
+- `go test ./internal/forge/forgejo` (contract)
+- `go test ./internal/controlplane ./internal/cli ./internal/runner` (contract)
+- `go test ./internal/e2e` (e2e). It makes commits, so run it with `GIT_CONFIG_GLOBAL=/dev/null`
+  on a machine that signs commits.

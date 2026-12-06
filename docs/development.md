@@ -125,6 +125,22 @@ Never put runtime archives or authentication files in build contexts.
 
 ## Tests
 
+Every Go package with tests is in one of three tiers. [`scripts/test-tiers.txt`](../scripts/test-tiers.txt)
+lists each package's tier, and `go test ./internal/archtest` fails when a package with tests is not in it.
+
+| Tier | Recipe | What its tests may do |
+| --- | --- | --- |
+| unit | `just test-unit` | Run pure Go: no database, no subprocess, no server. The whole tier runs in under 5 seconds once built. |
+| contract | `just test-contract` | Check code against what it depends on or promises: the stores on SQLite (and PostgreSQL with `TEST_POSTGRES_URL`), forges against their fakes, the API, runner conformance, the architecture rules. |
+| e2e | `just test-e2e` | Run the whole system: the built `jidoka` binary, and the control plane with a real local runner. |
+
+Put a new package in the cheapest tier its tests fit. A test that needs a database, `git` or a
+server makes its package a contract package. Move pure logic out of such a package to test it as a unit.
+
+`just test` runs every tier with the race detector, as CI does. Each module's `AGENTS.md` lists the
+commands for its own packages. On a machine that signs commits, run the tests that create git commits
+with `GIT_CONFIG_GLOBAL=/dev/null`.
+
 New tests use fake `claude` and `gh` commands. `internal/fakegh` is the fake `gh`, and
 `internal/fakeforgejo` is a fake Forgejo API server whose repositories can be backed by a local
 Git remote.

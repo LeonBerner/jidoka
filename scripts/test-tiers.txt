@@ -1,0 +1,42 @@
+# The test tier of every Go package that has tests. docs/development.md says what
+# each tier may do, and `just test-unit`, `just test-contract` and `just test-e2e`
+# run them. `go test ./internal/archtest` fails when a package with tests is not
+# here, or is here twice.
+
+unit api/runner/v1
+unit internal/config
+unit internal/forge
+unit internal/harness
+unit internal/jobs
+unit internal/runs
+unit internal/tools/sqlcshare
+unit internal/triggers
+
+contract examples
+contract internal/agentrunner
+contract internal/archtest
+contract internal/cli
+contract internal/controlplane
+contract internal/database
+contract internal/dockerrunner
+contract internal/engine
+contract internal/factory
+contract internal/fleet
+contract internal/forge/forgejo
+contract internal/forge/github
+contract internal/forge/github/internal/ghclient
+contract internal/forgeauth
+contract internal/githubapp
+contract internal/identity
+contract internal/insights
+contract internal/jobs/store
+contract internal/kuberunner
+contract internal/runner
+contract internal/runs/store
+contract internal/sandbox
+contract internal/ship
+contract internal/sources
+contract internal/updater
+
+e2e cmd/jidoka
+e2e internal/e2e
