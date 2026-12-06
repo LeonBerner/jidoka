@@ -1,0 +1,246 @@
+package jobstore
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+)
+
+type Job struct {
+	ID string `json:"id"`
+	// Source is where in Jidoka the job came in: api, run, a tracker's
+	// name, or schedule:<automation>. Origin is what the API calls its source.
+	Source string `json:"intake"`
+	// Origin is where the job came from: web, api, schedule, or a tracker's
+	// name such as linear.
+	Origin string `json:"source"`
+	// SourceURL links to the issue or message the job came from, if any.
+	SourceURL   string            `json:"source_url,omitempty"`
+	Repo        string            `json:"repo"`
+	BaseBranch  string            `json:"base_branch,omitempty"`
+	IssueNumber int               `json:"issue_number,omitempty"`
+	Title       string            `json:"title"`
+	Agent       string            `json:"agent"`
+	Harness     string            `json:"harness,omitempty"`
+	Model       string            `json:"model,omitempty"`
+	RunsOn      []string          `json:"runs_on,omitempty"`
+	Vars        map[string]string `json:"vars,omitempty"`
+	// PRURL links to the pull request. The API sets it from the repository's
+	// forge; the store never keeps it.
+	PRURL        string    `json:"pr_url,omitempty"`
+	CreatedBy    string    `json:"created_by"`
+	HumanCommits *int      `json:"human_commits,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	// ParentJobID is the parent job that triggered this child job, if any.
+	ParentJobID string `json:"parent_job_id,omitempty"`
+	// MergeSHA is the merge commit SHA passed to a child job triggered on_merge.
+	MergeSHA string `json:"merge_sha,omitempty"`
+	// Job is the job's lifecycle, which only jobs.Decide changes.
+	jobs.Job
+}
+
+// Branch is the one branch every run of this job works on.
+func (t Job) Branch() string { return "jidoka/" + t.ID }
+
+func splitLabels(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	return strings.Split(raw, ",")
+}
+
+func encodeVars(vars map[string]string) (string, error) {
+	if len(vars) == 0 {
+		return "", nil
+	}
+	encoded, err := json.Marshal(vars)
+	if err != nil {
+		return "", fmt.Errorf("encode vars: %w", err)
+	}
+	return string(encoded), nil
+}
+
+func decodeVars(raw string) (map[string]string, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var vars map[string]string
+	if err := json.Unmarshal([]byte(raw), &vars); err != nil {
+		return nil, fmt.Errorf("decode stored vars: %w", err)
+	}
+	if len(vars) == 0 {
+		return nil, nil
+	}
+	return vars, nil
+}
+
+// toJob reads a job from the row a statement returned, or from the error it
+// returned instead, which is ErrNotFound when the job is not there.
+func toJob(row jobRow, err error) (Job, error) {
+	if errors.Is(err, sql.ErrNoRows) {
+		return Job{}, ErrNotFound
+	}
+	if err != nil {
+		return Job{}, err
+	}
+	vars, err := decodeVars(row.Vars)
+	if err != nil {
+		return Job{}, err
+	}
+	job := Job{
+		ID:          row.ID,
+		Source:      row.Source,
+		Origin:      row.Origin,
+		SourceURL:   row.SourceUrl,
+		Repo:        row.Repo,
+		BaseBranch:  row.BaseBranch,
+		IssueNumber: int(row.IssueNumber.Int64),
+		Title:       row.Title,
+		Agent:       row.Agent,
+		Harness:     row.Harness,
+		Model:       row.Model,
+		RunsOn:      splitLabels(row.RunsOn),
+		Vars:        vars,
+		CreatedBy:   row.CreatedBy,
+		CreatedAt:   *database.ParseTime(some(row.CreatedAt)),
+		ParentJobID: row.ParentJobID,
+		MergeSHA:    row.MergeSha,
+		Job: jobs.Job{
+			State:               jobs.State(row.State),
+			Automation:          strings.HasPrefix(row.Source, sourceSchedulePrefix),
+			PRNumber:            int(row.PrNumber.Int64),
+			PreviousPRNumber:    int(row.PreviousPrNumber),
+			PRState:             jobs.PRState(row.PrState.String),
+			PRStateAt:           database.ParseTime(row.PrStateAt),
+			PROpenedAt:          database.ParseTime(row.PrOpenedAt),
+			MergedAt:            database.ParseTime(row.MergedAt),
+			Shipping:            row.Shipping.String,
+			MergeGateDecision:   row.MergeGateDecision,
+			MergeGateRisk:       row.MergeGateRisk,
+			MergeGateReason:     row.MergeGateReason,
+			StewardRetries:      int(row.StewardRetries),
+			ResumeFromStep:      row.ResumeFromStep,
+			ResumeCheckpointRun: row.ResumeCheckpointRun,
+			UpdatedAt:           *database.ParseTime(some(row.UpdatedAt)),
+		},
+	}
+	if row.HumanCommits.Valid {
+		count := int(row.HumanCommits.Int64)
+		job.HumanCommits = &count
+	}
+	if row.HumanReviews.Valid {
+		job.Reviews = &jobs.Reviews{Count: int(row.HumanReviews.Int64), First: database.ParseTime(row.FirstReviewAt)}
+	}
+	gate := jobs.Gate{
+		Step:         row.GateStep,
+		Message:      row.GateMessage,
+		Details:      row.GateDetails,
+		WaitingSince: database.ParseTime(row.GateWaitingSince),
+		TimeoutAt:    database.ParseTime(row.GateTimeoutAt),
+		DecidedBy:    row.GateDecidedBy,
+		DecidedAt:    database.ParseTime(row.GateDecidedAt),
+		Decision:     jobs.GateDecision(row.GateDecision),
+		Reason:       row.GateReason,
+	}
+	if gate != (jobs.Gate{}) {
+		job.Gate = &gate
+	}
+	if row.RemainingTimeoutMs.Valid {
+		ms := row.RemainingTimeoutMs.Int64
+		job.RemainingTimeoutMillis = &ms
+	}
+	return job, nil
+}
+
+// toJobs reads the jobs from the rows a statement returned, in order.
+func toJobs(rows []jobRow, err error) ([]Job, error) {
+	if err != nil {
+		return nil, err
+	}
+	found := make([]Job, 0, len(rows))
+	for _, row := range rows {
+		job, err := toJob(row, nil)
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, job)
+	}
+	return found, nil
+}
+
+// saveJob writes a job's lifecycle as jobs.Decide returned it.
+func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
+	var gate jobs.Gate
+	if job.Gate != nil {
+		gate = *job.Gate
+	}
+	var reviews sql.NullInt64
+	var firstReview sql.NullString
+	if job.Reviews != nil {
+		reviews, firstReview = sql.NullInt64{Int64: int64(job.Reviews.Count), Valid: true}, nullStamp(job.Reviews.First)
+	}
+	var remaining sql.NullInt64
+	if job.RemainingTimeoutMillis != nil {
+		remaining = sql.NullInt64{Int64: *job.RemainingTimeoutMillis, Valid: true}
+	}
+	return q.SaveJob(ctx, sqlitedb.SaveJobParams{
+		State:               string(job.State),
+		PrNumber:            nullInt(job.PRNumber),
+		PreviousPrNumber:    int64(job.PreviousPRNumber),
+		PrState:             orNull(string(job.PRState)),
+		PrStateAt:           nullStamp(job.PRStateAt),
+		PrOpenedAt:          nullStamp(job.PROpenedAt),
+		MergedAt:            nullStamp(job.MergedAt),
+		HumanReviews:        reviews,
+		FirstReviewAt:       firstReview,
+		Shipping:            orNull(job.Shipping),
+		MergeGateDecision:   job.MergeGateDecision,
+		MergeGateRisk:       job.MergeGateRisk,
+		MergeGateReason:     job.MergeGateReason,
+		StewardRetries:      int64(job.StewardRetries),
+		GateStep:            gate.Step,
+		GateMessage:         gate.Message,
+		GateDetails:         gate.Details,
+		GateWaitingSince:    nullStamp(gate.WaitingSince),
+		GateTimeoutAt:       nullStamp(gate.TimeoutAt),
+		GateDecidedBy:       gate.DecidedBy,
+		GateDecidedAt:       nullStamp(gate.DecidedAt),
+		GateDecision:        string(gate.Decision),
+		GateReason:          gate.Reason,
+		RemainingTimeoutMs:  remaining,
+		ResumeFromStep:      job.ResumeFromStep,
+		ResumeCheckpointRun: job.ResumeCheckpointRun,
+		UpdatedAt:           database.Stamp(job.UpdatedAt),
+		ID:                  id,
+	})
+}
+
+func loadJob(ctx context.Context, q queries, id string) (Job, error) {
+	return toJob(q.GetJob(ctx, id))
+}
+
+// loadJobForUpdate loads a job and, on PostgreSQL, locks it until the
+// transaction ends.
+func loadJobForUpdate(ctx context.Context, q queries, id string) (Job, error) {
+	return toJob(q.LockJob(ctx, id))
+}
+
+func (s *Store) Job(ctx context.Context, id string) (Job, error) {
+	return loadJob(ctx, s.pool, id)
+}
+
+// ChildJobs lists direct child jobs triggered by parentID, oldest first.
+func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]Job, error) {
+	if parentID == "" {
+		return []Job{}, nil
+	}
+	return toJobs(s.pool.ListChildJobs(ctx, parentID))
+}

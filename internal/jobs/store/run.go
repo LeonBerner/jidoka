@@ -1,0 +1,290 @@
+package jobstore
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+)
+
+// Claim is a run given to a runner, with the job and log it works from.
+type Claim struct {
+	Run     runstore.Run
+	Job     Job
+	Entries []Entry
+}
+
+// LatestCheckpoint returns the run ID and saved checkpoint of a job's
+// latest run when that run failed or timed out and saved a checkpoint, and
+// jobs.ErrNoCheckpoint otherwise.
+func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *runnerv1.Checkpoint, error) {
+	latest, ok, err := s.runs.LatestCheckpoint(ctx, jobID)
+	if err != nil {
+		return "", nil, err
+	}
+	if !ok {
+		return "", nil, jobs.ErrNoCheckpoint
+	}
+	return latest.RunID, latest.Checkpoint, nil
+}
+
+// JobsAwaitingRun lists working jobs with no queued or running agent run.
+// The jobs and the runs are read in one snapshot.
+func (s *Store) JobsAwaitingRun(ctx context.Context) ([]Job, error) {
+	awaiting := []Job{}
+	err := s.inTxReadOnly(ctx, func(tx transaction) error {
+		active, err := s.runs.ActiveAgentJobs(ctx, tx.Tx)
+		if err != nil {
+			return err
+		}
+		working, err := toJobs(tx.ListJobsInState(ctx, string(jobs.Working)))
+		if err != nil {
+			return err
+		}
+		for _, job := range working {
+			if !active[job.ID] {
+				awaiting = append(awaiting, job)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return awaiting, nil
+}
+
+// QueueRun adds an agent run for a working job. The state is read in the same
+// transaction, so a job that was cancelled or merged a moment ago gets no run.
+// factorySnapshot is the hash of the factory and settings the run is promised,
+// which the run keeps for its whole life. keep stores the snapshot it names, or
+// marks it as used, in the same transaction, so a prune can never delete it
+// from under the run. An empty hash queues a run with no snapshot, and keep is
+// not called.
+func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot) (runstore.Run, error) {
+	var run runstore.Run
+	err := s.inTx(ctx, func(tx transaction) error {
+		job, err := loadJobForUpdate(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		if job.State != jobs.Working {
+			return jobs.ErrNotWorking
+		}
+		hash := ""
+		if snapshot != nil {
+			if err := snapshot.Keep(ctx, tx.Tx); err != nil {
+				return err
+			}
+			hash = snapshot.Hash()
+		}
+		run, err = s.runs.Enqueue(ctx, tx.Tx, runstore.NewRun{
+			JobID:           jobID,
+			Harness:         harness,
+			ResumeFromStep:  job.ResumeFromStep,
+			CheckpointRunID: job.ResumeCheckpointRun,
+			FactorySnapshot: hash,
+		}, s.now())
+		return err
+	})
+	return run, err
+}
+
+// firstAccepted returns the first queued run for these harnesses whose job
+// accept allows, or ErrNotFound.
+func (s *Store) firstAccepted(ctx context.Context, harnesses []string, accept func(runstore.Run, Job) bool) (runstore.Run, error) {
+	// Page through the queue, so runs this runner cannot take never hide a
+	// run it can behind them.
+	for offset := 0; ; offset += claimPage {
+		queued, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
+		if err != nil {
+			return runstore.Run{}, err
+		}
+		for _, run := range queued {
+			if accept == nil {
+				return run, nil
+			}
+			job, err := loadJob(ctx, s.pool, run.JobID)
+			if err != nil {
+				return runstore.Run{}, err
+			}
+			if accept(run, job) {
+				return run, nil
+			}
+		}
+		if len(queued) < claimPage {
+			return runstore.Run{}, ErrNotFound
+		}
+	}
+}
+
+// claimPage is how many queued runs a claim reads at a time.
+var claimPage = 500
+
+const maxClaimRetries = 32
+
+// ClaimRun gives the oldest queued run for these harnesses that accept allows,
+// given the run and its job, to a runner, and marks waiting input as read by
+// it. A nil accept allows every run. It returns nil when no such run is queued.
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool) (*Claim, error) {
+	if len(harnesses) == 0 {
+		return nil, nil
+	}
+	for range maxClaimRetries {
+		candidate, err := s.firstAccepted(ctx, harnesses, accept)
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		var claim *Claim
+		err = s.inTx(ctx, func(tx transaction) error {
+			// Global lock order: jobs FOR UPDATE before updating runs.
+			_, err := loadJobForUpdate(ctx, tx, candidate.JobID)
+			if errors.Is(err, ErrNotFound) {
+				return runstore.ErrContended
+			}
+			if err != nil {
+				return err
+			}
+			now := s.now()
+			if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
+				return err
+			}
+			// The job moves from queued to running, so it has changed.
+			if err = tx.TouchJob(ctx, sqlitedb.TouchJobParams{UpdatedAt: database.Stamp(now), ID: candidate.JobID}); err != nil {
+				return err
+			}
+			if candidate.Kind == runstore.KindAgent {
+				if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
+					Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
+				}); err != nil {
+					return err
+				}
+			}
+			run, err := s.runs.GetTx(ctx, tx.Tx, candidate.ID)
+			if err != nil {
+				return err
+			}
+			job, err := loadJob(ctx, tx, candidate.JobID)
+			if err != nil {
+				return err
+			}
+			entries, err := loadEntries(ctx, tx, candidate.JobID)
+			if err != nil {
+				return err
+			}
+			claim = &Claim{Run: run, Job: job, Entries: entries}
+			return nil
+		})
+		if errors.Is(err, runstore.ErrContended) {
+			continue
+		}
+		return claim, err
+	}
+	return nil, nil
+}
+
+// RenewLease extends a running run's lease and reports whether it should stop.
+func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Time) (bool, error) {
+	cancel := false
+	err := s.inTx(ctx, func(tx transaction) error {
+		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		if err != nil {
+			return err
+		}
+		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
+		job, err := loadJobForUpdate(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		run, err := s.runs.LockRunning(ctx, tx.Tx, runID)
+		if err != nil {
+			return err
+		}
+		cancel = run.ShouldStop(job.State == jobs.Working)
+		return s.runs.Renew(ctx, tx.Tx, runID, leaseUntil)
+	})
+	return cancel, err
+}
+
+// CompleteRun records a run's end. When the run was its working job's
+// turn, ended says how the run went and jobs.Decide says what becomes of the
+// job; the store fills in the run's final status and whether input arrived
+// meanwhile. It returns the updated job and true when the job moved.
+func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []PendingTrigger) (Job, bool, error) {
+	var updated Job
+	var transitioned bool
+	err := s.inTx(ctx, func(tx transaction) error {
+		jobID, err := s.runs.JobOf(ctx, tx.Tx, completion.RunID)
+		if err != nil {
+			return err
+		}
+		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
+		job, err := loadJobForUpdate(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		run, err := s.runs.LockRunning(ctx, tx.Tx, completion.RunID)
+		if err != nil {
+			return err
+		}
+		final, err := runs.Decide(run, runs.Ended{Reported: completion.Status, Turn: job.State == jobs.Working})
+		if err != nil {
+			return err
+		}
+		status, failedStep, checkpoint := final.State, completion.FailedStep, completion.Checkpoint
+		if run.CancelRequested {
+			// Someone cancelled this run. Its checkpoint is no use to anyone.
+			checkpoint = nil
+		}
+
+		// A cancelled run never moves its job, which may already be running again.
+		isTurn := job.State == jobs.Working && !run.CancelRequested
+		now := s.now()
+		var next jobs.Job
+		var effects []jobs.Effect
+		if isTurn {
+			ended.Status = status
+			var waiting int64
+			if waiting, err = tx.CountUnreadInput(ctx, sqlitedb.CountUnreadInputParams{JobID: job.ID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI}); err != nil {
+				return err
+			}
+			ended.UnreadInput = waiting > 0
+			if next, effects, err = jobs.Decide(job.Job, ended, now); err != nil {
+				return err
+			}
+			for _, effect := range effects {
+				if failed, ok := effect.(jobs.FailRun); ok {
+					status, failedStep, checkpoint = runs.Failed, failed.Step, nil
+				}
+			}
+		}
+
+		finished := completion
+		finished.Status, finished.FailedStep, finished.Checkpoint = status, failedStep, checkpoint
+		if err = s.runs.Finish(ctx, tx.Tx, finished, now); err != nil {
+			return err
+		}
+		if !isTurn {
+			return nil
+		}
+		if err = s.record(ctx, tx, job, next, effects, linked{run: completion.RunID, step: triggers, onMerge: onMerge}, now); err != nil {
+			return err
+		}
+		updated, err = loadJob(ctx, tx, job.ID)
+		transitioned = err == nil
+		return err
+	})
+	if err != nil {
+		return Job{}, false, err
+	}
+	return updated, transitioned, nil
+}
