@@ -3,6 +3,7 @@
 // and wait for the page to catch up.
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, vi } from "vitest";
 
 // React's act() warns unless the environment says it wraps the updates a test makes.
@@ -74,16 +75,27 @@ export function deferred<T = Response>() {
   return Promise.withResolvers<T>();
 }
 
+// markup is what element renders to on the server, as an element to query.
+// Nothing is mounted, so no script runs and nothing needs to be taken down.
+export function markup(element: ReactElement): HTMLElement {
+  const container = document.createElement("div");
+  container.innerHTML = renderToStaticMarkup(element);
+  return container;
+}
+
 // The page a test put on screen. The environment gives a test file one
 // document, so a test that shows a page takes it down when it ends, and leaves
 // the document, address and storage as it found them.
 let page: Root | undefined;
+let started = false;
 
 function start() {
-  if (page) return;
+  if (started) return;
+  started = true;
   onTestFinished(async () => {
     await act(async () => page?.unmount());
     page = undefined;
+    started = false;
     document.body.replaceChildren();
     window.history.replaceState(null, "", "/");
     localStorage.clear();
@@ -108,11 +120,16 @@ export async function unmount() {
   await act(async () => shown.unmount());
 }
 
+// visit is the address the next page is shown at, such as "#/jobs".
+export function visit(hash: string) {
+  start();
+  window.history.replaceState(null, "", hash);
+}
+
 // openApp loads the whole app at hash, as a person opening it would. The app
 // mounts itself when its module loads, so it loads anew.
 export async function openApp(hash: string) {
-  start();
-  window.history.replaceState(null, "", hash);
+  visit(hash);
   vi.resetModules();
   // The app's first render is not in act, and need not be.
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
