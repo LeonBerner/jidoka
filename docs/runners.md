@@ -16,7 +16,9 @@ Upgrade the control plane and runners together.
 ## Local runner
 
 Each step is a process on that machine, in a private workspace, with a private home for each
-run and an environment built from an allowlist. Use a dedicated OS account.
+run and an environment built from an allowlist. Use a dedicated OS account. On macOS, you can
+also confine each step to its own run with a
+[Seatbelt sandbox](#sandboxing-local-runs-macos).
 
 ```yaml
 control_plane: http://10.0.0.5:7331
@@ -50,6 +52,135 @@ start when a variable in `env` is unset.
 `HOME` is a private directory that is removed after the job. With `login: true`, steps get
 the OS user's own `HOME`, `USER` and `LOGNAME` instead, so a tool such as Claude Code can use
 a login made on that machine. See [Credentials](credentials.md).
+
+### Sandboxing local runs (macOS)
+
+A local runner on macOS can run every step under a Seatbelt profile through
+`/usr/bin/sandbox-exec`. The sandbox is off by default. Turn it on in `runner.yaml`:
+
+```yaml
+control_plane: http://10.0.0.5:7331
+token_file: .jidoka/runner.token
+data_directory: .jidoka/runner
+slots: 2
+env: [ANTHROPIC_API_KEY]
+
+sandbox:
+  enabled: true
+  read: []    # extra paths steps may read
+  write: []   # extra paths steps may read and write
+```
+
+The sandbox wraps the whole step: its `sh -c` process and every process the step starts. The
+git that the runner runs on the workspace to save or restore a checkpoint runs inside the same
+sandbox.
+
+A sandboxed step can read:
+
+- the system: `/bin`, `/sbin`, `/usr`, `/System`, `/Library`, `/opt`, `/private/etc`,
+  `/private/var/db` and `/dev`
+- every directory on its `PATH`, and the install directory of each program linked from one,
+  except a directory that contains your home directory, the run, or the runner's token or data
+- the `jidoka` binary and the active Xcode or Command Line Tools directory
+- the paths in `sandbox.read`
+
+A sandboxed step can read and write:
+
+- its own run: the workspace, the control directory, the private `HOME` and a private
+  `TMPDIR`
+- the paths in `sandbox.write`
+
+The step cannot change `bin/`, `agents/`, `prompts/` and `scripts/` in the control directory.
+A step that could change them could stand in for `jidoka merge`.
+
+A sandboxed step cannot read:
+
+- your home directory, other than its directories on `PATH` and the paths in `sandbox.read`
+  and `sandbox.write`
+- other runs, and the rest of the runner's `data_directory`
+- the runner's token file
+- the sockets and state of Docker Desktop, OrbStack, Colima, Lima, Rancher Desktop and Podman,
+  even when `sandbox.read` or `sandbox.write` covers them. A step that reached one could start a
+  container outside the sandbox.
+
+A step can reach any host over IP, including services that listen on the host's `localhost`.
+It can reach no Unix socket outside its run and its `sandbox.write` paths, except the DNS
+responder. A local tmux server, ssh agent or gpg agent stays out of reach. See
+[Security](../SECURITY.md#trust-model) for what the sandbox does not stop.
+
+Paths in `sandbox.read` and `sandbox.write` can start with `~`. Relative paths are read from
+the directory of `runner.yaml`. A path does not have to exist yet. The runner resolves symlinks
+when it loads the file, so `/tmp` becomes `/private/tmp`.
+
+The Runners page shows a sandboxed runner as `local (seatbelt)`.
+
+#### What the sandbox cannot be combined with
+
+The runner rejects `runner.yaml` when the sandbox is enabled together with any of these:
+
+- `login: true`. Support for logins inside the sandbox is tracked in
+  [#9](https://github.com/LeonBerner/jidoka/issues/9).
+- a `docker:` or `kubernetes:` block. Those runners isolate steps in containers or pods.
+- a host that is not macOS.
+
+#### The startup check
+
+`jidoka runner check` and `jidoka runner start` apply a trivial profile before they take any
+work. If `sandbox-exec` cannot apply it, the runner refuses to start. It never runs steps
+unsandboxed instead. The check fails when the runner already runs inside another sandbox,
+because Seatbelt profiles do not nest. Start the runner from an ordinary terminal, or set
+`sandbox.enabled: false`.
+
+Jidoka starts Claude Code, Codex and Antigravity with their own permission checks and
+sandboxes off. Under the Jidoka sandbox they must stay off, because an agent's own sandbox
+would be a second, nested profile. With `sandbox.enabled: true`, the Jidoka profile is the one
+sandbox around the agent.
+
+#### Reading denials
+
+When a step fails or times out, the runner appends what the sandbox denied to that step's
+output:
+
+```text
+jidoka: sandbox denied 2 operations during this step:
+  file-read-data /Users/me/.npmrc (node)
+  file-write-create /Users/me/.cache/tool/index (tool)
+Allow paths with sandbox.read / sandbox.write in runner.yaml.
+```
+
+File denials come first, because `sandbox.read` and `sandbox.write` can allow them. Every
+sandboxed process is also denied a few harmless system lookups, which come after the file
+denials. The block names at most 17 denials and counts the rest.
+
+macOS reports Seatbelt denials only to a live log stream, not to `log show`. If the runner
+cannot read the stream, the block gives the exact `log stream` command for the step instead.
+Run that command, then run the job again. To watch every sandboxed step on the runner, run:
+
+```sh
+log stream --style compact --predicate 'senderImagePath ENDSWITH "/Sandbox" AND eventMessage CONTAINS "jidoka-"'
+```
+
+#### Sharing caches between runs
+
+Each run has a private `HOME`, so every run downloads its Go modules and npm packages again.
+To share a cache, add its directory to `sandbox.write` and point the tool at it through `env`:
+
+```yaml
+env: [ANTHROPIC_API_KEY, GOMODCACHE, npm_config_cache, XDG_CACHE_HOME]
+
+sandbox:
+  enabled: true
+  write: [~/go/pkg/mod, ~/.npm, ~/.cache]
+```
+
+```sh
+export GOMODCACHE=~/go/pkg/mod npm_config_cache=~/.npm XDG_CACHE_HOME=~/.cache
+```
+
+A cache in `sandbox.write` is shared by every run. A step in one run can then change what a
+step in a later run builds with. Share a cache only between runs you trust equally. A path in
+`sandbox.read` exposes the cache without that risk, but most tools fail when they cannot write
+their cache.
 
 ### Which jobs a runner takes
 
