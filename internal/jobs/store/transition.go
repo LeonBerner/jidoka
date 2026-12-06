@@ -76,6 +76,10 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 				triggers = with.onMerge
 			}
 			for _, trigger := range triggers {
+				if trigger.SourceKey == "" || trigger.Pipeline == "" {
+					err = errors.New("a trigger needs a source key and a pipeline")
+					break
+				}
 				owed = append(owed, outbound{effect: i, kind: DeliverTrigger, key: trigger.SourceKey, payload: trigger})
 			}
 		case jobs.Notify:

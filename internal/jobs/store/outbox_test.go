@@ -131,6 +131,28 @@ func TestTriggerRowsAreKeyedBySourceKey(t *testing.T) {
 	}
 }
 
+func TestATriggerWithoutASourceKeyOrPipelineIsRefused(t *testing.T) {
+	for name, trigger := range map[string]Trigger{
+		"no source key": {Pipeline: "deploy"},
+		"no pipeline":   {SourceKey: "trigger:run:deploy"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := openStore(t)
+			parent := createJob(t, store, "pt-invalid")
+			claim := claimRun(t, store, parent)
+			trigger.ParentJobID = parent.ID
+			_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
+				jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil)
+			if err == nil {
+				t.Fatal("the invalid trigger was written")
+			}
+			if got := reload(t, store, parent.ID); got.State != jobs.Working || len(deliveries(t, store, parent.ID)) != 0 {
+				t.Fatalf("a refused trigger changed the job: %+v", got)
+			}
+		})
+	}
+}
+
 func TestARolledBackEventLeavesNoRow(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "run:rollback-1")
