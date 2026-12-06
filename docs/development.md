@@ -37,7 +37,8 @@ just generate
 This runs `npm ci` in the web package, which supplies `buf` and `protoc-gen-es`, then
 `scripts/generate.sh`, which lints the protos and runs `buf generate`. The Go plugins are `tool`
 directives in `go.mod`, so there is nothing else to install. CI runs the same script and fails when
-`api/` or `src/gen/` differ from what is committed.
+`api/` or `src/gen/` differ from what is committed. The script also regenerates the typed queries
+(see "Change a query").
 
 The web app's source is TypeScript. `tsconfig.json` turns `strict` on and `allowJs` off, so
 `tsc --noEmit` checks every source file under `src/`, and the generated client with them. Components
@@ -51,6 +52,23 @@ only add casts.
 Every method needs an `option (jidoka.v1.access) = ...;` naming the access it requires, and a Go
 test fails without one. Renaming a field in a `.proto` file makes `npm run build` fail where the web
 app reads it, because `tsc --noEmit` runs before `vite build`.
+
+## Change a query
+
+A module that has moved to sqlc writes its queries in `internal/<module>/queries/`
+([ADR 0005](adr/0005-typed-queries-with-sqlc.md)). `shared.sql` holds the queries that read the
+same on SQLite and PostgreSQL. `sqlite.sql` and `postgres.sql` hold the few that must differ, under
+the same names. sqlc checks them against the goose migrations in `internal/database/migrations`.
+After you change a query or a migration, regenerate and commit
+`internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`:
+
+```sh
+just generate
+```
+
+The script runs sqlc, then `internal/tools/sqlcshare`, which makes the PostgreSQL package share its
+types with the SQLite one and fails when the two engines' queries return different shapes. CI runs
+the script and fails when the generated directories differ from what is committed.
 
 ## Run locally
 
@@ -74,7 +92,7 @@ Run the complete project check before opening a pull request:
 just check
 ```
 
-This installs the locked frontend dependencies, regenerates the code from the API contract, runs
+This installs the locked frontend dependencies, regenerates the code from the API contract and the SQL queries, runs
 frontend tests, type-checks and rebuilds the embedded assets, checks, vets and runs staticcheck on the Go code, runs Go tests with the race detector, and builds all
 Go packages.
 

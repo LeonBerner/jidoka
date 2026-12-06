@@ -65,6 +65,10 @@ func (d *DB) Engine() Engine { return d.engine }
 // Q runs queries on the pool, written with '?' placeholders.
 func (d *DB) Q() Querier { return rebinding{on: d.sql, engine: d.engine} }
 
+// Pool is the connection pool itself, for generated queries that already carry
+// the placeholders of d's engine. Nothing rebinds them.
+func (d *DB) Pool() *sql.DB { return d.sql }
+
 // ForUpdate is the suffix that locks the rows a SELECT reads until the
 // transaction ends. SQLite locks the whole database, so it is empty there.
 func (d *DB) ForUpdate() string {
@@ -76,6 +80,13 @@ func (d *DB) ForUpdate() string {
 
 // InTx runs work in a transaction and commits it unless work returns an error.
 func (d *DB) InTx(ctx context.Context, work func(Querier) error) error {
+	return d.inTx(ctx, nil, func(_ *sql.Tx, q Querier) error { return work(q) })
+}
+
+// InTxNative is InTx for generated queries. work gets the transaction itself,
+// whose placeholders nothing rebinds, and a Querier on the same transaction for
+// the hand-written SQL of a module that has not moved to generated queries.
+func (d *DB) InTxNative(ctx context.Context, work func(*sql.Tx, Querier) error) error {
 	return d.inTx(ctx, nil, work)
 }
 
@@ -86,16 +97,16 @@ func (d *DB) InTxReadOnly(ctx context.Context, work func(Querier) error) error {
 	if d.engine == Postgres {
 		options = &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}
 	}
-	return d.inTx(ctx, options, work)
+	return d.inTx(ctx, options, func(_ *sql.Tx, q Querier) error { return work(q) })
 }
 
-func (d *DB) inTx(ctx context.Context, options *sql.TxOptions, work func(Querier) error) error {
+func (d *DB) inTx(ctx context.Context, options *sql.TxOptions, work func(*sql.Tx, Querier) error) error {
 	tx, err := d.sql.BeginTx(ctx, options)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := work(rebinding{on: tx, engine: d.engine}); err != nil {
+	if err := work(tx, rebinding{on: tx, engine: d.engine}); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -19,6 +19,9 @@ func (f *fleet) ForgetRunner(_ context.Context, _ database.Querier, name string)
 	return f.err
 }
 
+// q runs the hand-written SQL that tests use to set up and inspect tables.
+func (s *Store) q() database.Querier { return s.db.Q() }
+
 func openStore(t *testing.T) *Store {
 	t.Helper()
 	store, _ := openStoreWithRunners(t)

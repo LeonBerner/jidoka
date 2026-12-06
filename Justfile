@@ -1,6 +1,6 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Regenerate the Go and TypeScript code from the protobuf contract in api/.
+# Regenerate the typed queries from internal/*/queries and the Go and TypeScript code from the protobuf contract in api/.
 generate:
     cd internal/controlplane/web && npm ci
     scripts/generate.sh

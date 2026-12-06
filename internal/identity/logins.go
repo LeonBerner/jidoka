@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
 var (
@@ -82,29 +83,17 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 	var result GitHubLoginResult
 	var retErr error
 
-	err := s.inTx(ctx, func(tx querier) error {
-		if err := lockAuthState(ctx, tx); err != nil {
+	err := s.inTx(ctx, func(tx transaction) error {
+		if err := tx.LockAuthState(ctx); err != nil {
 			return err
 		}
 
-		var (
-			u          User
-			disabled   sql.NullString
-			createdStr string
-			updatedStr string
-		)
-		err := tx.QueryRowContext(ctx, `
-			SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-			FROM users WHERE github_id = ?`,
-			profile.ID,
-		).Scan(&u.ID, &u.Role, &u.GitHubID, &u.GitHubLogin, &u.Email, &u.Name, &u.AvatarURL, &u.InvitedBy, &disabled, &createdStr, &updatedStr)
+		row, err := tx.GetUserByGitHubID(ctx, orNull(profile.ID))
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if err == nil {
-			u.DisabledAt = database.ParseTime(disabled)
-			u.CreatedAt = *database.ParseTime(sql.NullString{String: createdStr, Valid: true})
-			u.UpdatedAt = *database.ParseTime(sql.NullString{String: updatedStr, Valid: true})
+			u := userFrom(row)
 			if u.DisabledAt != nil {
 				result = GitHubLoginResult{User: u, Outcome: "denied_disabled"}
 				retErr = ErrUserDisabled
@@ -114,11 +103,14 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			if primaryEmail != "" {
 				emailToStore = primaryEmail
 			}
-			if _, err := tx.ExecContext(ctx, `
-				UPDATE users SET github_login=?, email=?, name=?, avatar_url=?, updated_at=?
-				WHERE id=?`,
-				login, emailToStore, displayName, avatarURL, nowStamp, u.ID,
-			); err != nil {
+			if err := tx.RefreshUserProfile(ctx, sqlitedb.RefreshUserProfileParams{
+				GithubLogin: login,
+				Email:       emailToStore,
+				Name:        displayName,
+				AvatarUrl:   avatarURL,
+				UpdatedAt:   nowStamp,
+				ID:          u.ID,
+			}); err != nil {
 				return err
 			}
 			u.GitHubLogin = login
@@ -130,8 +122,8 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			return nil
 		}
 
-		var bootstrappedAt sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT bootstrapped_at FROM auth_state WHERE id = 1`).Scan(&bootstrappedAt); err != nil {
+		bootstrappedAt, err := tx.GetBootstrappedAt(ctx)
+		if err != nil {
 			return err
 		}
 		if !bootstrappedAt.Valid && bootstrapAdmin != "" && strings.EqualFold(bootstrapAdmin, "github:"+loginLower) {
@@ -139,7 +131,7 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			if err != nil {
 				return err
 			}
-			u = User{
+			u := User{
 				ID:          "usr_" + idHex,
 				Role:        UserRoleAdmin,
 				GitHubID:    profile.ID,
@@ -151,14 +143,10 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 				CreatedAt:   now,
 				UpdatedAt:   now,
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE auth_state SET bootstrapped_at=? WHERE id=1 AND bootstrapped_at IS NULL`, nowStamp); err != nil {
+			if err := tx.MarkBootstrapped(ctx, orNull(nowStamp)); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO users(id, role, github_id, github_login, email, name, avatar_url, invited_by, created_at, updated_at)
-				VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				u.ID, u.Role, u.GitHubID, u.GitHubLogin, u.Email, u.Name, u.AvatarURL, u.InvitedBy, nowStamp, nowStamp,
-			); err != nil {
+			if err := insertUser(ctx, tx, u, nowStamp); err != nil {
 				return err
 			}
 			result = GitHubLoginResult{User: u, Outcome: "bootstrapped"}
@@ -167,47 +155,26 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 
 		var matched *Invite
 		if inviteID != "" {
-			var inv Invite
-			err := tx.QueryRowContext(ctx, `
-				SELECT id, role, github_login, email, created_by
-				FROM invites
-				WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
-				inviteID, nowStamp,
-			).Scan(&inv.ID, &inv.Role, &inv.GitHubLogin, &inv.Email, &inv.CreatedBy)
+			row, err := tx.GetOpenInvite(ctx, sqlitedb.GetOpenInviteParams{ID: inviteID, Now: nowStamp})
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if err == nil && inviteMatchesProfile(inv, loginLower, verifiedEmails) {
-				matched = &inv
+			if err == nil {
+				if inv := openInviteFrom(sqlitedb.ListOpenInvitesRow(row)); inviteMatchesProfile(inv, loginLower, verifiedEmails) {
+					matched = &inv
+				}
 			}
 		} else {
-			rows, err := tx.QueryContext(ctx, `
-				SELECT id, role, github_login, email, created_by
-				FROM invites
-				WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
-				ORDER BY created_at DESC, id DESC`,
-				nowStamp,
-			)
+			rows, err := tx.ListOpenInvites(ctx, nowStamp)
 			if err != nil {
 				return err
 			}
-			for rows.Next() {
-				var inv Invite
-				if err := rows.Scan(&inv.ID, &inv.Role, &inv.GitHubLogin, &inv.Email, &inv.CreatedBy); err != nil {
-					rows.Close()
-					return err
-				}
-				if inviteMatchesProfile(inv, loginLower, verifiedEmails) {
-					found := inv
-					matched = &found
+			for _, row := range rows {
+				if inv := openInviteFrom(row); inviteMatchesProfile(inv, loginLower, verifiedEmails) {
+					matched = &inv
 					break
 				}
 			}
-			if err := rows.Err(); err != nil {
-				rows.Close()
-				return err
-			}
-			rows.Close()
 		}
 
 		if matched == nil {
@@ -220,7 +187,7 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 		if err != nil {
 			return err
 		}
-		u = User{
+		u := User{
 			ID:          "usr_" + idHex,
 			Role:        matched.Role,
 			GitHubID:    profile.ID,
@@ -232,14 +199,10 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			CreatedAt:   now,
 			UpdatedAt:   now,
 		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO users(id, role, github_id, github_login, email, name, avatar_url, invited_by, created_at, updated_at)
-			VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			u.ID, u.Role, u.GitHubID, u.GitHubLogin, u.Email, u.Name, u.AvatarURL, u.InvitedBy, nowStamp, nowStamp,
-		); err != nil {
+		if err := insertUser(ctx, tx, u, nowStamp); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE invites SET accepted_by=?, accepted_at=? WHERE id=?`, u.ID, nowStamp, matched.ID); err != nil {
+		if err := tx.AcceptInvite(ctx, sqlitedb.AcceptInviteParams{AcceptedBy: orNull(u.ID), AcceptedAt: orNull(nowStamp), ID: matched.ID}); err != nil {
 			return err
 		}
 		result = GitHubLoginResult{User: u, Outcome: "invited", InviteID: matched.ID}

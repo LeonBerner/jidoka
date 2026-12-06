@@ -3,7 +3,6 @@ package identity
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
 // ErrTokenExists means an active token already has the name.
@@ -117,17 +117,17 @@ func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string)
 	if err != nil {
 		return "", err
 	}
-	err = s.inTx(ctx, func(tx querier) error {
-		var taken int
-		err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tokens WHERE name=? AND revoked_at IS NULL`, name).Scan(&taken)
+	err = s.inTx(ctx, func(tx transaction) error {
+		taken, err := tx.CountActiveTokensNamed(ctx, name)
 		if err != nil {
 			return err
 		}
 		if taken > 0 {
 			return ErrTokenExists
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO tokens(id,name,token_hash,created_at,role,prefix,scope) VALUES(?,?,?,?,?,?,?)`, id, name, hashToken(token), database.Stamp(s.now()), role, prefix, scope)
-		return err
+		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope,
+		})
 	})
 	if err != nil {
 		if database.IsUniqueViolation(err) {
@@ -158,27 +158,24 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string,
 	if err != nil {
 		return "", "", err
 	}
-	err = s.inTx(ctx, func(tx querier) error {
-		var oldID, role, scope string
-		err := tx.QueryRowContext(ctx, `SELECT id,role,scope FROM tokens WHERE name=? AND revoked_at IS NULL`+s.forUpdate(), name).Scan(&oldID, &role, &scope)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
+	err = s.inTx(ctx, func(tx transaction) error {
+		old, err := tx.LockActiveTokenNamed(ctx, name)
 		if err != nil {
-			return err
+			return found(err)
 		}
 		now := database.Stamp(s.now())
-		if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, now, oldID); err != nil {
+		if err := tx.RevokeToken(ctx, sqlitedb.RevokeTokenParams{RevokedAt: orNull(now), ID: old.ID}); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE token_id=? AND revoked_at IS NULL`, now, oldID); err != nil {
+		if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(old.ID)}); err != nil {
 			return err
 		}
-		if err := s.runners.ForgetRunner(ctx, tx, name); err != nil {
+		if err := s.runners.ForgetRunner(ctx, tx.querier, name); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO tokens(id,name,token_hash,created_at,role,prefix,scope) VALUES(?,?,?,?,?,?,?)`, id, name, hashToken(token), now, role, prefix, scope)
-		return err
+		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope,
+		})
 	})
 	if err != nil {
 		return "", "", err
@@ -199,46 +196,41 @@ type TokenInfo struct {
 
 // ListTokens returns every token, oldest first.
 func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT name,role,scope,prefix,created_at,last_used_at,revoked_at FROM tokens ORDER BY created_at,id`)
+	rows, err := s.pool.ListTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	tokens := []TokenInfo{}
-	for rows.Next() {
-		var info TokenInfo
-		var created string
-		var used, revoked sql.NullString
-		if err := rows.Scan(&info.Name, &info.Role, &info.Scope, &info.Prefix, &created, &used, &revoked); err != nil {
-			return nil, err
-		}
-		info.CreatedAt = *database.ParseTime(sql.NullString{String: created, Valid: true})
-		info.LastUsedAt, info.RevokedAt = database.ParseTime(used), database.ParseTime(revoked)
-		tokens = append(tokens, info)
+	tokens := make([]TokenInfo, 0, len(rows))
+	for _, row := range rows {
+		tokens = append(tokens, TokenInfo{
+			Name:       row.Name,
+			Role:       row.Role,
+			Scope:      row.Scope,
+			Prefix:     row.Prefix,
+			CreatedAt:  parseStamp(row.CreatedAt),
+			LastUsedAt: database.ParseTime(row.LastUsedAt),
+			RevokedAt:  database.ParseTime(row.RevokedAt),
+		})
 	}
-	return tokens, rows.Err()
+	return tokens, nil
 }
 
 // RevokeToken ends an active token. Its sign-ins end with it, and a runner
 // that used it leaves the fleet, all in one transaction.
 func (s *Store) RevokeToken(ctx context.Context, name string) error {
-	return s.inTx(ctx, func(tx querier) error {
-		var id string
-		err := tx.QueryRowContext(ctx, `SELECT id FROM tokens WHERE name=? AND revoked_at IS NULL`+s.forUpdate(), name).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
+	return s.inTx(ctx, func(tx transaction) error {
+		token, err := tx.LockActiveTokenNamed(ctx, name)
 		if err != nil {
-			return err
+			return found(err)
 		}
 		now := database.Stamp(s.now())
-		if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, now, id); err != nil {
+		if err := tx.RevokeToken(ctx, sqlitedb.RevokeTokenParams{RevokedAt: orNull(now), ID: token.ID}); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE token_id=? AND revoked_at IS NULL`, now, id); err != nil {
+		if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(token.ID)}); err != nil {
 			return err
 		}
-		return s.runners.ForgetRunner(ctx, tx, name)
+		return s.runners.ForgetRunner(ctx, tx.querier, name)
 	})
 }
 
@@ -246,20 +238,17 @@ func (s *Store) RevokeToken(ctx context.Context, name string) error {
 // as jidoka reload use it to clean up one-shot tokens without cluttering
 // jidoka token list.
 func (s *Store) DeleteToken(ctx context.Context, name string) error {
-	return s.inTx(ctx, func(tx querier) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_id IN (SELECT id FROM tokens WHERE name=?)`, name); err != nil {
+	return s.inTx(ctx, func(tx transaction) error {
+		if err := tx.DeleteSessionsOfTokenNamed(ctx, name); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM tokens WHERE name=?`, name)
-		return err
+		return tx.DeleteTokensNamed(ctx, name)
 	})
 }
 
 // HasActiveRoleAllToken reports whether any active pre-role (RoleAll) token exists.
 func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
-	var found bool
-	err := s.q().QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tokens WHERE role=? AND revoked_at IS NULL)`, RoleAll).Scan(&found)
-	return found, err
+	return s.pool.AnyActiveTokenWithRole(ctx, RoleAll)
 }
 
 // tokenUseInterval is how stale last_used_at may get before a request
@@ -282,16 +271,15 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	now := s.now()
 	hash := hashToken(token)
 	cutoff := database.Stamp(now.Add(-tokenUseInterval))
-	var auth TokenAuth
-	var stale bool
-	err := s.q().QueryRowContext(ctx, `SELECT id,name,role,scope,(last_used_at IS NULL OR last_used_at<?) FROM tokens WHERE token_hash=? AND revoked_at IS NULL`, cutoff, hash).Scan(&auth.ID, &auth.Name, &auth.Role, &auth.Scope, &stale)
-	if errors.Is(err, sql.ErrNoRows) {
-		return TokenAuth{}, ErrNotFound
+	row, err := s.pool.GetTokenBySecretHash(ctx, sqlitedb.GetTokenBySecretHashParams{Cutoff: orNull(cutoff), TokenHash: hash})
+	if err != nil {
+		return TokenAuth{}, found(err)
 	}
-	if err != nil || !stale {
-		return auth, err
+	auth := TokenAuth{ID: row.ID, Name: row.Name, Role: row.Role, Scope: row.Scope}
+	if !row.Stale {
+		return auth, nil
 	}
-	_, err = s.q().ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE token_hash=? AND revoked_at IS NULL AND (last_used_at IS NULL OR last_used_at<?)`, database.Stamp(now), hash, cutoff)
+	err = s.pool.TouchToken(ctx, sqlitedb.TouchTokenParams{Now: orNull(database.Stamp(now)), TokenHash: hash, Cutoff: orNull(cutoff)})
 	return auth, err
 }
 
