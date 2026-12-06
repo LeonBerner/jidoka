@@ -11,16 +11,28 @@ slots: 2
 # Variables passed from the runner's environment to every step.
 env: [ANTHROPIC_API_KEY]
 
-# Give steps your home directory, so a tool can use a login you already have.
-# This is for your own machine only.
+# Let steps use the logins on this machine, for your own machine only. Without
+# the sandbox below, a step gets your real home, USER and LOGNAME, so a tool
+# finds its login as it does in your terminal.
 # login: true
+#
+# With the sandbox, steps keep a private home instead. The runner copies only
+# ~/.codex/auth.json and ~/.pi/agent/auth.json into it, never copies anything
+# back, and refuses symbolic links. Claude Code and Antigravity keep their
+# logins in the keychain, so give Claude a long-lived token: run
+# `claude setup-token`, export CLAUDE_CODE_OAUTH_TOKEN and list it in env above.
+# A Codex or Pi login that refreshes inside a run can invalidate your own, so
+# prefer OPENAI_API_KEY or the provider's key in env; see docs/credentials.md.
+# To copy more paths below your home (sandbox only, contents only):
+# login:
+#   copy: [.claude/skills, .claude/CLAUDE.md]
 
 # On macOS, run every step inside a Seatbelt sandbox. A step can then read the
 # system and the programs on its PATH, write only its own run (workspace,
 # control directory, private home and TMPDIR), and use the network. Your home,
 # other runs, .jidoka/ and container engines stay out of reach. The runner
 # refuses to start if it cannot apply the sandbox, for example when it already
-# runs inside one. Not yet available with login: true, Docker or Kubernetes.
+# runs inside one. Works with login: true, which then seeds a private home; not available with Docker or Kubernetes.
 # When a step fails, its log ends with what the sandbox denied it, and the
 # Runners page shows this runner as Local (seatbelt).
 # sandbox:

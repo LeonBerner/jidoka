@@ -76,9 +76,13 @@ and write. The sandbox has these gaps:
 - The keychain is not closed off. The profile allows the macOS security services that TLS
   needs, and a step's keychain queries reach them. Do not rely on the sandbox to hide keychain
   items from a step.
-- `login: true` cannot be combined with the sandbox yet
-  ([#9](https://github.com/LeonBerner/jidoka/issues/9)). A runner that needs a login runs
-  unsandboxed.
+- With `login: true` and the sandbox, a step can read and use the logins the runner copied into
+  its private home, and it can send them out over the open network. The runner copies only the
+  Codex and Pi login files and the paths you list in `login.copy`, and never copies anything
+  back, so a step cannot change your real home. A Codex or Pi login that refreshes inside a run
+  can still invalidate your own copy. See [Login mode](docs/credentials.md#login-mode).
+- `login: true` without the sandbox gives a step your real home, as it did before. The sandbox
+  is what keeps a login run away from the rest of your home.
 
 The sandbox protects against accidents and against an agent that reads local secrets. It does
 not protect against a kernel exploit. For untrusted repositories, use the Docker runner with

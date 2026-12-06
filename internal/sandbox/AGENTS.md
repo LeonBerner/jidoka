@@ -17,6 +17,9 @@ system and writes only its own run.
   (`TestReadableNeverExposesTheRunnersTokenOrData`, `TestStepsCannotReadTheRunnersToken`).
 - Steps cannot read the user's real home. Container-engine sockets and state are denied even
   under `Read` or `Write`, since a step that reached one could start a container outside the sandbox.
+- The profile has no login rules, and `Options` has no login input. A sandboxed runner in login
+  mode seeds the run's private home from outside the sandbox (`internal/runner`), so steps still
+  read nothing in the real home, the keychain files included.
 - A step can reach hosts over IP, but no Unix socket outside its run except the DNS responder
   (`TestStepsReachIPHostsButNoUnixSocketOutsideTheirRun`).
 - `sandbox-exec` is always called by absolute path, so a `PATH` entry cannot stand in for it.
