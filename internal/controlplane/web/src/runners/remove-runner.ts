@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { Runner } from "@/gen/jidoka/v1/runners_pb";
-import { describeError, runners, SignedOutError } from "../client";
+import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
+import { errorText, useWrite } from "../query";
 
 // useRemoval asks before it forgets a runner, since the fleet shows it again
-// only once it asks for work. Keep, or Escape, puts focus back on Remove.
-export function useRemoval(runner: Runner, { onRemoved, onSignedOut }: { onRemoved?: () => Promise<void> | void; onSignedOut?: () => void }) {
+// only once it asks for work. Keep, or Escape, puts focus back on Remove. A
+// removal refreshes the fleet, so the row goes without the page being told.
+export function useRemoval(runner: Runner) {
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const removeRunner = useWrite(RunnerService.method.removeRunner);
   const trigger = useRef<HTMLButtonElement>(null);
   const reopened = useRef(false);
 
@@ -27,19 +28,14 @@ export function useRemoval(runner: Runner, { onRemoved, onSignedOut }: { onRemov
   }
 
   async function remove() {
-    setBusy(true);
     setError("");
     try {
-      await runners.removeRunner({ name: runner.name });
+      await removeRunner.mutateAsync({ name: runner.name });
       setConfirming(false);
-      await onRemoved?.();
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(describeError(failure));
-    } finally {
-      setBusy(false);
+      setError(errorText(failure));
     }
   }
 
-  return { confirming, busy, error, trigger, ask, keep, remove };
+  return { confirming, busy: removeRunner.isPending, error, trigger, ask, keep, remove };
 }

@@ -74,7 +74,7 @@ test("the dashboard breaks jobs down by source", async () => {
     runTime: { median: 60000, p90: 90000 }, waitTime: { median: 1000, p90: 2000 }, tokens: 10,
     bySource: [{ name: "linear", jobs: jobs(3, 3, 0), runTime: 60000 }, { name: "api", jobs: jobs(2, 1, 1) }],
   }));
-  await render(React.createElement(DashboardPage, { onSignedOut() {} }));
+  await render(React.createElement(DashboardPage));
   await eventually(() => query('[aria-labelledby="sources-table"] tbody'));
   const rows = queryAll('[aria-labelledby="sources-table"] tbody tr');
   expect(rows.map(row => [query("th", row).textContent, query("td", row).textContent])).toStrictEqual([["Linear", "3"], ["API", "2"]]);

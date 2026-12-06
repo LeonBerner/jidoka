@@ -39,14 +39,12 @@ type RunnerRowProps = {
   runner: Runner;
   canRemove: boolean;
   now?: number;
-  onChange?: () => Promise<void> | void;
-  onSignedOut?: () => void;
 };
 
 // RunnerRow is one runner: its state, who it is, its slots, when it last made
 // contact, and Remove once it has stopped answering with nothing to hand back.
-export function RunnerRow({ runner, canRemove, now, onChange, onSignedOut }: RunnerRowProps) {
-  const removal = useRemoval(runner, { onRemoved: onChange, onSignedOut });
+export function RunnerRow({ runner, canRemove, now }: RunnerRowProps) {
+  const removal = useRemoval(runner);
   const slots = runner.slots || 1;
   const offerRemove = canRemove && removable(runner, now);
   const contact = runner.lastContact ? timestampDate(runner.lastContact) : undefined;

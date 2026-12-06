@@ -130,8 +130,8 @@ function OverviewSkeleton() {
 // OverviewPage is the setup checklist: how far setup has got, the next step,
 // then every check, required first. A new install opens here until every
 // required step is done.
-export function OverviewPage({ setup: initialSetup = null, onSignedOut, onChange }: { setup?: Setup | null; onSignedOut?: () => void; onChange?: (setup: Setup) => void }) {
-  const { setup, loadError, refreshing, retrying, retry } = useSetup({ initialSetup, onSignedOut, onChange });
+export function OverviewPage() {
+  const { setup, loadError, refreshing, retrying, retry } = useSetup();
   const loading = !setup && !loadError;
   const checks = setup?.checks || [];
   const next = setup?.ready ? null : nextStep(checks);

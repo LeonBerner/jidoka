@@ -3,7 +3,6 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
-import { described, jobs } from "./client";
 
 // The inbox is what waits on the person signed in: every job paused at a gate
 // they may decide, then every job they started that failed in the last week.
@@ -59,15 +58,4 @@ export function inboxItems(list: Job[] = [], { me, role, now = Date.now() }: { m
     : [];
   const at = (item: InboxItem) => timestampMillis(item.since) || 0;
   return [...gates.sort((a, b) => at(a) - at(b)), ...failed.sort((a, b) => at(b) - at(a))];
-}
-
-// decideGate approves or denies the gate a job waits at, with an optional
-// reason. The job page, the Inbox and the command palette all decide through
-// it, so they send the same request. A failure carries the server's own words
-// as its message, and a sign-out is a SignedOutError.
-export async function decideGate(jobID: string, action: "approve" | "deny", reason = "") {
-  const request = { jobId: jobID, reason: reason.trim() };
-  if (action === "approve") return described(jobs.approveGate(request));
-  if (action === "deny") return described(jobs.denyGate(request));
-  throw new Error(`unknown gate decision ${action}`);
 }

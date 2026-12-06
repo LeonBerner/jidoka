@@ -136,7 +136,7 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
     .on(RunnerService.method.listRunners, () => ({ runners: [] }))
     .on(JobService.method.createJob, () => ({ job: { id: "t_deploy1" }, created: true }));
   const posted = () => api.calls(JobService.method.createJob).map(call => call.request);
-  await render(React.createElement(NewJobPage, { onSignedOut() {} }));
+  await render(React.createElement(NewJobPage));
   await eventually(() => expect(document.querySelector("#new-job-pipeline")).toBeTruthy());
 
   // The pipeline select announces what the chosen pipeline runs.
@@ -193,7 +193,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
     }))
     .on(JobService.method.createJob, () => ({ job: { id: "t_1", state: JobState.QUEUED }, created: true }));
   const submitted = () => api.calls(JobService.method.createJob).map(call => call.wire);
-  await render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage));
 
   await eventually(() => expect(document.querySelector("#new-job-harness")).toBeTruthy());
   const harnessOptions = queryAll("#new-job-harness option").map(opt => opt.textContent);
@@ -231,7 +231,7 @@ test("NewJobPage still loads when listing the runners fails", async () => {
     .on(PipelineService.method.listPipelines, () => ({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Implement.", steps: [] }] }))
     .on(SetupService.method.listRepositories, () => ({ repositories: ["owner/repo"] }))
     .on(RunnerService.method.listRunners, () => connectFailure("internal", "runners unavailable"));
-  await render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage));
 
   await eventually(() => expect(document.querySelector("#new-job-harness")).toBeTruthy());
   const harnessOptions = queryAll("#new-job-harness option").map(opt => opt.textContent);
@@ -249,7 +249,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
     .on(RunnerService.method.listRunners, () => ({ runners, queue: { waiting: 0 } }));
 
   // 1. 0 repositories + admin: replaces form with empty state linking to #/settings/projects.
-  await render(React.createElement(NewJobPage, { key: "empty-admin", role: UserRole.ADMIN, onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage, { key: "empty-admin", role: UserRole.ADMIN }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   expect(document.querySelector("form[data-new-job]"), "broken disabled form is replaced when 0 repos exist").toBe(null);
   expect(document.querySelector('[data-slot="empty-state"] a[href="#/settings/projects"]'), "admin sees link to Projects").toBeTruthy();
@@ -257,7 +257,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   expect(document.querySelector('[data-slot="notice"]')).toBe(null);
 
   // 2. 0 repositories + member: replaces form with member guidance and NO #/settings/projects dead-end link.
-  await render(React.createElement(NewJobPage, { key: "empty-member", role: UserRole.MEMBER, onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage, { key: "empty-member", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Ask an admin/));
   expect(document.querySelector("form[data-new-job]")).toBe(null);
   expect(document.querySelector('a[href="#/settings/projects"]'), "member must not see admin-only Projects link").toBe(null);
@@ -265,7 +265,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   // 3. >=1 repository + 0 online runners (offline runner only): shows non-blocking warning linking to #/runners while keeping form usable.
   repositories = ["owner/app"];
   runners = [runner({ name: "stale-box", lastContact: "2026-01-01T00:00:00Z", harnesses: ["steps", "claude"] })];
-  await render(React.createElement(NewJobPage, { key: "zero-runners", role: UserRole.MEMBER, onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage, { key: "zero-runners", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector("form[data-new-job]")).toBeTruthy());
   const warning = query('[data-slot="notice"][role="status"]');
   expect(warning, "expected non-blocking 0-runner warning banner").toBeTruthy();
@@ -278,7 +278,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
 
   // 4. >=1 repository + online runner: hides 0-runner warning.
   runners = [runner({ name: "live-box", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] })];
-  await render(React.createElement(NewJobPage, { key: "online-runner", role: UserRole.MEMBER, onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage, { key: "online-runner", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector("form[data-new-job]")).toBeTruthy());
   expect(document.querySelector('[data-slot="notice"]'), "online runner hides 0-runner warning").toBe(null);
 });

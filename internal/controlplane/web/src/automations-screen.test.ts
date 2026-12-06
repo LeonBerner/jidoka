@@ -95,7 +95,7 @@ function serve(automations: Automation[]) {
 
 async function showAutomations() {
   visit("#/automations");
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector("tr[data-automation]")).toBeTruthy());
 }
 

@@ -35,7 +35,7 @@ function signedOutOnUnauthenticated(failure: unknown): never {
 // An error thrown from a Connect interceptor is wrapped in a ConnectError, so
 // the mapping from Unauthenticated to SignedOutError wraps the transport, and a
 // caller can still ask `failure instanceof SignedOutError`.
-const transport: Transport = {
+export const transport: Transport = {
   ...connectTransport,
   unary: (...call) => connectTransport.unary(...call).catch(signedOutOnUnauthenticated),
 };

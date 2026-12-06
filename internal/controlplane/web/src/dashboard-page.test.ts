@@ -51,7 +51,7 @@ function makeStats(overrides: StatsInit = {}): StatsInit & Required<Pick<StatsIn
 
 async function mountDashboard(stats: StatsInit) {
   vi.stubGlobal("fetch", async () => c.reply(c.GetStatsResponseSchema, c.stats(stats)));
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
   await eventually(() => query('[data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]'));
 }
 

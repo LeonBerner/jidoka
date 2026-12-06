@@ -61,7 +61,7 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
     pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
   }));
 
-  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await render(React.createElement(DashboardPage));
 
   // Cold load shows layout-matched skeleton and reserves repo-filter space; no bare Loading text or refresh spinner.
   const busy = () => document.querySelector('[role="tabpanel"][data-state="active"][aria-busy="true"]');
@@ -135,7 +135,7 @@ test("Jobs renders view-matched skeletons on cold load, never collapses on Board
   const pending: { asked: c.ListJobsRequest; resolve: (reply: c.ListJobsResponse) => void }[] = [];
   mockApi().on(JobService.method.listJobs, asked => new Promise(resolve => { pending.push({ asked, resolve }); }));
 
-  await render(React.createElement(JobsPage, { runners: [], pageSize: 3, onSignedOut: () => {} }));
+  await render(React.createElement(JobsPage, { runners: [], pageSize: 3 }));
 
   // Cold load on Board renders 4-column board skeleton instead of bare Loading jobs.
   expect(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']")).toBeTruthy();
@@ -201,7 +201,7 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
     .on(JobService.method.getJob, () => detail.promise)
     .on(RunService.method.listRunEvents, () => events.promise);
 
-  await render(React.createElement(JobPage, { jobID: "t_99", onSignedOut: () => {} }));
+  await render(React.createElement(JobPage, { jobID: "t_99" }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
   expect(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads").toBeTruthy();
@@ -237,13 +237,13 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
     .on(SetupService.method.listRepositories, () => c.listRepositories(["owner/repo"]))
     .on(RunnerService.method.listRunners, () => ({ runners: [] }));
 
-  await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "", onSignedOut: () => {} }));
+  await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "" }));
   expect(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load").toBeTruthy();
   expect(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-row]").length).toBe(3);
   expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 
-  await render(React.createElement(NewJobPage, { onSignedOut: () => {} }));
+  await render(React.createElement(NewJobPage));
   expect(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place").toBeTruthy();
   expect(query("h1").textContent, "the title shows while the form loads").toBe("New job");
@@ -274,7 +274,7 @@ test("Automations renders list skeleton and shows option loading + retryable err
       return failOptions ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
     });
 
-  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut: () => {} }));
+  await render(React.createElement(AutomationsPage, { runners: [] }));
 
   // Cold load renders layout-matched automations skeleton.
   expect(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']")).toBeTruthy();

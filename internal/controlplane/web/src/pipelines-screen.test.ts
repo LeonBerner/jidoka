@@ -25,7 +25,7 @@ async function mount(scenario: string, { held }: { held?: Promise<Response> } = 
     const { status, body } = respond(fixtures, options.method || "GET", String(url));
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   });
-  await render(React.createElement(PipelinesPage, { onSignedOut() {} }));
+  await render(React.createElement(PipelinesPage));
   return { switchTo: (next: string) => { fixtures = loadScenario(next); } };
 }
 

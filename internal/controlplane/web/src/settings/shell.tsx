@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ComponentType } from "react";
+import { useQuery } from "@connectrpc/connect-query";
 import { Hand } from "lucide-react";
 import { cn, focusRing, pressable } from "@/lib/utils";
 import { UserRole, type GetMeResponse } from "../gen/jidoka/v1/identity_pb";
-import type { Setup } from "../gen/jidoka/v1/setup_pb";
+import { SetupService } from "../gen/jidoka/v1/setup_pb";
 import { settingsHref } from "../routes";
 import { resolveSettingsPage, visibleSettingsPages } from "../settings";
 import { PipelinesPage } from "./pipelines/pipelines-page";
@@ -14,13 +15,11 @@ import { OverviewPage } from "./overview";
 import { ProjectsPage } from "./projects";
 import { TeamPage } from "./team/team-page";
 import { TokensPage } from "./tokens/tokens-page";
+import { setupOf } from "./use-setup";
 
 // PageProps is what the shell gives a page. A page takes the ones it needs.
 type PageProps = {
-  setup: Setup | null;
   me?: GetMeResponse;
-  onSignedOut?: () => void;
-  onChange?: (setup: Setup) => void;
 };
 
 const pages: Record<string, ComponentType<PageProps>> = {
@@ -77,23 +76,18 @@ function SettingsNav({ topics, current, attention }: { topics: [string, string][
 
 // SettingsPage is the Settings area: the topics a role may see, and the page
 // the address names, or the role's own default. The shell hands every page
-// what it may need, and each takes only what it uses.
-export function SettingsPage({ page, setup, me, role = UserRole.ADMIN, onSignedOut, onSetupChange }: {
-  page: string;
-  setup: Setup | null;
-  me?: GetMeResponse;
-  role?: UserRole;
-  onSignedOut?: () => void;
-  onSetupChange?: (setup: Setup) => void;
-}) {
+// what it may need, and each takes only what it uses. The nav's marks come from
+// the same read of the setup that the pages show.
+export function SettingsPage({ page, me, role = UserRole.ADMIN }: { page: string; me?: GetMeResponse; role?: UserRole }) {
   const current = resolveSettingsPage(page, role);
   const Page = pages[current] ?? AccountPage;
   const isAdmin = role === UserRole.ADMIN;
+  const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf }).data;
   const attention: Record<string, string | false> = {
     overview: isAdmin && missingSteps(setup).length > 0 && "Setup needs attention",
     pipelines: isAdmin && factoryUpdates(setup).length > 0 && "Factory files are out of date",
   };
-  const body = <Page key={current} setup={setup} me={me} onSignedOut={onSignedOut} onChange={onSetupChange} />;
+  const body = <Page key={current} me={me} />;
 
   return <div className="flex min-h-full min-w-0 flex-col gap-6 bg-background-body px-4 pt-2 pb-12 md:px-8 lg:flex-row lg:pt-6 lg:gap-8">
     <SettingsNav topics={visibleSettingsPages(role)} current={current} attention={attention} />

@@ -40,7 +40,7 @@ test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps 
   const requests = () => api.calls(c.JobService.method.listJobs).map(call => call.request);
   const runners = [runner({ name: "runner-1", jobs: running.map(item => ({ jobId: item.id, step: "work" })) })];
 
-  await render(React.createElement(JobsPage, { runners, onSignedOut() {} }));
+  await render(React.createElement(JobsPage, { runners }));
 
   // Board shows all 12 Queued, all 11 Running, and caps Done to 20 cards while showing total 215.
   await eventually(() => expect(document.querySelectorAll('[aria-labelledby="board-done"] [data-job-card]').length).toBe(20));

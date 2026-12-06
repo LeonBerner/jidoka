@@ -13,35 +13,31 @@ import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { cn, focusRing } from "@/lib/utils";
-import { SignedOutError } from "./client";
 import { relativeTime } from "./display";
-import { canDecideGates, decideGate, type InboxItem } from "./inbox";
+import { canDecideGates, type InboxItem } from "./inbox";
 import { formatCountdown } from "./job/gate-panel";
+import { useGateDecision } from "./job/use-gate-decision";
+import { errorText } from "./query";
 import { jobHref } from "./routes";
 
 const titleLink = cn("font-medium text-text-primary underline-offset-2 hover:underline", focusRing);
 
 // GateItem is one job paused at a gate, with its question and the decision.
-function GateItem({ job, now, onDecided, onSignedOut }: { job: Job; now: number; onDecided?: () => unknown; onSignedOut?: () => void }) {
+function GateItem({ job, now }: { job: Job; now: number }) {
   const gate = job.gate;
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState<"" | "approve" | "deny">("");
   const [error, setError] = useState("");
+  const { decide: decideGate, busy } = useGateDecision();
   const timeoutAt = timestampISO(gate?.timeoutAt);
   const waitingSince = timestampISO(gate?.waitingSince);
   const countdown = formatCountdown(gate?.timeoutAt, now);
 
   async function decide(action: "approve" | "deny") {
-    setBusy(action);
     setError("");
     try {
       await decideGate(job.id, action, reason);
-      await onDecided?.();
     } catch (failure) {
-      if (failure instanceof SignedOutError) onSignedOut?.();
-      else setError(failure instanceof Error ? failure.message : String(failure));
-    } finally {
-      setBusy("");
+      setError(errorText(failure));
     }
   }
 
@@ -122,16 +118,15 @@ function Empty({ role }: { role?: UserRole }) {
 
 // InboxPage is what waits on the person signed in: gates to decide inline,
 // then their failed jobs. The app shell loads the inbox, so the nav count and
-// this page never disagree.
+// this page never disagree. A decision refreshes the inbox through the cache.
 type InboxPageProps = {
   inbox: { items: InboxItem[]; loaded: boolean; error: string; retrying: boolean };
   role?: UserRole;
   now?: number;
   onRefresh?: () => unknown;
-  onSignedOut?: () => void;
 };
 
-export function InboxPage({ inbox, role, now = Date.now(), onRefresh, onSignedOut }: InboxPageProps) {
+export function InboxPage({ inbox, role, now = Date.now(), onRefresh }: InboxPageProps) {
   const { items, loaded, error, retrying } = inbox;
   const gates = items.filter(item => item.kind === "gate");
   const failed = items.filter(item => item.kind === "failed");
@@ -144,7 +139,7 @@ export function InboxPage({ inbox, role, now = Date.now(), onRefresh, onSignedOu
     {!loaded && !error && <InboxSkeleton />}
     {loaded && !items.length && !error && <Empty role={role} />}
     {gates.length > 0 && <Panel title="Gates">
-      {gates.map(({ job }) => <GateItem key={job.id} job={job} now={now} onDecided={onRefresh} onSignedOut={onSignedOut} />)}
+      {gates.map(({ job }) => <GateItem key={job.id} job={job} now={now} />)}
     </Panel>}
     {failed.length > 0 && <FailedJobs items={failed} now={now} />}
   </div>;

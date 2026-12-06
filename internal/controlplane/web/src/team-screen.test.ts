@@ -11,7 +11,7 @@ import { TeamPage } from "@/settings/team/team-page";
 import { browserSession, create, GetMeResponseSchema, IdentityService, ProfileSchema, TeamService, teamInvite, teamMember, UserRole } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
 import { appStyles, scanned } from "./test-files";
-import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue } from "./test-dom";
+import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue, signedOut } from "./test-dom";
 
 
 // signedInAs is the GetMeResponse the shell hands a page: a GitHub account
@@ -79,7 +79,7 @@ test("members and invites are Tables, and roles, you and disabled are neutral ba
 
 test("changing a role asks first: Escape takes the old role back and the focus to the select, and Change role sends it", async () => {
   const api = teamApi();
-  await render(React.createElement(TeamPage, {}));
+  await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
   const select = () => query<HTMLSelectElement>('select[aria-label="Role for dev"]');
   const chosen = () => select().selectedOptions[0].textContent;
@@ -108,7 +108,7 @@ test("changing a role asks first: Escape takes the old role back and the focus t
 
 test("disabling a member and revoking an invite each ask first, and Keep puts the focus back on the button", async () => {
   const api = teamApi();
-  await render(React.createElement(TeamPage, {}));
+  await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
 
   const disable = query('button[aria-label="Disable dev"]');
@@ -139,7 +139,7 @@ test("a new link for an invite replaces the one shown, and a failed one keeps it
   teamApi().on(TeamService.method.regenerateInvite, () => (fail
     ? connectFailure("internal", "Couldn’t make a new link. Try again.")
     : { invite: invites[0], inviteUrl: "https://jidoka.example/#/invite#minv_second" }));
-  await render(React.createElement(TeamPage, {}));
+  await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
   const link = () => document.querySelector<HTMLInputElement>('[data-invite-link] input[aria-label="Invite link"]')?.value;
   await click(query('button[aria-label="New link for @newdev"]'));
@@ -156,7 +156,7 @@ test("an empty team says how people join, and an empty invite list says what sho
   teamApi()
     .on(TeamService.method.listMembers, () => ({ members: [] }))
     .on(TeamService.method.listInvites, () => ({ invites: [] }));
-  await render(React.createElement(TeamPage, {}));
+  await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   const empty = query("[data-slot=empty-state]");
   expect(query("h2", empty).textContent).toBe("No members yet");
@@ -168,7 +168,7 @@ test("an empty team says how people join, and an empty invite list says what sho
 
 test("a team that fails to load says why with Retry, and keeps the invite form", async () => {
   teamApi().on(TeamService.method.listMembers, () => connectFailure("internal", "Couldn’t load the team. Check the database, then retry."));
-  await render(React.createElement(TeamPage, {}));
+  await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBeTruthy());
   expect(query("[data-slot=error-banner]").textContent).toMatch(/Couldn’t load the team/);
   expect(buttonNamed("Retry", query("[data-slot=error-banner]"))).toBeTruthy();
@@ -201,11 +201,10 @@ test("sessions show the device, when each was last seen and where from, and mark
 });
 
 test("signing out this browser warns first, Escape keeps it, and the answer signs you out", async () => {
-  let signedOut = 0;
   const api = mockApi()
     .on(IdentityService.method.listMySessions, () => ({ sessions }))
     .on(IdentityService.method.revokeMySession, () => ({}));
-  await render(React.createElement(AccountPage, { me: signedInAs({ role: UserRole.ADMIN, tokenName: "admin" }), onSignedOut: () => { signedOut += 1; } }));
+  await render(React.createElement(AccountPage, { me: signedInAs({ role: UserRole.ADMIN, tokenName: "admin" }) }));
   await eventually(() => expect(document.querySelectorAll("tr[data-session]").length).toBe(2));
   expect(query("[data-settings-sub]").textContent).toBe("Signed in with the admin token");
 
@@ -223,7 +222,7 @@ test("signing out this browser warns first, Escape keeps it, and the answer sign
 
   await click(signOut());
   await click(buttonNamed("Sign out here", query("[data-confirm-row]")));
-  await eventually(() => expect(signedOut).toBe(1));
+  await eventually(() => expect(signedOut).toHaveBeenCalledTimes(1));
   expect(api.writes()).toStrictEqual([["IdentityService/RevokeMySession", { id: "ses_1" }]]);
 });
 
