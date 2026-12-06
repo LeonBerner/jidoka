@@ -247,7 +247,7 @@ func startWith(t *testing.T, chosen options) *system {
 	runners := fleet.New(db, store)
 	people := identity.New(db, runners)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func startWith(t *testing.T, chosen options) *system {
 		reopenedFleet := fleet.New(reopenedDB, reopened)
 		s.db, s.store = reopenedDB, reopened
 		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopened)}, loaded, "test", log)
+		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopened)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}

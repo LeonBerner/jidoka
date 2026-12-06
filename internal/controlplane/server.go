@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
@@ -53,6 +54,8 @@ type Server struct {
 	reloadMu sync.Mutex
 	config   config.Config
 	store    *tickets.Store
+	// leases elect the leader that runs the background workers.
+	leases   *database.Leases
 	identity *identity.Store
 	fleet    *fleet.Store
 	// factoryStore keeps the automations and projects added in the app. The
@@ -184,6 +187,7 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 // A test that serves none of a module leaves it nil.
 type Stores struct {
 	Tickets  *tickets.Store
+	Leases   *database.Leases
 	Identity *identity.Store
 	Fleet    *fleet.Store
 	Factory  *factory.Store
@@ -271,6 +275,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		now:                  time.Now,
 		config:               jidokaConfig,
 		store:                store,
+		leases:               stores.Leases,
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,
 		factoryStore:         stores.Factory,

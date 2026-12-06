@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/tickets"
@@ -194,7 +195,7 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)
 
-	s, err := New(testConfig(), Stores{Tickets: tickets.New(db)}, testFactory(), "v1", io.Discard)
+	s, err := New(testConfig(), Stores{Tickets: tickets.New(db), Leases: database.NewLeases(db)}, testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

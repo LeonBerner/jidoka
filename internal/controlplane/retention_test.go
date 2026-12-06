@@ -126,7 +126,9 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	oldFailedRunID, activeWaitingRunID := seedPrunableAndActiveJobs(t, store, base)
 
 	// Advance store clock past configured retention windows (5 days for blobs, 2 days for checkpoints).
-	store.SetClock(func() time.Time { return base.Add(10 * 24 * time.Hour) })
+	later := func() time.Time { return base.Add(10 * 24 * time.Hour) }
+	store.SetClock(later)
+	stores.Leases.SetClock(later)
 
 	retentionDays := 5
 	checkpointDays := 2
@@ -135,9 +137,9 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	cfg.Server.CheckpointRetentionDays = &checkpointDays
 
 	// Hold the leader lease with another holder so standby does NOT prune.
-	acquired, err := store.AcquireOrRenewLease(ctx, defaultLeaderLeaseName, "other-leader", 30*time.Second)
+	acquired, err := stores.Leases.AcquireOrRenew(ctx, defaultLeaderLeaseName, "other-leader", 30*time.Second)
 	if err != nil || !acquired {
-		t.Fatalf("AcquireOrRenewLease(other-leader) = (%v, %v)", acquired, err)
+		t.Fatalf("AcquireOrRenew(other-leader) = (%v, %v)", acquired, err)
 	}
 
 	var standbyLog syncBuffer
@@ -176,7 +178,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	<-standbyDone
 
 	// Release the other leader's lease and start the active leader.
-	if err := store.ReleaseLease(ctx, defaultLeaderLeaseName, "other-leader"); err != nil {
+	if err := stores.Leases.Release(ctx, defaultLeaderLeaseName, "other-leader"); err != nil {
 		t.Fatal(err)
 	}
 

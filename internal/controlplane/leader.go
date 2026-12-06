@@ -116,7 +116,7 @@ func (s *Server) runBackgroundWorkers(ctx context.Context) {
 // groups behind a database-backed leader lease so overlapping control-plane
 // revisions never run duplicate background loops.
 func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx context.Context) {
-	if s.store == nil {
+	if s.leases == nil {
 		s.runBackgroundWorkers(ctx)
 		return
 	}
@@ -196,7 +196,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 			}
 		}
 		rpcCtx, rpcCancel := context.WithTimeout(ctx, rpcTimeout)
-		acquired, err := s.store.AcquireOrRenewLease(rpcCtx, cfg.leaseName, cfg.holderID, cfg.ttl)
+		acquired, err := s.leases.AcquireOrRenew(rpcCtx, cfg.leaseName, cfg.holderID, cfg.ttl)
 		rpcCancel()
 
 		if ctx.Err() != nil {
@@ -260,7 +260,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 	if leading {
 		if stopWorkers(cfg.drainTimeout, drainCtx) {
 			relCtx, relCancel := context.WithTimeout(context.Background(), cfg.releaseTimeout)
-			if err := s.store.ReleaseLease(relCtx, cfg.leaseName, cfg.holderID); err != nil && s.log != nil {
+			if err := s.leases.Release(relCtx, cfg.leaseName, cfg.holderID); err != nil && s.log != nil {
 				fmt.Fprintf(s.log, "jidoka: release leader lease %q failed: %v\n", cfg.leaseName, err)
 			}
 			relCancel()
