@@ -54,7 +54,8 @@ const (
 // JobServiceClient is a client for the jidoka.v1.JobService service.
 type JobServiceClient interface {
 	// CreateJob starts a job. A repeated key returns the job the first call
-	// created, so a caller can retry safely. It fails with INVALID_ARGUMENT when
+	// created, so a caller can retry safely. The response's created is true for a
+	// new job, and false or left out for one the key had already. It fails with INVALID_ARGUMENT when
 	// the key, repository, pipeline, inputs or work are not valid, such as a
 	// repository that is not connected.
 	CreateJob(context.Context, *connect.Request[v1.CreateJobRequest]) (*connect.Response[v1.CreateJobResponse], error)
@@ -207,7 +208,8 @@ func (c *jobServiceClient) DeleteJob(ctx context.Context, req *connect.Request[v
 // JobServiceHandler is an implementation of the jidoka.v1.JobService service.
 type JobServiceHandler interface {
 	// CreateJob starts a job. A repeated key returns the job the first call
-	// created, so a caller can retry safely. It fails with INVALID_ARGUMENT when
+	// created, so a caller can retry safely. The response's created is true for a
+	// new job, and false or left out for one the key had already. It fails with INVALID_ARGUMENT when
 	// the key, repository, pipeline, inputs or work are not valid, such as a
 	// repository that is not connected.
 	CreateJob(context.Context, *connect.Request[v1.CreateJobRequest]) (*connect.Response[v1.CreateJobResponse], error)

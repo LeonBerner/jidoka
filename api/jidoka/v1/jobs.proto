@@ -15,7 +15,8 @@ option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 // cancellation.
 service JobService {
   // CreateJob starts a job. A repeated key returns the job the first call
-  // created, so a caller can retry safely. It fails with INVALID_ARGUMENT when
+  // created, so a caller can retry safely. The response's created is true for a
+  // new job, and false or left out for one the key had already. It fails with INVALID_ARGUMENT when
   // the key, repository, pipeline, inputs or work are not valid, such as a
   // repository that is not connected.
   rpc CreateJob(CreateJobRequest) returns (CreateJobResponse) {
@@ -307,7 +308,8 @@ message CreateJobRequest {
 message CreateJobResponse {
   // job is the job for the request's key.
   Job job = 1;
-  // created is false when the key had a job already.
+  // created is false when the key had a job already. JSON leaves out a false
+  // value, so a missing created means the same.
   bool created = 2;
 }
 

@@ -26,7 +26,7 @@ var Tools = []Tool{
 	{
 		Name:        "create_job",
 		Procedure:   "/jidoka.v1.JobService/CreateJob",
-		Description: "CreateJob starts a job. A repeated key returns the job the first call created, so a caller can retry safely. It fails with INVALID_ARGUMENT when the key, repository, pipeline, inputs or work are not valid, such as a repository that is not connected.",
+		Description: "CreateJob starts a job. A repeated key returns the job the first call created, so a caller can retry safely. The response's created is true for a new job, and false or left out for one the key had already. It fails with INVALID_ARGUMENT when the key, repository, pipeline, inputs or work are not valid, such as a repository that is not connected.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {

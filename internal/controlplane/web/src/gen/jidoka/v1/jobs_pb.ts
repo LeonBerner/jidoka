@@ -140,7 +140,8 @@ export type CreateJobResponse = Message<"jidoka.v1.CreateJobResponse"> & {
   job?: Job | undefined;
 
   /**
-   * created is false when the key had a job already.
+   * created is false when the key had a job already. JSON leaves out a false
+   * value, so a missing created means the same.
    *
    * @generated from field: bool created = 2;
    */
@@ -2160,7 +2161,8 @@ export const JobListViewSchema: GenEnum<JobListView> = /*@__PURE__*/
 export const JobService: GenService<{
   /**
    * CreateJob starts a job. A repeated key returns the job the first call
-   * created, so a caller can retry safely. It fails with INVALID_ARGUMENT when
+   * created, so a caller can retry safely. The response's created is true for a
+   * new job, and false or left out for one the key had already. It fails with INVALID_ARGUMENT when
    * the key, repository, pipeline, inputs or work are not valid, such as a
    * repository that is not connected.
    *
