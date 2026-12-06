@@ -103,3 +103,40 @@ sql:
         sql_package: database/sql
         emit_interface: true
         omit_unused_structs: true
+  # jobs
+  - engine: sqlite
+    schema: internal/database/migrations/sqlite
+    queries:
+      - internal/jobs/store/queries/shared.sql
+      - internal/jobs/store/queries/sqlite.sql
+    gen:
+      go:
+        package: sqlitedb
+        out: internal/jobs/store/internal/sqlitedb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: internal/database/migrations/postgres
+    queries:
+      - internal/jobs/store/queries/shared.sql
+      - internal/jobs/store/queries/postgres.sql
+    gen:
+      go:
+        package: postgresdb
+        out: internal/jobs/store/internal/postgresdb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true
+        # The queries return whole job rows, so both engines must name the same type
+        # for each column of the jobs table for sqlcshare to share one Job. SQLite reads
+        # an INTEGER as 64 bits and PostgreSQL as 32. sqlc takes a PostgreSQL identity
+        # column to be nullable, though it never is.
+        overrides:
+          - db_type: "pg_catalog.int4"
+            go_type: "int64"
+          - db_type: "pg_catalog.int4"
+            nullable: true
+            go_type: "database/sql.NullInt64"
+          - column: "jobs.seq"
+            go_type: "int64"

@@ -23,6 +23,12 @@ func (s *Store) ActiveAgentJobs(ctx context.Context, tx *sql.Tx) (map[string]boo
 	return set(ids), err
 }
 
+// QueuedAgentJobs returns the jobs that have a queued agent run, inside the
+// caller's transaction tx. A job has at most one.
+func (s *Store) QueuedAgentJobs(ctx context.Context, tx *sql.Tx) ([]string, error) {
+	return s.bind(tx).ListQueuedAgentJobs(ctx, sqlitedb.ListQueuedAgentJobsParams{Kind: KindAgent, Status: string(runs.Queued)})
+}
+
 // RunningJobIDs returns the jobs that have a run running.
 func (s *Store) RunningJobIDs(ctx context.Context) (map[string]bool, error) {
 	ids, err := s.pool.ListRunningJobs(ctx, string(runs.Running))

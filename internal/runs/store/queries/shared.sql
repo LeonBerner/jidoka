@@ -97,6 +97,10 @@ SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE job_id = sqlc.arg(job_id) AND st
 -- name: ListActiveAgentJobs :many
 SELECT DISTINCT job_id FROM runs WHERE kind = sqlc.arg(kind) AND status IN (sqlc.arg(queued), sqlc.arg(running));
 
+-- name: ListQueuedAgentJobs :many
+-- The job of each queued agent run. A job has at most one, so each job is listed once.
+SELECT job_id FROM runs WHERE kind = sqlc.arg(kind) AND status = sqlc.arg(status);
+
 -- name: ListRunningJobs :many
 SELECT DISTINCT job_id FROM runs WHERE status = sqlc.arg(status);
 

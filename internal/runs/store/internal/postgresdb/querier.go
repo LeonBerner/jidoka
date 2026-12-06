@@ -50,6 +50,8 @@ type Querier interface {
 	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
 	ListJobRunStages(ctx context.Context, jobID string) ([]ListJobRunStagesRow, error)
 	ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error)
+	// The job of each queued agent run. A job has at most one, so each job is listed once.
+	ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJobsParams) ([]string, error)
 	// A page of the queued agent runs that need one of the harnesses, a JSON array of names.
 	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)

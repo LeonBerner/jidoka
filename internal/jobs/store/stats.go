@@ -15,6 +15,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
+// q runs the hand-written SQL of this file and of ledger.go, which join the
+// job tables to the run tables. The insights module takes them over in #120.
+// Every other statement of the store is generated.
+func (s *Store) q() database.Querier { return s.db.Q() }
+
 // JobCounts counts jobs by where they are now.
 type JobCounts struct {
 	Total     int `json:"total"`

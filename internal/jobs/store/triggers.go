@@ -2,12 +2,12 @@ package jobstore
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // PendingTrigger is a durable trigger or on_merge child-job intent recorded in
@@ -27,7 +27,7 @@ type PendingTrigger struct {
 	CreatedAt   time.Time
 }
 
-func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTrigger, now time.Time) error {
+func insertPendingTriggers(ctx context.Context, q queries, triggers []PendingTrigger, now time.Time) error {
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -40,47 +40,57 @@ func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTri
 		if err != nil {
 			return err
 		}
-		if _, err := q.ExecContext(ctx,
-			`INSERT INTO pending_triggers(source_key,parent_job_id,pipeline,repo,prompt,vars,merge_sha,source_url,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING`,
-			trigger.SourceKey, trigger.ParentJobID, trigger.Pipeline, trigger.Repo, trigger.Prompt, encodedVars, trigger.MergeSHA, trigger.SourceURL, trigger.CreatedBy, stamped,
-		); err != nil {
+		if err := q.InsertPendingTrigger(ctx, sqlitedb.InsertPendingTriggerParams{
+			SourceKey:   trigger.SourceKey,
+			ParentJobID: trigger.ParentJobID,
+			Pipeline:    trigger.Pipeline,
+			Repo:        trigger.Repo,
+			Prompt:      trigger.Prompt,
+			Vars:        encodedVars,
+			MergeSha:    trigger.MergeSHA,
+			SourceUrl:   trigger.SourceURL,
+			CreatedBy:   trigger.CreatedBy,
+			CreatedAt:   stamped,
+		}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-const pendingTriggerColumns = `id,source_key,parent_job_id,pipeline,repo,prompt,COALESCE(vars,''),COALESCE(merge_sha,''),COALESCE(source_url,''),COALESCE(created_by,''),created_at`
-
-func scanPendingTriggers(rows *sql.Rows) ([]PendingTrigger, error) {
-	items := []PendingTrigger{}
-	for rows.Next() {
-		var item PendingTrigger
-		var rawVars, created string
-		if err := rows.Scan(&item.ID, &item.SourceKey, &item.ParentJobID, &item.Pipeline, &item.Repo, &item.Prompt, &rawVars, &item.MergeSHA, &item.SourceURL, &item.CreatedBy, &created); err != nil {
-			return nil, err
-		}
-		vars, err := decodeVars(rawVars)
+func toPendingTriggers(rows []sqlitedb.PendingTrigger, err error) ([]PendingTrigger, error) {
+	if err != nil {
+		return nil, err
+	}
+	items := make([]PendingTrigger, 0, len(rows))
+	for _, row := range rows {
+		vars, err := decodeVars(row.Vars)
 		if err != nil {
 			return nil, err
 		}
-		item.Vars = vars
-		if parsed := database.ParseTime(sql.NullString{String: created, Valid: true}); parsed != nil {
+		item := PendingTrigger{
+			ID:          row.ID,
+			SourceKey:   row.SourceKey,
+			ParentJobID: row.ParentJobID,
+			Pipeline:    row.Pipeline,
+			Repo:        row.Repo,
+			Prompt:      row.Prompt,
+			Vars:        vars,
+			MergeSHA:    row.MergeSha,
+			SourceURL:   row.SourceUrl,
+			CreatedBy:   row.CreatedBy,
+		}
+		if parsed := database.ParseTime(some(row.CreatedAt)); parsed != nil {
 			item.CreatedAt = *parsed
 		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	return items, nil
 }
 
 // PendingTriggers lists all undelivered trigger and on_merge intents, oldest first.
 func (s *Store) PendingTriggers(ctx context.Context) ([]PendingTrigger, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+pendingTriggerColumns+` FROM pending_triggers WHERE delivered_at IS NULL ORDER BY id ASC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanPendingTriggers(rows)
+	return toPendingTriggers(s.pool.ListPendingTriggers(ctx))
 }
 
 // PendingTriggersForParent lists undelivered trigger and on_merge intents for
@@ -89,12 +99,7 @@ func (s *Store) PendingTriggersForParent(ctx context.Context, parentJobID string
 	if parentJobID == "" {
 		return []PendingTrigger{}, nil
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT `+pendingTriggerColumns+` FROM pending_triggers WHERE delivered_at IS NULL AND parent_job_id=? ORDER BY id ASC`, parentJobID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanPendingTriggers(rows)
+	return toPendingTriggers(s.pool.ListParentPendingTriggers(ctx, parentJobID))
 }
 
 // MarkTriggerDelivered records that a pending trigger intent has been delivered
@@ -103,6 +108,5 @@ func (s *Store) MarkTriggerDelivered(ctx context.Context, sourceKey string) erro
 	if sourceKey == "" {
 		return errors.New("source key is required")
 	}
-	_, err := s.q().ExecContext(ctx, `UPDATE pending_triggers SET delivered_at=? WHERE source_key=? AND delivered_at IS NULL`, database.Stamp(s.now()), sourceKey)
-	return err
+	return s.pool.MarkTriggerDelivered(ctx, sqlitedb.MarkTriggerDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), SourceKey: sourceKey})
 }
