@@ -37,7 +37,13 @@ func openSQLite(path string) (*DB, error) {
 	}
 	// The pragmas go in the DSN so that each connection sets them before any
 	// transaction: SQLite ignores foreign_keys inside one.
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	//
+	// _txlock=immediate takes the write lock when a transaction begins. A
+	// deferred transaction that reads and then writes cannot wait for the lock
+	// when another process wrote in between: SQLite returns SQLITE_BUSY at
+	// once, without busy_timeout. Jidoka's CLI commands write to the same file
+	// as a running control plane, so they would fail at random.
+	db, err := sql.Open("sqlite", path+"?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
 	}
