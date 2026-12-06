@@ -2,14 +2,14 @@
 // said in words beside its cron, a file's automation told apart from one saved
 // in Jidoka, and dialogs that trap focus, close on Escape, give focus back and
 // cannot be closed mid-request.
-import { expect, test, type TestContext } from "vitest";
+import { expect, test } from "vitest";
 import React, { act, type ComponentProps } from "react";
-import type { JsonObject } from "@bufbuild/protobuf";
-import { JSDOM } from "jsdom";
-import { renderToStaticMarkup } from "react-dom/server";
-import type { AutomationList } from "@/automations/automation-list";
-import { automation, type Automation, connectFailure, connectReply, connectRequest, isAutomationsCall, isPipelinesCall, isSetupCall, job, JobState, listAutomations, ListAutomationsResponseSchema, listPipelines, ListPipelinesResponseSchema, pipelineSpec, reply } from "./test-fixtures";
-import { query, queryAll } from "./test-dom";
+import type { DescMessage, DescMethodUnary } from "@bufbuild/protobuf";
+import { AutomationList } from "@/automations/automation-list";
+import { AutomationsPage } from "@/automations/automations-page";
+import { automation, AutomationService, job, JobState, pipelineSpec, PipelineService, SetupService, type Automation } from "./test-fixtures";
+import { connectFailure, mockApi } from "./test-api";
+import { active, buttonNamed, click, deferred, eventually, focus, markup, press, query, render, unmount, visit } from "./test-dom";
 
 const now = Date.UTC(2026, 5, 1, 12, 0, 0);
 const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
@@ -20,15 +20,13 @@ const weekdays = automation({ name: "nightly-review", spec: { repository: "acme/
 const unsayable = automation({ name: "odd-hours", spec: { repository: "acme/api", pipeline: "default", schedule: "*/7 * * * *", timezone: "UTC", prompt: "Sweep." }, nextDue: inHours(1), editable: true });
 const manual = automation({ name: "triage", spec: { repository: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Triage errors." }, editable: true });
 
-function listOf(AutomationList: typeof import("@/automations/automation-list").AutomationList, automations: Automation[], props: Partial<ComponentProps<typeof AutomationList>> = {}) {
-  const html = renderToStaticMarkup(React.createElement(AutomationList, { automations, now, canRun: true, onRun() {}, onEdit() {}, onDelete() {}, ...props }));
-  return new JSDOM(html).window.document;
+function listOf(automations: Automation[], props: Partial<ComponentProps<typeof AutomationList>> = {}) {
+  return markup(React.createElement(AutomationList, { automations, now, canRun: true, onRun() {}, onEdit() {}, onDelete() {}, ...props }));
 }
 
-test("a schedule reads in words first, with its cron and timezone, and the cron alone when the words would guess", async context => {
-  const { AutomationList } = await (await import("@/automations/automation-list"));
-  const document = listOf(AutomationList, [weekdays, unsayable, manual]);
-  const row = (name: string) => query(`tr[data-automation="${name}"]`, document);
+test("a schedule reads in words first, with its cron and timezone, and the cron alone when the words would guess", () => {
+  const list = listOf([weekdays, unsayable, manual]);
+  const row = (name: string) => query(`tr[data-automation="${name}"]`, list);
 
   const said = query("[data-schedule]", row("nightly-review"));
   expect(query("[data-schedule-words]", said).textContent).toBe("Weekdays at 09:00");
@@ -46,11 +44,10 @@ test("a schedule reads in words first, with its cron and timezone, and the cron 
   expect(query("[data-override]", row("triage")).textContent).toMatch(/Codex\s*gpt-5-codex/);
 });
 
-test("an automation from a file is badged and read only, and one saved in Jidoka can be edited and deleted", async context => {
-  const { AutomationList } = await (await import("@/automations/automation-list"));
-  const document = listOf(AutomationList, [weekdays, manual]);
-  const file = query('tr[data-automation="nightly-review"]', document);
-  const saved = query('tr[data-automation="triage"]', document);
+test("an automation from a file is badged and read only, and one saved in Jidoka can be edited and deleted", () => {
+  const list = listOf([weekdays, manual]);
+  const file = query('tr[data-automation="nightly-review"]', list);
+  const saved = query('tr[data-automation="triage"]', list);
 
   expect(file.dataset.source).toBe("file");
   const badge = query('[data-slot="badge"][data-source="file"]', file);
@@ -66,101 +63,58 @@ test("an automation from a file is badged and read only, and one saved in Jidoka
   expect(saved.querySelector('[aria-label="Edit triage"]')).toBeTruthy();
   expect(saved.querySelector('[aria-label="Delete triage"]')).toBeTruthy();
 
-  const viewer = listOf(AutomationList, [weekdays, manual], { canRun: false });
+  const viewer = listOf([weekdays, manual], { canRun: false });
   expect(viewer.querySelectorAll("tr[data-automation] button").length, "a viewer starts and changes nothing").toBe(0);
 });
 
-test("the last run is a link to its job with its state as a badge", async context => {
-  const { AutomationList } = await (await import("@/automations/automation-list"));
-  const document = listOf(AutomationList, [weekdays, manual]);
-  const link = query<HTMLAnchorElement>('tr[data-automation="nightly-review"] a[data-last-run]', document);
+test("the last run is a link to its job with its state as a badge", () => {
+  const list = listOf([weekdays, manual]);
+  const link = query<HTMLAnchorElement>('tr[data-automation="nightly-review"] a[data-last-run]', list);
   expect(link.getAttribute("href")).toBe("#/jobs/t_last");
   expect(query("[data-slot=status-badge]", link).dataset.andon).toBe("done");
   expect(query("time", link).textContent).toBe("5m ago");
-  expect(query('tr[data-automation="triage"]', document).textContent).toMatch(/Never/);
+  expect(query('tr[data-automation="triage"]', list).textContent).toMatch(/Never/);
 });
 
-function setupDOM() {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/automations", pretendToBeVisual: true });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "HTMLElement", "Element", "Node", "ShadowRoot", "MouseEvent", "KeyboardEvent", "Event", "CustomEvent", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "localStorage", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  return {
-    dom,
-    cleanup() {
-      dom.window.close();
-      for (const [name, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-        else Reflect.deleteProperty(globalThis, name);
-      }
-    },
-  };
+const { updateAutomation, deleteAutomation, runAutomation } = AutomationService.method;
+
+// serve is the control plane with the given automations on it. Deleting one
+// takes it off the list; the other calls a test makes are answered by what
+// it adds with on.
+function serve(automations: Automation[]) {
+  return mockApi()
+    .on(SetupService.method.listRepositories, () => ({ repositories: ["acme/web", "acme/api"] }))
+    .on(PipelineService.method.listPipelines, () => ({ pipelines: [pipelineSpec({ name: "default" })], defaultPipeline: "default" }))
+    .on(AutomationService.method.listAutomations, () => ({ automations }))
+    .on(deleteAutomation, ({ name }) => {
+      automations = automations.filter(item => item.name !== name);
+      return {};
+    })
+    .on(runAutomation, () => ({ job: { id: "t_started" }, created: true }))
+    .on(updateAutomation, () => ({}));
 }
 
-async function eventually(check: () => void, attempts = 80) {
-  for (let i = 0; i < attempts; i++) {
-    try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  }
-}
-
-async function mount(context: TestContext, automations: Automation[], { onRequest }: { onRequest?: (procedure: string) => Response | Promise<Response> | undefined } = {}) {
-  const { dom, cleanup } = setupDOM();
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    cleanup();
-  });
-  let list = automations;
-  const requests: { procedure: string; message: JsonObject }[] = [];
-  globalThis.fetch = async (url, options = {}) => {
-    const procedure = String(url).split("?")[0].split("/").pop() ?? "";
-    const method = options.method || "GET";
-    if (method === "POST") requests.push({ procedure, message: connectRequest(url, options) });
-    const held = onRequest?.(procedure);
-    if (held) return held;
-    if (isSetupCall(url, "ListRepositories")) return connectReply({ repositories: ["acme/web", "acme/api"] });
-    if (isPipelinesCall(url, "ListPipelines")) return reply(ListPipelinesResponseSchema, listPipelines({ pipelines: [pipelineSpec({ name: "default" })], defaultPipeline: "default" }));
-    if (isAutomationsCall(url, "ListAutomations")) return reply(ListAutomationsResponseSchema, listAutomations(list));
-    if (isAutomationsCall(url, "DeleteAutomation")) {
-      const { name } = connectRequest<{ name: string }>(url, options);
-      list = list.filter(item => item.name !== name);
-      return connectReply({});
-    }
-    if (isAutomationsCall(url, "RunAutomation")) return connectReply({ job: { id: "t_started" }, created: true });
-    if (isAutomationsCall(url, "UpdateAutomation")) return connectReply({});
-    throw new Error(`unexpected ${method} ${url}`);
-  };
-  const { AutomationsPage } = await (await import("@/automations/automations-page"));
-  await act(async () => root.render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} })));
+async function showAutomations() {
+  visit("#/automations");
+  await render(React.createElement(AutomationsPage, { runners: [], onSignedOut() {} }));
   await eventually(() => expect(document.querySelector("tr[data-automation]")).toBeTruthy());
-  return { dom, requests, root };
 }
 
-const press = (dom: JSDOM, element: Element, key: string, init: KeyboardEventInit = {}) => act(async () => { element.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })); });
-const click = (dom: JSDOM, element: Element) => act(async () => { element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true })); });
-const focus = (element: HTMLElement) => act(async () => { element.focus(); });
+// writes are the calls that changed something, with the message as it was sent.
+function writes(api: ReturnType<typeof serve>) {
+  const sent = <I extends DescMessage>(method: DescMethodUnary<I>) => api.calls(method).map(call => ({ procedure: method.name, message: call.wire }));
+  return [...sent(updateAutomation), ...sent(deleteAutomation), ...sent(runAutomation)];
+}
+
 const dialog = () => document.querySelector('[role="dialog"]');
 const openDialog = () => query('[role="dialog"]');
-const active = () => {
-  if (!document.activeElement) throw new Error("nothing has focus");
-  return document.activeElement;
-};
-const buttonWith = (scope: ParentNode, matches: (text: string) => boolean) => {
-  const found = queryAll<HTMLButtonElement>("button", scope).find(button => matches(button.textContent ?? ""));
-  if (!found) throw new Error("no button has that text");
-  return found;
-};
 
-test("Run opens a dialog that holds focus, closes on Escape and gives focus back to Run", { timeout: 30000 }, async context => {
-  const { dom } = await mount(context, [weekdays, manual]);
+test("Run opens a dialog that holds focus, closes on Escape and gives focus back to Run", async () => {
+  serve([weekdays, manual]);
+  await showAutomations();
   const run = query('tr[data-automation="nightly-review"] button[aria-label="Run nightly-review"]');
   await focus(run);
-  await click(dom, run);
+  await click(run);
 
   await eventually(() => expect(dialog()).toBeTruthy());
   await eventually(() => expect(openDialog().contains(document.activeElement), "focus moves into the dialog").toBeTruthy());
@@ -169,109 +123,112 @@ test("Run opens a dialog that holds focus, closes on Escape and gives focus back
   const labelledBy = openDialog().getAttribute("aria-labelledby");
   expect(labelledBy ? document.getElementById(labelledBy)?.textContent ?? "" : "").toMatch(/Run nightly-review/);
 
-  await press(dom, active(), "Escape");
+  await press(active(), "Escape");
   await eventually(() => expect(dialog(), "Escape closes it").toBe(null));
   await eventually(() => expect(document.activeElement === run, "focus returns to the button that opened it").toBeTruthy());
 });
 
-test("New automation opens on its name, and Escape returns focus to the button", { timeout: 30000 }, async context => {
-  const { dom } = await mount(context, [manual]);
-  const create = buttonWith(document, text => text.includes("New automation"));
+test("New automation opens on its name, and Escape returns focus to the button", async () => {
+  serve([manual]);
+  await showAutomations();
+  const create = buttonNamed("New automation");
   await focus(create);
-  await click(dom, create);
+  await click(create);
   await eventually(() => expect(document.activeElement?.id).toBe("automation-edit-name"));
-  await press(dom, active(), "Escape");
+  await press(active(), "Escape");
   await eventually(() => expect(dialog()).toBe(null));
   await eventually(() => expect(document.activeElement === create).toBeTruthy());
 });
 
-test("while a request is out the dialog cannot be closed, and it closes once the request is done", { timeout: 30000 }, async context => {
-  let release: () => void;
-  const held = new Promise<void>(resolve => { release = resolve; });
-  const { dom, requests } = await mount(context, [manual], {
-    onRequest: procedure => (procedure === "UpdateAutomation" ? held.then(() => connectReply({})) : undefined),
+test("while a request is out the dialog cannot be closed, and it closes once the request is done", async () => {
+  const held = deferred<void>();
+  const api = serve([manual]).on(updateAutomation, async () => {
+    await held.promise;
+    return {};
   });
+  await showAutomations();
   const edit = query('button[aria-label="Edit triage"]');
   await focus(edit);
-  await click(dom, edit);
+  await click(edit);
   await eventually(() => expect(document.activeElement?.id).toBe("automation-edit-prompt"));
   await eventually(() => expect(document.querySelectorAll("#automation-edit-repo option").length).toBe(2));
 
-  await click(dom, query('button[type="submit"]', openDialog()));
-  await eventually(() => expect(requests.length).toBe(1));
-  expect(requests[0].procedure).toBe("UpdateAutomation");
+  await click(query('button[type="submit"]', openDialog()));
+  await eventually(() => expect(writes(api).length).toBe(1));
+  expect(writes(api)[0].procedure).toBe("UpdateAutomation");
   const submit = query<HTMLButtonElement>('button[type="submit"]', openDialog());
   expect(submit.disabled).toBe(true);
   expect(submit.getAttribute("aria-busy")).toBe("true");
   expect(submit.textContent).toMatch(/Saving/);
 
-  await press(dom, active(), "Escape");
-  await click(dom, query('button[aria-label="Close"]', openDialog()));
+  await press(active(), "Escape");
+  await click(query('button[aria-label="Close"]', openDialog()));
   expect(dialog(), "Escape and Close do nothing while it saves").toBeTruthy();
-  expect(buttonWith(openDialog(), text => text === "Cancel").disabled).toBe(true);
+  expect(buttonNamed("Cancel", openDialog()).disabled).toBe(true);
 
-  await act(async () => release());
+  await act(async () => held.resolve());
   await eventually(() => expect(dialog(), "the saved dialog closes itself").toBe(null));
   await eventually(() => expect(document.activeElement === edit).toBeTruthy());
 });
 
-test("a run that starts after the page has gone does not pull the person to its job", { timeout: 30000 }, async context => {
-  let release: () => void;
-  const held = new Promise<void>(resolve => { release = resolve; });
-  const { dom, requests, root } = await mount(context, [manual], {
-    onRequest: procedure => (procedure === "RunAutomation" ? held.then(() => connectReply({ job: { id: "t_late" }, created: true })) : undefined),
+test("a run that starts after the page has gone does not pull the person to its job", async () => {
+  const held = deferred<void>();
+  const api = serve([manual]).on(runAutomation, async () => {
+    await held.promise;
+    return { job: { id: "t_late" }, created: true };
   });
-  await click(dom, query('button[aria-label="Run triage"]'));
+  await showAutomations();
+  await click(query('button[aria-label="Run triage"]'));
   await eventually(() => expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2));
-  await click(dom, query('button[type="submit"]', openDialog()));
-  await eventually(() => expect(requests.length).toBe(1));
+  await click(query('button[type="submit"]', openDialog()));
+  await eventually(() => expect(writes(api).length).toBe(1));
 
-  dom.window.location.hash = "#/runners";
-  await act(async () => root.render(null));
-  await act(async () => release());
+  window.location.hash = "#/runners";
+  await unmount();
+  await act(async () => held.resolve());
   await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  expect(dom.window.location.hash).toBe("#/runners");
+  expect(window.location.hash).toBe("#/runners");
 });
 
-test("a failed request leaves the dialog open with the reason, and it closes again", { timeout: 30000 }, async context => {
-  const { dom } = await mount(context, [manual], {
-    onRequest: procedure => (procedure === "UpdateAutomation" ? connectFailure("invalid_argument", "schedule is not a cron expression") : undefined),
-  });
-  await click(dom, query('button[aria-label="Edit triage"]'));
+test("a failed request leaves the dialog open with the reason, and it closes again", async () => {
+  serve([manual]).on(updateAutomation, () => connectFailure("invalid_argument", "schedule is not a cron expression"));
+  await showAutomations();
+  await click(query('button[aria-label="Edit triage"]'));
   await eventually(() => expect(document.querySelectorAll("#automation-edit-repo option").length).toBe(2));
-  await click(dom, query('button[type="submit"]', openDialog()));
+  await click(query('button[type="submit"]', openDialog()));
   await eventually(() => expect(openDialog().querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/schedule is not a cron expression/));
   expect(query<HTMLButtonElement>('button[type="submit"]', openDialog()).disabled, "it can be tried again").toBe(false);
-  await press(dom, active(), "Escape");
+  await press(active(), "Escape");
   await eventually(() => expect(dialog()).toBe(null));
 });
 
-test("Delete asks in place with ConfirmInline, Escape keeps the automation and returns focus to Delete, confirming deletes it", { timeout: 30000 }, async context => {
-  const { dom, requests } = await mount(context, [weekdays, manual]);
+test("Delete asks in place with ConfirmInline, Escape keeps the automation and returns focus to Delete, confirming deletes it", async () => {
+  const api = serve([weekdays, manual]);
+  await showAutomations();
   const rowOrNull = () => document.querySelector('tr[data-automation="triage"]');
   const row = () => query('tr[data-automation="triage"]');
   const remove = query('button[aria-label="Delete triage"]', row());
   await focus(remove);
-  await click(dom, remove);
+  await click(remove);
 
   const confirm = () => row().querySelector('[data-slot="confirm-inline"]');
   const asking = () => query('[data-slot="confirm-inline"]', row());
   await eventually(() => expect(confirm()).toBeTruthy());
   expect(asking().getAttribute("aria-label")).toBe("Delete triage?");
   expect(row().querySelector('button[aria-label="Run triage"]'), "it takes the place of the row's buttons").toBe(null);
-  const keep = buttonWith(asking(), text => text === "Keep");
+  const keep = buttonNamed("Keep", asking());
   expect(document.activeElement === keep, "focus goes to the way back").toBeTruthy();
-  expect(requests, "nothing is deleted yet").toStrictEqual([]);
+  expect(writes(api), "nothing is deleted yet").toStrictEqual([]);
 
-  await press(dom, keep, "Escape");
+  await press(keep, "Escape");
   await eventually(() => expect(confirm()).toBe(null));
   await eventually(() => expect(document.activeElement === row().querySelector(`button[aria-label="Delete triage"]`)).toBeTruthy());
-  expect(requests).toStrictEqual([]);
+  expect(writes(api)).toStrictEqual([]);
 
-  await click(dom, query('button[aria-label="Delete triage"]', row()));
+  await click(query('button[aria-label="Delete triage"]', row()));
   await eventually(() => expect(confirm()).toBeTruthy());
-  await click(dom, buttonWith(asking(), text => text === "Delete"));
-  await eventually(() => expect(requests).toStrictEqual([{ procedure: "DeleteAutomation", message: { name: "triage" } }]));
+  await click(buttonNamed("Delete", asking()));
+  await eventually(() => expect(writes(api)).toStrictEqual([{ procedure: "DeleteAutomation", message: { name: "triage" } }]));
   await eventually(() => expect(rowOrNull(), "the row goes once the list reloads").toBe(null));
   expect(document.querySelector('tr[data-automation="nightly-review"]')).toBeTruthy();
 });

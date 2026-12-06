@@ -4,8 +4,9 @@
 //
 // Every builder takes the generated message's own init type, so renaming a
 // field in api/jidoka/v1 fails the type check where a test sets it.
-import { create, isMessage, toJson, type DescMessage, type JsonObject, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
+import { create, isMessage, toJson, type DescMessage, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { durationFromMs, timestampFromMs, type Timestamp } from "@bufbuild/protobuf/wkt";
+import { connectReply } from "./test-api";
 import * as agentsPb from "@/gen/jidoka/v1/agents_pb";
 import * as automationsPb from "@/gen/jidoka/v1/automations_pb";
 import * as identityPb from "@/gen/jidoka/v1/identity_pb";
@@ -115,33 +116,6 @@ export const runQueue = ({ blocked = [], ...init }: RunQueueInit = {}) => build(
 type ListJobsInit = Omit<Friendly<typeof m.ListJobsResponseSchema>, "jobs" | "counts"> & { jobs?: jobsPb.Job[]; counts?: Friendly<typeof m.JobCountsSchema> };
 
 export const listJobs = ({ jobs = [], counts, ...rest }: ListJobsInit = {}) => build(m.ListJobsResponseSchema, { jobs, total: jobs.length, counts: counts && build(m.JobCountsSchema, counts), ...rest });
-
-// The request a test's fetch got, as the page sent it.
-export type FetchInput = Parameters<typeof fetch>[0];
-
-// listJobsServer answers ListJobs from every job there is, as the API does:
-// by the states and source asked for, as the board (the jobs that are not
-// done, and the latest done ones up to doneLimit) or as a page of the list,
-// with the counts and sources of the source's jobs. Use it as a fetch:
-// `if (isJobsCall(url, "ListJobs")) return serve(url, init)`.
-export const listJobsServer = (jobs: jobsPb.Job[]) => (url: FetchInput, init?: RequestInit) => {
-  const { source = "", states = [], view = "", limit, offset = 0, doneLimit = 20 } = connectRequest<{ source?: string; states?: string[]; view?: string; limit?: number; offset?: number; doneLimit?: number }>(url, init);
-  const wanted = states.map(name => m.JobState[name.replace(/^JOB_STATE_/, "") as keyof typeof m.JobState]);
-  const inSource = jobs.filter(job => !source || job.source === source);
-  const matching = inSource.filter(job => !wanted.length || wanted.includes(job.state));
-  const count = (...of: jobsPb.JobState[]) => inSource.filter(job => of.includes(job.state)).length;
-  const { QUEUED, RUNNING, WAITING, PR_READY, DONE, FAILED, CANCELLED } = m.JobState;
-  const counts = { queued: count(QUEUED), running: count(RUNNING), waiting: count(WAITING), done: count(DONE, PR_READY), failed: count(FAILED), needsPerson: count(PR_READY, WAITING), cancelled: count(CANCELLED) };
-  const sources = [...new Set(jobs.map(job => job.source))];
-  if (view === "JOB_LIST_VIEW_BOARD") {
-    const open = matching.filter(job => [QUEUED, RUNNING, WAITING, PR_READY].includes(job.state));
-    const ended = matching.filter(job => !open.includes(job));
-    const shown = [...open, ...ended.slice(0, doneLimit)];
-    return connectReply(toJson(m.ListJobsResponseSchema, create(m.ListJobsResponseSchema, { jobs: shown, total: matching.length, limit: shown.length, hasMore: ended.length > doneLimit, doneTotal: ended.length, doneLimit, counts, sources })));
-  }
-  const page = matching.slice(offset, offset + (limit ?? matching.length));
-  return connectReply(toJson(m.ListJobsResponseSchema, create(m.ListJobsResponseSchema, { jobs: page, total: matching.length, limit: limit ?? 0, offset, hasMore: offset + page.length < matching.length, counts, sources })));
-};
 
 export const pipelineStep = (init: Friendly<typeof m.PipelineStepSchema> = {}) => build(m.PipelineStepSchema, init);
 
@@ -310,44 +284,3 @@ export const linearSettings = ({ projects = [], teams = [], ...init }: LinearSet
   projects: projects.map(route => build(m.LinearProjectRouteSchema, route)),
   teams: teams.map(route => build(m.LinearTeamRouteSchema, route)),
 });
-
-// isListRunners matches the request the web app makes for the fleet.
-export const isListRunners = (url: FetchInput) => String(url).startsWith("/api/jidoka.v1.RunnerService/ListRunners");
-
-// connectReply answers a Connect call with message, written as protobuf JSON:
-// camelCase names and RFC 3339 timestamps.
-export function connectReply(message: unknown = {}): Response {
-  return new Response(JSON.stringify(message), { status: 200, headers: { "Content-Type": "application/json" } });
-}
-
-const statuses: Record<string, number> = { unauthenticated: 401, permission_denied: 403, not_found: 404, failed_precondition: 400, invalid_argument: 400, already_exists: 409, internal: 500 };
-
-// connectFailure answers a Connect call with an error, as the control plane
-// does: an HTTP status that follows the code, and the code and message in JSON.
-export function connectFailure(code: string, message: string): Response {
-  return new Response(JSON.stringify({ code, message }), { status: statuses[code] ?? 500, headers: { "Content-Type": "application/json" } });
-}
-
-// connectRequest is the message of a request the app made to a Connect method,
-// as protobuf JSON: the query of a GET, the body of a POST. A field left at its
-// default is not in it, so a call with no reason sends no reason. A test that
-// reads fields names the ones it expects: connectRequest<{ jobId: string }>(url, init).
-export function connectRequest<T extends JsonObject = JsonObject>(url: FetchInput, init: RequestInit = {}): T {
-  const { body } = init;
-  if (body) return JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body as BufferSource));
-  return JSON.parse(new URL(String(url), "http://localhost").searchParams.get("message") ?? "{}");
-}
-
-// isJobsCall and isRunsCall match the requests the web app makes to the job and
-// run services; procedure is the method's name, such as "GetJob".
-const isCall = (service: string) => (url: FetchInput, procedure: string) => String(url).startsWith(`/api/jidoka.v1.${service}/${procedure}`);
-export const isJobsCall = isCall("JobService");
-export const isRunsCall = isCall("RunService");
-export const isAutomationsCall = isCall("AutomationService");
-export const isPipelinesCall = isCall("PipelineService");
-export const isIdentityCall = isCall("IdentityService");
-export const isInsightsCall = isCall("InsightsService");
-export const isAgentsCall = isCall("AgentService");
-export const isSetupCall = isCall("SetupService");
-export const isTeamCall = isCall("TeamService");
-export const isTokensCall = isCall("TokenService");

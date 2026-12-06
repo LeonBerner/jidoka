@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { job, JobState, UserRole } from "./test-fixtures";
-
 import type { InboxItem } from "@/inbox";
 import { filterCommands, jobResultLimit, paletteCommands, type PaletteCommand } from "@/palette";
 

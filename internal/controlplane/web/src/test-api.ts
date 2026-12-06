@@ -39,8 +39,9 @@ export function connectFailure(code: string, message: string): Response {
 // A call the app made: its request, parsed by the method's input schema, and the
 // message as the control plane got it, in protobuf JSON, where a field left at
 // its default is not (so a call with no reason sends no reason). Also the HTTP
-// method (a read is a GET), the address, and the signal that aborts it.
-export type Call<I extends DescMessage = DescMessage> = { request: MessageShape<I>; wire: JsonObject; http: string; url: string; signal: AbortSignal | null | undefined };
+// method (a read is a GET), the address, the signal that aborts it, and the name
+// of the method it was made to.
+export type Call<I extends DescMessage = DescMessage> = { procedure: string; request: MessageShape<I>; wire: JsonObject; http: string; url: string; signal: AbortSignal | null | undefined };
 
 // What a handler answers with: the reply, or what it is made from, or a Response
 // for a failure. It may take its time.
@@ -55,6 +56,7 @@ const methods = new Map<string, DescMethodUnary>(services.flatMap(service => ser
 export function mockApi() {
   const handlers = new Map<DescMethodUnary, Handler<DescMessage, DescMessage>>();
   const received = new Map<DescMethodUnary, Call[]>();
+  const everyCall: Call[] = [];
 
   vi.stubGlobal("fetch", async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = String(input);
@@ -63,8 +65,9 @@ export function mockApi() {
     const wire: JsonObject = init.body
       ? JSON.parse(typeof init.body === "string" ? init.body : new TextDecoder().decode(init.body as BufferSource))
       : JSON.parse(new URL(url, "http://localhost").searchParams.get("message") ?? "{}");
-    const call: Call = { request: fromJson(method.input, wire), wire, http: init.method ?? "GET", url, signal: init.signal };
+    const call: Call = { procedure: method.name, request: fromJson(method.input, wire), wire, http: init.method ?? "GET", url, signal: init.signal };
     received.set(method, [...(received.get(method) ?? []), call]);
+    everyCall.push(call);
     const handler = handlers.get(method);
     if (!handler) return connectFailure("internal", `no handler for ${method.name}`);
     const answer = await handler(call.request, call);
@@ -77,10 +80,12 @@ export function mockApi() {
       handlers.set(method as DescMethodUnary, handler as unknown as Handler<DescMessage, DescMessage>);
       return api;
     },
-    // calls are those made to method, oldest first, or every call made.
+    // calls are those made to method, oldest first.
     calls<I extends DescMessage>(method: DescMethodUnary<I>): Call<I>[] {
       return (received.get(method as DescMethodUnary) ?? []) as Call<I>[];
     },
+    // writes are the calls that change something, as [method name, message], oldest first.
+    writes: () => everyCall.filter(call => call.http !== "GET").map(call => [call.procedure, call.wire] as const),
   };
   return api;
 }

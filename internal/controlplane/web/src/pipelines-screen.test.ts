@@ -1,83 +1,45 @@
-import { readdir, readFile } from "node:fs/promises";
-import { expect, test, type TestContext } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import React, { act } from "react";
-import { JSDOM } from "jsdom";
 import { loadScenario, respond } from "../e2e/fixtures.js";
+import { agentSections } from "@/settings/pipelines/agent-sections";
+import { PipelinesPage } from "@/settings/pipelines/pipelines-page";
 import type { StepKind } from "@/settings/pipelines/pipelines";
-import { agent, connectReply, create, isPipelinesCall, StepDefinitionSchema, type FetchInput, type StepDefinition } from "./test-fixtures";
-import { srcDir } from "./test-files";
-import { query, queryAll } from "./test-dom";
+import { kindOf, stepKinds } from "@/settings/pipelines/step-kinds";
+import { clearSettingsCache } from "@/settings/use-resource";
+import mainSource from "./main.tsx?raw";
+import settingsSource from "./settings.ts?raw";
+import shellSource from "./settings/shell.tsx?raw";
+import { agent, create, PipelineService, StepDefinitionSchema, type StepDefinition } from "./test-fixtures";
+import { connectReply } from "./test-api";
+import { appStyles } from "./test-files";
+import { active, buttonNamed, click, deferred, eventually, focus, found, press, query, queryAll, render } from "./test-dom";
 
-function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`no ${what}`);
-  return value;
-}
+beforeEach(clearSettingsCache);
 
-function parent(element: Element): HTMLElement {
-  if (!element.parentElement) throw new Error("no parent element");
-  return element.parentElement;
-}
+const listPipelines = `/api/${PipelineService.typeName}/${PipelineService.method.listPipelines.name}`;
 
-function byId(id: string | null): HTMLElement {
-  const found = id && document.getElementById(id);
-  if (!found) throw new Error(`no element with id ${id}`);
-  return found;
-}
-
-function active(): Element {
-  if (!document.activeElement) throw new Error("nothing has focus");
-  return document.activeElement;
-}
-
-async function eventually(check: () => void, attempts = 80) {
-  for (let i = 0; i < attempts; i++) {
-    try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  }
-}
-
-async function mount(context: TestContext, scenario: string, { answer }: { answer?: (method: string, url: FetchInput) => Promise<Response> | undefined } = {}) {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/settings/pipelines", pretendToBeVisual: true });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "HTMLElement", "Element", "Node", "NodeFilter", "ShadowRoot", "Event", "CustomEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: Reflect.get(dom.window, name) });
-  }
+// mount shows the Pipelines page, its API answered from an e2e fixture
+// scenario, with ListPipelines held until held settles when a test gives one.
+async function mount(scenario: string, { held }: { held?: Promise<Response> } = {}) {
   let fixtures = loadScenario(scenario);
-  globalThis.fetch = async (url, options = {}) => {
-    const held = answer?.(options.method || "GET", url);
-    if (held) return held;
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, options: RequestInit = {}) => {
+    if (held && String(url).startsWith(listPipelines)) return held;
     const { status, body } = respond(fixtures, options.method || "GET", String(url));
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-  };
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
   });
-  (await (await import("@/settings/use-resource"))).clearSettingsCache();
-  const { PipelinesPage } = await (await import("@/settings/pipelines/pipelines-page"));
-  await act(async () => root.render(React.createElement(PipelinesPage, { onSignedOut() {} })));
-  return { dom, switchTo: (next: string) => { fixtures = loadScenario(next); } };
+  await render(React.createElement(PipelinesPage, { onSignedOut() {} }));
+  return { switchTo: (next: string) => { fixtures = loadScenario(next); } };
 }
 
-const click = (dom: JSDOM, element: Element) => act(async () => { element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true })); });
-const press = (dom: JSDOM, element: Element, key: string) => act(async () => { element.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
-const focus = (element: HTMLElement) => act(async () => { element.focus(); });
+const parent = (element: Element) => found(element.parentElement, "parent element");
 const card = (name: string) => query(`[data-pipeline-card="${name}"]`);
 const node = (pipeline: string, step: string) => query<HTMLButtonElement>(`[data-step="${step}"] button`, card(pipeline));
 const dialog = () => document.querySelector('[role="dialog"]');
 const openDialog = () => query('[role="dialog"]');
+const namedBy = (attribute: string) => found(document.getElementById(found(openDialog().getAttribute(attribute), attribute)), `element the dialog's ${attribute} names`);
 const ready = () => eventually(() => expect(document.querySelector("[data-pipeline-card]")).toBeTruthy());
 
-test("every kind of step is named and drawn from one table, and none takes a hue", async () => {
-  const { stepKinds, kindOf } = await (await import("@/settings/pipelines/step-kinds"));
+test("every kind of step is named and drawn from one table, and none takes a hue", () => {
   const steps: Record<StepKind, StepDefinition> = {
     agent: create(StepDefinitionSchema, { name: "implement", run: "jidoka agent implement", scripts: [], agents: [{ name: "implement", harness: "claude" }] }),
     script_agent: create(StepDefinitionSchema, { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "" }], agents: [{ name: "review", harness: "claude" }] }),
@@ -93,8 +55,7 @@ test("every kind of step is named and drawn from one table, and none takes a hue
   for (const kind of Object.values(stepKinds)) expect(Object.keys(kind).sort(), "a kind is a word and an icon, never a colour").toStrictEqual(["icon", "label"]);
 });
 
-test("agents lay out as reusable roles first, with pipeline-specific and unused agents folded behind them", async () => {
-  const { agentSections } = await (await import("@/settings/pipelines/agent-sections"));
+test("agents lay out as reusable roles first, with pipeline-specific and unused agents folded behind them", () => {
   const used = (...pipelines: string[]) => pipelines.map(pipeline => ({ pipeline, step: "work", harness: "claude", model: "" }));
   const agents = [
     agent({ name: "implement", harness: "claude", prompt: "Implement.", uses: used("default", "web") }),
@@ -112,8 +73,8 @@ test("agents lay out as reusable roles first, with pipeline-specific and unused 
   expect(agentSections([])).toStrictEqual([]);
 });
 
-test("a pipeline is a Panel, a strip of numbered steps, and its facts in a description list", { timeout: 30000 }, async context => {
-  await mount(context, "pipelines-detail");
+test("a pipeline is a Panel, a strip of numbered steps, and its facts in a description list", async () => {
+  await mount("pipelines-detail");
   await ready();
   expect(query("[data-settings-sub]").textContent).toBe("5 pipelines and 7 agents.");
   expect(queryAll("[data-pipeline-card]").map(panel => panel.dataset.pipelineCard)).toStrictEqual(["default", "reviewed", "schema-change", "web", "neon"]);
@@ -151,8 +112,8 @@ test("a pipeline is a Panel, a strip of numbered steps, and its facts in a descr
   expect(card("reviewed").querySelector("[data-slot=description-list]"), "a pipeline with nothing to say draws no list").toBe(null);
 });
 
-test("a step opens in a dialog that holds focus, shows the step as selected, closes on Escape and gives focus back", { timeout: 30000 }, async context => {
-  const { dom } = await mount(context, "pipelines-detail");
+test("a step opens in a dialog that holds focus, shows the step as selected, closes on Escape and gives focus back", async () => {
+  await mount("pipelines-detail");
   await ready();
   const checkout = node("neon", "checkout");
   expect(checkout.getAttribute("aria-label")).toBe("Inspect step 1, checkout (Shell)");
@@ -161,11 +122,11 @@ test("a step opens in a dialog that holds focus, shows the step as selected, clo
   expect(dialog(), "nothing is open until a step is chosen").toBe(null);
 
   await focus(checkout);
-  await click(dom, checkout);
+  await click(checkout);
   await eventually(() => expect(dialog()).toBeTruthy());
   await eventually(() => expect(openDialog().contains(document.activeElement), "focus moves into the dialog").toBeTruthy());
-  expect(byId(openDialog().getAttribute("aria-labelledby")).textContent).toBe("Step 1, checkout");
-  expect(byId(openDialog().getAttribute("aria-describedby")).textContent).toMatch(/Shell step in neon/);
+  expect(namedBy("aria-labelledby").textContent).toBe("Step 1, checkout");
+  expect(namedBy("aria-describedby").textContent).toMatch(/Shell step in neon/);
   expect(checkout.getAttribute("aria-expanded")).toBe("true");
   expect(checkout.dataset.selected, "the step whose dialog is open is selected").toBe("true");
   expect(openDialog().textContent).toMatch(/factory\/scripts\/checkout\.sh/);
@@ -173,18 +134,18 @@ test("a step opens in a dialog that holds focus, shows the step as selected, clo
   expect(openDialog().textContent).toMatch(/Timeout5m/);
   expect(openDialog().querySelector("input, textarea"), "nothing here edits the factory").toBe(null);
 
-  await press(dom, active(), "Escape");
+  await press(active(), "Escape");
   await eventually(() => expect(dialog(), "Escape closes it").toBe(null));
   await eventually(() => expect(document.activeElement === checkout, "focus returns to the step").toBeTruthy());
   expect(checkout.getAttribute("aria-expanded")).toBe("false");
   expect(checkout.dataset.selected).toBe(undefined);
 });
 
-test("the dialog of an agent step shows its overridden harness, front matter and prompt; a gate and a trigger show theirs", { timeout: 30000 }, async context => {
-  const { dom } = await mount(context, "pipelines-detail");
+test("the dialog of an agent step shows its overridden harness, front matter and prompt; a gate and a trigger show theirs", async () => {
+  await mount("pipelines-detail");
   await ready();
 
-  await click(dom, node("neon", "implement"));
+  await click(node("neon", "implement"));
   await eventually(() => expect(dialog()).toBeTruthy());
   const step = query("[data-step-agent=implement]", openDialog());
   expect(step.textContent).toMatch(/factory\/agents\/implement\.md/);
@@ -193,25 +154,25 @@ test("the dialog of an agent step shows its overridden harness, front matter and
   expect(step.textContent).toMatch(/harness: claude\s*model: opus/);
   expect(step.textContent).toMatch(/Prompt/);
   expect(openDialog().querySelector("[data-slot=badge] [data-slot=badge]")).toBe(null);
-  await press(dom, active(), "Escape");
+  await press(active(), "Escape");
   await eventually(() => expect(dialog()).toBe(null));
 
-  await click(dom, node("schema-change", "approve-migration"));
+  await click(node("schema-change", "approve-migration"));
   await eventually(() => expect(dialog()).toBeTruthy());
   expect(openDialog().textContent).toMatch(/Timeout1d|Timeout24h/);
   expect(openDialog().textContent).toMatch(/Gate messageApply this backfill to production\?/);
   expect(openDialog().textContent).toMatch(/Details fileplan\.md/);
-  await press(dom, active(), "Escape");
+  await press(active(), "Escape");
   await eventually(() => expect(dialog()).toBe(null));
 
-  await click(dom, node("schema-change", "notify-web"));
+  await click(node("schema-change", "notify-web"));
   await eventually(() => expect(dialog()).toBeTruthy());
   expect(openDialog().textContent).toMatch(/Target pipelineweb/);
   expect(openDialog().textContent, "inputs read in alphabetical order").toMatch(/Inputsenv\s*stagingregion\s*eu-west/);
 });
 
-test("an agent is a disclosure that opens to its file, where it runs and its prompt; what is folded away stays out of the page until opened", { timeout: 30000 }, async context => {
-  const { dom } = await mount(context, "pipelines-detail");
+test("an agent is a disclosure that opens to its file, where it runs and its prompt; what is folded away stays out of the page until opened", async () => {
+  await mount("pipelines-detail");
   await ready();
   const rows = queryAll("[data-agent-group]");
   expect(rows.map(row => row.dataset.agentGroup), "the reusable roles lead").toStrictEqual(["implement", "merge-gate", "publish"]);
@@ -220,7 +181,7 @@ test("an agent is a disclosure that opens to its file, where it runs and its pro
   expect(query("summary", implement).textContent).toMatch(/implement2 variantsimplement, implement-neon/);
   expect(implement.querySelector("[data-variant]"), "closed, it holds nothing").toBe(null);
 
-  await click(dom, query("summary", implement));
+  await click(query("summary", implement));
   expect(implement.open).toBe(true);
   const variants = queryAll("[data-variant]", implement);
   expect(variants.map(variant => variant.dataset.variant)).toStrictEqual(["implement", "implement-neon"]);
@@ -231,7 +192,7 @@ test("an agent is a disclosure that opens to its file, where it runs and its pro
   expect(implement.textContent).toMatch(/Shared prompt/);
 
   const single = query<HTMLDetailsElement>("details", rows[1]);
-  await click(dom, query("summary", single));
+  await click(query("summary", single));
   expect(single.textContent).toMatch(/factory\/agents\/merge-gate\.md/);
   expect(single.textContent).toMatch(/Used byWhere merge-gate runs|Used by/);
   expect(queryAll("[data-use]", single).map(use => query("code", use).textContent)).toStrictEqual(["default", "reviewed", "web"]);
@@ -242,14 +203,14 @@ test("an agent is a disclosure that opens to its file, where it runs and its pro
   expect(document.querySelector('[aria-label="Unused agents"]')).toBe(null);
 
   const [specific, unused] = queryAll<HTMLDetailsElement>("[data-agents] > [data-slot=panel-section] > details");
-  await click(dom, query("summary", specific));
+  await click(query("summary", specific));
   expect(query('[aria-label="Agents only in reviewed"]').textContent).toMatch(/review.*Codex.*gpt-5-codex.*reviewed/);
-  await click(dom, query("summary", unused));
+  await click(query("summary", unused));
   expect(query('[aria-label="Unused agents"]').textContent).toMatch(/triageCodex default.*No pipeline/);
 });
 
-test("factory files that are out of date get a Banner that says which and what to run", { timeout: 30000 }, async context => {
-  await mount(context, "pipelines-detail");
+test("factory files that are out of date get a Banner that says which and what to run", async () => {
+  await mount("pipelines-detail");
   await eventually(() => expect(document.querySelector("[data-factory-warning]")).toBeTruthy());
   const warning = query("[data-factory-warning]");
   expect(warning.dataset.slot).toBe("banner");
@@ -261,8 +222,8 @@ test("factory files that are out of date get a Banner that says which and what t
   expect(warning.textContent).not.toMatch(/\(outdated\)/);
 });
 
-test("with nothing in the factory the page says what belongs here, twice, and offers no figure", { timeout: 30000 }, async context => {
-  await mount(context, "no-factory");
+test("with nothing in the factory the page says what belongs here, twice, and offers no figure", async () => {
+  await mount("no-factory");
   await eventually(() => expect(document.querySelectorAll("[data-slot=empty-state]").length).toBe(2));
   expect(queryAll("[data-slot=empty-state] h2").map(title => title.textContent)).toStrictEqual(["No pipelines yet", "No agents yet"]);
   expect(query("[data-slot=empty-state]").textContent).toMatch(/factory\/pipelines\/.*jidoka reload/);
@@ -271,23 +232,22 @@ test("with nothing in the factory the page says what belongs here, twice, and of
   expect(document.querySelector("[data-hairline]")).toBe(null);
 });
 
-test("a failed load is an ErrorBanner with Retry, and Retry loads the page", { timeout: 30000 }, async context => {
-  const { dom, switchTo } = await mount(context, "error");
+test("a failed load is an ErrorBanner with Retry, and Retry loads the page", async () => {
+  const { switchTo } = await mount("error");
   await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBeTruthy());
   const banner = query("[data-slot=error-banner]");
   expect(banner.textContent).toMatch(/Couldn’t load the pipelines/);
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(document.querySelector("[data-pipeline-card]")).toBe(null);
   switchTo("factory");
-  await click(dom, required(queryAll("button", banner).find(button => button.textContent === "Retry"), "Retry button"));
+  await click(buttonNamed("Retry", banner));
   await eventually(() => expect(document.querySelectorAll("[data-pipeline-card]").length).toBe(4));
   expect(document.querySelector("[data-slot=error-banner]")).toBe(null);
 });
 
-test("while the factory loads the page shows its own layout: pipeline panels with steps in a row, then agent rows", { timeout: 30000 }, async context => {
-  let release = () => {};
-  const held = new Promise<Response>(resolve => { release = () => resolve(connectReply()); });
-  await mount(context, "factory", { answer: (method, url) => (isPipelinesCall(url, "ListPipelines") ? held : undefined) });
+test("while the factory loads the page shows its own layout: pipeline panels with steps in a row, then agent rows", async () => {
+  const held = deferred<Response>();
+  await mount("factory", { held: held.promise });
   const loading = query("[data-settings-skeleton]");
   expect(loading.getAttribute("role")).toBe("status");
   expect(loading.getAttribute("aria-busy")).toBe("true");
@@ -296,16 +256,14 @@ test("while the factory loads the page shows its own layout: pipeline panels wit
   expect(loading.querySelectorAll("[data-skeleton-row]").length).toBe(3);
   expect(loading.querySelectorAll("[data-slot=skeleton][aria-hidden=true]").length, "a skeleton says nothing to a screen reader").toBe(loading.querySelectorAll("[data-slot=skeleton]").length);
   expect(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the line under the title holds its height").toBeTruthy();
-  await act(async () => release());
+  await act(async () => held.resolve(connectReply()));
 });
 
-test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", async () => {
-  const folder = "./settings/pipelines/";
-  const files = (await readdir(new URL(folder, srcDir))).map(name => folder + name);
-  files.push("./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx");
+test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", () => {
+  const sources = import.meta.glob<string>(["./settings/pipelines/*", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx"], { query: "?raw", import: "default", eager: true });
   const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|ticket-meta|label|panel|preset-[\w-]+|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
-  for (const file of files) {
-    const code = (await readFile(new URL(file, srcDir), "utf8")).replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  for (const [file, source] of Object.entries(sources)) {
+    const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
     expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);
     expect(code, `${file} has a raw length or an inline style`).not.toMatch(/\d(?:px|rem)\b|style=\{/);
@@ -313,19 +271,15 @@ test("Pipelines draws on the tokens alone: no legacy class, colour literal or le
     // pipelines.ts is where the kinds are classified, and so where they are named.
     if (!file.endsWith("/pipelines.ts")) expect(code, `${file} branches on a step kind the table already names`).not.toMatch(/kind === "(?:gate|trigger|shell|agent)"/);
   }
-  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
-  expect(styles, "the screen's styles.css blocks are gone").not.toMatch(/\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/);
-  await expect(readFile(new URL("./settings-pages.jsx", srcDir)), "the old page is gone").rejects.toThrow();
+  expect(appStyles, "the screen's styles.css blocks are gone").not.toMatch(/\.(?:preset-|pipeline|inspector|step-|agent-|runner-label)/);
+  expect(Object.keys(import.meta.glob("./settings-pages.jsx")), "the old page is gone").toStrictEqual([]);
 });
 
-test("with Pipelines the last screen on the tokens, the legacy layer is gone: its theme, element styles, components and region", async () => {
-  const styles = await readFile(new URL("./styles.css", srcDir), "utf8");
-  expect(styles).not.toMatch(/Legacy theme|--legacy-|--(?:background|surface|muted|foreground|primary|danger):|\.settings-body|\.page\b|\.pill\b|@keyframes run-spin|\[data-tokens\]/);
-  expect(styles, "the page's ground and type are the tokens'").toMatch(/^body \{[^}]*var\(--color-background-body\)[^}]*var\(--font-sans\)/m);
-  for (const gone of ["./components/legacy/button.jsx", "./components/legacy/error-banner.jsx", "./components/legacy/select.jsx", "./settings/legacy.jsx"]) {
-    await expect(readFile(new URL(gone, srcDir)), gone).rejects.toThrow();
-  }
-  expect(await readFile(new URL("./main.tsx", srcDir), "utf8"), "the legacy face is no longer loaded").not.toMatch(/fontsource-variable\/inter/);
-  expect(await readFile(new URL("./settings/shell.tsx", srcDir), "utf8")).not.toMatch(/onTokens|settings-body/);
-  expect(await readFile(new URL("./settings.ts", srcDir), "utf8")).not.toMatch(/settingsPageOnTokens/);
+test("with Pipelines the last screen on the tokens, the legacy layer is gone: its theme, element styles, components and region", () => {
+  expect(appStyles).not.toMatch(/Legacy theme|--legacy-|--(?:background|surface|muted|foreground|primary|danger):|\.settings-body|\.page\b|\.pill\b|@keyframes run-spin|\[data-tokens\]/);
+  expect(appStyles, "the page's ground and type are the tokens'").toMatch(/^body \{[^}]*var\(--color-background-body\)[^}]*var\(--font-sans\)/m);
+  expect(Object.keys(import.meta.glob(["./components/legacy/button.jsx", "./components/legacy/error-banner.jsx", "./components/legacy/select.jsx", "./settings/legacy.jsx"])), "the legacy components and layer are gone").toStrictEqual([]);
+  expect(mainSource, "the legacy face is no longer loaded").not.toMatch(/fontsource-variable\/inter/);
+  expect(shellSource).not.toMatch(/onTokens|settings-body/);
+  expect(settingsSource).not.toMatch(/settingsPageOnTokens/);
 });

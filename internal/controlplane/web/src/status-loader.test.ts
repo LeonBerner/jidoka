@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { createStatusLoader, type StatusResult } from "./status-loader";
+import { deferred } from "./test-dom";
 
 test("an older success cannot replace a newer request failure", async () => {
   const first = deferred<{ tickets: never[] }>();
@@ -17,13 +18,3 @@ test("an older success cannot replace a newer request failure", async () => {
 
   expect(applied).toStrictEqual([{ kind: "error", message: "newer request failed" }]);
 });
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}

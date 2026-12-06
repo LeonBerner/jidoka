@@ -4,13 +4,13 @@
 // the contract does not have: renaming a field in api/jidoka/v1 fails here, not
 // as a blank screen in the browser.
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { fromJson, type DescMessage, type JsonValue } from "@bufbuild/protobuf";
 import { loadScenario, parseKey, respond, type FixtureResponse, type Scenario } from "../e2e/fixtures.js";
-import { srcDir } from "./test-files";
-
 import * as schemas from "./test-fixtures";
-const fixtureDir = new URL("../e2e/fixtures/", srcDir);
+
+const fixtureDir = join(import.meta.dirname, "../e2e/fixtures");
 const scenarios = readdirSync(fixtureDir).filter(name => name.endsWith(".json"));
 
 // schemaNamed is the generated schema called name, if the contract has one.
@@ -22,7 +22,7 @@ function schemaNamed(name: string): DescMessage | undefined {
 const procedureOf = (pathname: string) => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService)\/(\w+)$/)?.[1];
 
 for (const file of scenarios) {
-  const { responses }: { responses: Record<string, FixtureResponse> } = JSON.parse(readFileSync(new URL(file, fixtureDir), "utf8"));
+  const { responses }: { responses: Record<string, FixtureResponse> } = JSON.parse(readFileSync(join(fixtureDir, file), "utf8"));
   for (const [key, response] of Object.entries(responses)) {
     const { pathname, message } = parseKey(key);
     const procedure = procedureOf(pathname);

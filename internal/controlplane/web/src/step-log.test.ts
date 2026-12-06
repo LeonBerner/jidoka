@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { at, create, AgentRefSchema, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
+import { at, create, utf8, AgentRefSchema, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
 import { blankStep, executionDuration, gateDecisionNote, groupExecutions, latestAction, noStepsNote, outputLimit, pipeline, pollEvents, runSpend, runStatus, spend, stepStateName, stepTime, steps, stitchExecution, type PipelineNode } from "@/step-log";
 
 const output = processOutput;
@@ -73,13 +73,13 @@ test("200 kB of output keeps its last 64 kB and says it was trimmed", () => {
 });
 
 test("a multibyte character split across chunks decodes whole", () => {
-  const bytes = Buffer.from("é");
-  const events = [started("plan"), output(new Uint8Array(bytes.subarray(0, 1))), output(new Uint8Array(bytes.subarray(1)))];
+  const bytes = utf8("é");
+  const events = [started("plan"), output(bytes.slice(0, 1)), output(bytes.slice(1))];
   expect(steps(events, [], RunState.RUNNING)[0].output).toBe("é");
 });
 
 test("the bytes of an event are its output, each stream decoded on its own", () => {
-  const events = [started("plan"), output("out ", "stdout"), output("err\n", "stderr"), output("done\n", "stdout"), runEvent({ type: "process.exit", message: "ignored", data: new TextEncoder().encode("not output") })];
+  const events = [started("plan"), output("out ", "stdout"), output("err\n", "stderr"), output("done\n", "stdout"), runEvent({ type: "process.exit", message: "ignored", data: utf8("not output") })];
   expect(steps(events, [], RunState.RUNNING)[0].output).toBe("out err\ndone\n");
   expect(steps([output("before any step\n")], [], RunState.RUNNING).length, "output before a step starts belongs to none").toBe(0);
 });

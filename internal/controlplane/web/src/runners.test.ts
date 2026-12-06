@@ -1,18 +1,14 @@
 import { expect, test } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesses, runnerKindLabel, runnerLabels, runnerOnline, runnerStartCommand, stalled } from "@/runners/fleet";
+import { SlotMeter } from "@/runners/runner-row";
+import { RunnersPage } from "@/runners/runners-page";
 import { runner, runQueue, UserRole } from "./test-fixtures";
-
-
-async function load() {
-  const [fleet, page, row] = await Promise.all([import("@/runners/fleet"), import("@/runners/runners-page"), import("@/runners/runner-row")]);
-  return { ...fleet, ...page, ...row };
-}
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
 
-test("Runners shows each runner and when it last made contact", async context => {
-  const { RunnersPage, runnerConfigSnippet, runnerOnline, runnerStartCommand } = await load();
+test("Runners shows each runner and when it last made contact", () => {
   const now = Date.parse("2026-10-15T20:00:00Z");
   expect(runnerOnline(runner({ lastContact: "2026-10-15T19:59:00Z" }), now)).toBe(true);
   expect(runnerOnline(runner({ lastContact: "2026-10-15T19:58:00Z" }), now)).toBe(false);
@@ -30,8 +26,7 @@ test("Runners shows each runner and when it last made contact", async context =>
   expect(emptyMember).toMatch(/jidoka runner start/);
 });
 
-test("Runners shows where each runner runs, its slots and what it is doing", async context => {
-  const { RunnersPage, runnerKindLabel } = await load();
+test("Runners shows where each runner runs, its slots and what it is doing", () => {
   expect(runnerKindLabel("local")).toBe("Local");
   expect(runnerKindLabel("kubernetes")).toBe("Kubernetes");
   expect(runnerKindLabel("docker")).toBe("Docker");
@@ -53,8 +48,7 @@ test("Runners shows where each runner runs, its slots and what it is doing", asy
   expect(html).not.toMatch(/cannot start/);
 });
 
-test("the queue line says how many runs wait and for how long", async context => {
-  const { queueLine, stalled } = await load();
+test("the queue line says how many runs wait and for how long", () => {
   const now = Date.parse("2026-11-10T09:01:00Z");
   expect(queueLine(undefined, now)).toBe("");
   expect(queueLine(runQueue({ waiting: 0 }), now)).toBe("");
@@ -66,8 +60,7 @@ test("the queue line says how many runs wait and for how long", async context =>
   expect(stalled([], runQueue({ waiting: 0 }), now)).toBe(false);
 });
 
-test("the slot meter is one compact bar and the count in words, at any size", async context => {
-  const { SlotMeter } = await load();
+test("the slot meter is one compact bar and the count in words, at any size", () => {
   const meter = renderToStaticMarkup(React.createElement(SlotMeter, { busy: 2, slots: 4 }));
   expect(meter).toMatch(/data-slot="meter"/);
   expect(meter).toMatch(/>2 of 4 slots busy</);
@@ -77,8 +70,7 @@ test("the slot meter is one compact bar and the count in words, at any size", as
   expect(large).toMatch(/width:25%/);
 });
 
-test("Runners shows the agent harnesses each runner has", async context => {
-  const { RunnersPage, runnerHarnesses } = await load();
+test("Runners shows the agent harnesses each runner has", () => {
   expect(runnerHarnesses(runner({ harnesses: ["steps", "agy", "claude"] }))).toStrictEqual(["agy", "claude"]);
   expect(runnerHarnesses(runner({ harnesses: ["steps"] }))).toStrictEqual([]);
   const html = renderToStaticMarkup(React.createElement(RunnersPage, { loaded: true, runners: [runner({ name: "vm", harnesses: ["steps", "agy", "claude"], lastContact: new Date().toISOString() }), runner({ name: "old", harnesses: ["steps"], lastContact: new Date().toISOString() })] }));
@@ -86,8 +78,7 @@ test("Runners shows the agent harnesses each runner has", async context => {
   expect((html.match(/data-runner-harnesses/g) || []).length).toBe(1);
 });
 
-test("Runners says which harness queued runs wait for, and offers to remove idle offline runners", async context => {
-  const { RunnersPage, harnessWaits, removable } = await load();
+test("Runners says which harness queued runs wait for, and offers to remove idle offline runners", () => {
   expect(harnessWaits(undefined)).toStrictEqual([]);
   expect(harnessWaits(runQueue({ waiting: 3, blocked: [{ harnesses: ["codex"], waiting: 2 }, { harnesses: ["agy", "claude"], waiting: 1 }] }))).toStrictEqual([
     "2 runs are waiting for a runner with Codex",
@@ -115,8 +106,7 @@ test("Runners says which harness queued runs wait for, and offers to remove idle
   expect(clear).not.toMatch(/waiting for a runner with/);
 });
 
-test("Runners shows each runner's label pills and missing label warnings", async context => {
-  const { RunnersPage, runnerLabels, harnessWaits } = await load();
+test("Runners shows each runner's label pills and missing label warnings", () => {
   expect(runnerLabels(runner({ labels: ["arm64", "macos"] }))).toStrictEqual(["arm64", "macos"]);
   expect(runnerLabels(runner({}))).toStrictEqual([]);
   expect(harnessWaits(runQueue({ waiting: 2, blocked: [{ labels: ["gpu"], waiting: 1 }, { harnesses: ["codex"], labels: ["arm64", "macos"], waiting: 1 }] }))).toStrictEqual([

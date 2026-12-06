@@ -29,7 +29,7 @@ export function queryAll<T extends Element = HTMLElement>(selector: string, scop
   return [...scope.querySelectorAll<T>(selector)];
 }
 
-export const byId = (id: string | null) => found(id && document.getElementById(id), `element with id ${id}`);
+export const byId = (id: string | null) => found(id === null ? null : document.getElementById(id), `element with id ${id}`);
 
 export const active = () => found(document.activeElement, "focused element");
 
@@ -55,6 +55,16 @@ export function setValue(element: HTMLInputElement | HTMLTextAreaElement | HTMLS
     element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
   });
 }
+
+export const hover = (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+
+// navigate follows a link to another page of the app, as the address bar would.
+// The app listens for hashchange, which jsdom fires a task later; it is fired
+// inside act so the page has moved on when this returns.
+export const navigate = (hash: string) => act(async () => {
+  window.location.hash = hash;
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+});
 
 // selectTab picks a tab the way a pointer does: Radix tabs switch on
 // mousedown, not click.

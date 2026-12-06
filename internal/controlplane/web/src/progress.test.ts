@@ -5,9 +5,8 @@ import { getJob, job, JobState, run, runner, runnerJob, RunState, StepState } fr
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 
-
 // The board and the job page are rendered as HTML, as the browser first gets them.
-test("a running job shows its step, how long it has run and what it is doing", { timeout: 30000 }, async () => {
+test("a running job shows its step, how long it has run and what it is doing", () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
   const running = job({ id: "t_1", title: "Center the toasts", repository: "owner/repo", pipeline: "default", state: JobState.RUNNING, createdAt: minutesAgo(9), updatedAt: minutesAgo(1) });
   const progress = runnerJob({ runId: "run_1", jobId: "t_1", startedAt: minutesAgo(9), step: "work", stepStartedAt: minutesAgo(7), action: "Run go test ./..." });
@@ -22,7 +21,7 @@ test("a running job shows its step, how long it has run and what it is doing", {
   expect(quiet, "a job with no progress yet shows none").not.toMatch(/data-now-doing/);
 });
 
-test("a run that saved its change as a patch offers it from the job page", async () => {
+test("a run that saved its change as a patch offers it from the job page", () => {
   const now = new Date().toISOString();
   const failed = job({ id: "t_1", title: "Use Postgres", repository: "owner/repo", pipeline: "default", state: JobState.FAILED, createdAt: now, updatedAt: now });
   const publish = { id: "run_1", state: RunState.FAILED, startedAt: now, endedAt: now, steps: [{ name: "publish", state: StepState.FAILED }] };
@@ -32,7 +31,7 @@ test("a run that saved its change as a patch offers it from the job page", async
   expect(page(false), "a run with no patch offers none").not.toMatch(/data-attempt-patch/);
 });
 
-test("a queued job names the harness no online runner has", async () => {
+test("a queued job names the harness no online runner has", () => {
   const now = new Date().toISOString();
   const queued = job({ id: "t_1", title: "Review it", repository: "owner/repo", pipeline: "review", state: JobState.QUEUED, createdAt: now, updatedAt: now });
   const waiting = run({ id: "run_1", state: RunState.QUEUED });

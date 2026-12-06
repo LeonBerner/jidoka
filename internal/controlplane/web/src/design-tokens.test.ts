@@ -1,20 +1,20 @@
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
-import { srcDir } from "./test-files";
+import { appStyles } from "./test-files";
 
 // The design system's tokens live in docs/design-system/tokens.css. These
 // tests hold every colour pair the system promises to WCAG AA, in both themes.
 
-const tokensURL = new URL("../../../../docs/design-system/tokens.css", srcDir);
+const docs = readFileSync(join(import.meta.dirname, "../../../../docs/design-system/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const states = ["stopped", "attention", "running", "queued", "done", "cancelled"];
 const surfaces = ["sunken", "body", "surface", "overlay", "hover"];
 
-async function themes() {
-  const css = (await readFile(tokensURL, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+function themes() {
   const block = (selector: string) => {
-    const start = css.indexOf(`${selector} {`);
+    const start = docs.indexOf(`${selector} {`);
     expect(start, `${selector} block`).not.toBe(-1);
-    return Object.fromEntries([...css.slice(start, css.indexOf("}", start)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+    return Object.fromEntries([...docs.slice(start, docs.indexOf("}", start)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   };
   return { dark: block(`:root, [data-theme="dark"]`), light: block(`[data-theme="light"]`) };
 }
@@ -52,8 +52,8 @@ function atLeast(theme: Record<string, string>, name: string, fg: string, bg: st
   expect(got >= ratio, `${name}: ${fg} on ${bg} is ${got.toFixed(2)}:1, needs ${ratio}:1`).toBeTruthy();
 }
 
-test("every job state has a solid, a tint and a foreground in both themes, inside sRGB", async () => {
-  for (const [name, theme] of Object.entries(await themes())) {
+test("every job state has a solid, a tint and a foreground in both themes, inside sRGB", () => {
+  for (const [name, theme] of Object.entries(themes())) {
     for (const state of states) {
       for (const suffix of ["", "-tint", "-fg"]) {
         const token = `--status-${state}${suffix}`;
@@ -64,8 +64,8 @@ test("every job state has a solid, a tint and a foreground in both themes, insid
   }
 });
 
-test("status text passes AA on its tint and on every surface; the solid passes 3:1 as a graphic", async () => {
-  for (const [name, theme] of Object.entries(await themes())) {
+test("status text passes AA on its tint and on every surface; the solid passes 3:1 as a graphic", () => {
+  for (const [name, theme] of Object.entries(themes())) {
     for (const state of states) {
       atLeast(theme, name, `--status-${state}-fg`, `--status-${state}-tint`, 4.5);
       for (const surface of surfaces) {
@@ -76,8 +76,8 @@ test("status text passes AA on its tint and on every surface; the solid passes 3
   }
 });
 
-test("every ink passes AA on every surface, and controls and focus stand out", async () => {
-  for (const [name, theme] of Object.entries(await themes())) {
+test("every ink passes AA on every surface, and controls and focus stand out", () => {
+  for (const [name, theme] of Object.entries(themes())) {
     for (const surface of surfaces) {
       for (const text of ["primary", "secondary", "tertiary"]) atLeast(theme, name, `--color-text-${text}`, `--color-background-${surface}`, 4.5);
       atLeast(theme, name, "--focus-outline-color", `--color-background-${surface}`, 3);
@@ -100,13 +100,11 @@ function declarations(css: string, opener: string) {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/\s+/g, " ")]));
 }
 
-test("the app's tokens are the design system's, in both themes", async () => {
-  const docs = (await readFile(tokensURL, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+test("the app's tokens are the design system's, in both themes", () => {
   const scales = docs.slice(docs.indexOf(`[data-theme="light"] {`));
-  const app = await readFile(new URL("./styles.css", srcDir), "utf8");
   // --animate-spin-running is Tailwind's animation utility, built from --duration-spin.
-  const { "--animate-spin-running": spin, ...appDark } = declarations(app, "@theme static {");
+  const { "--animate-spin-running": spin, ...appDark } = declarations(appStyles, "@theme static {");
   expect(spin.includes("var(--duration-spin)"), "the running icon turns at --duration-spin").toBeTruthy();
   expect(appDark).toStrictEqual({ ...declarations(docs, `:root, [data-theme="dark"] {`), ...declarations(scales, ":root {") });
-  expect(declarations(app, "@media (prefers-color-scheme: light) {")).toStrictEqual(declarations(docs, `[data-theme="light"] {`));
+  expect(declarations(appStyles, "@media (prefers-color-scheme: light) {")).toStrictEqual(declarations(docs, `[data-theme="light"] {`));
 });

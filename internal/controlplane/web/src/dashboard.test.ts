@@ -1,10 +1,9 @@
 import { expect, test } from "vitest";
-import React, { act } from "react";
-import { JSDOM } from "jsdom";
-import { connectRequest, isInsightsCall } from "./test-fixtures";
-
+import React from "react";
 import * as c from "./test-fixtures";
-import { query, queryAll } from "./test-dom";
+import { mockApi } from "./test-api";
+import { buttonNamed, click, eventually, found, hover, query, queryAll, render, selectTab, setValue } from "./test-dom";
+import { DashboardPage } from "@/dashboard/dashboard-page";
 import {
   autoMergeRate, availableRepos, dailyTouchTrend, dashboardEmptyState, dayLabel, detailParts, doneRate, emptyNote, formatCostPerPR,
   formatMedianCost, formatMillis, formatPercent, formatRatio, formatSpend, formatTokens, formatUSD,
@@ -14,12 +13,6 @@ import {
 } from "@/dashboard";
 
 type StatsInit = NonNullable<Parameters<typeof c.stats>[0]>;
-
-// found is what a search turned up, or a failure that names the miss.
-function found<T>(item: T | undefined): T {
-  if (item === undefined) throw new Error("nothing matches");
-  return item;
-}
 
 test("chart tops are round numbers above the data", () => {
   expect(niceMax(0)).toBe(1);
@@ -197,121 +190,99 @@ test("merge gate helpers compute auto-merge rate and risk summary", () => {
   expect(mergeGateRiskParts(null)).toBe("");
 });
 
-test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spending, and filter by repo", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
-  const asked: { days: number; repository: string }[] = [];
-  const makeStats = (days: number, repo: string): StatsInit => {
-    const onlyUnmetered = repo === "owner/unmetered";
-    const daily = Array.from({ length: days }, (_, index) => ({
-      day: `2026-11-${String(index + 1).padStart(2, "0")}`,
-      jobs: 1,
-      succeeded: 1,
-      failed: 0,
-      cancelled: 0,
-      opened: 1,
-      merged: index === days - 1 ? 1 : (index === days - 3 ? 2 : 0),
-      costUsd: onlyUnmetered ? 0 : (index === days - 1 ? 3.5 : 0.5),
+const getStats = c.InsightsService.method.getStats;
+
+const overviewLoaded = () => eventually(() => query('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]'));
+
+function makeStats(days: number, repo: string): StatsInit {
+  const onlyUnmetered = repo === "owner/unmetered";
+  const daily = Array.from({ length: days }, (_, index) => ({
+    day: `2026-11-${String(index + 1).padStart(2, "0")}`,
+    jobs: 1,
+    succeeded: 1,
+    failed: 0,
+    cancelled: 0,
+    opened: 1,
+    merged: index === days - 1 ? 1 : (index === days - 3 ? 2 : 0),
+    costUsd: onlyUnmetered ? 0 : (index === days - 1 ? 3.5 : 0.5),
+    hasCost: !onlyUnmetered,
+    tokens: 20_000,
+    costUnknown: index === days - 1 ? 1 : 0,
+    touches: index === days - 1 ? 2 : 0,
+    steps: { implement: 1, review: 1 },
+  }));
+  const claudeModel = {
+    harness: "claude", model: "claude-opus-5-5", runs: 5, steps: 6, passed: 5, failed: 1, cancelled: 0,
+    passRate: 5 / 6, openedPullRequests: 4, mergedPullRequests: 3, mergeRate: 0.75,
+    stepTime: { median: 90_000, p90: 180_000 }, tokens: 120_000, costUsd: 6.0, hasCost: true,
+    medianCostUsd: 0.95, costUnknown: 0, touchesPerPullRequest: 1.5, reworkRate: 0.25,
+  };
+  const agyModel = {
+    harness: "agy", model: "gemini-4-neon-high", runs: 3, steps: 4, passed: 4, failed: 0, cancelled: 0,
+    passRate: 1, openedPullRequests: 3, mergedPullRequests: 3, mergeRate: 1,
+    stepTime: { median: 45_000, p90: 60_000 }, tokens: 240_000, costUsd: 0, hasCost: false,
+    medianCostUsd: undefined, costUnknown: 4, touchesPerPullRequest: 0.5, reworkRate: 0,
+  };
+  const models = onlyUnmetered ? [agyModel] : [claudeModel, agyModel];
+  const modelSteps = onlyUnmetered
+    ? [{ ...agyModel, step: "implement" }]
+    : [
+        { ...claudeModel, step: "implement", steps: 4, runs: 4 },
+        { ...agyModel, step: "implement", steps: 2, runs: 2 },
+        { ...agyModel, step: "review", steps: 2, runs: 2 },
+      ];
+  return {
+    days,
+    ...(repo ? { repository: repo } : {}),
+    repositories: ["owner/app", "owner/unmetered"],
+    jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 },
+    runs: { total: 8, succeeded: 7, failed: 1, cancelled: 0 },
+    successRate: 7 / 8,
+    runTime: { median: 80_000, p90: 200_000 },
+    waitTime: { median: 3_000, p90: 10_000 },
+    tokens: onlyUnmetered ? 240_000 : 360_000,
+    costUsd: onlyUnmetered ? 0 : 6.0,
+    hasCost: !onlyUnmetered,
+    costUnknown: onlyUnmetered ? 3 : 2,
+    costPerMergedPr: onlyUnmetered ? undefined : 2.0,
+    monthSpend: {
+      month: "2026-11",
+      costUsd: onlyUnmetered ? 0 : 18.5,
       hasCost: !onlyUnmetered,
-      tokens: 20_000,
-      costUnknown: index === days - 1 ? 1 : 0,
-      touches: index === days - 1 ? 2 : 0,
-      steps: { implement: 1, review: 1 },
-    }));
-    const claudeModel = {
-      harness: "claude", model: "claude-opus-5-5", runs: 5, steps: 6, passed: 5, failed: 1, cancelled: 0,
-      passRate: 5 / 6, openedPullRequests: 4, mergedPullRequests: 3, mergeRate: 0.75,
-      stepTime: { median: 90_000, p90: 180_000 }, tokens: 120_000, costUsd: 6.0, hasCost: true,
-      medianCostUsd: 0.95, costUnknown: 0, touchesPerPullRequest: 1.5, reworkRate: 0.25,
-    };
-    const agyModel = {
-      harness: "agy", model: "gemini-4-neon-high", runs: 3, steps: 4, passed: 4, failed: 0, cancelled: 0,
-      passRate: 1, openedPullRequests: 3, mergedPullRequests: 3, mergeRate: 1,
-      stepTime: { median: 45_000, p90: 60_000 }, tokens: 240_000, costUsd: 0, hasCost: false,
-      medianCostUsd: undefined, costUnknown: 4, touchesPerPullRequest: 0.5, reworkRate: 0,
-    };
-    const models = onlyUnmetered ? [agyModel] : [claudeModel, agyModel];
-    const modelSteps = onlyUnmetered
-      ? [{ ...agyModel, step: "implement" }]
-      : [
-          { ...claudeModel, step: "implement", steps: 4, runs: 4 },
-          { ...agyModel, step: "implement", steps: 2, runs: 2 },
-          { ...agyModel, step: "review", steps: 2, runs: 2 },
-        ];
-    return {
-      days,
-      ...(repo ? { repository: repo } : {}),
-      repositories: ["owner/app", "owner/unmetered"],
-      jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 },
-      runs: { total: 8, succeeded: 7, failed: 1, cancelled: 0 },
-      successRate: 7 / 8,
-      runTime: { median: 80_000, p90: 200_000 },
-      waitTime: { median: 3_000, p90: 10_000 },
-      tokens: onlyUnmetered ? 240_000 : 360_000,
-      costUsd: onlyUnmetered ? 0 : 6.0,
-      hasCost: !onlyUnmetered,
+      tokens: onlyUnmetered ? 240_000 : 850_000,
+      runs: onlyUnmetered ? 3 : 14,
       costUnknown: onlyUnmetered ? 3 : 2,
-      costPerMergedPr: onlyUnmetered ? undefined : 2.0,
-      monthSpend: {
-        month: "2026-11",
-        costUsd: onlyUnmetered ? 0 : 18.5,
-        hasCost: !onlyUnmetered,
-        tokens: onlyUnmetered ? 240_000 : 850_000,
-        runs: onlyUnmetered ? 3 : 14,
-        costUnknown: onlyUnmetered ? 3 : 2,
-        mergedPullRequests: 3,
-        costPerMergedPullRequest: onlyUnmetered ? undefined : 6.17,
-      },
-      daily,
-      byPipeline: [{ name: "coding", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, runTime: 80_000, runs: 8, tokens: onlyUnmetered ? 240_000 : 360_000, costUsd: onlyUnmetered ? 0 : 6.0, hasCost: !onlyUnmetered, costUnknown: onlyUnmetered ? 3 : 2, mergedPullRequests: 3 }],
-      byRepository: onlyUnmetered
-        ? [{ name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, runTime: 45_000, runs: 3, tokens: 240_000, costUsd: 0, hasCost: false, costUnknown: 3, mergedPullRequests: 3 }]
-        : [
-            { name: "owner/app", jobs: { total: 3, active: 0, done: 2, failed: 1, cancelled: 0 }, runTime: 90_000, runs: 5, tokens: 120_000, costUsd: 6.0, hasCost: true, costUnknown: 0, mergedPullRequests: 2 },
-            { name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, runTime: 45_000, runs: 3, tokens: 240_000, costUsd: 0, hasCost: false, costUnknown: 3, mergedPullRequests: 1 },
-          ],
-      bySource: [{ name: "linear", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, runTime: 80_000 }],
-      models,
-      modelSteps,
-      pullRequests: { opened: 4, merged: 3, mergeRate: 0.75 },
-      mergeGate: onlyUnmetered
-        ? { evaluated: 0, approved: 0, autoMerged: 0, heldPolicy: 0, heldTripwire: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 }
-        : { evaluated: 8, approved: 5, autoMerged: 4, heldPolicy: 2, heldTripwire: 1, lowRisk: 5, mediumRisk: 2, highRisk: 1 },
-      cycle: { merged: 3, reviewed: 2, toMerge: { median: 3_600_000, p90: 7_200_000 }, toPullRequest: { median: 600_000, p90: 1_200_000 }, toReview: { median: 1_800_000, p90: 2_400_000 }, reviewToMerge: { median: 1_200_000, p90: 1_800_000 } },
-      touches: { replies: 2, reruns: 1, reviews: 3, perPullRequest: 2 },
-      steward: { retries: 3, rescued: 2 },
-      steps: ["implement", "review"],
-    };
+      mergedPullRequests: 3,
+      costPerMergedPullRequest: onlyUnmetered ? undefined : 6.17,
+    },
+    daily,
+    byPipeline: [{ name: "coding", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, runTime: 80_000, runs: 8, tokens: onlyUnmetered ? 240_000 : 360_000, costUsd: onlyUnmetered ? 0 : 6.0, hasCost: !onlyUnmetered, costUnknown: onlyUnmetered ? 3 : 2, mergedPullRequests: 3 }],
+    byRepository: onlyUnmetered
+      ? [{ name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, runTime: 45_000, runs: 3, tokens: 240_000, costUsd: 0, hasCost: false, costUnknown: 3, mergedPullRequests: 3 }]
+      : [
+          { name: "owner/app", jobs: { total: 3, active: 0, done: 2, failed: 1, cancelled: 0 }, runTime: 90_000, runs: 5, tokens: 120_000, costUsd: 6.0, hasCost: true, costUnknown: 0, mergedPullRequests: 2 },
+          { name: "owner/unmetered", jobs: { total: 3, active: 0, done: 3, failed: 0, cancelled: 0 }, runTime: 45_000, runs: 3, tokens: 240_000, costUsd: 0, hasCost: false, costUnknown: 3, mergedPullRequests: 1 },
+        ],
+    bySource: [{ name: "linear", jobs: { total: 6, active: 0, done: 5, failed: 1, cancelled: 0 }, runTime: 80_000 }],
+    models,
+    modelSteps,
+    pullRequests: { opened: 4, merged: 3, mergeRate: 0.75 },
+    mergeGate: onlyUnmetered
+      ? { evaluated: 0, approved: 0, autoMerged: 0, heldPolicy: 0, heldTripwire: 0, lowRisk: 0, mediumRisk: 0, highRisk: 0 }
+      : { evaluated: 8, approved: 5, autoMerged: 4, heldPolicy: 2, heldTripwire: 1, lowRisk: 5, mediumRisk: 2, highRisk: 1 },
+    cycle: { merged: 3, reviewed: 2, toMerge: { median: 3_600_000, p90: 7_200_000 }, toPullRequest: { median: 600_000, p90: 1_200_000 }, toReview: { median: 1_800_000, p90: 2_400_000 }, reviewToMerge: { median: 1_200_000, p90: 1_800_000 } },
+    touches: { replies: 2, reruns: 1, reviews: 3, perPullRequest: 2 },
+    steward: { retries: 3, rescued: 2 },
+    steps: ["implement", "review"],
   };
+}
 
-  globalThis.fetch = async (url, options = {}) => {
-    expect(isInsightsCall(url, "GetStats"), `unexpected ${url}`).toBeTruthy();
-    const { days = 14, repository = "" } = connectRequest<{ days?: number; repository?: string }>(url, options);
-    asked.push({ days, repository });
-    return c.reply(c.GetStatsResponseSchema, c.stats(makeStats(days, repository)));
-  };
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
-  });
-
-  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
-  await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
+test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spending, and filter by repo", async () => {
+  const api = mockApi().on(getStats, ({ days, repository }) => c.stats(makeStats(days, repository)));
+  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
 
   // 1. Overview tab: 4 KPI tiles, charts immediately below, breakdown tables, and collapsible detailed telemetry.
-  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')).toBeTruthy());
+  await overviewLoaded();
   expect(queryAll('[role="tab"]').map(el => el.textContent)).toStrictEqual(["Overview", "Models", "Spending"]);
   const heroTiles = queryAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]');
   expect(heroTiles.length).toBe(4);
@@ -342,7 +313,7 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
     expect(sparkline.querySelector("polygon"), "no gradient wash under the line").toBe(null);
     expect(query("polyline", sparkline).getAttribute("class"), "the line is neutral ink").toMatch(/stroke-text-tertiary/);
     const label = query("dt", tile);
-    expect(label.compareDocumentPosition(sparkline) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the sparkline comes after the words").toBeTruthy();
+    expect(label.compareDocumentPosition(sparkline) & Node.DOCUMENT_POSITION_FOLLOWING, "the sparkline comes after the words").toBeTruthy();
   }
 
   const mergeGateSection = query('[aria-labelledby="merge-gate-heading"]');
@@ -363,7 +334,7 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
 
   // 2. Models tab: compares claude-opus-5-5 vs gemini-4-neon-high, costUnknown never shows $0.00.
   await selectTab("Models");
-  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="models"]')).toBeTruthy());
+  await eventually(() => query('[role="tabpanel"][data-tab="models"]'));
   const modelRows = queryAll('[data-tab="models"] tbody tr');
   expect(modelRows.length).toBe(2);
   expect(modelRows[0].textContent).toMatch(/claude-opus-5-5.*Claude Code.*5 \/ 6.*83%.*75%.*1m 30s.*\$0\.95.*\$6\.00.*120k.*1\.5.*25% rework/);
@@ -371,16 +342,16 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
   expect(modelRows[1].textContent, "unmetered harness must never display $0.00").not.toMatch(/\$0\.00/);
 
   // Toggle "By step" and filter to "review".
-  await act(async () => found(queryAll<HTMLButtonElement>('[aria-label="Group models by"] button').find(b => b.textContent === "By step")).click());
-  await eventually(() => expect(document.querySelectorAll('[data-tab="models"] tbody tr').length).toBe(3));
+  await click(buttonNamed("By step", query('[aria-label="Group models by"]')));
+  await eventually(() => expect(queryAll('[data-tab="models"] tbody tr').length).toBe(3));
   expect(document.querySelector('[data-tab="models"] thead th[data-model-name]')?.textContent === "Harness & model").toBeTruthy();
-  await act(async () => found(queryAll<HTMLButtonElement>('[aria-label="Filter by step"] button').find(b => b.textContent === "review")).click());
-  await eventually(() => expect(document.querySelectorAll('[data-tab="models"] tbody tr').length).toBe(1));
+  await click(buttonNamed("review", query('[aria-label="Filter by step"]')));
+  await eventually(() => expect(queryAll('[data-tab="models"] tbody tr').length).toBe(1));
   expect(query('[data-tab="models"] tbody tr').textContent).toMatch(/review.*gemini-4-neon-high/);
 
   // 3. Spending tab: MTD, rolling-range, Cost per merged PR, Daily spend chart, Model/Repo/Pipeline tables.
   await selectTab("Spending");
-  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="spending"]')).toBeTruthy());
+  await eventually(() => query('[role="tabpanel"][data-tab="spending"]'));
   const spendText = query('[data-tab="spending"]').textContent;
   expect(spendText).toMatch(/Total spend this month.*\$18\.50\+.*Nov 2026/);
   expect(spendText).toMatch(/Spend \(14 days\).*\$6\.00\+/);
@@ -393,17 +364,14 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
 
   // Hovering the last column of Daily spend shows reported spend + unreported runs.
   const spendCols = document.querySelectorAll('[aria-labelledby="spend-chart"] [data-day]');
-  await act(async () => spendCols[spendCols.length - 1].dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  await hover(spendCols[spendCols.length - 1]);
   await eventually(() => expect(document.querySelector('[aria-labelledby="spend-chart"] [data-chart-reading]')?.textContent || "").toMatch(/\$3\.50\+.*Tokens\s*20k.*Unreported\s*1 run/));
 
   // 4. Repository filter sends ?repo= and purely unmetered repo shows token/PR fallback and never displays $0.00.
   const repoSelect = query<HTMLSelectElement>('select[aria-label="Repository"]');
   expect([...repoSelect.options].map(o => o.value)).toStrictEqual(["", "owner/app", "owner/unmetered"]);
-  await act(async () => {
-    repoSelect.value = "owner/unmetered";
-    repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
-  });
-  await eventually(() => expect(asked.some(request => request.days === 14 && request.repository === "owner/unmetered")).toBeTruthy());
+  await setValue(repoSelect, "owner/unmetered");
+  await eventually(() => expect(api.calls(getStats).some(({ request }) => request.days === 14 && request.repository === "owner/unmetered")).toBeTruthy());
   await eventually(() => expect(query('[data-tab="spending"] [data-slot=stat-grid]').textContent).toMatch(/Tokens per merged PR.*80k \/ PR.*Token-only harnesses: USD not reported/));
   const unmeteredSpendTiles = query('[data-tab="spending"] [data-slot=stat-grid]').textContent;
   expect(unmeteredSpendTiles).toMatch(/Not reported/);
@@ -413,17 +381,11 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
 
   // Switching back to Overview for a repo with zero merge-gate evaluations hides the Merge gate section.
   await selectTab("Overview");
-  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')).toBeTruthy());
+  await overviewLoaded();
   expect(document.querySelector('[aria-labelledby="merge-gate-heading"]')).toBe(null);
 });
 
-test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles when waiting jobs exist", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
+test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles when waiting jobs exist", async () => {
   const stats = {
     days: 14,
     repositories: ["owner/app"],
@@ -444,23 +406,9 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
     steward: { retries: 0, rescued: 0 },
     steps: [],
   };
-  globalThis.fetch = async () => c.reply(c.GetStatsResponseSchema, c.stats(stats));
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
-  });
-
-  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
-  await act(async () => root.render(React.createElement(DashboardPage, { onSignedOut: () => {} })));
-  await eventually(() => expect(document.querySelector('[role="tabpanel"][data-tab="overview"]:not([aria-busy]) [data-slot=stat-grid]')).toBeTruthy());
+  mockApi().on(getStats, () => c.stats(stats));
+  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await overviewLoaded();
 
   const heroTiles = queryAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]');
   expect(heroTiles[3].textContent).toMatch(/Jobs.*9.*1 active, 2 waiting, 89% run success/);
@@ -469,13 +417,37 @@ test("Dashboard Overview surfaces waiting gate counts in Jobs and Runs tiles whe
   expect(execTiles[0].textContent).toMatch(/Runs.*10.*1 jobs active, 2 waiting/);
 });
 
-test("Dashboard renders role-aware empty state for zero jobs, one-click reset for empty filters, and zero-PR steward copy", { timeout: 30000 }, async context => {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/dashboard", pretendToBeVisual: true });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const name of ["window", "document", "navigator", "Node", "Event", "MouseEvent", "KeyboardEvent", "HTMLElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "fetch", "IS_REACT_ACT_ENVIRONMENT"]) {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    if (name in dom.window) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: dom.window[name] });
-  }
+test("Dashboard Overview shows Review to merged with its median and 90th percentile, and why it has none when no merged PR was reviewed", async () => {
+  const stats = {
+    jobs: { total: 3, done: 3 },
+    pullRequests: { opened: 3, merged: 3, mergeRate: 1 },
+  };
+  const reviewed = {
+    merged: 3,
+    reviewed: 2,
+    toMerge: { median: 5_400_000, p90: 9_000_000 },
+    toPullRequest: { median: 600_000, p90: 1_200_000 },
+    toReview: { median: 1_800_000, p90: 2_400_000 },
+    reviewToMerge: { median: 2_700_000, p90: 4_500_000 },
+  };
+  // What the control plane sends when no merged PR had a review: empty spreads for the review times.
+  const unreviewed = { ...reviewed, reviewed: 0, toReview: {}, reviewToMerge: {} };
+  let cycle: StatsInit["cycle"] = reviewed;
+  mockApi().on(getStats, () => c.stats({ ...stats, cycle }));
+  const reviewToMerged = () => queryAll('[aria-labelledby="merge-heading"] [data-slot=stat]').find(tile => query("dt", tile).textContent === "Review to merged");
+
+  await render(React.createElement(DashboardPage, { onSignedOut: () => {} }));
+  await overviewLoaded();
+  expect(queryAll('[aria-labelledby="merge-heading"] [data-slot=stat] dt').map(label => label.textContent)).toStrictEqual(["Started to PR", "PR to first review", "Review to merged", "Human touches per PR"]);
+  expect(found(reviewToMerged(), "Review to merged tile").textContent, "median first, then the 90th percentile").toMatch(/^Review to merged45m 0s90% under 1h 15m$/);
+
+  cycle = unreviewed;
+  await render(React.createElement(DashboardPage, { key: "unreviewed", onSignedOut: () => {} }));
+  await overviewLoaded();
+  expect(found(reviewToMerged(), "Review to merged tile").textContent, "no review, so no times to give").toMatch(/^Review to mergedNone yet0 of 3 merged PRs reviewed by a person$/);
+});
+
+test("Dashboard renders role-aware empty state for zero jobs, one-click reset for empty filters, and zero-PR steward copy", async () => {
   const emptyWorkspaceStats = {
     days: 14,
     repositories: [],
@@ -501,34 +473,17 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
     runs: { total: 1, succeeded: 0, failed: 1, cancelled: 0 },
     daily: [{ day: "2026-11-28", jobs: 2, succeeded: 0, failed: 1, cancelled: 0, opened: 0, merged: 0, costUsd: 0, hasCost: false, tokens: 0, costUnknown: 0, touches: 0, steps: {} }],
   };
-  const asked: { days: number; repository: string }[] = [];
   let mode = "workspace";
-  const answer = (stats: StatsInit) => c.reply(c.GetStatsResponseSchema, c.stats(stats));
-  globalThis.fetch = async (url, options = {}) => {
-    const { days = 14, repository = "" } = connectRequest<{ days?: number; repository?: string }>(url, options);
-    asked.push({ days, repository });
-    if (mode === "workspace") return answer({ ...emptyWorkspaceStats, days });
-    if (repository === "owner/quiet" || days < 30) return answer({ ...emptyWorkspaceStats, days, repository, repositories: ["owner/app", "owner/quiet"] });
-    return answer({ ...zeroPRStats, days });
-  };
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(query("#root"));
-  context.onTestFinished(async () => {
-    await act(async () => root.unmount());
-    dom.window.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+  const api = mockApi().on(getStats, ({ days, repository }) => {
+    if (mode === "workspace") return c.stats({ ...emptyWorkspaceStats, days });
+    if (repository === "owner/quiet" || days < 30) return c.stats({ ...emptyWorkspaceStats, days, repository, repositories: ["owner/app", "owner/quiet"] });
+    return c.stats({ ...zeroPRStats, days });
   });
-
-  const { DashboardPage } = await (await import("@/dashboard/dashboard-page"));
+  const asked = () => api.calls(getStats).map(call => call.request);
 
   // 1. Brand-new workspace: admin and member see clean empty state with New job CTA and no empty tile wall.
   for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
-    await act(async () => root.render(React.createElement(DashboardPage, { key: `ws-${role}`, role, onSignedOut: () => {} })));
+    await render(React.createElement(DashboardPage, { key: `ws-${role}`, role, onSignedOut: () => {} }));
     await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
     expect(document.querySelectorAll("[data-slot=stat]").length, `${c.UserRole[role]} sees no empty stat tiles`).toBe(0);
     expect(document.querySelector('[role="tablist"]')).toBe(null);
@@ -536,47 +491,29 @@ test("Dashboard renders role-aware empty state for zero jobs, one-click reset fo
   }
 
   // 2. Brand-new workspace: viewer sees empty state without New job CTA.
-  await act(async () => root.render(React.createElement(DashboardPage, { key: "ws-viewer", role: c.UserRole.VIEWER, onSignedOut: () => {} })));
+  await render(React.createElement(DashboardPage, { key: "ws-viewer", role: c.UserRole.VIEWER, onSignedOut: () => {} }));
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job CTA").toBe(null);
 
   // 3. Filtered empty state (jobs exist older than 14 days) offers one-click Reset filters -> switches to 30 days and shows zero-PR steward copy.
   mode = "active";
-  await act(async () => root.render(React.createElement(DashboardPage, { key: "filtered", role: c.UserRole.ADMIN, onSignedOut: () => {} })));
+  await render(React.createElement(DashboardPage, { key: "filtered", role: c.UserRole.ADMIN, onSignedOut: () => {} }));
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")?.textContent || "").toMatch(/No jobs in the last 14 days/));
-  const resetBtn = found(queryAll<HTMLButtonElement>("[data-slot=empty-state] button").find(b => b.textContent?.includes("Reset filters")));
+  const resetBtn = buttonNamed("Reset filters", query("[data-slot=empty-state]"));
   expect(resetBtn, "expected Reset filters CTA").toBeTruthy();
-  await act(async () => resetBtn.click());
-  await eventually(() => expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')).toBeTruthy());
-  expect(asked.some(request => request.days === 30 && request.repository === ""), "Reset filters requests 30-day all-repos view").toBeTruthy();
+  await click(resetBtn);
+  await eventually(() => query('[data-tab="overview"] > [data-slot=stat-grid]'));
+  expect(asked().some(request => request.days === 30 && request.repository === ""), "Reset filters requests 30-day all-repos view").toBeTruthy();
   const handsFreeTile = queryAll('[data-tab="overview"] > [data-slot=stat-grid] [data-slot=stat]')[2];
   expect(handsFreeTile.textContent).toMatch(/Hands-free merges.*None yet.*No merged PRs/);
   expect(handsFreeTile.textContent).not.toMatch(/No conflicts or CI fixes needed/);
 
   // 4. Filtering to a repo with 0 jobs shows repo-specific filtered empty state and resets back cleanly.
-  const repoSelect = query<HTMLSelectElement>('select[aria-label="Repository"]');
-  await act(async () => {
-    repoSelect.value = "owner/quiet";
-    repoSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
-  });
+  await setValue(query<HTMLSelectElement>('select[aria-label="Repository"]'), "owner/quiet");
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")?.textContent || "").toMatch(/No jobs match these filters.*owner\/quiet/));
-  const resetRepoBtn = found(queryAll<HTMLButtonElement>("[data-slot=empty-state] button").find(b => b.textContent?.includes("Reset filters")));
+  const resetRepoBtn = buttonNamed("Reset filters", query("[data-slot=empty-state]"));
   expect(resetRepoBtn).toBeTruthy();
-  await act(async () => resetRepoBtn.click());
-  await eventually(() => expect(document.querySelector('[data-tab="overview"] > [data-slot=stat-grid]')).toBeTruthy());
+  await click(resetRepoBtn);
+  await eventually(() => query('[data-tab="overview"] > [data-slot=stat-grid]'));
   expect(query<HTMLSelectElement>('select[aria-label="Repository"]').value).toBe("");
 });
-
-async function eventually(check: () => void, attempts = 60) {
-  for (let i = 0; i < attempts; i++) {
-    try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-  }
-}
-
-// selectTab picks a dashboard tab the way a pointer does: Radix tabs switch on
-// mousedown, not click.
-async function selectTab(name: string) {
-  const tab = found(queryAll('[role="tab"]').find(element => element.textContent === name));
-  await act(async () => tab.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
-}

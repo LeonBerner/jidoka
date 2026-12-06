@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { UserRole } from "./test-fixtures";
-
 import { jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref, type Route } from "@/routes";
 
 test("the dashboard, jobs, automations, the new job form and runners are addressable", () => {

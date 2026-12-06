@@ -1,6 +1,6 @@
-import { expect, test, vi } from "vitest";
-import type { JsonObject } from "@bufbuild/protobuf";
-import { connectReply, connectRequest, isJobsCall, job, JobSort, JobState, me as meMessage, UserRole } from "./test-fixtures";
+import { expect, test } from "vitest";
+import { job, JobService, JobSort, JobState, me as meMessage, UserRole } from "./test-fixtures";
+import { mockApi } from "./test-api";
 
 import { canDecideGates, decideGate, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } from "@/inbox";
 
@@ -49,21 +49,14 @@ test("a token's failures are found by the token's name", () => {
   expect(inboxItems([failed("t_1", "", "2026-06-01T11:00:00Z")], { me: null, role: UserRole.ADMIN, now }), "nobody signed in owns an anonymous job").toStrictEqual([]);
 });
 
-test("decideGate sends the decision, with the reason only when there is one", async context => {
-  const calls: [string, string | undefined, JsonObject][] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    calls.push([String(url).replace(/\?.*/, ""), init?.method, connectRequest(url, init)]);
-    return connectReply({});
-  });
+test("decideGate sends the decision, with the reason only when there is one", async () => {
+  const api = mockApi().on(JobService.method.approveGate, () => ({})).on(JobService.method.denyGate, () => ({}));
   await decideGate("t/1", "approve");
   await decideGate("t_2", "deny", "  not before the freeze  ");
   await decideGate("t_3", "approve", "   ");
-  expect(calls.every(([url]) => isJobsCall(url, "ApproveGate") || isJobsCall(url, "DenyGate"))).toBeTruthy();
-  expect(calls).toStrictEqual([
-    ["/api/jidoka.v1.JobService/ApproveGate", "POST", { jobId: "t/1" }],
-    ["/api/jidoka.v1.JobService/DenyGate", "POST", { jobId: "t_2", reason: "not before the freeze" }],
-    ["/api/jidoka.v1.JobService/ApproveGate", "POST", { jobId: "t_3" }],
-  ]);
+  expect(api.calls(JobService.method.approveGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t/1" }], ["POST", { jobId: "t_3" }]]);
+  expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t_2", reason: "not before the freeze" }]]);
   // An action the type refuses, to reach the guard that refuses it at run time.
-  await expect(decideGate("t_4", "delete" as Parameters<typeof decideGate>[1])).rejects.toThrow(/unknown gate decision/);
+  // @ts-expect-error
+  await expect(decideGate("t_4", "delete")).rejects.toThrow(/unknown gate decision/);
 });

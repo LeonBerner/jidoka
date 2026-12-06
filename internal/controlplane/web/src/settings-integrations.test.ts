@@ -3,17 +3,20 @@
 // misconfiguration saying what is wrong with a link to the guide that fixes
 // it. The screens render against the e2e fixtures, so these tests and the
 // screenshots read the same data.
-import { readdir, readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
-import React, { type ComponentType } from "react";
-import { JSDOM } from "jsdom";
-import { renderToStaticMarkup } from "react-dom/server";
+import React from "react";
 import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { create, GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchema, githubSettings, linearSettings, RepositoryAccessSchema } from "./test-fixtures";
 import { loadScenario } from "../e2e/fixtures.js";
 import { branchProblems, fixes, githubLine, githubWarnings, linearLine, onGitHub, protection, routingNote } from "@/settings/integrations";
-import { srcDir } from "./test-files";
-import { query, queryAll } from "./test-dom";
+import { appStyles } from "./test-files";
+import { markup, query, queryAll } from "./test-dom";
+import { Branches } from "@/settings/github/branches";
+import { Connection } from "@/settings/github/connection";
+import { Issues } from "@/settings/github/issues";
+import { Intake } from "@/settings/linear/intake";
+import { Routing } from "@/settings/linear/routing";
+import { TurnOn } from "@/settings/linear/turn-on";
 
 const fixture = (scenario: string, path: string): JsonValue => {
   const { body } = loadScenario(scenario).responses[`GET ${path}`];
@@ -23,20 +26,7 @@ const fixture = (scenario: string, path: string): JsonValue => {
 const github = (scenario: string) => fromJson(GetGitHubSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetGitHubSettings"));
 const linear = (scenario: string) => fromJson(GetLinearSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetLinearSettings"));
 
-async function load() {
-  const [connection, issues, branches, turnOn, intake, routing] = await Promise.all([
-    import("@/settings/github/connection"),
-    import("@/settings/github/issues"),
-    import("@/settings/github/branches"),
-    import("@/settings/linear/turn-on"),
-    import("@/settings/linear/intake"),
-    import("@/settings/linear/routing"),
-  ]);
-  return { ...connection, ...issues, ...branches, ...turnOn, ...intake, ...routing };
-}
-
 const access = (init: MessageInitShape<typeof RepositoryAccessSchema>) => create(RepositoryAccessSchema, init);
-const render = <Props extends object>(Component: ComponentType<Props>, props: Props) => new JSDOM(renderToStaticMarkup(React.createElement(Component, props))).window.document.body;
 const linkText = (link: Element) => link.textContent.replace(" (opens in a new tab)", "");
 const problemsOf = (element: ParentNode) => queryAll("[data-slot=problem]", element).map(problem => ({
   state: problem.dataset.andon,
@@ -95,11 +85,10 @@ test("the Linear line and the routing notes say how an issue finds its repositor
   expect(routingNote("teams", linearSettings({ projects: [], teams: [{}] }))).toMatch(/Issues from other teams are ignored/);
 });
 
-test("GitHub on the factory fixture: the app, auto-merge on, and the one unprotected branch", async context => {
-  const { Branches, Connection, Issues } = await load();
+test("GitHub on the factory fixture: the app, auto-merge on, and the one unprotected branch", () => {
   const settings = github("factory");
 
-  const connection = render(Connection, { settings });
+  const connection = markup(React.createElement(Connection, { settings }));
   const facts = queryAll("dt", connection).map(term => term.textContent);
   expect(facts).toStrictEqual(["Handle", "GitHub App", "Auto-merge"]);
   expect(query("[data-slot=description-list]", connection).dataset.layout).toBe("rows");
@@ -108,11 +97,11 @@ test("GitHub on the factory fixture: the app, auto-merge on, and the one unprote
   expect([autoMerge.textContent, autoMerge.dataset.andon]).toStrictEqual(["On", "done"]);
   expect(problemsOf(connection), "nothing is wrong with the connection").toStrictEqual([]);
 
-  const issues = render(Issues, { issues: settings.issues });
+  const issues = markup(React.createElement(Issues, { issues: settings.issues }));
   expect([query("header [data-slot=status-badge]", issues).textContent, query("header [data-slot=status-badge]", issues).dataset.andon]).toStrictEqual(["Off", "cancelled"]);
   expect(query("a", issues).getAttribute("href")).toBe(settings.issues?.docs);
 
-  const branches = render(Branches, { repositories: settings.repositories, app: true });
+  const branches = markup(React.createElement(Branches, { repositories: settings.repositories, app: true }));
   expect(query("table", branches).getAttribute("aria-label")).toBe("Default branches");
   expect(queryAll("thead th", branches).map(head => head.textContent)).toStrictEqual(["Repository", "Default branch", "Protection"]);
   expect(queryAll("[data-branch]", branches).map(row => [row.dataset.branch, query("[data-slot=status-badge]", row).textContent])).toStrictEqual([
@@ -128,21 +117,20 @@ test("GitHub on the factory fixture: the app, auto-merge on, and the one unprote
   }]);
 });
 
-test("GitHub set up wrong: each problem says what is wrong and links its fix", async context => {
-  const { Branches, Connection, Issues } = await load();
+test("GitHub set up wrong: each problem says what is wrong and links its fix", () => {
   const settings = github("integrations-misconfigured");
 
-  const connection = render(Connection, { settings });
+  const connection = markup(React.createElement(Connection, { settings }));
   expect(problemsOf(connection).map(({ state, fix, href }) => [state, fix, href])).toStrictEqual([["stopped", "Check the app", fixes.appCheck]]);
   expect(query("[data-slot=problem]", connection).textContent).toMatch(/^Jidoka cannot reach the GitHub App: the private key was rejected/);
 
-  const issues = render(Issues, { issues: settings.issues });
+  const issues = markup(React.createElement(Issues, { issues: settings.issues }));
   expect(query("header [data-slot=status-badge]", issues).dataset.andon).toBe("done");
   expect(queryAll("dt", issues).map(term => term.textContent)).toStrictEqual(["Trigger label", "In-progress label", "Watched repositories", "Allowed users", "Pipeline", "Poll interval", "Limit"]);
   expect(queryAll('ul[aria-label="Allowed users"] li', issues).map(user => user.textContent)).toStrictEqual(["mlindqvist", "priya-acme"]);
   expect(issues.textContent).toMatch(/Every 1m.*10 jobs an hour/);
 
-  const branches = render(Branches, { repositories: settings.repositories, app: true });
+  const branches = markup(React.createElement(Branches, { repositories: settings.repositories, app: true }));
   const row = (repo: string) => query(`[data-branch="${repo}"]`, branches);
   expect(problemsOf(row("acme/web")).map(({ state, fix }) => [state, fix])).toStrictEqual([["attention", "Protect the branch"], ["attention", "Use a login with write access"]]);
   expect([query("[data-slot=status-badge]", row("acme/billing")).textContent, query("[data-slot=status-badge]", row("acme/billing")).dataset.andon]).toStrictEqual(["Can’t check", "stopped"]);
@@ -151,16 +139,15 @@ test("GitHub set up wrong: each problem says what is wrong and links its fix", a
   expect(problemsOf(row("acme/api"))).toStrictEqual([]);
 });
 
-test("GitHub on an empty install: no handle is a problem, the app and auto-merge are off, and no branches is an empty state", async context => {
-  const { Branches, Connection } = await load();
+test("GitHub on an empty install: no handle is a problem, the app and auto-merge are off, and no branches is an empty state", () => {
   const settings = github("empty");
 
-  const connection = render(Connection, { settings });
+  const connection = markup(React.createElement(Connection, { settings }));
   expect(problemsOf(connection).map(({ fix, href }) => [fix, href])).toStrictEqual([["Set github.handle", fixes.handle]]);
   expect(queryAll("[data-slot=status-badge]", connection).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Not set", "cancelled"], ["Observe mode", "cancelled"]]);
   expect(query('a[href$="github-app.md#set-it-up"]', connection).textContent.replace(" (opens in a new tab)", "")).toBe("Read how");
 
-  const branches = render(Branches, { repositories: settings.repositories, app: false });
+  const branches = markup(React.createElement(Branches, { repositories: settings.repositories, app: false }));
   const empty = query("[data-slot=empty-state]", branches);
   expect(query("h2", empty).textContent).toMatch(/No projects yet/);
   expect(query("a", empty).getAttribute("href")).toBe("#/settings/projects");
@@ -168,15 +155,14 @@ test("GitHub on an empty install: no handle is a problem, the app and auto-merge
   expect(empty.querySelector("[data-slot=figure]"), "a screen with facts on it shows no figure").toBe(null);
 });
 
-test("Linear on the factory fixture: the intake facts, then projects and teams as tables", async context => {
-  const { Intake, Routing } = await load();
+test("Linear on the factory fixture: the intake facts, then projects and teams as tables", () => {
   const settings = linear("factory");
 
-  const intake = render(Intake, { linear: settings });
+  const intake = markup(React.createElement(Intake, { linear: settings }));
   expect(queryAll("dt", intake).map(term => term.textContent)).toStrictEqual(["App user", "Allowed users", "Pipeline", "Poll interval", "Limit", "Sign-in"]);
   expect(intake.textContent).toMatch(/LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET.*renews its own access token/);
 
-  const routing = render(Routing, { linear: settings });
+  const routing = markup(React.createElement(Routing, { linear: settings }));
   const tables = queryAll("table", routing);
   expect(tables.map(table => table.getAttribute("aria-label"))).toStrictEqual(["Projects", "Teams"]);
   expect(queryAll("tbody tr", tables[0]).map(row => [...row.children].map(cell => cell.textContent))).toStrictEqual([["API Platform", "acme/api"]]);
@@ -184,34 +170,28 @@ test("Linear on the factory fixture: the intake facts, then projects and teams a
   expect(query('[aria-labelledby="teams-title"] h2', routing).textContent).toBe("Teams");
 });
 
-test("Linear on with nothing mapped says no issue can start a job, and links the guide that maps them", async context => {
-  const { Intake, Routing } = await load();
+test("Linear on with nothing mapped says no issue can start a job, and links the guide that maps them", () => {
   const settings = linear("integrations-misconfigured");
-  const routing = render(Routing, { linear: settings });
+  const routing = markup(React.createElement(Routing, { linear: settings }));
   expect(routing.querySelector("table")).toBe(null);
   const empty = query("[data-slot=empty-state]", routing);
   expect(empty.textContent).toMatch(/No projects or teams are mapped.*so none start a job/);
   expect(query("a", empty).getAttribute("href")).toBe(fixes.linearRouting);
-  expect(render(Intake, { linear: settings }).textContent).toMatch(/LINEAR_API_KEY.*A fixed access token/);
+  expect(markup(React.createElement(Intake, { linear: settings })).textContent).toMatch(/LINEAR_API_KEY.*A fixed access token/);
 });
 
-test("Linear off: the steps that turn it on, then the setup guide", async context => {
-  const { TurnOn } = await load();
+test("Linear off: the steps that turn it on, then the setup guide", () => {
   const settings = linear("empty");
-  const howto = render(TurnOn, { linear: settings });
+  const howto = markup(React.createElement(TurnOn, { linear: settings }));
   expect(query("h2", howto).textContent).toBe("Turn on Linear");
   expect(howto.querySelectorAll("ol > li").length).toBe(4);
   expect(query("ol > li:nth-child(2)", howto).textContent).toMatch(/^Set LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET where/);
   expect(query("a", howto).getAttribute("href")).toBe(settings.docs);
 });
 
-const screenFiles = async () => {
-  const folders = ["./settings/github/", "./settings/linear/"];
-  const files = (await Promise.all(folders.map(async folder => (await readdir(new URL(folder, srcDir))).map(name => new URL(`${folder}${name}`, srcDir))))).flat();
-  return [...files, new URL("./settings/facts.tsx", srcDir), new URL("./settings/panel-skeleton.tsx", srcDir)];
-};
+const screens = import.meta.glob<string>(["./settings/github/*.tsx", "./settings/linear/*.tsx", "./settings/facts.tsx", "./settings/panel-skeleton.tsx"], { query: "?raw", import: "default", eager: true });
 
-test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", async () => {
+test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", () => {
   const retired = /^(settings-(?:fact|facts|inline|link|values|warnings|map|howto|section|row|row-main|skeleton|body)|page-note|page-sub|pill(?:-\w+)?|skeleton(?:-\w+)?|form-error|ticket-meta|chart-title|list|empty)$/;
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
@@ -219,20 +199,18 @@ test("the screen is drawn from primitives and tokens: no retired class, no raw c
     [/\d(?:px|rem|em)\b/, "a raw length"],
     [/style=\{/, "an inline style"],
   ];
-  for (const file of await screenFiles()) {
-    const source = (await readFile(file, "utf8")).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [file, code] of Object.entries(screens)) {
+    const source = code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, classes] of source.matchAll(/className="([^"]*)"/g)) {
-      for (const name of classes.split(/\s+/)) expect(name, `${file.pathname} uses the retired class ${name}`).not.toMatch(retired);
+      for (const name of classes.split(/\s+/)) expect(name, `${file} uses the retired class ${name}`).not.toMatch(retired);
     }
-    for (const [pattern, what] of banned) expect(source, `${file.pathname} has ${what}`).not.toMatch(pattern);
+    for (const [pattern, what] of banned) expect(source, `${file} has ${what}`).not.toMatch(pattern);
   }
-  const files = await screenFiles();
-  for (const file of files) expect((await readFile(file, "utf8")).split("\n").length <= 300, `${file.pathname} stays under 300 lines`).toBeTruthy();
+  for (const [file, code] of Object.entries(screens)) expect(code.split("\n").length <= 300, `${file} stays under 300 lines`).toBeTruthy();
 });
 
-test("the GitHub and Linear block is gone from styles.css", async () => {
-  const css = await readFile(new URL("./styles.css", srcDir), "utf8");
+test("the GitHub and Linear block is gone from styles.css", () => {
   for (const selector of [".settings-fact", ".settings-facts", ".settings-inline", ".settings-link", ".settings-values", ".settings-warnings", ".settings-map", ".settings-howto", ".skeleton-heading"]) {
-    expect(!new RegExp(`${selector.replace(".", "\\.")}\\b(?!-)`).test(css), `${selector} is gone`).toBeTruthy();
+    expect(!new RegExp(`${selector.replace(".", "\\.")}\\b(?!-)`).test(appStyles), `${selector} is gone`).toBeTruthy();
   }
 });

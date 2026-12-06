@@ -4,13 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { create, FactoryFileStatus, SetupCheckSchema, ProjectSource, setupPage } from "./test-fixtures";
 
 import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } from "@/setup";
+import { nextStep, OverviewPage } from "@/settings/overview";
+import { ProjectsPage, projectsLine } from "@/settings/projects";
 
 const checks = (...states: [string, boolean, boolean?][]) => setupPage({ checks: states.map(([name, ok, required = true]) => ({ name, ok, required })) });
-
-async function loadSetupPage() {
-  const [overview, projects] = await Promise.all([(await import("@/settings/overview")), (await import("@/settings/projects"))]);
-  return { ...overview, ...projects };
-}
 
 test("only required checks that fail are missing", () => {
   const setup = checks(["GitHub", true], ["Runner", false], ["Linear", false, false]);
@@ -45,8 +42,7 @@ test("out-of-date factory files mark Settings as needing attention without hijac
   expect(settingsNeedAttention(checks(["Runner", true]))).toBe(false);
 });
 
-test("OverviewPage and ProjectsPage render immediately from initial setup and show layout-matched skeletons on cold load", async context => {
-  const { OverviewPage, ProjectsPage } = await loadSetupPage();
+test("OverviewPage and ProjectsPage render immediately from initial setup and show layout-matched skeletons on cold load", () => {
   const initialSetup = setupPage({
     ready: true,
     checks: [
@@ -114,8 +110,7 @@ test("OverviewPage and ProjectsPage render immediately from initial setup and sh
   expect(warmProjects).not.toMatch(/Loading projects/);
 });
 
-test("the next setup step is the first missing required check, then anything out of date, never an optional one", async context => {
-  const { nextStep, projectsLine } = await loadSetupPage();
+test("the next setup step is the first missing required check, then anything out of date, never an optional one", () => {
   const github = create(SetupCheckSchema, { name: "GitHub", ok: true, required: true });
   const runner = create(SetupCheckSchema, { name: "Runner", ok: false, required: true });
   const factory = create(SetupCheckSchema, { name: "Factory", ok: false, required: false, warning: true });
