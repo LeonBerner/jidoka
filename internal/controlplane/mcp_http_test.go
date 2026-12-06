@@ -349,6 +349,10 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	if got.Job.Id != jobID || got.Job.Repository != "owner/repo" {
 		t.Fatalf("get_job = %v", got)
 	}
+	// The text is compact JSON, the same on every call.
+	if text := f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}).Content[0].Text; !strings.HasPrefix(text, `{"job":{"id":"`+jobID+`","title"`) {
+		t.Fatalf("get_job text = %s", text)
+	}
 	listed := mcpOutput(t, f.mcpTool(t, read, "list_jobs", map[string]any{"source": "mcp", "states": []string{"JOB_STATE_QUEUED"}}), &jidokav1.ListJobsResponse{})
 	if len(listed.Jobs) != 1 || listed.Jobs[0].Id != jobID {
 		t.Fatalf("list_jobs = %v", listed)

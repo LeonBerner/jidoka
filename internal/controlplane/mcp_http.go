@@ -291,11 +291,16 @@ func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, argum
 	if err := (protojson.UnmarshalOptions{}).Unmarshal(recorder.Body.Bytes(), output); err != nil {
 		return mcpToolError(err.Error())
 	}
-	text, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(output)
+	encoded, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(output)
 	if err != nil {
 		return mcpToolError(err.Error())
 	}
-	return mcpCallResult{Content: []mcpContent{{Type: "text", Text: string(text)}}}
+	// protojson varies its whitespace on purpose. The text is the same on every call.
+	var text bytes.Buffer
+	if err := json.Compact(&text, encoded); err != nil {
+		return mcpToolError(err.Error())
+	}
+	return mcpCallResult{Content: []mcpContent{{Type: "text", Text: text.String()}}}
 }
 
 // procedureMethod is the method a procedure such as /jidoka.v1.JobService/GetJob
