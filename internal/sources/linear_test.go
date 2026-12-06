@@ -72,6 +72,11 @@ type fakeLinear struct {
 	replies []fakeReply
 	// brokenComments are issues whose comments Linear rejects.
 	brokenComments map[string]bool
+	// commentIDs are the IDs clients gave their comments. Linear refuses a second
+	// create with the same ID.
+	commentIDs map[string]bool
+	// lostAnswers is how many comment creates Linear makes and then fails to answer.
+	lostAnswers int
 	// endlessReplies makes a replies query with no upper time bound page on
 	// for ever, as a huge backlog would.
 	endlessReplies bool
@@ -173,6 +178,15 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(map[string]any{"comments": map[string]any{"nodes": nodes, "pageInfo": map[string]any{"hasNextPage": false}}})
 		return
 	}
+	if strings.Contains(request.Query, "query Comment(") {
+		id, _ := request.Variables["id"].(string)
+		if !f.commentIDs[id] {
+			_, _ = w.Write([]byte(`{"errors":[{"message":"Entity not found: Comment"}]}`))
+			return
+		}
+		answer(map[string]any{"comment": map[string]any{"id": id}})
+		return
+	}
 	if strings.Contains(request.Query, "commentCreate") {
 		issue, _ := request.Variables["issue"].(string)
 		body, _ := request.Variables["body"].(string)
@@ -180,7 +194,22 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"errors":[{"message":"issue is archived"}]}`))
 			return
 		}
+		if id, ok := request.Variables["id"].(string); ok {
+			if f.commentIDs[id] {
+				_, _ = w.Write([]byte(`{"errors":[{"message":"duplicate key value violates unique constraint \"Comment_pkey\""}]}`))
+				return
+			}
+			if f.commentIDs == nil {
+				f.commentIDs = map[string]bool{}
+			}
+			f.commentIDs[id] = true
+		}
 		f.comments[issue] = append(f.comments[issue], body)
+		if f.lostAnswers > 0 {
+			f.lostAnswers--
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		_, _ = w.Write([]byte(`{"data":{"commentCreate":{"success":true}}}`))
 		return
 	}
@@ -1595,5 +1624,53 @@ func TestLinearInvalidPipelineLiveReload(t *testing.T) {
 	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Agent != "spec-and-build" {
 		t.Fatalf("jobs after live reload = %+v, want spec-and-build", listed)
+	}
+}
+
+func TestALinearCommentWithAKeyIsCreatedOnce(t *testing.T) {
+	p := newPolling(t)
+	linear := p.poller.Tracker
+	for range 2 {
+		if err := linear.Comment(t.Context(), "issue-1", "Hello", "job:2:tracker:1"); err != nil {
+			t.Fatalf("Comment: %v", err)
+		}
+	}
+	if got := p.linear.comments["issue-1"]; len(got) != 1 {
+		t.Fatalf("comments = %q, want one: the second create was refused as a duplicate", got)
+	}
+	if err := linear.Comment(t.Context(), "issue-1", "Another", "job:3:tracker:1"); err != nil {
+		t.Fatalf("Comment: %v", err)
+	}
+	if got := p.linear.comments["issue-1"]; len(got) != 2 {
+		t.Fatalf("comments = %q, want a second comment for another key", got)
+	}
+}
+
+func TestALinearCommentWhoseAnswerWasLostIsNotCreatedAgain(t *testing.T) {
+	p := newPolling(t)
+	p.linear.lostAnswers = 1
+	if err := p.poller.Tracker.Comment(t.Context(), "issue-1", "Hello", "job:2:tracker:1"); err != nil {
+		t.Fatalf("Comment: %v", err)
+	}
+	if got := p.linear.comments["issue-1"]; len(got) != 1 {
+		t.Fatalf("comments = %q, want one", got)
+	}
+}
+
+func TestALinearCommentThatFailsForGoodStillFails(t *testing.T) {
+	p := newPolling(t)
+	p.linear.brokenComments = map[string]bool{"issue-1": true}
+	if err := p.poller.Tracker.Comment(t.Context(), "issue-1", "Hello", "job:2:tracker:1"); err == nil {
+		t.Fatal("Comment succeeded on an issue Linear refuses to comment on")
+	}
+}
+
+func TestACommentIDIsAStableVersion4UUID(t *testing.T) {
+	id := commentID("job:2:tracker:1")
+	if id != commentID("job:2:tracker:1") || id == commentID("job:3:tracker:1") {
+		t.Fatalf("commentID is not a function of the key: %s", id)
+	}
+	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(id) {
+		t.Fatalf("commentID = %q, want a UUID in v4 format", id)
 	}
 }

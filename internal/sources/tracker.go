@@ -549,7 +549,7 @@ func (p *Poller) invalidPipeline(ctx context.Context, assignment tracker.Assignm
 		comment = "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
 			"Update or remove the `pipeline:<name>` label so it names a valid pipeline with no required inputs, and Jidoka will pick the issue up again."
 	}
-	if err := p.Tracker.Comment(ctx, assignment.Issue, comment); err != nil {
+	if err := p.Tracker.Comment(ctx, assignment.Issue, comment, ""); err != nil {
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s: comment failed: %v\n", name, assignment.Identifier, err)
 		return nil
 	}
@@ -574,7 +574,7 @@ func (p *Poller) unrouted(ctx context.Context, assignment tracker.Assignment, re
 	if found && !assignment.GivenAt.After(told) {
 		return nil
 	}
-	if err := p.Tracker.Comment(ctx, assignment.Issue, p.Tracker.Unrouted(reason)); err != nil {
+	if err := p.Tracker.Comment(ctx, assignment.Issue, p.Tracker.Unrouted(reason), ""); err != nil {
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s: comment failed: %v\n", name, assignment.Identifier, err)
 		return nil
 	}
@@ -662,31 +662,31 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job jobstore.Tracker
 		return p.Store.MarkReported(ctx, job.JobID, kind)
 	}
 	if job.State == jobs.Working || job.State == jobs.Waiting {
-		if err := report(jobs.MilestoneStarted, func() error { return p.Tracker.Start(ctx, issue) }); err != nil {
+		if err := report(jobs.MilestoneStarted, func() error { return p.Tracker.Start(ctx, issue, "") }); err != nil {
 			return fmt.Errorf("move to In Progress: %w", err)
 		}
 	}
 	if job.State == jobs.Waiting {
 		comment := gateComment(job.JobID, job.GateMessage, p.PublicURL)
-		if err := report(jobs.MilestoneGate, func() error { return p.Tracker.Comment(ctx, issue, comment) }); err != nil {
+		if err := report(jobs.MilestoneGate, func() error { return p.Tracker.Comment(ctx, issue, comment, "") }); err != nil {
 			return fmt.Errorf("comment the gate: %w", err)
 		}
 	}
 	if job.PRNumber > 0 {
 		link := p.Forges.PRURL(job.Repo, job.PRNumber)
-		if err := report(jobs.MilestonePR, func() error { return p.Tracker.Comment(ctx, issue, "Jidoka opened a pull request: "+link) }); err != nil {
+		if err := report(jobs.MilestonePR, func() error { return p.Tracker.Comment(ctx, issue, "Jidoka opened a pull request: "+link, "") }); err != nil {
 			return fmt.Errorf("comment the pull request: %w", err)
 		}
 	}
 	switch job.PRState {
 	case jobs.PRMerged:
-		if err := report(jobs.MilestoneMerged, func() error { return p.Tracker.Finish(ctx, issue) }); err != nil {
+		if err := report(jobs.MilestoneMerged, func() error { return p.Tracker.Finish(ctx, issue, "") }); err != nil {
 			return fmt.Errorf("move to Done: %w", err)
 		}
 	case jobs.PRClosed:
 		link := p.Forges.PRURL(job.Repo, job.PRNumber)
 		if err := report(jobs.MilestoneClosed, func() error {
-			return p.Tracker.Comment(ctx, issue, "Jidoka's pull request was closed without merging: "+link)
+			return p.Tracker.Comment(ctx, issue, "Jidoka's pull request was closed without merging: "+link, "")
 		}); err != nil {
 			return fmt.Errorf("comment the closed pull request: %w", err)
 		}
@@ -697,7 +697,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job jobstore.Tracker
 			return err
 		}
 		comment := "Jidoka finished without a pull request: " + clip(result, "Every step passed.") + "\n\nReply here to give it more to go on, and it will run again."
-		if err := report(jobs.MilestoneFinished, func() error { return p.Tracker.Return(ctx, issue, comment) }); err != nil {
+		if err := report(jobs.MilestoneFinished, func() error { return p.Tracker.Return(ctx, issue, comment, "") }); err != nil {
 			return fmt.Errorf("report the result: %w", err)
 		}
 	}
@@ -707,7 +707,7 @@ func (p *Poller) syncJob(ctx context.Context, issue string, job jobstore.Tracker
 			return err
 		}
 		reason = clip(reason, "The job failed.")
-		if err := report(jobs.MilestoneFailed, func() error { return p.Tracker.Fail(ctx, issue, reason) }); err != nil {
+		if err := report(jobs.MilestoneFailed, func() error { return p.Tracker.Fail(ctx, issue, reason, "") }); err != nil {
 			return fmt.Errorf("report the failure: %w", err)
 		}
 	}

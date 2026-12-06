@@ -31,14 +31,14 @@ func (s *stubGitHubTracker) Assignments(context.Context, time.Time) ([]tracker.A
 	s.polls.Add(1)
 	return nil, nil
 }
-func (s *stubGitHubTracker) Start(context.Context, string) error { return nil }
+func (s *stubGitHubTracker) Start(context.Context, string, string) error { return nil }
 func (s *stubGitHubTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
 	return nil, nil
 }
-func (s *stubGitHubTracker) Return(context.Context, string, string) error  { return nil }
-func (s *stubGitHubTracker) Comment(context.Context, string, string) error { return nil }
-func (s *stubGitHubTracker) Fail(context.Context, string, string) error    { return nil }
-func (s *stubGitHubTracker) Finish(context.Context, string) error          { return nil }
+func (s *stubGitHubTracker) Return(context.Context, string, string, string) error  { return nil }
+func (s *stubGitHubTracker) Comment(context.Context, string, string, string) error { return nil }
+func (s *stubGitHubTracker) Fail(context.Context, string, string, string) error    { return nil }
+func (s *stubGitHubTracker) Finish(context.Context, string, string) error          { return nil }
 func (s *stubGitHubTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
 	return map[string]tracker.IssueState{}, nil
 }
@@ -581,20 +581,20 @@ func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]tr
 	}
 	return out, nil
 }
-func (r *recordingTracker) Start(context.Context, string) error { return nil }
+func (r *recordingTracker) Start(context.Context, string, string) error { return nil }
 func (r *recordingTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
 	return nil, nil
 }
-func (r *recordingTracker) Return(context.Context, string, string) error { return nil }
-func (r *recordingTracker) Comment(_ context.Context, issue, body string) error {
+func (r *recordingTracker) Return(context.Context, string, string, string) error { return nil }
+func (r *recordingTracker) Comment(_ context.Context, issue, body, _ string) error {
 	if r.comments == nil {
 		r.comments = map[string][]string{}
 	}
 	r.comments[issue] = append(r.comments[issue], body)
 	return nil
 }
-func (r *recordingTracker) Fail(context.Context, string, string) error { return nil }
-func (r *recordingTracker) Finish(context.Context, string) error       { return nil }
+func (r *recordingTracker) Fail(context.Context, string, string, string) error { return nil }
+func (r *recordingTracker) Finish(context.Context, string, string) error       { return nil }
 func (r *recordingTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
 	return map[string]tracker.IssueState{}, nil
 }

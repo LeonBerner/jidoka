@@ -3,6 +3,7 @@ package sources
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -193,26 +194,58 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 	return assignment
 }
 
-// Comment posts body on an issue as the app.
-func (l *Linear) Comment(ctx context.Context, issue, body string) error {
+// Comment posts body on an issue as the app. With a key, the comment's ID is
+// derived from it, so Linear refuses a second create of the same comment. The
+// attempt then reads the comment back: one that exists was created by an earlier
+// attempt, which makes this one a success. An attempt whose answer was lost finds
+// its own comment the same way.
+func (l *Linear) Comment(ctx context.Context, issue, body, key string) error {
 	var answer struct {
 		CommentCreate struct {
 			Success bool `json:"success"`
 		} `json:"commentCreate"`
 	}
+	variables := map[string]any{"issue": issue, "body": body}
 	mutation := `mutation Comment($issue: String!, $body: String!) { commentCreate(input: {issueId: $issue, body: $body}) { success } }`
-	if err := l.do(ctx, mutation, map[string]any{"issue": issue, "body": body}, &answer); err != nil {
-		return err
+	if key != "" {
+		variables["id"] = commentID(key)
+		mutation = `mutation Comment($issue: String!, $body: String!, $id: String!) { commentCreate(input: {issueId: $issue, body: $body, id: $id}) { success } }`
 	}
-	if !answer.CommentCreate.Success {
-		return errors.New("linear did not create the comment")
+	err := l.do(ctx, mutation, variables, &answer)
+	if err == nil && !answer.CommentCreate.Success {
+		err = errors.New("linear did not create the comment")
 	}
-	return nil
+	if err != nil && key != "" && l.hasComment(ctx, commentID(key)) {
+		return nil
+	}
+	return err
+}
+
+// commentID is the ID Linear is given for a comment's key: the same UUID every
+// time, in the v4 format Linear's CommentCreateInput.id documents.
+func commentID(key string) string {
+	sum := sha256.Sum256([]byte("jidoka-linear-comment:" + key))
+	id := sum[:16]
+	id[6] = id[6]&0x0f | 0x40
+	id[8] = id[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:16])
+}
+
+// hasComment reports whether Linear has the comment with this ID. Linear answers
+// with an error for one it does not have, so any failure reads as "no".
+func (l *Linear) hasComment(ctx context.Context, id string) bool {
+	var answer struct {
+		Comment struct {
+			ID string `json:"id"`
+		} `json:"comment"`
+	}
+	err := l.do(ctx, `query Comment($id: String!) { comment(id: $id) { id } }`, map[string]any{"id": id}, &answer)
+	return err == nil && answer.Comment.ID == id
 }
 
 // Start moves an issue to its team's In Progress state, or the first started
 // state if the team has none by that name, and says Jidoka is on it.
-func (l *Linear) Start(ctx context.Context, issue string) error {
+func (l *Linear) Start(ctx context.Context, issue, key string) error {
 	states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
@@ -224,7 +257,7 @@ func (l *Linear) Start(ctx context.Context, issue string) error {
 	if err := l.move(ctx, issue, state); err != nil {
 		return err
 	}
-	return l.Comment(ctx, issue, acknowledgement)
+	return l.Comment(ctx, issue, acknowledgement, key)
 }
 
 // acknowledgement is Jidoka's comment when it starts a job on an issue.
@@ -232,7 +265,7 @@ const acknowledgement = "Jidoka is working on this. It will comment here with th
 
 // Fail moves an issue back to its team's first unstarted state, such as Todo,
 // and comments why.
-func (l *Linear) Fail(ctx context.Context, issue, reason string) error {
+func (l *Linear) Fail(ctx context.Context, issue, reason, key string) error {
 	states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
@@ -244,12 +277,12 @@ func (l *Linear) Fail(ctx context.Context, issue, reason string) error {
 	if err := l.move(ctx, issue, state); err != nil {
 		return err
 	}
-	return l.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+	return l.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", key)
 }
 
 // Return moves an issue back to its team's first unstarted state, such as
 // Todo, and comments.
-func (l *Linear) Return(ctx context.Context, issue, comment string) error {
+func (l *Linear) Return(ctx context.Context, issue, comment, key string) error {
 	states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
@@ -261,7 +294,7 @@ func (l *Linear) Return(ctx context.Context, issue, comment string) error {
 	if err := l.move(ctx, issue, state); err != nil {
 		return err
 	}
-	return l.Comment(ctx, issue, comment)
+	return l.Comment(ctx, issue, comment, key)
 }
 
 // Replies returns comments by anyone but the app on issues delegated or
@@ -325,7 +358,7 @@ func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker
 
 // Finish moves an issue to its team's Done state, or the first completed state
 // if the team has none by that name.
-func (l *Linear) Finish(ctx context.Context, issue string) error {
+func (l *Linear) Finish(ctx context.Context, issue, _ string) error {
 	states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err

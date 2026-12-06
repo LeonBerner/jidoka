@@ -70,6 +70,13 @@ type IssueState struct {
 // Tracker is one place work comes from, such as Linear. Jidoka, not the
 // agent, writes to it: the agent reads issue text that anyone in the tracker
 // may have written, so it never gets a way to change the tracker.
+//
+// Each write takes a key, which is the same on every attempt of the same write.
+// A tracker that lets a client choose a comment's ID derives it from the key, so
+// an attempt that repeats a comment that was already created finds it and counts
+// as done. A tracker that does not ignores the key, and a repeated write comments
+// twice. Moving an issue to a state is idempotent by itself. A key is empty for
+// a write that is never repeated.
 type Tracker interface {
 	// Name is the tracker's job source, such as linear.
 	Name() string
@@ -85,7 +92,7 @@ type Tracker interface {
 	// since, oldest first.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
 	// Start moves an issue to In Progress and says Jidoka is on it.
-	Start(ctx context.Context, issue string) error
+	Start(ctx context.Context, issue, key string) error
 	// Replies returns every comment left by people, not Jidoka, on issues
 	// assigned to Jidoka, created after since and, unless until is zero,
 	// no later than until, oldest first. It fails with ErrTooManyReplies
@@ -93,13 +100,13 @@ type Tracker interface {
 	Replies(ctx context.Context, since, until time.Time) ([]Reply, error)
 	// Return moves an issue back out of In Progress with a comment, because
 	// the job ended with no pull request and the next move is a person's.
-	Return(ctx context.Context, issue, comment string) error
+	Return(ctx context.Context, issue, comment, key string) error
 	// Comment posts body on an issue.
-	Comment(ctx context.Context, issue, body string) error
+	Comment(ctx context.Context, issue, body, key string) error
 	// Fail moves an issue back out of In Progress and says why.
-	Fail(ctx context.Context, issue, reason string) error
+	Fail(ctx context.Context, issue, reason, key string) error
 	// Finish moves an issue to Done, because its pull request merged.
-	Finish(ctx context.Context, issue string) error
+	Finish(ctx context.Context, issue, key string) error
 	// States reads issues by ID. An issue missing from the answer is gone.
 	States(ctx context.Context, issues []string) (map[string]IssueState, error)
 }
