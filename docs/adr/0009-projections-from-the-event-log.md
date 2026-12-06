@@ -1,0 +1,61 @@
+# 0009: The jobs read model is a projection of the job event log
+
+*   **Status:** Accepted
+*   **Date:** 2026-12-06
+*   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#80](https://github.com/LeonBerner/jidoka/issues/80)
+
+## Context
+
+[ADR 0007](0007-job-event-log.md) appends an event for every change to a job. The board, the
+job page and the dashboard still read tables that the store updates in place. Nothing showed
+that those tables match the log, and one write skipped the log: claiming a run moved the
+job's `updated_at` with no event.
+
+## Decision
+
+The `jobs` table and `human_touches` are projections of `job_events`. The board, the job page
+and the stats read only these two tables from the jobs store. The stats are computed when
+they are asked for, so they need no table of their own. `job_entries` is a log of its own and
+not a projection, because ADR 0007 keeps its text out of event bodies. Runs belong to the runs
+store, and `pending_triggers` is an outbox.
+
+Each `job_events` row has a `job` column. It holds a snapshot: the job's `jobs` row (every
+column except `seq`) and its touches, as they stand after the transaction applied every
+effect of that event. The store takes the snapshot by reading both back inside the
+transaction, so the snapshot equals what was written, and no code maps one field to another.
+A job's projection is the snapshot of its last event.
+
+`jidoka admin rebuild-projections` writes each job's projection back over its row and its
+touches. It counts the jobs it changed, and it skips a job whose log was written before the
+`job` column existed. Each job is rebuilt in its own transaction that holds the job's row,
+so the command is safe while the control plane runs.
+
+Claiming a run is now a `jobs.Decide` event, `RunStarted`, with a `run.started` body. It is
+the one change that used to skip the log.
+
+### Alternatives
+
+- **Replay `Decide` over the log.** Replaying the inputs `Decide` took would give a different
+  job whenever a later version of `Decide` decides differently, so a rebuild would rewrite
+  history. A log of facts must not depend on the code that reads it.
+- **A fold over the public bodies.** A function that rebuilds the job from `api/events/v1`
+  bodies would compute the next job a second time, beside `Decide`, and the two could
+  disagree. The bodies would also have to carry every column, which makes the public contract
+  depend on the store's storage.
+
+The snapshot is the store's own format. It follows the `jobs` table, not `api/events/v1`, so a
+change to the table does not change the public events. A snapshot with a field the store no
+longer knows fails to decode, and the rebuild stops on it. A column that is renamed or
+dropped can then never vanish from a projection without anyone noticing. A migration that
+adds, renames or drops a column of `jobs` or `human_touches` therefore rewrites the stored
+snapshots too.
+
+## Consequences
+
+- Every write to `jobs` or `human_touches` happens in a transaction that appends an event. A
+  store test builds every job's projection from its events alone and compares it with the
+  live tables, so a write that skips the log fails that test.
+- A snapshot repeats the row in each event. Gate details, which can be up to 64 KiB, appear only
+  in the events of a job that waits at a gate.
+- A new projection, such as a board summary table, can be built from the same snapshots or
+  bodies, then rebuilt the same way.
