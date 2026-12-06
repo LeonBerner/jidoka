@@ -53,7 +53,7 @@ func (q *Queries) DeleteStaleSnapshot(ctx context.Context, arg DeleteStaleSnapsh
 }
 
 const getAutomation = `-- name: GetAutomation :one
-SELECT name, repo, base_branch, preset, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
+SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
 FROM automations WHERE name = ?1
 `
 
@@ -64,7 +64,7 @@ func (q *Queries) GetAutomation(ctx context.Context, name string) (Automation, e
 		&i.Name,
 		&i.Repo,
 		&i.BaseBranch,
-		&i.Preset,
+		&i.Pipeline,
 		&i.Prompt,
 		&i.Schedule,
 		&i.Timezone,
@@ -91,7 +91,7 @@ func (q *Queries) GetSnapshot(ctx context.Context, hash string) ([]byte, error) 
 }
 
 const insertAutomation = `-- name: InsertAutomation :exec
-INSERT INTO automations(name, repo, base_branch, preset, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at)
+INSERT INTO automations(name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at)
 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
 `
 
@@ -99,7 +99,7 @@ type InsertAutomationParams struct {
 	Name       string
 	Repo       string
 	BaseBranch string
-	Preset     string
+	Pipeline   string
 	Prompt     string
 	Schedule   string
 	Timezone   string
@@ -116,7 +116,7 @@ func (q *Queries) InsertAutomation(ctx context.Context, arg InsertAutomationPara
 		arg.Name,
 		arg.Repo,
 		arg.BaseBranch,
-		arg.Preset,
+		arg.Pipeline,
 		arg.Prompt,
 		arg.Schedule,
 		arg.Timezone,
@@ -163,7 +163,7 @@ func (q *Queries) InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) 
 }
 
 const listAutomations = `-- name: ListAutomations :many
-SELECT name, repo, base_branch, preset, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
+SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at
 FROM automations ORDER BY name
 `
 
@@ -180,7 +180,7 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 			&i.Name,
 			&i.Repo,
 			&i.BaseBranch,
-			&i.Preset,
+			&i.Pipeline,
 			&i.Prompt,
 			&i.Schedule,
 			&i.Timezone,
@@ -284,14 +284,14 @@ func (q *Queries) TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) (i
 }
 
 const updateAutomation = `-- name: UpdateAutomation :execrows
-UPDATE automations SET repo = ?1, base_branch = ?2, preset = ?3, prompt = ?4, schedule = ?5, timezone = ?6, harness = ?7, model = ?8, runs_on = ?9, vars = ?10, updated_at = ?11
+UPDATE automations SET repo = ?1, base_branch = ?2, pipeline = ?3, prompt = ?4, schedule = ?5, timezone = ?6, harness = ?7, model = ?8, runs_on = ?9, vars = ?10, updated_at = ?11
 WHERE name = ?12
 `
 
 type UpdateAutomationParams struct {
 	Repo       string
 	BaseBranch string
-	Preset     string
+	Pipeline   string
 	Prompt     string
 	Schedule   string
 	Timezone   string
@@ -307,7 +307,7 @@ func (q *Queries) UpdateAutomation(ctx context.Context, arg UpdateAutomationPara
 	result, err := q.db.ExecContext(ctx, updateAutomation,
 		arg.Repo,
 		arg.BaseBranch,
-		arg.Preset,
+		arg.Pipeline,
 		arg.Prompt,
 		arg.Schedule,
 		arg.Timezone,

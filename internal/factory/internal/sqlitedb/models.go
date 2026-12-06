@@ -8,7 +8,7 @@ type Automation struct {
 	Name       string
 	Repo       string
 	BaseBranch string
-	Preset     string
+	Pipeline   string
 	Prompt     string
 	Schedule   string
 	Timezone   string

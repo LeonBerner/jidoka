@@ -9,17 +9,17 @@ import (
 )
 
 func TestConstraintViolationsAreTold(t *testing.T) {
-	sqliteScheduleErr := errors.New("constraint failed: UNIQUE constraint failed: tickets.source (2067)")
-	sqliteSourceKeyErr := errors.New("constraint failed: UNIQUE constraint failed: ticket_entries.source_key (2067)")
-	pgScheduleErr := fmt.Errorf("update ticket: %w", &pgconn.PgError{
+	sqliteScheduleErr := errors.New("constraint failed: UNIQUE constraint failed: jobs.source (2067)")
+	sqliteSourceKeyErr := errors.New("constraint failed: UNIQUE constraint failed: job_entries.source_key (2067)")
+	pgScheduleErr := fmt.Errorf("update job: %w", &pgconn.PgError{
 		Code:           "23505",
-		TableName:      "tickets",
-		ConstraintName: "one_active_ticket_per_schedule",
+		TableName:      "jobs",
+		ConstraintName: "one_active_job_per_schedule",
 	})
 	pgSourceKeyErr := fmt.Errorf("insert entry: %w", &pgconn.PgError{
 		Code:           "23505",
-		TableName:      "ticket_entries",
-		ConstraintName: "ticket_entries_source_key_key",
+		TableName:      "job_entries",
+		ConstraintName: "job_entries_source_key_key",
 	})
 	pgOtherErr := &pgconn.PgError{
 		Code:           "23505",
@@ -30,7 +30,7 @@ func TestConstraintViolationsAreTold(t *testing.T) {
 	for _, err := range []error{
 		sqliteScheduleErr,
 		pgScheduleErr,
-		errors.New(`ERROR: duplicate key value violates unique constraint "one_active_ticket_per_schedule" (SQLSTATE 23505)`),
+		errors.New(`ERROR: duplicate key value violates unique constraint "one_active_job_per_schedule" (SQLSTATE 23505)`),
 	} {
 		if !isScheduleActiveUniqueViolation(err) {
 			t.Fatalf("expected schedule unique violation match for %v", err)
@@ -42,7 +42,7 @@ func TestConstraintViolationsAreTold(t *testing.T) {
 	for _, err := range []error{
 		sqliteSourceKeyErr,
 		pgSourceKeyErr,
-		errors.New(`ERROR: duplicate key value violates unique constraint "ticket_entries_source_key_key" (SQLSTATE 23505)`),
+		errors.New(`ERROR: duplicate key value violates unique constraint "job_entries_source_key_key" (SQLSTATE 23505)`),
 	} {
 		if !isSourceKeyUniqueViolation(err) {
 			t.Fatalf("expected source_key unique violation match for %v", err)

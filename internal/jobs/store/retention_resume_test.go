@@ -34,7 +34,7 @@ func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 func TestPruneRunBlobsKeepsTheCheckpointAJobWillResumeFrom(t *testing.T) {
 	store := openStore(t)
 	job, runID := failedWithExpiredCheckpoint(t, store)
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE tickets SET resume_checkpoint_run=? WHERE id=?`, runID, job.ID); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET resume_checkpoint_run=? WHERE id=?`, runID, job.ID); err != nil {
 		t.Fatal(err)
 	}
 	if result, err := store.PruneRunBlobs(t.Context(), RetentionPolicy{}); err != nil || result.Checkpoints != 0 {
@@ -89,7 +89,7 @@ func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	// waiting on a lock in the statement that locks the jobs.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		var waiting int
-		if err := store.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FROM tickets WHERE id IN%'`).Scan(&waiting); err != nil {
+		if err := store.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FROM jobs WHERE id IN%'`).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		if waiting > 0 {

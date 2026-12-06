@@ -32,10 +32,10 @@ type Ledger struct {
 }
 
 const figuresQuery = `SELECT t.id,t.human_commits,t.merged_at,
-  (SELECT COUNT(DISTINCT e.consumed_by_run) FROM ticket_entries e WHERE e.ticket_id=t.id AND e.kind IN ('comment','review') AND e.consumed_by_run IS NOT NULL),
+  (SELECT COUNT(DISTINCT e.consumed_by_run) FROM job_entries e WHERE e.job_id=t.id AND e.kind IN ('comment','review') AND e.consumed_by_run IS NOT NULL),
   (SELECT CAST(COALESCE(SUM(r.tokens),0) AS BIGINT) FROM runs r WHERE r.job_id=t.id),
   (SELECT SUM(r.cost) FROM runs r WHERE r.job_id=t.id)
-  FROM tickets t WHERE `
+  FROM jobs t WHERE `
 
 func (s *Store) figures(ctx context.Context, where string, arguments ...any) ([]Figures, error) {
 	rows, err := s.q().QueryContext(ctx, figuresQuery+where, arguments...)
@@ -77,7 +77,7 @@ func (s *Store) figures(ctx context.Context, where string, arguments ...any) ([]
 
 // elapsed adds up how long each job's started runs ran, by job ID.
 func (s *Store) elapsed(ctx context.Context, where string, arguments ...any) (map[string]time.Duration, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT r.job_id,r.started_at,r.ended_at FROM runs r JOIN tickets t ON t.id=r.job_id
+	rows, err := s.q().QueryContext(ctx, `SELECT r.job_id,r.started_at,r.ended_at FROM runs r JOIN jobs t ON t.id=r.job_id
 	  WHERE r.started_at IS NOT NULL AND `+where, arguments...)
 	if err != nil {
 		return nil, err

@@ -33,7 +33,7 @@ const protectedJob = `(state IN (?,?,?) OR gate_waiting_since IS NOT NULL OR COA
 
 // protectedJobs lists the jobs whose runs keep all their blobs.
 func protectedJobs(ctx context.Context, q querier) ([]string, error) {
-	return idsOf(ctx, q, `SELECT id FROM tickets WHERE `+protectedJob, jobs.Working, jobs.Waiting, jobs.PRReady)
+	return idsOf(ctx, q, `SELECT id FROM jobs WHERE `+protectedJob, jobs.Working, jobs.Waiting, jobs.PRReady)
 }
 
 // freeCheckpoints says which of the expired checkpoints may go. It locks the
@@ -56,7 +56,7 @@ func (s *Store) freeCheckpoints(ctx context.Context, q querier, expired []runsto
 	for _, owner := range owners {
 		arguments = append(arguments, owner)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, `+protectedJob+`, COALESCE(resume_checkpoint_run,'') FROM tickets WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(owners)), ",")+`) ORDER BY id`+s.forUpdate(), arguments...)
+	rows, err := q.QueryContext(ctx, `SELECT id, `+protectedJob+`, COALESCE(resume_checkpoint_run,'') FROM jobs WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(owners)), ",")+`) ORDER BY id`+s.forUpdate(), arguments...)
 	if err != nil {
 		return nil, err
 	}

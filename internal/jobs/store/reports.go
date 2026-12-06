@@ -29,11 +29,11 @@ type TrackerJob struct {
 // or whose pull request, its merge or close, or a failure has not been reported
 // to the source yet.
 func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, error) {
-	unreported := `NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.ticket_id=t.id AND r.kind=?)`
+	unreported := `NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id=t.id AND r.kind=?)`
 	var found []TrackerJob
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		rows, err := tx.QueryContext(ctx, `SELECT t.id,t.repo,t.state,COALESCE(t.pr_number,0),COALESCE(t.pr_state,''),COALESCE(t.gate_message,''),e.source_key
-  FROM tickets t JOIN ticket_entries e ON e.ticket_id=t.id AND e.kind=? AND e.source_key IS NOT NULL
+  FROM jobs t JOIN job_entries e ON e.job_id=t.id AND e.kind=? AND e.source_key IS NOT NULL
   WHERE t.source=? AND (t.state IN (?,?)
     OR (COALESCE(t.pr_number,0)>0 AND `+unreported+`)
     OR (t.state=? AND `+unreported+`)
@@ -69,7 +69,7 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 			args[i] = job.JobID
 			indexByID[job.JobID] = i
 		}
-		repRows, err := tx.QueryContext(ctx, `SELECT ticket_id,kind FROM tracker_reports WHERE ticket_id IN (`+placeholders+`)`, args...)
+		repRows, err := tx.QueryContext(ctx, `SELECT job_id,kind FROM tracker_reports WHERE job_id IN (`+placeholders+`)`, args...)
 		if err != nil {
 			return err
 		}
@@ -94,6 +94,6 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 
 // MarkReported records that the tracker was told kind about a job.
 func (s *Store) MarkReported(ctx context.Context, jobID string, kind jobs.Milestone) error {
-	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(ticket_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(ticket_id,kind) DO NOTHING`, jobID, kind, database.Stamp(s.now()))
+	_, err := s.q().ExecContext(ctx, `INSERT INTO tracker_reports(job_id,kind,reported_at) VALUES(?,?,?) ON CONFLICT(job_id,kind) DO NOTHING`, jobID, kind, database.Stamp(s.now()))
 	return err
 }

@@ -13,7 +13,7 @@ import (
 // request has not yet merged or closed. Once it merges or closes, the job
 // leaves this list.
 func (s *Store) JobsWithOpenPRs(ctx context.Context) ([]Job, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state IN (?,?,?) AND COALESCE(pr_number,0)>0 AND COALESCE(pr_state,'') IN ('',?) ORDER BY created_at`,
+	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE state IN (?,?,?) AND COALESCE(pr_number,0)>0 AND COALESCE(pr_state,'') IN ('',?) ORDER BY created_at`,
 		jobs.PRReady, jobs.Failed, jobs.Cancelled, jobs.PROpen)
 	if err != nil {
 		return nil, err

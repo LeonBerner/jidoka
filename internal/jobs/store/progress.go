@@ -10,7 +10,7 @@ import (
 // it has none.
 func (s *Store) RequestKey(ctx context.Context, jobID string) (string, error) {
 	var key string
-	err := s.q().QueryRowContext(ctx, `SELECT source_key FROM ticket_entries WHERE ticket_id=? AND kind=? AND source_key IS NOT NULL ORDER BY id LIMIT 1`, jobID, EntryRequest).Scan(&key)
+	err := s.q().QueryRowContext(ctx, `SELECT source_key FROM job_entries WHERE job_id=? AND kind=? AND source_key IS NOT NULL ORDER BY id LIMIT 1`, jobID, EntryRequest).Scan(&key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}

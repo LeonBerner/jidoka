@@ -1,5 +1,5 @@
 // Package jobstore stores jobs and their log, and records what the job and
-// run lifecycles decide. It owns the tables `tickets`, `ticket_entries`,
+// run lifecycles decide. It owns the tables `jobs`, `job_entries`,
 // `pending_triggers`, `tracker_reports`, `human_touches` and `source_cursors`,
 // and no other module writes them.
 //
@@ -242,7 +242,7 @@ func decodeVars(raw string) (map[string]string, error) {
 	return vars, nil
 }
 
-const jobColumns = `id,source,origin,source_url,repo,COALESCE(base_branch,''),issue_number,title,state,agent,COALESCE(harness,''),COALESCE(model,''),COALESCE(runs_on,''),COALESCE(vars,''),pr_number,COALESCE(previous_pr_number,0),created_by,human_commits,merged_at,created_at,updated_at,COALESCE(pr_state,''),pr_state_at,pr_opened_at,human_reviews,first_review_at,COALESCE(shipping,''),COALESCE(merge_gate_decision,''),COALESCE(merge_gate_risk,''),COALESCE(merge_gate_reason,''),COALESCE(steward_retries,0),COALESCE(gate_step,''),COALESCE(gate_message,''),COALESCE(gate_details,''),gate_waiting_since,gate_timeout_at,COALESCE(gate_decided_by,''),gate_decided_at,COALESCE(gate_decision,''),COALESCE(gate_reason,''),remaining_timeout_ms,COALESCE(resume_from_step,''),COALESCE(resume_checkpoint_run,''),COALESCE(parent_ticket_id,''),COALESCE(merge_sha,'')`
+const jobColumns = `id,source,origin,source_url,repo,COALESCE(base_branch,''),issue_number,title,state,agent,COALESCE(harness,''),COALESCE(model,''),COALESCE(runs_on,''),COALESCE(vars,''),pr_number,COALESCE(previous_pr_number,0),created_by,human_commits,merged_at,created_at,updated_at,COALESCE(pr_state,''),pr_state_at,pr_opened_at,human_reviews,first_review_at,COALESCE(shipping,''),COALESCE(merge_gate_decision,''),COALESCE(merge_gate_risk,''),COALESCE(merge_gate_reason,''),COALESCE(steward_retries,0),COALESCE(gate_step,''),COALESCE(gate_message,''),COALESCE(gate_details,''),gate_waiting_since,gate_timeout_at,COALESCE(gate_decided_by,''),gate_decided_at,COALESCE(gate_decision,''),COALESCE(gate_reason,''),remaining_timeout_ms,COALESCE(resume_from_step,''),COALESCE(resume_checkpoint_run,''),COALESCE(parent_job_id,''),COALESCE(merge_sha,'')`
 
 type scanner interface{ Scan(...any) error }
 
@@ -304,7 +304,7 @@ func saveJob(ctx context.Context, q querier, id string, job jobs.Job) error {
 	if job.RemainingTimeoutMillis != nil {
 		remaining = *job.RemainingTimeoutMillis
 	}
-	_, err := q.ExecContext(ctx, `UPDATE tickets SET state=?,pr_number=?,previous_pr_number=?,pr_state=?,pr_state_at=?,pr_opened_at=?,merged_at=?,human_reviews=?,first_review_at=?,
+	_, err := q.ExecContext(ctx, `UPDATE jobs SET state=?,pr_number=?,previous_pr_number=?,pr_state=?,pr_state_at=?,pr_opened_at=?,merged_at=?,human_reviews=?,first_review_at=?,
 		shipping=?,merge_gate_decision=?,merge_gate_risk=?,merge_gate_reason=?,steward_retries=?,
 		gate_step=?,gate_message=?,gate_details=?,gate_waiting_since=?,gate_timeout_at=?,gate_decided_by=?,gate_decided_at=?,gate_decision=?,gate_reason=?,
 		remaining_timeout_ms=?,resume_from_step=?,resume_checkpoint_run=?,updated_at=? WHERE id=?`,
@@ -378,9 +378,9 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			}
 			err = insertPendingTriggers(ctx, tx, triggers, now)
 		case jobs.RecordTouch:
-			_, err = tx.ExecContext(ctx, `INSERT INTO human_touches(ticket_id,kind,author,at) VALUES(?,?,?,?)`, job.ID, effect.Touch, effect.By, database.Stamp(now))
+			_, err = tx.ExecContext(ctx, `INSERT INTO human_touches(job_id,kind,author,at) VALUES(?,?,?,?)`, job.ID, effect.Touch, effect.By, database.Stamp(now))
 		case jobs.ForgetTouches:
-			_, err = tx.ExecContext(ctx, `DELETE FROM human_touches WHERE ticket_id=?`, job.ID)
+			_, err = tx.ExecContext(ctx, `DELETE FROM human_touches WHERE job_id=?`, job.ID)
 		case jobs.Retell:
 			err = retell(ctx, tx, job.ID, effect.Milestones)
 		default:
@@ -394,11 +394,11 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 }
 
 func loadJob(ctx context.Context, q querier, id string) (Job, error) {
-	return scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE id=?`, id))
+	return scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE id=?`, id))
 }
 
 func (s *Store) loadJobForUpdate(ctx context.Context, q querier, id string) (Job, error) {
-	return scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE id=?`+s.forUpdate(), id))
+	return scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE id=?`+s.forUpdate(), id))
 }
 
 func (s *Store) Job(ctx context.Context, id string) (Job, error) {
@@ -410,7 +410,7 @@ func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]Job, error) {
 	if parentID == "" {
 		return []Job{}, nil
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE parent_ticket_id=? ORDER BY seq ASC, id ASC`, parentID)
+	rows, err := s.q().QueryContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE parent_job_id=? ORDER BY seq ASC, id ASC`, parentID)
 	if err != nil {
 		return nil, err
 	}
@@ -441,7 +441,7 @@ func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *ru
 }
 
 func loadEntries(ctx context.Context, q querier, jobID string) ([]Entry, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id,ticket_id,kind,author,body,created_at,consumed_by_run,posted_at FROM ticket_entries WHERE ticket_id=? ORDER BY id`, jobID)
+	rows, err := q.QueryContext(ctx, `SELECT id,job_id,kind,author,body,created_at,consumed_by_run,posted_at FROM job_entries WHERE job_id=? ORDER BY id`, jobID)
 	if err != nil {
 		return nil, err
 	}
@@ -468,7 +468,7 @@ func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
 }
 
 func insertEntry(ctx context.Context, q querier, jobID, kind, author, body string, sourceKey any, now time.Time) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, jobID, kind, author, body, sourceKey, database.Stamp(now))
+	_, err := q.ExecContext(ctx, `INSERT INTO job_entries(job_id,kind,author,body,source_key,created_at) VALUES(?,?,?,?,?,?)`, jobID, kind, author, body, sourceKey, database.Stamp(now))
 	return err
 }
 
@@ -480,13 +480,13 @@ func insertMessage(ctx context.Context, q querier, job Job, body string, sourceK
 	if job.IssueNumber == 0 {
 		posted = database.Stamp(now)
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO ticket_entries(ticket_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, job.ID, EntryMessage, authorJidoka, body, sourceKey, database.Stamp(now), posted)
+	_, err := q.ExecContext(ctx, `INSERT INTO job_entries(job_id,kind,author,body,source_key,created_at,posted_at) VALUES(?,?,?,?,?,?,?)`, job.ID, EntryMessage, authorJidoka, body, sourceKey, database.Stamp(now), posted)
 	return err
 }
 
 func jobForSourceKey(ctx context.Context, q querier, key string) (Job, error) {
 	var id string
-	if err := q.QueryRowContext(ctx, `SELECT ticket_id FROM ticket_entries WHERE source_key=?`, key).Scan(&id); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT job_id FROM job_entries WHERE source_key=?`, key).Scan(&id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Job{}, ErrNotFound
 		}
@@ -501,7 +501,7 @@ func (s *Store) findExistingJob(ctx context.Context, q querier, request NewJob) 
 		return existing, err
 	}
 	if request.IssueNumber != 0 {
-		existing, err = scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE repo=? AND issue_number=? AND state IN ('working','waiting','pr_ready')`, request.Repo, request.IssueNumber))
+		existing, err = scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE repo=? AND issue_number=? AND state IN ('working','waiting','pr_ready')`, request.Repo, request.IssueNumber))
 		if err == nil || !errors.Is(err, ErrNotFound) {
 			return existing, err
 		}
@@ -509,7 +509,7 @@ func (s *Store) findExistingJob(ctx context.Context, q querier, request NewJob) 
 	if strings.HasPrefix(request.Source, sourceSchedulePrefix) {
 		// An automation runs one job at a time. Jidoka no longer
 		// follows pull requests, so an open one does not hold the schedule.
-		existing, err = scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE source=? AND state IN (?,?) LIMIT 1`, request.Source, jobs.Working, jobs.Waiting))
+		existing, err = scanJob(q.QueryRowContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE source=? AND state IN (?,?) LIMIT 1`, request.Source, jobs.Working, jobs.Waiting))
 		if err == nil || !errors.Is(err, ErrNotFound) {
 			return existing, err
 		}
@@ -555,7 +555,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		if origin == "" {
 			origin = originOf(request.Source, request.SourceKey)
 		}
-		insertQuery := `INSERT INTO tickets(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_ticket_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+		insertQuery := `INSERT INTO jobs(id,source,origin,source_url,repo,base_branch,issue_number,title,state,agent,harness,model,runs_on,vars,parent_job_id,merge_sha,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 		if _, err = tx.ExecContext(ctx, insertQuery, id, request.Source, origin, SourceURL(request.SourceURL), request.Repo, request.BaseBranch, nullableInt(request.IssueNumber), request.Title, jobs.Working, request.Agent, request.Harness, request.Model, strings.Join(runsOn, ","), encodedVars, request.ParentJobID, request.MergeSHA, request.CreatedBy, database.Stamp(now), database.Stamp(now)); err != nil {
 			return err
 		}
@@ -584,7 +584,7 @@ func hasOtherWorkingScheduleJob(ctx context.Context, q querier, job Job) (bool, 
 		return false, nil
 	}
 	var otherWorking int
-	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE source=? AND state IN (?,?) AND id<>?`, job.Source, jobs.Working, jobs.Waiting, job.ID).Scan(&otherWorking); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE source=? AND state IN (?,?) AND id<>?`, job.Source, jobs.Working, jobs.Waiting, job.ID).Scan(&otherWorking); err != nil {
 		return false, err
 	}
 	return otherWorking > 0, nil
@@ -768,7 +768,7 @@ func scanJobs(rows *sql.Rows) ([]Job, error) {
 func jobSummary(ctx context.Context, q querier, repo, source string, running map[string]bool) (FilterCounts, []string, error) {
 	var counts FilterCounts
 	runningJob, runningArgs := runningExpr(running)
-	rows, err := q.QueryContext(ctx, `SELECT state,`+runningJob+`,COUNT(*) FROM tickets
+	rows, err := q.QueryContext(ctx, `SELECT state,`+runningJob+`,COUNT(*) FROM jobs
   WHERE (?='' OR repo=?) AND (?='' OR origin=?) GROUP BY 1,2`, append(runningArgs, repo, repo, source, source)...)
 	if err != nil {
 		return counts, nil, err
@@ -806,7 +806,7 @@ func jobSummary(ctx context.Context, q querier, repo, source string, running map
 		return counts, nil, err
 	}
 
-	sourceRows, err := q.QueryContext(ctx, `SELECT DISTINCT origin FROM tickets WHERE origin<>'' AND (?='' OR repo=?) ORDER BY origin`, repo, repo)
+	sourceRows, err := q.QueryContext(ctx, `SELECT DISTINCT origin FROM jobs WHERE origin<>'' AND (?='' OR repo=?) ORDER BY origin`, repo, repo)
 	if err != nil {
 		return counts, nil, err
 	}
@@ -851,12 +851,12 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, er
 		}
 		where, args := jobWhere(filter, running)
 		var total int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE `+where, args...).Scan(&total); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+where, args...).Scan(&total); err != nil {
 			return err
 		}
 
 		pageArgs := append(append([]any{}, args...), limit, offset)
-		rows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE `+where+` ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, pageArgs...)
+		rows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE `+where+` ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, pageArgs...)
 		if err != nil {
 			return err
 		}
@@ -905,7 +905,7 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit i
 			return err
 		}
 		where, args := jobWhere(filter, running)
-		activeRows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY created_at ASC, id ASC`, args...)
+		activeRows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE state IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY created_at ASC, id ASC`, args...)
 		if err != nil {
 			return err
 		}
@@ -916,12 +916,12 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit i
 		}
 
 		var doneTotal int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE state NOT IN ('working','waiting','pr_ready') AND (`+where+`)`, args...).Scan(&doneTotal); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE state NOT IN ('working','waiting','pr_ready') AND (`+where+`)`, args...).Scan(&doneTotal); err != nil {
 			return err
 		}
 
 		doneArgs := append(append([]any{}, args...), doneLimit)
-		doneRows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state NOT IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY updated_at DESC, id DESC LIMIT ?`, doneArgs...)
+		doneRows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE state NOT IN ('working','waiting','pr_ready') AND (`+where+`) ORDER BY updated_at DESC, id DESC LIMIT ?`, doneArgs...)
 		if err != nil {
 			return err
 		}
@@ -970,7 +970,7 @@ func (s *Store) ListJobs(ctx context.Context, filter JobFilter) ([]Job, error) {
 // LatestMessage returns the newest thing Jidoka said on a job.
 func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error) {
 	var body string
-	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, jobID, EntryMessage).Scan(&body)
+	err := s.q().QueryRowContext(ctx, `SELECT body FROM job_entries WHERE job_id=? AND kind=? ORDER BY id DESC LIMIT 1`, jobID, EntryMessage).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -979,7 +979,7 @@ func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error)
 
 // LatestJobBySource returns the newest job from a source.
 func (s *Store) LatestJobBySource(ctx context.Context, source string) (Job, error) {
-	return scanJob(s.q().QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE source=? ORDER BY seq DESC, id DESC LIMIT 1`, source))
+	return scanJob(s.q().QueryRowContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE source=? ORDER BY seq DESC, id DESC LIMIT 1`, source))
 }
 
 // ApproveGate approves a job waiting at a human approval gate. The job
@@ -1011,7 +1011,7 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Job, error) {
 	if now.IsZero() {
 		now = s.now()
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT id FROM tickets WHERE state=? AND gate_timeout_at IS NOT NULL AND gate_timeout_at<=? ORDER BY gate_timeout_at ASC, id ASC`, jobs.Waiting, database.Stamp(now))
+	rows, err := s.q().QueryContext(ctx, `SELECT id FROM jobs WHERE state=? AND gate_timeout_at IS NOT NULL AND gate_timeout_at<=? ORDER BY gate_timeout_at ASC, id ASC`, jobs.Waiting, database.Stamp(now))
 	if err != nil {
 		return nil, err
 	}
@@ -1115,11 +1115,11 @@ func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 			return err
 		}
 		for _, stmt := range []string{
-			`DELETE FROM ticket_entries WHERE ticket_id=?`,
-			`DELETE FROM tracker_reports WHERE ticket_id=?`,
-			`DELETE FROM human_touches WHERE ticket_id=?`,
-			`DELETE FROM pending_triggers WHERE parent_ticket_id=?`,
-			`DELETE FROM tickets WHERE id=?`,
+			`DELETE FROM job_entries WHERE job_id=?`,
+			`DELETE FROM tracker_reports WHERE job_id=?`,
+			`DELETE FROM human_touches WHERE job_id=?`,
+			`DELETE FROM pending_triggers WHERE parent_job_id=?`,
+			`DELETE FROM jobs WHERE id=?`,
 		} {
 			if _, err = tx.ExecContext(ctx, stmt, jobID); err != nil {
 				return err
@@ -1187,7 +1187,7 @@ func retell(ctx context.Context, q querier, jobID string, milestones []jobs.Mile
 		args = append(args, milestone)
 	}
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(milestones)), ",")
-	_, err := q.ExecContext(ctx, `DELETE FROM tracker_reports WHERE ticket_id=? AND kind IN (`+placeholders+`)`, args...)
+	_, err := q.ExecContext(ctx, `DELETE FROM tracker_reports WHERE job_id=? AND kind IN (`+placeholders+`)`, args...)
 	return err
 }
 
@@ -1200,7 +1200,7 @@ func (s *Store) JobsAwaitingRun(ctx context.Context) ([]Job, error) {
 		if err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE state=? ORDER BY created_at`, jobs.Working)
+		rows, err := tx.QueryContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE state=? ORDER BY created_at`, jobs.Working)
 		if err != nil {
 			return err
 		}
@@ -1227,7 +1227,7 @@ func (s *Store) JobsAwaitingRun(ctx context.Context) ([]Job, error) {
 // happened since.
 func (s *Store) TurnsSinceHuman(ctx context.Context, jobID string) (int, error) {
 	var consumed sql.NullString
-	err := s.q().QueryRowContext(ctx, `SELECT consumed_by_run FROM ticket_entries WHERE ticket_id=? AND kind IN (?,?,?,?) ORDER BY id DESC LIMIT 1`, jobID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&consumed)
+	err := s.q().QueryRowContext(ctx, `SELECT consumed_by_run FROM job_entries WHERE job_id=? AND kind IN (?,?,?,?) ORDER BY id DESC LIMIT 1`, jobID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&consumed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
@@ -1240,7 +1240,7 @@ func (s *Store) TurnsSinceHuman(ctx context.Context, jobID string) (int, error) 
 // LastReport returns the text of the job's newest agent report.
 func (s *Store) LastReport(ctx context.Context, jobID string) (string, error) {
 	var body string
-	err := s.q().QueryRowContext(ctx, `SELECT body FROM ticket_entries WHERE ticket_id=? AND kind=? ORDER BY id DESC LIMIT 1`, jobID, EntryReport).Scan(&body)
+	err := s.q().QueryRowContext(ctx, `SELECT body FROM job_entries WHERE job_id=? AND kind=? ORDER BY id DESC LIMIT 1`, jobID, EntryReport).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -1346,11 +1346,11 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 				return err
 			}
 			// The job moves from queued to running, so it has changed.
-			if _, err = tx.ExecContext(ctx, `UPDATE tickets SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.JobID); err != nil {
+			if _, err = tx.ExecContext(ctx, `UPDATE jobs SET updated_at=? WHERE id=?`, database.Stamp(now), candidate.JobID); err != nil {
 				return err
 			}
 			if candidate.Kind == runstore.KindAgent {
-				if _, err = tx.ExecContext(ctx, `UPDATE ticket_entries SET consumed_by_run=? WHERE ticket_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, candidate.ID, candidate.JobID, EntryRequest, EntryComment, EntryReview, EntryCI); err != nil {
+				if _, err = tx.ExecContext(ctx, `UPDATE job_entries SET consumed_by_run=? WHERE job_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, candidate.ID, candidate.JobID, EntryRequest, EntryComment, EntryReview, EntryCI); err != nil {
 					return err
 				}
 			}
@@ -1439,7 +1439,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		if isTurn {
 			ended.Status = status
 			var waiting int
-			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ticket_entries WHERE ticket_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, job.ID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&waiting); err != nil {
+			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM job_entries WHERE job_id=? AND consumed_by_run IS NULL AND kind IN (?,?,?,?)`, job.ID, EntryRequest, EntryComment, EntryReview, EntryCI).Scan(&waiting); err != nil {
 				return err
 			}
 			ended.UnreadInput = waiting > 0
@@ -1476,7 +1476,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 
 // ActiveJobFor finds the active job on an issue or PR number.
 func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (Job, error) {
-	return scanJob(s.q().QueryRowContext(ctx, `SELECT `+jobColumns+` FROM tickets WHERE repo=? AND (issue_number=? OR pr_number=?) AND state IN (?,?,?) ORDER BY created_at DESC LIMIT 1`, repo, number, number, jobs.Working, jobs.Waiting, jobs.PRReady))
+	return scanJob(s.q().QueryRowContext(ctx, `SELECT `+jobColumns+` FROM jobs WHERE repo=? AND (issue_number=? OR pr_number=?) AND state IN (?,?,?) ORDER BY created_at DESC LIMIT 1`, repo, number, number, jobs.Working, jobs.Waiting, jobs.PRReady))
 }
 
 // Cursor returns a source's stored position. The bool is false on first use.
@@ -1510,7 +1510,7 @@ type Outbound struct {
 // UnpostedMessages lists messages to post on GitHub, oldest first. Only jobs
 // that came from an issue post comments to GitHub.
 func (s *Store) UnpostedMessages(ctx context.Context) ([]Outbound, error) {
-	rows, err := s.q().QueryContext(ctx, `SELECT e.id,t.repo,t.issue_number,e.body FROM ticket_entries e JOIN tickets t ON t.id=e.ticket_id WHERE e.kind=? AND e.posted_at IS NULL AND t.issue_number IS NOT NULL ORDER BY e.id`, EntryMessage)
+	rows, err := s.q().QueryContext(ctx, `SELECT e.id,t.repo,t.issue_number,e.body FROM job_entries e JOIN jobs t ON t.id=e.job_id WHERE e.kind=? AND e.posted_at IS NULL AND t.issue_number IS NOT NULL ORDER BY e.id`, EntryMessage)
 	if err != nil {
 		return nil, err
 	}
@@ -1528,6 +1528,6 @@ func (s *Store) UnpostedMessages(ctx context.Context) ([]Outbound, error) {
 
 // MarkPosted records that a message reached GitHub.
 func (s *Store) MarkPosted(ctx context.Context, entryID int64) error {
-	_, err := s.q().ExecContext(ctx, `UPDATE ticket_entries SET posted_at=? WHERE id=?`, database.Stamp(s.now()), entryID)
+	_, err := s.q().ExecContext(ctx, `UPDATE job_entries SET posted_at=? WHERE id=?`, database.Stamp(s.now()), entryID)
 	return err
 }

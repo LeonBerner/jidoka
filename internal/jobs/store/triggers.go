@@ -41,7 +41,7 @@ func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTri
 			return err
 		}
 		if _, err := q.ExecContext(ctx,
-			`INSERT INTO pending_triggers(source_key,parent_ticket_id,preset,repo,prompt,vars,merge_sha,source_url,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING`,
+			`INSERT INTO pending_triggers(source_key,parent_job_id,pipeline,repo,prompt,vars,merge_sha,source_url,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING`,
 			trigger.SourceKey, trigger.ParentJobID, trigger.Pipeline, trigger.Repo, trigger.Prompt, encodedVars, trigger.MergeSHA, trigger.SourceURL, trigger.CreatedBy, stamped,
 		); err != nil {
 			return err
@@ -50,7 +50,7 @@ func insertPendingTriggers(ctx context.Context, q querier, triggers []PendingTri
 	return nil
 }
 
-const pendingTriggerColumns = `id,source_key,parent_ticket_id,preset,repo,prompt,COALESCE(vars,''),COALESCE(merge_sha,''),COALESCE(source_url,''),COALESCE(created_by,''),created_at`
+const pendingTriggerColumns = `id,source_key,parent_job_id,pipeline,repo,prompt,COALESCE(vars,''),COALESCE(merge_sha,''),COALESCE(source_url,''),COALESCE(created_by,''),created_at`
 
 func scanPendingTriggers(rows *sql.Rows) ([]PendingTrigger, error) {
 	items := []PendingTrigger{}
@@ -89,7 +89,7 @@ func (s *Store) PendingTriggersForParent(ctx context.Context, parentJobID string
 	if parentJobID == "" {
 		return []PendingTrigger{}, nil
 	}
-	rows, err := s.q().QueryContext(ctx, `SELECT `+pendingTriggerColumns+` FROM pending_triggers WHERE delivered_at IS NULL AND parent_ticket_id=? ORDER BY id ASC`, parentJobID)
+	rows, err := s.q().QueryContext(ctx, `SELECT `+pendingTriggerColumns+` FROM pending_triggers WHERE delivered_at IS NULL AND parent_job_id=? ORDER BY id ASC`, parentJobID)
 	if err != nil {
 		return nil, err
 	}
