@@ -12,6 +12,7 @@ mark the old one superseded; do not edit or delete it.
 | [0004](0004-schema-migrations.md) | One goose migration history for SQLite and PostgreSQL, with a test that both schemas match |
 | [0005](0005-typed-queries-with-sqlc.md) | Each module writes its queries once and sqlc generates them for SQLite and PostgreSQL behind one interface |
 | [0006](0006-server-state-in-query-cache.md) | The web app holds server state in a TanStack Query cache, through Connect-Query |
+| [0007](0007-job-event-log.md) | Every change to a job appends a versioned event to a gapless per-job log, apart from a run's activity stream |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).

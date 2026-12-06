@@ -1,0 +1,55 @@
+# 0007: Every change to a job appends a versioned event to a per-job log
+
+*   **Status:** Accepted
+*   **Date:** 2026-12-06
+*   **Issue:** [#79](https://github.com/LeonBerner/jidoka/issues/79)
+
+## Context
+
+A job's columns hold only its latest state. A second gate overwrites the first, a new merge
+gate judgment overwrites the old one, and running a job again lets go of its finished pull
+request. Nothing records how a job got where it is, so the dashboard, an audit and a replay
+all have to guess.
+
+## Decision
+
+`job_events` holds one row for every change to a job: `(job_id, seq)` is the primary key,
+and `type`, `version`, `body` (JSON text), `actor` and `at` describe the event. The
+contract is `api/events/v1`: one plain Go struct per event type, like `api/runner/v1`.
+
+`jobs.Decide` drives it. Every event a job accepts returns one `jobs.Append` effect, first,
+and an event the job cannot take returns none. The store's `record` writes the row in the
+same transaction that saves the job, so the log and the job never disagree.
+`CreateJob` appends `job.created` for the row it just inserted.
+
+The sequence has no gap. One statement numbers the row as `MAX(seq) + 1` of its job, and
+the store only appends in a transaction that holds the job: SQLite has one writer, and on
+PostgreSQL the transaction took the job's row `FOR UPDATE` before it decided. The primary
+key turns a missed lock into an error and never a gap or a duplicate. A sequence object
+would leave holes on rollback.
+
+A body records what the job columns overwrite and leaves out text that already lives in
+`job_entries`: reports, comments and input bodies.
+
+### Why `run_activity_events` stays a separate stream
+
+The log records decisions about a job. Run activity is evidence of a run. The runner assigns
+its sequence and the control plane replays it idempotently. It is high-volume raw step
+output, up to 128 KiB an event. It belongs to one run, and it has its own retention.
+Putting it in the job log would drown the decisions and tie two retention policies together.
+
+### Versioning
+
+- A row is never updated or deleted, except when its whole job is deleted.
+- Adding an optional field keeps the version. Removing, renaming or changing the meaning of
+  a field bumps the version, and a reader must decode every version it may meet. While
+  [ADR 0002](0002-no-backward-compatibility.md) holds, a database may start fresh instead.
+- A type name is never reused for a different event.
+
+## Consequences
+
+- Every state change has a row to read, so gate, merge gate and pull request history survive.
+  `Store.Events` reads a job's log in order. No API, MCP tool or screen shows it yet.
+- A new event is a new body in `api/events/v1` and a branch in `jobs.logged`. The decide test
+  fails when an accepted event appends nothing.
+- A job's rows and its events are deleted together by `DeleteJob`.
