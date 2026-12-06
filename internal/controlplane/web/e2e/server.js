@@ -26,8 +26,10 @@ export function serve({ port, scenario = "factory" }) {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
     if (isStream(url.pathname)) {
+      // A stream with nothing to say, ended at once by an end-stream frame (flag 2, message {}).
+      // Left open, it would keep the page from ever going network idle for sloplint.
       response.writeHead(200, { "Content-Type": "application/connect+json" });
-      response.flushHeaders();
+      response.end(Buffer.from([2, 0, 0, 0, 2, 0x7b, 0x7d]));
       return;
     }
     if (url.pathname.startsWith("/api/")) {
