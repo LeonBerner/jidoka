@@ -200,8 +200,6 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 			shape.Columns[table+"."+name] = column
 		}
 		rows.Close()
-		// An INTEGER PRIMARY KEY AUTOINCREMENT is the rowid, which SQLite
-		// numbers in 64 bits. One without AUTOINCREMENT is not numbered.
 		created := queryStrings(t, db, `SELECT sql FROM sqlite_schema WHERE type='table' AND name=?`, table)
 		if len(key) == 1 && strings.Contains(created[0], key[0]+" INTEGER PRIMARY KEY AUTOINCREMENT") {
 			column := shape.Columns[table+"."+key[0]]

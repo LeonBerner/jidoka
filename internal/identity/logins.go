@@ -83,12 +83,10 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 	var retErr error
 
 	err := s.inTx(ctx, func(tx querier) error {
-		// Serialize bootstrap/invite provisioning on the singleton auth_state row.
-		if _, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`); err != nil {
+		if err := lockAuthState(ctx, tx); err != nil {
 			return err
 		}
 
-		// 1. Existing user lookup strictly by immutable numeric github_id.
 		var (
 			u          User
 			disabled   sql.NullString
@@ -112,7 +110,6 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 				retErr = ErrUserDisabled
 				return nil
 			}
-			// Active user: refresh profile fields (never overwrite role or consume invite).
 			emailToStore := u.Email
 			if primaryEmail != "" {
 				emailToStore = primaryEmail
@@ -133,7 +130,6 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			return nil
 		}
 
-		// 2. One-time bootstrap check via auth_state.bootstrapped_at.
 		var bootstrappedAt sql.NullString
 		if err := tx.QueryRowContext(ctx, `SELECT bootstrapped_at FROM auth_state WHERE id = 1`).Scan(&bootstrappedAt); err != nil {
 			return err
@@ -169,7 +165,6 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			return nil
 		}
 
-		// 3. Pending unexpired invite matching.
 		var matched *Invite
 		if inviteID != "" {
 			var inv Invite

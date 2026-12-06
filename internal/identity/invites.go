@@ -77,8 +77,7 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 	expStamp := database.Stamp(exp)
 
 	err = s.inTx(ctx, func(tx querier) error {
-		// Serialize invite mutations against concurrent invites, logins, and user disables.
-		if _, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`); err != nil {
+		if err := lockAuthState(ctx, tx); err != nil {
 			return err
 		}
 		var existing int
@@ -94,7 +93,6 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 		if existing > 0 {
 			return ErrInviteConflict
 		}
-		// Revoke any prior pending invite for the same target.
 		if githubLogin != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE github_login=? AND accepted_at IS NULL AND revoked_at IS NULL`, nowStamp, githubLogin); err != nil {
 				return err
@@ -156,7 +154,7 @@ func (s *Store) ListPendingInvites(ctx context.Context) ([]Invite, error) {
 // RevokeInvite revokes a pending invite by ID.
 func (s *Store) RevokeInvite(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx querier) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`); err != nil {
+		if err := lockAuthState(ctx, tx); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE invites SET revoked_at=? WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL`, database.Stamp(s.now().UTC()), id)
@@ -186,7 +184,7 @@ func (s *Store) RegenerateInvite(ctx context.Context, id string) (Invite, string
 	exp := now.Add(InviteTTL)
 	var inv Invite
 	err = s.inTx(ctx, func(tx querier) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`); err != nil {
+		if err := lockAuthState(ctx, tx); err != nil {
 			return err
 		}
 		var createdStr string

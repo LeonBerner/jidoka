@@ -155,8 +155,7 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 	var updated User
 
 	err := s.inTx(ctx, func(tx querier) error {
-		// Serialize admin mutations on singleton auth_state row.
-		if _, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`); err != nil {
+		if err := lockAuthState(ctx, tx); err != nil {
 			return err
 		}
 		var (
@@ -220,7 +219,6 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 		updated.Role = nextRole
 		updated.UpdatedAt = now
 
-		// Offboarding cascade: revoke all active sessions and matching pending invites.
 		if disabled != nil && *disabled {
 			if _, err := tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL`, nowStamp, id); err != nil {
 				return err

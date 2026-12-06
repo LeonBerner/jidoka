@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"embed"
 	"io/fs"
+	"time"
 
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
@@ -27,8 +28,7 @@ func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
 	options := []goose.ProviderOption{goose.WithDisableGlobalRegistry(true)}
 	if engine == Postgres {
 		dir, dialect = "migrations/postgres", goose.DialectPostgres
-		// Try the lock each second, as long as postgresMigrationTimeout allows.
-		locker, err := lock.NewPostgresSessionLocker(lock.WithLockID(migrationLockID), lock.WithLockTimeout(1, 30))
+		locker, err := lock.NewPostgresSessionLocker(lock.WithLockID(migrationLockID), lock.WithLockTimeout(1, uint64(postgresMigrationTimeout/time.Second)))
 		if err != nil {
 			return err
 		}

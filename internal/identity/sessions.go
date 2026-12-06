@@ -19,8 +19,7 @@ const (
 	// SessionIdleTTL is the sliding idle expiration for browser sessions.
 	SessionIdleTTL = 7 * 24 * time.Hour
 	// SessionAbsoluteTTL is the hard lifetime cap for browser sessions.
-	SessionAbsoluteTTL = 30 * 24 * time.Hour
-	// sessionPruneRetention keeps revoked/expired sessions briefly before pruning.
+	SessionAbsoluteTTL    = 30 * 24 * time.Hour
 	sessionPruneRetention = 30 * 24 * time.Hour
 
 	AuthMethodGitHub = "github"
@@ -160,18 +159,16 @@ func (s *Store) AuthenticateSession(ctx context.Context, secret string) (Session
 		tokenID    sql.NullString
 		expiresStr string
 		stale      bool
-		// joined token columns
-		tName    sql.NullString
-		tRole    sql.NullString
-		tScope   sql.NullString
-		tRevoked sql.NullString
-		// joined user columns
-		uRole     sql.NullString
-		uLogin    sql.NullString
-		uEmail    sql.NullString
-		uName     sql.NullString
-		uAvatar   sql.NullString
-		uDisabled sql.NullString
+		tName      sql.NullString
+		tRole      sql.NullString
+		tScope     sql.NullString
+		tRevoked   sql.NullString
+		uRole      sql.NullString
+		uLogin     sql.NullString
+		uEmail     sql.NullString
+		uName      sql.NullString
+		uAvatar    sql.NullString
+		uDisabled  sql.NullString
 	)
 	err := s.q().QueryRowContext(ctx, `
 		SELECT

@@ -55,3 +55,10 @@ func randomHex(bytes int) (string, error) {
 	}
 	return hex.EncodeToString(buffer), nil
 }
+
+// lockAuthState serializes the transaction against every other one that
+// provisions users or invites, by writing the singleton auth_state row.
+func lockAuthState(ctx context.Context, tx querier) error {
+	_, err := tx.ExecContext(ctx, `UPDATE auth_state SET id = id WHERE id = 1`)
+	return err
+}

@@ -51,7 +51,7 @@ func openPostgres(dsn string) (*DB, error) {
 	}
 	// QueryExecModeExec uses unnamed extended-protocol statements, avoiding
 	// prepared-statement collisions behind PgBouncer/Neon transaction poolers
-	// while preserving typed/binary BYTEA binding.
+	// while preserving typed BYTEA binding.
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)

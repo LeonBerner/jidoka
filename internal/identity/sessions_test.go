@@ -21,7 +21,6 @@ func openAuthTestStore(t *testing.T) (*Store, *time.Time) {
 func TestAuthSchemaAndForeignKeysEnforced(t *testing.T) {
 	store, _ := openAuthTestStore(t)
 
-	// auth_state singleton row exists with bootstrapped_at NULL.
 	var id int
 	var bootstrapped *string
 	if err := store.q().QueryRowContext(t.Context(), `SELECT id, bootstrapped_at FROM auth_state`).Scan(&id, &bootstrapped); err != nil {
@@ -30,12 +29,10 @@ func TestAuthSchemaAndForeignKeysEnforced(t *testing.T) {
 	if id != 1 || bootstrapped != nil {
 		t.Fatalf("auth_state = (%d, %v), want (1, nil)", id, bootstrapped)
 	}
-	// Inserting a second auth_state row violates CHECK (id = 1).
 	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO auth_state (id, bootstrapped_at) VALUES (2, NULL)`); err == nil {
 		t.Fatal("expected CHECK constraint failure for auth_state.id = 2")
 	}
 
-	// Foreign keys must reject sessions referencing a missing token_id.
 	_, err := store.q().ExecContext(t.Context(), `
 		INSERT INTO sessions(id,token_hash,auth_method,user_id,token_id,user_agent,ip_address,created_at,last_seen_at,idle_expires_at,expires_at)
 		VALUES('ses_1','hash_1','token',NULL,'nonexistent_token','','','2026-11-26T12:00:00.000000000Z','2026-11-26T12:00:00.000000000Z','2026-12-03T12:00:00.000000000Z','2026-12-26T12:00:00.000000000Z')`)
@@ -43,7 +40,6 @@ func TestAuthSchemaAndForeignKeysEnforced(t *testing.T) {
 		t.Fatal("expected foreign key constraint failure for nonexistent token_id")
 	}
 
-	// Untargeted invites must be rejected by CHECK (github_login != '' OR email != '').
 	_, err = store.q().ExecContext(t.Context(), `
 		INSERT INTO invites(id,role,github_login,email,token_hash,created_by,expires_at,created_at)
 		VALUES('inv_1','member','','','hash_inv','cli','2026-12-03T12:00:00.000000000Z','2026-11-26T12:00:00.000000000Z')`)
@@ -73,12 +69,10 @@ func TestTokenSessionLifecycleAndExpiry(t *testing.T) {
 		t.Fatalf("session = %+v, secret = %q", sess, secret)
 	}
 
-	// Raw API token is not accepted as a session secret.
 	if _, err := store.AuthenticateSession(ctx, tok); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("AuthenticateSession(raw token) = %v, want ErrNotFound", err)
 	}
 
-	// Valid session authenticates and returns mapped admin role.
 	got, err := store.AuthenticateSession(ctx, secret)
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +81,6 @@ func TestTokenSessionLifecycleAndExpiry(t *testing.T) {
 		t.Fatalf("SessionAuth = %+v", got)
 	}
 
-	// Activity within 1 minute does not advance last_seen_at.
 	*now = now.Add(30 * time.Second)
 	if _, err := store.AuthenticateSession(ctx, secret); err != nil {
 		t.Fatal(err)
@@ -100,7 +93,6 @@ func TestTokenSessionLifecycleAndExpiry(t *testing.T) {
 		t.Fatalf("last_seen_at updated too early: got %v, want %v", listed[0].LastSeenAt, sess.CreatedAt)
 	}
 
-	// Activity after 5 days slides idle_expires_at forward.
 	*now = sess.CreatedAt.Add(5 * 24 * time.Hour)
 	if _, err := store.AuthenticateSession(ctx, secret); err != nil {
 		t.Fatal(err)
@@ -114,13 +106,11 @@ func TestTokenSessionLifecycleAndExpiry(t *testing.T) {
 		t.Fatalf("sliding expiry not updated: last_seen=%v idle=%v want_idle=%v", listed[0].LastSeenAt, listed[0].IdleExpiresAt, wantIdle)
 	}
 
-	// Idle expiration after >7 days without activity rejects session.
 	*now = now.Add(SessionIdleTTL + time.Second)
 	if _, err := store.AuthenticateSession(ctx, secret); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("idle expired session err = %v, want ErrNotFound", err)
 	}
 
-	// Absolute expiration after 30 days even with frequent activity.
 	*now = sess.CreatedAt
 	secret2, _, err := store.CreateTokenSession(ctx, auth.ID, "UA", "127.0.0.1")
 	if err != nil {
@@ -162,7 +152,6 @@ func TestTokenRevocationAndRegenerationCascadeToSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Regenerating alice revokes alice's session but preserves bob's.
 	_, newID, err := store.RegenerateTokenWithID(ctx, "alice")
 	if err != nil || newID == "" || newID == authA.ID {
 		t.Fatalf("RegenerateTokenWithID = %q, err = %v", newID, err)
@@ -174,7 +163,6 @@ func TestTokenRevocationAndRegenerationCascadeToSessions(t *testing.T) {
 		t.Fatalf("unrelated session failed after alice regenerate: %v", err)
 	}
 
-	// Revoking bob revokes bob's session.
 	if err := store.RevokeToken(ctx, "bob"); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +170,6 @@ func TestTokenRevocationAndRegenerationCascadeToSessions(t *testing.T) {
 		t.Fatalf("revoked token session still active: %v", err)
 	}
 
-	// DeleteToken works even when sessions reference the token (PRAGMA foreign_keys = ON).
 	if err := store.DeleteToken(ctx, "bob"); err != nil {
 		t.Fatalf("DeleteToken with referencing session failed: %v", err)
 	}
@@ -211,7 +198,6 @@ func TestPruneExpiredAuthAndHasActiveRoleAllToken(t *testing.T) {
 		t.Fatalf("HasActiveRoleAllToken after revoke = %v, %v", has, err)
 	}
 
-	// Seed an oauth_transaction and a revoked session, then prune after 31 days.
 	tok, err := store.CreateToken(ctx, "alice", RoleOperator)
 	if err != nil {
 		t.Fatal(err)
@@ -328,15 +314,15 @@ func TestTruncateFieldUTF8Boundary(t *testing.T) {
 		},
 		{
 			name:     "all multi-byte runes exceeding limit",
-			input:    strings.Repeat("🚀", 80), // 320 bytes
+			input:    strings.Repeat("🚀", 80),
 			maxBytes: 256,
-			want:     strings.Repeat("🚀", 64), // 256 bytes
+			want:     strings.Repeat("🚀", 64),
 		},
 		{
 			name:     "all 3-byte runes exceeding 256",
-			input:    strings.Repeat("日", 100), // 300 bytes
+			input:    strings.Repeat("日", 100),
 			maxBytes: 256,
-			want:     strings.Repeat("日", 85), // 255 bytes
+			want:     strings.Repeat("日", 85),
 		},
 		{
 			name:     "single rune larger than limit",
@@ -372,7 +358,6 @@ func TestAuthMultibyteUTF8Truncation(t *testing.T) {
 	store, _ := openAuthTestStore(t)
 	ctx := t.Context()
 
-	// Display names with multi-byte UTF-8 runes straddling the 256-byte boundary.
 	initialName := strings.Repeat("a", 255) + "é" + " overflow"
 	wantInitialName := strings.Repeat("a", 255)
 
@@ -390,7 +375,6 @@ func TestAuthMultibyteUTF8Truncation(t *testing.T) {
 		t.Fatalf("bootstrap User.Name = %q (valid=%v len=%d), want %q", res.User.Name, utf8.ValidString(res.User.Name), len(res.User.Name), wantInitialName)
 	}
 
-	// Re-login refreshes display name via UPDATE users with a 4-byte emoji straddling 256 bytes.
 	refreshedName := strings.Repeat("b", 254) + "😀" + " overflow"
 	wantRefreshedName := strings.Repeat("b", 254)
 	res2, err := store.ResolveGitHubLogin(ctx, GitHubProfile{
@@ -415,7 +399,6 @@ func TestAuthMultibyteUTF8Truncation(t *testing.T) {
 		t.Fatalf("stored User.Name = %q (valid=%v), want %q", storedUser.Name, utf8.ValidString(storedUser.Name), wantRefreshedName)
 	}
 
-	// User-Agent with multi-byte UTF-8 rune straddling the 512-byte boundary for user session.
 	userUA := strings.Repeat("u", 510) + "😀" + " extra"
 	wantUserUA := strings.Repeat("u", 510)
 	userSecret, userSess, err := store.CreateUserSession(ctx, res.User.ID, userUA, "203.0.113.10")
@@ -433,7 +416,6 @@ func TestAuthMultibyteUTF8Truncation(t *testing.T) {
 		t.Fatalf("ListActiveSessionsForUser = %+v, err = %v", userSessions, err)
 	}
 
-	// User-Agent with multi-byte UTF-8 rune straddling the 512-byte boundary for token session.
 	tok, err := store.CreateToken(ctx, "utf8-op", RoleOperator)
 	if err != nil {
 		t.Fatalf("CreateToken: %v", err)

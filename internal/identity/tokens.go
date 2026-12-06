@@ -281,7 +281,6 @@ type TokenAuth struct {
 func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, error) {
 	now := s.now()
 	hash := hashToken(token)
-	// Stamps are fixed-width UTC, so they compare as strings.
 	cutoff := database.Stamp(now.Add(-tokenUseInterval))
 	var auth TokenAuth
 	var stale bool
@@ -292,8 +291,6 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	if err != nil || !stale {
 		return auth, err
 	}
-	// The guard repeats the staleness check so that concurrent requests
-	// write once between them.
 	_, err = s.q().ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE token_hash=? AND revoked_at IS NULL AND (last_used_at IS NULL OR last_used_at<?)`, database.Stamp(now), hash, cutoff)
 	return auth, err
 }

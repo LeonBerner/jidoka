@@ -74,7 +74,6 @@ func TestConcurrentUpdateUserLastAdminPreserved(t *testing.T) {
 	}()
 	wg.Wait()
 
-	// Exactly one demotion should succeed and the other must fail with ErrLastAdmin.
 	successes := 0
 	lastAdminErrs := 0
 	for _, e := range errs {

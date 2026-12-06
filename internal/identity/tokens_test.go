@@ -51,7 +51,6 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 		t.Fatalf("tokens = %+v, err = %v", tokens, err)
 	}
 
-	// Regenerating revokes the legacy token and issues a new mch_ token with the same name and role.
 	fresh, err := store.RegenerateToken(t.Context(), "legacy")
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +65,6 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 		t.Fatalf("fresh auth = (%q, %q, %v)", name, role, err)
 	}
 
-	// Regenerating a runner token keeps its runner role and clears its runner row.
 	oldRunner, err := store.CreateToken(t.Context(), "vm-1", RoleRunner)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +83,6 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 		t.Fatalf("runners forgotten after regenerates = %v, want [legacy vm-1]", runners.forgotten)
 	}
 
-	// Regenerating a missing or revoked token returns ErrNotFound and forgets no runner.
 	if _, err := store.RegenerateToken(t.Context(), "missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing regenerate = %v", err)
 	}
@@ -198,7 +195,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Invalid scope or scope on non-operator role is rejected.
 	if _, err := store.CreateScopedToken(t.Context(), "bad1", RoleOperator, "admin"); err == nil {
 		t.Fatal("unknown scope accepted")
 	}
@@ -206,7 +202,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		t.Fatal("runner token with scope accepted")
 	}
 
-	// Authenticate returns role and scope.
 	if auth, err := store.Authenticate(t.Context(), readToken); err != nil || auth.Name != "watcher" || auth.Role != RoleOperator || auth.Scope != ScopeRead {
 		t.Fatalf("read auth = %+v, err = %v", auth, err)
 	}
@@ -220,7 +215,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		t.Fatalf("runner auth = %+v, err = %v", auth, err)
 	}
 
-	// AllowsScope enforces least privilege while preserving full access for existing tokens.
 	for _, tc := range []struct {
 		role, scope, want string
 		ok                bool
@@ -246,7 +240,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		}
 	}
 
-	// Regenerating keeps the scope.
 	freshRun, err := store.RegenerateToken(t.Context(), "grokbot")
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +248,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		t.Fatalf("regenerated auth = %+v, err = %v", auth, err)
 	}
 
-	// Revoking one token does not revoke others.
 	if err := store.RevokeToken(t.Context(), "grokbot"); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +258,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		t.Fatalf("other token failed after revoking grokbot: %v", err)
 	}
 
-	// ListTokens reports each token's scope.
 	listed, err := store.ListTokens(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +278,6 @@ func TestDeleteToken(t *testing.T) {
 
 	ctx := t.Context()
 
-	// DeleteToken removes the token completely so it cannot authenticate and does not appear in ListTokens.
 	raw, err := store.CreateToken(ctx, "reload-temp", RoleOperator)
 	if err != nil {
 		t.Fatal(err)
