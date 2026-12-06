@@ -29,6 +29,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -243,9 +244,10 @@ func startWith(t *testing.T, chosen options) *system {
 		t.Fatal(err)
 	}
 	store := tickets.New(db)
-	people := identity.New(db, store)
+	runners := fleet.New(db, store)
+	people := identity.New(db, runners)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Identity: people}, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: store, Identity: people, Fleet: runners}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,9 +308,10 @@ func startWith(t *testing.T, chosen options) *system {
 			t.Fatal(err)
 		}
 		reopened := tickets.New(reopenedDB)
+		reopenedFleet := fleet.New(reopenedDB, reopened)
 		s.db, s.store = reopenedDB, reopened
 		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Identity: identity.New(reopenedDB, reopened)}, loaded, "test", log)
+		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Tickets: reopened, Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}

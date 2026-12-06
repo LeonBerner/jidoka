@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
@@ -26,7 +27,7 @@ func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) 
 		writeError(w, http.StatusBadRequest, fmt.Errorf("labels: %w", err))
 		return
 	}
-	if err := s.store.RecordRunner(r.Context(), tokenName, request.Kind, request.Harnesses, labels, request.Slots, request.Probed); err != nil {
+	if err := s.fleet.RecordRunner(r.Context(), tokenName, request.Kind, request.Harnesses, labels, request.Slots, request.Probed); err != nil {
 		writeRunError(w, err)
 		return
 	}
@@ -42,33 +43,50 @@ func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) 
 	writeJSON(w, http.StatusOK, run)
 }
 
-// fleet is every runner with the jobs it holds and the agents their steps run,
-// and the queue with the runs no online runner can take.
-func (s *Server) fleet(ctx context.Context) ([]tickets.Runner, tickets.Queue, error) {
-	runners, queue, err := s.store.Fleet(ctx)
+// fleetView is every runner, the jobs each holds with the agents their steps
+// run, and the queue with the runs no online runner can take. The runners come
+// from the fleet and the jobs and the queue from the run data, and this is
+// where they meet.
+type fleetView struct {
+	Runners []fleet.Runner
+	// Jobs are the running jobs by runner name, oldest first. Only the names in
+	// Runners are read, so the jobs of a runner removed meanwhile drop out.
+	Jobs  map[string][]tickets.RunnerJob
+	Queue tickets.Queue
+}
+
+func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
+	runners, err := s.fleet.Runners(ctx)
 	if err != nil {
-		return nil, tickets.Queue{}, err
+		return fleetView{}, err
 	}
-	for index := range runners {
-		for jobIndex := range runners[index].Jobs {
-			job := &runners[index].Jobs[jobIndex]
-			job.Agents = s.currentAgents(job.Preset, job.Step, job.Harness, job.Model)
-		}
+	running, err := s.store.RunningJobs(ctx)
+	if err != nil {
+		return fleetView{}, err
+	}
+	jobs := map[string][]tickets.RunnerJob{}
+	for _, job := range running {
+		job.Agents = s.currentAgents(job.Preset, job.Step, job.Harness, job.Model)
+		jobs[job.Runner] = append(jobs[job.Runner], job)
+	}
+	queue, err := s.store.Queue(ctx)
+	if err != nil {
+		return fleetView{}, err
 	}
 	if queue.Waiting > 0 {
 		specs, err := s.store.QueuedSpecs(ctx)
 		if err != nil {
-			return nil, tickets.Queue{}, err
+			return fleetView{}, err
 		}
 		queue.Blocked = s.blocked(runners, specs)
 	}
-	return runners, queue, nil
+	return fleetView{Runners: runners, Jobs: jobs, Queue: queue}, nil
 }
 
 // blocked groups the queued runs that no online runner can take by the
 // harnesses and host labels they wait for. specs counts the queued runs by
 // preset and ticket-level overrides.
-func (s *Server) blocked(runners []tickets.Runner, specs []tickets.QueuedSpec) []tickets.HarnessWait {
+func (s *Server) blocked(runners []fleet.Runner, specs []tickets.QueuedSpec) []tickets.HarnessWait {
 	online := s.onlineRunners(runners)
 	byMissing := map[string]*tickets.HarnessWait{}
 	for _, spec := range specs {
@@ -95,8 +113,8 @@ func (s *Server) blocked(runners []tickets.Runner, specs []tickets.QueuedSpec) [
 }
 
 // onlineRunners keeps the runners that made contact recently.
-func (s *Server) onlineRunners(runners []tickets.Runner) []tickets.Runner {
-	var online []tickets.Runner
+func (s *Server) onlineRunners(runners []fleet.Runner) []fleet.Runner {
+	var online []fleet.Runner
 	for _, runner := range runners {
 		if s.now().Sub(runner.LastContact) < runnerWindow {
 			online = append(online, runner)
@@ -109,7 +127,7 @@ func (s *Server) onlineRunners(runners []tickets.Runner) []tickets.Runner {
 // runner from taking a job of this preset and ticket-level overrides. Both are
 // empty when an online runner can take one, when no runner is online, or when
 // the preset is gone, since such a job is claimed only to fail.
-func waitingForFrom(loaded *factory.Factory, online []tickets.Runner, presetName, harnessName, model string, ticketRunsOn []string) (missingH, missingL []string) {
+func waitingForFrom(loaded *factory.Factory, online []fleet.Runner, presetName, harnessName, model string, ticketRunsOn []string) (missingH, missingL []string) {
 	if loaded == nil {
 		return nil, nil
 	}
@@ -124,7 +142,7 @@ func waitingForFrom(loaded *factory.Factory, online []tickets.Runner, presetName
 
 // missingHarnesses names the harnesses in needs that the closest online runner
 // lacks.
-func missingHarnesses(online []tickets.Runner, needs []string) []string {
+func missingHarnesses(online []fleet.Runner, needs []string) []string {
 	missingH, _ := missingRequirements(online, needs, nil)
 	return missingH
 }
@@ -135,7 +153,7 @@ func missingHarnesses(online []tickets.Runner, needs []string) []string {
 // every requirement, or when no runner is online. A runner that did not report
 // its harnesses, such as a Kubernetes runner, may have any harness, but must
 // still advertise every required runs_on label.
-func missingRequirements(online []tickets.Runner, needsHarnesses, needsLabels []string) (fewestH, fewestL []string) {
+func missingRequirements(online []fleet.Runner, needsHarnesses, needsLabels []string) (fewestH, fewestL []string) {
 	bestTotal := -1
 	for _, runner := range online {
 		var missingL []string
@@ -184,7 +202,7 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request, tokenName str
 	if !s.ownsRun(w, r, tokenName) {
 		return
 	}
-	if err := s.store.TouchRunner(r.Context(), tokenName); err != nil {
+	if err := s.fleet.TouchRunner(r.Context(), tokenName); err != nil {
 		writeRunError(w, err)
 		return
 	}

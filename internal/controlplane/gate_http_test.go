@@ -468,7 +468,7 @@ steps:
 	}
 	web := httptest.NewServer(srv.Handler())
 	t.Cleanup(web.Close)
-	f := &fixture{server: srv, store: store, identity: stores.Identity, http: web, token: token}
+	f := &fixture{server: srv, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
 
 	pauseFeature := func(key string) tickets.Ticket {
 		t.Helper()

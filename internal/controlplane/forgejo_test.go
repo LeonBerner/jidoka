@@ -41,7 +41,7 @@ func newForgejoFixture(t *testing.T) (*fixture, *fakeforgejo.Server) {
 	}
 	web := httptest.NewServer(server.Handler())
 	t.Cleanup(web.Close)
-	return &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token, github: github}, forgejo
+	return &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}, forgejo
 }
 
 func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {

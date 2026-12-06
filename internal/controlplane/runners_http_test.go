@@ -13,6 +13,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -170,13 +171,13 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 		t.Fatalf("removing an online runner = %v", err)
 	}
 	lastWeek := time.Now().Add(-7 * 24 * time.Hour)
-	f.store.SetClock(func() time.Time { return lastWeek })
+	f.fleet.SetClock(func() time.Time { return lastWeek })
 	for _, name := range []string{"runner-1", "old-laptop"} {
-		if err := f.store.RecordRunner(t.Context(), name, "local", []string{runnerv1.StepsHarness}, nil, 1, true); err != nil {
+		if err := f.fleet.RecordRunner(t.Context(), name, "local", []string{runnerv1.StepsHarness}, nil, 1, true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	f.store.SetClock(time.Now)
+	f.fleet.SetClock(time.Now)
 	if _, err := f.removeRunner(t, "runner-1", operator); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "running jobs") {
 		t.Fatalf("removing a runner with run %s = %v", run.RunID, err)
 	}
@@ -235,7 +236,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("with no runner online the queue waits for any runner, not a harness: %+v", got)
 	}
-	if err := f.store.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 1 || !slices.Equal(got[0].Harnesses, []string{"codex"}) || got[0].Waiting != 2 {
@@ -247,7 +248,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if got := waitingFor(implement.ID); got != nil {
 		t.Fatalf("a job an online runner can take waits for no harness: %v", got)
 	}
-	if err := f.store.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude", "codex"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude", "codex"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 0 {
@@ -288,7 +289,7 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 	if err := f.server.engine.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.RecordRunner(t.Context(), "claude-only", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "claude-only", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -299,24 +300,24 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 }
 
 func TestMissingHarnessesNamesWhatTheClosestRunnerLacks(t *testing.T) {
-	probed := func(harnesses ...string) tickets.Runner { return tickets.Runner{Harnesses: harnesses, Probed: true} }
+	probed := func(harnesses ...string) fleet.Runner { return fleet.Runner{Harnesses: harnesses, Probed: true} }
 	needs := []string{"agy", "claude", "codex"}
 	for _, test := range []struct {
 		name   string
-		online []tickets.Runner
+		online []fleet.Runner
 		want   []string
 	}{
 		{"no runner online", nil, nil},
-		{"a runner has them all", []tickets.Runner{probed("claude"), probed("agy", "claude", "codex")}, nil},
-		{"a runner that did not look may have them", []tickets.Runner{probed(), {}}, nil},
-		{"the closest runner", []tickets.Runner{probed("claude"), probed("agy", "claude"), probed("codex")}, []string{"codex"}},
-		{"the first of equals", []tickets.Runner{probed("claude"), probed("codex")}, []string{"agy", "codex"}},
+		{"a runner has them all", []fleet.Runner{probed("claude"), probed("agy", "claude", "codex")}, nil},
+		{"a runner that did not look may have them", []fleet.Runner{probed(), {}}, nil},
+		{"the closest runner", []fleet.Runner{probed("claude"), probed("agy", "claude"), probed("codex")}, []string{"codex"}},
+		{"the first of equals", []fleet.Runner{probed("claude"), probed("codex")}, []string{"agy", "codex"}},
 	} {
 		if got := missingHarnesses(test.online, needs); !slices.Equal(got, test.want) {
 			t.Errorf("%s: missing = %v, want %v", test.name, got, test.want)
 		}
 	}
-	if got := missingHarnesses([]tickets.Runner{probed()}, nil); got != nil {
+	if got := missingHarnesses([]fleet.Runner{probed()}, nil); got != nil {
 		t.Errorf("a job that needs nothing: missing = %v", got)
 	}
 }

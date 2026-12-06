@@ -24,6 +24,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -87,7 +88,8 @@ github:
 		t.Fatal(err)
 	}
 	store := tickets.New(db)
-	stores := Stores{Tickets: store, Identity: identity.New(db, store)}
+	runners := fleet.New(db, store)
+	stores := Stores{Tickets: store, Identity: identity.New(db, runners), Fleet: runners}
 	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)
@@ -102,7 +104,7 @@ github:
 	t.Cleanup(web.Close)
 
 	return &reloadFixture{
-		fixture:    &fixture{server: server, store: store, identity: stores.Identity, http: web, token: token, github: github},
+		fixture:    &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github},
 		dir:        dir,
 		configPath: configPath,
 		factoryDir: factoryDir,

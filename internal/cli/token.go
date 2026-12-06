@@ -9,6 +9,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
@@ -25,9 +26,10 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 }
 
 // identityOn is the identity store on db. A token that ends takes its runner
-// out of the fleet, which is why it needs the tickets store too.
+// out of the fleet, which is why it needs the fleet store, and that one the
+// run data.
 func identityOn(db *database.DB) *identity.Store {
-	return identity.New(db, tickets.New(db))
+	return identity.New(db, fleet.New(db, tickets.New(db)))
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {

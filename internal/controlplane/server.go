@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
@@ -53,6 +54,7 @@ type Server struct {
 	config   config.Config
 	store    *tickets.Store
 	identity *identity.Store
+	fleet    *fleet.Store
 	engine   *engine.Engine
 	intake   *sources.Intake
 	schedule *sources.Schedule
@@ -180,6 +182,7 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 type Stores struct {
 	Tickets  *tickets.Store
 	Identity *identity.Store
+	Fleet    *fleet.Store
 }
 
 func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
@@ -263,6 +266,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		config:               jidokaConfig,
 		store:                store,
 		identity:             stores.Identity,
+		fleet:                stores.Fleet,
 		engine:               ticketEngine,
 		forges:               forges,
 		intake:               intake,
