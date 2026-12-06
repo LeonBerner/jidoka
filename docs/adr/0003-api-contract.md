@@ -47,6 +47,11 @@ Define the API in protobuf and serve it with Connect.
   `failed_precondition`. The web client turns `unauthenticated` into the signed-out state.
 - **Types.** Closed sets are enums, times are `google.protobuf.Timestamp`, and an integer
   that can pass 2^31 is an `int64` with `[jstype = JS_NUMBER]` so TypeScript sees a number.
+- **MCP tools come from the contract.** A method that sets `(jidoka.v1.mcp_tool) = true` is
+  offered as an MCP tool at `/mcp`. `protoc-gen-jidoka-mcp` writes the tool list (name,
+  procedure, description and a JSON Schema of the request) into `api/jidoka/v1/jidokav1mcp`,
+  and `/mcp` runs each call as that procedure through the same handlers, so MCP has no
+  actions of its own.
 - **Curl still works.** Connect speaks plain HTTP and JSON. A read:
 
   ```sh
@@ -78,6 +83,6 @@ Define the API in protobuf and serve it with Connect.
 - Every route moves to the contract one service at a time, with its web screen. The REST
   routes they replace are deleted as each lands.
 - A change to the API is a change to `api/jidoka/v1` first, then `just generate`.
-- The MCP tools can be generated from the same descriptors later.
+- A new action is one method in a `.proto` file. Setting `mcp_tool` on it adds the MCP tool.
 - A user who scripts against the old REST routes has to move to the Connect procedures,
   which ADR 0002 allows.

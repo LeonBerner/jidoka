@@ -220,7 +220,7 @@ Rules for pipeline inputs:
     (pre-filled with defaults and marking required fields). Non-empty inputs are displayed on the
     job page.
   - **Run API & MCP:** Pass pipeline inputs in `inputs` on `JobService/CreateJob` (the repository is its own
-    field) or in `vars` on the MCP `run_job` tool (where `repo` stays a top-level argument).
+    field) or in `inputs` on the MCP `create_job` tool.
   - **Automations:** File automations (`factory/automations/*.md`) accept an optional `vars:` YAML
     map in front matter (validated at load/reload time). UI/database automations store `vars` on the
     automation and accept per-run `vars` overrides when triggered via the UI or
