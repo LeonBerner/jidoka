@@ -115,7 +115,7 @@ test("on a phone each job is one row of its title, state, repository and age", a
 // or length may be written into it by hand.
 test("the jobs screen uses none of its old classes and no raw colour or size", async () => {
   const sources = scanned(import.meta.glob<string>("./jobs/*", { query: "?raw", import: "default", eager: true }), "./jobs/", "./jobs/jobs-page.tsx");
-  const retired = ["jobs", "job-title", "job-detail", "job-updated", "job-pr", "job-risk", "job-preset", "job-source", "job-filters", "quick-filters", "filter-chip", "filter-chip-count", "source-filter", "link-button", "page-actions", "board", "board-column", "board-column-head", "board-dot", "board-count", "board-card", "board-card-title", "board-card-foot", "gate-badge", "preset-badge", "pagination", "pill", "page", "page-head", "empty", "list-card", "jobs-skeleton", "page-refresh", "page-updating", "state-working"];
+  const retired = ["jobs", "job-title", "job-detail", "job-updated", "job-pr", "job-risk", "job-source", "job-filters", "quick-filters", "filter-chip", "filter-chip-count", "source-filter", "link-button", "page-actions", "board", "board-column", "board-column-head", "board-dot", "board-count", "board-card", "board-card-title", "board-card-foot", "gate-badge", "pagination", "pill", "page", "page-head", "empty", "list-card", "jobs-skeleton", "page-refresh", "page-updating", "state-working"];
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
     [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],

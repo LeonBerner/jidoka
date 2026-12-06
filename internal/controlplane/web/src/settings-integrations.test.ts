@@ -193,7 +193,7 @@ const screens = () => scanned(import.meta.glob<string>(["./settings/github/*", "
   "./settings/github/", "./settings/linear/", "./settings/facts.tsx", "./settings/panel-skeleton.tsx");
 
 test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", () => {
-  const retired = /^(settings-(?:fact|facts|inline|link|values|warnings|map|howto|section|row|row-main|skeleton|body)|page-note|page-sub|pill(?:-\w+)?|skeleton(?:-\w+)?|form-error|ticket-meta|chart-title|list|empty)$/;
+  const retired = /^(settings-(?:fact|facts|inline|link|values|warnings|map|howto|section|row|row-main|skeleton|body)|page-note|page-sub|pill(?:-\w+)?|skeleton(?:-\w+)?|form-error|chart-title|list|empty)$/;
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
     [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],

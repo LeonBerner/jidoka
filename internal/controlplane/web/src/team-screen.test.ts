@@ -246,7 +246,7 @@ test("sessions that fail to load say why with Retry, and the profile still shows
 test("Team and My Account draw on the tokens alone: no legacy class, colour literal or length in their JSX", () => {
   const sources = scanned(import.meta.glob<string>(["./settings/team/*", "./settings/account/*", "./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts"], { query: "?raw", import: "default", eager: true }),
     "./settings/team/", "./settings/account/", "./settings/people.ts", "./settings/confirm-row.tsx", "./settings/table-skeleton.tsx", "./settings/use-confirm.ts");
-  const legacy = /\b(?:pill|data-table|table-scroll|page-note|ticket-meta|form-error|panel|label|skeleton-[\w-]+|team-[\w-]+|session-[\w-]+|account-[\w-]+|role-select|field-control|state-working)\b/;
+  const legacy = /\b(?:pill|data-table|table-scroll|page-note|form-error|panel|label|skeleton-[\w-]+|team-[\w-]+|session-[\w-]+|account-[\w-]+|role-select|field-control|state-working)\b/;
   for (const [file, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);

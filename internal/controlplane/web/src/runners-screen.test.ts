@@ -93,7 +93,7 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
 // or length may be written into it by hand.
 test("the runners screen uses none of its old classes and no raw colour or size", () => {
   const sources = scanned(import.meta.glob<string>("./runners/*", { query: "?raw", import: "default", eager: true }), "./runners/", "./runners/runners-page.tsx", "./runners/runner-layout.ts");
-  const retired = ["runner-row", "runner-actions", "runner-slots", "slot-meter", "slot-meter-bar", "live-dot", "runner-name", "runner-harnesses", "runner-labels", "runner-label", "runner-jobs", "runner-job-step", "runners-head", "runners-skeleton", "skeleton-runner-row", "page", "page-head", "page-head-main", "page-sub", "page-warning", "page-skeleton", "skeleton", "skeleton-sub", "settings-sub-spacer", "list", "pill", "pill-success", "pill-warning", "ticket-meta", "token-confirm", "form-error", "state-working", "text-danger"];
+  const retired = ["runner-row", "runner-actions", "runner-slots", "slot-meter", "slot-meter-bar", "live-dot", "runner-name", "runner-harnesses", "runner-labels", "runner-label", "runner-jobs", "runner-job-step", "runners-head", "runners-skeleton", "skeleton-runner-row", "page", "page-head", "page-head-main", "page-sub", "page-warning", "page-skeleton", "skeleton", "skeleton-sub", "settings-sub-spacer", "list", "pill", "pill-success", "pill-warning", "token-confirm", "form-error", "state-working", "text-danger"];
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
     [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],

@@ -13,14 +13,6 @@ test("each Settings page has its own route", () => {
   }
 });
 
-test("#/settings/presets redirects cleanly to #/settings/pipelines", () => {
-  for (const role of [UserRole.ADMIN, UserRole.MEMBER, UserRole.VIEWER]) {
-    expect(routeFromHash("#/settings/presets", role)).toStrictEqual({ view: "settings", jobID: "", page: "pipelines" });
-    expect(redirectFor("#/settings/presets", role)).toBe("#/settings/pipelines");
-    expect(redirectFor("#settings/presets", role)).toBe("#/settings/pipelines");
-  }
-});
-
 test("Settings with no page, or one it does not have, opens the overview", () => {
   for (const hash of ["#/settings", "#/settings/", "#/settings/nope"]) {
     expect(routeFromHash(hash)).toStrictEqual({ view: "settings", jobID: "", page: "overview" });
@@ -72,9 +64,9 @@ test("every address from before the inbox still opens the same page", () => {
 
 test("every old address resolves for every role, through redirectFor where it moved", () => {
   const moved = {
-    [UserRole.ADMIN]: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "" },
-    [UserRole.MEMBER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account" },
-    [UserRole.VIEWER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/presets": "#/settings/pipelines", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
+    [UserRole.ADMIN]: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/team": "" },
+    [UserRole.MEMBER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/team": "#/settings/account" },
+    [UserRole.VIEWER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
   };
   for (const [name, redirects] of Object.entries(moved)) {
     const role = Number(name);

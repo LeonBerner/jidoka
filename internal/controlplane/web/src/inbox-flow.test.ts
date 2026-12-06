@@ -68,8 +68,7 @@ function serve(scenario = "factory") {
 type Api = ReturnType<typeof serve>;
 
 const inboxLink = () => query('nav[aria-label="Primary"] a[href="#/inbox"]');
-const gateTicket = { id: "t_gate", title: "Backfill the customer region column before the EU split" };
-const gateRow = () => `[data-inbox-gate="${gateTicket.id}"]`;
+const gateRow = () => `[data-inbox-gate="${gateJob.id}"]`;
 const decisions = (api: Api) => unary.flatMap(method => api.calls(method)).filter(call => call.http === "POST").map(call => ({ method: call.http, url: call.url, body: call.wire }));
 const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.states.length);
 
@@ -92,7 +91,7 @@ test("a gate approved from the inbox sends the decision with its reason and leav
   await eventually(() => query(gateRow()));
   const gate = query(gateRow());
   const reason = query<HTMLInputElement>("input", gate);
-  expect(query(`label[for="${reason.id}"]`).textContent).toBe(`Reason for ${gateTicket.title}`);
+  expect(query(`label[for="${reason.id}"]`).textContent).toBe(`Reason for ${gateJob.title}`);
   await setValue(reason, "Checked the plan with the DBA");
   await click(buttonNamed("Approve", gate));
 

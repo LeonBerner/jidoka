@@ -66,7 +66,7 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette (
 | PR open / merged / closed unmerged | neutral / `done` / `cancelled` | Open / Merged / Closed |
 | Merge-gate risk low, medium / high | neutral / `attention` | Low risk, Medium risk / High risk |
 
-Anything that is not a state (a role, "Default", "Overridden", "You", "Required", a preset name) is a **neutral
+Anything that is not a state (a role, "Default", "Overridden", "You", "Required", a pipeline name) is a **neutral
 badge**: `--color-background-hover` ground, `--color-text-secondary` text. Never a status hue.
 
 ### Neutral surfaces and elevation
@@ -242,7 +242,7 @@ what the bar has no room for: Search, Settings and Sign out.
 
 Every hash address that worked before still works. One that moved goes through `redirectFor` in `src/routes.ts`,
 which replaces it in place so Back does not return to it: `#/setup` goes to the Settings overview (or My Account
-for a non-admin), `#/settings/presets` to `#/settings/pipelines`, a Settings page a role may not see to the first one
+for a non-admin), a Settings page a role may not see to the first one
 it may, and `#/new` for a viewer to `#/jobs`. `routes.test.ts` holds each.
 
 ## Primitives
@@ -357,7 +357,7 @@ Reflex rules and Hallmark defaults Jidoka overrules, on the record:
 | Rule | What Hallmark says | What Jidoka does, and why |
 | --- | --- | --- |
 | Body size (`craft.md` § 1) | body text 16px or more | Body is 14px (`--text-base`) and table cells 13px. An operator console shows forty rows at once; at 16px the jobs list loses a third of its rows above the fold. Line heights stay at 20px so the text stays legible. |
-| 64, mono label voice | labels never in mono | Step names (`checkout`, `implement`), model IDs and preset IDs stay in mono. They are identifiers typed in config and matched in logs, not labels. Real labels ("Repository", "Started by") are in Plex Sans. Waive per selector with this reason. |
+| 64, mono label voice | labels never in mono | Step names (`checkout`, `implement`), model IDs and pipeline IDs stay in mono. They are identifiers typed in config and matched in logs, not labels. Real labels ("Repository", "Started by") are in Plex Sans. Waive per selector with this reason. |
 | Familiar face (`fonts.md`) | a custom run picks a display face no theme uses | One family, Plex Sans, at every size. In app scope a familiar sans is allowed; a display face on data would fight the density. |
 | F24, hairline under a soft shadow | pick one, edge or shadow | In light, overlays keep both: white on near-white needs the hairline to have an edge, and the shadow to sit above the page. In dark, overlays have the hairline only. |
 

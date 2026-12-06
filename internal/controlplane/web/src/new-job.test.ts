@@ -20,7 +20,7 @@ test("a new job is a CreateJob request with a key of its own", () => {
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "", model: "opus" })).toStrictEqual(expected({ model: "opus" }));
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "  release/1.2  ", prompt: "Fix it" })).toStrictEqual(expected({ baseBranch: "release/1.2" }));
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "   ", prompt: "Fix it" })).toStrictEqual(expected());
-  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", inputs: { repo: "other/repo", ticket: "ENG-4" } }).inputs, "an input called repo never reaches the API, which refuses it").toStrictEqual({ ticket: "ENG-4" });
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", inputs: { repo: "other/repo", issue: "ENG-4" } }).inputs, "an input called repo never reaches the API, which refuses it").toStrictEqual({ issue: "ENG-4" });
 });
 
 test("a job needs a pipeline, a repository and a prompt", () => {

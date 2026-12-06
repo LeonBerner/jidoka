@@ -60,7 +60,6 @@ test("every old address still lands on a page", async ({ page }) => {
   const landings = {
     "#/setup": "#/settings/overview",
     "#/settings": "#/settings/overview",
-    "#/settings/presets": "#/settings/pipelines",
     "#/dashboard": "#/dashboard",
     "#/jobs": "#/jobs",
     "#/jobs/t_gate": "#/jobs/t_gate",

@@ -163,8 +163,8 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(started()[0].key).toMatch(/^ui-/);
   expect({ ...started()[0], key: undefined }).toStrictEqual({ key: undefined, repository: "owner/repo", pipeline: "spec", prompt: "Write a spec for dark mode\n\nCover the settings page." });
 
-  // #/settings/presets redirects cleanly to #/settings/pipelines and renders Pipelines and agents.
-  await navigate("#/settings/presets");
+  // #/settings/pipelines renders Pipelines and agents.
+  await navigate("#/settings/pipelines");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Pipelines and agents"));
   expect(window.location.hash).toBe("#/settings/pipelines");
 
