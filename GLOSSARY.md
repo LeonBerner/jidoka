@@ -5,8 +5,9 @@ a pipeline of steps on a runner, and the result is usually a pull request.
 
 Use these words in code, docs, the UI and issues. Until
 [#67](https://github.com/LeonBerner/jidoka/issues/67) finishes the renames, the Go
-identifiers say job and pipeline, but the database, the wire formats, the configuration and
-the command-line flags still say `ticket` for job and `preset` for pipeline.
+identifiers and the database's tables and columns say job and pipeline, but the wire
+formats, the configuration, the command-line flags and the default database file
+(`tickets.db`) still say `ticket` for job and `preset` for pipeline.
 
 ## Work
 

@@ -140,3 +140,26 @@ sql:
             go_type: "database/sql.NullInt64"
           - column: "jobs.seq"
             go_type: "int64"
+  # database
+  - engine: sqlite
+    schema: internal/database/migrations/sqlite
+    queries:
+      - internal/database/queries/shared.sql
+    gen:
+      go:
+        package: sqlitedb
+        out: internal/database/internal/sqlitedb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: internal/database/migrations/postgres
+    queries:
+      - internal/database/queries/shared.sql
+    gen:
+      go:
+        package: postgresdb
+        out: internal/database/internal/postgresdb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true

@@ -40,36 +40,49 @@ Write each query once, generate it for both engines, and share the generated typ
   fleet, the read that locks a runner row, and one in the runs store, the read that locks a
   run row. Each ends in `FOR UPDATE` on PostgreSQL. SQLite locks the whole database for a
   writing transaction, so it has no row locks. The runs store has five more, which take a
-  list (see Dynamic queries). The factory has none, so it has only `shared.sql`.
+  list (see Dynamic queries). The jobs store has twelve: two reads that lock job rows, one of
+  which takes a list, and ten more that take a list. The factory and the database package,
+  which owns the leader leases, have none, so they have only `shared.sql`.
 - **Two blocks per module in `sqlc.yaml`.** Both read their engine's migrations. Both write to
   `internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`, with
   `sql_package: database/sql`, `emit_interface` and `omit_unused_structs`. The packages are
   inside the module, so only the module can import them. The runs store is the module
   `internal/runs/store`, one level down so that `internal/runs` stays a pure lifecycle, and
-  its packages are `internal/runs/store/internal/{sqlitedb,postgresdb}`.
+  its packages are `internal/runs/store/internal/{sqlitedb,postgresdb}`. The jobs store is the
+  module `internal/jobs/store` in the same way, and the database package's leader leases are
+  generated into `internal/database/internal/{sqlitedb,postgresdb}`.
 - **One set of types.** After sqlc runs, `internal/tools/sqlcshare` rewrites each struct in
   the `postgresdb` package into an alias of the `sqlitedb` struct of the same name
   (`type User = sqlitedb.User`). It does that only after checking with `go/ast` that the two
   structs are field-for-field identical, and fails naming the type when they are not. It also
   writes `var _ sqlitedb.Querier = (*Queries)(nil)`, so the compiler proves both packages
   fit one interface. The tool is a build step: it is in no binary, and nothing imports it.
+  The jobs store's statements return whole rows of the `jobs` table, so its PostgreSQL block
+  carries `overrides` that read an `INTEGER` as 64 bits, as SQLite does, and the identity
+  column `jobs.seq` as never NULL. Without them `Job` would differ between the engines.
 - **The store never branches on the engine.** `identity.New` picks the engine once from
   `database.DB.Engine()` and keeps a constructor for the generated queries. A store method
   calls the `queries` interface, which is `sqlitedb.Querier` under a local name, and does not
   know which engine answers. `DBTX` has the same method set in both packages, so
   `postgresdb.New` accepts the same pool or transaction as `sqlitedb.New`.
-- **Transactions are not rebound.** `database.DB.Pool` and `InTxNative` hand the generated
-  code the pool and the transaction itself. The placeholders sqlc wrote (`?1` or `$1`) reach
-  the driver unchanged.
+- **Transactions are not rebound.** `database.DB.Pool` and `InTx` hand the generated
+  code the pool and the transaction itself, and `InTxReadOnly` hands out one that sees a
+  single snapshot and cannot write. The placeholders sqlc wrote (`?1` or `$1`) reach the
+  driver unchanged.
 - **Dynamic queries.** Identity and fleet have none. Where a later module needs an optional
   filter, it uses `sqlc.narg` with `COALESCE` or `CASE`. A list of any length is one JSON
   array argument, which each engine unpacks with its own function in its engine file:
   `json_each` on SQLite and `jsonb_array_elements_text` on PostgreSQL. The runs store takes
   the harnesses a runner can run and the jobs and runs a prune keeps that way, so the
   list's length meets no limit on bound parameters, and `sqlc.slice`, which PostgreSQL lacks,
-  is not needed. A query that cannot be expressed that way, such as the filters of
-  `ticketWhere`, stays hand-written as a small, documented exception in its module, and the
-  module's ADR or issue says which. The runs store has none.
+  is not needed. The jobs store filters its list and its board that way: the states a job
+  may be in, which can include `running` and `queued`, and the jobs that have a run running
+  are two JSON arrays, and an empty repo or origin matches all. Six statements repeat the
+  filter in each engine file, because sqlc has no way to share a condition between queries.
+  A query that cannot be expressed that way stays hand-written as a small, documented
+  exception in its module, and the module's ADR or issue says which. The runs store and the
+  jobs store have none. The jobs store's ledger and stats are hand-written only until #120
+  converts them (see Consequences).
 - **Generated code is committed and checked.** `scripts/generate.sh` deletes the generated
   directories, runs `sqlc generate` pinned to one version, then runs `sqlcshare`. CI runs the
   script and fails when `git diff` or untracked files show a difference under
@@ -93,11 +106,21 @@ Write each query once, generate it for both engines, and share the generated typ
   query without its twin fails the same way.
 - Each later module adds two blocks to `sqlc.yaml` and a `queries/` directory, and the same
   `scripts/generate.sh` and CI check cover it.
-- `dialect.go` and `database.Q` stay while `internal/jobs/store` still uses them, and
-  `dialect.go` is deleted when it converts. A store takes a transaction as a `*sql.Tx` when
-  its queries are generated: the `fleet.Runs` and `factory.Runs` ports, which the runs store
-  implements, `identity.Runners` and `jobstore.Snapshot` all do. `internal/jobs/store` opens its
-  transactions with `InTxNative`, and hands the runs store the `*sql.Tx` inside.
+- The ledger and the stats in `internal/jobs/store` (`ledger.go` and `stats.go`) join the run
+  and job tables in hand-written SQL, and #120 converts them. `dialect.go` and `database.Q`
+  stay until then, and nothing else uses them. In code that is not a test,
+  `grep -rn '\.Q()' internal` finds only the definition in `database.go` and the helper
+  `Store.q` in `jobs/store/stats.go`, which `stats.go` and `ledger.go` call. The tests run
+  SQL through `Q` to set up and check tables. `Rebind` is reached only through `Q`, and
+  `ForUpdate` is gone, because the two `FOR UPDATE` reads are generated.
+- Every store takes a transaction as a `*sql.Tx`: the `fleet.Runs` and `factory.Runs` ports,
+  which the runs store implements, `identity.Runners` and `jobstore.Snapshot` all do. The
+  jobs store opens its transactions with `InTx`, binds its own generated queries to the
+  `*sql.Tx`, and hands the runs store the same `*sql.Tx`.
+- sqlc leaves a named argument as plain text in some places on SQLite: in the `WHERE` of an
+  `ON CONFLICT` clause, and in a `CASE` on the left of an `IN`. PostgreSQL does rewrite it,
+  so `sqlcshare` fails on the two engines' different parameters. Write the statement another
+  way, as the leader leases do with two statements, `TakeLease` and `CreateLease`.
 - A column that sqlc reads as nullable takes a `sql.NullString`, even when a query always
   sets it. Identity wraps those values in one helper, `orNull`.
 - A schema change needs `scripts/generate.sh` as well as the two migration files, and CI

@@ -3,7 +3,8 @@
 // run's activity events, progress, stages, patch and checkpoint, and no other
 // module writes them. Package jobstore reads them in joins with its jobs in
 // two places only: the ledger and the stats, in ledger.go and stats.go. That
-// SQL is hand-written until #120 moves it to the insights module.
+// SQL is hand-written until #120 moves it to the insights module, and it is the
+// only code outside tests that still runs SQL through database.DB.Q.
 // The store knows no job. The core in package runs decides what becomes of a
 // run; this package records it.
 //
