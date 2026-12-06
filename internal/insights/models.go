@@ -136,7 +136,9 @@ func (b *builder) countModels() {
 			if len(unique) == 0 {
 				continue
 			}
-			outcomes[job.ID] = b.outcomeOf(job)
+			if _, ok := outcomes[job.ID]; !ok {
+				outcomes[job.ID] = b.outcomeOf(job)
+			}
 
 			share := len(unique)
 			var tokenShare int64

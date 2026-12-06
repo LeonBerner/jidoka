@@ -14,7 +14,8 @@ import (
 // went through across every repository. Each answers about the tables of this
 // store alone and leaves the runs to the store that owns them. A read that
 // takes a time returns what happened at or after it, so a dashboard request
-// reads the days it shows and never all of history.
+// reads the days it shows. Repos and a ledger with no start read all of
+// history, as they always did.
 
 // Facts is what the insights module counts about a job: where it came from,
 // how far it got and how much help it needed. It leaves out the job's text.
