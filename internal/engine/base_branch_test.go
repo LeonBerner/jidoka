@@ -11,8 +11,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
@@ -54,7 +54,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			log := &bytes.Buffer{}
 			e.Log = log
 
-			ticket, created, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+			ticket, created, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 				Source:     "run",
 				Repo:       "owner/repo",
 				BaseBranch: "release/1.2",

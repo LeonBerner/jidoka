@@ -6,7 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // signedInRun starts a job the way the web app does: with the session cookie,
@@ -27,7 +27,7 @@ func (f *fixture) signedInRun(t *testing.T, key string) *jidokav1.Job {
 func TestAJobStartedWithCurlIsFromTheAPIWithNoLink(t *testing.T) {
 	f := newFixture(t)
 	created := f.run(t, "deploy-42")
-	if created.Source != tickets.OriginAPI || created.SourceUrl != "" {
+	if created.Source != jobstore.OriginAPI || created.SourceUrl != "" {
 		t.Fatalf("job = %v", created)
 	}
 	if got := f.getJob(t, created.Id); got.Source != "api" || got.SourceUrl != "" {
@@ -37,14 +37,14 @@ func TestAJobStartedWithCurlIsFromTheAPIWithNoLink(t *testing.T) {
 
 func TestAJobStartedInTheWebAppIsFromTheWeb(t *testing.T) {
 	f := newFixture(t)
-	if created := f.signedInRun(t, "ui-0123"); created.Source != tickets.OriginWeb || created.SourceUrl != "" {
+	if created := f.signedInRun(t, "ui-0123"); created.Source != jobstore.OriginWeb || created.SourceUrl != "" {
 		t.Fatalf("job = %v", created)
 	}
 }
 
 func TestAJobFromLinearLinksToItsIssue(t *testing.T) {
 	f := newFixture(t)
-	created, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "linear", Origin: "linear", SourceURL: "https://linear.app/x/issue/ENG-1", Repo: "owner/repo", Title: "Fix", Body: "Fix it", Agent: "default", CreatedBy: "linear", SourceKey: "linear:1"})
+	created, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "linear", Origin: "linear", SourceURL: "https://linear.app/x/issue/ENG-1", Repo: "owner/repo", Title: "Fix", Body: "Fix it", Agent: "default", CreatedBy: "linear", SourceKey: "linear:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

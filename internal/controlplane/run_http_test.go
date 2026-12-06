@@ -14,8 +14,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestCreateJobStartsAQueuedJobAndAKeyRepeatsIt(t *testing.T) {
@@ -98,7 +98,7 @@ func TestJobStateFollowsTheTicket(t *testing.T) {
 		{string(jobs.Failed), false, jidokav1.JobState_JOB_STATE_FAILED},
 		{string(jobs.Cancelled), false, jidokav1.JobState_JOB_STATE_CANCELLED},
 	} {
-		if got := jobStateOf(tickets.Ticket{Job: jobs.Job{State: jobs.State(test.state)}}, test.running); got != test.want {
+		if got := jobStateOf(jobstore.Ticket{Job: jobs.Job{State: jobs.State(test.state)}}, test.running); got != test.want {
 			t.Errorf("%s running=%v = %s, want %s", test.state, test.running, got, test.want)
 		}
 	}
@@ -207,7 +207,7 @@ func TestJobCostMatchesTicketFigures(t *testing.T) {
 		}
 	}
 	// stored is what the ticket's figures say, read from the store.
-	stored := func() tickets.Figures {
+	stored := func() jobstore.Figures {
 		t.Helper()
 		figures, err := f.store.TicketFigures(t.Context(), created.Id)
 		if err != nil {

@@ -21,10 +21,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
@@ -104,7 +104,7 @@ var mcpTools = []mcpTool{
 				"repo":   map[string]any{"type": "string", "description": "Filter by repository in owner/name format."},
 				"state":  map[string]any{"type": "string", "description": "Filter by job state: queued, running, waiting, waiting_for_ci, needs_you, done, failed, or cancelled."},
 				"source": map[string]any{"type": "string", "description": "Filter by job source (e.g. web, api, mcp, schedule, trigger, linear)."},
-				"limit":  map[string]any{"type": "integer", "description": "Maximum number of jobs to return (1-200, default 50).", "minimum": 1, "maximum": tickets.MaxTicketLimit},
+				"limit":  map[string]any{"type": "integer", "description": "Maximum number of jobs to return (1-200, default 50).", "minimum": 1, "maximum": jobstore.MaxTicketLimit},
 			},
 			"additionalProperties": false,
 		},
@@ -487,7 +487,7 @@ type mcpMergeGate struct {
 	Reason   string `json:"reason,omitempty"`
 }
 
-func mcpMergeGateForTicket(ticket tickets.Ticket) *mcpMergeGate {
+func mcpMergeGateForTicket(ticket jobstore.Ticket) *mcpMergeGate {
 	if ticket.MergeGateDecision == "" && ticket.MergeGateRisk == "" && ticket.MergeGateReason == "" {
 		return nil
 	}
@@ -501,7 +501,7 @@ func mcpMergeGateForTicket(ticket tickets.Ticket) *mcpMergeGate {
 // isWaitingForCI reports whether a pr_ready ticket is waiting on CI checks to
 // auto-merge rather than held for human review. A JSON-encoded ship.Watch with
 // an empty or absent hold means Jidoka will merge once checks pass.
-func isWaitingForCI(ticket tickets.Ticket) bool {
+func isWaitingForCI(ticket jobstore.Ticket) bool {
 	if ticket.State != jobs.PRReady {
 		return false
 	}
@@ -531,7 +531,7 @@ const (
 
 // jobState maps a ticket to an MCP job state. A ticket with an open pull
 // request and nothing running is done. Its pull request's own state is pr_state.
-func jobState(ticket tickets.Ticket, history []runstore.Run) string {
+func jobState(ticket jobstore.Ticket, history []runstore.Run) string {
 	switch ticket.State {
 	case jobs.Working:
 		for _, run := range history {
@@ -554,7 +554,7 @@ func jobState(ticket tickets.Ticket, history []runstore.Run) string {
 // mcpJobState maps a ticket to its MCP job state, distinguishing pr_ready jobs
 // waiting on CI auto-merge ("waiting_for_ci") and held/unshipped PRs
 // ("needs_you") from merged/finished jobs ("done").
-func mcpJobState(ticket tickets.Ticket, history []runstore.Run) string {
+func mcpJobState(ticket jobstore.Ticket, history []runstore.Run) string {
 	if ticket.State == jobs.PRReady {
 		if isWaitingForCI(ticket) {
 			return mcpJobWaitingForCI
@@ -689,10 +689,10 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 	if limit == 0 {
 		limit = mcpDefaultJobLimit
 	}
-	if limit < 1 || limit > tickets.MaxTicketLimit {
-		return nil, fmt.Errorf("limit must be between 1 and %d", tickets.MaxTicketLimit)
+	if limit < 1 || limit > jobstore.MaxTicketLimit {
+		return nil, fmt.Errorf("limit must be between 1 and %d", jobstore.MaxTicketLimit)
 	}
-	filter := tickets.TicketFilter{
+	filter := jobstore.TicketFilter{
 		Repo:   strings.TrimSpace(args.Repo),
 		Source: strings.TrimSpace(args.Source),
 		Limit:  limit,
@@ -710,13 +710,13 @@ func (s *Server) mcpListJobs(ctx context.Context, raw []byte) (any, error) {
 		}
 	}
 
-	var matched []tickets.Ticket
+	var matched []jobstore.Ticket
 	var total int
 	var hasMore bool
 	if prReadySubstate != "" {
 		wantCI := prReadySubstate == mcpJobWaitingForCI
 		scanFilter := filter
-		scanFilter.Limit = tickets.MaxTicketLimit
+		scanFilter.Limit = jobstore.MaxTicketLimit
 		scanFilter.Offset = 0
 		for {
 			page, err := s.store.ListTicketsPage(ctx, scanFilter)
@@ -876,7 +876,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 	key := strings.TrimSpace(args.Key)
 
 	ctx := r.Context()
-	var ticket tickets.Ticket
+	var ticket jobstore.Ticket
 	var created bool
 	if automation != "" {
 		if repo != "" || prompt != "" || pipeline != "" || key != "" || len(args.Vars) > 0 {
@@ -899,7 +899,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 			overrides.OverrideModel = true
 		}
 		ticket, created, err = s.schedule.RunNow(ctx, automation, auth.Name, overrides)
-		if errors.Is(err, tickets.ErrNotFound) {
+		if errors.Is(err, jobstore.ErrNotFound) {
 			return nil, fmt.Errorf("automation %q not found", automation)
 		}
 		if err != nil {
@@ -928,7 +928,7 @@ func (s *Server) mcpRunJob(r *http.Request, auth identity.TokenAuth, raw []byte)
 			Prompt:     prompt,
 			Harness:    harnessName,
 			Model:      model,
-			Origin:     tickets.OriginMCP,
+			Origin:     jobstore.OriginMCP,
 		}, auth.Name)
 		if err != nil {
 			return nil, err
@@ -958,7 +958,7 @@ func (s *Server) mcpGetJob(ctx context.Context, raw []byte) (any, error) {
 		return nil, errors.New("id is required")
 	}
 	ticket, err := s.store.Ticket(ctx, id)
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if err != nil {
@@ -980,7 +980,7 @@ func (s *Server) mcpCancelJob(r *http.Request, auth identity.TokenAuth, raw []by
 	}
 	ctx := r.Context()
 	ticket, err := s.store.Cancel(ctx, id, auth.Name)
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrEnded) {
@@ -1008,7 +1008,7 @@ func (s *Server) mcpApproveJob(r *http.Request, auth identity.TokenAuth, raw []b
 	reason := normalizeGateReason(args.Reason)
 	ctx := r.Context()
 	ticket, err := s.approveGate(ctx, id, auth.Name, reason)
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrNotWaiting) {
@@ -1036,7 +1036,7 @@ func (s *Server) mcpDenyJob(r *http.Request, auth identity.TokenAuth, raw []byte
 	reason := normalizeGateReason(args.Reason)
 	ctx := r.Context()
 	ticket, err := s.denyGate(ctx, id, auth.Name, reason)
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrNotWaiting) {
@@ -1061,7 +1061,7 @@ func (s *Server) mcpRerunJob(ctx context.Context, auth identity.TokenAuth, raw [
 		return nil, errors.New("job_id is required")
 	}
 	ticket, err := s.store.Rerun(ctx, id, auth.Name)
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if errors.Is(err, jobs.ErrStillWorking) {
@@ -1091,7 +1091,7 @@ func (s *Server) mcpGetStats(ctx context.Context, raw []byte) (any, error) {
 	return s.store.Stats(ctx, days, strings.TrimSpace(args.Repo))
 }
 
-func (s *Server) mcpJobDetail(ctx context.Context, ticket tickets.Ticket) (mcpJobDetail, error) {
+func (s *Server) mcpJobDetail(ctx context.Context, ticket jobstore.Ticket) (mcpJobDetail, error) {
 	history, err := s.runs.ForJob(ctx, ticket.ID)
 	if err != nil {
 		return mcpJobDetail{}, err
@@ -1267,7 +1267,7 @@ func (s *Server) mcpGetJobOutput(ctx context.Context, raw []byte) (any, error) {
 	}
 
 	ticket, err := s.store.Ticket(ctx, id)
-	if errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("job %q not found", id)
 	}
 	if err != nil {

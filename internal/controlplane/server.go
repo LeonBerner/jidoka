@@ -29,9 +29,9 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 //go:embed all:web/dist
@@ -54,7 +54,7 @@ type Server struct {
 	mu       sync.RWMutex
 	reloadMu sync.Mutex
 	config   config.Config
-	store    *tickets.Store
+	store    *jobstore.Store
 	runs     *runstore.Store
 	// leases elect the leader that runs the background workers.
 	leases   *database.Leases
@@ -188,7 +188,7 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 // Stores are the modules the control plane serves, all opened on one database.
 // A test that serves none of a module leaves it nil.
 type Stores struct {
-	Tickets  *tickets.Store
+	Tickets  *jobstore.Store
 	Runs     *runstore.Store
 	Leases   *database.Leases
 	Identity *identity.Store
@@ -235,7 +235,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
 		Forges:         forges,
 		Notify:         notifier,
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
 				Preset:         req.Preset,
@@ -352,7 +352,7 @@ func validateAuthStartup(cfg config.Config) error {
 // connected repositories, so a mistake stops startup instead of dropping work.
 // A connected repository is one in github.repositories or one added in
 // Settings → Projects.
-func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	linear := jidokaConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
@@ -408,7 +408,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 // githubIssuesPoller validates the github_issues section against the factory
 // and github.repositories, and builds a sources.Poller backed by either the
 // GitHub App installation token or GH_TOKEN.
-func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) (*sources.Poller, error) {
+func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
@@ -484,7 +484,7 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 
 // forgejoIssuesPollers checks the issues block of each Forgejo against the
 // factory, and builds a poller for each Forgejo whose issues are on.
-func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *tickets.Store, log io.Writer) ([]*sources.Poller, error) {
+func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
 	var pollers []*sources.Poller
 	for index, entry := range jidokaConfig.Forges {
 		issues := entry.Issues
@@ -735,7 +735,7 @@ func (s *Server) pruneRunBlobsOnce(ctx context.Context) {
 	}
 	defer s.pruneFactorySnapshots(ctx)
 	serverCfg := s.state().config.Server
-	res, err := s.store.PruneRunBlobs(ctx, tickets.RetentionPolicy{
+	res, err := s.store.PruneRunBlobs(ctx, jobstore.RetentionPolicy{
 		BlobTTL:       serverCfg.BlobRetention(),
 		CheckpointTTL: serverCfg.CheckpointRetention(),
 	})

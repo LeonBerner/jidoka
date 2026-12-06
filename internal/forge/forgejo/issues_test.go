@@ -13,9 +13,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const (
@@ -32,7 +32,7 @@ type tracking struct {
 	app     *fakeforgejo.Repo
 	tracker *Issues
 	poller  *sources.Poller
-	store   *tickets.Store
+	store   *jobstore.Store
 	log     *bytes.Buffer
 	start   time.Time
 }
@@ -45,7 +45,7 @@ func newTracking(t *testing.T) *tracking {
 	})
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
-	store := tickets.New(db, runs)
+	store := jobstore.New(db, runs)
 	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
 	tracker := NewIssues(options, IssueOptions{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress})
 	log := &bytes.Buffer{}
@@ -88,9 +88,9 @@ func (p *tracking) labelled(title, login string, seconds int) (*fakeforgejo.Issu
 	return issue, number
 }
 
-func (p *tracking) jobs(t *testing.T) []tickets.Ticket {
+func (p *tracking) jobs(t *testing.T) []jobstore.Ticket {
 	t.Helper()
-	listed, err := p.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := p.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestForgejoIssuesRepliesRunTheJobAgainAndOwnCommentsDoNot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if log := tickets.RenderLog(entries); !strings.Contains(log, "Use the mock clock in pkg/foo.") || strings.Contains(log, "rm -rf") || strings.Contains(log, "Jidoka started a job") {
+	if log := jobstore.RenderLog(entries); !strings.Contains(log, "Use the mock clock in pkg/foo.") || strings.Contains(log, "rm -rf") || strings.Contains(log, "Jidoka started a job") {
 		t.Fatalf("job log:\n%s", log)
 	}
 }
@@ -253,7 +253,7 @@ func TestForgejoIssuesFinishClosesTheIssueWithThePullRequestLinked(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 7, State: jobs.PRMerged, At: time.Now()}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, jobstore.PRUpdate{Number: 7, State: jobs.PRMerged, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)

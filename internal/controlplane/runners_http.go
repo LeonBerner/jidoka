@@ -14,8 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) {
@@ -52,7 +52,7 @@ type fleetView struct {
 	Runners []fleet.Runner
 	// Jobs are the running jobs by runner name, oldest first. Only the names in
 	// Runners are read, so the jobs of a runner removed meanwhile drop out.
-	Jobs  map[string][]tickets.RunnerJob
+	Jobs  map[string][]jobstore.RunnerJob
 	Queue runstore.Queue
 }
 
@@ -65,7 +65,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	if err != nil {
 		return fleetView{}, err
 	}
-	jobs := map[string][]tickets.RunnerJob{}
+	jobs := map[string][]jobstore.RunnerJob{}
 	for _, job := range running {
 		job.Agents = s.currentAgents(job.Preset, job.Step, job.Harness, job.Model)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
@@ -87,7 +87,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 // blocked groups the queued runs that no online runner can take by the
 // harnesses and host labels they wait for. specs counts the queued runs by
 // preset and ticket-level overrides.
-func (s *Server) blocked(runners []fleet.Runner, specs []tickets.QueuedSpec) []runstore.HarnessWait {
+func (s *Server) blocked(runners []fleet.Runner, specs []jobstore.QueuedSpec) []runstore.HarnessWait {
 	online := s.onlineRunners(runners)
 	byMissing := map[string]*runstore.HarnessWait{}
 	for _, spec := range specs {
@@ -300,7 +300,7 @@ func runErrorStatus(err error) int {
 	switch {
 	case errors.Is(err, runstore.ErrNotActive):
 		return http.StatusConflict
-	case errors.Is(err, runstore.ErrNotFound), errors.Is(err, tickets.ErrNotFound):
+	case errors.Is(err, runstore.ErrNotFound), errors.Is(err, jobstore.ErrNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, engine.ErrInvalidCompletion):
 		return http.StatusBadRequest

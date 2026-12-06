@@ -13,8 +13,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -116,7 +116,7 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 // automationError is apiError with a not-found message that names the
 // automation.
 func automationError(err error, name string) error {
-	if errors.Is(err, factory.ErrNotFound) || errors.Is(err, tickets.ErrNotFound) {
+	if errors.Is(err, factory.ErrNotFound) || errors.Is(err, jobstore.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("no automation is named %q", name))
 	}
 	return apiError(err)

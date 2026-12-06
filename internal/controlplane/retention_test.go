@@ -18,9 +18,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type syncBuffer struct {
@@ -40,13 +40,13 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, runStore *runstore.Store, base time.Time) (oldFailedRunID, activeWaitingRunID string) {
+func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *runstore.Store, base time.Time) (oldFailedRunID, activeWaitingRunID string) {
 	t.Helper()
 	ctx := t.Context()
 	store.SetClock(func() time.Time { return base })
 
 	// Create an old failed job with events, patch, progress, and checkpoint.
-	oldTicket, _, err := store.CreateTicket(ctx, tickets.NewTicket{
+	oldTicket, _, err := store.CreateTicket(ctx, jobstore.NewTicket{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Old failed job",
@@ -81,7 +81,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *tickets.Store, runStore *run
 	}
 
 	// Create an old waiting gate job that must never be pruned.
-	waitTicket, _, err := store.CreateTicket(ctx, tickets.NewTicket{
+	waitTicket, _, err := store.CreateTicket(ctx, jobstore.NewTicket{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Old waiting gate",
@@ -250,7 +250,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	store.SetClock(func() time.Time { return base })
 	stores.Factory.SetClock(func() time.Time { return base })
 	for _, hash := range []string{"unused", "queued"} {
-		ticket, _, err := store.CreateTicket(ctx, tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		ticket, _, err := store.CreateTicket(ctx, jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
 		if err != nil {
 			t.Fatal(err)
 		}

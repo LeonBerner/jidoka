@@ -13,7 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // shipPipeline pauses at a gate, so a completion shows which pipeline resolved it.
@@ -111,7 +111,7 @@ func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	}
 
 	for _, want := range []struct {
-		ticket tickets.Ticket
+		ticket jobstore.Ticket
 		steps  int
 		rules  string
 	}{{before, 3, "rules one"}, {after, 1, "rules two"}} {

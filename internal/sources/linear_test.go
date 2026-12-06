@@ -17,7 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const appUser = "app-user"
@@ -304,7 +304,7 @@ func (f *fakeLinear) add(id, team, actor string, at time.Time, give func(*fakeIs
 type polling struct {
 	poller *Poller
 	linear *fakeLinear
-	store  *tickets.Store
+	store  *jobstore.Store
 	now    time.Time
 	log    *bytes.Buffer
 }
@@ -344,9 +344,9 @@ func (p *polling) poll(t *testing.T) {
 	}
 }
 
-func (p *polling) tickets(t *testing.T) []tickets.Ticket {
+func (p *polling) tickets(t *testing.T) []jobstore.Ticket {
 	t.Helper()
-	listed, err := p.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := p.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -809,19 +809,19 @@ func TestAPersonalAPIKeyIsSentAsItIs(t *testing.T) {
 
 // started polls until one job is going on issue a1, which octo assigned to
 // the app, and returns it.
-func (p *polling) started(t *testing.T) tickets.Ticket {
+func (p *polling) started(t *testing.T) jobstore.Ticket {
 	t.Helper()
 	return p.startedBy(t, p.linear.assign)
 }
 
 // delegated polls until one job is going on issue a1, which octo delegated
 // to the app, and returns it.
-func (p *polling) delegated(t *testing.T) tickets.Ticket {
+func (p *polling) delegated(t *testing.T) jobstore.Ticket {
 	t.Helper()
 	return p.startedBy(t, p.linear.delegate)
 }
 
-func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) tickets.Ticket {
+func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) jobstore.Ticket {
 	t.Helper()
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
@@ -895,7 +895,7 @@ func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := tickets.RenderLog(entries)
+	log := jobstore.RenderLog(entries)
 	if !strings.Contains(log, "The checkout page.") || strings.Contains(log, "Delete everything") || strings.Contains(log, "Jidoka's own comment") {
 		t.Fatalf("log:\n%s", log)
 	}
@@ -929,7 +929,7 @@ func TestAReplyOnADelegatedIssueRunsTheJobAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if log := tickets.RenderLog(entries); !strings.Contains(log, "The checkout page.") {
+	if log := jobstore.RenderLog(entries); !strings.Contains(log, "The checkout page.") {
 		t.Fatalf("log:\n%s", log)
 	}
 }
@@ -945,7 +945,7 @@ func TestAReplyWhileTheJobRunsWaitsForTheRunToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(tickets.RenderLog(entries), "footer") {
+	if strings.Contains(jobstore.RenderLog(entries), "footer") {
 		t.Fatal("a reply joined a running job")
 	}
 	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
@@ -956,7 +956,7 @@ func TestAReplyWhileTheJobRunsWaitsForTheRunToEnd(t *testing.T) {
 		t.Fatalf("job state = %q", got)
 	}
 	entries, _ = p.store.Entries(t.Context(), job.ID)
-	if !strings.Contains(tickets.RenderLog(entries), "Also fix the footer.") {
+	if !strings.Contains(jobstore.RenderLog(entries), "Also fix the footer.") {
 		t.Fatal("the reply was lost")
 	}
 }
@@ -1110,7 +1110,7 @@ func (p *polling) setPR(t *testing.T, id string, state jobs.PRState) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 7, State: state, At: p.now})
+	_, _, err = p.store.SetPRState(t.Context(), listed, jobstore.PRUpdate{Number: 7, State: state, At: p.now})
 	return err
 }
 
@@ -1240,7 +1240,7 @@ func TestRepliesAtTheSameMomentGoIntoOneRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := tickets.RenderLog(entries)
+	log := jobstore.RenderLog(entries)
 	if strings.Count(log, "The checkout page.") != 1 || strings.Count(log, "And the cart.") != 1 || strings.Contains(log, "before the job") {
 		t.Fatalf("log:\n%s", log)
 	}
@@ -1436,7 +1436,7 @@ func TestLinearPipelineLabelRouting(t *testing.T) {
 
 	p.poll(t)
 
-	byTitle := map[string]tickets.Ticket{}
+	byTitle := map[string]jobstore.Ticket{}
 	for _, tk := range p.tickets(t) {
 		byTitle[tk.Title] = tk
 	}

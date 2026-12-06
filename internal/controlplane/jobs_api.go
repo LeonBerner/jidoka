@@ -15,10 +15,10 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // jobAPI serves jidoka.v1.JobService.
@@ -30,7 +30,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	if _, reserved := msg.Inputs["repo"]; reserved {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(`%w: inputs must not include "repo"; use repository`, sources.ErrInvalidRequest))
 	}
-	var ticket tickets.Ticket
+	var ticket jobstore.Ticket
 	var created bool
 	var err error
 	switch work := msg.Work.(type) {
@@ -85,14 +85,14 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 // and api for one that sends its token in the Authorization header.
 func requestOrigin(header http.Header) string {
 	if strings.HasPrefix(header.Get("Authorization"), "Bearer ") {
-		return tickets.OriginAPI
+		return jobstore.OriginAPI
 	}
-	return tickets.OriginWeb
+	return jobstore.OriginWeb
 }
 
 func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.ListJobsRequest]) (*connect.Response[jidokav1.ListJobsResponse], error) {
 	s, msg := a.server, request.Msg
-	filter := tickets.TicketFilter{Repo: msg.Repository, Source: msg.Source}
+	filter := jobstore.TicketFilter{Repo: msg.Repository, Source: msg.Source}
 	for _, state := range msg.States {
 		name, ok := jobStates.name(state)
 		if !ok {
@@ -104,19 +104,19 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		filter.Sort = "updated"
 	}
 	for field, value := range map[string]int32{"limit": msg.Limit, "done_limit": msg.DoneLimit} {
-		if value < 0 || value > tickets.MaxTicketLimit {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be from 1 to %d, or 0 for the default", field, tickets.MaxTicketLimit))
+		if value < 0 || value > jobstore.MaxTicketLimit {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be from 1 to %d, or 0 for the default", field, jobstore.MaxTicketLimit))
 		}
 	}
 	if msg.Offset < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("offset must not be negative"))
 	}
-	var page tickets.TicketPage
+	var page jobstore.TicketPage
 	var err error
 	if msg.View == jidokav1.JobListView_JOB_LIST_VIEW_BOARD {
 		doneLimit := int(msg.DoneLimit)
 		if doneLimit == 0 {
-			doneLimit = tickets.DefaultBoardDoneLimit
+			doneLimit = jobstore.DefaultBoardDoneLimit
 		}
 		page, err = s.store.ListBoardTickets(ctx, filter, doneLimit)
 	} else {
@@ -306,34 +306,34 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 
 // rerunJob history a job that ended again, from its first step, or from fromStep
 // when the latest run saved a checkpoint to resume from.
-func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (tickets.Ticket, error) {
+func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (jobstore.Ticket, error) {
 	if fromStep == "" {
 		return s.store.Rerun(ctx, id, by)
 	}
 	existing, err := s.store.Ticket(ctx, id)
 	if err != nil {
-		return tickets.Ticket{}, err
+		return jobstore.Ticket{}, err
 	}
 	if existing.State == jobs.Working || existing.State == jobs.Waiting {
-		return tickets.Ticket{}, jobs.ErrStillWorking
+		return jobstore.Ticket{}, jobs.ErrStillWorking
 	}
 	if loaded := s.state().factory; loaded != nil {
 		if preset, ok := loaded.Preset(existing.Agent); ok {
 			resumeIdx := presetStepIndex(preset, fromStep)
 			if resumeIdx < 0 {
-				return tickets.Ticket{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("step %q is not in pipeline %q", fromStep, existing.Agent))
+				return jobstore.Ticket{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("step %q is not in pipeline %q", fromStep, existing.Agent))
 			}
 			checkoutIdx := presetStepIndex(preset, "checkout")
 			if resumeIdx == 0 || (checkoutIdx >= 0 && resumeIdx <= checkoutIdx) {
-				return tickets.Ticket{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("cannot resume from step %q; use a full rerun instead", fromStep))
+				return jobstore.Ticket{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("cannot resume from step %q; use a full rerun instead", fromStep))
 			}
 			_, cp, err := s.store.LatestCheckpoint(ctx, id)
 			if err != nil {
-				return tickets.Ticket{}, err
+				return jobstore.Ticket{}, err
 			}
 			if cp.FailedStep != "" {
 				if failedIdx := presetStepIndex(preset, cp.FailedStep); failedIdx >= 0 && resumeIdx > failedIdx {
-					return tickets.Ticket{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("cannot resume from step %q after failed step %q", fromStep, cp.FailedStep))
+					return jobstore.Ticket{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("cannot resume from step %q after failed step %q", fromStep, cp.FailedStep))
 				}
 			}
 		}
@@ -342,7 +342,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (tickets
 }
 
 // jobFor is the API's job for a ticket the caller just changed.
-func (s *Server) jobFor(ctx context.Context, ticket tickets.Ticket) (*jidokav1.Job, error) {
+func (s *Server) jobFor(ctx context.Context, ticket jobstore.Ticket) (*jidokav1.Job, error) {
 	history, err := s.runs.ForJob(ctx, ticket.ID)
 	if err != nil {
 		return nil, err
@@ -359,7 +359,7 @@ func anyRunning(history []runstore.Run) bool {
 	return false
 }
 
-func (s *Server) jobMessage(ticket tickets.Ticket, state jidokav1.JobState, runsOn []string) *jidokav1.Job {
+func (s *Server) jobMessage(ticket jobstore.Ticket, state jidokav1.JobState, runsOn []string) *jidokav1.Job {
 	job := &jidokav1.Job{
 		Id:         ticket.ID,
 		Title:      ticket.Title,
@@ -454,7 +454,7 @@ func millis(milliseconds int64) *durationpb.Duration {
 	return durationpb.New(time.Duration(milliseconds) * time.Millisecond)
 }
 
-func figuresMessage(figures tickets.Figures) *jidokav1.JobFigures {
+func figuresMessage(figures jobstore.Figures) *jidokav1.JobFigures {
 	message := &jidokav1.JobFigures{
 		FeedbackRounds: int32(figures.FeedbackRounds),
 		Tokens:         figures.Tokens,

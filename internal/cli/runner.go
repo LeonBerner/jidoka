@@ -18,8 +18,8 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/spf13/cobra"
 )
 
@@ -46,7 +46,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			}
 			defer db.Close()
 			runs := runstore.New(db)
-			store := tickets.New(db, runs)
+			store := jobstore.New(db, runs)
 			runners := fleet.New(db, runs)
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, runs)

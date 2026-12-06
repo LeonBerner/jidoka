@@ -21,9 +21,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -94,7 +94,7 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 	// Create 3 active tickets first, then 207 finished tickets (210 total, past the old 200 cliff).
 	activeIDs := map[string]bool{}
 	for i := range 3 {
-		created, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
+		created, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
 			Source: "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Active %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:a:%d", i),
 		})
 		if err != nil {
@@ -103,7 +103,7 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		activeIDs[created.ID] = true
 	}
 	for i := range 207 {
-		created, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
+		created, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
 			Source: "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Done %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:d:%d", i),
 		})
 		if err != nil {
@@ -183,7 +183,7 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 func TestGetJobReturnsHistoryRunsAndFigures(t *testing.T) {
 	f := newFixture(t)
 	f.queueRun(t)
-	listed, err := f.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := f.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
@@ -539,7 +539,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	f.server.intake.Repositories = []string{"owner/app", "owner/api"}
 	ctx := t.Context()
 
-	assignRepo := func(id, repo string) tickets.Ticket {
+	assignRepo := func(id, repo string) jobstore.Ticket {
 		t.Helper()
 		request := promptJob(id)
 		request.Repository, request.Title = repo, "T "+id
@@ -554,12 +554,12 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		}
 		return ticket
 	}
-	complete := func(ticket tickets.Ticket, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
+	complete := func(ticket jobstore.Ticket, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
 		t.Helper()
 		if _, err := f.store.QueueRun(ctx, ticket.ID, runnerv1.StepsHarness, nil); err != nil {
 			t.Fatal(err)
 		}
-		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand tickets.Ticket) bool { return cand.ID == ticket.ID })
+		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand jobstore.Ticket) bool { return cand.ID == ticket.ID })
 		if err != nil || claim == nil {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}

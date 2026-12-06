@@ -24,15 +24,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type fixture struct {
 	server   *Server
-	store    *tickets.Store
+	store    *jobstore.Store
 	runs     *runstore.Store
 	identity *identity.Store
 	fleet    *fleet.Store
@@ -98,7 +98,7 @@ func (f *fixture) call(t *testing.T, method, path, token string, body any) (*htt
 
 func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 	t.Helper()
-	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"}); err != nil {
+	if _, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.server.engine.Tick(t.Context()); err != nil {
@@ -386,7 +386,7 @@ func TestServeDrainsInFlightWebhooksOnShutdown(t *testing.T) {
 	addr := <-listening
 
 	// Create, queue, assign, and fail a run through the live HTTP server to start an in-flight webhook.
-	if _, _, err := store.CreateTicket(t.Context(), tickets.NewTicket{
+	if _, _, err := store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "api", Repo: "owner/repo", Title: "Drain webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "drain-webhook",
 	}); err != nil {
 		t.Fatal(err)
@@ -493,7 +493,7 @@ func TestServeShutdownBoundsWebhookDrainTimeout(t *testing.T) {
 	go func() { serveDone <- server.Serve(ctx, func(addr net.Addr) { listening <- addr }) }()
 	addr := <-listening
 
-	if _, _, err := store.CreateTicket(t.Context(), tickets.NewTicket{
+	if _, _, err := store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "api", Repo: "owner/repo", Title: "Hung webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "hung-webhook",
 	}); err != nil {
 		t.Fatal(err)

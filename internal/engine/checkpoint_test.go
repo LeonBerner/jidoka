@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	e := newEngine(t)
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Fix it",

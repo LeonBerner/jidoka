@@ -10,14 +10,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 type clockedSchedule struct {
 	schedule *Schedule
-	store    *tickets.Store
+	store    *jobstore.Store
 	saved    *factory.Store
 	now      time.Time
 }
@@ -26,7 +26,7 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
-	store := tickets.New(db, runs)
+	store := jobstore.New(db, runs)
 	saved := factory.NewStore(db, runs)
 	cron, err := triggers.ParseCron(expression, "UTC")
 	if err != nil {
@@ -47,9 +47,9 @@ func (c *clockedSchedule) poll(t *testing.T) {
 	}
 }
 
-func (c *clockedSchedule) tickets(t *testing.T) []tickets.Ticket {
+func (c *clockedSchedule) tickets(t *testing.T) []jobstore.Ticket {
 	t.Helper()
-	listed, err := c.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := c.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestFirstSightWaitsForTheNextOccurrence(t *testing.T) {
 	c.now = time.Date(2026, 3, 1, 9, 0, 10, 0, time.UTC)
 	c.poll(t)
 	got := c.tickets(t)
-	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != tickets.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
+	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != jobstore.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
 		t.Fatalf("tickets = %+v", got)
 	}
 	entries, _ := c.store.Entries(t.Context(), got[0].ID)
@@ -139,7 +139,7 @@ func TestRunNowReturnsTheActiveTicket(t *testing.T) {
 	if err != nil || created || again.ID != first.ID {
 		t.Fatalf("ticket = %+v, created = %v, err = %v", again, created, err)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", RunOverrides{}); !errors.Is(err, tickets.ErrNotFound) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", RunOverrides{}); !errors.Is(err, jobstore.ErrNotFound) {
 		t.Fatalf("error = %v", err)
 	}
 }

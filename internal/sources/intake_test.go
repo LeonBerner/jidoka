@@ -12,8 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
@@ -21,7 +21,7 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	github := fakegh.Install(t, "jidoka-bot")
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
-	store := tickets.New(db, runs)
+	store := jobstore.New(db, runs)
 	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, runs), DefaultPreset: "default", Repositories: []string{"owner/repo"}}, github
 }
 
@@ -32,11 +32,11 @@ func TestAssignFromIssueReadsIt(t *testing.T) {
 	if err != nil || !created || ticket.IssueNumber != 5 || ticket.Title != "Broken login" || ticket.Repo != "owner/repo" {
 		t.Fatalf("ticket = %+v, created = %v, err = %v", ticket, created, err)
 	}
-	if ticket.Origin != tickets.OriginAPI || ticket.SourceURL != "https://github.com/owner/repo/issues/5" {
+	if ticket.Origin != jobstore.OriginAPI || ticket.SourceURL != "https://github.com/owner/repo/issues/5" {
 		t.Fatalf("source = %q, link = %q", ticket.Origin, ticket.SourceURL)
 	}
 	entries, _ := intake.Store.Entries(t.Context(), ticket.ID)
-	if !strings.Contains(entries[0].Body, "Login fails on Safari") || entries[1].Kind != tickets.EntryMessage {
+	if !strings.Contains(entries[0].Body, "Login fails on Safari") || entries[1].Kind != jobstore.EntryMessage {
 		t.Fatalf("entries = %+v", entries)
 	}
 }
@@ -141,7 +141,7 @@ func TestRunFromTextHasNoIssue(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	if ticket.Source != "run" || ticket.Origin != tickets.OriginAPI || ticket.SourceURL != "" || ticket.IssueNumber != 0 || ticket.Title != "Add a thing" || ticket.CreatedBy != "alice" || ticket.Agent != "default" {
+	if ticket.Source != "run" || ticket.Origin != jobstore.OriginAPI || ticket.SourceURL != "" || ticket.IssueNumber != 0 || ticket.Title != "Add a thing" || ticket.CreatedBy != "alice" || ticket.Agent != "default" {
 		t.Fatalf("ticket = %+v", ticket)
 	}
 	entries, err := intake.Store.Entries(t.Context(), ticket.ID)
@@ -181,7 +181,7 @@ func TestAGivenTitleIsCutToOneShortLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, ticket := range []tickets.Ticket{run, assigned} {
+	for _, ticket := range []jobstore.Ticket{run, assigned} {
 		if ticket.Title != title(given) || utf8.RuneCountInString(ticket.Title) != maxTitleRunes {
 			t.Errorf("title = %q, want the first line cut to %d runes", ticket.Title, maxTitleRunes)
 		}

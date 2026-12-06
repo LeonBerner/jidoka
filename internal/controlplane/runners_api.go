@@ -12,8 +12,8 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // runnerAPI serves jidoka.v1.RunnerService.
@@ -52,7 +52,7 @@ func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[ji
 	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
 }
 
-func runnerMessage(runner fleet.Runner, jobs []tickets.RunnerJob) *jidokav1.Runner {
+func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob) *jidokav1.Runner {
 	message := &jidokav1.Runner{
 		Name:        runner.Name,
 		Kind:        runner.Kind,

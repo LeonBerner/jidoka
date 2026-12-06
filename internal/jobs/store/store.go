@@ -1,8 +1,14 @@
-// Package tickets stores tickets and their log, and records what the job and
-// run lifecycles decide. A ticket's runs live in the runs store. The
-// transactions that change a ticket and its runs together are here, and take
-// the ticket's row before the run's.
-package tickets
+// Package jobstore stores tickets and their log, and records what the job and
+// run lifecycles decide. It owns the tables `tickets`, `ticket_entries`,
+// `pending_triggers`, `tracker_reports`, `human_touches` and `source_cursors`,
+// and no other module writes them.
+//
+// A ticket's runs live in the runs store. The transactions that change a
+// ticket and its runs together are here, and take the ticket's row before the
+// run's. A few reads still join the run tables in one statement: QueuedSpecs in
+// queue.go, and the ledger and the stats in ledger.go and stats.go, which the
+// insights module takes over in #120.
+package jobstore
 
 import (
 	"context"

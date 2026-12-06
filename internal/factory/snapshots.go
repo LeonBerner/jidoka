@@ -14,8 +14,8 @@ import (
 // uses survives after it was last used to queue a run.
 const SnapshotGrace = time.Hour
 
-// RunSnapshot is the snapshot a run is queued with, as tickets.QueueRun takes
-// it. Keep stores it and marks it as used.
+// RunSnapshot is the snapshot a run is queued with, as jobstore.Store.QueueRun
+// takes it. Keep stores it and marks it as used.
 type RunSnapshot struct {
 	store *Store
 	hash  string

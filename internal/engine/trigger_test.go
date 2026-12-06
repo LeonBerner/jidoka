@@ -14,9 +14,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func strPtr(s string) *string { return &s }
@@ -68,11 +68,11 @@ steps:
 	}
 }
 
-func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine.Engine) {
+func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 
 	fac, err := factory.FromSources(triggerFactorySources())
 	if err != nil {
@@ -95,7 +95,7 @@ func newTriggerTestSetup(t *testing.T) (*tickets.Store, *sources.Intake, *engine
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
 		PublicURL:  "https://jidoka.example.com",
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
 				Preset:         req.Preset,
@@ -126,7 +126,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 			"parent_only": "secret-parent-val",
 		},
 		Prompt: "Release v2.0\n\nFull release notes here.",
-		Origin: tickets.OriginAPI,
+		Origin: jobstore.OriginAPI,
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("intake.Run parent: created=%v err=%v", created, err)
@@ -174,7 +174,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("children count = %d, want 1", len(children))
 	}
 	child1 := children[0]
-	if child1.Source != "trigger" || child1.Origin != tickets.OriginTrigger {
+	if child1.Source != "trigger" || child1.Origin != jobstore.OriginTrigger {
 		t.Fatalf("child1 source/origin = %q/%q, want trigger/trigger", child1.Source, child1.Origin)
 	}
 	if child1.ParentTicketID != parent.ID {
@@ -329,7 +329,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -408,7 +408,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 			triggerCalls++
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
@@ -424,7 +424,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		},
 	})
 
-	startAndAssign := func(t *testing.T, key, preset string) (tickets.Ticket, *runnerv1.RunRequest) {
+	startAndAssign := func(t *testing.T, key, preset string) (jobstore.Ticket, *runnerv1.RunRequest) {
 		t.Helper()
 		ctx := t.Context()
 		parent, created, err := intake.Run(ctx, sources.RunRequest{
@@ -772,10 +772,10 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	// then succeed on the third attempt.
 	var attempts int
 	baseTrigger := eng.Trigger
-	eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+	eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 		attempts++
 		if attempts <= 2 {
-			return tickets.Ticket{}, false, errors.New("transient database error")
+			return jobstore.Ticket{}, false, errors.New("transient database error")
 		}
 		return baseTrigger(ctx, req)
 	}
@@ -854,7 +854,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 
 	// Subsequent ticks must not create duplicates or re-invoke Trigger.
 	var extraCalls int
-	restarted.Trigger = func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+	restarted.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 		extraCalls++
 		return baseTrigger(ctx, req)
 	}
@@ -1069,9 +1069,9 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	}
 
 	var calls int
-	eng.Trigger = func(context.Context, engine.TriggerRequest) (tickets.Ticket, bool, error) {
+	eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 		calls++
-		return tickets.Ticket{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("preset removed"))
+		return jobstore.Ticket{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("preset removed"))
 	}
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),

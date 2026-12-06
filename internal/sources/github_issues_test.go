@@ -20,8 +20,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type fakeGHStoredIssue struct {
@@ -394,7 +394,7 @@ type ghPolling struct {
 	poller  *Poller
 	tracker *GitHubIssues
 	fake    *fakeGitHub
-	store   *tickets.Store
+	store   *jobstore.Store
 	log     *bytes.Buffer
 	now     time.Time
 }
@@ -410,7 +410,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
-	store := tickets.New(db, runs)
+	store := jobstore.New(db, runs)
 
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	tracker := &GitHubIssues{
@@ -457,9 +457,9 @@ func (p *ghPolling) poll(t *testing.T) {
 	}
 }
 
-func (p *ghPolling) tickets(t *testing.T) []tickets.Ticket {
+func (p *ghPolling) tickets(t *testing.T) []jobstore.Ticket {
 	t.Helper()
-	listed, err := p.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := p.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +529,7 @@ func TestGitHubIssuesAssignmentsSecurityAndFiltering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logText := tickets.RenderLog(entries)
+	logText := jobstore.RenderLog(entries)
 	if !strings.Contains(logText, "Fix bug") || !strings.Contains(logText, "Issue owner/repo#2: https://github.com/owner/repo/issues/2") {
 		t.Fatalf("job log = %q", logText)
 	}
@@ -576,7 +576,7 @@ func TestGitHubIssuesInProgressLabelAndLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 99, State: jobs.PRMerged, At: p.now}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, jobstore.PRUpdate{Number: 99, State: jobs.PRMerged, At: p.now}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -656,7 +656,7 @@ func TestGitHubIssuesFailReturnAndFollowUpReplies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := tickets.RenderLog(entries)
+	log := jobstore.RenderLog(entries)
 	if !strings.Contains(log, "Use the mock clock in pkg/foo.") || strings.Contains(log, "Old discussion") || strings.Contains(log, "rm -rf") {
 		t.Fatalf("unexpected log:\n%s", log)
 	}
@@ -803,7 +803,7 @@ func TestGitHubIssuesRepliesIgnoreClosedUnlabeledAndPRComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 77, State: jobs.PRMerged, At: p.now}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, jobstore.PRUpdate{Number: 77, State: jobs.PRMerged, At: p.now}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1002,7 +1002,7 @@ func TestGitHubIssuesRerunFinishedJobReopensIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.SetPRState(t.Context(), listed, tickets.PRUpdate{Number: 101, State: jobs.PRMerged, At: p.now}); err != nil {
+	if _, _, err := p.store.SetPRState(t.Context(), listed, jobstore.PRUpdate{Number: 101, State: jobs.PRMerged, At: p.now}); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -1088,7 +1088,7 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 
 	p.poll(t)
 
-	byTitle := map[string]tickets.Ticket{}
+	byTitle := map[string]jobstore.Ticket{}
 	for _, tk := range p.tickets(t) {
 		byTitle[tk.Title] = tk
 	}

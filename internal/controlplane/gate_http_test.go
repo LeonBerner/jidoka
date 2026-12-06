@@ -22,8 +22,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func gatedFactory() *factory.Factory {
@@ -46,7 +46,7 @@ func gatedFactory() *factory.Factory {
 
 // pauseJobAtGate creates a job, runs it, and completes the run at the gate step
 // with a saved checkpoint and gate details so the ticket enters StateWaiting.
-func pauseJobAtGate(t *testing.T, f *fixture, key, details string) tickets.Ticket {
+func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Ticket {
 	t.Helper()
 	created := f.run(t, key)
 	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, nil); err != nil {
@@ -470,7 +470,7 @@ steps:
 	t.Cleanup(web.Close)
 	f := &fixture{server: srv, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
 
-	pauseFeature := func(key string) tickets.Ticket {
+	pauseFeature := func(key string) jobstore.Ticket {
 		t.Helper()
 		request := promptJob(key)
 		request.Pipeline = "feature"

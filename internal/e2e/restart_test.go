@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // pausingScript waits for the test to release it, so a restart lands mid-run.
@@ -35,7 +35,7 @@ func TestControlPlaneRestartDoesNotDisturbARun(t *testing.T) {
 	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	listed, err := s.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := s.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("tickets = %+v, err = %v", listed, err)
 	}

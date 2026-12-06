@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-func newIssueTicket(t *testing.T, e *Engine) tickets.Ticket {
+func newIssueTicket(t *testing.T, e *Engine) jobstore.Ticket {
 	t.Helper()
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "github", Repo: "owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:1"})
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "github", Repo: "owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func withPR(e *Engine) {
 }
 
 // prReady runs a ticket to pr_ready.
-func prReady(t *testing.T, e *Engine, ticket tickets.Ticket) {
+func prReady(t *testing.T, e *Engine, ticket jobstore.Ticket) {
 	t.Helper()
 	request := assignRun(t, e)
 	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
@@ -44,7 +44,7 @@ func messages(t *testing.T, e *Engine, id string) []string {
 	}
 	bodies := []string{}
 	for _, entry := range entries {
-		if entry.Kind == tickets.EntryMessage {
+		if entry.Kind == jobstore.EntryMessage {
 			bodies = append(bodies, entry.Body)
 		}
 	}
@@ -56,7 +56,7 @@ func TestFirstPRPostsTheLinkOnce(t *testing.T) {
 	withPR(e)
 	ticket := newIssueTicket(t, e)
 	prReady(t, e, ticket)
-	if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{Kind: tickets.EntryComment, Author: "alice", Body: "Change it", SourceKey: "c2"}); err != nil {
+	if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Change it", SourceKey: "c2"}); err != nil {
 		t.Fatal(err)
 	}
 	prReady(t, e, ticket)
@@ -81,7 +81,7 @@ func TestInputDuringRunStartsTheNextRunAtOnce(t *testing.T) {
 	withPR(e)
 	ticket := newTicket(t, e, "api")
 	request := assignRun(t, e)
-	if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{Kind: tickets.EntryComment, Author: "alice", Body: "Also this", SourceKey: "c"}); err != nil {
+	if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Also this", SourceKey: "c"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
@@ -96,9 +96,9 @@ func TestInputDuringRunStartsTheNextRunAtOnce(t *testing.T) {
 }
 
 func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
-	for name, setup := range map[string]func(*testing.T, *Engine, tickets.Ticket) string{
-		"working": func(t *testing.T, e *Engine, _ tickets.Ticket) string { return assignRun(t, e).RunID },
-		"pr ready": func(t *testing.T, e *Engine, ticket tickets.Ticket) string {
+	for name, setup := range map[string]func(*testing.T, *Engine, jobstore.Ticket) string{
+		"working": func(t *testing.T, e *Engine, _ jobstore.Ticket) string { return assignRun(t, e).RunID },
+		"pr ready": func(t *testing.T, e *Engine, ticket jobstore.Ticket) string {
 			prReady(t, e, ticket)
 			return ""
 		},
@@ -136,7 +136,7 @@ func TestEndedTicketIgnoresEveryEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := len(messages(t, e, ticket.ID))
-	if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{Kind: tickets.EntryComment, Author: "alice", Body: "Hello"}); err != nil || added {
+	if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Hello"}); err != nil || added {
 		t.Fatalf("added = %v, err = %v", added, err)
 	}
 	got, _ := e.Store.Ticket(t.Context(), ticket.ID)

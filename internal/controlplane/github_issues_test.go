@@ -15,8 +15,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type stubGitHubTracker struct {
@@ -650,7 +650,7 @@ github_issues:
 	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatalf("poll before reload: %v", err)
 	}
-	listed, err := rf.server.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err := rf.server.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("tickets before reload = (%+v, %v), want 0", listed, err)
 	}
@@ -678,7 +678,7 @@ steps:
 	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatalf("poll after adding pipeline: %v", err)
 	}
-	listed, err = rf.server.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err = rf.server.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil || len(listed) != 1 || listed[0].Agent != "spec-and-build" {
 		t.Fatalf("tickets after adding pipeline = (%+v, %v), want 1 with spec-and-build", listed, err)
 	}
@@ -712,7 +712,7 @@ steps:
 	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatalf("poll after requiring input: %v", err)
 	}
-	listed, err = rf.server.store.ListTickets(t.Context(), tickets.TicketFilter{})
+	listed, err = rf.server.store.ListTickets(t.Context(), jobstore.TicketFilter{})
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("tickets after requiring input = (%+v, %v), want still 1", listed, err)
 	}

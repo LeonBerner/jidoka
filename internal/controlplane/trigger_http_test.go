@@ -17,10 +17,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // childStepSummary is what a test compares of a child's step.
@@ -219,7 +219,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 
 	// 2. GetJob of the child links to its parent, came from a trigger and has the trigger's inputs.
 	childJob := f.getJob(t, child.Id)
-	if childJob.ParentId != parentJob.Id || childJob.Source != tickets.OriginTrigger || childJob.Inputs["environment"] != "staging" {
+	if childJob.ParentId != parentJob.Id || childJob.Source != jobstore.OriginTrigger || childJob.Inputs["environment"] != "staging" {
 		t.Fatalf("child job = %v", childJob)
 	}
 	childTicket, err := f.store.Ticket(t.Context(), child.Id)
@@ -245,7 +245,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	}
 
 	mcpChildDetail := decodeMCPToolJSON[mcpJobDetail](t, f.mcpTool(t, f.token, "get_job", map[string]any{"id": child.Id}))
-	if mcpChildDetail.ParentID != parentJob.Id || mcpChildDetail.Source != tickets.OriginTrigger {
+	if mcpChildDetail.ParentID != parentJob.Id || mcpChildDetail.Source != jobstore.OriginTrigger {
 		t.Fatalf("MCP get_job child = %+v", mcpChildDetail)
 	}
 }
@@ -730,7 +730,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		},
 	}
 
-	resumingChild := tickets.Ticket{Job: jobs.Job{
+	resumingChild := jobstore.Ticket{Job: jobs.Job{
 		State: jobs.Working,
 		Gate:  &jobs.Gate{Step: "approve", Decision: jobs.Approved},
 	}}
@@ -743,7 +743,7 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 		t.Fatalf("resuming child steps = %+v, want %+v", got, wantResuming)
 	}
 
-	cancelledChild := tickets.Ticket{Job: jobs.Job{
+	cancelledChild := jobstore.Ticket{Job: jobs.Job{
 		State: jobs.Cancelled,
 		Gate:  &jobs.Gate{Step: "approve", Decision: jobs.Approved},
 	}}

@@ -10,7 +10,7 @@ protocol in `api/runner/v1`.
 [GLOSSARY.md](GLOSSARY.md) defines every term. The ones this page relies on:
 
 - **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`). The Go code
-  and database still call a job a `ticket` (for example in `internal/tickets` and `tickets.db`).
+  and database still call a job a `ticket` (for example in `internal/jobs/store` and `tickets.db`).
 - **Run:** one attempt to execute a job on a runner, from the first step to the last or to a
   gate. A job can have more than one run when it is retried, rerun, replied to, or resumed.
 - **Step:** one entry in a pipeline (a shell command, an agent, a gate or a trigger), run in
@@ -315,12 +315,12 @@ api/runner/v1          the runner protocol: every payload between control plane 
 internal/cli           CLI commands (init, start, reload, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
 internal/jobs          a job's lifecycle as one pure state machine, Decide, with its golden table
+internal/jobs/store    owns the jobs table and what hangs off a job (its log, pending triggers, tracker reports, human touches, source cursors), recording what Decide returns; it owns the transactions that change a job and its runs together
 internal/runs          a run's lifecycle as one pure state machine
-internal/runs/store    owns the runs table and what a run saves (events, progress, stages, patch, checkpoint); tickets calls it inside the transactions that change a job and its run together
+internal/runs/store    owns the runs table and what a run saves (events, progress, stages, patch, checkpoint); the jobs store calls it inside the transactions that change a job and its run together
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and runs queries and transactions on either; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
-internal/tickets       stores jobs (tickets) and their log, recording what Decide returns, and owns the transactions that change a job and its runs together
 internal/engine        run queue, leases, PR Steward, webhooks and posted messages; turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff

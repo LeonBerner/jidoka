@@ -8,13 +8,13 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // startSteps starts a system whose ship preset clones, builds, runs the test
 // command given, and checks what the test left in the workspace.
-func startSteps(t *testing.T, test string) (*system, tickets.Ticket) {
+func startSteps(t *testing.T, test string) (*system, jobstore.Ticket) {
 	t.Helper()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
 		preset := fmt.Sprintf(`description: Test.
@@ -30,7 +30,7 @@ steps:
 `, test)
 		writeFile(t, filepath.Join(directory, "presets/ship.yaml"), preset, 0o600)
 	}})
-	ticket, created, err := s.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
+	ticket, created, err := s.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}

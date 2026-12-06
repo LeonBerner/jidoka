@@ -6,8 +6,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // names maps the strings the store and the runners keep to the enum values the
@@ -55,7 +55,7 @@ var jobStates = names[jobs.State, jidokav1.JobState]{
 }
 
 // jobState is the state of a ticket. running says a run of it is running.
-func jobStateOf(ticket tickets.Ticket, running bool) jidokav1.JobState {
+func jobStateOf(ticket jobstore.Ticket, running bool) jidokav1.JobState {
 	name := ticket.State
 	if name == jobs.Working {
 		name = "queued"
@@ -148,12 +148,12 @@ var mergeRisks = names[string, jidokav1.MergeRisk]{
 }
 
 var historyKinds = names[string, jidokav1.HistoryKind]{
-	{tickets.EntryRequest, jidokav1.HistoryKind_HISTORY_KIND_REQUEST},
-	{tickets.EntryComment, jidokav1.HistoryKind_HISTORY_KIND_COMMENT},
-	{tickets.EntryReview, jidokav1.HistoryKind_HISTORY_KIND_REVIEW},
-	{tickets.EntryCI, jidokav1.HistoryKind_HISTORY_KIND_CI},
-	{tickets.EntryReport, jidokav1.HistoryKind_HISTORY_KIND_REPORT},
-	{tickets.EntryMessage, jidokav1.HistoryKind_HISTORY_KIND_MESSAGE},
+	{jobstore.EntryRequest, jidokav1.HistoryKind_HISTORY_KIND_REQUEST},
+	{jobstore.EntryComment, jidokav1.HistoryKind_HISTORY_KIND_COMMENT},
+	{jobstore.EntryReview, jidokav1.HistoryKind_HISTORY_KIND_REVIEW},
+	{jobstore.EntryCI, jidokav1.HistoryKind_HISTORY_KIND_CI},
+	{jobstore.EntryReport, jidokav1.HistoryKind_HISTORY_KIND_REPORT},
+	{jobstore.EntryMessage, jidokav1.HistoryKind_HISTORY_KIND_MESSAGE},
 }
 
 var factoryFileStatuses = names[string, jidokav1.FactoryFileStatus]{

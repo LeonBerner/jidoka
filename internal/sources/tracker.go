@@ -14,7 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // maxBackoff caps how long a failing tracker waits between polls.
@@ -282,7 +282,7 @@ type Poller struct {
 	Tracker Tracker
 	Rules   TrackerRules
 	Intake  *Intake
-	Store   *tickets.Store
+	Store   *jobstore.Store
 	// Interval is the time between polls while the tracker answers.
 	Interval time.Duration
 	// MaxJobsPerHour caps the jobs the tracker can start in any hour.
@@ -438,7 +438,7 @@ func (p *Poller) replies(ctx context.Context) error {
 	first := map[string]time.Time{}
 	for _, reply := range replies {
 		ticket, err := p.Store.TicketBySourceKey(ctx, reply.Key)
-		if errors.Is(err, tickets.ErrNotFound) {
+		if errors.Is(err, jobstore.ErrNotFound) {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
 		}
@@ -449,7 +449,7 @@ func (p *Poller) replies(ctx context.Context) error {
 		if _, err := p.Store.TicketBySourceKey(ctx, key); err == nil {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
-		} else if !errors.Is(err, tickets.ErrNotFound) {
+		} else if !errors.Is(err, jobstore.ErrNotFound) {
 			return err
 		}
 		switch {
@@ -544,7 +544,7 @@ func (p *Poller) handle(ctx context.Context, assignment Assignment) (handled, er
 	}
 	if _, err := p.Store.TicketBySourceKey(ctx, assignment.Key); err == nil {
 		return handledSkipped, nil
-	} else if !errors.Is(err, tickets.ErrNotFound) {
+	} else if !errors.Is(err, jobstore.ErrNotFound) {
 		return handledLater, err
 	}
 	preset, fromLabel, pipelineReason := p.Rules.Pipeline(assignment)
@@ -716,7 +716,7 @@ func (p *Poller) sync(ctx context.Context) error {
 		return err
 	}
 	var failures []error
-	watched := map[string]tickets.TrackerJob{}
+	watched := map[string]jobstore.TrackerJob{}
 	for _, job := range found {
 		issue, ok := strings.CutPrefix(job.SourceKey, name+":")
 		if !ok || !p.owns(issue) {
@@ -745,7 +745,7 @@ func (p *Poller) owns(issue string) bool {
 	return scope == "" || strings.HasPrefix(issue, scope+"/")
 }
 
-func (p *Poller) syncJob(ctx context.Context, issue string, job tickets.TrackerJob) error {
+func (p *Poller) syncJob(ctx context.Context, issue string, job jobstore.TrackerJob) error {
 	report := func(kind jobs.Milestone, write func() error) error {
 		if job.Reported[kind] {
 			return nil
@@ -834,7 +834,7 @@ func gateComment(ticketID, message, publicURL string) string {
 
 // cancelMoved cancels each job whose issue was unassigned from Jidoka or
 // moved out of In Progress.
-func (p *Poller) cancelMoved(ctx context.Context, watched map[string]tickets.TrackerJob) error {
+func (p *Poller) cancelMoved(ctx context.Context, watched map[string]jobstore.TrackerJob) error {
 	if len(watched) == 0 {
 		return nil
 	}

@@ -18,9 +18,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestTickExpiresTimedOutGates(t *testing.T) {
@@ -202,8 +202,8 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		}
 
 		// Review feedback arrives while Run 2 is executing, and Run 2 succeeds with an open PR.
-		if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{
-			Kind:      tickets.EntryReview,
+		if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{
+			Kind:      jobstore.EntryReview,
 			Author:    "bob",
 			Body:      "Please add a regression test",
 			SourceKey: "review:post-gate-followup",
@@ -295,8 +295,8 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		if req2.TimeoutMillis != (10 * time.Minute).Milliseconds() {
 			t.Fatalf("req2.TimeoutMillis = %d, want %d", req2.TimeoutMillis, (10 * time.Minute).Milliseconds())
 		}
-		if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{
-			Kind:      tickets.EntryComment,
+		if _, added, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{
+			Kind:      jobstore.EntryComment,
 			Author:    "bob",
 			Body:      "Follow up",
 			SourceKey: "comment:default-timeout",
@@ -517,7 +517,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		tk, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+		tk, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 			Source:    "schedule:nightly-deploy",
 			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
@@ -579,7 +579,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		tk, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+		tk, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 			Source:    "schedule:nightly-deploy",
 			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
@@ -685,13 +685,13 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatal(err)
 	}
 	runs1 := runstore.New(store1DB)
-	store1 := tickets.New(store1DB, runs1)
+	store1 := jobstore.New(store1DB, runs1)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
 	e1 := New(Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e1.now = func() time.Time { return now }
 
-	tk, _, err := store1.CreateTicket(t.Context(), tickets.NewTicket{
+	tk, _, err := store1.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Add feature",
@@ -748,7 +748,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatal(err)
 	}
 	runs2 := runstore.New(store2DB)
-	store2 := tickets.New(store2DB, runs2)
+	store2 := jobstore.New(store2DB, runs2)
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
@@ -870,7 +870,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 				},
 			},
 		}}
-		tk, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+		tk, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 			Source:    "schedule:nightly-deploy",
 			Repo:      "owner/repo",
 			Title:     "Nightly deploy",

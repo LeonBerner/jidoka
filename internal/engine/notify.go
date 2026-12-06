@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 // approval gate, its pull request waits for a person, or the job fails.
 // Implementations must not block the caller or fail the ticket.
 type Notifier interface {
-	Notify(ticket tickets.Ticket)
+	Notify(ticket jobstore.Ticket)
 }
 
 // Notification is the JSON message posted to notify.webhook when a job needs a
@@ -45,7 +45,7 @@ type Notification struct {
 
 // BuildNotification turns a ticket into the JSON payload sent to a webhook.
 // Without publicURL, the link is omitted from both the url field and text.
-func BuildNotification(ticket tickets.Ticket, publicURL string) Notification {
+func BuildNotification(ticket jobstore.Ticket, publicURL string) Notification {
 	ticketURL := ""
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
 		ticketURL = base + "/#/jobs/" + url.PathEscape(ticket.ID)
@@ -61,7 +61,7 @@ func BuildNotification(ticket tickets.Ticket, publicURL string) Notification {
 	}
 }
 
-func notificationText(ticket tickets.Ticket, ticketURL string) string {
+func notificationText(ticket jobstore.Ticket, ticketURL string) string {
 	action := string(ticket.State)
 	switch ticket.State {
 	case jobs.PRReady:
@@ -105,7 +105,7 @@ func notificationText(ticket tickets.Ticket, ticketURL string) string {
 // needsPerson reports whether ticket is now waiting on a person: paused at an
 // approval gate, failed, or pr_ready with no control-plane auto-merge / check
 // watch still running.
-func needsPerson(ticket tickets.Ticket) bool {
+func needsPerson(ticket jobstore.Ticket) bool {
 	return ticket.State == jobs.Waiting ||
 		ticket.State == jobs.Failed ||
 		(ticket.State == jobs.PRReady && ticket.Shipping == "")
@@ -151,7 +151,7 @@ func (n *WebhookNotifier) init() {
 
 // Notify queues an asynchronous POST to the webhook. It never blocks the caller
 // and never retries on failure.
-func (n *WebhookNotifier) Notify(ticket tickets.Ticket) {
+func (n *WebhookNotifier) Notify(ticket jobstore.Ticket) {
 	if n == nil || strings.TrimSpace(n.URL) == "" {
 		return
 	}
@@ -225,7 +225,7 @@ func (n *WebhookNotifier) httpClient() *http.Client {
 	return &http.Client{Timeout: defaultNotifyTimeout}
 }
 
-func (n *WebhookNotifier) post(ctx context.Context, ticket tickets.Ticket) error {
+func (n *WebhookNotifier) post(ctx context.Context, ticket jobstore.Ticket) error {
 	payload, err := json.Marshal(BuildNotification(ticket, n.PublicURL))
 	if err != nil {
 		return err

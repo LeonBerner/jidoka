@@ -17,8 +17,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 func TestPollReturnsNoContentWithoutWork(t *testing.T) {
@@ -49,7 +49,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, request); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("%d: %s", response.StatusCode, body)
 	}
-	waiting, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
+	waiting, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,9 +211,9 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 		},
 	}
 	f.server.engine.Factory = f.server.factory
-	queue := func(key, preset string) tickets.Ticket {
+	queue := func(key, preset string) jobstore.Ticket {
 		t.Helper()
-		ticket, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: preset, CreatedBy: "alice", SourceKey: key})
+		ticket, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: preset, CreatedBy: "alice", SourceKey: key})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -271,16 +271,16 @@ func TestBlockedQueueAccountsForTicketHarnessOverrides(t *testing.T) {
 	f.server.engine.Factory = f.server.factory
 
 	// Claude preset overridden to codex -> blocked when only claude runner is online.
-	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
-		Source: "schedule:override-to-codex", Origin: tickets.OriginSchedule, Repo: "owner/repo",
+	if _, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
+		Source: "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-preset", Harness: "codex",
 		CreatedBy: "alice", SourceKey: "override-to-codex",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	// Codex preset overridden to claude -> NOT blocked when claude runner is online.
-	if _, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
-		Source: "schedule:override-to-claude", Origin: tickets.OriginSchedule, Repo: "owner/repo",
+	if _, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
+		Source: "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-preset", Harness: "claude",
 		CreatedBy: "alice", SourceKey: "override-to-claude",
 	}); err != nil {
@@ -351,7 +351,7 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
 	}
 
-	iosTicket, _, err := f.store.CreateTicket(t.Context(), tickets.NewTicket{
+	iosTicket, _, err := f.store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "api", Repo: "owner/repo", Title: "iOS build", Body: "Build", Agent: "ios", CreatedBy: "alice", SourceKey: "ios-blocked",
 	})
 	if err != nil {

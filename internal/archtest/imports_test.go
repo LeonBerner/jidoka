@@ -52,7 +52,7 @@ var controlPlane = []string{
 	"internal/database/...",
 	"internal/identity/...",
 	"internal/fleet/...",
-	"internal/tickets/...",
+	"internal/jobs/store/...",
 	"internal/sources/...",
 	"internal/factory/...",
 	"internal/triggers/...",
@@ -123,9 +123,9 @@ var rules = []rule{
 		why:     "the runs store owns the run tables and knows no job: it reads the run lifecycle, and the module that owns the jobs calls it",
 	},
 	{
-		from:    []string{"internal/tickets/..."},
+		from:    []string{"internal/jobs/store/..."},
 		mayOnly: append(append([]string{"internal/database/...", "internal/runs/store/..."}, shared...), cores...),
-		why:     "storage records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
+		why:     "the jobs store records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
 	},
 
 	{

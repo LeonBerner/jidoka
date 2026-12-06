@@ -7,12 +7,12 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
-func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket tickets.Ticket, message, details string) {
+func pauseLinearTicketAtGate(t *testing.T, p *polling, ticket jobstore.Ticket, message, details string) {
 	t.Helper()
 	run, err := p.store.QueueRun(t.Context(), ticket.ID, runnerv1.StepsHarness, nil)
 	if err != nil {
@@ -85,7 +85,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 	}
 	found := false
 	for _, entry := range entries {
-		if entry.Kind == tickets.EntryComment && entry.Body == "Also add metrics" {
+		if entry.Kind == jobstore.EntryComment && entry.Body == "Also add metrics" {
 			found = true
 		}
 	}

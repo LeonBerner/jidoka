@@ -32,14 +32,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type system struct {
 	db     *database.DB
-	store  *tickets.Store
+	store  *jobstore.Store
 	runs   *runstore.Store
 	remote string
 	output string
@@ -246,7 +246,7 @@ func startWith(t *testing.T, chosen options) *system {
 		t.Fatal(err)
 	}
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	log := &lockedBuffer{}
@@ -311,7 +311,7 @@ func startWith(t *testing.T, chosen options) *system {
 			t.Fatal(err)
 		}
 		reopenedRuns := runstore.New(reopenedDB)
-		reopened := tickets.New(reopenedDB, reopenedRuns)
+		reopened := jobstore.New(reopenedDB, reopenedRuns)
 		reopenedFleet := fleet.New(reopenedDB, reopenedRuns)
 		s.db, s.store, s.runs = reopenedDB, reopened, reopenedRuns
 		jidokaConfig.Server.Listen = s.address
@@ -351,14 +351,14 @@ func (s *system) call(t *testing.T, method, path string, body any) (int, []byte)
 	return response.StatusCode, reply
 }
 
-func (s *system) createTicket(t *testing.T) tickets.Ticket {
+func (s *system) createTicket(t *testing.T) jobstore.Ticket {
 	t.Helper()
 	return s.createTicketWithPipeline(t, "default")
 }
 
-func (s *system) createTicketWithPipeline(t *testing.T, pipeline string) tickets.Ticket {
+func (s *system) createTicketWithPipeline(t *testing.T, pipeline string) jobstore.Ticket {
 	t.Helper()
-	ticket, created, err := s.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
+	ticket, created, err := s.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
@@ -388,7 +388,7 @@ steps:
 // as the test binary may run, not a fixed time, so a slow machine only makes it
 // slower. It fails at once when the ticket ends in another final state, so a
 // broken run does not wait out the deadline.
-func (s *system) waitForState(t *testing.T, id string, want jobs.State) tickets.Ticket {
+func (s *system) waitForState(t *testing.T, id string, want jobs.State) jobstore.Ticket {
 	t.Helper()
 	deadline := waitDeadline(t)
 	for {
@@ -675,7 +675,7 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 	// The runner takes the next job while the first one's checks run.
-	next, _, err := s.store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "owner/repo", Title: "Another", Body: "MORE", Agent: "default", CreatedBy: "alice", SourceKey: "api:2"})
+	next, _, err := s.store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "owner/repo", Title: "Another", Body: "MORE", Agent: "default", CreatedBy: "alice", SourceKey: "api:2"})
 	if err != nil {
 		t.Fatal(err)
 	}

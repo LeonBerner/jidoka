@@ -130,7 +130,7 @@ jobs:
       - name: Run Go tests against PostgreSQL 16 with race detector
         env:
           TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
-        run: go test -race ./internal/database/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/runs/... ./internal/tickets/... ./internal/controlplane/...
+        run: go test -race ./internal/database/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/jobs/... ./internal/runs/... ./internal/controlplane/...
 
   web-e2e:
     name: Web UI checks

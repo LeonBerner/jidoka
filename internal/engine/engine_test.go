@@ -17,8 +17,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // fakeForge is the in-memory forge behind e, installed on first use.
@@ -44,7 +44,7 @@ func newEngine(t *testing.T) *Engine {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 	return New(Options{
 		Store:      store,
 		Runs:       runStore,
@@ -55,9 +55,9 @@ func newEngine(t *testing.T) *Engine {
 	})
 }
 
-func newTicket(t *testing.T, e *Engine, source string) tickets.Ticket {
+func newTicket(t *testing.T, e *Engine, source string) jobstore.Ticket {
 	t.Helper()
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: source, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:" + t.Name() + source})
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{Source: source, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:" + t.Name() + source})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func lastMessage(t *testing.T, e *Engine, id string) string {
 		t.Fatal(err)
 	}
 	for index := len(entries) - 1; index >= 0; index-- {
-		if entries[index].Kind == tickets.EntryMessage {
+		if entries[index].Kind == jobstore.EntryMessage {
 			return entries[index].Body
 		}
 	}
@@ -139,9 +139,9 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 
 func TestAssignPassesTicketVarsAsRunRequestInputs(t *testing.T) {
 	e := newEngine(t)
-	ticket, created, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	ticket, created, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "run",
-		Origin:    tickets.OriginAPI,
+		Origin:    jobstore.OriginAPI,
 		Repo:      "owner/repo",
 		Title:     "Deploy",
 		Body:      "Deploy staging",
@@ -274,7 +274,7 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e)
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "api", Repo: "codeberg.org/owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:codeberg"})
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "api", Repo: "codeberg.org/owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:codeberg"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		}
 		report := ""
 		for _, entry := range entries {
-			if entry.Kind == tickets.EntryReport {
+			if entry.Kind == jobstore.EntryReport {
 				report = entry.Body
 			}
 		}
@@ -666,9 +666,9 @@ func TestTicketHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 		Presets: map[string]factory.Preset{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
 		Agents:  map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
 	}
-	if _, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	if _, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "schedule:audit",
-		Origin:    tickets.OriginSchedule,
+		Origin:    jobstore.OriginSchedule,
 		Repo:      "owner/repo",
 		Title:     "audit",
 		Body:      "Audit the repo.",
@@ -703,13 +703,13 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
 	}
-	iosTicket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	iosTicket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "api", Repo: "owner/repo", Title: "iOS build", Body: "Build app", Agent: "ios", CreatedBy: "alice", SourceKey: "ios-1",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	anyTicket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	anyTicket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "api", Repo: "owner/repo", Title: "Any host", Body: "Run anywhere", Agent: "default", CreatedBy: "alice", SourceKey: "any-1",
 	})
 	if err != nil {
@@ -733,7 +733,7 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	}
 
 	// Ticket-level runs_on overrides preset runs_on.
-	overrideTicket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	overrideTicket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "run", Repo: "owner/repo", Title: "GPU job", Body: "Train", Agent: "ios", RunsOn: []string{"gpu"}, CreatedBy: "alice", SourceKey: "gpu-1",
 	})
 	if err != nil {

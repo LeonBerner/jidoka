@@ -11,8 +11,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 var errShippingStopped = errors.New("job is no longer shipping")
@@ -22,8 +22,8 @@ var errShippingStopped = errors.New("job is no longer shipping")
 // forge.
 type guardedPull struct {
 	inner   forge.Pull
-	store   *tickets.Store
-	ticket  tickets.Ticket
+	store   *jobstore.Store
+	ticket  jobstore.Ticket
 	stopped bool
 }
 
@@ -145,7 +145,7 @@ func (e *Engine) CheckPRs(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
+func (e *Engine) checkPR(ctx context.Context, listed jobstore.Ticket) error {
 	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {
 		return fmt.Errorf("job %s (%s): %w", listed.ID, listed.Repo, err)
@@ -164,7 +164,7 @@ func (e *Engine) checkPR(ctx context.Context, listed tickets.Ticket) error {
 	if at.IsZero() {
 		at = e.now()
 	}
-	update := tickets.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
+	update := jobstore.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
 	if state == jobs.PRMerged {
 		reviews, err := e.humanReviews(ctx, listed.Repo, pr.Number, at)
 		if err != nil {
@@ -216,7 +216,7 @@ func (e *Engine) startWatch(request runnerv1.Ship) string {
 // the pull request once every check passed, when the watch allows it, and
 // fails the job when a check failed. A check still running waits for the
 // next look.
-func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) error {
+func (e *Engine) lookAt(ctx context.Context, ticket jobstore.Ticket, number int) error {
 	forges := e.forges()
 	if forges == nil || ticket.State != jobs.PRReady {
 		return nil
@@ -230,7 +230,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		// What an older Jidoka kept cannot be read, so leave the pull
 		// request for a person rather than guess.
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: stopped waiting for checks: %v\n", ticket.ID, number, err)
-		return e.setShipping(ctx, ticket, tickets.Shipped{})
+		return e.setShipping(ctx, ticket, jobstore.Shipped{})
 	}
 	watchForLook := watch
 	if watchForLook.BaseBranch == "" && ticket.BaseBranch != "" {
@@ -257,7 +257,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 				look.Watch.Hold = watch.Hold
 			}
 			if body, marshalErr := json.Marshal(look.Watch); marshalErr == nil {
-				_ = e.setShipping(ctx, ticket, tickets.Shipped{Shipping: string(body), At: e.now()})
+				_ = e.setShipping(ctx, ticket, jobstore.Shipped{Shipping: string(body), At: e.now()})
 			}
 		}
 		return err
@@ -267,7 +267,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 		if maxRetries > 0 && ticket.StewardRetries < maxRetries {
 			attempt := ticket.StewardRetries + 1
 			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, ticket.BaseBranch, look.Steward)
-			_, requeued, err := e.Store.StewardRequeue(ctx, ticket, tickets.StewardRequeueRequest{
+			_, requeued, err := e.Store.StewardRequeue(ctx, ticket, jobstore.StewardRequeueRequest{
 				MaxRetries: maxRetries,
 				Prompt:     prompt,
 			})
@@ -299,7 +299,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 	if look.Log != "" {
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s\n", ticket.ID, number, look.Log)
 	}
-	shipped := tickets.Shipped{Message: look.Message, At: e.now()}
+	shipped := jobstore.Shipped{Message: look.Message, At: e.now()}
 	mergeSHA := ""
 	switch look.Outcome {
 	case ship.Settled:
@@ -346,7 +346,7 @@ func (e *Engine) lookAt(ctx context.Context, ticket tickets.Ticket, number int) 
 }
 
 // lookUpPR finds the pull request on a job's branch, or nil when it has none.
-func (e *Engine) lookUpPR(ctx context.Context, ticket tickets.Ticket) (*forge.PR, error) {
+func (e *Engine) lookUpPR(ctx context.Context, ticket jobstore.Ticket) (*forge.PR, error) {
 	host, repo, err := e.forges().Resolve(ticket.Repo)
 	if err != nil {
 		return nil, err

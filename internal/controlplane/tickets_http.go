@@ -11,9 +11,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const maxGateReasonBytes = 1024
@@ -43,7 +43,7 @@ type childJobView struct {
 	Steps         []childStepView `json:"steps,omitempty"`
 }
 
-func childTriggerOrigin(child tickets.Ticket, requestKey string) string {
+func childTriggerOrigin(child jobstore.Ticket, requestKey string) string {
 	if rest, ok := strings.CutPrefix(requestKey, "trigger:"); ok {
 		if _, step, ok := strings.Cut(rest, ":"); ok && step != "" {
 			return step
@@ -55,7 +55,7 @@ func childTriggerOrigin(child tickets.Ticket, requestKey string) string {
 	return ""
 }
 
-func buildChildSteps(preset []stepView, child tickets.Ticket, history []runstore.Run, started []string, state string) []childStepView {
+func buildChildSteps(preset []stepView, child jobstore.Ticket, history []runstore.Run, started []string, state string) []childStepView {
 	if len(history) == 0 {
 		if len(preset) == 0 {
 			return nil
@@ -219,7 +219,7 @@ func buildChildSteps(preset []stepView, child tickets.Ticket, history []runstore
 	return steps
 }
 
-func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(tickets.Ticket, []runstore.Run) string) ([]childJobView, error) {
+func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf func(jobstore.Ticket, []runstore.Run) string) ([]childJobView, error) {
 	children, err := s.store.ChildTickets(ctx, parentID)
 	if err != nil {
 		return nil, err
@@ -281,7 +281,7 @@ func (s *Server) childJobViews(ctx context.Context, parentID string, stateOf fun
 	return views, nil
 }
 
-func effectiveRunsOnFrom(loaded *factory.Factory, ticket tickets.Ticket) []string {
+func effectiveRunsOnFrom(loaded *factory.Factory, ticket jobstore.Ticket) []string {
 	if len(ticket.RunsOn) > 0 {
 		return ticket.RunsOn
 	}
@@ -299,7 +299,7 @@ func effectiveRunsOnFrom(loaded *factory.Factory, ticket tickets.Ticket) []strin
 // is queued or running, that is the factory the run was queued with, so a
 // reload does not change the pipeline drawn for it. Otherwise it is the
 // server's current factory.
-func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, history []runstore.Run) *factory.Factory {
+func (s *Server) factoryForJob(ctx context.Context, ticket jobstore.Ticket, history []runstore.Run) *factory.Factory {
 	if s.engine != nil && ticket.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
 			return s.engine.FactoryForRun(ctx, last)
@@ -311,7 +311,7 @@ func (s *Server) factoryForJob(ctx context.Context, ticket tickets.Ticket, histo
 // presetStepsForJob lists the steps of a preset, in order, with the agents
 // each history, so the UI can draw a job's pipeline before its first run starts.
 // A preset that is gone has none.
-func (s *Server) presetStepsForJob(ctx context.Context, ticket tickets.Ticket, history []runstore.Run) []stepView {
+func (s *Server) presetStepsForJob(ctx context.Context, ticket jobstore.Ticket, history []runstore.Run) []stepView {
 	return presetStepsFrom(s.factoryForJob(ctx, ticket, history), ticket.Agent, ticket.Harness, ticket.Model)
 }
 
@@ -344,51 +344,51 @@ func normalizeGateReason(reason string) string {
 	return strings.TrimSpace(truncateUTF8(reason, maxGateReasonBytes))
 }
 
-func (s *Server) approveGate(ctx context.Context, id, by, reason string) (tickets.Ticket, error) {
+func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobstore.Ticket, error) {
 	existing, err := s.store.Ticket(ctx, id)
 	if err != nil {
-		return tickets.Ticket{}, err
+		return jobstore.Ticket{}, err
 	}
 	if existing.State != jobs.Waiting {
-		return tickets.Ticket{}, jobs.ErrNotWaiting
+		return jobstore.Ticket{}, jobs.ErrNotWaiting
 	}
 	gateStep := ""
 	if existing.Gate != nil {
 		gateStep = existing.Gate.Step
 	}
 	if gateStep == "" {
-		return tickets.Ticket{}, fmt.Errorf("%w: ticket %q has no active gate step", errGateUnresumable, existing.ID)
+		return jobstore.Ticket{}, fmt.Errorf("%w: ticket %q has no active gate step", errGateUnresumable, existing.ID)
 	}
 	loaded := s.state().factory
 	if loaded == nil {
-		return tickets.Ticket{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
+		return jobstore.Ticket{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
 	}
 	preset, ok := loaded.Preset(existing.Agent)
 	if !ok {
-		return tickets.Ticket{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
+		return jobstore.Ticket{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
 	}
 	gateIdx := presetStepIndex(preset, gateStep)
 	if gateIdx < 0 {
-		return tickets.Ticket{}, fmt.Errorf("%w: gate step %q is no longer in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
+		return jobstore.Ticket{}, fmt.Errorf("%w: gate step %q is no longer in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
 	if preset.Steps[gateIdx].Gate == nil {
-		return tickets.Ticket{}, fmt.Errorf("%w: step %q in pipeline %q is no longer a gate; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
+		return jobstore.Ticket{}, fmt.Errorf("%w: step %q in pipeline %q is no longer a gate; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
 	if gateIdx+1 >= len(preset.Steps) {
-		return tickets.Ticket{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
+		return jobstore.Ticket{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
 	nextStep := preset.Steps[gateIdx+1].Name
 	ticket, err := s.store.ApproveGate(ctx, id, by, reason, nextStep)
 	if err != nil {
-		return tickets.Ticket{}, err
+		return jobstore.Ticket{}, err
 	}
 	return ticket, nil
 }
 
-func (s *Server) denyGate(ctx context.Context, id, by, reason string) (tickets.Ticket, error) {
+func (s *Server) denyGate(ctx context.Context, id, by, reason string) (jobstore.Ticket, error) {
 	ticket, err := s.store.DenyGate(ctx, id, by, reason)
 	if err != nil {
-		return tickets.Ticket{}, err
+		return jobstore.Ticket{}, err
 	}
 	return ticket, nil
 }

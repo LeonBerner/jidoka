@@ -13,8 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -219,7 +219,7 @@ func TestMCPRunListGetOutputAndCancelCustomJob(t *testing.T) {
 		"prompt": "Add MCP support\n\nInclude scope checks.",
 		"key":    "slack:C1:100",
 	}))
-	if !created.Created || created.State != JobQueued || created.Repo != "owner/repo" || created.Source != tickets.OriginMCP || created.CreatedBy != "grokbot" {
+	if !created.Created || created.State != JobQueued || created.Repo != "owner/repo" || created.Source != jobstore.OriginMCP || created.CreatedBy != "grokbot" {
 		t.Fatalf("created = %+v", created)
 	}
 	if len(created.Steps) != 3 || created.Steps[0].Name != "checkout" || created.Steps[0].State != "pending" {
@@ -396,7 +396,7 @@ func TestMCPAutomationsListAndRun(t *testing.T) {
 
 	// run_job with automation name starts the automation.
 	started := decodeMCPToolJSON[mcpRunJobResult](t, f.mcpTool(t, botToken, "run_job", map[string]any{"automation": "nightly-deps"}))
-	if !started.Created || started.State != JobQueued || started.Source != tickets.OriginSchedule || started.CreatedBy != "grokbot" {
+	if !started.Created || started.State != JobQueued || started.Source != jobstore.OriginSchedule || started.CreatedBy != "grokbot" {
 		t.Fatalf("started = %+v", started)
 	}
 
@@ -707,17 +707,17 @@ func TestMCPRerunJobAndGetStats(t *testing.T) {
 	}))
 
 	// get_stats works with read scope, defaults to 14 days, and supports days & repo filters.
-	defaultStats := decodeMCPToolJSON[tickets.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
+	defaultStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", nil))
 	if defaultStats.Days != 14 || defaultStats.Repo != "" || defaultStats.Jobs.Total != 2 {
 		t.Fatalf("defaultStats = %+v", defaultStats)
 	}
 
-	repoStats := decodeMCPToolJSON[tickets.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
+	repoStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 7, "repo": "owner/repo"}))
 	if repoStats.Days != 7 || repoStats.Repo != "owner/repo" || repoStats.Jobs.Total != 1 {
 		t.Fatalf("repoStats = %+v", repoStats)
 	}
 
-	thirtyStats := decodeMCPToolJSON[tickets.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
+	thirtyStats := decodeMCPToolJSON[jobstore.Stats](t, f.mcpTool(t, readToken, "get_stats", map[string]any{"days": 30}))
 	if thirtyStats.Days != 30 || thirtyStats.Jobs.Total != 2 {
 		t.Fatalf("thirtyStats = %+v", thirtyStats)
 	}

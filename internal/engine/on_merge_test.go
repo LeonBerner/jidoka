@@ -17,15 +17,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type onMergeTestEnv struct {
-	store  *tickets.Store
+	store  *jobstore.Store
 	intake *sources.Intake
 	eng    *engine.Engine
 	pr     *forge.PR
@@ -37,7 +37,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -138,7 +138,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		AutoMerge:  true,
 		PublicURL:  "https://jidoka.example.com",
 		Forges:     env.forge.Forges(),
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
 				Preset:         req.Preset,
@@ -155,7 +155,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	return env
 }
 
-func (e *onMergeTestEnv) startParent(t *testing.T, key, preset string, vars map[string]string, prompt string) (tickets.Ticket, *runnerv1.RunRequest) {
+func (e *onMergeTestEnv) startParent(t *testing.T, key, preset string, vars map[string]string, prompt string) (jobstore.Ticket, *runnerv1.RunRequest) {
 	t.Helper()
 	ctx := t.Context()
 	fullVars := map[string]string{"repo": "owner/repo"}
@@ -165,7 +165,7 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, preset string, vars map[
 		Preset: preset,
 		Vars:   fullVars,
 		Prompt: prompt,
-		Origin: tickets.OriginAPI,
+		Origin: jobstore.OriginAPI,
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
@@ -216,7 +216,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("children after auto-merge = %+v (err=%v), want 1", children, err)
 	}
 	child := children[0]
-	if child.Origin != tickets.OriginTrigger || child.Source != tickets.OriginTrigger {
+	if child.Origin != jobstore.OriginTrigger || child.Source != jobstore.OriginTrigger {
 		t.Fatalf("child origin/source = %q/%q, want trigger/trigger", child.Origin, child.Source)
 	}
 	if child.ParentTicketID != parent.ID {
@@ -386,7 +386,7 @@ func TestOnMergeAlreadyMergedOnCompleteFiresOnce(t *testing.T) {
 	if err != nil || len(children) != 1 {
 		t.Fatalf("children = %+v (err=%v), want 1", children, err)
 	}
-	if children[0].MergeSHA != alreadySHA || children[0].ParentTicketID != parent.ID || children[0].Origin != tickets.OriginTrigger {
+	if children[0].MergeSHA != alreadySHA || children[0].ParentTicketID != parent.ID || children[0].Origin != jobstore.OriginTrigger {
 		t.Fatalf("child = %+v", children[0])
 	}
 }
@@ -575,10 +575,10 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		// Fail the first target transiently while allowing targets 1 and 2 to succeed.
 		baseTrigger := env.eng.Trigger
 		var failedOnce bool
-		env.eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		env.eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 			if !failedOnce && strings.Contains(req.Key, ":0:") {
 				failedOnce = true
-				return tickets.Ticket{}, false, errors.New("transient store failure")
+				return jobstore.Ticket{}, false, errors.New("transient store failure")
 			}
 			return baseTrigger(ctx, req)
 		}
@@ -631,8 +631,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		baseTrigger := env.eng.Trigger
-		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (tickets.Ticket, bool, error) {
-			return tickets.Ticket{}, false, context.Canceled
+		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+			return jobstore.Ticket{}, false, context.Canceled
 		}
 
 		const sha = "humanretry111111111111111111111111111111"
@@ -669,8 +669,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		parent, req := env.startParent(t, "onmerge-complete-retry", "feature", nil, "Complete merged retry")
 		baseTrigger := env.eng.Trigger
-		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (tickets.Ticket, bool, error) {
-			return tickets.Ticket{}, false, errors.New("db hiccup")
+		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Ticket, bool, error) {
+			return jobstore.Ticket{}, false, errors.New("db hiccup")
 		}
 
 		const sha = "completeretry222222222222222222222222222"
@@ -700,7 +700,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	ctx := t.Context()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
-	store := tickets.New(db, runStore)
+	store := jobstore.New(db, runStore)
 
 	fac := &factory.Factory{
 		Presets: map[string]factory.Preset{
@@ -771,7 +771,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
 		Forges:     mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}),
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (tickets.Ticket, bool, error) {
+		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Ticket, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:            req.Key,
 				Preset:         req.Preset,

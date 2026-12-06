@@ -7,7 +7,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // listJobsPath is a plain GET of ListJobs with an empty request, a read any
@@ -195,7 +195,7 @@ func (f *fixture) getRunPatch(t *testing.T, runID, token string) (*jidokav1.GetR
 }
 
 // assign starts a job on a prompt with the title "T" and returns its ticket.
-func (f *fixture) assign(t *testing.T, key string) tickets.Ticket {
+func (f *fixture) assign(t *testing.T, key string) jobstore.Ticket {
 	t.Helper()
 	f.connect(t)
 	request := promptJob(key)

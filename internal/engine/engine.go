@@ -18,10 +18,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 const tickInterval = time.Second
@@ -56,10 +56,10 @@ type TriggerRequest struct {
 }
 
 // TriggerStarter creates a linked child job idempotently via Intake.
-type TriggerStarter func(ctx context.Context, request TriggerRequest) (tickets.Ticket, bool, error)
+type TriggerStarter func(ctx context.Context, request TriggerRequest) (jobstore.Ticket, bool, error)
 
 type Options struct {
-	Store *tickets.Store
+	Store *jobstore.Store
 	// Runs reads the runs the engine queues, hands to runners and ends.
 	Runs *runstore.Store
 	// Snapshots keeps the factory snapshot each run is queued with.
@@ -195,7 +195,7 @@ func (e *Engine) Tick(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
+func (e *Engine) advance(ctx context.Context, ticket jobstore.Ticket) error {
 	attempts, err := e.Store.TurnsSinceHuman(ctx, ticket.ID)
 	if err != nil {
 		return err
@@ -209,7 +209,7 @@ func (e *Engine) advance(ctx context.Context, ticket tickets.Ticket) error {
 		return e.cannotRun(ctx, ticket.ID, missingPresetMessage(ticket.Agent))
 	}
 	// The ticket can leave working between the listing and here. Then there is nothing to run.
-	var snapshot tickets.Snapshot
+	var snapshot jobstore.Snapshot
 	if cfg.hash != "" {
 		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
 	}
@@ -253,7 +253,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 		return found
 	}
-	accept := func(run runstore.Run, ticket tickets.Ticket) bool {
+	accept := func(run runstore.Run, ticket jobstore.Ticket) bool {
 		cfg := resolve(run).cfg
 		if cfg.factory == nil {
 			return HasAll(labels, ticket.RunsOn)
@@ -343,7 +343,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		BaseBranch:     claim.Ticket.BaseBranch,
 		Vars:           map[string]string{"repo": claim.Ticket.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
-		Prompt:         tickets.RenderLog(claim.Entries),
+		Prompt:         jobstore.RenderLog(claim.Entries),
 		Files:          cfg.factory.Files,
 		Steps:          steps,
 		TimeoutMillis:  timeoutMillis,
@@ -526,8 +526,8 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 		}
 	}
-	var stepTriggers []tickets.PendingTrigger
-	var onMergeTriggers []tickets.PendingTrigger
+	var stepTriggers []jobstore.PendingTrigger
+	var onMergeTriggers []jobstore.PendingTrigger
 	wantStepTriggers := len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting)
 	wantOnMerge := pr != nil && pr.Merged && runStatus == runs.Succeeded
 	if wantStepTriggers || wantOnMerge {
@@ -580,7 +580,7 @@ func presetStepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []tickets.PendingTrigger {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Ticket, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []jobstore.PendingTrigger {
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -630,7 +630,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	prompt := parent.Title
 	parentURL := e.parentJobURL(parent.ID)
 	seen := make(map[string]struct{}, len(triggers))
-	var pending []tickets.PendingTrigger
+	var pending []jobstore.PendingTrigger
 	for _, trig := range triggers {
 		if _, dup := seen[trig.Step]; dup {
 			continue
@@ -655,7 +655,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			promptLoaded = true
 		}
 		childVars := buildChildVars(parent.Vars, targetPreset, declared.Vars)
-		pending = append(pending, tickets.PendingTrigger{
+		pending = append(pending, jobstore.PendingTrigger{
 			SourceKey:      "trigger:" + run.ID + ":" + trig.Step,
 			ParentTicketID: parent.ID,
 			Preset:         declared.Preset,
@@ -663,7 +663,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			Prompt:         prompt,
 			Vars:           childVars,
 			SourceURL:      parentURL,
-			CreatedBy:      tickets.OriginTrigger,
+			CreatedBy:      jobstore.OriginTrigger,
 		})
 	}
 	return pending
@@ -678,7 +678,7 @@ func (e *Engine) hasOnMerge(presetName string) bool {
 	return ok && len(preset.OnMerge) > 0
 }
 
-func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent tickets.Ticket, mergeSHA string) []tickets.PendingTrigger {
+func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent jobstore.Ticket, mergeSHA string) []jobstore.PendingTrigger {
 	if parent.State == jobs.Cancelled || fac == nil {
 		return nil
 	}
@@ -689,7 +689,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	prompt := e.parentPrompt(ctx, parent)
 	parentURL := e.parentJobURL(parent.ID)
 	sha := strings.TrimSpace(mergeSHA)
-	var pending []tickets.PendingTrigger
+	var pending []jobstore.PendingTrigger
 	for idx, spec := range parentPreset.OnMerge {
 		targetPreset, ok := fac.Preset(spec.Preset)
 		if !ok {
@@ -697,7 +697,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 			continue
 		}
 		childVars := buildChildVars(parent.Vars, targetPreset, spec.Vars)
-		pending = append(pending, tickets.PendingTrigger{
+		pending = append(pending, jobstore.PendingTrigger{
 			SourceKey:      fmt.Sprintf("on_merge:%s:%d:%s", parent.ID, idx, spec.Preset),
 			ParentTicketID: parent.ID,
 			Preset:         spec.Preset,
@@ -706,7 +706,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 			Vars:           childVars,
 			MergeSHA:       sha,
 			SourceURL:      parentURL,
-			CreatedBy:      tickets.OriginTrigger,
+			CreatedBy:      jobstore.OriginTrigger,
 		})
 	}
 	return pending
@@ -740,7 +740,7 @@ func (e *Engine) deliverTriggersBestEffort(ctx context.Context, parentTicketID s
 	_ = e.deliverPendingTriggers(ctx, pending)
 }
 
-func (e *Engine) deliverPendingTriggers(ctx context.Context, pending []tickets.PendingTrigger) error {
+func (e *Engine) deliverPendingTriggers(ctx context.Context, pending []jobstore.PendingTrigger) error {
 	if e.Trigger == nil || len(pending) == 0 {
 		return nil
 	}
@@ -780,11 +780,11 @@ func (e *Engine) deliverPendingTriggers(ctx context.Context, pending []tickets.P
 	return errors.Join(failures...)
 }
 
-func (e *Engine) parentPrompt(ctx context.Context, parent tickets.Ticket) string {
+func (e *Engine) parentPrompt(ctx context.Context, parent jobstore.Ticket) string {
 	prompt := parent.Title
 	if entries, err := e.Store.Entries(ctx, parent.ID); err == nil {
 		for _, entry := range entries {
-			if entry.Kind == tickets.EntryRequest && strings.TrimSpace(entry.Body) != "" {
+			if entry.Kind == jobstore.EntryRequest && strings.TrimSpace(entry.Body) != "" {
 				return entry.Body
 			}
 		}
@@ -830,7 +830,7 @@ func lookupGateIn(fac *factory.Factory, presetName, stepName string) *runnerv1.G
 	return nil
 }
 
-func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run runstore.Run, ticket tickets.Ticket) *int64 {
+func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run runstore.Run, ticket jobstore.Ticket) *int64 {
 	if run.StartedAt == nil {
 		return nil
 	}
@@ -912,7 +912,7 @@ func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
 	return err
 }
 
-func (e *Engine) completeRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []tickets.PendingTrigger) (tickets.Ticket, bool, error) {
+func (e *Engine) completeRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []jobstore.PendingTrigger) (jobstore.Ticket, bool, error) {
 	ticket, transitioned, err := e.Store.CompleteRun(ctx, completion, ended, triggers, onMerge)
 	if err == nil && transitioned {
 		e.notifyIfNeeded(ticket)
@@ -920,12 +920,12 @@ func (e *Engine) completeRun(ctx context.Context, completion runstore.Completion
 	return ticket, transitioned, err
 }
 
-func (e *Engine) setShipping(ctx context.Context, listed tickets.Ticket, shipped tickets.Shipped) error {
+func (e *Engine) setShipping(ctx context.Context, listed jobstore.Ticket, shipped jobstore.Shipped) error {
 	_, _, err := e.setShippingWithResult(ctx, listed, shipped)
 	return err
 }
 
-func (e *Engine) setShippingWithResult(ctx context.Context, listed tickets.Ticket, shipped tickets.Shipped) (tickets.Ticket, bool, error) {
+func (e *Engine) setShippingWithResult(ctx context.Context, listed jobstore.Ticket, shipped jobstore.Shipped) (jobstore.Ticket, bool, error) {
 	ticket, changed, err := e.Store.SetShipping(ctx, listed, shipped)
 	if err == nil && changed {
 		e.notifyIfNeeded(ticket)
@@ -933,7 +933,7 @@ func (e *Engine) setShippingWithResult(ctx context.Context, listed tickets.Ticke
 	return ticket, changed, err
 }
 
-func (e *Engine) notifyIfNeeded(ticket tickets.Ticket) {
+func (e *Engine) notifyIfNeeded(ticket jobstore.Ticket) {
 	if e.Notify == nil || !needsPerson(ticket) {
 		return
 	}

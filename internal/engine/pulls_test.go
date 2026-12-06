@@ -14,8 +14,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // githubPRs answers FindPR from a map of PR states, and counts the calls.
@@ -34,7 +34,7 @@ func (g *githubPRs) find(_ context.Context, _ forge.RepoRef, _ string) (*forge.P
 	return &pr, nil
 }
 
-func jobWithOpenPR(t *testing.T) (*Engine, *githubPRs, tickets.Ticket) {
+func jobWithOpenPR(t *testing.T) (*Engine, *githubPRs, jobstore.Ticket) {
 	t.Helper()
 	e := newEngine(t)
 	github := &githubPRs{pr: forge.PR{Number: 42}}
@@ -45,7 +45,7 @@ func jobWithOpenPR(t *testing.T) (*Engine, *githubPRs, tickets.Ticket) {
 	return e, github, ticket
 }
 
-func ticketOf(t *testing.T, e *Engine, id string) tickets.Ticket {
+func ticketOf(t *testing.T, e *Engine, id string) jobstore.Ticket {
 	t.Helper()
 	ticket, err := e.Store.Ticket(t.Context(), id)
 	if err != nil {
@@ -234,9 +234,9 @@ func TestAMergedPRWaitsWhenItsReviewsCannotBeRead(t *testing.T) {
 	}
 }
 
-func newRepoPRReady(t *testing.T, e *Engine, repo, key string, prNumber int) tickets.Ticket {
+func newRepoPRReady(t *testing.T, e *Engine, repo, key string, prNumber int) jobstore.Ticket {
 	t.Helper()
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source: "api", Repo: repo, Title: "T " + repo, Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: key,
 	})
 	if err != nil {
@@ -467,12 +467,12 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		setup func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket tickets.Ticket)
+		setup func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket jobstore.Ticket)
 		want  jobs.State
 	}{
 		{
 			name: "failed",
-			setup: func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket tickets.Ticket) {
+			setup: func(t *testing.T, e *Engine, pull *forgetest.Pull, ticket jobstore.Ticket) {
 				pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 				checkPRs(t, e)
 				if got := ticketOf(t, e, ticket.ID); got.State != jobs.Failed {
@@ -483,7 +483,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 		},
 		{
 			name: "cancelled",
-			setup: func(t *testing.T, e *Engine, _ *forgetest.Pull, ticket tickets.Ticket) {
+			setup: func(t *testing.T, e *Engine, _ *forgetest.Pull, ticket jobstore.Ticket) {
 				if _, err := e.Store.Cancel(t.Context(), ticket.ID, "alice"); err != nil {
 					t.Fatal(err)
 				}

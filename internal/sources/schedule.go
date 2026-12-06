@@ -15,7 +15,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -46,7 +46,7 @@ type RunOverrides struct {
 
 // Schedule starts automation tickets when their cron schedules come due.
 type Schedule struct {
-	Store *tickets.Store
+	Store *jobstore.Store
 	// FactoryStore holds the automations created in the web app.
 	FactoryStore *factory.Store
 	Intake       *Intake
@@ -140,7 +140,7 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 	return all, nil
 }
 
-func NewSchedule(store *tickets.Store, factoryStore *factory.Store, automations []factory.Automation, log io.Writer) *Schedule {
+func NewSchedule(store *jobstore.Store, factoryStore *factory.Store, automations []factory.Automation, log io.Writer) *Schedule {
 	if log == nil {
 		log = io.Discard
 	}
@@ -173,7 +173,7 @@ func (s *Schedule) base(ctx context.Context, automation factory.Automation) (tim
 	if err == nil {
 		return latest.CreatedAt, true, nil
 	}
-	if !errors.Is(err, tickets.ErrNotFound) {
+	if !errors.Is(err, jobstore.ErrNotFound) {
 		return time.Time{}, false, err
 	}
 	return s.Store.Cursor(ctx, scheduleCursor, automation.Name)
@@ -215,7 +215,7 @@ func (s *Schedule) poll(ctx context.Context, automation factory.Automation) erro
 	return err
 }
 
-func (s *Schedule) create(ctx context.Context, automation factory.Automation, by, occurrence string, overrides RunOverrides) (tickets.Ticket, bool, error) {
+func (s *Schedule) create(ctx context.Context, automation factory.Automation, by, occurrence string, overrides RunOverrides) (jobstore.Ticket, bool, error) {
 	prompt := overrides.Prompt
 	if prompt == "" {
 		prompt = automation.Prompt
@@ -227,10 +227,10 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	if s.Intake != nil {
 		canonical, connected, err := s.Intake.repository(ctx, repo)
 		if err != nil {
-			return tickets.Ticket{}, false, err
+			return jobstore.Ticket{}, false, err
 		}
 		if !connected {
-			return tickets.Ticket{}, false, invalid("repository %q is not connected", repo)
+			return jobstore.Ticket{}, false, invalid("repository %q is not connected", repo)
 		}
 		repo = canonical
 	}
@@ -243,7 +243,7 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		baseBranch = overrides.BaseBranch
 	}
 	if err := runnerv1.ValidateBaseBranch(baseBranch); err != nil {
-		return tickets.Ticket{}, false, invalid("%v", err)
+		return jobstore.Ticket{}, false, invalid("%v", err)
 	}
 	baseHarness, baseModel := automation.Harness, automation.Model
 	if overrides.OverrideHarness {
@@ -271,18 +271,18 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		if presets != nil {
 			loadedPreset, ok := presets(preset)
 			if !ok {
-				return tickets.Ticket{}, false, invalid("pipeline %q does not exist", preset)
+				return jobstore.Ticket{}, false, invalid("pipeline %q does not exist", preset)
 			}
 			resolvedVars, err := loadedPreset.ResolveVars(vars)
 			if err != nil {
-				return tickets.Ticket{}, false, invalid("%v", err)
+				return jobstore.Ticket{}, false, invalid("%v", err)
 			}
 			vars = resolvedVars
 		}
 	}
-	return s.Store.CreateTicket(ctx, tickets.NewTicket{
+	return s.Store.CreateTicket(ctx, jobstore.NewTicket{
 		Source:     source(automation),
-		Origin:     tickets.OriginSchedule,
+		Origin:     jobstore.OriginSchedule,
 		Repo:       repo,
 		BaseBranch: baseBranch,
 		Title:      automation.Name,
@@ -300,22 +300,22 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 // RunNow starts an automation by hand. Non-empty fields in overrides apply to
 // this run only. If its last ticket is still active, it returns that ticket.
 // The bool reports whether this call created one.
-func (s *Schedule) RunNow(ctx context.Context, name, by string, overrides RunOverrides) (tickets.Ticket, bool, error) {
+func (s *Schedule) RunNow(ctx context.Context, name, by string, overrides RunOverrides) (jobstore.Ticket, bool, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
-		return tickets.Ticket{}, false, err
+		return jobstore.Ticket{}, false, err
 	}
 	for _, automation := range all {
 		if automation.Name == name {
 			return s.create(ctx, automation.Automation, by, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
 		}
 	}
-	return tickets.Ticket{}, false, tickets.ErrNotFound
+	return jobstore.Ticket{}, false, jobstore.ErrNotFound
 }
 
 // LastTicket is an automation's newest ticket and what Jidoka last said on it.
 type LastTicket struct {
-	tickets.Ticket
+	jobstore.Ticket
 	Outcome string `json:"outcome,omitempty"`
 }
 
@@ -382,7 +382,7 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 				return nil, err
 			}
 			status.LastTicket = &LastTicket{Ticket: latest, Outcome: outcome}
-		} else if !errors.Is(err, tickets.ErrNotFound) {
+		} else if !errors.Is(err, jobstore.ErrNotFound) {
 			return nil, err
 		}
 		statuses = append(statuses, status)

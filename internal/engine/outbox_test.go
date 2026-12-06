@@ -12,7 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/tickets"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 type post struct {
@@ -93,7 +93,7 @@ func TestDeliverKeepsMessagesWithNoDestinationInJidoka(t *testing.T) {
 func TestDeliverContinuesPastAFailure(t *testing.T) {
 	e := newEngine(t)
 	first := newIssueTicket(t, e)
-	second, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "github", Repo: "owner/repo", IssueNumber: 4, Title: "T", Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:2"})
+	second, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "github", Repo: "owner/repo", IssueNumber: 4, Title: "T", Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestDeliverDropsMessagesForARepositoryNoForgeServes(t *testing.T) {
 	var log bytes.Buffer
 	e.Log = &log
 	posts := recordPosts(e)
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{Source: "github", Repo: "codeberg.org/owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:codeberg"})
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{Source: "github", Repo: "codeberg.org/owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:codeberg"})
 	if err != nil {
 		t.Fatal(err)
 	}

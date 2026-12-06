@@ -20,8 +20,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 type recordedPost struct {
@@ -70,9 +70,9 @@ func (s *webhookSpy) snapshot() []recordedPost {
 	return out
 }
 
-func newPrivateTicket(t *testing.T, e *Engine, title string) tickets.Ticket {
+func newPrivateTicket(t *testing.T, e *Engine, title string) jobstore.Ticket {
 	t.Helper()
-	ticket, _, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	ticket, _, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     title,
@@ -268,7 +268,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 		ticket := newPrivateTicket(t, e, "Follow-up arrived")
 		run := assignRun(t, e)
-		if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, tickets.Input{Kind: tickets.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
+		if _, _, err := e.Store.AddInput(t.Context(), ticket.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
@@ -684,7 +684,7 @@ func TestWebhookNotifierWaitContextBoundsWait(t *testing.T) {
 	})
 
 	notifier := NewWebhookNotifier(slow.URL, "", io.Discard)
-	notifier.Notify(tickets.Ticket{ID: "t_wait_ctx", Job: jobs.Job{State: jobs.Failed}, Repo: "owner/repo", Title: "Slow"})
+	notifier.Notify(jobstore.Ticket{ID: "t_wait_ctx", Job: jobs.Job{State: jobs.Failed}, Repo: "owner/repo", Title: "Slow"})
 	<-started
 
 	shortCtx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)

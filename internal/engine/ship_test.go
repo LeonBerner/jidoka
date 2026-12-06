@@ -18,15 +18,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tickets"
 )
 
 // handedOver runs a ticket whose run hands its pull request, #42, to the
 // control plane, as jidoka merge does. A request with no head names the pull
 // request's head, sha1, as jidoka merge would.
-func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, tickets.Ticket) {
+func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Ticket) {
 	t.Helper()
 	if request != nil && request.Head == "" {
 		named := *request
@@ -37,7 +37,7 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, 
 }
 
 // handedOverOn is handedOver on an engine the test set up.
-func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, tickets.Ticket) {
+func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Ticket) {
 	t.Helper()
 	e.AutoMerge = autoMerge
 	withPR(e)
@@ -480,10 +480,10 @@ func TestMergeGateVerdictPersistsOnTicketFromShipRequest(t *testing.T) {
 }
 
 type recordingNotifier struct {
-	notified []tickets.Ticket
+	notified []jobstore.Ticket
 }
 
-func (r *recordingNotifier) Notify(ticket tickets.Ticket) {
+func (r *recordingNotifier) Notify(ticket jobstore.Ticket) {
 	r.notified = append(r.notified, ticket)
 }
 
@@ -730,7 +730,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	github := forgetest.New()
 	github.SetPull("owner/repo", pull)
-	makeEngine := func(store *tickets.Store, runs *runstore.Store) *Engine {
+	makeEngine := func(store *jobstore.Store, runs *runstore.Store) *Engine {
 		e := New(Options{
 			Store:          store,
 			Runs:           runs,
@@ -749,7 +749,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs1 := runstore.New(store1DB)
-	store1 := tickets.New(store1DB, runs1)
+	store1 := jobstore.New(store1DB, runs1)
 	e1 := makeEngine(store1, runs1)
 	ticket := newTicket(t, e1, "api")
 	github.SetPR("owner/repo", ticket.Branch(), &forge.PR{Number: 42})
@@ -779,7 +779,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs2 := runstore.New(store2DB)
-	store2 := tickets.New(store2DB, runs2)
+	store2 := jobstore.New(store2DB, runs2)
 	defer store2DB.Close()
 	e2 := makeEngine(store2, runs2)
 
@@ -860,7 +860,7 @@ func TestPRStewardDefersWhenSameScheduleTicketIsWorking(t *testing.T) {
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
 
-	first, created, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	first, created, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "schedule:nightly",
 		Repo:      "owner/repo",
 		Title:     "Nightly 1",
@@ -880,7 +880,7 @@ func TestPRStewardDefersWhenSameScheduleTicketIsWorking(t *testing.T) {
 	}
 
 	// Start a newer working ticket on the same schedule.
-	second, created, err := e.Store.CreateTicket(t.Context(), tickets.NewTicket{
+	second, created, err := e.Store.CreateTicket(t.Context(), jobstore.NewTicket{
 		Source:    "schedule:nightly",
 		Repo:      "owner/repo",
 		Title:     "Nightly 2",
