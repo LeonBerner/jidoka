@@ -517,7 +517,7 @@ func TestDeleteForJobRemovesItsRunsAndWhatTheySaved(t *testing.T) {
 	}
 }
 
-func TestPruneBlobsKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
+func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 	f := open(t)
 	ctx := t.Context()
 	long := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
@@ -549,14 +549,25 @@ func TestPruneBlobsKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T
 		t.Fatal(err)
 	}
 
+	cutoff := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	var result runstore.PruneResult
 	f.tx(func(tx database.Querier) (err error) {
-		result, err = f.store.PruneBlobs(ctx, tx, runstore.Pruning{
-			BlobsBefore:       time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC),
-			CheckpointsBefore: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC),
-			ProtectedJobs:     []string{"protected"},
-			KeepCheckpoints:   []string{resuming},
-		})
+		result, err = f.store.PruneBlobs(ctx, tx, runstore.Pruning{BlobsBefore: cutoff, ProtectedJobs: []string{"protected"}})
+		if err != nil {
+			return err
+		}
+		expired, err := f.store.ExpiredCheckpoints(ctx, tx, cutoff)
+		if err != nil {
+			return err
+		}
+		// The owner of the jobs frees what no job resumes from or protects.
+		var free []string
+		for _, c := range expired {
+			if c.JobID != "protected" && c.RunID != resuming {
+				free = append(free, c.RunID)
+			}
+		}
+		result.Checkpoints, err = f.store.DeleteCheckpoints(ctx, tx, free)
 		return err
 	})
 	if result != (runstore.PruneResult{ActivityEvents: 2, Patches: 2, Progress: 2, Checkpoints: 1}) || result.Total() != 7 {

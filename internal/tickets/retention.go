@@ -2,6 +2,8 @@ package tickets
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -24,15 +26,65 @@ type RetentionPolicy struct {
 	CheckpointTTL time.Duration
 }
 
-// protectedJobs lists the jobs whose runs keep all their blobs: the jobs that
-// are working, waiting or in review, and any that waits at a gate.
+// protectedJob is the condition for a job whose runs keep all their blobs: a
+// job that is working, waiting or in review, or that waits at a gate. Its
+// arguments are the three states.
+const protectedJob = `(state IN (?,?,?) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step,'') <> '')`
+
+// protectedJobs lists the jobs whose runs keep all their blobs.
 func protectedJobs(ctx context.Context, q querier) ([]string, error) {
-	return idsOf(ctx, q, `SELECT id FROM tickets WHERE state IN (?,?,?) OR gate_waiting_since IS NOT NULL OR gate_step <> ''`, jobs.Working, jobs.Waiting, jobs.PRReady)
+	return idsOf(ctx, q, `SELECT id FROM tickets WHERE `+protectedJob, jobs.Working, jobs.Waiting, jobs.PRReady)
 }
 
-// resumeCheckpoints lists the runs whose checkpoint a job will resume from.
-func resumeCheckpoints(ctx context.Context, q querier) ([]string, error) {
-	return idsOf(ctx, q, `SELECT resume_checkpoint_run FROM tickets WHERE resume_checkpoint_run <> ''`)
+// freeCheckpoints says which of the expired checkpoints may go. It locks the
+// jobs that own them, in the order of their IDs so that two prunes never wait
+// on each other, and reads each one's protection and resume_checkpoint_run
+// under that lock. Locking a job before touching its runs is the rule
+// RerunFromStep and ApproveGate follow too, so a job that has just chosen a
+// checkpoint to resume from is seen here, or waits for this transaction.
+func (s *Store) freeCheckpoints(ctx context.Context, q querier, expired []runstore.ExpiredCheckpoint) ([]string, error) {
+	if len(expired) == 0 {
+		return nil, nil
+	}
+	owners := make([]string, 0, len(expired))
+	for _, checkpoint := range expired {
+		owners = append(owners, checkpoint.JobID)
+	}
+	slices.Sort(owners)
+	owners = slices.Compact(owners)
+	arguments := []any{jobs.Working, jobs.Waiting, jobs.PRReady}
+	for _, owner := range owners {
+		arguments = append(arguments, owner)
+	}
+	rows, err := q.QueryContext(ctx, `SELECT id, `+protectedJob+`, COALESCE(resume_checkpoint_run,'') FROM tickets WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(owners)), ",")+`) ORDER BY id`+s.forUpdate(), arguments...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type hold struct {
+		protected bool
+		resume    string
+	}
+	holds := make(map[string]hold, len(owners))
+	for rows.Next() {
+		var id string
+		var h hold
+		if err := rows.Scan(&id, &h.protected, &h.resume); err != nil {
+			return nil, err
+		}
+		holds[id] = h
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var free []string
+	for _, checkpoint := range expired {
+		// A job that is gone is not in holds. Deleting a job deletes its checkpoints.
+		if h, ok := holds[checkpoint.JobID]; ok && !h.protected && h.resume != checkpoint.RunID {
+			free = append(free, checkpoint.RunID)
+		}
+	}
+	return free, nil
 }
 
 func idsOf(ctx context.Context, q querier, query string, arguments ...any) ([]string, error) {
@@ -56,8 +108,9 @@ func idsOf(ctx context.Context, q querier, query string, arguments ...any) ([]st
 // run_progress, and run_checkpoints) belonging to finished runs of inactive
 // tickets while preserving tickets, runs, run_stages, and all rows belonging
 // to active (working, waiting, pr_ready) tickets or tickets with an active
-// gate checkpoint. It names the tickets and the checkpoints to keep, and the
-// runs store prunes the rest, in one transaction.
+// gate checkpoint. It names the tickets that keep their blobs, and the runs
+// store prunes the rest, in one transaction. A checkpoint is the one blob a
+// job resumes from, so its job is locked first.
 func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runstore.PruneResult, error) {
 	if policy.BlobTTL <= 0 {
 		policy.BlobTTL = DefaultBlobRetention
@@ -73,16 +126,21 @@ func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runs
 		if err != nil {
 			return err
 		}
-		keep, err := resumeCheckpoints(ctx, tx)
+		if result, err = s.runs.PruneBlobs(ctx, tx, runstore.Pruning{
+			BlobsBefore:   now.Add(-policy.BlobTTL),
+			ProtectedJobs: protected,
+		}); err != nil {
+			return err
+		}
+		expired, err := s.runs.ExpiredCheckpoints(ctx, tx, now.Add(-policy.CheckpointTTL))
 		if err != nil {
 			return err
 		}
-		result, err = s.runs.PruneBlobs(ctx, tx, runstore.Pruning{
-			BlobsBefore:       now.Add(-policy.BlobTTL),
-			CheckpointsBefore: now.Add(-policy.CheckpointTTL),
-			ProtectedJobs:     protected,
-			KeepCheckpoints:   keep,
-		})
+		free, err := s.freeCheckpoints(ctx, tx, expired)
+		if err != nil {
+			return err
+		}
+		result.Checkpoints, err = s.runs.DeleteCheckpoints(ctx, tx, free)
 		return err
 	})
 	if err != nil {
