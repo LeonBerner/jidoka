@@ -2,6 +2,7 @@ package fleet
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 	"testing"
@@ -130,7 +131,10 @@ func TestRemoveRunnerForgetsAnIdleOfflineRunner(t *testing.T) {
 
 func TestForgettingAMissingRunnerIsNotAnError(t *testing.T) {
 	store, db := openStore(t, nil)
-	if err := store.ForgetRunner(t.Context(), db.Q(), "nobody"); err != nil {
+	err := db.InTxNative(t.Context(), func(tx *sql.Tx, _ database.Querier) error {
+		return store.ForgetRunner(t.Context(), tx, "nobody")
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 }

@@ -22,7 +22,7 @@ var ErrNotFound = errors.New("not found")
 type Runners interface {
 	// ForgetRunner removes a runner by name inside identity's transaction tx.
 	// It is no error when there is none.
-	ForgetRunner(ctx context.Context, tx database.Querier, name string) error
+	ForgetRunner(ctx context.Context, tx *sql.Tx, name string) error
 }
 
 type Store struct {
@@ -44,8 +44,8 @@ func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
 // inTx runs work in a transaction and commits it unless work returns an error.
 func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
-	return s.db.InTxNative(ctx, func(tx *sql.Tx, querier database.Querier) error {
-		return work(transaction{queries: s.bind(tx), querier: querier})
+	return s.db.InTxNative(ctx, func(tx *sql.Tx, _ database.Querier) error {
+		return work(transaction{queries: s.bind(tx), raw: tx})
 	})
 }
 

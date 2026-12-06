@@ -45,13 +45,16 @@ type Runner struct {
 
 type Store struct {
 	db   *database.DB
+	bind func(conn) queries
+	pool queries
 	runs Runs
 	now  func() time.Time
 }
 
 // New returns the store of the fleet in db. The caller opened db and closes it.
 func New(db *database.DB, runs Runs) *Store {
-	return &Store{db: db, runs: runs, now: time.Now}
+	bind := bind(db.Engine())
+	return &Store{db: db, bind: bind, pool: bind(db.Pool()), runs: runs, now: time.Now}
 }
 
 // SetClock replaces the store's clock. Tests use it.
