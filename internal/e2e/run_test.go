@@ -82,6 +82,8 @@ type options struct {
 	github string
 	// config is added to the end of config.yaml.
 	config string
+	// orchestrator is server.orchestrator. Empty leaves the default.
+	orchestrator string
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -210,16 +212,20 @@ func start(t *testing.T) *system {
 	return startWith(t, options{claude: claudeScript})
 }
 
-func startWith(t *testing.T, chosen options) *system {
+// outside is what lies outside Jidoka for a control plane and its runner: a
+// fake claude and gh on PATH, a local Git remote, and the factory directory.
+type outside struct {
+	root, output, remote string
+	github               *fakegh.GitHub
+}
+
+func prepare(t *testing.T, chosen options) outside {
 	t.Helper()
-	root := t.TempDir()
-	output := t.TempDir()
-	github := fakegh.Install(t, "jidoka-bot")
-	remote := newRemote(t)
-	github.SetRemote(remote)
-	bin := filepath.Join(root, "bin")
+	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot")}
+	found.github.SetRemote(found.remote)
+	bin := filepath.Join(found.root, "bin")
 	if chosen.claude != nil {
-		writeFile(t, filepath.Join(bin, "claude"), chosen.claude(output), 0o700)
+		writeFile(t, filepath.Join(bin, "claude"), chosen.claude(found.output), 0o700)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+jidokaBin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TOKEN", "fixture-github")
@@ -227,13 +233,56 @@ func startWith(t *testing.T, chosen options) *system {
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 
-	factoryDirectory := filepath.Join(root, "factory")
+	factoryDirectory := filepath.Join(found.root, "factory")
 	shippedFactory(t, factoryDirectory)
 	if chosen.factory != nil {
 		chosen.factory(t, factoryDirectory)
 	}
-	configPath := filepath.Join(root, "config.yaml")
-	writeFile(t, configPath, "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
+	return found
+}
+
+// writeConfig writes the control plane's config.yaml, listening on listen,
+// and returns its path.
+func (o outside) writeConfig(t *testing.T, chosen options, listen string) string {
+	t.Helper()
+	configPath := filepath.Join(o.root, "config.yaml")
+	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
+	if chosen.orchestrator != "" {
+		serverSection += "  orchestrator: " + chosen.orchestrator + "\n"
+	}
+	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
+	return configPath
+}
+
+// runRunner runs a real local runner for the control plane at address until
+// ctx ends. It returns the runner's data directory and its result.
+func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, <-chan error) {
+	t.Helper()
+	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
+	runnerPath := filepath.Join(o.root, "runner.yaml")
+	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nenv: [ANTHROPIC_API_KEY]\n", address), 0o600)
+	runnerConfig, err := config.LoadRunner(runnerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, err := agentrunner.NewLocal(runnerConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
+	daemon, err := agentrunner.NewDaemon(runnerConfig, local, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- daemon.Run(ctx) }()
+	return runnerConfig.DataDirectory, done
+}
+
+func startWith(t *testing.T, chosen options) *system {
+	t.Helper()
+	found := prepare(t, chosen)
+	configPath := found.writeConfig(t, chosen, "127.0.0.1:0")
 	jidokaConfig, err := config.LoadConfig(configPath)
 	if err != nil {
 		t.Fatal(err)
@@ -268,25 +317,8 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(root, "runner.token"), token+"\n", 0o600)
-	runnerPath := filepath.Join(root, "runner.yaml")
-	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nenv: [ANTHROPIC_API_KEY]\n", address), 0o600)
-	runnerConfig, err := config.LoadRunner(runnerPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	local, err := agentrunner.NewLocal(runnerConfig)
-	if err != nil {
-		t.Fatal(err)
-	}
-	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
+	data, runnerDone := found.runRunner(t, ctx, address.String(), token)
 	s := &system{}
-	daemon, err := agentrunner.NewDaemon(runnerConfig, local, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runnerDone := make(chan error, 1)
-	go func() { runnerDone <- daemon.Run(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {
@@ -297,7 +329,7 @@ func startWith(t *testing.T, chosen options) *system {
 		}
 		_ = s.db.Close()
 	})
-	s.db, s.store, s.runs, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, runStore, remote, output, runnerConfig.DataDirectory, github, log, address.String(), token
+	s.db, s.store, s.runs, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, runStore, found.remote, found.output, data, found.github, log, address.String(), token
 	s.restart = func(t *testing.T) {
 		t.Helper()
 		stopServer()
@@ -614,9 +646,13 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 // A failed check fails the job without merging when PR Steward is disabled.
 // The control plane sees the failure after the run ended.
 func TestAFailedCheckFailsTheJob(t *testing.T) {
-	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n"})
+	forEachOrchestrator(t, testAFailedCheckFailsTheJob)
+}
+
+func testAFailedCheckFailsTheJob(t *testing.T, orchestrator string) {
+	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n", orchestrator: orchestrator})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
-	job := s.createJobRecord(t)
+	job := s.startJob(t, "api:1", "default")
 	s.waitForState(t, job.ID, jobs.Failed)
 	if merged := s.github.Merged(); len(merged) != 0 {
 		t.Fatalf("merged = %v", merged)
@@ -633,9 +669,13 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 // When a PR fails CI and PR Steward is enabled, Jidoka automatically
 // requeues a follow-up run on the same branch and merges once checks turn green.
 func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
-	s := startWith(t, options{claude: claudeScript})
+	forEachOrchestrator(t, testPRStewardRetriesAFailedCheckAndMerges)
+}
+
+func testPRStewardRetriesAFailedCheckAndMerges(t *testing.T, orchestrator string) {
+	s := startWith(t, options{claude: claudeScript, orchestrator: orchestrator})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
-	job := s.createJobRecord(t)
+	job := s.startJob(t, "api:1", "default")
 	eventually(t, "steward requeue", func() bool {
 		got, err := s.store.Job(t.Context(), job.ID)
 		return err == nil && got.StewardRetries == 1
@@ -667,19 +707,20 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 // runner slot is free while CI runs. The control plane merges the pull
 // request once its checks pass.
 func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
-	s := startWith(t, options{claude: claudeScript})
+	forEachOrchestrator(t, testTheRunnerIsFreeWhileChecksRun)
+}
+
+func testTheRunnerIsFreeWhileChecksRun(t *testing.T, orchestrator string) {
+	s := startWith(t, options{claude: claudeScript, orchestrator: orchestrator})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
-	job := s.createJobRecord(t)
+	job := s.startJob(t, "api:1", "default")
 	s.waitForState(t, job.ID, jobs.PRReady)
 	history, err := s.runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 	// The runner takes the next job while the first one's checks run.
-	next, _, err := s.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Another", Body: "MORE", Agent: "default", CreatedBy: "alice", SourceKey: "api:2"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	next := s.startJob(t, "api:2", "default")
 	eventually(t, "the next job to start", func() bool {
 		history, err := s.runs.ForJob(t.Context(), next.ID)
 		return err == nil && len(history) > 0 && history[0].StartedAt != nil

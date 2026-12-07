@@ -4,6 +4,9 @@ server:
   # Relative paths are read from this file's directory. Jidoka writes its
   # state under .jidoka/, which init adds to .gitignore.
   database: .jidoka/jobs.db
+  # durable runs each job as a DBOS workflow in the same database, so a crash
+  # mid-wait loses nothing. See docs/configuration.md.
+  # orchestrator: builtin
   factory: factory
   default_pipeline: default
   run_timeout: 60m

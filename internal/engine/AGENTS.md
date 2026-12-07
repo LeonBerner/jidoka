@@ -4,13 +4,17 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 
 ## Owns
 
-- `internal/engine`: the built-in [Orchestrator](../orchestrator/AGENTS.md) (`orchestrator.go`),
+- `internal/engine`: both [Orchestrators](../orchestrator/AGENTS.md): the built-in one
+  (`orchestrator.go`) and the durable one (`durable.go`, `advance.go`), which runs each job as a
+  DBOS Transact workflow ([ADR 0013](../../docs/adr/0013-durable-execution-with-dbos.md)). Also
   assigning runs to runners, leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post and what jobs tell their
   issue trackers.
   It owns no table: it works through the jobs store, the runs store and the factory store.
+  DBOS creates and migrates its own tables in Jidoka's database: in the SQLite file, or in the
+  `dbos` schema on PostgreSQL. They are outside the goose history.
 
 ## Invariants
 
@@ -68,6 +72,38 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 
+### The durable orchestrator
+
+- A workflow holds no job state. Its one step, `advanceJob`, reads the job, does once what
+  `steps` holds for what the job awaits (`awaiting`: a run, a person at a gate, or an open pull
+  request), and says how long to wait. The jobs store and `jobs.Decide` decide what that does to
+  the job, as they do for the built-in engine. The job's remaining timeout budget stays in the
+  store (`remaining_timeout_ms`), not in the workflow.
+- Workflow code is deterministic. Between steps, `jobWorkflow` acts only on what the steps
+  returned: it ends, waits in `dbos.Recv` with the step's wait, or backs off after a failed step.
+  Every side effect, each read and write of a store and each forge call, happens inside the step.
+  A change to the workflow's code goes behind `dbos.Patch`.
+- `durableVersion` is a constant, never DBOS's hash of the binary, so a new binary recovers the
+  workflows an old one left. It changes only together with a fresh database
+  ([ADR 0002](../../docs/adr/0002-no-backward-compatibility.md)).
+- Only the leader runs workflows (`Durable.Run`), as the one executor `durableExecutor`. A new
+  leader recovers the workflows of the last (`TestANewLeaderRecoversTheWorkflowsOfTheLast`), and
+  `Run` stops DBOS before it returns, before the lease runs out. Its engine expires leases and
+  delivers the outbox but never ticks: runs are queued, gates time out and pull requests are
+  checked only in workflows.
+- A job has one workflow at a time: the job's ID is its deduplication ID on the `jobs` queue.
+  `wake` enqueues one with that ID and sends a wake to the one the job had. Start, Signal and
+  Cancel wake the job after their store command, and the engine does after `Complete` or a
+  refused run moves a job and after a run loses its lease (`jobChanged`). Every process wakes
+  through its own DBOS context, which it never launches.
+- A store write and its wake are separate transactions. The supervisor (`supervise`), not a
+  wait loop, closes the gap: at launch and every PR interval it starts a workflow for each live
+  job (`jobstore.LiveJobs`) that has none, without a wake. A workflow that no wake reaches looks
+  at its job again after `recheck` (`TestADurableJobMovesWhenItsWakeIsLost`).
+- A workflow ends after `maxSteps` steps, so its history and a recovery's replay stay short; the
+  supervisor starts the job's next one within a PR interval.
+
 ## Tests
 
-- `go test ./internal/engine` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL)
+- `go test ./internal/engine` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL). The
+  durable orchestrator's tests are `durable_test.go`.

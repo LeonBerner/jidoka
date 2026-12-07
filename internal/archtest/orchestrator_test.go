@@ -25,7 +25,8 @@ const jobStore = module + "internal/jobs/store"
 // Orchestrator port (internal/orchestrator).
 var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "Rerun", "RerunFromStep", "Reply", "Cancel"}
 
-// adapter is the built-in Orchestrator. The jobs store may call its own methods.
+// adapter holds the Orchestrators, the built-in one and the durable one. The
+// jobs store may call its own methods.
 var adapter = []string{module + "internal/engine", jobStore}
 
 func TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs(t *testing.T) {

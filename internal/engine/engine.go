@@ -117,6 +117,9 @@ type Engine struct {
 	sleep   func(context.Context, time.Duration) bool
 	// wake asks the delivery loop to look for due rows now, instead of at its next tick.
 	wake chan struct{}
+	// jobChanged, when set, hears of each job the engine changed outside the
+	// job's workflow, so the durable orchestrator wakes the workflow.
+	jobChanged func(jobID string)
 }
 
 func New(options Options) *Engine {
@@ -169,12 +172,17 @@ func (e *Engine) Reload(loaded *factory.Factory, runTimeout time.Duration, handl
 // Run advances jobs and delivers the outbox until ctx ends. Delivery has its own
 // loop, so a slow GitHub cannot delay leases or new runs.
 func (e *Engine) Run(ctx context.Context) {
-	delivered := make(chan struct{})
-	go func() { e.runDeliveries(ctx); close(delivered) }()
-	defer func() { <-delivered }()
 	checked := make(chan struct{})
 	go func() { e.runPRChecks(ctx); close(checked) }()
 	defer func() { <-checked }()
+	e.serve(ctx, e.Tick)
+}
+
+// serve delivers the outbox, and calls tick every second, until ctx ends.
+func (e *Engine) serve(ctx context.Context, tick func(context.Context) error) {
+	delivered := make(chan struct{})
+	go func() { e.runDeliveries(ctx); close(delivered) }()
+	defer func() { <-delivered }()
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
 	for {
@@ -182,7 +190,7 @@ func (e *Engine) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := e.Tick(ctx); err != nil && ctx.Err() == nil {
+			if err := tick(ctx); err != nil && ctx.Err() == nil {
 				fmt.Fprintf(e.Log, "jidoka: engine: %v\n", err)
 			}
 		}
@@ -602,7 +610,10 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, _, err = e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change}, ended, stepTriggers, onMergeTriggers)
+	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change}, ended, stepTriggers, onMergeTriggers)
+	if moved {
+		e.changed(loadedJob.ID)
+	}
 	return err
 }
 
@@ -860,7 +871,10 @@ func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
 
 // refuse ends a claimed run before it starts, failing its job with reason.
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
-	_, _, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
+	job, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
+	if moved {
+		e.changed(job.ID)
+	}
 	return err
 }
 

@@ -107,6 +107,16 @@ A name a runner advertises, such as `gpu`, that a pipeline or job can require wi
 `runs_on`.
 _Avoid_: tag, selector
 
+**Orchestrator**:
+What starts, signals and cancels jobs and decides when to look at each: the built-in engine's
+loops, or the durable orchestrator, which runs each job as a workflow.
+_Avoid_: scheduler, coordinator
+
+**Workflow**:
+The DBOS workflow the durable orchestrator runs for one job. It holds no job state: it waits
+for a wake or a deadline, then takes one step on its job. Never a pipeline.
+_Avoid_: process, saga
+
 **Lease**:
 A runner's hold on the run it is executing. Heartbeats renew it; when it expires, the run
 is given to another runner.

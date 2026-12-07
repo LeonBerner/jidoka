@@ -3,6 +3,7 @@ package jobstore
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -527,6 +528,29 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		if gotIDs[i] != wantIDs[i] {
 			t.Fatalf("JobsWithOpenPRs()[%d] = %s, want %s (all: %v)", i, gotIDs[i], wantIDs[i], gotIDs)
 		}
+	}
+
+	// HasOpenPR answers for one job what JobsWithOpenPRs answers for all.
+	for _, created := range []Job{prReady, failedOpen, failedUnset, cancelledOpen, failedNoPR, cancelledNoPR, workingWithPR, doneMerged} {
+		job, err := store.Job(ctx, created.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := slices.Contains(wantIDs, job.ID); job.HasOpenPR() != want {
+			t.Fatalf("%s (%s, pr %d %q): HasOpenPR() = %v, want %v", job.ID, job.State, job.PRNumber, job.PRState, !want, want)
+		}
+	}
+
+	// The live jobs are the working one and those with an open pull request.
+	live, err := store.LiveJobs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(live)
+	wantLive := append([]string{workingWithPR.ID}, wantIDs...)
+	slices.Sort(wantLive)
+	if !slices.Equal(live, wantLive) {
+		t.Fatalf("LiveJobs() = %v, want %v", live, wantLive)
 	}
 }
 

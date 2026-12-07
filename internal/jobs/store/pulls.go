@@ -19,6 +19,38 @@ func (s *Store) JobsWithOpenPRs(ctx context.Context) ([]Job, error) {
 	}))
 }
 
+// HasOpenPR reports whether JobsWithOpenPRs lists the job: it is pr_ready,
+// failed or cancelled, and its pull request was open when Jidoka last looked.
+func (t Job) HasOpenPR() bool {
+	switch t.State {
+	case jobs.PRReady, jobs.Failed, jobs.Cancelled:
+		return t.PRNumber > 0 && (t.PRState == "" || t.PRState == jobs.PROpen)
+	}
+	return false
+}
+
+// LiveJobs lists the IDs of the jobs an orchestrator still moves: those
+// working, those waiting at a gate, and those JobsWithOpenPRs lists.
+func (s *Store) LiveJobs(ctx context.Context) ([]string, error) {
+	var live []Job
+	for _, state := range []jobs.State{jobs.Working, jobs.Waiting} {
+		listed, err := toJobs(s.pool.ListJobsInState(ctx, string(state)))
+		if err != nil {
+			return nil, err
+		}
+		live = append(live, listed...)
+	}
+	open, err := s.JobsWithOpenPRs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(live)+len(open))
+	for _, job := range append(live, open...) {
+		ids = append(ids, job.ID)
+	}
+	return ids, nil
+}
+
 // PRUpdate is what GitHub says about a job's pull request.
 type PRUpdate struct {
 	Number int

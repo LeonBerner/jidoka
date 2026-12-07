@@ -40,9 +40,10 @@ WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
 -- name: RenewLease :exec
 UPDATE runs SET lease_expires_at = sqlc.arg(lease_expires_at) WHERE id = sqlc.arg(id);
 
--- name: ExpireLeases :execrows
+-- name: ExpireLeases :many
 UPDATE runs SET status = sqlc.arg(status), ended_at = sqlc.arg(ended_at)
-WHERE status = sqlc.arg(from_status) AND lease_expires_at <= sqlc.arg(now);
+WHERE status = sqlc.arg(from_status) AND lease_expires_at <= sqlc.arg(now)
+RETURNING job_id;
 
 -- name: CancelQueuedRuns :exec
 UPDATE runs SET status = sqlc.arg(status), ended_at = sqlc.arg(ended_at)

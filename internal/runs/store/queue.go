@@ -106,8 +106,9 @@ func (s *Store) Renew(ctx context.Context, tx *sql.Tx, runID string, leaseUntil 
 	return s.bind(tx).RenewLease(ctx, sqlitedb.RenewLeaseParams{LeaseExpiresAt: stamp(leaseUntil), ID: runID})
 }
 
-// ExpireLeases marks running runs whose lease has passed as interrupted.
-func (s *Store) ExpireLeases(ctx context.Context) (int64, error) {
+// ExpireLeases marks running runs whose lease has passed as interrupted, and
+// returns the jobs of those runs.
+func (s *Store) ExpireLeases(ctx context.Context) ([]string, error) {
 	now := stamp(s.now())
 	return s.pool.ExpireLeases(ctx, sqlitedb.ExpireLeasesParams{
 		Status:     string(runs.Next(runs.Running, runs.LeaseLost{})),
