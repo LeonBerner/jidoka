@@ -66,7 +66,10 @@ type Pipeline struct {
 	// OnMerge lists downstream pipelines started automatically once a job's pull
 	// request merges.
 	OnMerge []TriggerSpec
-	Steps   []runnerv1.Step
+	// Retry is how the pipeline's jobs retry after a lost runner, a failed run
+	// and a pull request whose checks failed.
+	Retry Retry
+	Steps []runnerv1.Step
 
 	// inheritedNonEmpty records optional inputs on this pipeline that are
 	// inherited (directly or across a chained trigger/on_merge graph) to

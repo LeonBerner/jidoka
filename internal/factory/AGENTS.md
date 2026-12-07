@@ -20,6 +20,9 @@ adds to them.
   and `on_merge` cycles are checked after `extends` is expanded.
 - A pipeline's merge policy comes from its own last `jidoka merge` step, never from a run
   (`MergePolicy`).
+- A pipeline's `retry:` block (`Pipeline.Retry`, `retry.go`) holds what its YAML says, field by
+  field after `extends`: a field it leaves out is nil, and the engine fills in the default.
+  `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour (`retry_test.go`).
 - Every run carries `agents/`, `prompts/` and `scripts/`, so together they stay under 4 MiB.
 - A prune never deletes a snapshot that a queued or running run uses, or that an eval job keeps.
   `UseSnapshot` updates the row before it inserts, to take its lock, in the transaction that

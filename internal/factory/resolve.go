@@ -47,6 +47,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			inputs:      cloneInputs(base.inputs),
 			onMerge:     cloneTriggerSpecs(base.onMerge),
 			hasOnMerge:  base.hasOnMerge,
+			retry:       current.retry.over(base.retry),
 			steps:       append([]rawStep(nil), base.steps...),
 		}
 		if current.description != "" {
@@ -336,6 +337,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			RunsOn:      slices.Clone(done.runsOn),
 			Inputs:      cloneInputs(done.inputs),
 			OnMerge:     cloneTriggerSpecs(done.onMerge),
+			Retry:       done.retry,
 			Steps:       steps,
 		}
 	}

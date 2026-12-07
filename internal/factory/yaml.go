@@ -21,6 +21,7 @@ type rawPipeline struct {
 	inputs      map[string]Input
 	onMerge     []TriggerSpec
 	hasOnMerge  bool
+	retry       Retry
 	steps       []rawStep
 }
 
