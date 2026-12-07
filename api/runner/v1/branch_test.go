@@ -17,6 +17,29 @@ func TestBaseRef(t *testing.T) {
 	}
 }
 
+func TestValidateBaseSHA(t *testing.T) {
+	for _, sha := range []string{"", strings.Repeat("a", 40), strings.Repeat("0", 64)} {
+		if err := ValidateBaseSHA(sha); err != nil {
+			t.Errorf("ValidateBaseSHA(%q) = %v, want nil", sha, err)
+		}
+	}
+	for _, sha := range []string{"abc1234", strings.Repeat("A", 40), strings.Repeat("g", 40), "-" + strings.Repeat("a", 39), strings.Repeat("a", 41)} {
+		if err := ValidateBaseSHA(sha); err == nil {
+			t.Errorf("ValidateBaseSHA(%q) = nil, want an error", sha)
+		}
+	}
+}
+
+func TestRunBaseRefPrefersTheBaseCommit(t *testing.T) {
+	sha := strings.Repeat("b", 40)
+	if got := RunBaseRef("develop", sha); got != sha {
+		t.Fatalf("RunBaseRef(develop, sha) = %q, want the commit", got)
+	}
+	if got := RunBaseRef("develop", ""); got != "origin/develop" {
+		t.Fatalf("RunBaseRef(develop, \"\") = %q, want origin/develop", got)
+	}
+}
+
 func TestValidateBaseBranch(t *testing.T) {
 	valid := []string{
 		"",

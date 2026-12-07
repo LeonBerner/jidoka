@@ -253,7 +253,7 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 		view := &jidokav1.ChildJob{
 			Id:             child.ID,
 			Pipeline:       child.Agent,
-			State:          jobStateOf(child, anyRunning(history)),
+			State:          jobStateOf(child.State, anyRunning(history)),
 			WaitsForChecks: waitsForChecks,
 			Title:          child.Title,
 			Runner:         runnerName,

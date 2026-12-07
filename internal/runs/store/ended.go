@@ -131,6 +131,39 @@ func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]To
 	return totals, nil
 }
 
+// JobChange is what the runs of one job measured of its branch.
+type JobChange struct {
+	// FirstBaseSHA is the base the job's oldest measured run found: the merge
+	// base of its branch and the base branch, or the job's own base commit,
+	// which is where the job's work began.
+	FirstBaseSHA string
+	// Latest is what its newest measured run found the branch held.
+	Latest runnerv1.Change
+}
+
+// ChangesByJob returns what the runs of each of jobIDs measured. A job none of
+// whose runs measured a change is left out.
+func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]JobChange, error) {
+	wanted, err := names(jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.ListJobChanges(ctx, wanted)
+	if err != nil {
+		return nil, err
+	}
+	changes := make(map[string]JobChange, len(rows))
+	for _, row := range rows {
+		change, seen := changes[row.JobID]
+		if !seen {
+			change.FirstBaseSHA = row.BaseSha
+		}
+		change.Latest = runnerv1.Change{BaseSHA: row.BaseSha, Files: int(row.FilesChanged), Additions: int(row.Additions), Deletions: int(row.Deletions)}
+		changes[row.JobID] = change
+	}
+	return changes, nil
+}
+
 // Ran adds up how long the started runs of a job ran. A run that has not ended
 // counts up to now. Time spent queued, and between runs, is not in it.
 func (s *Store) Ran(ctx context.Context, jobID string, now time.Time) (time.Duration, error) {

@@ -102,6 +102,42 @@ func TestTotalsByJobAddUpWhatTheRunsReportedAndNothingElse(t *testing.T) {
 	}
 }
 
+func TestChangesByJobKeepTheFirstBaseAndTheLatestChange(t *testing.T) {
+	f := open(t)
+	firstBase, laterBase := "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"
+
+	first := f.running("job-1", "runner-1")
+	finish := completion(first, runs.Failed, nil, nil)
+	finish.Change = &runnerv1.Change{BaseSHA: firstBase, Files: 1, Additions: 2}
+	if err := f.finish(finish); err != nil {
+		t.Fatal(err)
+	}
+	// A run that measured nothing, such as one that failed before checkout, does not count.
+	unmeasured := f.running("job-1", "runner-1")
+	if err := f.finish(completion(unmeasured, runs.Failed, nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+	latest := f.running("job-1", "runner-1")
+	finish = completion(latest, runs.Succeeded, nil, nil)
+	finish.Change = &runnerv1.Change{BaseSHA: laterBase, Files: 3, Additions: 10, Deletions: 4}
+	if err := f.finish(finish); err != nil {
+		t.Fatal(err)
+	}
+	nothing := f.running("job-2", "runner-1")
+	if err := f.finish(completion(nothing, runs.Succeeded, nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := f.store.ChangesByJob(t.Context(), []string{"job-1", "job-2"})
+	if err != nil || len(changes) != 1 {
+		t.Fatalf("changes = %+v, err = %v, want job-1 alone", changes, err)
+	}
+	want := runstore.JobChange{FirstBaseSHA: firstBase, Latest: runnerv1.Change{BaseSHA: laterBase, Files: 3, Additions: 10, Deletions: 4}}
+	if got := changes["job-1"]; got != want {
+		t.Fatalf("job-1 = %+v, want %+v", got, want)
+	}
+}
+
 func TestRanCountsOnlyTheTimeRunsSpentRunning(t *testing.T) {
 	f := open(t)
 	start := f.now

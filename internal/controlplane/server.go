@@ -232,6 +232,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	intake := &sources.Intake{
 		Forges:          forges,
 		Store:           store,
+		Runs:            stores.Runs,
 		FactoryStore:    stores.Factory,
 		DefaultPipeline: jidokaConfig.Server.EffectiveDefaultPipeline(),
 		Repositories:    jidokaConfig.Repositories(),

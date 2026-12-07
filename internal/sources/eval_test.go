@@ -1,0 +1,134 @@
+package sources
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+)
+
+var (
+	evalBase = strings.Repeat("d", 40)
+	// mergeSHA is the merge commit a replayed on_merge job was started for.
+	mergeSHA = strings.Repeat("9", 40)
+)
+
+// evalCandidate stands in for a candidate factory's stored snapshot.
+type evalCandidate string
+
+func (c evalCandidate) Hash() string                      { return string(c) }
+func (evalCandidate) Keep(context.Context, *sql.Tx) error { return nil }
+
+func newEvalIntake(t *testing.T) *Intake {
+	t.Helper()
+	db := databasetest.OpenSQLite(t)
+	runs := runstore.New(db)
+	return &Intake{Store: jobstore.New(db, runs), Runs: runs}
+}
+
+// finishedJob runs a job once, to the end, with a run that measured its change from base.
+func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
+	t.Helper()
+	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
+		Source: "api", Repo: "owner/repo", BaseBranch: "develop", Title: "Fix it", Body: "Fix the bug in parse.go", Agent: "default",
+		Harness: "codex", Model: "gpt-5", Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := intake.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := intake.Store.ClaimRun(t.Context(), "runner", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), nil)
+	if err != nil || claim == nil {
+		t.Fatalf("claim = %v, err = %v", claim, err)
+	}
+	completion := runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Change: &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 9, Deletions: 1}}
+	ended := jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}}
+	if _, _, err := intake.Store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	return job
+}
+
+func candidateFactory(pipelines ...string) *factory.Factory {
+	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{}}
+	for _, name := range pipelines {
+		loaded.Pipelines[name] = factory.Pipeline{Name: name}
+	}
+	return loaded
+}
+
+func TestStartEvalReplaysEachJobFromWhereItStarted(t *testing.T) {
+	intake := newEvalIntake(t)
+	original := finishedJob(t, intake, "api:original", evalBase)
+	request := EvalRequest{Hash: "hash-1", Snapshot: evalCandidate("hash-1"), Factory: candidateFactory("default"), JobIDs: []string{original.ID}, By: "bob"}
+
+	pairs, err := intake.StartEval(t.Context(), request)
+	if err != nil || len(pairs) != 1 || pairs[0].Original != original.ID {
+		t.Fatalf("pairs = %+v, err = %v", pairs, err)
+	}
+	replay, err := intake.Store.Job(t.Context(), pairs[0].Eval)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !replay.Eval || replay.FactorySnapshot != "hash-1" || replay.BaseSHA != evalBase || replay.ReplayOf != original.ID || replay.ParentJobID != "" ||
+		replay.Repo != original.Repo || replay.BaseBranch != "develop" || replay.Agent != original.Agent || replay.Harness != "codex" ||
+		replay.Model != "gpt-5" || replay.Vars["area"] != "parser" || replay.MergeSHA != mergeSHA || replay.CreatedBy != "bob" {
+		t.Fatalf("eval job = %+v", replay)
+	}
+	if got := intake.Store.Request(t.Context(), replay); got != "Fix the bug in parse.go" {
+		t.Fatalf("eval job's request = %q", got)
+	}
+
+	again, err := intake.StartEval(t.Context(), request)
+	if err != nil || len(again) != 1 || again[0].Eval != replay.ID {
+		t.Fatalf("starting the same eval again = %+v, %v, want the same job", again, err)
+	}
+}
+
+func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
+	intake := newEvalIntake(t)
+	measured := finishedJob(t, intake, "api:measured", evalBase)
+	unmeasured, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: "api:unmeasured"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evalJob, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
+		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice",
+		SourceKey: "eval:hash-1:" + measured.ID, Snapshot: evalCandidate("hash-1"), BaseSHA: evalBase, ReplayOf: measured.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := candidateFactory("default")
+	for name, ids := range map[string][]string{
+		"no jobs":           nil,
+		"an unknown job":    {measured.ID, "j_missing"},
+		"a job named twice": {measured.ID, measured.ID},
+		"no base commit":    {measured.ID, unmeasured.ID},
+		"an eval job":       {evalJob.ID},
+	} {
+		_, err := intake.StartEval(t.Context(), EvalRequest{Hash: "hash-2", Snapshot: evalCandidate("hash-2"), Factory: valid, JobIDs: ids})
+		if !errors.Is(err, ErrInvalidEval) {
+			t.Errorf("%s: err = %v, want ErrInvalidEval", name, err)
+		}
+	}
+	missingPipeline := EvalRequest{Hash: "hash-2", Snapshot: evalCandidate("hash-2"), Factory: candidateFactory("other"), JobIDs: []string{measured.ID}}
+	if _, err := intake.StartEval(t.Context(), missingPipeline); !errors.Is(err, ErrInvalidEval) {
+		t.Errorf("a missing pipeline: err = %v, want ErrInvalidEval", err)
+	}
+	if started, err := intake.Store.EvalJobs(t.Context(), "hash-2"); err != nil || len(started) != 0 {
+		t.Fatalf("eval jobs = %d, %v, want none started", len(started), err)
+	}
+}

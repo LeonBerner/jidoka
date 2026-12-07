@@ -221,6 +221,17 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 		return e.cannotRun(ctx, job.ID, message)
 	}
 	cfg := e.currentConfig()
+	if job.Eval {
+		// An eval job runs every time with the candidate factory it was made for.
+		if cfg, err = e.configByHash(ctx, job.FactorySnapshot); err != nil {
+			// A snapshot that is gone or unreadable stays so. Any other error is tried again
+			// at the next tick.
+			if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) {
+				return err
+			}
+			return e.cannotRun(ctx, job.ID, sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err)))
+		}
+	}
 	if _, ok := cfg.factory.Pipeline(job.Agent); !ok {
 		return e.cannotRun(ctx, job.ID, missingPipelineMessage(job.Agent))
 	}
@@ -293,6 +304,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	}
 	claimed := resolve(claim.Run)
 	cfg := claimed.cfg
+	if claimed.fallback != nil && claim.Job.Eval {
+		// An eval run with any factory but its candidate would compare nothing.
+		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", claimed.fallback)))
+	}
 	if claimed.fallback != nil {
 		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", claim.Run.ID, claimed.fallback)
 	}
@@ -358,6 +373,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		Repository:     claim.Job.Repo,
 		Branch:         claim.Job.Branch(),
 		BaseBranch:     claim.Job.BaseBranch,
+		BaseSHA:        claim.Job.BaseSHA,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),
@@ -465,6 +481,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	if len(completion.GateDetails) > runnerv1.MaxControlFileBytes {
 		return fmt.Errorf("%w: gate details is larger than %d bytes", ErrInvalidCompletion, runnerv1.MaxControlFileBytes)
+	}
+	if completion.Change != nil {
+		if err := completion.Change.Validate(); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+		}
 	}
 	for _, trig := range completion.Triggers {
 		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Pipeline) == "" {
@@ -578,7 +599,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, _, err = e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint}, ended, stepTriggers, onMergeTriggers)
+	_, _, err = e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change}, ended, stepTriggers, onMergeTriggers)
 	return err
 }
 
@@ -662,7 +683,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			continue
 		}
 		if !promptLoaded {
-			prompt = e.parentPrompt(ctx, parent)
+			prompt = e.Store.Request(ctx, parent)
 			promptLoaded = true
 		}
 		childVars := buildChildVars(parent.Vars, targetPipeline, declared.Vars)
@@ -697,7 +718,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	if !ok || len(parentPipeline.OnMerge) == 0 {
 		return nil
 	}
-	prompt := e.parentPrompt(ctx, parent)
+	prompt := e.Store.Request(ctx, parent)
 	parentURL := e.parentJobURL(parent.ID)
 	sha := strings.TrimSpace(mergeSHA)
 	var pending []jobstore.Trigger
@@ -721,18 +742,6 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 		})
 	}
 	return pending
-}
-
-func (e *Engine) parentPrompt(ctx context.Context, parent jobstore.Job) string {
-	prompt := parent.Title
-	if entries, err := e.Store.Entries(ctx, parent.ID); err == nil {
-		for _, entry := range entries {
-			if entry.Kind == jobstore.EntryRequest && strings.TrimSpace(entry.Body) != "" {
-				return entry.Body
-			}
-		}
-	}
-	return prompt
 }
 
 func (e *Engine) parentJobURL(jobID string) string {

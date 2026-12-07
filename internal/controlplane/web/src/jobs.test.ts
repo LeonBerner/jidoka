@@ -122,6 +122,7 @@ test("a job's source has a label, and a link only when it is a web link", () => 
   expect(sourceLabel("web")).toBe("Web");
   expect(sourceLabel("schedule")).toBe("Schedule");
   expect(sourceLabel("trigger")).toBe("Trigger");
+  expect(sourceLabel("eval")).toBe("Eval");
   expect(sourceLabel("asana"), "a tracker added later shows its name").toBe("Asana");
   expect(sourceLabel("")).toBe("Unknown");
   expect(sourceLink(job({ source: "linear", sourceUrl: "https://linear.app/x/issue/ENG-1" }))).toBe("https://linear.app/x/issue/ENG-1");

@@ -79,6 +79,12 @@ type Created struct {
 	BaseBranch  string `json:"base_branch"`
 	IssueNumber int    `json:"issue_number,omitempty"`
 	ParentJobID string `json:"parent_job_id,omitempty"`
+	// FactorySnapshot and BaseSHA are what an eval job keeps for every run: the
+	// hash of the candidate factory's snapshot and the commit it starts from.
+	FactorySnapshot string `json:"factory_snapshot,omitempty"`
+	BaseSHA         string `json:"base_sha,omitempty"`
+	// ReplayOf is the job an eval job replays.
+	ReplayOf string `json:"replay_of,omitempty"`
 }
 
 // Started is a runner taking one of the job's queued runs.

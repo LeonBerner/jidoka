@@ -63,6 +63,9 @@ type Job struct {
 	ParentJobID         string
 	MergeSha            string
 	TraceID             string
+	FactorySnapshot     string
+	BaseSha             string
+	ReplayOf            string
 }
 
 type JobEvent struct {

@@ -4,7 +4,7 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 
 ## Owns
 
-- `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `runner`,
+- `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `eval`, `runner`,
   `token`, `invite`, `user`, `admin`, `factory`, `update`, `kubernetes`), the commands a step runs inside
   a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`), and the
   hidden `sandbox` commands a Kubernetes run uses inside its Job.
@@ -18,8 +18,9 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   [`internal/ship`](../ship/AGENTS.md), configuration in [`internal/config`](../config/AGENTS.md).
 - `Execute` exits 0 on success, with the code of a `runner.OutcomeError`, 1 on a
   `runner.RuntimeError`, and 2 on any other error.
-- `jidoka reload` calls `PipelineService/Reload` through the generated Connect client, not a
-  hand-written request.
+- `jidoka reload` and `jidoka eval` call `PipelineService/Reload` and `EvalService` through the
+  generated Connect clients, not hand-written requests, and find the control plane and a token
+  the same way (`dialControlPlane`).
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
 

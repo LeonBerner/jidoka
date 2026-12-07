@@ -54,6 +54,9 @@ type Querier interface {
 	// The checkpoints of the runs that ended before a time, whose job has no active
 	// run, with their jobs. A job's owner says which of them are still free.
 	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
+	// The change each run of a JSON array of jobs measured, each job's oldest run first. A run
+	// that measured none is left out.
+	ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error)
 	ListJobRunStages(ctx context.Context, jobID string) ([]ListJobRunStagesRow, error)
 	ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error)
 	// The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many

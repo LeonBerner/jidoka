@@ -156,6 +156,51 @@ Environment variables read by the control plane process (`DATABASE_URL`, `GH_TOK
 `NOTIFY_WEBHOOK_URL`, `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`, `LINEAR_API_TOKEN`) also
 need a restart when changed.
 
+### Trying a factory change on past jobs
+
+Before you reload a change to a prompt, an agent's model or a pipeline, you can replay past jobs
+with it and compare. Edit the factory directory, leave the control plane as it is, and run:
+
+```sh
+jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d
+jidoka eval report --wait <eval>
+```
+
+`eval start` reads and checks the factory directory as it is on disk (or `--factory <dir>`),
+and the control plane starts one **eval job** for each job: the same prompt, repository,
+pipeline, inputs, overrides and `JIDOKA_MERGE_SHA`, but no `JIDOKA_PARENT_JOB_ID`, because an
+eval job is not a linked job, with the candidate factory for every run, starting from the
+commit the job started from (`JIDOKA_BASE_SHA`). It checks every job first and starts none when
+one cannot be replayed: a job whose pipeline the candidate lacks, an eval job, or a job none of
+whose runs got as far as a checkout. Starting the same eval again starts no second eval job for
+a job it already replays. It prints the eval's name, which is the hash of the candidate's
+snapshot.
+
+`eval report` prints one row per job, each figure as the original's, an arrow, and the eval
+job's, then the totals. `--wait` waits until no eval job is queued or running:
+
+```text
+Eval 9c1e0d…: 2 jobs
+
+JOB                  EVAL JOB             OUTCOME                     TOKENS              COST              DIFF
+j_3f9a2c1d7b6e4a00   j_51d2a8e09c3b7f41   done → pr_ready             48210 → 31877       $1.92 → $1.10     +88 -12 in 3 files → +61 -4 in 2 files
+j_8c1d0e2f4a5b6c7d   j_a07e44b1d9026c3e   failed → pr_ready           102400 → 88310      $4.10 → $3.52     +0 -0 in 0 files → +140 -9 in 5 files
+TOTAL                                     1 succeeded → 2 succeeded   150610 → 120187     $6.02 → $4.62     +88 -12 → +201 -13
+```
+
+A job that ran before Jidoka measured changes shows `-` for its diff, and cannot be replayed,
+because Jidoka does not know the commit it started from.
+
+An eval job is a normal job with source `eval` that reaches nothing outside Jidoka: Jidoka never
+merges its pull request, whatever `github.auto_merge` says, and every step sees
+`JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no
+`notify.webhook` post and tells no tracker. It does push its branch, and its pipeline may open a
+pull request, which you close when you have read the report. A step that calls `gh pr merge`
+itself is not stopped by any of this, so branch protection stays what limits a step. Starting an
+eval needs a full operator token (`jidoka.v1.EvalService/StartEval`), because the candidate's
+scripts run on your runners as a reload would let them; reading a report needs a read token. Pass
+`--url` and `--token` to reach a remote control plane, as with `jidoka reload`.
+
 ### Merge gate, observe mode and per-repository policy
 
 The `default` pipeline runs a read-only `merge-gate` step after `publish` and before `merge` to

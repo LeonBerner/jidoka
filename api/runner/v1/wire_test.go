@@ -56,6 +56,7 @@ var payloads = map[string]any{
 		Repository:  "github.com/owner/repo",
 		Branch:      "jidoka/j_0123456789abcdef",
 		BaseBranch:  "main",
+		BaseSHA:     "5555555555555555555555555555555555555555",
 		Vars:        map[string]string{"repo": "owner/repo"},
 		Inputs:      map[string]string{"issue": "42"},
 		Prompt:      "Fix the bug.",
@@ -134,6 +135,7 @@ var payloads = map[string]any{
 		GateDetails: "Looks fine.",
 		Checkpoint:  checkpoint,
 		Triggers:    []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}}},
+		Change:      &Change{BaseSHA: "5555555555555555555555555555555555555555", Files: 3, Additions: 40, Deletions: 7},
 	},
 }
 

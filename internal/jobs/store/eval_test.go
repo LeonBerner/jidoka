@@ -1,0 +1,124 @@
+package jobstore
+
+import (
+	"bytes"
+	"database/sql"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+)
+
+var evalBase = strings.Repeat("c", 40)
+
+func evalRequest(key, replayOf string, snapshot Snapshot) NewJob {
+	job := request(key)
+	job.Source, job.ReplayOf, job.Snapshot, job.BaseSHA = OriginEval, replayOf, snapshot, evalBase
+	return job
+}
+
+func TestAnEvalJobKeepsItsSnapshotAndBaseCommit(t *testing.T) {
+	store, saved := openStoreWithFactory(t)
+	original := createJob(t, store, "original")
+	body := []byte("candidate factory")
+	job, created, err := store.CreateJob(t.Context(), evalRequest("eval:hash-1:"+original.ID, original.ID, saved.ForRun("hash-1", body)))
+	if err != nil || !created {
+		t.Fatalf("created = %v, err = %v", created, err)
+	}
+	if job.FactorySnapshot != "hash-1" || job.BaseSHA != evalBase || !job.Eval || job.Origin != OriginEval || job.ReplayOf != original.ID {
+		t.Fatalf("eval job = %+v", job)
+	}
+	if stored, err := saved.Snapshot(t.Context(), "hash-1"); err != nil || !bytes.Equal(stored, body) {
+		t.Fatalf("snapshot = %q, %v, want it stored with the job", stored, err)
+	}
+	var kept []string
+	err = store.db.InTx(t.Context(), func(tx *sql.Tx) error {
+		kept, err = store.SnapshotsInUse(t.Context(), tx)
+		return err
+	})
+	if err != nil || !slices.Equal(kept, []string{"hash-1"}) {
+		t.Fatalf("kept = %v, %v", kept, err)
+	}
+	listed, err := store.EvalJobs(t.Context(), "hash-1")
+	if err != nil || len(listed) != 1 || listed[0].ID != job.ID {
+		t.Fatalf("eval jobs = %+v, %v", listed, err)
+	}
+	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
+		t.Fatalf("an eval job owes %+v, want nothing", rows)
+	}
+	checkProjection(t, store, job.ID)
+
+	// Its runs fail and it tells nobody: no tracker row, no webhook row.
+	claim := claimRun(t, store, job)
+	completeRun(t, store, claim.Run.ID, jobs.Failed)
+	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
+		t.Fatalf("a failed eval job owes %+v, want nothing", rows)
+	}
+	checkProjection(t, store, job.ID)
+	// The job it replays, failing the same way, owes the webhook its notice.
+	claim = claimRun(t, store, original)
+	completeRun(t, store, claim.Run.ID, jobs.Failed)
+	if rows := deliveries(t, store, original.ID); len(rows) == 0 {
+		t.Fatal("a failed job owes nothing, so this test proves nothing about eval jobs")
+	}
+}
+
+func TestAPruneKeepsTheSnapshotAnEvalJobKeepsUntilTheJobIsGone(t *testing.T) {
+	store, saved := openStoreWithFactory(t)
+	job, _, err := store.CreateJob(t.Context(), evalRequest("eval:prune", "j_replayed", saved.ForRun("hash-eval", []byte("x"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(2 * factory.SnapshotGrace)
+	saved.SetClock(func() time.Time { return later })
+	if deleted, err := saved.PruneSnapshots(t.Context(), ""); err != nil || deleted != 0 {
+		t.Fatalf("pruned %d, %v, want the eval job's snapshot kept", deleted, err)
+	}
+	completeRun(t, store, claimRun(t, store, job).Run.ID, jobs.Failed)
+	if err := store.DeleteJob(t.Context(), job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := saved.PruneSnapshots(t.Context(), ""); err != nil || deleted != 1 {
+		t.Fatalf("pruned %d, %v, want the snapshot of the deleted job gone", deleted, err)
+	}
+}
+
+func TestOnlyAnEvalJobKeepsASnapshot(t *testing.T) {
+	store, saved := openStoreWithFactory(t)
+	withoutSnapshot := evalRequest("eval:none", "j_replayed", nil)
+	if _, _, err := store.CreateJob(t.Context(), withoutSnapshot); err == nil {
+		t.Fatal("an eval job without a snapshot was created")
+	}
+	notEval := request("api:snapshot")
+	notEval.Snapshot = saved.ForRun("hash-2", []byte("x"))
+	if _, _, err := store.CreateJob(t.Context(), notEval); err == nil {
+		t.Fatal("a job that is not an eval job kept a snapshot")
+	}
+	replaysNothing := evalRequest("eval:nothing", "", saved.ForRun("hash-6", []byte("x")))
+	if _, _, err := store.CreateJob(t.Context(), replaysNothing); err == nil {
+		t.Fatal("an eval job that replays no job was created")
+	}
+	withoutBase := evalRequest("eval:no-base", "j_replayed", saved.ForRun("hash-5", []byte("x")))
+	withoutBase.BaseSHA = ""
+	if _, _, err := store.CreateJob(t.Context(), withoutBase); err == nil {
+		t.Fatal("an eval job without a base commit was created")
+	}
+	baseNotEval := request("api:base")
+	baseNotEval.BaseSHA = evalBase
+	if _, _, err := store.CreateJob(t.Context(), baseNotEval); err == nil {
+		t.Fatal("a job that is not an eval job kept a base commit")
+	}
+	withIssue := evalRequest("eval:issue", "j_replayed", saved.ForRun("hash-4", []byte("x")))
+	withIssue.IssueNumber = 7
+	if _, _, err := store.CreateJob(t.Context(), withIssue); err == nil {
+		t.Fatal("an eval job with an issue was created")
+	}
+	badBase := evalRequest("eval:bad-base", "j_replayed", saved.ForRun("hash-3", []byte("x")))
+	badBase.BaseSHA = "main"
+	if _, _, err := store.CreateJob(t.Context(), badBase); err == nil {
+		t.Fatal("an eval job with a base commit that is not a SHA was created")
+	}
+}

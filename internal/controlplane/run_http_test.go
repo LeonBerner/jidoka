@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -99,7 +98,7 @@ func TestJobStateFollowsTheJob(t *testing.T) {
 		{string(jobs.Failed), false, jidokav1.JobState_JOB_STATE_FAILED},
 		{string(jobs.Cancelled), false, jidokav1.JobState_JOB_STATE_CANCELLED},
 	} {
-		if got := jobStateOf(jobstore.Job{Job: jobs.Job{State: jobs.State(test.state)}}, test.running); got != test.want {
+		if got := jobStateOf(jobs.State(test.state), test.running); got != test.want {
 			t.Errorf("%s running=%v = %s, want %s", test.state, test.running, got, test.want)
 		}
 	}

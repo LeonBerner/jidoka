@@ -34,6 +34,11 @@ uses it.
   Docker and Kubernetes runners run this same code inside their sandbox.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after `stopGrace`.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
+- When a run ends with a git repository in its workspace, `captureChange` reports the committed
+  change since the commit the job started from: `RunRequest.BaseSHA` when set, else the merge
+  base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as
+  `JIDOKA_BASE_REF`. A change git cannot measure, or one too large to list, is not reported
+  (`change_test.go`).
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests

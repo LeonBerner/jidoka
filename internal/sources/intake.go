@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const maxRequestIDBytes = 200
@@ -40,6 +41,8 @@ type Intake struct {
 	// Forges read the issues a request names.
 	Forges forge.Forges
 	Store  *jobstore.Store
+	// Runs says which commit each job started from, for an eval.
+	Runs *runstore.Store
 	// FactoryStore holds the repositories added in the web app.
 	FactoryStore    *factory.Store
 	DefaultPipeline string

@@ -15,12 +15,13 @@ import (
 
 // openStoreWithFactory opens the factory beside the jobs on one database, as
 // the control plane does: the factory keeps the snapshots that runs are queued
-// with, and asks the runs store which of them runs still use.
+// with, and asks the runs store and the jobs store which of them are still used.
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	t.Helper()
 	db := databasetest.Open(t)
 	runs := runstore.New(db)
-	return New(db, runs), factory.NewStore(db, runs)
+	store := New(db, runs)
+	return store, factory.NewStore(db, runs, store)
 }
 
 // queueSnapshotRun queues a run on a new job with the snapshot hash. It

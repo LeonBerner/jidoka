@@ -175,6 +175,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
 		return nil, err
 	}
+	if err := runnerv1.ValidateBaseSHA(request.BaseSHA); err != nil {
+		return nil, err
+	}
 	environment := append([]string(nil), options.Environment...)
 	environment = append(environment,
 		"HOME="+options.Home,
@@ -186,9 +189,12 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"JIDOKA_PIPELINE="+request.Pipeline,
 		"JIDOKA_BRANCH="+request.Branch,
 		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
-		"JIDOKA_BASE_REF="+runnerv1.BaseRef(request.BaseBranch),
+		"JIDOKA_BASE_REF="+runnerv1.RunBaseRef(request.BaseBranch, request.BaseSHA),
 		"JIDOKA_DIR="+control,
 	)
+	if request.BaseSHA != "" {
+		environment = append(environment, "JIDOKA_BASE_SHA="+request.BaseSHA)
+	}
 	if request.ParentJobID != "" {
 		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentJobID)
 	}
@@ -442,6 +448,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	}
 	output.Stages = results
 	output.Patch = savedPatch(workspace.Control)
+	output.Change = captureChange(workspace, request.BaseBranch, request.BaseSHA)
 	if output.State == StateSucceeded {
 		output.Ship = handedOver
 	}

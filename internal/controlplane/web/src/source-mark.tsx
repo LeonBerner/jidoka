@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Anvil, CalendarClock, CircleDot, Globe, MessageSquare, SquareKanban, Terminal, Ticket, Webhook, Zap } from "lucide-react";
+import { Anvil, CalendarClock, CircleDot, FlaskConical, Globe, MessageSquare, SquareKanban, Terminal, Ticket, Webhook, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "./jobs";
@@ -11,6 +11,7 @@ const icons: Record<string, LucideIcon> = {
   api: Terminal,
   schedule: CalendarClock,
   trigger: Zap,
+  eval: FlaskConical,
   linear: SquareKanban,
   jira: Ticket,
   github: CircleDot,

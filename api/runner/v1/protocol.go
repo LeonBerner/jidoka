@@ -1,6 +1,7 @@
 package runnerv1
 
 import (
+	"errors"
 	"regexp"
 	"time"
 )
@@ -62,6 +63,34 @@ type Completion struct {
 	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
 	// Triggers lists downstream pipelines recorded by trigger steps during the run.
 	Triggers []TriggerRequest `json:"triggers,omitempty"`
+	// Change is what the job's branch held beyond the commit it started from
+	// when the run ended. It is nil when the workspace had no git repository.
+	Change *Change `json:"change,omitempty"`
+}
+
+// Change is the committed difference between a job's branch and the commit it
+// started from: the job's base commit when it has one, and else the merge base
+// of HEAD and the run's base branch. Uncommitted work is not in it.
+type Change struct {
+	BaseSHA   string `json:"base_sha"`
+	Files     int    `json:"files"`
+	Additions int    `json:"additions"`
+	Deletions int    `json:"deletions"`
+}
+
+// Validate reports a change no git could have measured: a base that is not a
+// full commit SHA, or a count below zero.
+func (c Change) Validate() error {
+	if c.BaseSHA == "" {
+		return errors.New("change has no base commit")
+	}
+	if err := ValidateBaseSHA(c.BaseSHA); err != nil {
+		return err
+	}
+	if c.Files < 0 || c.Additions < 0 || c.Deletions < 0 {
+		return errors.New("change counts must not be negative")
+	}
+	return nil
 }
 
 // TriggerRequest records a downstream pipeline triggered by a trigger step during

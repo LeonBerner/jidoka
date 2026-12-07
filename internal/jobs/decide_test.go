@@ -262,6 +262,62 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	}
 }
 
+// TestAnEvalJobMovesAlikeAndReachesNothingOutside checks that an eval job makes every move a
+// job makes, with every effect but those that act outside Jidoka: linked jobs, webhook
+// messages and tracker updates.
+func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
+	// outsideEffect names the effects an eval job must never get, apart from the code it tests.
+	outsideEffect := func(effect Effect) bool {
+		switch effect.(type) {
+		case StartLinked, Notify, Tell:
+			return true
+		}
+		return false
+	}
+	withoutAppend := func(effects []Effect) []Effect {
+		return slices.DeleteFunc(slices.Clone(effects), func(effect Effect) bool { _, ok := effect.(Append); return ok })
+	}
+	outside, handedOver := 0, 0
+	for _, in := range jobIn {
+		eval := in.job
+		eval.Eval = true
+		for _, e := range events {
+			want, wantEffects, wantErr := Decide(in.job, e.event(in.job), now)
+			got, gotEffects, gotErr := Decide(eval, e.event(eval), now)
+			if (wantErr == nil) != (gotErr == nil) {
+				t.Errorf("%s | %s: eval error = %v, job error = %v", in.name, e.name, gotErr, wantErr)
+				continue
+			}
+			if wantErr != nil {
+				continue
+			}
+			got.Eval = false
+			// An eval job never starts waiting to merge, so only a job with no wait yet says
+			// something about it.
+			if in.job.Shipping == "" {
+				if got.Shipping != "" {
+					t.Errorf("%s | %s: eval job waits to merge: %q", in.name, e.name, got.Shipping)
+				}
+				if want.Shipping != "" {
+					handedOver++
+				}
+			}
+			got.Shipping = want.Shipping
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("%s | %s: eval job became %+v, job became %+v", in.name, e.name, got, want)
+			}
+			kept := slices.DeleteFunc(withoutAppend(wantEffects), outsideEffect)
+			outside += len(withoutAppend(wantEffects)) - len(kept)
+			if !reflect.DeepEqual(withoutAppend(gotEffects), kept) {
+				t.Errorf("%s | %s: eval effects = %v, want %v", in.name, e.name, gotEffects, kept)
+			}
+		}
+	}
+	if outside == 0 || handedOver == 0 {
+		t.Fatal("no move in the table reaches outside or waits to merge, so the test proves nothing")
+	}
+}
+
 func btoi(b bool) int {
 	if b {
 		return 1

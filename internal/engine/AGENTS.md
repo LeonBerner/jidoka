@@ -6,7 +6,7 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 
 - `internal/engine`: assigning runs to runners, leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
-  factory snapshot each run keeps, and the worker that delivers the outbox: child-job
+  factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post and what jobs tell their
   issue trackers.
   It owns no table: it works through the jobs store, the runs store and the factory store.
@@ -17,6 +17,11 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   the jobs store applies [`jobs.Decide`](../jobs/AGENTS.md).
 - A run keeps the factory and settings it was queued with. `Reload` changes only runs queued
   after it; forges and steward retries are live. `snapshot_test.go` checks this.
+- An eval job's runs are queued with the candidate snapshot the job keeps, never the current
+  factory; an eval run whose candidate cannot be read is refused. It starts from its base
+  commit (`RunRequest.BaseSHA`). A candidate (`Candidate`) has auto-merge off. `jobs.Decide` never lets an eval job
+  wait on its checks, so the engine never merges its pull request and PR Steward never runs it
+  (`eval_test.go`).
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
   control plane's own `github.auto_merge`. The merge goes through `guardedPull`, which checks
   the job is still shipping, and names the head commit whose checks passed.

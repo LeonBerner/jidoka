@@ -212,7 +212,7 @@ func TestReloadThatTimesOutNamesTheControlPlane(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 
-	_, err := postReload(ctx, hung.URL, "token")
+	_, err := postReload(ctx, controlPlane{url: hung.URL, token: "token"})
 
 	if err == nil || !strings.Contains(err.Error(), "could not reach control plane at "+hung.URL) {
 		t.Fatalf("err = %v, want it to name the control plane it could not reach", err)
