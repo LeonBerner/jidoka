@@ -5,14 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -193,14 +191,9 @@ type Poller struct {
 	Interval time.Duration
 	// MaxJobsPerHour caps the jobs the tracker can start in any hour.
 	MaxJobsPerHour int
-	// PublicURL is the control plane's base URL, used to link to jobs in
-	// tracker comments (such as gate approval alerts).
-	PublicURL string
-	// Forges link to the pull requests jobs open.
-	Forges forge.Forges
-	Log    io.Writer
-	now    func() time.Time
-	sleep  func(context.Context, time.Duration) bool
+	Log            io.Writer
+	now            func() time.Time
+	sleep          func(context.Context, time.Duration) bool
 
 	mu      sync.Mutex
 	started []time.Time
@@ -255,10 +248,10 @@ func (p *Poller) clock() time.Time {
 	return time.Now()
 }
 
-// Poll starts a job for each new assignment, then tells the tracker what
-// happened to each job. The cursor moves past a timestamp only once every
-// assignment at that timestamp has been handled, so a mid-batch cap, error or
-// restart neither misses nor repeats one.
+// Poll starts a job for each new assignment, runs again each job a person replied to,
+// and cancels each job whose issue was moved away. The cursor moves past a timestamp
+// only once every assignment at that timestamp has been handled, so a mid-batch cap,
+// error or restart neither misses nor repeats one.
 func (p *Poller) Poll(ctx context.Context) error {
 	name, scope := p.Tracker.Name(), p.Tracker.Scope()
 	since, found, err := p.Store.Cursor(ctx, name, scope)
@@ -302,9 +295,9 @@ func (p *Poller) Poll(ctx context.Context) error {
 		}
 	}
 	fmt.Fprintf(p.log(), "jidoka: %s: %d assignments, %d jobs started\n", name, len(assignments), started)
-	// A tracker that will not answer about replies must not stop the news
-	// about every job.
-	return errors.Join(p.replies(ctx), p.sync(ctx))
+	// A tracker that will not answer about replies must not stop the check that
+	// cancels the jobs whose issues moved.
+	return errors.Join(p.replies(ctx), p.watch(ctx))
 }
 
 // repliesCursor keeps how far the tracker's replies have been read, beside
@@ -608,40 +601,28 @@ func (p *Poller) unallow() {
 	}
 }
 
-// maxReason bounds the failure reason Jidoka writes on an issue.
-const maxReason = 500
-
-// sync tells the tracker what happened to each job, once: In Progress when it
-// starts, the pull request when there is one, Done when it merges, a comment
-// when it closes, and the reason when the job fails.
-// A job whose issue has left In Progress or Jidoka is cancelled.
-func (p *Poller) sync(ctx context.Context) error {
+// watch cancels each job whose issue was unassigned from Jidoka or moved out of In Progress.
+// What the tracker is told about a job is not sent from here: the jobs store writes it to the
+// outbox with the event that causes it, and the engine delivers it.
+func (p *Poller) watch(ctx context.Context) error {
 	name := p.Tracker.Name()
 	found, err := p.Store.TrackerJobs(ctx, name)
 	if err != nil {
 		return err
 	}
-	var failures []error
 	watched := map[string]jobstore.TrackerJob{}
 	for _, job := range found {
 		issue, ok := strings.CutPrefix(job.SourceKey, name+":")
 		if !ok || !p.owns(issue) {
 			continue
 		}
-		if err := p.syncJob(ctx, issue, job); err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", job.SourceKey, err))
-			continue
-		}
-		// Only a job whose issue Jidoka moved to In Progress on an
-		// earlier poll is watched, so a slow write is never read as a move.
-		if (job.State == jobs.Working || job.State == jobs.Waiting) && job.Reported[jobs.MilestoneStarted] {
+		// Only a job whose issue Jidoka moved to In Progress on an earlier poll is
+		// watched, so a slow write is never read as a move.
+		if job.Started {
 			watched[issue] = job
 		}
 	}
-	if err := p.cancelMoved(ctx, watched); err != nil {
-		failures = append(failures, err)
-	}
-	return errors.Join(failures...)
+	return p.cancelMoved(ctx, watched)
 }
 
 // owns reports whether issue is this tracker's, rather than another's with
@@ -649,93 +630,6 @@ func (p *Poller) sync(ctx context.Context) error {
 func (p *Poller) owns(issue string) bool {
 	scope := p.Tracker.Scope()
 	return scope == "" || strings.HasPrefix(issue, scope+"/")
-}
-
-func (p *Poller) syncJob(ctx context.Context, issue string, job jobstore.TrackerJob) error {
-	report := func(kind jobs.Milestone, write func() error) error {
-		if job.Reported[kind] {
-			return nil
-		}
-		if err := write(); err != nil {
-			return err
-		}
-		return p.Store.MarkReported(ctx, job.JobID, kind)
-	}
-	if job.State == jobs.Working || job.State == jobs.Waiting {
-		if err := report(jobs.MilestoneStarted, func() error { return p.Tracker.Start(ctx, issue, "") }); err != nil {
-			return fmt.Errorf("move to In Progress: %w", err)
-		}
-	}
-	if job.State == jobs.Waiting {
-		comment := gateComment(job.JobID, job.GateMessage, p.PublicURL)
-		if err := report(jobs.MilestoneGate, func() error { return p.Tracker.Comment(ctx, issue, comment, "") }); err != nil {
-			return fmt.Errorf("comment the gate: %w", err)
-		}
-	}
-	if job.PRNumber > 0 {
-		link := p.Forges.PRURL(job.Repo, job.PRNumber)
-		if err := report(jobs.MilestonePR, func() error { return p.Tracker.Comment(ctx, issue, "Jidoka opened a pull request: "+link, "") }); err != nil {
-			return fmt.Errorf("comment the pull request: %w", err)
-		}
-	}
-	switch job.PRState {
-	case jobs.PRMerged:
-		if err := report(jobs.MilestoneMerged, func() error { return p.Tracker.Finish(ctx, issue, "") }); err != nil {
-			return fmt.Errorf("move to Done: %w", err)
-		}
-	case jobs.PRClosed:
-		link := p.Forges.PRURL(job.Repo, job.PRNumber)
-		if err := report(jobs.MilestoneClosed, func() error {
-			return p.Tracker.Comment(ctx, issue, "Jidoka's pull request was closed without merging: "+link, "")
-		}); err != nil {
-			return fmt.Errorf("comment the closed pull request: %w", err)
-		}
-	}
-	if job.State == jobs.Done && job.PRNumber == 0 {
-		result, err := p.Store.LatestMessage(ctx, job.JobID)
-		if err != nil {
-			return err
-		}
-		comment := "Jidoka finished without a pull request: " + clip(result, "Every step passed.") + "\n\nReply here to give it more to go on, and it will run again."
-		if err := report(jobs.MilestoneFinished, func() error { return p.Tracker.Return(ctx, issue, comment, "") }); err != nil {
-			return fmt.Errorf("report the result: %w", err)
-		}
-	}
-	if job.State == jobs.Failed {
-		reason, err := p.Store.LatestMessage(ctx, job.JobID)
-		if err != nil {
-			return err
-		}
-		reason = clip(reason, "The job failed.")
-		if err := report(jobs.MilestoneFailed, func() error { return p.Tracker.Fail(ctx, issue, reason, "") }); err != nil {
-			return fmt.Errorf("report the failure: %w", err)
-		}
-	}
-	return nil
-}
-
-// clip bounds text Jidoka writes on an issue, or gives fallback if empty.
-func clip(text, fallback string) string {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return fallback
-	}
-	if runes := []rune(text); len(runes) > maxReason {
-		return string(runes[:maxReason-1]) + "…"
-	}
-	return text
-}
-
-// gateComment builds the comment posted to a tracker when a job pauses at an
-// approval gate. Only the static gate message and job link are included; gate
-// details are never posted to external trackers.
-func gateComment(jobID, message, publicURL string) string {
-	msg := clip(message, "Approval required.")
-	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
-		link := base + "/#/jobs/" + url.PathEscape(jobID)
-		return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny this job in Jidoka: " + link
-	}
-	return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny job " + jobID + " in Jidoka."
 }
 
 // cancelMoved cancels each job whose issue was unassigned from Jidoka or

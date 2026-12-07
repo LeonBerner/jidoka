@@ -3,7 +3,6 @@ package jobs
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 )
@@ -59,9 +58,6 @@ type RecordTouch struct {
 
 // ForgetTouches drops the touches counted against a finished pull request.
 type ForgetTouches struct{}
-
-// Retell makes the job's issue tracker hear these milestones again.
-type Retell struct{ Milestones []Milestone }
 
 // Tell asks for a message to the job's issue tracker about a milestone the job reached.
 // PR is the job's pull request, and Text what the milestone says: the gate's message, the
@@ -135,10 +131,3 @@ func (e StartLinked) String() string {
 }
 func (e RecordTouch) String() string { return fmt.Sprintf("record %s by %s", e.Touch, e.By) }
 func (ForgetTouches) String() string { return "forget touches" }
-func (e Retell) String() string {
-	names := make([]string, len(e.Milestones))
-	for i, m := range e.Milestones {
-		names[i] = string(m)
-	}
-	return "retell " + strings.Join(names, ",")
-}

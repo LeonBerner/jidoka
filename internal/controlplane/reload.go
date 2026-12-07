@@ -84,21 +84,21 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 
 	candidateIntake := &sources.Intake{Store: s.store, FactoryStore: s.factoryStore, Repositories: effectiveConfig.Repositories()}
 	nextForges := newForges(nextApp, effectiveConfig.Forges)
-	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, nextForges, s.store, s.log)
+	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
 	if nextLinear != nil {
 		nextLinear.Intake = s.intake
 	}
-	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, candidateIntake, nextForges, s.store, s.log)
+	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, candidateIntake, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
 	if nextGitHubIssues != nil {
 		nextGitHubIssues.Intake = s.intake
 	}
-	nextForgejoIssues, err := forgejoIssuesPollers(effectiveConfig, nextFactory, candidateIntake, nextForges, s.store, s.log)
+	nextForgejoIssues, err := forgejoIssuesPollers(effectiveConfig, nextFactory, candidateIntake, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}

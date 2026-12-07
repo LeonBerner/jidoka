@@ -123,10 +123,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next := job.decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
 		next.State = Working
 		next.UpdatedAt = now
-		effects := []Effect{
-			Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}},
-			Retell{Milestones: []Milestone{MilestoneGate}},
-		}
+		effects := []Effect{Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}}}
 		return next, effects, nil
 
 	case GateDenied:
@@ -473,12 +470,9 @@ func runAgainEffects(job Job, e RunAgain) []Effect {
 		effects = append(effects, Note{By: e.By, Comment: comment})
 	}
 	if finishedPR(job) {
-		effects = append(effects, ForgetTouches{}, Retell{Milestones: []Milestone{MilestonePR}})
+		effects = append(effects, ForgetTouches{})
 	}
-	return append(effects,
-		RecordTouch{Touch: e.Touch, By: e.By},
-		Retell{Milestones: []Milestone{MilestoneStarted, MilestoneGate, MilestoneFailed, MilestoneMerged, MilestoneClosed, MilestoneFinished}},
-	)
+	return append(effects, RecordTouch{Touch: e.Touch, By: e.By})
 }
 
 func finishedPR(job Job) bool {

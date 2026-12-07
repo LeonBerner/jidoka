@@ -129,25 +129,18 @@ INSERT INTO human_touches(job_id, kind, author, at) VALUES(sqlc.arg(job_id), sql
 -- name: DeleteTouches :exec
 DELETE FROM human_touches WHERE job_id = sqlc.arg(job_id);
 
--- name: InsertReport :exec
-INSERT INTO tracker_reports(job_id, kind, reported_at) VALUES(sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(reported_at))
-ON CONFLICT(job_id, kind) DO NOTHING;
-
--- name: DeleteJobReports :exec
-DELETE FROM tracker_reports WHERE job_id = sqlc.arg(job_id);
-
 -- name: ListTrackerJobs :many
--- The jobs of a source that are working or waiting, or whose pull request, its merge
--- or close, or failure has not been reported yet, with the request that made each.
-SELECT j.id, j.repo, j.state, CAST(COALESCE(j.pr_number, 0) AS BIGINT) AS pr_number, CAST(COALESCE(j.pr_state, '') AS TEXT) AS pr_state, j.gate_message, e.source_key
+-- The jobs of a source that are working or waiting, with the request that made each.
+SELECT j.id, e.source_key
 FROM jobs j JOIN job_entries e ON e.job_id = j.id AND e.kind = sqlc.arg(request) AND e.source_key IS NOT NULL
-WHERE j.source = sqlc.arg(source) AND (j.state IN (sqlc.arg(working), sqlc.arg(waiting))
-  OR (COALESCE(j.pr_number, 0) > 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(pr_reported)))
-  OR (j.state = sqlc.arg(failed) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(failed_reported)))
-  OR (j.pr_state = CAST(sqlc.arg(pr_merged) AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(merged_reported)))
-  OR (j.pr_state = CAST(sqlc.arg(pr_closed) AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(closed_reported)))
-  OR (j.state = sqlc.arg(done) AND COALESCE(j.pr_number, 0) = 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = sqlc.arg(finished_reported))))
+WHERE j.source = sqlc.arg(source) AND j.state IN (sqlc.arg(working), sqlc.arg(waiting))
 ORDER BY j.created_at;
+
+-- name: ListSourceOutbox :many
+-- The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
+SELECT o.* FROM outbox o JOIN jobs j ON j.id = o.job_id
+WHERE j.source = sqlc.arg(source) AND o.kind = sqlc.arg(kind) AND j.state IN (sqlc.arg(working), sqlc.arg(waiting))
+ORDER BY o.id;
 
 -- name: GetCursor :one
 SELECT cursor FROM source_cursors WHERE source = sqlc.arg(source) AND repo = sqlc.arg(repo);

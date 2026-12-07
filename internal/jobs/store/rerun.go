@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // Rerun starts a job's pipeline again from the first step, on the same branch.
@@ -58,13 +57,4 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 func (s *Store) resumableRun(ctx context.Context, tx transaction, jobID string) (string, error) {
 	latest, _, err := s.runs.LatestCheckpointTx(ctx, tx.Tx, jobID)
 	return latest.RunID, err
-}
-
-// retell makes the job's tracker hear these milestones again.
-func retell(ctx context.Context, q queries, jobID string, milestones []jobs.Milestone) error {
-	kinds := make([]string, len(milestones))
-	for i, milestone := range milestones {
-		kinds[i] = string(milestone)
-	}
-	return q.DeleteReports(ctx, sqlitedb.DeleteReportsParams{JobID: jobID, Kinds: names(kinds)})
 }

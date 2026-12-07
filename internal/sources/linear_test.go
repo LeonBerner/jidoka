@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -75,6 +75,8 @@ type fakeLinear struct {
 	// commentIDs are the IDs clients gave their comments. Linear refuses a second
 	// create with the same ID.
 	commentIDs map[string]bool
+	// created is called when Linear has created a comment, before it answers.
+	created func()
 	// lostAnswers is how many comment creates Linear makes and then fails to answer.
 	lostAnswers int
 	// endlessReplies makes a replies query with no upper time bound page on
@@ -205,6 +207,9 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.commentIDs[id] = true
 		}
 		f.comments[issue] = append(f.comments[issue], body)
+		if f.created != nil {
+			f.created()
+		}
 		if f.lostAnswers > 0 {
 			f.lostAnswers--
 			w.WriteHeader(http.StatusBadGateway)
@@ -336,6 +341,8 @@ type polling struct {
 	store  *jobstore.Store
 	now    time.Time
 	log    *bytes.Buffer
+	// engine delivers what the jobs store owes the tracker, as it does in the control plane.
+	engine *engine.Engine
 }
 
 func newPolling(t *testing.T) *polling {
@@ -356,19 +363,29 @@ func newPolling(t *testing.T) *polling {
 		Rules:          TrackerRules{AllowedUsers: []string{"octo"}, DefaultPipeline: "default", Teams: map[string]string{"ENG": "owner/repo"}},
 		Intake:         intake,
 		Store:          intake.Store,
-		Forges:         forgetest.New().Forges(),
 		Interval:       time.Minute,
 		MaxJobsPerHour: 20,
 		Log:            p.log,
 		now:            func() time.Time { return p.now },
 	}
 	intake.Store.SetClock(func() time.Time { return p.now })
+	p.engine = newDeliverer(intake.Store, func() time.Time { return p.now }, p.poller.Tracker)
 	return p
 }
 
+// poll reads the tracker once, then delivers what the jobs owe it.
 func (p *polling) poll(t *testing.T) {
 	t.Helper()
 	if err := p.poller.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.deliver(t)
+}
+
+// deliver sends the tracker what the jobs owe it, without reading it.
+func (p *polling) deliver(t *testing.T) {
+	t.Helper()
+	if err := p.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -429,7 +446,7 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 	p.linear.issues[0].UpdatedAt = p.now
 	p.linear.mu.Unlock()
 	p.poll(t)
-	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Forges: p.poller.Forges, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
+	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
 	if err := restarted.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -1076,18 +1093,25 @@ func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.assign("a1", "ENG", "octo", p.now)
-	if err := p.poller.Poll(t.Context()); err == nil || !strings.Contains(err.Error(), "something broke") {
-		t.Fatalf("err = %v", err)
-	}
+	// The move to In Progress fails when the start is delivered, and is tried again later.
+	p.poll(t)
 	job := p.jobs(t)[0]
+	if got := p.linear.stateOf("a1"); got == "s-progress" {
+		t.Fatalf("issue state = %q, want the failed move to leave it", got)
+	}
 	// The issue is still in Todo, because the move failed. That is not a
 	// person moving it, so the job keeps going and the move is tried again.
 	p.poll(t)
 	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("state = %q", got)
 	}
+	p.now = p.now.Add(time.Hour)
+	p.poll(t)
 	if got := p.linear.stateOf("a1"); got != "s-progress" {
 		t.Fatalf("issue state = %q", got)
+	}
+	if got := p.state(t, job.ID); got != jobs.Working {
+		t.Fatalf("state = %q", got)
 	}
 }
 

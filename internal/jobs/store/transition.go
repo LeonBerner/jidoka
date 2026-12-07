@@ -93,8 +93,6 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			err = tx.InsertTouch(ctx, sqlitedb.InsertTouchParams{JobID: job.ID, Kind: string(effect.Touch), Author: effect.By, At: database.Stamp(now)})
 		case jobs.ForgetTouches:
 			err = tx.DeleteTouches(ctx, job.ID)
-		case jobs.Retell:
-			err = retell(ctx, tx, job.ID, effect.Milestones)
 		default:
 			err = fmt.Errorf("jobs: unknown effect %T", effect)
 		}

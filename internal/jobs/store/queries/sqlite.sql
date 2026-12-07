@@ -86,14 +86,6 @@ FROM jobs
 WHERE (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo)) AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
 GROUP BY state;
 
--- name: ListTrackerReports :many
--- What the tracker has been told about each of a JSON array of jobs.
-SELECT job_id, kind FROM tracker_reports WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT)));
-
--- name: DeleteReports :exec
--- Forgets that the tracker was told a JSON array of kinds about a job.
-DELETE FROM tracker_reports WHERE job_id = sqlc.arg(job_id) AND kind IN (SELECT value FROM json_each(CAST(sqlc.arg(kinds) AS TEXT)));
-
 -- name: CountQueuedSpecs :many
 -- How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
 SELECT agent, harness, model, runs_on, CAST(COUNT(*) AS BIGINT) AS waiting

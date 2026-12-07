@@ -96,7 +96,10 @@ type Options struct {
 	PublicURL string
 	// PRInterval is the time between checks of open pull requests.
 	PRInterval time.Duration
-	Log        io.Writer
+	// Clock tells the time the outbox worker claims and retries rows by. Without one,
+	// the time of day does.
+	Clock func() time.Time
+	Log   io.Writer
 }
 
 type Engine struct {
@@ -117,7 +120,11 @@ func New(options Options) *Engine {
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	return &Engine{Options: options, now: time.Now, wake: make(chan struct{}, 1)}
+	now := options.Clock
+	if now == nil {
+		now = time.Now
+	}
+	return &Engine{Options: options, now: now, wake: make(chan struct{}, 1)}
 }
 
 func (e *Engine) autoMerge() bool {

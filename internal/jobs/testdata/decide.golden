@@ -362,7 +362,6 @@ waiting | gate approved | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append gate.approved by ana {"from":"waiting","to":"working","step":"approve","reason":"looks right","next_step":"implement"}
     do  note from ana "Approved gate \"approve\": looks right"
-    do  retell gate
 waiting | gate approved, no checkpoint | illegal: no saved checkpoint is available to resume from
 waiting | gate denied | -> cancelled
     set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"denied" Reason:"wrong plan"}
@@ -452,7 +451,6 @@ pr_ready | run again | -> working
     do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
     do  note from ana "Try again."
     do  record reply by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 pr_ready | run again from a step | -> working
     set PRState = ""
@@ -468,7 +466,6 @@ pr_ready | run again from a step | -> working
     do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"test"}
     do  note from ana "Retry from step test."
     do  record rerun by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 pr_ready | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 pr_ready | run again, still busy | illegal: the job is still running
@@ -569,9 +566,7 @@ done | run again | -> working
     do  append job.run_again by ana {"from":"done","to":"working","touch":"reply","released_pr":7}
     do  note from ana "Try again."
     do  forget touches
-    do  retell pr
     do  record reply by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 done | run again from a step | -> working
     set PRNumber = "0"
@@ -586,9 +581,7 @@ done | run again from a step | -> working
     do  append job.run_again by ana {"from":"done","to":"working","touch":"rerun","from_step":"test","released_pr":7}
     do  note from ana "Retry from step test."
     do  forget touches
-    do  retell pr
     do  record rerun by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 done | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 done | run again, still busy | illegal: the job is still running
@@ -634,7 +627,6 @@ failed | run again | -> working
     do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
     do  note from ana "Try again."
     do  record reply by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 failed | run again from a step | -> working
     set PRState = ""
@@ -645,7 +637,6 @@ failed | run again from a step | -> working
     do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"test"}
     do  note from ana "Retry from step test."
     do  record rerun by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 failed | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 failed | run again, still busy | illegal: the job is still running
@@ -710,7 +701,6 @@ cancelled | run again | -> working
     do  append job.run_again by ana {"from":"cancelled","to":"working","touch":"reply"}
     do  note from ana "Try again."
     do  record reply by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 cancelled | run again from a step | -> working
     set PRState = ""
@@ -721,7 +711,6 @@ cancelled | run again from a step | -> working
     do  append job.run_again by ana {"from":"cancelled","to":"working","touch":"rerun","from_step":"test"}
     do  note from ana "Retry from step test."
     do  record rerun by ana
-    do  retell started,gate,failed,merged,closed,finished
     do  tell started
 cancelled | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 cancelled | run again, still busy | illegal: the job is still running
