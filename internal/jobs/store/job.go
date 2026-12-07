@@ -43,6 +43,14 @@ type Job struct {
 	ParentJobID string `json:"parent_job_id,omitempty"`
 	// MergeSHA is the merge commit SHA passed to a child job triggered on_merge.
 	MergeSHA string `json:"merge_sha,omitempty"`
+	// FactorySnapshot is the hash of the factory snapshot every run of the job
+	// is queued with, and BaseSHA the commit every run starts from. Only an
+	// eval job has them. Any other job runs with the factory that is current
+	// when a run is queued, from its base branch's tip.
+	FactorySnapshot string `json:"factory_snapshot,omitempty"`
+	BaseSHA         string `json:"base_sha,omitempty"`
+	// ReplayOf is the job an eval job replays. It is empty for any other job.
+	ReplayOf string `json:"replay_of,omitempty"`
 	// Job is the job's lifecycle, which only jobs.Decide changes.
 	jobs.Job
 }
@@ -96,26 +104,30 @@ func toJob(row jobRow, err error) (Job, error) {
 		return Job{}, err
 	}
 	job := Job{
-		ID:          row.ID,
-		Source:      row.Source,
-		Origin:      row.Origin,
-		SourceURL:   row.SourceUrl,
-		Repo:        row.Repo,
-		BaseBranch:  row.BaseBranch,
-		IssueNumber: int(row.IssueNumber.Int64),
-		Title:       row.Title,
-		Agent:       row.Agent,
-		Harness:     row.Harness,
-		Model:       row.Model,
-		RunsOn:      splitLabels(row.RunsOn),
-		Vars:        vars,
-		CreatedBy:   row.CreatedBy,
-		CreatedAt:   *database.ParseTime(some(row.CreatedAt)),
-		ParentJobID: row.ParentJobID,
-		MergeSHA:    row.MergeSha,
+		ID:              row.ID,
+		Source:          row.Source,
+		Origin:          row.Origin,
+		SourceURL:       row.SourceUrl,
+		Repo:            row.Repo,
+		BaseBranch:      row.BaseBranch,
+		IssueNumber:     int(row.IssueNumber.Int64),
+		Title:           row.Title,
+		Agent:           row.Agent,
+		Harness:         row.Harness,
+		Model:           row.Model,
+		RunsOn:          splitLabels(row.RunsOn),
+		Vars:            vars,
+		CreatedBy:       row.CreatedBy,
+		CreatedAt:       *database.ParseTime(some(row.CreatedAt)),
+		ParentJobID:     row.ParentJobID,
+		MergeSHA:        row.MergeSha,
+		FactorySnapshot: row.FactorySnapshot,
+		BaseSHA:         row.BaseSha,
+		ReplayOf:        row.ReplayOf,
 		Job: jobs.Job{
 			State:               jobs.State(row.State),
 			Automation:          strings.HasPrefix(row.Source, sourceSchedulePrefix),
+			Eval:                row.Source == OriginEval,
 			TraceID:             row.TraceID,
 			PRNumber:            int(row.PrNumber.Int64),
 			PreviousPRNumber:    int(row.PreviousPrNumber),

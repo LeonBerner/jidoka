@@ -54,9 +54,10 @@ var jobStates = names[jobs.State, jidokav1.JobState]{
 	{jobs.Cancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
 }
 
-// jobState is the state of a job. running says a run of it is running.
-func jobStateOf(job jobstore.Job, running bool) jidokav1.JobState {
-	name := job.State
+// jobStateOf is the API's name for a job in state. running says a run of it is
+// running.
+func jobStateOf(state jobs.State, running bool) jidokav1.JobState {
+	name := state
 	if name == jobs.Working {
 		name = "queued"
 		if running {

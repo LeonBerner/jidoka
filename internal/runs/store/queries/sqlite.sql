@@ -48,6 +48,13 @@ DELETE FROM run_progress WHERE run IN (
 -- Deletes the checkpoints of a JSON array of run IDs.
 DELETE FROM run_checkpoints WHERE run IN (SELECT value FROM json_each(CAST(sqlc.arg(run_ids) AS TEXT)));
 
+-- name: ListJobChanges :many
+-- The change each run of a JSON array of jobs measured, each job's oldest run first. A run
+-- that measured none is left out.
+SELECT job_id, base_sha, CAST(files_changed AS BIGINT) AS files_changed, CAST(additions AS BIGINT) AS additions, CAST(deletions AS BIGINT) AS deletions
+FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) AND files_changed IS NOT NULL
+ORDER BY job_id, seq, id;
+
 -- name: ListJobTotals :many
 -- The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
 -- of the runs reported a cost. The cost means nothing when none did.

@@ -91,7 +91,7 @@ github:
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	runners := fleet.New(db, runStore)
-	stores := Stores{Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runStore)}
+	stores := Stores{Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
 	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)

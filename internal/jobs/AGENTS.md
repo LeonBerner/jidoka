@@ -55,6 +55,11 @@ A job's lifecycle, and the store that records it.
   sent. A job that ended and runs again sends its job span again under the same trace. The store only claims, marks and retries
   rows, and sends a job's `tracker` rows in order; the engine delivers them
   ([engine](../engine/AGENTS.md)).
+- An eval job (`Job.Eval`, source `eval`) makes every move any job makes, but `Decide` drops its
+  effects that reach outside Jidoka (`StartLinked`, `Notify` and `Tell`) and never sets its
+  `Shipping`, so nothing waits to merge it (`TestAnEvalJobMovesAlikeAndReachesNothingOutside`).
+  `CreateJob` lets an eval job, and only an eval job, keep a factory snapshot, which it stores
+  in the job's transaction, and a base commit, and gives it no issue to post on (`eval_test.go`).
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff.

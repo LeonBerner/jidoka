@@ -28,7 +28,11 @@ fi
 if git switch "$JIDOKA_BRANCH" 2> /dev/null; then
   exit 0
 fi
-if [ -n "${JIDOKA_BASE_BRANCH:-}" ]; then
+if [ -n "${JIDOKA_BASE_SHA:-}" ]; then
+  # An eval job starts from the commit the job it replays started from.
+  git cat-file -e "$JIDOKA_BASE_SHA^{commit}" 2> /dev/null || git fetch --quiet origin "$JIDOKA_BASE_SHA"
+  git switch -c "$JIDOKA_BRANCH" "$JIDOKA_BASE_SHA"
+elif [ -n "${JIDOKA_BASE_BRANCH:-}" ]; then
   git switch --no-track -c "$JIDOKA_BRANCH" "origin/$JIDOKA_BASE_BRANCH"
 else
   git switch -c "$JIDOKA_BRANCH"

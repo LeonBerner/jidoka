@@ -322,7 +322,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			Editable: status.Editable,
 		}
 		if last := status.LastJob; last != nil {
-			job := s.jobMessage(last.Job, jobStateOf(last.Job, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job))
+			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job))
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
 		}
 		automations = append(automations, automation)

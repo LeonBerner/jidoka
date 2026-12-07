@@ -26,9 +26,20 @@ A step that pauses a job until a person approves or denies it.
 _Avoid_: approval step, checkpoint
 
 **Job source**:
-Where a job came from: the web app, the run API, MCP, an automation, a trigger, or an
-issue tracker.
+Where a job came from: the web app, the run API, MCP, an automation, a trigger, an issue
+tracker, or an eval.
 _Avoid_: channel
+
+**Eval**:
+A replay of past jobs with a candidate factory, to compare what each job did with what its
+replay does. Each replay is an eval job, which starts from the commit its job started from,
+keeps the candidate for every run, is never merged by Jidoka, and starts no linked job and
+tells no tracker or webhook. An eval is named by the hash of its candidate's snapshot.
+_Avoid_: benchmark, experiment, test run
+
+**Candidate factory**:
+A factory an eval tries, usually the factory directory with changes not yet reloaded.
+_Avoid_: draft factory, staging factory
 
 **Intake**:
 The one path every request takes to become a job. A request it has seen before does not
@@ -77,7 +88,7 @@ _Avoid_: variable, parameter, argument
 
 **Factory snapshot**:
 The exact factory and run settings a run was queued with, kept so a reload never changes
-a run already queued.
+a run already queued. An eval job keeps its candidate's snapshot for every run.
 _Avoid_: pin, version
 
 ## Running

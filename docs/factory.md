@@ -644,7 +644,8 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_FORGE_TOKEN` | The step's token for the job's repository, for `jidoka` and `git` |
 | `JIDOKA_BRANCH` | `jidoka/<job id>`, the branch for the job's work |
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
-| `JIDOKA_BASE_REF` | `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
+| `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
+| `JIDOKA_BASE_SHA` | The commit an [eval job](configuration.md#trying-a-factory-change-on-past-jobs) starts from, set only on eval jobs. A checkout script branches from it (the shipped `checkout.sh` does) |
 | `JIDOKA_JOB_ID` | The job's ID |
 | `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
@@ -653,7 +654,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
 | `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
 | `JIDOKA_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `jidoka agent` |
-| `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml` |
+| `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml`, and always `"false"` on an eval job |
 | `GH_TOKEN`, `GITHUB_TOKEN`, `GH_HOST` | On GitHub only: the same token and host, for `gh` |
 | `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | The bot's name and email |
 

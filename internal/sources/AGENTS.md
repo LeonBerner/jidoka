@@ -4,7 +4,7 @@ The intake: every way a job starts.
 
 ## Owns
 
-- `internal/sources`: `Intake` (the web app, the run API, MCP and linked triggers), `Schedule`
+- `internal/sources`: `Intake` (the web app, the run API, MCP, linked triggers and evals), `Schedule`
   (automations on cron), `Poller` and `TrackerRules` (trackers), and the Linear and GitHub
   Issues trackers. It owns no table: jobs and source cursors live in the
   [jobs store](../jobs/AGENTS.md).
@@ -13,6 +13,9 @@ The intake: every way a job starts.
 
 - Only this module creates jobs. Every path ends in `jobs/store.CreateJob`, so a new way to
   start work goes through `Intake`, not around it.
+- `Intake.StartEval` makes eval jobs: it checks every job it is asked to replay before it creates
+  any, and an eval's source keys (`eval:<hash>:<job>`) make starting it again a no-op
+  (`eval_test.go`).
 - Every request has a source key, and a repeated key returns the job it first made, so a
   retry starts nothing new. `intake_test.go` checks it.
 - A tracker adapter implements the `tracker.Tracker` port in [`internal/tracker`](../tracker),

@@ -679,7 +679,7 @@ func TestTheQueueAndTheRunsARunnerHolds(t *testing.T) {
 	})
 }
 
-func TestSnapshotsInUseAreThoseOfQueuedAndRunningRuns(t *testing.T) {
+func TestActiveSnapshotsAreThoseOfQueuedAndRunningRuns(t *testing.T) {
 	f := open(t)
 	queue := func(job, hash string) string {
 		t.Helper()
@@ -702,7 +702,7 @@ func TestSnapshotsInUseAreThoseOfQueuedAndRunningRuns(t *testing.T) {
 	queue("job-4", "")
 
 	f.tx(func(tx *sql.Tx) error {
-		hashes, err := f.store.SnapshotsInUse(t.Context(), tx)
+		hashes, err := f.store.ActiveSnapshots(t.Context(), tx)
 		if err != nil || len(hashes) != 2 {
 			t.Fatalf("hashes = %v, err = %v", hashes, err)
 		}

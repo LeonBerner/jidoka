@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool) (string, int, []byte, error) {
+func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool, env ...string) (string, int, []byte, error) {
 	t.Helper()
 	binDir := t.TempDir()
 	workDir := t.TempDir()
@@ -44,12 +44,14 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool) (string, 
 		t.Fatal(err)
 	}
 
-	// Fake git that records git switch calls.
+	// Fake git that records git switch calls, with the start point when there
+	// is one, and has every commit asked about.
 	gitScript := "#!/bin/sh\n" +
 		"if [ \"$1\" = switch ] && [ \"$2\" = -c ]; then\n" +
-		"  echo \"$3\" > \"" + branchFile + "\"\n" +
+		"  echo \"$3 $4\" > \"" + branchFile + "\"\n" +
 		"  exit 0\n" +
 		"fi\n" +
+		"[ \"$1\" = cat-file ] && exit 0\n" +
 		"exit 1\n"
 	if err := os.WriteFile(filepath.Join(binDir, "git"), []byte(gitScript), 0o700); err != nil {
 		t.Fatal(err)
@@ -67,6 +69,7 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool) (string, 
 		"JIDOKA_BRANCH=jidoka/j_1",
 		"JIDOKA_CLONE_RETRY_DELAY=0",
 	)
+	cmd.Env = append(cmd.Env, env...)
 	output, runErr := cmd.CombinedOutput()
 
 	attempts := 0
@@ -111,6 +114,17 @@ func TestCheckoutSucceedsOnFirstAttempt(t *testing.T) {
 	}
 	if attempts != 1 || branch != "jidoka/j_1" {
 		t.Fatalf("attempts = %d, branch = %q", attempts, branch)
+	}
+}
+
+func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
+	sha := strings.Repeat("a", 40)
+	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_BASE_SHA="+sha, "JIDOKA_BASE_REF="+sha)
+	if err != nil {
+		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
+	}
+	if branch != "jidoka/j_1 "+sha {
+		t.Fatalf("switched to %q, want jidoka/j_1 from %s", branch, sha)
 	}
 }
 

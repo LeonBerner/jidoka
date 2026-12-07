@@ -54,7 +54,8 @@ WHERE job_id = sqlc.arg(job_id) AND status = sqlc.arg(status) AND cancel_request
 
 -- name: FinishRun :execrows
 -- Ends a running run, and ends none that stopped running meanwhile.
-UPDATE runs SET status = sqlc.arg(status), tokens = sqlc.arg(tokens), cost = sqlc.arg(cost), report = sqlc.arg(report), failed_step = sqlc.arg(failed_step), ended_at = sqlc.arg(ended_at)
+UPDATE runs SET status = sqlc.arg(status), tokens = sqlc.arg(tokens), cost = sqlc.arg(cost), report = sqlc.arg(report), failed_step = sqlc.arg(failed_step), ended_at = sqlc.arg(ended_at),
+  base_sha = sqlc.arg(base_sha), files_changed = sqlc.arg(files_changed), additions = sqlc.arg(additions), deletions = sqlc.arg(deletions)
 WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
 
 -- name: InsertPatch :exec

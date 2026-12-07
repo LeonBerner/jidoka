@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+import "jidoka/v1/access.proto";
+import "jidoka/v1/jobs.proto";
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// EvalService replays past jobs with a candidate factory, so a change to the
+// factory can be tried on real past work before it reaches every job. Each
+// replay is an eval job: a normal job with source eval that runs from the
+// commit its job started from, with the candidate for every run. An eval job is
+// never merged by Jidoka, starts no linked job, and tells no tracker and no
+// webhook. An eval is named by the hash of its candidate's snapshot.
+service EvalService {
+  // StartEval creates an eval job for each job named, with the same prompt,
+  // repository, pipeline, inputs and overrides. It checks every job before it
+  // creates any, and fails with INVALID_ARGUMENT when the candidate is not a
+  // valid factory or a job cannot be replayed with it: it is unknown, it is an
+  // eval job, its pipeline is not in the candidate, or no run of it got as far
+  // as a checkout. Starting the same eval again starts no second eval job for a
+  // job it already replays.
+  //
+  // It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
+  // each repository's token, as a reload would let them.
+  rpc StartEval(StartEvalRequest) returns (StartEvalResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // GetEval compares each job an eval replayed with its eval job: where each
+  // is, what it used and how much it changed. It fails with NOT_FOUND when the
+  // eval has no jobs.
+  rpc GetEval(GetEvalRequest) returns (GetEvalResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
+}
+
+// StartEvalRequest is a candidate factory and the past jobs to replay with it.
+message StartEvalRequest {
+  // factory_files are the candidate's files by their path inside factory/,
+  // such as pipelines/default.yaml or prompts/plan.md.
+  map<string, string> factory_files = 1;
+  // job_ids are the jobs to replay, each named once.
+  repeated string job_ids = 2;
+}
+
+// StartEvalResponse names the eval and its jobs.
+message StartEvalResponse {
+  // eval names the eval, for GetEval.
+  string eval = 1;
+  // jobs pairs each job named with the eval job that replays it, in the order
+  // they were named.
+  repeated EvalPair jobs = 2;
+}
+
+// EvalPair is a past job and the eval job that replays it.
+message EvalPair {
+  // original_job_id is the past job.
+  string original_job_id = 1;
+  // eval_job_id is the eval job.
+  string eval_job_id = 2;
+}
+
+// GetEvalRequest names an eval.
+message GetEvalRequest {
+  // eval is the name StartEval returned.
+  string eval = 1;
+}
+
+// GetEvalResponse is the comparison, one row for each eval job, oldest first.
+message GetEvalResponse {
+  // eval names the eval.
+  string eval = 1;
+  // rows compare each past job with its eval job.
+  repeated EvalComparison rows = 2;
+}
+
+// EvalComparison is a past job beside the eval job that replayed it.
+message EvalComparison {
+  // original is the past job.
+  EvalOutcome original = 1;
+  // eval is the eval job.
+  EvalOutcome eval = 2;
+}
+
+// EvalOutcome is what one job did.
+message EvalOutcome {
+  // job_id names the job.
+  string job_id = 1;
+  // state is where the job is now. It is JOB_STATE_UNSPECIFIED when the job
+  // was deleted.
+  JobState state = 2;
+  // tokens counts the tokens its runs reported.
+  int64 tokens = 3;
+  // cost is what its runs reported they cost, in US dollars. It is unset when
+  // no run reported a cost.
+  optional double cost = 4;
+  // change is what its branch held beyond the commit it started from, as its
+  // newest run that measured it found. It is unset when no run measured one.
+  EvalChange change = 5;
+}
+
+// EvalChange is the committed difference between a job's branch and the commit
+// it started from.
+message EvalChange {
+  // base_sha is the commit the job started from.
+  string base_sha = 1;
+  // files counts the files changed.
+  int64 files = 2;
+  // additions counts the lines added.
+  int64 additions = 3;
+  // deletions counts the lines deleted.
+  int64 deletions = 4;
+}

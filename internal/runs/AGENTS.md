@@ -27,6 +27,9 @@ A run's lifecycle, and the store that records each run and what it leaves behind
   times, tokens and tool calls the runner reported. The job's trace builds its spans from them
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)), so a step's position is also
   the number in its span's ID.
+- A run keeps the change its runner measured when it ended (`base_sha`, `files_changed`,
+  `additions`, `deletions`), all NULL counts when it measured none. `ChangesByJob` gives each job
+  the base of its oldest measured run, where its work began, and the change of its newest.
 - `Store.OnOutput` is called with the job's ID and the run's after `IngestEvents` commits at least
   one new event, never for a repeat or a rollback. The store still knows no job: it reads the ID
   from the run's row, and the hook says only that the run has output to read.

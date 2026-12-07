@@ -511,7 +511,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	runners := fleet.New(db, runs)
-	stores := Stores{Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, runs)}
+	stores := Stores{Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
 	t.Cleanup(func() { _ = db.Close() })
 	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {

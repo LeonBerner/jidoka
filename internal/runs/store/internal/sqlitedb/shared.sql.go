@@ -206,19 +206,24 @@ func (q *Queries) ExpireLeases(ctx context.Context, arg ExpireLeasesParams) (int
 }
 
 const finishRun = `-- name: FinishRun :execrows
-UPDATE runs SET status = ?1, tokens = ?2, cost = ?3, report = ?4, failed_step = ?5, ended_at = ?6
-WHERE id = ?7 AND status = ?8
+UPDATE runs SET status = ?1, tokens = ?2, cost = ?3, report = ?4, failed_step = ?5, ended_at = ?6,
+  base_sha = ?7, files_changed = ?8, additions = ?9, deletions = ?10
+WHERE id = ?11 AND status = ?12
 `
 
 type FinishRunParams struct {
-	Status     string
-	Tokens     sql.NullInt64
-	Cost       sql.NullFloat64
-	Report     sql.NullString
-	FailedStep string
-	EndedAt    sql.NullString
-	ID         string
-	FromStatus string
+	Status       string
+	Tokens       sql.NullInt64
+	Cost         sql.NullFloat64
+	Report       sql.NullString
+	FailedStep   string
+	EndedAt      sql.NullString
+	BaseSha      string
+	FilesChanged sql.NullInt64
+	Additions    sql.NullInt64
+	Deletions    sql.NullInt64
+	ID           string
+	FromStatus   string
 }
 
 // Ends a running run, and ends none that stopped running meanwhile.
@@ -230,6 +235,10 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 		arg.Report,
 		arg.FailedStep,
 		arg.EndedAt,
+		arg.BaseSha,
+		arg.FilesChanged,
+		arg.Additions,
+		arg.Deletions,
 		arg.ID,
 		arg.FromStatus,
 	)

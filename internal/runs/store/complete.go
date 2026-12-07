@@ -28,6 +28,9 @@ type Completion struct {
 	FailedStep string
 	// Checkpoint is the workspace snapshot captured when a step after checkout failed.
 	Checkpoint *runnerv1.Checkpoint
+	// Change is what the job's branch held beyond the commit it started from,
+	// or nil when the runner measured nothing.
+	Change *runnerv1.Change
 }
 
 // JobOf returns the job a run belongs to, inside the caller's transaction tx,
@@ -71,8 +74,7 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 		}
 		report = sql.NullString{String: string(body), Valid: true}
 	}
-	queries := s.bind(tx)
-	finished, err := queries.FinishRun(ctx, sqlitedb.FinishRunParams{
+	params := sqlitedb.FinishRunParams{
 		Status:     string(c.Status),
 		Tokens:     nullInt(c.Tokens),
 		Cost:       nullFloat(c.Cost),
@@ -81,7 +83,15 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 		EndedAt:    stamp(now),
 		ID:         c.RunID,
 		FromStatus: string(runs.Running),
-	})
+	}
+	if change := c.Change; change != nil {
+		params.BaseSha = change.BaseSHA
+		params.FilesChanged = sql.NullInt64{Int64: int64(change.Files), Valid: true}
+		params.Additions = sql.NullInt64{Int64: int64(change.Additions), Valid: true}
+		params.Deletions = sql.NullInt64{Int64: int64(change.Deletions), Valid: true}
+	}
+	queries := s.bind(tx)
+	finished, err := queries.FinishRun(ctx, params)
 	if err != nil {
 		return err
 	}

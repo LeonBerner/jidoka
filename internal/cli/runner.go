@@ -49,7 +49,8 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			store := jobstore.New(db, runs)
 			runners := fleet.New(db, runs)
 			people := identity.New(db, runners)
-			saved := factory.NewStore(db, runs)
+			// Queued and running runs use snapshots, and so do the eval jobs that keep one.
+			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
 			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: saved}, loaded, options.version, log)
 			if err != nil {

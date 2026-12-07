@@ -140,29 +140,87 @@ func (e *Engine) currentConfig() *runConfig {
 // is the current config, and the error says why.
 func (e *Engine) resolveConfig(ctx context.Context, run runstore.Run) (*runConfig, error) {
 	current := e.currentConfig()
-	e.mu.RLock()
-	cached := e.configs.get(run.FactorySnapshot)
-	e.mu.RUnlock()
-	switch {
-	case run.FactorySnapshot == current.hash:
+	if run.FactorySnapshot == "" {
+		return current, errNoSnapshot
+	}
+	cfg, err := e.configByHash(ctx, run.FactorySnapshot)
+	if err != nil {
+		return current, err
+	}
+	return cfg, nil
+}
+
+var (
+	// errNoSnapshot is a run queued before runs kept a factory snapshot.
+	errNoSnapshot = errors.New("it was queued before factory snapshots")
+	// errUnreadableSnapshot is a stored snapshot this engine cannot decode, which reading it
+	// again will not change.
+	errUnreadableSnapshot = errors.New("its factory snapshot is unreadable")
+)
+
+// candidateLost is why an eval job cannot run its candidate, when reading the candidate failed
+// with err for good: it is gone or unreadable. It is "" for an error that a later read may not
+// meet, such as a database that is briefly unreachable, and the job waits for that read.
+func candidateLost(err error) string {
+	if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) && !errors.Is(err, errNoSnapshot) {
+		return ""
+	}
+	return sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err))
+}
+
+// configByHash is the config a stored snapshot encodes, from the cache when it
+// is there.
+func (e *Engine) configByHash(ctx context.Context, hash string) (*runConfig, error) {
+	if current := e.currentConfig(); current.hash == hash {
 		return current, nil
-	case run.FactorySnapshot == "":
-		return current, errors.New("it was queued before factory snapshots")
-	case cached != nil:
+	}
+	e.mu.RLock()
+	cached := e.configs.get(hash)
+	e.mu.RUnlock()
+	if cached != nil {
 		return cached, nil
 	}
-	body, err := e.Snapshots.Snapshot(ctx, run.FactorySnapshot)
+	body, err := e.Snapshots.Snapshot(ctx, hash)
 	if err != nil {
-		return current, fmt.Errorf("its factory snapshot is unavailable: %w", err)
+		return nil, fmt.Errorf("its factory snapshot is unavailable: %w", err)
 	}
-	cfg, err := decodeSnapshot(run.FactorySnapshot, body)
+	cfg, err := decodeSnapshot(hash, body)
 	if err != nil {
-		return current, fmt.Errorf("its factory snapshot is unreadable: %w", err)
+		return nil, fmt.Errorf("%w: %w", errUnreadableSnapshot, err)
 	}
 	e.mu.Lock()
 	e.configs.put(cfg)
 	e.mu.Unlock()
 	return cfg, nil
+}
+
+// Candidate is a factory that eval jobs replay past jobs with, stored as a
+// snapshot that every run of those jobs keeps.
+type Candidate struct {
+	// Hash names the candidate's snapshot. The jobs of one eval share it.
+	Hash string
+	// Snapshot stores the candidate in the transaction that creates an eval job.
+	Snapshot factory.RunSnapshot
+	// Factory is the candidate, loaded, so a caller can check its pipelines.
+	Factory *factory.Factory
+}
+
+// Candidate validates a factory's source files, as Load would, and makes the
+// snapshot eval jobs run it from: the files with today's run settings, except
+// that auto-merge is off, so every step sees JIDOKA_AUTO_MERGE=false.
+func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
+	loaded, err := factory.FromSources(files)
+	if err != nil {
+		return Candidate{}, err
+	}
+	if len(loaded.Sources) == 0 {
+		return Candidate{}, errors.New("the candidate factory has no files")
+	}
+	// The candidate is cached only once a run asks for it, after an eval job stored it.
+	e.mu.RLock()
+	cfg := newRunConfig(loaded, e.RunTimeout, e.Handle, false)
+	e.mu.RUnlock()
+	return Candidate{Hash: cfg.hash, Snapshot: e.Snapshots.ForRun(cfg.hash, cfg.body), Factory: loaded}, nil
 }
 
 // configForRun is resolveConfig, logging when it had to use the current config.

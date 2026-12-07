@@ -212,9 +212,9 @@ func (s *Store) RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, 
 	return int(running), err
 }
 
-// SnapshotsInUse lists the hashes of the factory snapshots that queued or
-// running runs were queued with, on tx. It implements factory.Runs, so a prune
-// leaves those snapshots alone.
-func (s *Store) SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, error) {
+// ActiveSnapshots lists the hashes of the factory snapshots that queued or
+// running runs were queued with, on tx. The jobs store reports them to the
+// factory's prunes, with the snapshots its eval jobs keep.
+func (s *Store) ActiveSnapshots(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	return s.bind(tx).ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }

@@ -1,6 +1,7 @@
 # internal/insights
 
-Measures what Jidoka did: the dashboard's stats, the ledger and each job's figures.
+Measures what Jidoka did: the dashboard's stats, the ledger, each job's figures and the report
+of an eval.
 
 ## Owns
 

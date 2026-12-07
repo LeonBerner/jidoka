@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,7 +25,22 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	}
 	effects = append(effects, tells(job, next, event, effects)...)
 	effects = append(effects, traces(job, next, event)...)
+	if job.Eval {
+		effects = slices.DeleteFunc(effects, reachesOutside)
+	}
 	return next, append([]Effect{logged(job, next, event, effects)}, effects...), nil
+}
+
+// reachesOutside reports an effect that acts on the world outside Jidoka: a linked job,
+// which is real work, a webhook message or a tracker update. An eval job owes none of them.
+// Its trace stays, because it is a record of the job, and so do its posts, which go in its
+// log and on an issue only when the job has one, which an eval job never does.
+func reachesOutside(effect Effect) bool {
+	switch effect.(type) {
+	case StartLinked, Notify, Tell:
+		return true
+	}
+	return false
 }
 
 // traces is the spans a traced job owes for event: the subtree of a run that ended, and the
@@ -445,7 +461,9 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 		c.message = sentence(c.message) + " " + PatchSaved
 	}
 	if e.Handover != nil {
-		if c.state == PRReady {
+		// An eval job is never merged, so nothing waits on its checks to merge it, and PR
+		// Steward, which acts on that wait, never runs it again.
+		if c.state == PRReady && !job.Eval {
 			c.shipping = e.Handover.Watch
 		}
 		if c.state == PRReady || c.state == Done {

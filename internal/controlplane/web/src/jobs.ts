@@ -186,13 +186,14 @@ export function linkParts(text = ""): LinkPart[] {
 }
 
 // Where a job came from, as the API names it: the web app, the run API, a
-// schedule, or a tracker such as Linear. A tracker added later shows its own
+// schedule, a trigger, an eval, or a tracker such as Linear. A tracker added later shows its own
 // name until it gets a label here.
 export const sourceLabels: Record<string, string> = {
   web: "Web",
   api: "API",
   schedule: "Schedule",
   trigger: "Trigger",
+  eval: "Eval",
   linear: "Linear",
   jira: "Jira",
   github: "GitHub",

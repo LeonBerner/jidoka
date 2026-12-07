@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -51,6 +52,21 @@ func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) 
 // Entries lists a job's log, oldest first.
 func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
 	return loadEntries(ctx, s.pool, jobID)
+}
+
+// Request is what a person first asked a job to do: the first request in its
+// log that says something, or its title when there is none or the log cannot
+// be read.
+func (s *Store) Request(ctx context.Context, job Job) string {
+	entries, err := s.Entries(ctx, job.ID)
+	if err == nil {
+		for _, entry := range entries {
+			if entry.Kind == EntryRequest && strings.TrimSpace(entry.Body) != "" {
+				return entry.Body
+			}
+		}
+	}
+	return job.Title
 }
 
 // insertEntry adds an entry to a job's log. An empty sourceKey stores none.

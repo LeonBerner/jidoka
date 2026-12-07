@@ -50,17 +50,21 @@ const DefaultIdleTimeout = 15 * time.Minute
 // RunRequest is everything a runner needs to start one run. It carries no
 // secrets beyond ForgeToken. The steps run in order in one empty workspace.
 type RunRequest struct {
-	RunID       string            `json:"run_id"`
-	JobID       string            `json:"job_id"`
-	ParentJobID string            `json:"parent_job_id,omitempty"`
-	MergeSHA    string            `json:"merge_sha,omitempty"`
-	Pipeline    string            `json:"pipeline"`
-	Repository  string            `json:"repository"`
-	Branch      string            `json:"branch"`
-	BaseBranch  string            `json:"base_branch,omitempty"`
-	Vars        map[string]string `json:"vars,omitempty"`
-	Inputs      map[string]string `json:"inputs,omitempty"`
-	Prompt      string            `json:"prompt"`
+	RunID       string `json:"run_id"`
+	JobID       string `json:"job_id"`
+	ParentJobID string `json:"parent_job_id,omitempty"`
+	MergeSHA    string `json:"merge_sha,omitempty"`
+	Pipeline    string `json:"pipeline"`
+	Repository  string `json:"repository"`
+	Branch      string `json:"branch"`
+	BaseBranch  string `json:"base_branch,omitempty"`
+	// BaseSHA is the commit the job starts from in place of BaseBranch's tip,
+	// such as the commit an eval job's original job started from. Steps get it
+	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
+	BaseSHA string            `json:"base_sha,omitempty"`
+	Vars    map[string]string `json:"vars,omitempty"`
+	Inputs  map[string]string `json:"inputs,omitempty"`
+	Prompt  string            `json:"prompt"`
 	// Files are the factory's prompts and scripts, by a path FilePath
 	// matches, such as prompts/plan.md. They are written to the control
 	// directory.

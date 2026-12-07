@@ -62,6 +62,8 @@ type Querier interface {
 	// The jobs of a filter that are working, waiting or in review, oldest first.
 	ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error)
 	ListChildJobs(ctx context.Context, parentJobID string) ([]Job, error)
+	// The eval jobs that keep a factory snapshot, oldest first: the jobs of one eval.
+	ListEvalJobs(ctx context.Context, factorySnapshot string) ([]Job, error)
 	// How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
 	ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error)
 	// The most recently updated jobs of a filter that are none of working, waiting or in review.
@@ -83,6 +85,8 @@ type Querier interface {
 	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
 	ListJobsWithEvents(ctx context.Context) ([]string, error)
+	// The factory snapshots that jobs keep for every run, which eval jobs do.
+	ListKeptSnapshots(ctx context.Context) ([]string, error)
 	// The facts of the jobs whose pull request merged at or after a time, in the order they were
 	// made. An empty repo matches all.
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)

@@ -24,6 +24,45 @@ func (q *Queries) DeleteCheckpoints(ctx context.Context, runIds string) (int64, 
 	return result.RowsAffected()
 }
 
+const listJobChanges = `-- name: ListJobChanges :many
+SELECT job_id, base_sha, CAST(files_changed AS BIGINT) AS files_changed, CAST(additions AS BIGINT) AS additions, CAST(deletions AS BIGINT) AS deletions
+FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND files_changed IS NOT NULL
+ORDER BY job_id, seq, id
+`
+
+type ListJobChangesRow = sqlitedb.ListJobChangesRow
+
+// The change each run of a JSON array of jobs measured, each job's oldest run first. A run
+// that measured none is left out.
+func (q *Queries) ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJobChanges, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobChangesRow
+	for rows.Next() {
+		var i ListJobChangesRow
+		if err := rows.Scan(
+			&i.JobID,
+			&i.BaseSha,
+			&i.FilesChanged,
+			&i.Additions,
+			&i.Deletions,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobTotals = `-- name: ListJobTotals :many
 SELECT job_id, CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens, CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost, CAST(COUNT(cost) AS BIGINT) AS costed
 FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))

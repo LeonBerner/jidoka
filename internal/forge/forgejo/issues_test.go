@@ -58,7 +58,7 @@ func newTracking(t *testing.T) *tracking {
 		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, DefaultPipeline: "default", Repositories: []string{watched}},
 		Intake: &sources.Intake{
 			Store:           store,
-			FactoryStore:    factory.NewStore(db, runs),
+			FactoryStore:    factory.NewStore(db, store),
 			DefaultPipeline: "default",
 			Repositories:    []string{watched},
 			Pipelines:       func(name string) (factory.Pipeline, bool) { return factory.Pipeline{Name: name}, name == "default" },

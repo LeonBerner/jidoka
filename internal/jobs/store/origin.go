@@ -20,13 +20,16 @@ const (
 	OriginSchedule = "schedule"
 	// OriginTrigger is a child job started by a trigger step or on_merge.
 	OriginTrigger = "trigger"
+	// OriginEval is an eval job, which replays another job with a candidate
+	// factory. It is also the job's source.
+	OriginEval = "eval"
 )
 
 // fromTracker reports whether a job with this origin came from an issue tracker, which has
 // the tracker's name for its origin.
 func fromTracker(origin string) bool {
 	switch origin {
-	case OriginWeb, OriginAPI, OriginMCP, OriginSchedule, OriginTrigger, "":
+	case OriginWeb, OriginAPI, OriginMCP, OriginSchedule, OriginTrigger, OriginEval, "":
 		return false
 	}
 	return true

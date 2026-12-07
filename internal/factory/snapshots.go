@@ -63,9 +63,13 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 	return body, err
 }
 
-// PruneSnapshots deletes the snapshots that no queued or running run refers
+// PruneSnapshots deletes the snapshots that the store's users do not refer
 // to, except keep and those used within SnapshotGrace. It returns how many it
 // deleted.
+//
+// An eval job keeps its snapshot from creation until it is deleted, and it
+// stores or touches the snapshot in the transaction that inserts it, just as a
+// queue does, so the argument below holds for it too.
 //
 // It asks which snapshots runs use first, and then deletes the stale ones one
 // at a time. Each DELETE repeats the used_at test, and that keeps a snapshot
@@ -81,11 +85,11 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) {
 	var deleted int64
 	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
-		inUse, err := s.runs.SnapshotsInUse(ctx, tx)
+		inUse, err := s.users.SnapshotsInUse(ctx, tx)
 		if err != nil {
 			return err
 		}
-		used := make(map[string]bool, len(inUse))
+		used := map[string]bool{}
 		for _, hash := range inUse {
 			used[hash] = true
 		}

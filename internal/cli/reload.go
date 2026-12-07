@@ -3,33 +3,22 @@ package cli
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
 )
 
-const (
-	controlPlaneStateFile = "control-plane.json"
-	reloadTimeout         = 30 * time.Second
-)
+const controlPlaneStateFile = "control-plane.json"
 
 type controlPlaneState struct {
 	URL      string `json:"url"`
@@ -156,65 +145,12 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 }
 
 func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken string) error {
-	targetURL := strings.TrimSpace(flagURL)
-	if targetURL == "" {
-		targetURL = strings.TrimSpace(os.Getenv("JIDOKA_URL"))
+	plane, err := dialControlPlane(ctx, options, flagURL, flagToken, "reload")
+	if err != nil {
+		return err
 	}
-	authToken := strings.TrimSpace(flagToken)
-	if authToken == "" {
-		authToken = strings.TrimSpace(os.Getenv("JIDOKA_TOKEN"))
-	}
-
-	var dbPath string
-	if targetURL == "" || authToken == "" {
-		if state, ok := findControlPlaneState(options.configPath); ok {
-			if targetURL == "" {
-				targetURL = state.URL
-			}
-			dbPath = state.Database
-		}
-		if targetURL == "" || (authToken == "" && dbPath == "") {
-			cfg, err := config.LoadConfig(options.configPath)
-			if err != nil {
-				return err
-			}
-			if targetURL == "" {
-				targetURL = controlPlaneURL(cfg.Server.Listen, cfg.Server.TLSCert != "")
-			}
-			if dbPath == "" {
-				dbPath = cfg.Server.Database
-			}
-		}
-	}
-
-	parsed, err := url.Parse(targetURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return fmt.Errorf("invalid control plane URL %q", targetURL)
-	}
-	targetURL = strings.TrimRight(targetURL, "/")
-
-	if authToken == "" {
-		db, err := database.Open(dbPath)
-		if err != nil {
-			return err
-		}
-		defer db.Close()
-		store := identityOn(db)
-		ephemeralName, err := newReloadTokenName()
-		if err != nil {
-			return err
-		}
-		created, err := store.CreateToken(ctx, ephemeralName, identity.RoleOperator)
-		if err != nil {
-			return fmt.Errorf("create reload token: %w", err)
-		}
-		defer func() {
-			_ = store.DeleteToken(context.WithoutCancel(ctx), ephemeralName)
-		}()
-		authToken = created
-	}
-
-	result, err := postReload(ctx, targetURL, authToken)
+	defer plane.close()
+	result, err := postReload(ctx, plane)
 	if err != nil {
 		return err
 	}
@@ -222,28 +158,14 @@ func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken 
 	return nil
 }
 
-func newReloadTokenName() (string, error) {
-	buf := make([]byte, 8)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return "reload-" + hex.EncodeToString(buf), nil
-}
-
 // postReload asks the control plane to reload, through PipelineService.Reload.
-func postReload(ctx context.Context, baseURL, token string) (*jidokav1.ReloadResponse, error) {
-	client := jidokav1connect.NewPipelineServiceClient(&http.Client{Timeout: reloadTimeout}, baseURL+"/api")
+func postReload(ctx context.Context, plane controlPlane) (*jidokav1.ReloadResponse, error) {
+	client := jidokav1connect.NewPipelineServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api")
 	request := connect.NewRequest(&jidokav1.ReloadRequest{})
-	request.Header().Set("Authorization", "Bearer "+token)
+	plane.authorize(request)
 	response, err := client.Reload(ctx, request)
 	if err != nil {
-		switch connect.CodeOf(err) {
-		case connect.CodeUnknown, connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeCanceled:
-			return nil, fmt.Errorf("could not reach control plane at %s: %w", baseURL, err)
-		}
-		var failure *connect.Error
-		errors.As(err, &failure)
-		return nil, errors.New(failure.Message())
+		return nil, plane.failed(err)
 	}
 	return response.Msg, nil
 }

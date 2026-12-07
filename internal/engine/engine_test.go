@@ -49,7 +49,7 @@ func newEngine(t *testing.T) *Engine {
 	return New(Options{
 		Store:      store,
 		Runs:       runStore,
-		Snapshots:  factory.NewStore(db, runStore),
+		Snapshots:  factory.NewStore(db, store),
 		Factory:    &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
 		RunTimeout: time.Hour,
 		Handle:     "jidoka-bot",

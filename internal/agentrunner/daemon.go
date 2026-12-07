@@ -259,6 +259,7 @@ func (d *Daemon) report(ctx context.Context, runID string, result runner.RunResu
 		GateDetails: result.GateDetails,
 		Checkpoint:  result.Checkpoint,
 		Triggers:    result.Triggers,
+		Change:      result.Change,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
 	attemptTimeout := d.completionTimeout()

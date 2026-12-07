@@ -3,6 +3,7 @@ package runnerv1
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -23,6 +24,27 @@ func BaseRef(baseBranch string) string {
 		return DefaultBaseRef
 	}
 	return "origin/" + baseBranch
+}
+
+var fullCommitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// ValidateBaseSHA validates an optional commit a job starts from in place of
+// its base branch's tip. It must be a full SHA-1 or SHA-256 commit name in
+// lowercase hex, as git rev-parse prints it.
+func ValidateBaseSHA(sha string) error {
+	if sha == "" || fullCommitSHA.MatchString(sha) {
+		return nil
+	}
+	return fmt.Errorf("base commit %q is not a full commit SHA", sha)
+}
+
+// RunBaseRef is what a run's steps branch from and diff against: the commit
+// the job starts from when it has one, and else BaseRef(baseBranch).
+func RunBaseRef(baseBranch, baseSHA string) string {
+	if baseSHA != "" {
+		return baseSHA
+	}
+	return BaseRef(baseBranch)
 }
 
 // ValidateBaseBranch validates an optional git branch name for base_branch.
