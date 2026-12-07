@@ -81,10 +81,7 @@ const (
 // runPRChecks checks open pull requests every PRInterval until ctx ends. After
 // a failure it waits twice as long as before, up to five minutes.
 func (e *Engine) runPRChecks(ctx context.Context) {
-	interval := e.PRInterval
-	if interval <= 0 {
-		interval = defaultPRInterval
-	}
+	interval := e.prInterval()
 	wait := interval
 	for {
 		if !e.wait(ctx, wait) {
@@ -101,6 +98,14 @@ func (e *Engine) runPRChecks(ctx context.Context) {
 			wait = interval
 		}
 	}
+}
+
+// prInterval is the time between two looks at an open pull request.
+func (e *Engine) prInterval() time.Duration {
+	if e.PRInterval <= 0 {
+		return defaultPRInterval
+	}
+	return e.PRInterval
 }
 
 func (e *Engine) wait(ctx context.Context, d time.Duration) bool {

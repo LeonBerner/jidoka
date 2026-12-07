@@ -18,5 +18,8 @@ func (e *Engine) expireLeases(ctx context.Context) error {
 	if len(expired) > 0 {
 		fmt.Fprintf(e.Log, "jidoka: %d runs lost their lease and were interrupted\n", len(expired))
 	}
+	for _, jobID := range expired {
+		e.changed(jobID)
+	}
 	return nil
 }
