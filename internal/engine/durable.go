@@ -278,7 +278,7 @@ func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 			return "", err
 		}
 		if next.Ended {
-			return "ended", nil
+			return "the job ended", nil
 		}
 		if next.Failed {
 			failures++
@@ -293,7 +293,7 @@ func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 			return "", err
 		}
 	}
-	return "stepped enough", nil
+	return "the history is full", nil
 }
 
 // backoff doubles wait for each failed step in a row, up to maxPRBackoff.

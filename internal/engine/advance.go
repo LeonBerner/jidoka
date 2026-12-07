@@ -78,7 +78,11 @@ func (d *Durable) advanceJob(ctx context.Context, jobID string) next {
 	if err != nil {
 		return d.failed(ctx, jobID, wait, err)
 	}
-	if moved, err := d.engine.Store.Job(ctx, jobID); err != nil || awaiting(moved) != waitingFor {
+	moved, err := d.engine.Store.Job(ctx, jobID)
+	switch {
+	case err != nil:
+		return d.failed(ctx, jobID, wait, err)
+	case awaiting(moved) != waitingFor:
 		return next{}
 	}
 	return next{Wait: wait}
