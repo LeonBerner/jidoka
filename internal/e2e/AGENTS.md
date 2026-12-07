@@ -15,9 +15,13 @@ End-to-end tests of the whole run path. It holds only tests.
   `jidoka` that `TestMain` builds from this tree. A change to the shipped pipelines shows up here.
 - Waits run until just before the test binary's deadline (`waitDeadline`), not for a fixed time,
   and fail at once when a job ends in another final state (`waitForState`, `eventually`).
+- A scenario of the orchestrator's (a gate, a wait for checks and the merge, a rerun, a cancel)
+  runs once against each orchestrator, through `forEachOrchestrator`, so the durable one keeps
+  the built-in engine's behaviour. Such a scenario starts and signals jobs through the API, as a
+  person does, so it goes through the orchestrator.
 - Test files may import across the dependency rule; `internal/archtest` leaves them out.
 
 ## Tests
 
-- `GIT_CONFIG_GLOBAL=/dev/null go test ./internal/e2e` (e2e). The variable is needed only on a
-  machine that signs commits. It builds `cmd/jidoka` first and needs `git`.
+- `go test ./internal/e2e` (e2e). It builds `cmd/jidoka` first and needs `git`. `TestMain` sets
+  `GIT_CONFIG_GLOBAL` to `/dev/null`, so a machine that signs commits runs it as CI does.

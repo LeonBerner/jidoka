@@ -83,7 +83,7 @@ func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	wg.Add(7)
 	go func() {
 		defer wg.Done()
-		s.engine.Run(ctx)
+		s.drive(ctx)
 	}()
 	go func() {
 		defer wg.Done()

@@ -68,10 +68,16 @@ type Server struct {
 	// factory field is the factory loaded from disk.
 	factoryStore *factory.Store
 	engine       *engine.Engine
-	// orchestrator starts, signals and cancels jobs. It is the engine.
+	// orchestrator starts, signals and cancels jobs: the engine, or the durable
+	// orchestrator when server.orchestrator names it.
 	orchestrator orchestrator.Orchestrator
-	intake       *sources.Intake
-	schedule     *sources.Schedule
+	// drive moves the jobs on the leader: the engine's loops, or the durable
+	// orchestrator's workflows.
+	drive func(context.Context)
+	// durable is the durable orchestrator, or nil.
+	durable  *engine.Durable
+	intake   *sources.Intake
+	schedule *sources.Schedule
 	// feed tells the streams that watch jobs what the stores committed.
 	feed    *feed
 	version string
@@ -281,7 +287,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		PublicURL: jidokaConfig.Server.PublicURL,
 		Log:       log,
 	})
-	intake.Orchestrator = jobEngine
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
 		return nil, err
@@ -294,6 +299,16 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
+	var orchestrate orchestrator.Orchestrator = jobEngine
+	drive := jobEngine.Run
+	var durable *engine.Durable
+	if jidokaConfig.Server.Orchestrator == config.OrchestratorDurable {
+		if durable, err = engine.NewDurable(jobEngine, jidokaConfig.Server.Database); err != nil {
+			return nil, err
+		}
+		orchestrate, drive = durable, durable.Run
+	}
+	intake.Orchestrator = orchestrate
 	schedule := sources.NewSchedule(store, stores.Factory, loaded.Automations, log)
 	schedule.Intake = intake
 	server = &Server{
@@ -313,7 +328,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		fleet:                stores.Fleet,
 		factoryStore:         stores.Factory,
 		engine:               jobEngine,
-		orchestrator:         jobEngine,
+		orchestrator:         orchestrate,
+		drive:                drive,
+		durable:              durable,
 		forges:               forges,
 		intake:               intake,
 		schedule:             schedule,
@@ -678,6 +695,9 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 
 // Serve runs the API and the engine until ctx ends.
 func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
+	if s.durable != nil {
+		defer s.durable.Close()
+	}
 	cfg := s.state().config
 	listener, err := net.Listen("tcp", cfg.Server.Listen)
 	if err != nil {

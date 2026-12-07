@@ -354,6 +354,7 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:9999
   database: .jidoka/other.db
+  orchestrator: durable
   factory: factory
   default_pipeline: default
   tls_cert: cert.pem
@@ -370,7 +371,7 @@ github:
 	if status != http.StatusOK {
 		t.Fatalf("reload failed: %d %q", status, errMsg)
 	}
-	wantRestart := []string{"server.listen", "server.database", "server.tls_cert", "server.tls_key"}
+	wantRestart := []string{"server.listen", "server.database", "server.orchestrator", "server.tls_cert", "server.tls_key"}
 	if !slices.Equal(res.RestartNeeded, wantRestart) {
 		t.Fatalf("restart_needed = %v, want %v", res.RestartNeeded, wantRestart)
 	}
@@ -380,7 +381,7 @@ github:
 
 	// Restart-only fields kept their startup values on the live server.
 	cur := rf.server.state().config.Server
-	if cur.Listen != origState.Listen || cur.Database != origState.Database || cur.TLSCert != origState.TLSCert || cur.TLSKey != origState.TLSKey {
+	if cur.Listen != origState.Listen || cur.Database != origState.Database || cur.Orchestrator != origState.Orchestrator || cur.TLSCert != origState.TLSCert || cur.TLSKey != origState.TLSKey {
 		t.Fatalf("restart-only settings were mutated: got %+v, want %+v", cur, origState)
 	}
 

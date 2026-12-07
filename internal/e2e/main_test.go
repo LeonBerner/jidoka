@@ -13,6 +13,13 @@ import (
 var jidokaBin string
 
 func TestMain(m *testing.M) {
+	// Git in the tests' repositories, the steps' included, ignores the
+	// machine's global configuration, so one that signs every commit runs
+	// them as CI does.
+	if err := os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	directory, err := os.MkdirTemp("", "jidoka-e2e-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
