@@ -7,7 +7,8 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 - `internal/engine`: assigning runs to runners, leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, and the worker that delivers the outbox: child-job
-  triggers, Jidoka's messages on issues and the `notify.webhook` post.
+  triggers, Jidoka's messages on issues, the `notify.webhook` post and what jobs tell their
+  issue trackers.
   It owns no table: it works through the jobs store, the runs store and the factory store.
 
 ## Invariants
@@ -31,6 +32,15 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   The store's `OnChange` hook calls `Wake`, so a commit that wrote a row is delivered at once.
   A kind with no sender is not claimed, and a webhook row with no `notify.webhook` is delivered
   as a no-op.
+- A `tracker` row finds its tracker by the job's source and scope (`Options.Trackers` is read at
+  each delivery, so a reload applies) and makes the call the milestone names, with the row's key.
+  Linear derives a comment ID from the key, so a repeat is refused and counts as sent; GitHub
+  Issues and Forgejo comments take no key. The sender is registered only while a tracker is
+  configured, so rows wait untouched until one is. A row whose tracker is not among them fails
+  with the reason kept, and is retried with backoff. A job's tracker rows go in order: one
+  waits for the earlier rows of its job, so a merge never overtakes a start that failed. What
+  depends on live config, the pull request's link and the job page's URL, is read when the row
+  is sent (`tracker_outbox_test.go`).
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 

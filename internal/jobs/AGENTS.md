@@ -7,7 +7,7 @@ A job's lifecycle, and the store that records it.
 - `internal/jobs`: the job state machine. `Decide(job, event, now)` returns the next job and its
   effects, with no I/O.
 - `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `outbox`,
-  `tracker_reports`, `human_touches` and `source_cursors`, and the transactions that change a
+  `human_touches` and `source_cursors`, and the transactions that change a
   job and its runs together.
 
 ## Invariants
@@ -26,7 +26,7 @@ A job's lifecycle, and the store that records it.
   the job page and the stats read tables that `jidoka admin rebuild-projections`
   (`Store.RebuildProjections`) can rebuild from the log alone. A migration that adds, renames or
   drops a column of either table must also rewrite the snapshots. `job_entries`,
-  `outbox`, `tracker_reports`, `source_cursors` and the runs are not projections.
+  `outbox`, `source_cursors` and the runs are not projections.
 - `Store.OnChange` is called once for each change a transaction made, only after it commits and
   never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
   run), and `DeleteJob` (job). A change that writes the job's log or a run's lifecycle marks the
@@ -40,8 +40,15 @@ A job's lifecycle, and the store that records it.
   and a second write of the same effect adds none. A job's `Post` effect writes a `message`
   row only when the job has an issue, `StartLinked` a `trigger` row for each trigger, and
   `Notify` a `webhook` row whose payload holds the job's metadata and the gate's static
-  message, never its prompt, details or output. The store only claims, marks and retries
-  rows; the engine delivers them ([engine](../engine/AGENTS.md)).
+  message, never its prompt, details or output. `Tell` writes a `tracker` row for a job that came
+  from a tracker (its origin and source are the tracker's name and its request key is
+  `<source>:<issue>`): `Decide` returns one for each milestone a move reaches, and `CreateJob`
+  writes the start of a new job, because creation is not an event `Decide` takes. A milestone
+  is told when the job reaches it, so a rerun tells its start again. The payload holds the
+  issue, the milestone, the pull request's number and the text that comes with it, and what
+  depends on live config is read when the row is sent. The store only claims, marks and retries
+  rows, and sends a job's `tracker` rows in order; the engine delivers them
+  ([engine](../engine/AGENTS.md)).
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff.

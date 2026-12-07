@@ -79,9 +79,10 @@ type Tracker interface {
 - It caps jobs per hour.
 - It starts each job through the one intake path, with the tracker's name as the job's
   intake and source and `Assignment.URL` as its link.
-- It writes each job's news back once (In Progress, the pull request, Done on merge, the
-  result or the failure) and records what it wrote in `tracker_reports`. Pull request links
-  come from the forge that hosts the job's repository.
+- It does not write a job's news back itself. The jobs store writes each milestone (In Progress,
+  the pull request, Done on merge, the result or the failure) as an outbox row with the event
+  that reaches it, and the engine delivers it. Pull request links come from the forge that hosts
+  the job's repository, read when the row is sent.
 - It tells an allowed person when their issue maps to no repository, in the words of the
   tracker's `Unrouted`, which names the config that connects one.
 - It runs a job again when an allowed person replies on its issue, and cancels a job whose
