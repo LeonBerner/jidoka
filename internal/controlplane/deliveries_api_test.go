@@ -22,15 +22,27 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, err := f.store.Deliveries(t.Context(), job.ID)
-	if err != nil || len(rows) != 3 {
-		t.Fatalf("rows = %+v, err = %v", rows, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	greeting, failing, refused := rows[0], rows[1], rows[2]
+	// The job comes from a GitHub issue, so it owes the issue two comments, the tracker
+	// its start and its failure, and the webhook its failure.
+	byKind := map[string][]jobstore.Delivery{}
+	for _, row := range rows {
+		byKind[row.Kind] = append(byKind[row.Kind], row)
+	}
+	if len(byKind["message"]) != 2 || len(byKind["webhook"]) != 1 || len(byKind["tracker"]) != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	greeting, failing, refused := byKind["message"][0], byKind["message"][1], byKind["webhook"][0]
 	retryAt := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
 
-	// The greeting arrived. One comment failed once and will be tried again. The webhook was refused for good.
-	if err := f.store.MarkDelivered(t.Context(), greeting); err != nil {
-		t.Fatal(err)
+	// The greeting and the tracker's updates arrived. One comment failed once and will be
+	// tried again. The webhook was refused for good.
+	for _, arrived := range append([]jobstore.Delivery{greeting}, byKind["tracker"]...) {
+		if err := f.store.MarkDelivered(t.Context(), arrived); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := f.store.RetryDelivery(t.Context(), failing, "502 Bad Gateway", retryAt); err != nil {
 		t.Fatal(err)
