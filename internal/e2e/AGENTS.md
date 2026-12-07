@@ -19,6 +19,10 @@ End-to-end tests of the whole run path. It holds only tests.
   runs once against each orchestrator, through `forEachOrchestrator`, so the durable one keeps
   the built-in engine's behaviour. Such a scenario starts and signals jobs through the API, as a
   person does, so it goes through the orchestrator.
+- `crash_test.go` runs the control plane as `jidoka start`, a process of its own on SQLite with
+  the durable orchestrator, and kills it with SIGKILL during a gate wait and during a wait for
+  checks. The restarted process becomes leader only once the killed one's 45 s lease runs out,
+  and the wait for checks lasts the default PR interval, a minute, so each test takes about that.
 - Test files may import across the dependency rule; `internal/archtest` leaves them out.
 
 ## Tests
