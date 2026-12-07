@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -138,5 +139,32 @@ steps:
 			history, err := s.runs.ForJob(t.Context(), job.ID)
 			return err == nil && len(history) == 1 && history[0].Status == runs.Cancelled
 		})
+	})
+}
+
+// A run whose step fails is retried after its pipeline's backoff, and the job
+// ends as its retry does.
+func TestAFailedRunIsRetriedAfterItsBackoff(t *testing.T) {
+	forEachOrchestrator(t, func(t *testing.T, orchestrator string) {
+		output := t.TempDir()
+		s := startWith(t, options{orchestrator: orchestrator, factory: func(t *testing.T, directory string) {
+			writeFile(t, filepath.Join(directory, "pipelines", "flaky.yaml"), fmt.Sprintf(`description: Test.
+timeout: 5m
+retry:
+  run_failed: { retries: 1, backoff: 1s }
+steps:
+  - name: flaky
+    run: test -f %[1]s/failed || { touch %[1]s/failed; exit 1; }
+`, output), 0o600)
+		}})
+		job := s.startJob(t, "api:flaky", "flaky")
+		s.waitForState(t, job.ID, jobs.Done)
+		history, err := s.runs.ForJob(t.Context(), job.ID)
+		if err != nil || len(history) != 2 || history[0].Status != runs.Failed || history[1].Status != runs.Succeeded {
+			t.Fatalf("runs = %+v, err = %v; want a failed run and its retry", history, err)
+		}
+		if waited := history[1].StartedAt.Sub(*history[0].EndedAt); waited < time.Second {
+			t.Fatalf("the retry started %s after the failed run ended, before its 1s backoff", waited)
+		}
 	})
 }

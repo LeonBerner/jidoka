@@ -516,29 +516,10 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	if run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}
+	later(e, time.Minute)
 	second := assignRun(t, e)
 	if second.RunID == first.RunID {
 		t.Fatal("run ID reused")
-	}
-}
-
-func TestALostRunnerIsRetriedAtMostThreeTimes(t *testing.T) {
-	e := newEngine(t)
-	job := newJob(t, e, "api")
-	for range maxAttempts {
-		request := assignRun(t, e)
-		if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if got := state(t, e, job.ID); got != jobs.Failed {
-		t.Fatalf("state = %s", got)
-	}
-	if message := lastMessage(t, e, job.ID); !strings.Contains(message, "Stopped after 3 attempts") {
-		t.Fatalf("message = %q", message)
 	}
 }
 

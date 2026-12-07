@@ -31,8 +31,13 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	if err != nil || run.Status != runs.Interrupted {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
-	if got := state(t, e, job.ID); got != jobs.Working {
-		t.Fatalf("state = %s", got)
+	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.RunnerLost] != 1 {
+		t.Fatalf("job = %+v, want working, retrying after a lost runner", got)
+	}
+	noRunQueued(t, e, "the backoff after a lost runner has not passed")
+	later(e, time.Minute)
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 	replacement, err := e.Assign(t.Context(), "runner-2", []string{"steps"}, nil, false)
 	if err != nil || replacement == nil || replacement.RunID == lost.RunID || replacement.Branch != lost.Branch {

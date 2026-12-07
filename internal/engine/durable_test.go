@@ -71,6 +71,10 @@ func (d durableDatabase) engine(t *testing.T) *Engine {
 			"default":       testPipeline(),
 			"gated":         gatedPipeline("gated", 0),
 			"gated-briefly": gatedPipeline("gated-briefly", 5*time.Second),
+			"retrying": retryingPipeline("retrying", factory.Retry{
+				RunnerLost: every(2, 100*time.Millisecond),
+				RunFailed:  every(1, time.Second),
+			}),
 		}},
 		RunTimeout: time.Hour,
 		Handle:     "jidoka-bot",
@@ -409,6 +413,48 @@ func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
 	if after := workflowsOf(t, secondLeader, job.ID); len(after) != 1 || after[0].ID != before || after[0].ExecutorID != durableExecutor {
 		t.Fatalf("workflow before = %s, after = %+v; want the same one", before, after)
 	}
+}
+
+// A failed run is retried once its backoff has passed, and not before, and
+// the job fails when its retry fails too.
+func TestADurableJobRetriesAFailedRunAfterItsBackoff(t *testing.T) {
+	db := newDurableDatabase(t)
+	e := db.engine(t)
+	d := db.durable(t, e)
+	lead(t, d)
+	job := startDurableJob(t, d, "retrying")
+	failRun(t, e, claim(t, e))
+	waiting := jobOf(t, e, job.ID)
+	if waiting.State != jobs.Working || waiting.Retried[jobs.RunFailed] != 1 || waiting.RetryAt == nil {
+		t.Fatalf("job after the failed run = %+v, want working and waiting to retry", waiting)
+	}
+	retry := claim(t, e)
+	if handedOut := time.Now(); handedOut.Before(*waiting.RetryAt) {
+		t.Fatalf("the retry was handed out at %s, before its backoff ended at %s", handedOut, waiting.RetryAt)
+	}
+	failRun(t, e, retry)
+	reaches(t, e, job.ID, jobs.Failed)
+	ends(t, d, job.ID)
+	if history, err := e.Runs.ForJob(t.Context(), job.ID); err != nil || len(history) != 2 {
+		t.Fatalf("runs = %+v, err = %v; want the run and its one retry", history, err)
+	}
+}
+
+// A job whose runner is lost runs three times in all, as its pipeline says.
+func TestADurableJobStopsWhenItsRunnerIsLostOnceTooOften(t *testing.T) {
+	db := newDurableDatabase(t)
+	e := db.engine(t)
+	d := db.durable(t, e)
+	lead(t, d)
+	job := startDurableJob(t, d, "retrying")
+	for range 3 {
+		loseRunner(t, e, claim(t, e))
+	}
+	reaches(t, e, job.ID, jobs.Failed)
+	if message := lastMessage(t, e, job.ID); message != "Stopped after 3 attempts, because the runner was lost each time." {
+		t.Fatalf("message = %q", message)
+	}
+	ends(t, d, job.ID)
 }
 
 func TestBackoffDoublesEachFailureUpToTheMost(t *testing.T) {

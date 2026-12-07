@@ -678,7 +678,7 @@ func testPRStewardRetriesAFailedCheckAndMerges(t *testing.T, orchestrator string
 	job := s.startJob(t, "api:1", "default")
 	eventually(t, "steward requeue", func() bool {
 		got, err := s.store.Job(t.Context(), job.ID)
-		return err == nil && got.StewardRetries == 1
+		return err == nil && got.Retried[jobs.ChecksFailed] == 1
 	})
 	// Once the steward follow-up run starts, turn CI green so the updated PR merges.
 	eventually(t, "second run to start", func() bool {
@@ -694,7 +694,7 @@ func testPRStewardRetriesAFailedCheckAndMerges(t *testing.T, orchestrator string
 		t.Fatalf("steward prompt missing expected instructions:\n%s", prompt)
 	}
 	got, err := s.store.Job(t.Context(), job.ID)
-	if err != nil || got.StewardRetries != 1 {
+	if err != nil || got.Retried[jobs.ChecksFailed] != 1 {
 		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 	stats, err := insights.New(s.store, s.runs).Stats(t.Context(), 7, "")

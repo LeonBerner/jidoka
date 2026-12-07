@@ -79,23 +79,6 @@ func (q *Queries) CountActiveRuns(ctx context.Context, arg CountActiveRunsParams
 	return column_1, err
 }
 
-const countAgentRunsSince = `-- name: CountAgentRunsSince :one
-SELECT CAST(COUNT(*) AS BIGINT) FROM runs r WHERE r.job_id = ?1 AND r.kind = ?2 AND r.seq >= (SELECT s.seq FROM runs s WHERE s.id = ?3)
-`
-
-type CountAgentRunsSinceParams struct {
-	JobID string
-	Kind  string
-	Since string
-}
-
-func (q *Queries) CountAgentRunsSince(ctx context.Context, arg CountAgentRunsSinceParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countAgentRunsSince, arg.JobID, arg.Kind, arg.Since)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countRunningOn = `-- name: CountRunningOn :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE runner = ?1 AND status = ?2
 `

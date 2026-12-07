@@ -14,7 +14,6 @@ type Querier interface {
 	// Takes a queued run, and takes none when another claim got there first.
 	ClaimRun(ctx context.Context, arg ClaimRunParams) (int64, error)
 	CountActiveRuns(ctx context.Context, arg CountActiveRunsParams) (int64, error)
-	CountAgentRunsSince(ctx context.Context, arg CountAgentRunsSinceParams) (int64, error)
 	CountRunningOn(ctx context.Context, arg CountRunningOnParams) (int64, error)
 	// Deletes the checkpoints of a JSON array of run IDs.
 	DeleteCheckpoints(ctx context.Context, runIds string) (int64, error)

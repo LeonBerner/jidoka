@@ -418,24 +418,20 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		}
 	})
 
-	t.Run("lost runner maxAttempts in Tick", func(t *testing.T) {
+	t.Run("lost runner retries used up", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, ""
 		job := newPrivateJob(t, e, "Lost runner")
-		for range maxAttempts {
-			run := assignRun(t, e)
-			if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-				t.Fatal(err)
-			}
+		for range 2 {
+			loseRunner(t, e, assignRun(t, e))
+			later(e, time.Minute)
 		}
 		deliver(t, e)
 		if len(spy.snapshot()) != 0 {
-			t.Fatalf("notified before max attempts reached")
+			t.Fatalf("notified before the retries were used up")
 		}
-		if err := e.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		loseRunner(t, e, assignRun(t, e))
 		deliver(t, e)
 		posts := spy.snapshot()
 		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Failed) {

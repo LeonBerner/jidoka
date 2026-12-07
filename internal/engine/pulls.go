@@ -265,13 +265,14 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		return err
 	}
 	if look.Steward != nil {
-		maxRetries := e.stewardRetries()
-		if maxRetries > 0 && job.StewardRetries < maxRetries {
-			attempt := job.StewardRetries + 1
+		policy := e.retryPolicies(e.currentFactory(), job.Agent)[jobs.ChecksFailed]
+		maxRetries := policy.Retries
+		if maxRetries > 0 && job.Retried[jobs.ChecksFailed] < maxRetries {
+			attempt := job.Retried[jobs.ChecksFailed] + 1
 			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, job.BaseBranch, look.Steward)
 			_, requeued, err := e.Store.StewardRequeue(ctx, job, jobstore.StewardRequeueRequest{
-				MaxRetries: maxRetries,
-				Prompt:     prompt,
+				Retry:  policy,
+				Prompt: prompt,
 			})
 			if err != nil {
 				return err
@@ -286,15 +287,15 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 				current.State != jobs.PRReady ||
 				current.Shipping == "" ||
 				!sameTime(current.PRStateAt, job.PRStateAt) ||
-				current.StewardRetries < maxRetries {
+				current.Retried[jobs.ChecksFailed] < maxRetries {
 				return nil
 			}
 			job = current
 		}
-		if maxRetries > 0 && job.StewardRetries >= maxRetries {
+		if maxRetries > 0 && job.Retried[jobs.ChecksFailed] >= maxRetries {
 			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward retries exhausted (%d/%d): %s\n",
-				job.ID, number, job.StewardRetries, maxRetries, look.Log)
-			look.Message = stewardExhaustedMessage(look.Message, job.StewardRetries, maxRetries)
+				job.ID, number, job.Retried[jobs.ChecksFailed], maxRetries, look.Log)
+			look.Message = stewardExhaustedMessage(look.Message, job.Retried[jobs.ChecksFailed], maxRetries)
 			look.Log = ""
 		}
 	}

@@ -234,14 +234,17 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	// increments steward_retries, records EntryCI, and adds no human_touches.
 	now = now.Add(time.Minute)
 	updated, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
-		MaxRetries: 2,
-		Prompt:     `PR Steward (attempt 1/2): check "test" failed.`,
+		Retry:  jobs.RetryPolicy{Retries: 2, Backoff: time.Minute},
+		Prompt: `PR Steward (attempt 1/2): check "test" failed.`,
 	})
 	if err != nil || !requeued {
 		t.Fatalf("attempt 1: requeued = %v, err = %v", requeued, err)
 	}
-	if updated.State != jobs.Working || updated.Shipping != "" || updated.PRNumber != 42 || updated.StewardRetries != 1 || updated.MergeGateDecision != "" {
+	if updated.State != jobs.Working || updated.Shipping != "" || updated.PRNumber != 42 || updated.Retried[jobs.ChecksFailed] != 1 || updated.MergeGateDecision != "" {
 		t.Fatalf("updated = %+v", updated)
+	}
+	if retryAt := now.Add(time.Minute); updated.RetryAt == nil || !updated.RetryAt.Equal(retryAt) {
+		t.Fatalf("retry at = %v, want %s", updated.RetryAt, retryAt)
 	}
 	entries, err := store.Entries(ctx, job.ID)
 	if err != nil || len(entries) < 2 {
@@ -250,10 +253,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	last := entries[len(entries)-1]
 	if last.Kind != EntryCI || last.Author != "jidoka" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
 		t.Fatalf("last entry = %+v", last)
-	}
-	// TurnsSinceHuman resets on EntryCI so lost-runner counting starts fresh.
-	if turns, err := store.TurnsSinceHuman(ctx, job.ID); err != nil || turns != 0 {
-		t.Fatalf("TurnsSinceHuman = %d, err = %v", turns, err)
 	}
 
 	// Simulate control-plane restart by closing and reopening the SQLite store.
@@ -269,7 +268,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	store.SetClock(func() time.Time { return now })
 
 	reloaded, err := store.Job(ctx, job.ID)
-	if err != nil || reloaded.StewardRetries != 1 {
+	if err != nil || reloaded.Retried[jobs.ChecksFailed] != 1 || reloaded.RetryAt == nil || !reloaded.RetryAt.Equal(*updated.RetryAt) {
 		t.Fatalf("reloaded = %+v, err = %v", reloaded, err)
 	}
 
@@ -290,10 +289,10 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	// Attempt 2/2 succeeds.
 	now = now.Add(time.Minute)
 	updated, requeued, err = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
-		MaxRetries: 2,
-		Prompt:     `PR Steward (attempt 2/2): check "test" failed.`,
+		Retry:  jobs.RetryPolicy{Retries: 2},
+		Prompt: `PR Steward (attempt 2/2): check "test" failed.`,
 	})
-	if err != nil || !requeued || updated.StewardRetries != 2 {
+	if err != nil || !requeued || updated.Retried[jobs.ChecksFailed] != 2 {
 		t.Fatalf("attempt 2: updated = %+v, requeued = %v, err = %v", updated, requeued, err)
 	}
 
@@ -311,8 +310,8 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatal(err)
 	}
 	_, requeued, err = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
-		MaxRetries: 2,
-		Prompt:     "should not requeue",
+		Retry:  jobs.RetryPolicy{Retries: 2},
+		Prompt: "should not requeue",
 	})
 	if err != nil || requeued {
 		t.Fatalf("beyond cap: requeued = %v, err = %v", requeued, err)
@@ -329,7 +328,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 
 	// A human rerun resets steward_retries to 0.
 	rerun, err := store.Rerun(ctx, job.ID, "alice")
-	if err != nil || rerun.StewardRetries != 0 {
+	if err != nil || rerun.Retried[jobs.ChecksFailed] != 0 {
 		t.Fatalf("human rerun = %+v, err = %v", rerun, err)
 	}
 }
@@ -358,12 +357,12 @@ func TestStewardRequeueIgnoresStaleGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{MaxRetries: 2, Prompt: "stale"})
+	_, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "stale"})
 	if err != nil || requeued {
 		t.Fatalf("stale generation: requeued = %v, err = %v", requeued, err)
 	}
 	got, err := store.Job(ctx, job.ID)
-	if err != nil || got.StewardRetries != 0 || got.State != jobs.PRReady {
+	if err != nil || got.Retried[jobs.ChecksFailed] != 0 || got.State != jobs.PRReady {
 		t.Fatalf("job = %+v, err = %v", got, err)
 	}
 }
@@ -405,13 +404,13 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 	// and without mutating the pr_ready job or inserting an EntryCI.
 	now = now.Add(time.Minute)
 	deferred, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
-		MaxRetries: 2,
-		Prompt:     `PR Steward (attempt 1/2): check "test" failed.`,
+		Retry:  jobs.RetryPolicy{Retries: 2},
+		Prompt: `PR Steward (attempt 1/2): check "test" failed.`,
 	})
 	if err != nil || requeued {
 		t.Fatalf("StewardRequeue during schedule contention: deferred=%+v requeued=%v err=%v, want requeued=false err=nil", deferred, requeued, err)
 	}
-	if deferred.ID != first.ID || deferred.State != jobs.PRReady || deferred.Shipping != `{"head":"sha1"}` || deferred.StewardRetries != 0 {
+	if deferred.ID != first.ID || deferred.State != jobs.PRReady || deferred.Shipping != `{"head":"sha1"}` || deferred.Retried[jobs.ChecksFailed] != 0 {
 		t.Fatalf("deferred job = %+v", deferred)
 	}
 	entries, err := store.Entries(ctx, first.ID)
@@ -425,13 +424,13 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 	}
 	now = now.Add(time.Minute)
 	updated, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
-		MaxRetries: 2,
-		Prompt:     `PR Steward (attempt 1/2): check "test" failed.`,
+		Retry:  jobs.RetryPolicy{Retries: 2},
+		Prompt: `PR Steward (attempt 1/2): check "test" failed.`,
 	})
 	if err != nil || !requeued {
 		t.Fatalf("StewardRequeue after contention cleared: updated=%+v requeued=%v err=%v", updated, requeued, err)
 	}
-	if updated.State != jobs.Working || updated.Shipping != "" || updated.StewardRetries != 1 {
+	if updated.State != jobs.Working || updated.Shipping != "" || updated.Retried[jobs.ChecksFailed] != 1 {
 		t.Fatalf("updated = %+v", updated)
 	}
 	entries, err = store.Entries(ctx, first.ID)

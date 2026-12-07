@@ -91,20 +91,6 @@ func (s *Store) latestEntry(ctx context.Context, jobID, kind string) (string, er
 	return body, err
 }
 
-// TurnsSinceHuman counts agent runs since the last input entry (human input or
-// automatic PR Steward requeue). Input not yet given to a run means none have
-// happened since.
-func (s *Store) TurnsSinceHuman(ctx context.Context, jobID string) (int, error) {
-	consumed, err := s.pool.GetLatestInput(ctx, sqlitedb.GetLatestInputParams{JobID: jobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI})
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil || !consumed.Valid {
-		return 0, err
-	}
-	return s.runs.AgentRunsSince(ctx, jobID, consumed.String)
-}
-
 // LastReport returns the text of the job's newest agent report.
 func (s *Store) LastReport(ctx context.Context, jobID string) (string, error) {
 	return s.latestEntry(ctx, jobID, EntryReport)

@@ -121,9 +121,6 @@ SELECT job_id FROM runs WHERE kind = sqlc.arg(kind) AND status = sqlc.arg(status
 -- name: ListRunningJobs :many
 SELECT DISTINCT job_id FROM runs WHERE status = sqlc.arg(status);
 
--- name: CountAgentRunsSince :one
-SELECT CAST(COUNT(*) AS BIGINT) FROM runs r WHERE r.job_id = sqlc.arg(job_id) AND r.kind = sqlc.arg(kind) AND r.seq >= (SELECT s.seq FROM runs s WHERE s.id = sqlc.arg(since));
-
 -- name: CountRunningOn :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE runner = sqlc.arg(runner) AND status = sqlc.arg(status);
 

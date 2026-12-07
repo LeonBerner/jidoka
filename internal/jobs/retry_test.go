@@ -1,0 +1,205 @@
+package jobs
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/runs"
+)
+
+// decide is Decide for a test: the job the event leaves and its effects
+// without the log's append, or a failed test.
+func decide(t *testing.T, job Job, event Event, at time.Time) (Job, []Effect) {
+	t.Helper()
+	next, effects, err := Decide(job, event, at)
+	if err != nil {
+		t.Fatalf("%s: %v", event, err)
+	}
+	return next, slices.DeleteFunc(effects, func(effect Effect) bool { _, ok := effect.(Append); return ok })
+}
+
+// posts are the messages effects post on the job.
+func posts(effects []Effect) []string {
+	var bodies []string
+	for _, effect := range effects {
+		if post, ok := effect.(Post); ok {
+			bodies = append(bodies, post.Body)
+		}
+	}
+	return bodies
+}
+
+func TestALostRunnerIsRetriedWithBackoffThenTheJobFails(t *testing.T) {
+	policy := RetryPolicies{RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}
+	lost := RunEnded{Run: "run_1", Status: runs.Interrupted, Retry: policy}
+	job := Job{State: Working, ResumeFromStep: "work", ResumeCheckpointRun: "run_0", UpdatedAt: t0}
+	for retry, wait := range []time.Duration{10 * time.Second, 20 * time.Second} {
+		var effects []Effect
+		job, effects = decide(t, job, lost, now)
+		if job.State != Working || job.Retried[RunnerLost] != retry+1 || job.RetryAt == nil || !job.RetryAt.Equal(now.Add(wait)) {
+			t.Fatalf("after lost runner %d: job = %+v, want working, retry at %s", retry+1, job, now.Add(wait))
+		}
+		if job.ResumeFromStep != "work" || job.ResumeCheckpointRun != "run_0" {
+			t.Fatalf("after lost runner %d: the next run resumes from %q of %q, want work of run_0", retry+1, job.ResumeFromStep, job.ResumeCheckpointRun)
+		}
+		if len(effects) != 0 {
+			t.Fatalf("after lost runner %d: effects = %v, want none: nobody needs to hear of it", retry+1, effects)
+		}
+	}
+	job, effects := decide(t, job, lost, now)
+	if job.State != Failed || job.RetryAt != nil {
+		t.Fatalf("after the third lost runner: job = %+v, want failed", job)
+	}
+	if got := posts(effects); !slices.Equal(got, []string{"Stopped after 3 attempts, because the runner was lost each time."}) {
+		t.Fatalf("posts = %q", got)
+	}
+}
+
+func TestAJobWhoseRunnerIsLostWithNoRetriesStopsAtOnce(t *testing.T) {
+	_, effects := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.Interrupted}, now)
+	if got := posts(effects); !slices.Equal(got, []string{"Stopped, because the runner was lost."}) {
+		t.Fatalf("posts = %q", got)
+	}
+}
+
+func TestAFailedRunIsRetriedWithBackoffThenTheJobFails(t *testing.T) {
+	policy := RetryPolicies{RunFailed: {Retries: 2, Backoff: time.Minute}}
+	failed := RunEnded{Run: "run_1", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}, Retry: policy}
+	job := Job{State: Working, UpdatedAt: t0}
+	for retry, want := range []struct {
+		wait time.Duration
+		post string
+	}{
+		{time.Minute, "Lint failed. Retry 1 of 2 starts in 1m."},
+		{2 * time.Minute, "Lint failed. Retry 2 of 2 starts in 2m."},
+	} {
+		var effects []Effect
+		job, effects = decide(t, job, failed, now)
+		if job.State != Working || job.Retried[RunFailed] != retry+1 || job.RetryAt == nil || !job.RetryAt.Equal(now.Add(want.wait)) {
+			t.Fatalf("after failure %d: job = %+v, want working, retry at %s", retry+1, job, now.Add(want.wait))
+		}
+		if got := posts(effects); !slices.Equal(got, []string{want.post}) {
+			t.Fatalf("after failure %d: posts = %q, want %q", retry+1, got, want.post)
+		}
+		for _, effect := range effects {
+			switch effect.(type) {
+			case Notify, Tell, DropCheckpoints:
+				t.Fatalf("after failure %d: effects = %v; a retrying job needs nobody and keeps its checkpoints", retry+1, effects)
+			}
+		}
+	}
+	job, effects := decide(t, job, failed, now)
+	if job.State != Failed || job.RetryAt != nil {
+		t.Fatalf("after the third failure: job = %+v, want failed", job)
+	}
+	if got := posts(effects); !slices.Equal(got, []string{"Lint failed."}) {
+		t.Fatalf("posts = %q", got)
+	}
+	if !slices.Contains(effects, Effect(DropCheckpoints{KeepRun: true})) || !slices.Contains(effects, Effect(Notify{NotifyFailed})) {
+		t.Fatalf("effects = %v, want the failed run's checkpoint kept and a person told", effects)
+	}
+}
+
+// A retry runs the same run again: one that resumed after a gate resumes there
+// again, from the same checkpoint, with the same timeout left.
+func TestARetryStartsWhereTheFailedRunStarted(t *testing.T) {
+	job := Job{State: Working, ResumeFromStep: "implement", ResumeCheckpointRun: "run_1", RemainingTimeoutMillis: millis(60_000), UpdatedAt: t0}
+	failed := RunEnded{Run: "run_2", Status: runs.Failed, Reason: "exit status 1", Retry: RetryPolicies{RunFailed: {Retries: 1}}}
+	next, effects := decide(t, job, failed, now)
+	if next.State != Working || next.ResumeFromStep != "implement" || next.ResumeCheckpointRun != "run_1" || next.RemainingTimeoutMillis == nil || *next.RemainingTimeoutMillis != 60_000 {
+		t.Fatalf("job = %+v, want it to resume at implement from run_1 with 60s left", next)
+	}
+	if got := posts(effects); !slices.Equal(got, []string{"The run ended without a report: exit status 1. Retry 1 of 1 starts now."}) || next.RetryAt != nil {
+		t.Fatalf("posts = %q, retry at %v", got, next.RetryAt)
+	}
+}
+
+func TestATimedOutRunIsRetried(t *testing.T) {
+	next, _ := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.TimedOut, Retry: RetryPolicies{RunFailed: {Retries: 1, Backoff: time.Second}}}, now)
+	if next.State != Working || next.Retried[RunFailed] != 1 || next.RetryAt == nil || !next.RetryAt.Equal(now.Add(time.Second)) {
+		t.Fatalf("job = %+v", next)
+	}
+}
+
+// Only a run that failed or timed out retries: not one the control plane
+// refused, one that reported a failure, or an automation's at a gate.
+func TestOnlyARunThatFailedRetries(t *testing.T) {
+	policy := RetryPolicies{RunFailed: {Retries: 2}}
+	for name, test := range map[string]struct {
+		job   Job
+		ended RunEnded
+	}{
+		"refused": {Job{State: Working}, RunEnded{Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policy}},
+		"reported failed": {Job{State: Working}, RunEnded{
+			Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Cannot do it."}, Retry: policy,
+		}},
+		"automation at a gate": {Job{State: Working, Automation: true}, RunEnded{Status: runs.Waiting, Gate: &Pause{Step: "approve"}, Retry: policy}},
+	} {
+		next, _ := decide(t, test.job, test.ended, now)
+		if next.State != Failed || next.Retried != (Retries{}) || next.RetryAt != nil {
+			t.Errorf("%s: job = %+v, want failed without a retry", name, next)
+		}
+	}
+}
+
+// A person's turn, and PR Steward's, counts lost runners and failed runs from
+// zero and starts at once. Only running the job again counts PR Steward's from zero.
+func TestAPersonsTurnCountsRetriesFromZero(t *testing.T) {
+	retried := Retries{RunnerLost: 2, RunFailed: 1, ChecksFailed: 1}
+	waitingToRetry := Job{State: Working, Retried: retried, RetryAt: at(now.Add(time.Minute)), UpdatedAt: t0}
+	shipping := Job{State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), Shipping: "watch-1", Retried: retried, UpdatedAt: t0}
+	waiting := Job{State: Waiting, Gate: &Gate{Step: "approve"}, Retried: retried, UpdatedAt: t0}
+	for _, test := range []struct {
+		name   string
+		job    Job
+		event  Event
+		checks int
+	}{
+		{"input added", waitingToRetry, InputAdded{Input: Input{Kind: "comment", By: "ana", Body: "Try the other API."}}, 1},
+		{"gate approved", waiting, GateApproved{By: "ana", NextStep: "work", CheckpointRun: "run_1"}, 1},
+		{"run again", shipping, RunAgain{By: "ana", Touch: TouchRerun}, 0},
+		{"steward requeue", shipping, StewardRequeue{Listed: shipping.Generation(), Retry: RetryPolicy{Retries: 2}, Prompt: "Fix it."}, 2},
+	} {
+		next, _ := decide(t, test.job, test.event, now)
+		want := Retries{ChecksFailed: test.checks}
+		if next.Retried != want || next.RetryAt != nil {
+			t.Errorf("%s: retried = %v, retry at %v; want %v and no wait", test.name, next.Retried, next.RetryAt, want)
+		}
+	}
+}
+
+func TestPRStewardRetriesAfterItsBackoff(t *testing.T) {
+	shipping := Job{State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), Shipping: "watch-1", UpdatedAt: t0}
+	policy := RetryPolicy{Retries: 2, Backoff: 5 * time.Minute}
+	next, _ := decide(t, shipping, StewardRequeue{Listed: shipping.Generation(), Retry: policy, Prompt: "Fix it."}, now)
+	if next.State != Working || next.Retried[ChecksFailed] != 1 || next.RetryAt == nil || !next.RetryAt.Equal(now.Add(5*time.Minute)) {
+		t.Fatalf("job = %+v, want working, retry at %s", next, now.Add(5*time.Minute))
+	}
+	shipping.Retried[ChecksFailed] = 2
+	_, _, err := Decide(shipping, StewardRequeue{Listed: shipping.Generation(), Retry: policy, Prompt: "Fix it."}, now)
+	if !errors.Is(err, ErrNoChange) {
+		t.Fatalf("a third requeue: err = %v, want %v", err, ErrNoChange)
+	}
+}
+
+func TestARetryWaitsLongerEachTimeUpToAnHour(t *testing.T) {
+	for _, test := range []struct {
+		policy RetryPolicy
+		retry  int
+		want   time.Duration
+	}{
+		{RetryPolicy{Backoff: 10 * time.Second}, 1, 10 * time.Second},
+		{RetryPolicy{Backoff: 10 * time.Second}, 2, 20 * time.Second},
+		{RetryPolicy{Backoff: 10 * time.Second}, 4, 80 * time.Second},
+		{RetryPolicy{Backoff: 40 * time.Minute}, 2, time.Hour},
+		{RetryPolicy{Backoff: time.Hour}, 5, time.Hour},
+		{RetryPolicy{}, 3, 0},
+	} {
+		if got := test.policy.Delay(test.retry); got != test.want {
+			t.Errorf("%s backoff, retry %d: delay = %s, want %s", test.policy.Backoff, test.retry, got, test.want)
+		}
+	}
+}

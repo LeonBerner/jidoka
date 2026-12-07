@@ -185,10 +185,33 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	// PR Steward runs a job again to fix a check.
 	steward := start("project:steward")
 	apply(steward, runEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`}.ended())
-	if _, ok, err := store.StewardRequeue(ctx, listed(steward), StewardRequeueRequest{MaxRetries: 2, Prompt: "Fix the failing check."}); err != nil || !ok {
+	if _, ok, err := store.StewardRequeue(ctx, listed(steward), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2, Backoff: time.Minute}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("StewardRequeue = %v, %v", ok, err)
 	}
 	track(steward)
+
+	// A run that fails and retries after a wait, and the retry, whose runner's lease runs out.
+	retried := start("project:retried")
+	failed := claimRun(t, store, retried).Run
+	retry := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: failed.ID, Status: runs.Failed}, retry, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	track(retried)
+	if _, err := store.QueueRun(ctx, retried.ID, "claude", nil); err != nil {
+		t.Fatal(err)
+	}
+	lost, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, clock.Add(time.Minute), nil)
+	if err != nil || lost == nil {
+		t.Fatalf("ClaimRun = %v, %v", lost, err)
+	}
+	clock = clock.Add(time.Hour)
+	if _, moved, err := store.ExpireLease(ctx, lost.Run.ID, retry); err != nil || !moved {
+		t.Fatalf("ExpireLease = %v, %v", moved, err)
+	}
+	if got := track(reload(t, store, retried.ID)); got.Retried != (jobs.Retries{jobs.RunnerLost: 1, jobs.RunFailed: 1}) {
+		t.Fatalf("retries = %v, want one after a failed run and one after a lost runner", got.Retried)
+	}
 
 	// A run that ends a working job.
 	ended := start("project:ended")

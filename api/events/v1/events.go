@@ -117,6 +117,11 @@ type Ended struct {
 	PRNumber  int        `json:"pr_number,omitempty"`
 	Gate      *Gate      `json:"gate,omitempty"`
 	MergeGate *MergeGate `json:"merge_gate,omitempty"`
+	// Retry is the retry the job runs next because the run's runner was lost or
+	// the run failed, counted from 1, and RetryAt the time it may start. Both are
+	// empty when the job does not retry, and RetryAt when the retry starts at once.
+	Retry   int        `json:"retry,omitempty"`
+	RetryAt *time.Time `json:"retry_at,omitempty"`
 }
 
 // CannotRun is the control plane finding it cannot run a working job.
@@ -184,6 +189,8 @@ type Requeued struct {
 	Move
 	// Retry is the retry count after this one.
 	Retry int `json:"retry"`
+	// RetryAt is when the retry may start. Empty starts it at once.
+	RetryAt *time.Time `json:"retry_at,omitempty"`
 }
 
 func (Created) Type() Type     { return JobCreated }

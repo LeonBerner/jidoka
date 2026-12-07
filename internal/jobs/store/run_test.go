@@ -208,8 +208,8 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	if err != nil || len(expired) != 1 || expired[0].ID != claim.Run.ID {
 		t.Fatalf("expired = %v, err = %v", expired, err)
 	}
-	if lost, moved, err := store.ExpireLease(t.Context(), claim.Run.ID, jobs.RunEnded{}); err != nil || !moved || lost.State != jobs.Working {
-		t.Fatalf("ExpireLease = (%+v, %v, %v), want the job working on", lost, moved, err)
+	if lost, moved, err := store.ExpireLease(t.Context(), claim.Run.ID, jobs.RunEnded{Retry: retrying}); err != nil || !moved || lost.State != jobs.Working || lost.Retried[jobs.RunnerLost] != 1 {
+		t.Fatalf("ExpireLease = (%+v, %v, %v), want the job working on, retried once", lost, moved, err)
 	}
 	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)

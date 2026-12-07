@@ -37,6 +37,11 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		if next.MergeGateDecision != "" || next.MergeGateRisk != "" || next.MergeGateReason != "" {
 			ended.MergeGate = &eventsv1.MergeGate{Decision: next.MergeGateDecision, Risk: next.MergeGateRisk, Reason: next.MergeGateReason}
 		}
+		for failure := range failures {
+			if next.Retried[failure] > job.Retried[failure] {
+				ended.Retry, ended.RetryAt = next.Retried[failure], next.RetryAt
+			}
+		}
 		body = ended
 	case CannotRun:
 		body = eventsv1.CannotRun{Move: move, Reason: e.Reason}
@@ -69,7 +74,7 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		}
 		body = eventsv1.Checks{Move: move, Result: result}
 	case StewardRequeue:
-		body = eventsv1.Requeued{Move: move, Retry: next.StewardRetries}
+		body = eventsv1.Requeued{Move: move, Retry: next.Retried[ChecksFailed], RetryAt: next.RetryAt}
 	}
 	if actor == "" {
 		actor = Actor

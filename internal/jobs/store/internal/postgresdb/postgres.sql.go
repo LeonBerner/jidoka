@@ -161,7 +161,7 @@ func (q *Queries) CountQueuedSpecs(ctx context.Context, ids string) ([]CountQueu
 }
 
 const listActiveJobs = `-- name: ListActiveJobs :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs
 WHERE state IN ('working', 'waiting', 'pr_ready')
   AND (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
@@ -240,6 +240,9 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 			&i.FactorySnapshot,
 			&i.BaseSha,
 			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
 		); err != nil {
 			return nil, err
 		}
@@ -288,7 +291,7 @@ func (q *Queries) ListFeedbackRounds(ctx context.Context, jobIds string) ([]List
 }
 
 const listFinishedJobs = `-- name: ListFinishedJobs :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs
 WHERE state NOT IN ('working', 'waiting', 'pr_ready')
   AND (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
@@ -368,6 +371,9 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 			&i.FactorySnapshot,
 			&i.BaseSha,
 			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
 		); err != nil {
 			return nil, err
 		}
@@ -437,7 +443,7 @@ func (q *Queries) ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDPara
 }
 
 const listJobsLastUpdated = `-- name: ListJobsLastUpdated :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs
 WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
     OR (state = 'working' AND 'running' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB))))
@@ -516,6 +522,9 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 			&i.FactorySnapshot,
 			&i.BaseSha,
 			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
 		); err != nil {
 			return nil, err
 		}
@@ -531,7 +540,7 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 }
 
 const listJobsNewestCreated = `-- name: ListJobsNewestCreated :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs
 WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
     OR (state = 'working' AND 'running' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB))))
@@ -610,6 +619,9 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 			&i.FactorySnapshot,
 			&i.BaseSha,
 			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
 		); err != nil {
 			return nil, err
 		}
@@ -655,7 +667,7 @@ func (q *Queries) ListTouches(ctx context.Context, jobIds string) ([]ListTouches
 }
 
 const lockJob = `-- name: LockJob :one
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of FROM jobs WHERE id = $1 FOR UPDATE
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs WHERE id = $1 FOR UPDATE
 `
 
 // Locks the row until the transaction ends, so two changes to one job queue up one behind
@@ -714,6 +726,9 @@ func (q *Queries) LockJob(ctx context.Context, id string) (Job, error) {
 		&i.FactorySnapshot,
 		&i.BaseSha,
 		&i.ReplayOf,
+		&i.RunnerLostRetries,
+		&i.RunFailedRetries,
+		&i.RetryAt,
 	)
 	return i, err
 }

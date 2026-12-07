@@ -52,8 +52,6 @@ type Querier interface {
 	GetJob(ctx context.Context, id string) (Job, error)
 	GetKeyedEntryJob(ctx context.Context, sourceKey string) (string, error)
 	GetLatestEntryBody(ctx context.Context, arg GetLatestEntryBodyParams) (string, error)
-	// The run that read the newest input of a job, which is NULL while no run has.
-	GetLatestInput(ctx context.Context, arg GetLatestInputParams) (sql.NullString, error)
 	GetLatestSourceJob(ctx context.Context, source string) (Job, error)
 	GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (sql.NullString, error)
 	// Writes an event of a log another database wrote, with the seq it has there. The caller

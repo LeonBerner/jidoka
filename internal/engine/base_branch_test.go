@@ -81,7 +81,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			checkPRs(t, e)
 
 			got := jobOf(t, e, job.ID)
-			if got.State != jobs.Working || got.StewardRetries != 1 {
+			if got.State != jobs.Working || got.Retried[jobs.ChecksFailed] != 1 {
 				t.Fatalf("job after steward requeue = %+v", got)
 			}
 

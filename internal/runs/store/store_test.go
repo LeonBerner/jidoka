@@ -456,23 +456,6 @@ func TestWhichJobsHaveActiveRuns(t *testing.T) {
 	}
 }
 
-func TestAgentRunsSinceCountsFromTheNamedRun(t *testing.T) {
-	f := open(t)
-	var ids []string
-	for range 3 {
-		id := f.running("job-1", "runner-1")
-		if err := f.finish(runstore.Completion{RunID: id, Status: runs.Succeeded}); err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, id)
-	}
-	for index, want := range []int{3, 2, 1} {
-		if got, err := f.store.AgentRunsSince(t.Context(), "job-1", ids[index]); err != nil || got != want {
-			t.Fatalf("runs since the run %d = %d, err = %v, want %d", index, got, err, want)
-		}
-	}
-}
-
 func TestLatestCheckpointIsTheLatestRunsAndOnlyAfterAFailure(t *testing.T) {
 	f := open(t)
 	ctx := t.Context()

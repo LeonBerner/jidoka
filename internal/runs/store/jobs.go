@@ -49,13 +49,6 @@ func set(ids []string) map[string]bool {
 	return found
 }
 
-// AgentRunsSince counts a job's agent runs from the run with ID since on, that
-// run included.
-func (s *Store) AgentRunsSince(ctx context.Context, jobID, since string) (int, error) {
-	count, err := s.pool.CountAgentRunsSince(ctx, sqlitedb.CountAgentRunsSinceParams{JobID: jobID, Kind: KindAgent, Since: since})
-	return int(count), err
-}
-
 // DeleteForJob removes every run of a job and everything they saved, inside
 // the caller's transaction tx. The caller holds the job's row and has checked
 // that no run of it is active.

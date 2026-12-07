@@ -190,11 +190,15 @@ common moves:
 | working | run ended: waiting at a gate with a timeout | waiting |
 | working | run ended: waiting at a gate without a timeout | waiting |
 | working (automation) | run ended: waiting at a gate without a timeout | failed |
-| working | run ended: step failed | failed |
-| working | run ended: timed out | failed |
+| working | run ended: step failed | working |
+| working | run ended: timed out | working |
+| working (retries used up) | run ended: step failed | failed |
+| working (retries used up) | run ended: timed out | failed |
 | working | run ended: no report | failed |
 | working | run ended: refused | failed |
 | working | run ended: runner lost | working |
+| working (retries used up) | run ended: runner lost | failed |
+| working (retries used up) | input added | working |
 | working | cannot run | failed |
 | working | cancel | cancelled |
 | waiting | gate approved | working |

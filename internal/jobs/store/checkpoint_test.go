@@ -303,7 +303,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		if err != nil || len(expired) != 1 || expired[0].JobID != job.ID {
 			t.Fatalf("Expired = (%v, %v), want the run of %s", expired, err, job.ID)
 		}
-		if _, _, err := store.ExpireLease(t.Context(), expired[0].ID, jobs.RunEnded{}); err != nil {
+		if _, _, err := store.ExpireLease(t.Context(), expired[0].ID, jobs.RunEnded{Retry: retrying}); err != nil {
 			t.Fatal(err)
 		}
 

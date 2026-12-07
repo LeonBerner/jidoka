@@ -66,6 +66,9 @@ type Job struct {
 	FactorySnapshot     string
 	BaseSha             string
 	ReplayOf            string
+	RunnerLostRetries   int64
+	RunFailedRetries    int64
+	RetryAt             sql.NullString
 }
 
 type JobEvent struct {

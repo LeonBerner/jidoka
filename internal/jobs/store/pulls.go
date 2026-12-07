@@ -149,8 +149,8 @@ func (s *Store) SetShipping(ctx context.Context, listed Job, shipped Shipped) (J
 // StewardRequeueRequest describes an automatic PR Steward requeue after a
 // failing CI check or merge conflict.
 type StewardRequeueRequest struct {
-	// MaxRetries is the configured automatic steward retry cap.
-	MaxRetries int
+	// Retry is how often, and after how long, PR Steward runs the job again.
+	Retry jobs.RetryPolicy
 	// Prompt is the system timeline and follow-up instructions entry added as
 	// EntryCI so the next run sees what failed and how to fix it.
 	Prompt string
@@ -158,11 +158,11 @@ type StewardRequeueRequest struct {
 
 // StewardRequeue clears a waiting pull request's shipping watch, increments
 // its persisted steward_retries count, appends the steward timeline/prompt
-// entry, and returns the job to working on the same branch without
-// recording a human touch (jobs.TouchRerun). It returns false without modifying the
-// job when the job has changed since listed, already has an active run,
-// has reached request.MaxRetries, or another job for the same schedule is
-// currently working.
+// entry, and returns the job to working on the same branch, to run once
+// request.Retry's backoff has passed, without recording a human touch
+// (jobs.TouchRerun). It returns false without modifying the job when the job
+// has changed since listed, already has an active run, has retried as often as
+// request.Retry allows, or another job for the same schedule is currently working.
 func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardRequeueRequest) (Job, bool, error) {
 	var current Job
 	var requeued bool
@@ -171,7 +171,7 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardR
 		if err != nil {
 			return err
 		}
-		event := jobs.StewardRequeue{Listed: listed.Generation(), MaxRetries: request.MaxRetries, Prompt: request.Prompt}
+		event := jobs.StewardRequeue{Listed: listed.Generation(), Retry: request.Retry, Prompt: request.Prompt}
 		if event.Busy, err = s.busy(ctx, tx, job); err != nil {
 			return err
 		}
