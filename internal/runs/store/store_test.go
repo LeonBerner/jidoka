@@ -368,12 +368,12 @@ func TestLeasesRenewAndExpire(t *testing.T) {
 		return f.store.Renew(t.Context(), tx, runID, f.now.Add(30*time.Minute))
 	})
 	f.now = f.now.Add(20 * time.Minute)
-	if count, err := f.store.ExpireLeases(t.Context()); err != nil || count != 0 {
-		t.Fatalf("before the lease passes: count = %d, err = %v", count, err)
+	if expired, err := f.store.ExpireLeases(t.Context()); err != nil || len(expired) != 0 {
+		t.Fatalf("before the lease passes: expired = %v, err = %v", expired, err)
 	}
 	f.now = f.now.Add(15 * time.Minute)
-	if count, err := f.store.ExpireLeases(t.Context()); err != nil || count != 1 {
-		t.Fatalf("after the lease passes: count = %d, err = %v", count, err)
+	if expired, err := f.store.ExpireLeases(t.Context()); err != nil || len(expired) != 1 || expired[0] != "job-1" {
+		t.Fatalf("after the lease passes: expired = %v, err = %v", expired, err)
 	}
 	if run, err := f.store.Get(t.Context(), runID); err != nil || run.Status != runs.Interrupted || run.EndedAt == nil {
 		t.Fatalf("run = %+v, err = %v", run, err)

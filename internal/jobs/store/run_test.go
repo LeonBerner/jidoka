@@ -200,12 +200,12 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
 	now = now.Add(9 * time.Minute)
-	if count, err := store.runs.ExpireLeases(t.Context()); err != nil || count != 0 {
-		t.Fatalf("count = %d, err = %v", count, err)
+	if expired, err := store.runs.ExpireLeases(t.Context()); err != nil || len(expired) != 0 {
+		t.Fatalf("expired = %v, err = %v", expired, err)
 	}
 	now = now.Add(2 * time.Minute)
-	if count, err := store.runs.ExpireLeases(t.Context()); err != nil || count != 1 {
-		t.Fatalf("count = %d, err = %v", count, err)
+	if expired, err := store.runs.ExpireLeases(t.Context()); err != nil || len(expired) != 1 || expired[0] != claim.Job.ID {
+		t.Fatalf("expired = %v, err = %v", expired, err)
 	}
 	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
@@ -282,6 +282,16 @@ func TestJobsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	awaiting, err := store.JobsAwaitingRun(t.Context())
 	if err != nil || len(awaiting) != 1 || awaiting[0].ID != waiting.ID {
 		t.Fatalf("jobs = %+v, err = %v", awaiting, err)
+	}
+	// AwaitsRun answers for one job what JobsAwaitingRun answers for all.
+	for _, job := range []Job{waiting, busy, paused} {
+		awaits, err := store.AwaitsRun(t.Context(), job.ID)
+		if err != nil || awaits != (job.ID == waiting.ID) {
+			t.Fatalf("AwaitsRun(%s) = %v, err = %v", job.ID, awaits, err)
+		}
+	}
+	if _, err := store.AwaitsRun(t.Context(), "missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("AwaitsRun(missing) err = %v", err)
 	}
 }
 

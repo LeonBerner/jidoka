@@ -300,8 +300,8 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 
 		now = now.Add(120 * time.Second)
 		expired, err := store.runs.ExpireLeases(t.Context())
-		if err != nil || expired != 1 {
-			t.Fatalf("ExpireLeases = (%d, %v), want (1, nil)", expired, err)
+		if err != nil || len(expired) != 1 || expired[0] != job.ID {
+			t.Fatalf("ExpireLeases = (%v, %v), want ([%s], nil)", expired, err, job.ID)
 		}
 
 		run3, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil)

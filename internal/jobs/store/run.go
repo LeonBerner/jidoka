@@ -33,6 +33,22 @@ func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *ru
 	return latest.RunID, latest.Checkpoint, nil
 }
 
+// AwaitsRun reports whether a job is working with no queued or running run,
+// so JobsAwaitingRun lists it. The job and its runs are read in one snapshot.
+func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
+	awaits := false
+	err := s.inTxReadOnly(ctx, func(tx transaction) error {
+		job, err := loadJob(ctx, tx, jobID)
+		if err != nil || job.State != jobs.Working {
+			return err
+		}
+		active, err := s.runs.ActiveCount(ctx, tx.Tx, jobID)
+		awaits = active == 0
+		return err
+	})
+	return awaits, err
+}
+
 // JobsAwaitingRun lists working jobs with no queued or running agent run.
 // The jobs and the runs are read in one snapshot.
 func (s *Store) JobsAwaitingRun(ctx context.Context) ([]Job, error) {

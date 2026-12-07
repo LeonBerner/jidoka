@@ -180,9 +180,10 @@ func (q *Queries) DeleteJobStages(ctx context.Context, jobID string) error {
 	return err
 }
 
-const expireLeases = `-- name: ExpireLeases :execrows
+const expireLeases = `-- name: ExpireLeases :many
 UPDATE runs SET status = ?1, ended_at = ?2
 WHERE status = ?3 AND lease_expires_at <= ?4
+RETURNING job_id
 `
 
 type ExpireLeasesParams struct {
@@ -192,17 +193,32 @@ type ExpireLeasesParams struct {
 	Now        sql.NullString
 }
 
-func (q *Queries) ExpireLeases(ctx context.Context, arg ExpireLeasesParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, expireLeases,
+func (q *Queries) ExpireLeases(ctx context.Context, arg ExpireLeasesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, expireLeases,
 		arg.Status,
 		arg.EndedAt,
 		arg.FromStatus,
 		arg.Now,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const finishRun = `-- name: FinishRun :execrows

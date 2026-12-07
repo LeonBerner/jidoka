@@ -27,7 +27,7 @@ type Querier interface {
 	DeleteJobProgress(ctx context.Context, jobID string) error
 	DeleteJobRuns(ctx context.Context, jobID string) error
 	DeleteJobStages(ctx context.Context, jobID string) error
-	ExpireLeases(ctx context.Context, arg ExpireLeasesParams) (int64, error)
+	ExpireLeases(ctx context.Context, arg ExpireLeasesParams) ([]string, error)
 	// Ends a running run, and ends none that stopped running meanwhile.
 	FinishRun(ctx context.Context, arg FinishRunParams) (int64, error)
 	GetCheckpoint(ctx context.Context, run string) (GetCheckpointRow, error)

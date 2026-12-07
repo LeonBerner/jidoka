@@ -441,6 +441,32 @@ func TestExpireGatesTransitionsExpiredOnlyAtomically(t *testing.T) {
 	}
 }
 
+func TestExpireGateTimesOutOneJobOnceItsGatePassed(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	t0 := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return t0 })
+	job := createJob(t, store, "api:expire-one")
+	other := createJob(t, store, "api:expire-other")
+	deadline := t0.Add(time.Hour)
+	pauseAtGate(t, store, job, jobs.Gate{Step: "approve", Message: "Go?", TimeoutAt: &deadline}, nil, true)
+	pauseAtGate(t, store, other, jobs.Gate{Step: "approve", Message: "Go?", TimeoutAt: &deadline}, nil, true)
+
+	if got, applied, err := store.ExpireGate(ctx, job.ID, deadline.Add(-time.Second)); err != nil || applied || got.State != jobs.Waiting {
+		t.Fatalf("before the deadline: job = %+v, applied = %v, err = %v", got, applied, err)
+	}
+	got, applied, err := store.ExpireGate(ctx, job.ID, deadline)
+	if err != nil || !applied || got.State != jobs.Cancelled || got.Gate == nil || got.Gate.Decision != jobs.TimedOut {
+		t.Fatalf("at the deadline: job = %+v, applied = %v, err = %v", got, applied, err)
+	}
+	if _, applied, err := store.ExpireGate(ctx, job.ID, deadline); err != nil || applied {
+		t.Fatalf("again: applied = %v, err = %v", applied, err)
+	}
+	if reload(t, store, other.ID).State != jobs.Waiting {
+		t.Fatal("the other job's gate timed out too")
+	}
+}
+
 func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

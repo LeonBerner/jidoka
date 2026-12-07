@@ -47,7 +47,7 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Job, error) {
 
 	var expired []Job
 	for _, id := range ids {
-		job, applied, err := s.applyAt(ctx, id, jobs.GateTimedOut{}, now)
+		job, applied, err := s.ExpireGate(ctx, id, now)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
@@ -59,4 +59,11 @@ func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Job, error) {
 		}
 	}
 	return expired, nil
+}
+
+// ExpireGate cancels one job whose gate timed out by now, as ExpireGates does
+// for every such job. It returns the job as it now stands, and false when the
+// job is not waiting at a gate that timed out.
+func (s *Store) ExpireGate(ctx context.Context, jobID string, now time.Time) (Job, bool, error) {
+	return s.applyAt(ctx, jobID, jobs.GateTimedOut{}, now)
 }
