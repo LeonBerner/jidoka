@@ -38,13 +38,17 @@ const (
 	MaxStewardRetries = 5
 	// MaxTrustedProxyHops caps server.trusted_proxy_hops.
 	MaxTrustedProxyHops = 10
-	// DefaultRetentionDays is how long finished run events, patches, and
-	// progress rows are kept for inactive jobs when server.retention_days is omitted.
+	// DefaultRetentionDays is how long a finished run keeps its activity events,
+	// patch and progress, and a job event its snapshot, when server.retention_days
+	// is omitted.
 	DefaultRetentionDays = 30
+	// DefaultOutputRetentionDays is how long a finished run keeps all of its
+	// output before it is compacted, when server.output_retention_days is omitted.
+	DefaultOutputRetentionDays = 7
 	// DefaultCheckpointRetentionDays is how long terminal/non-waiting run
 	// checkpoints are kept when server.checkpoint_retention_days is omitted.
 	DefaultCheckpointRetentionDays = 7
-	// MaxRetentionDays caps server.retention_days and server.checkpoint_retention_days.
+	// MaxRetentionDays caps each of the server's retention settings.
 	MaxRetentionDays = 3650
 
 	// DatabaseURLEnv overrides server.database with a PostgreSQL connection URL
@@ -114,6 +118,7 @@ type Server struct {
 	DefaultPipeline         string `yaml:"default_pipeline"`
 	RunTimeout              string `yaml:"run_timeout"`
 	RetentionDays           *int   `yaml:"retention_days"`
+	OutputRetentionDays     *int   `yaml:"output_retention_days"`
 	CheckpointRetentionDays *int   `yaml:"checkpoint_retention_days"`
 	TLSCert                 string `yaml:"tls_cert"`
 	TLSKey                  string `yaml:"tls_key"`
@@ -134,7 +139,8 @@ func (s Server) EffectiveDefaultPipeline() string {
 func (s Server) RunDeadline() time.Duration { return s.runTimeout }
 
 // EffectiveRetentionDays returns the configured retention period in days for
-// finished run events, patches, and progress rows, or DefaultRetentionDays when omitted.
+// finished run events, patches, progress rows and job event snapshots, or
+// DefaultRetentionDays when omitted.
 func (s Server) EffectiveRetentionDays() int {
 	if s.RetentionDays == nil {
 		return DefaultRetentionDays
@@ -143,9 +149,24 @@ func (s Server) EffectiveRetentionDays() int {
 }
 
 // BlobRetention returns the retention duration for finished run events,
-// patches, and progress rows.
+// patches, progress rows and job event snapshots.
 func (s Server) BlobRetention() time.Duration {
 	return time.Duration(s.EffectiveRetentionDays()) * 24 * time.Hour
+}
+
+// EffectiveOutputRetentionDays returns how many days a finished run keeps all
+// of its output, or DefaultOutputRetentionDays when omitted.
+func (s Server) EffectiveOutputRetentionDays() int {
+	if s.OutputRetentionDays == nil {
+		return DefaultOutputRetentionDays
+	}
+	return *s.OutputRetentionDays
+}
+
+// OutputRetention returns how long a finished run keeps all of its output
+// before the output of each step is compacted to its end.
+func (s Server) OutputRetention() time.Duration {
+	return time.Duration(s.EffectiveOutputRetentionDays()) * 24 * time.Hour
 }
 
 // EffectiveCheckpointRetentionDays returns the configured retention period in
@@ -586,6 +607,11 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	if server.RetentionDays != nil {
 		if *server.RetentionDays < 1 || *server.RetentionDays > MaxRetentionDays {
 			return Server{}, fmt.Errorf("server.retention_days must be between 1 and %d", MaxRetentionDays)
+		}
+	}
+	if server.OutputRetentionDays != nil {
+		if *server.OutputRetentionDays < 1 || *server.OutputRetentionDays > MaxRetentionDays {
+			return Server{}, fmt.Errorf("server.output_retention_days must be between 1 and %d", MaxRetentionDays)
 		}
 	}
 	if server.CheckpointRetentionDays != nil {

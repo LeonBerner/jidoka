@@ -592,14 +592,16 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cutoff := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
-	var result runstore.PruneResult
+	// The old runs ended three months ago, and the recent one today.
+	age := 30 * 24 * time.Hour
+	var pruned runstore.Pruned
+	var checkpoints int64
 	f.tx(func(tx *sql.Tx) (err error) {
-		result, err = f.store.PruneBlobs(ctx, tx, runstore.Pruning{BlobsBefore: cutoff, ProtectedJobs: []string{"protected"}})
+		pruned, err = f.store.PruneBlobs(ctx, tx, runstore.Aged{Age: age, ProtectedJobs: []string{"protected"}})
 		if err != nil {
 			return err
 		}
-		expired, err := f.store.ExpiredCheckpoints(ctx, tx, cutoff)
+		expired, err := f.store.ExpiredCheckpoints(ctx, tx, age)
 		if err != nil {
 			return err
 		}
@@ -610,11 +612,11 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 				free = append(free, c.RunID)
 			}
 		}
-		result.Checkpoints, err = f.store.DeleteCheckpoints(ctx, tx, free)
+		checkpoints, err = f.store.DeleteCheckpoints(ctx, tx, free)
 		return err
 	})
-	if result != (runstore.PruneResult{ActivityEvents: 2, Patches: 2, Progress: 2, Checkpoints: 1}) || result.Total() != 7 {
-		t.Fatalf("pruned = %+v", result)
+	if pruned != (runstore.Pruned{ActivityEvents: 2, Patches: 2, Progress: 2}) || checkpoints != 1 {
+		t.Fatalf("pruned = %+v and %d checkpoints", pruned, checkpoints)
 	}
 	count := func(table, id string) int {
 		t.Helper()

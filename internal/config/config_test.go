@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,9 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if server.EffectiveRetentionDays() != DefaultRetentionDays || server.BlobRetention() != 30*24*time.Hour {
 		t.Fatalf("retention defaults = (%d, %s)", server.EffectiveRetentionDays(), server.BlobRetention())
 	}
+	if server.EffectiveOutputRetentionDays() != DefaultOutputRetentionDays || server.OutputRetention() != 7*24*time.Hour {
+		t.Fatalf("output retention defaults = (%d, %s)", server.EffectiveOutputRetentionDays(), server.OutputRetention())
+	}
 	if server.EffectiveCheckpointRetentionDays() != DefaultCheckpointRetentionDays || server.CheckpointRetention() != 7*24*time.Hour {
 		t.Fatalf("checkpoint retention defaults = (%d, %s)", server.EffectiveCheckpointRetentionDays(), server.CheckpointRetention())
 	}
@@ -71,6 +75,7 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
   default_pipeline: maintainer
   run_timeout: 15m
   retention_days: 14
+  output_retention_days: 2
   checkpoint_retention_days: 3
   tls_cert: tls.crt
   tls_key: tls.key
@@ -94,6 +99,9 @@ notify:
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
 		t.Fatalf("retention = (%d, %s)", server.EffectiveRetentionDays(), server.BlobRetention())
+	}
+	if server.EffectiveOutputRetentionDays() != 2 || server.OutputRetention() != 2*24*time.Hour {
+		t.Fatalf("output retention = (%d, %s)", server.EffectiveOutputRetentionDays(), server.OutputRetention())
 	}
 	if server.EffectiveCheckpointRetentionDays() != 3 || server.CheckpointRetention() != 3*24*time.Hour {
 		t.Fatalf("checkpoint retention = (%d, %s)", server.EffectiveCheckpointRetentionDays(), server.CheckpointRetention())
@@ -136,6 +144,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{"server:\n  retention_days: 0\n", "server.retention_days"},
 		{"server:\n  retention_days: -5\n", "server.retention_days"},
 		{"server:\n  retention_days: 3651\n", "server.retention_days"},
+		{"server:\n  output_retention_days: 0\n", "server.output_retention_days"},
+		{"server:\n  output_retention_days: 3651\n", "server.output_retention_days"},
 		{"server:\n  checkpoint_retention_days: 0\n", "server.checkpoint_retention_days"},
 		{"server:\n  checkpoint_retention_days: -1\n", "server.checkpoint_retention_days"},
 		{"server:\n  checkpoint_retention_days: 3651\n", "server.checkpoint_retention_days"},
@@ -155,6 +165,28 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		writeTestFile(t, path, test.body)
 		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v", test.body, err)
+		}
+	}
+}
+
+func TestLoadConfigTakesEachRetentionFromOneDayToItsCap(t *testing.T) {
+	for _, key := range []string{"retention_days", "output_retention_days", "checkpoint_retention_days"} {
+		for _, days := range []int{1, MaxRetentionDays} {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			writeTestFile(t, path, fmt.Sprintf("server:\n  %s: %d\n", key, days))
+			loaded, err := LoadConfig(path)
+			if err != nil {
+				t.Fatalf("%s: %d: %v", key, days, err)
+			}
+			server := loaded.Server
+			got := map[string]int{
+				"retention_days":            server.EffectiveRetentionDays(),
+				"output_retention_days":     server.EffectiveOutputRetentionDays(),
+				"checkpoint_retention_days": server.EffectiveCheckpointRetentionDays(),
+			}[key]
+			if got != days {
+				t.Fatalf("%s: %d read as %d", key, days, got)
+			}
 		}
 	}
 }

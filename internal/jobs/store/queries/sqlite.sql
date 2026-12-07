@@ -9,6 +9,15 @@ SELECT * FROM jobs WHERE id = sqlc.arg(id);
 SELECT id, CAST(CASE WHEN state IN (sqlc.arg(working), sqlc.arg(waiting), sqlc.arg(pr_ready)) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step, '') <> '' THEN 1 ELSE 0 END AS BIGINT) AS protected, resume_checkpoint_run
 FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT))) ORDER BY id;
 
+-- name: ClearSnapshots :execrows
+-- Empties the snapshot of every event written before a time, except the newest event of its
+-- job, unless the job is one of a JSON array of protected jobs. A job's projection is the
+-- snapshot of its newest event, so no other snapshot is read again.
+UPDATE job_events SET job = ''
+WHERE job_events.job <> '' AND job_events.at < sqlc.arg(before)
+  AND job_events.job_id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(protected_jobs) AS TEXT)))
+  AND job_events.seq < (SELECT MAX(newest.seq) FROM job_events newest WHERE newest.job_id = job_events.job_id);
+
 -- name: CountJobs :one
 -- The jobs a filter matches. The states are a JSON array of names, which may include running
 -- and queued, the working jobs that do and do not have a run running. An empty array matches

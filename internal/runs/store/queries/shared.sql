@@ -154,6 +154,12 @@ INSERT INTO run_activity_events(run, sequence, body) VALUES(sqlc.arg(run), sqlc.
 -- name: ListEvents :many
 SELECT sequence, body FROM run_activity_events WHERE run = sqlc.arg(run) AND sequence > sqlc.arg(after) ORDER BY sequence LIMIT 128;
 
+-- name: ReplaceEventBody :exec
+UPDATE run_activity_events SET body = sqlc.arg(body) WHERE run = sqlc.arg(run) AND sequence = sqlc.arg(sequence);
+
+-- name: MarkOutputCompacted :exec
+UPDATE runs SET output_compacted = 1 WHERE id = sqlc.arg(id);
+
 -- name: ListStepEvents :many
 SELECT body FROM run_activity_events
 WHERE run = sqlc.arg(run) AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')

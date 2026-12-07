@@ -3,10 +3,12 @@ package jobstore
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -261,7 +263,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 	})
 }
 
-func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
+func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
@@ -370,11 +372,11 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	now = base.Add(28 * 24 * time.Hour)
 	_, recentFailedRun := populateRunBlobs(t, "recent-failed", runs.Failed, jobs.Failed, true, nil)
 
-	// Advance to Day 31 and run PruneRunBlobs with default policy (30d blobs, 7d checkpoints).
+	// Advance to Day 31 and run ApplyRetention with default policy (30d blobs, 7d checkpoints).
 	now = base.Add(31 * 24 * time.Hour)
-	res, err := store.PruneRunBlobs(ctx, RetentionPolicy{})
+	res, err := store.ApplyRetention(ctx, Retention{})
 	if err != nil {
-		t.Fatalf("PruneRunBlobs: %v", err)
+		t.Fatalf("ApplyRetention: %v", err)
 	}
 
 	// Expect:
@@ -383,7 +385,7 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	// - Progress pruned for oldDoneRun (1), oldCancelledRun (1), oldFailedRun (1) = 3
 	// - Checkpoints pruned for oldDoneRun (1 legacy), oldFailedRun (1), midFailedRun (1) = 3
 	if res.ActivityEvents != 6 || res.Patches != 3 || res.Progress != 3 || res.Checkpoints != 3 {
-		t.Fatalf("PruneResult = %+v, want {ActivityEvents:6 Patches:3 Progress:3 Checkpoints:3}", res)
+		t.Fatalf("Expired = %+v, want {ActivityEvents:6 Patches:3 Progress:3 Checkpoints:3}", res)
 	}
 
 	countRow := func(table, runID string) int {
@@ -490,21 +492,21 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	}
 
 	// Running prune again immediately is a no-op.
-	res2, err := store.PruneRunBlobs(ctx, RetentionPolicy{})
+	res2, err := store.ApplyRetention(ctx, Retention{})
 	if err != nil || res2.Total() != 0 {
-		t.Fatalf("second PruneRunBlobs = (%+v, %v), want zero", res2, err)
+		t.Fatalf("second ApplyRetention = (%+v, %v), want zero", res2, err)
 	}
 
 	// Custom shorter TTL prunes recentFailedRun too.
-	res3, err := store.PruneRunBlobs(ctx, RetentionPolicy{
-		BlobTTL:       2 * 24 * time.Hour,
-		CheckpointTTL: 24 * time.Hour,
+	res3, err := store.ApplyRetention(ctx, Retention{
+		Blobs:       2 * 24 * time.Hour,
+		Checkpoints: 24 * time.Hour,
 	})
 	if err != nil {
-		t.Fatalf("PruneRunBlobs(custom): %v", err)
+		t.Fatalf("ApplyRetention(custom): %v", err)
 	}
 	if res3.ActivityEvents != 4 || res3.Patches != 2 || res3.Progress != 2 || res3.Checkpoints != 1 {
-		t.Fatalf("custom PruneResult = %+v, want {ActivityEvents:4 Patches:2 Progress:2 Checkpoints:1}", res3)
+		t.Fatalf("custom Expired = %+v, want {ActivityEvents:4 Patches:2 Progress:2 Checkpoints:1}", res3)
 	}
 	// Even with aggressive TTL, active waiting/pr_ready/working runs remain untouched.
 	if n := countRow("run_checkpoints", oldWaitingRun); n != 1 {
@@ -512,5 +514,65 @@ func TestPruneRunBlobsRetentionAndProtections(t *testing.T) {
 	}
 	if n := countRow("run_activity_events", oldPRReadyRun); n != 2 {
 		t.Fatalf("active pr_ready events pruned under custom TTL")
+	}
+}
+
+func TestRetentionEmptiesOldSnapshotsButEachJobsNewest(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	base := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	now := base
+	store.SetClock(func() time.Time { return now })
+	ended := func(key string, end jobs.RunEnded) Job {
+		t.Helper()
+		job := createJob(t, store, key)
+		claim := claimRun(t, store, job)
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: end.Status}, end, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		return job
+	}
+	finished := ended("finished", endedAs(jobs.Done))
+	inReview := ended("in-review", endedAsPR(jobs.PRReady, 7))
+	now = base.Add(20 * 24 * time.Hour)
+	recent := ended("recent", endedAs(jobs.Done))
+	logs := map[string][]sqlitedb.JobEvent{}
+	for _, job := range []Job{finished, inReview, recent} {
+		events, err := store.pool.ListJobEvents(ctx, job.ID)
+		if err != nil || len(events) < 3 {
+			t.Fatalf("log of %s = (%d events, %v)", job.ID, len(events), err)
+		}
+		logs[job.ID] = events
+	}
+
+	now = base.Add(31 * 24 * time.Hour)
+	expired, err := store.ApplyRetention(ctx, Retention{})
+	if want := int64(len(logs[finished.ID]) - 1); err != nil || expired.Snapshots != want {
+		t.Fatalf("ApplyRetention = (%+v, %v), want %d snapshots emptied", expired, err, want)
+	}
+	// The finished job keeps every fact of its log, gapless, and the snapshot of
+	// its newest event only.
+	got, err := store.pool.ListJobEvents(ctx, finished.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := slices.Clone(logs[finished.ID])
+	for i := range want[:len(want)-1] {
+		want[i].Job = ""
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("finished job's log = %+v\nwant %+v", got, want)
+	}
+	// The job in review is protected, and the recent job is younger than the window.
+	for _, job := range []Job{inReview, recent} {
+		if got, err := store.pool.ListJobEvents(ctx, job.ID); err != nil || !slices.Equal(got, logs[job.ID]) {
+			t.Fatalf("log of %s changed: %v", job.ID, err)
+		}
+	}
+	if rebuilt, err := store.RebuildProjections(ctx); err != nil || rebuilt != (Rebuilt{Jobs: 3}) {
+		t.Fatalf("RebuildProjections = (%+v, %v), want every job to project as it stands", rebuilt, err)
+	}
+	if again, err := store.ApplyRetention(ctx, Retention{}); err != nil || again.Snapshots != 0 {
+		t.Fatalf("second ApplyRetention = (%+v, %v), want no snapshot left to empty", again, err)
 	}
 }

@@ -23,6 +23,22 @@ func (q *Queries) DeleteCheckpoints(ctx context.Context, runIds string) (int64, 
 	return result.RowsAffected()
 }
 
+const deleteEvents = `-- name: DeleteEvents :exec
+DELETE FROM run_activity_events
+WHERE run = ?1 AND sequence IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(?2 AS TEXT)))
+`
+
+type DeleteEventsParams struct {
+	Run       string
+	Sequences string
+}
+
+// Deletes the events of a run at a JSON array of sequences.
+func (q *Queries) DeleteEvents(ctx context.Context, arg DeleteEventsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteEvents, arg.Run, arg.Sequences)
+	return err
+}
+
 const listJobChanges = `-- name: ListJobChanges :many
 SELECT job_id, base_sha, CAST(files_changed AS BIGINT) AS files_changed, CAST(additions AS BIGINT) AS additions, CAST(deletions AS BIGINT) AS deletions
 FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND files_changed IS NOT NULL
@@ -189,6 +205,57 @@ func (q *Queries) ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) 
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunsToCompact = `-- name: ListRunsToCompact :many
+SELECT r.id FROM runs r
+WHERE r.output_compacted = 0
+  AND r.status NOT IN (?1, ?2)
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < ?3
+  AND r.job_id NOT IN (SELECT value FROM json_each(CAST(?4 AS TEXT)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (?1, ?2))
+ORDER BY r.ended_at, r.id
+LIMIT CAST(?5 AS BIGINT)
+`
+
+type ListRunsToCompactParams struct {
+	Queued        string
+	Running       string
+	Before        sql.NullString
+	ProtectedJobs string
+	PageLimit     int64
+}
+
+// The runs PruneEvents would prune the events of, if it pruned those that ended before a
+// time, whose output is not compacted yet: oldest first, up to a limit.
+func (q *Queries) ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listRunsToCompact,
+		arg.Queued,
+		arg.Running,
+		arg.Before,
+		arg.ProtectedJobs,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

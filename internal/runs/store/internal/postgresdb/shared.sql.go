@@ -1055,6 +1055,15 @@ func (q *Queries) ListUsage(ctx context.Context, since sql.NullString) ([]ListUs
 	return items, nil
 }
 
+const markOutputCompacted = `-- name: MarkOutputCompacted :exec
+UPDATE runs SET output_compacted = 1 WHERE id = $1
+`
+
+func (q *Queries) MarkOutputCompacted(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, markOutputCompacted, id)
+	return err
+}
+
 const renewLease = `-- name: RenewLease :exec
 UPDATE runs SET lease_expires_at = $1 WHERE id = $2
 `
@@ -1063,6 +1072,17 @@ type RenewLeaseParams = sqlitedb.RenewLeaseParams
 
 func (q *Queries) RenewLease(ctx context.Context, arg RenewLeaseParams) error {
 	_, err := q.db.ExecContext(ctx, renewLease, arg.LeaseExpiresAt, arg.ID)
+	return err
+}
+
+const replaceEventBody = `-- name: ReplaceEventBody :exec
+UPDATE run_activity_events SET body = $1 WHERE run = $2 AND sequence = $3
+`
+
+type ReplaceEventBodyParams = sqlitedb.ReplaceEventBodyParams
+
+func (q *Queries) ReplaceEventBody(ctx context.Context, arg ReplaceEventBodyParams) error {
+	_, err := q.db.ExecContext(ctx, replaceEventBody, arg.Body, arg.Run, arg.Sequence)
 	return err
 }
 

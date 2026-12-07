@@ -5,26 +5,73 @@ import (
 	"slices"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
+// Retention is how long a job keeps each kind of data it leaves behind in full.
+// ApplyRetention walks it, one kind at a time:
+//
+//	data                                    kept for     then
+//	a run's process output                  Output       compacted to the end of each step
+//	a run's other activity, patch, progress Blobs        deleted
+//	a job event's snapshot                  Blobs        emptied, except the newest of its job
+//	a run's checkpoint                      Checkpoints  deleted, unless its job resumes from it
+//
+// A run's data ages from when the run ended, and a snapshot from when its event
+// was written. A job that is working, waiting or in review, or that waits at a
+// gate, keeps all of it, and so does a job with a queued or running run. Jobs,
+// runs, steps and the facts of every event are kept for the job's life. A zero
+// duration takes the default.
+type Retention struct {
+	Output      time.Duration
+	Blobs       time.Duration
+	Checkpoints time.Duration
+}
+
+// The retention a zero field of Retention takes, the same as the config's.
 const (
-	// DefaultBlobRetention is how long finished run_activity_events, run_patches,
-	// and run_progress rows are kept for inactive jobs before pruning.
-	DefaultBlobRetention = 30 * 24 * time.Hour
-	// DefaultCheckpointRetention is how long run_checkpoints rows are kept for
-	// finished runs of terminal/non-waiting jobs before pruning.
+	DefaultOutputRetention     = 7 * 24 * time.Hour
+	DefaultBlobRetention       = 30 * 24 * time.Hour
 	DefaultCheckpointRetention = 7 * 24 * time.Hour
 )
 
-// RetentionPolicy configures retention TTLs for PruneRunBlobs. Zero or negative
-// durations fall back to DefaultBlobRetention and DefaultCheckpointRetention.
-type RetentionPolicy struct {
-	BlobTTL       time.Duration
-	CheckpointTTL time.Duration
+func (r Retention) withDefaults() Retention {
+	if r.Output <= 0 {
+		r.Output = DefaultOutputRetention
+	}
+	if r.Blobs <= 0 {
+		r.Blobs = DefaultBlobRetention
+	}
+	if r.Checkpoints <= 0 {
+		r.Checkpoints = DefaultCheckpointRetention
+	}
+	return r
 }
+
+// Expired is what ApplyRetention did to each kind of data.
+type Expired struct {
+	// CompactedRuns is how many runs had their output compacted.
+	CompactedRuns  int64
+	ActivityEvents int64
+	Patches        int64
+	Progress       int64
+	Checkpoints    int64
+	// Snapshots is how many job events had their snapshot emptied.
+	Snapshots int64
+}
+
+// Total is how many runs and rows ApplyRetention changed.
+func (e Expired) Total() int64 {
+	return e.CompactedRuns + e.ActivityEvents + e.Patches + e.Progress + e.Checkpoints + e.Snapshots
+}
+
+// runsPerCompaction is how many runs one transaction compacts. A run holds up
+// to 32 MiB of output, so a backlog never holds the database for longer than
+// one run takes.
+const runsPerCompaction = 1
 
 // protectedJobs lists the jobs whose runs keep all their blobs: the jobs that
 // are working, waiting or in review, or that wait at a gate.
@@ -74,47 +121,62 @@ func freeCheckpoints(ctx context.Context, q queries, expired []runstore.ExpiredC
 	return free, nil
 }
 
-// PruneRunBlobs deletes aged payload blobs (run_activity_events, run_patches,
-// run_progress, and run_checkpoints) belonging to finished runs of inactive
-// jobs while preserving jobs, runs, run_stages, and all rows belonging
-// to active (working, waiting, pr_ready) jobs or jobs with an active
-// gate checkpoint. It names the jobs that keep their blobs, and the runs
-// store prunes the rest, in one transaction. A checkpoint is the one blob a
-// job resumes from, so its job is locked first.
-func (s *Store) PruneRunBlobs(ctx context.Context, policy RetentionPolicy) (runstore.PruneResult, error) {
-	if policy.BlobTTL <= 0 {
-		policy.BlobTTL = DefaultBlobRetention
-	}
-	if policy.CheckpointTTL <= 0 {
-		policy.CheckpointTTL = DefaultCheckpointRetention
-	}
-	now := s.now().UTC()
-
-	var result runstore.PruneResult
+// ApplyRetention ages out what the jobs and their runs left behind, as keep
+// says. It names the jobs that keep everything, and the runs store prunes their
+// runs' blobs, in one transaction that also empties the old snapshots and frees
+// the expired checkpoints. A checkpoint is the one blob a job resumes from, so
+// its job is locked first. Then it compacts the output of the old runs, each in
+// a transaction of its own. Every step converges, so a pass that stops halfway
+// is finished by the next.
+func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, error) {
+	keep = keep.withDefaults()
+	var expired Expired
 	err := s.inTx(ctx, func(tx transaction) error {
 		protected, err := protectedJobs(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if result, err = s.runs.PruneBlobs(ctx, tx.Tx, runstore.Pruning{
-			BlobsBefore:   now.Add(-policy.BlobTTL),
-			ProtectedJobs: protected,
+		pruned, err := s.runs.PruneBlobs(ctx, tx.Tx, runstore.Aged{Age: keep.Blobs, ProtectedJobs: protected})
+		if err != nil {
+			return err
+		}
+		expired.ActivityEvents, expired.Patches, expired.Progress = pruned.ActivityEvents, pruned.Patches, pruned.Progress
+		if expired.Snapshots, err = tx.ClearSnapshots(ctx, sqlitedb.ClearSnapshotsParams{
+			Before: database.Stamp(s.now().Add(-keep.Blobs)), ProtectedJobs: names(protected),
 		}); err != nil {
 			return err
 		}
-		expired, err := s.runs.ExpiredCheckpoints(ctx, tx.Tx, now.Add(-policy.CheckpointTTL))
+		checkpoints, err := s.runs.ExpiredCheckpoints(ctx, tx.Tx, keep.Checkpoints)
 		if err != nil {
 			return err
 		}
-		free, err := freeCheckpoints(ctx, tx, expired)
+		free, err := freeCheckpoints(ctx, tx, checkpoints)
 		if err != nil {
 			return err
 		}
-		result.Checkpoints, err = s.runs.DeleteCheckpoints(ctx, tx.Tx, free)
+		expired.Checkpoints, err = s.runs.DeleteCheckpoints(ctx, tx.Tx, free)
 		return err
 	})
 	if err != nil {
-		return runstore.PruneResult{}, err
+		return Expired{}, err
 	}
-	return result, nil
+	for {
+		var took int
+		var changed int64
+		err := s.inTx(ctx, func(tx transaction) error {
+			protected, err := protectedJobs(ctx, tx)
+			if err != nil {
+				return err
+			}
+			took, changed, err = s.runs.CompactOutput(ctx, tx.Tx, runstore.Aged{Age: keep.Output, ProtectedJobs: protected}, runsPerCompaction)
+			return err
+		})
+		if err != nil {
+			return expired, err
+		}
+		expired.CompactedRuns += changed
+		if took < runsPerCompaction {
+			return expired, nil
+		}
+	}
 }

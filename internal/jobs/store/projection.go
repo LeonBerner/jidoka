@@ -13,7 +13,8 @@ import (
 
 // A job's event log is the source of truth for what the board, the job page and the
 // stats read: the `jobs` table and `human_touches`. Each event carries the job it left,
-// as a snapshot, and the projection of a job is the snapshot of its last event. The store
+// as a snapshot, and the projection of a job is the snapshot of its last event. Retention
+// empties the snapshots of a job's older events (retention.go), since none is read again. The store
 // takes a snapshot by reading the row and its touches back inside the transaction that
 // appended the event, after every write for it, so a snapshot is the live state by
 // construction and no field-by-field mapping can drift. Decide is not replayed, so a later

@@ -45,6 +45,24 @@ DELETE FROM run_progress WHERE run IN (
     AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running))));
 
+-- name: ListRunsToCompact :many
+-- The runs PruneEvents would prune the events of, if it pruned those that ended before a
+-- time, whose output is not compacted yet: oldest first, up to a limit.
+SELECT r.id FROM runs r
+WHERE r.output_compacted = 0
+  AND r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < sqlc.arg(before)
+  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)))
+ORDER BY r.ended_at, r.id
+LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
+
+-- name: DeleteEvents :exec
+-- Deletes the events of a run at a JSON array of sequences.
+DELETE FROM run_activity_events
+WHERE run = sqlc.arg(run) AND sequence IN (SELECT CAST(jsonb_array_elements_text(CAST(CAST(sqlc.arg(sequences) AS TEXT) AS JSONB)) AS BIGINT));
+
 -- name: DeleteCheckpoints :execrows
 -- Deletes the checkpoints of a JSON array of run IDs.
 DELETE FROM run_checkpoints WHERE run IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(run_ids) AS TEXT) AS JSONB)));

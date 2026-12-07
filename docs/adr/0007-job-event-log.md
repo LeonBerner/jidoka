@@ -1,6 +1,6 @@
 # 0007: Every change to a job appends a versioned event to a per-job log
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0012](0012-retention-by-kind-of-data.md)
 *   **Date:** 2026-12-06
 *   **Issue:** [#79](https://github.com/LeonBerner/jidoka/issues/79)
 
@@ -40,7 +40,9 @@ Putting it in the job log would drown the decisions and tie two retention polici
 
 ### Versioning
 
-- A row is never updated or deleted, except when its whole job is deleted.
+- A row is never updated or deleted, except when its whole job is deleted. (Amended by
+  [ADR 0012](0012-retention-by-kind-of-data.md): its facts never change, and retention may empty
+  its snapshot, which ADR 0009 added as the store's cache.)
 - Adding an optional field keeps the version. Removing, renaming or changing the meaning of
   a field bumps the version, and a reader must decode every version it may meet. While
   [ADR 0002](0002-no-backward-compatibility.md) holds, a database may start fresh instead.

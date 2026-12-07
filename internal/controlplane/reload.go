@@ -252,6 +252,9 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	if nextCfg.Server.EffectiveRetentionDays() != prevCfg.Server.EffectiveRetentionDays() {
 		changed = append(changed, fmt.Sprintf("server.retention_days: %d -> %d", prevCfg.Server.EffectiveRetentionDays(), nextCfg.Server.EffectiveRetentionDays()))
 	}
+	if nextCfg.Server.EffectiveOutputRetentionDays() != prevCfg.Server.EffectiveOutputRetentionDays() {
+		changed = append(changed, fmt.Sprintf("server.output_retention_days: %d -> %d", prevCfg.Server.EffectiveOutputRetentionDays(), nextCfg.Server.EffectiveOutputRetentionDays()))
+	}
 	if nextCfg.Server.EffectiveCheckpointRetentionDays() != prevCfg.Server.EffectiveCheckpointRetentionDays() {
 		changed = append(changed, fmt.Sprintf("server.checkpoint_retention_days: %d -> %d", prevCfg.Server.EffectiveCheckpointRetentionDays(), nextCfg.Server.EffectiveCheckpointRetentionDays()))
 	}

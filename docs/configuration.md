@@ -47,6 +47,7 @@ server:
   default_pipeline: default
   run_timeout: 60m
   # retention_days: 30
+  # output_retention_days: 7
   # checkpoint_retention_days: 7
   # tls_cert: /etc/jidoka/tls.crt
   # tls_key: /etc/jidoka/tls.key
@@ -91,7 +92,8 @@ github:
 | `factory` | The factory directory |
 | `default_pipeline` | The pipeline a job uses when it names none. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`) |
 | `run_timeout` | The deadline for one run, when its pipeline sets none |
-| `retention_days` | Days to keep finished run activity events, saved patches, and progress rows for inactive jobs (`1` to `3650`, default `30`). Pruned hourly on the control plane leader while preserving jobs, runs, and stages, and anything still in an active state (`working`, `waiting`, `pr_ready`) |
+| `retention_days` | Days a finished run keeps its activity events, saved patch and progress, and a job event its snapshot of the job (`1` to `3650`, default `30`). Then the run's activity, patch and progress are deleted, and every event but the job's newest loses its snapshot. Jobs, runs, steps and what each event records are kept. Applied hourly on the control plane leader; a job that is `working`, `waiting` or `pr_ready`, or has a queued or running run, keeps everything. See [ADR 0012](adr/0012-retention-by-kind-of-data.md) |
+| `output_retention_days` | Days a finished run keeps all of its output (`1` to `3650`, default `7`). Then each step keeps only its last 16 KiB, after a line that says how much was dropped, and the job page shows that. Has no effect unless it is shorter than `retention_days`, which deletes the output with the rest of the run's activity |
 | `checkpoint_retention_days` | Days to keep workspace checkpoints for terminal/non-waiting jobs (`1` to `3650`, default `7`). Superseded checkpoints are also cleaned up immediately when a job finishes, cancels, or a newer run succeeds; active `waiting` gates and resumable active jobs are never pruned |
 | `tls_cert`, `tls_key` | Serve HTTPS, and mark the sign-in cookie Secure |
 | `auth.github.enabled` | Turn on GitHub OAuth sign-in for people. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in the environment |
