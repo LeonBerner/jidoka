@@ -14,6 +14,15 @@ A job's lifecycle, and the store that records it.
 
 - `Decide` is the only place a job's state changes. The store records what `Decide` returned.
   It never decides.
+- `Decide` decides every retry, as the `RetryPolicies` a `RunEnded` carries and the
+  `RetryPolicy` a `StewardRequeue` carries say (`retry.go`). A lost runner (`runs.Interrupted`)
+  and a run that failed or timed out keep the job working, count the retry in `Job.Retried` and
+  set `Job.RetryAt`; past the policy's retries the job fails. A refused run, a run that reported
+  a failure and an automated job at a gate never retry. A retry runs the run that ended again:
+  it resumes where that run did, from the checkpoint it did, which stays. A person's turn
+  (`InputAdded`, `GateApproved`, `RunAgain`) and a PR Steward requeue count lost runners and
+  failed runs from zero and clear `RetryAt`; only `RunAgain` counts PR Steward's from zero
+  (`retry_test.go`).
 - Every accepted `Decide` returns exactly one `Append`, first, and the store writes it, after
   the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a

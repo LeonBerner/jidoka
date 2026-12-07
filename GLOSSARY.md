@@ -130,6 +130,12 @@ _Avoid_: sandbox, checkout
 The saved state of a run's workspace, so a failed or gated job can resume from a step.
 _Avoid_: snapshot, save point
 
+**Retry policy**:
+How often, and after how long a backoff, a job runs again by itself after one kind of failure:
+a lost runner, a failed run, or a pull request whose checks failed. A pipeline sets one for
+each kind with `retry:`.
+_Avoid_: retry strategy, attempts
+
 ## Shipping
 
 **Forge**:

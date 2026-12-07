@@ -21,7 +21,15 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 - The engine never sets a job's state. It turns what runners and forges report into events, and
   the jobs store applies [`jobs.Decide`](../jobs/AGENTS.md).
 - A run keeps the factory and settings it was queued with. `Reload` changes only runs queued
-  after it; forges and steward retries are live. `snapshot_test.go` checks this.
+  after it, and a run's end retries as the factory it was queued with says. Forges and PR
+  Steward's retries are live: the steward reads the current factory's `retry.checks_failed`
+  over the live `github.steward_retries` at each look. `snapshot_test.go` and `retry_test.go`
+  check this.
+- The engine never counts retries. It fills each `jobs.RunEnded` and `jobs.StewardRequeue` with
+  the pipeline's retry policies (`retry.go`, with the defaults in `defaultRetry`), and
+  `jobs.Decide` says whether the job runs again and when (`Job.RetryAt`). `advance`, the one
+  path both orchestrators queue a run through, queues none before `RetryAt`, and the durable
+  `queueRun` waits until then, or `recheck` if that is sooner (`retry_test.go`, `durable_test.go`).
 - A run whose lease ran out ends through `jobstore.ExpireLease`, as a run whose runner was
   lost, in the transaction that applies it to its job, so its job retries as after any lost
   runner (`leases.go`).

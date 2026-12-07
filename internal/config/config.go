@@ -202,15 +202,17 @@ type GitHub struct {
 	AutoMerge *bool `yaml:"auto_merge"`
 	// StewardRetries is how many times PR Steward automatically requeues a job
 	// on the same branch when its pull request fails CI or hits a merge
-	// conflict. It defaults to DefaultStewardRetries; 0 disables PR Steward.
+	// conflict, for a pipeline whose retry.checks_failed does not say. It
+	// defaults to DefaultStewardRetries; 0 disables PR Steward for those pipelines.
 	StewardRetries *int `yaml:"steward_retries"`
 }
 
 // AutoMerges reports whether jobs may merge their own pull requests.
 func (g GitHub) AutoMerges() bool { return g.AutoMerge == nil || *g.AutoMerge }
 
-// StewardRetryLimit reports how many automatic PR Steward retries are allowed.
-// It defaults to DefaultStewardRetries when omitted; 0 disables PR Steward.
+// StewardRetryLimit reports how many automatic PR Steward retries a pipeline
+// that does not set retry.checks_failed allows. It defaults to
+// DefaultStewardRetries when omitted; 0 disables PR Steward for such pipelines.
 func (g GitHub) StewardRetryLimit() int {
 	if g.StewardRetries == nil {
 		return DefaultStewardRetries

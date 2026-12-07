@@ -101,19 +101,20 @@ Built and merged:
 - Jobs that ship themselves: a second agent reviews the change, a read-only `merge-gate`
   triages blast radius against `factory/prompts/merge-policy.md` or a repository's
   `.jidoka/merge-policy.md` (with observe mode when `github.auto_merge: false`), and
-  **PR Steward** automatically requeues bounded fix/rebase runs (`github.steward_retries`)
-  when CI checks fail or parallel merges introduce a branch conflict.
+  **PR Steward** automatically requeues bounded fix/rebase runs when CI checks fail or
+  parallel merges introduce a branch conflict, as often as the pipeline's `retry.checks_failed`
+  says, or `github.steward_retries` when it does not.
 - Linear. Delegating an issue to the Jidoka app starts a job in the repository its project
   or team maps to. Jidoka moves the issue as the job goes, and stops the job when the
   issue is unassigned or leaves In Progress.
 - Webhook notifications (`notify.webhook` and `server.public_url`) posting concise
   Slack-compatible alerts when a job pauses at an approval gate, needs a person, or fails.
-- Runs that stall stop. A step that prints nothing for its `idle_timeout` is stopped, and a
-  run whose runner is lost is retried, at most three times in all.
+- Runs that stall stop, and failed runs retry with backoff. A step that prints nothing for its
+  `idle_timeout` is stopped. Each pipeline's `retry:` block says how often, and after how
+  long a backoff, its jobs run again after a lost runner (three times in all unless it says
+  otherwise), a failed or timed-out run (never unless it says so) and a pull request whose
+  checks failed (PR Steward). Both orchestrators wait out the same backoff.
 
 ## Next
 
-In this order. Each ships on its own.
-
-1.  **Retry a failed run.** Retry a run that failed with backoff, not only one whose runner
-    was lost.
+Nothing is queued. Open issues hold what comes next.

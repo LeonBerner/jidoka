@@ -89,6 +89,45 @@ A step that hits either timeout gets SIGTERM and five seconds to exit cleanly be
 killed. Usage a harness reported before then is kept; one that reports cost only when it
 finishes, such as Claude Code, shows none.
 
+### Retries
+
+A job runs again by itself after three kinds of failure, as its pipeline's `retry:` block says:
+
+```yaml
+# pipelines/default.yaml
+retry:
+  runner_lost:   { retries: 2, backoff: 10s }
+  run_failed:    { retries: 1, backoff: 1m }
+  checks_failed: { retries: 2 }
+```
+
+| Kind | The job retries when | Default |
+| --- | --- | --- |
+| `runner_lost` | its runner stopped heartbeating for 10 minutes, or stopped the run by itself | `retries: 2`, `backoff: 10s` |
+| `run_failed` | a step failed, or the run timed out | `retries: 0`, `backoff: 1m` |
+| `checks_failed` | its pull request's checks failed, or the branch conflicts with its base ([PR Steward](#pr-steward)) | `retries:` `github.steward_retries`, `backoff: 0s` |
+
+- `retries` is how many times the job runs again after its first try, from `0`, which never
+  retries, to `5`. So a pipeline that sets nothing runs a job whose runner keeps getting lost
+  three times in all.
+- `backoff` is the wait before the first retry, from `0s` to `1h`. It doubles for each retry
+  after that, up to an hour. The job stays `working` while it waits.
+- A kind, or a field, that the block leaves out keeps its default. A pipeline that `extends`
+  another inherits each field it leaves out.
+- A retry runs the run that failed again. A run that resumed after an approved gate resumes
+  there again, from the same checkpoint and with the same time left, so nobody approves twice.
+- A failed run's retry posts why and when it starts, such as
+  `Lint failed. Retry 1 of 2 starts in 1m.`, and nobody is notified until the last retry fails.
+  The job then fails as a run with no retries does.
+- A person's reply, rerun or gate approval, and a PR Steward run, count lost runners and
+  failed runs from zero again. Only a rerun counts PR Steward's retries from zero.
+- A run the control plane refused (its pipeline is gone, its checkpoint cannot be read, it has
+  no token), a run whose agent reported `failed`, and an automated job that reached a gate with
+  no timeout never retry.
+- A run's end retries as the factory the run was queued with says, so a reload changes only
+  runs queued after it. PR Steward reads the current factory and `github.steward_retries` at
+  each look.
+
 ### Extending pipelines and overriding harness or model
 
 To run the same steps on another harness or model without copying agent prompts or
@@ -103,7 +142,7 @@ model: gemini-4-neon-high
 ```
 
 `extends` inherits the base pipeline's steps, `timeout`, `harness`, `model`, `runs_on`, `inputs`,
-`on_merge` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
+`on_merge`, `retry` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
 inherited host labels (or `runs_on: []` to clear them and match any runner). Set `on_merge:` on
 the child pipeline to replace the inherited merge triggers (or `on_merge: []` to clear them).
 Child `inputs:` merge with inherited inputs (see [Pipeline inputs](#pipeline-inputs)). You can chain
@@ -533,17 +572,19 @@ parallel pull request merged) or hits a merge conflict (`DIRTY` merge state or a
 branch update), **PR Steward** automatically shepherds the pull request back to green instead
 of immediately failing or abandoning it:
 
-- Up to `github.steward_retries` times per job (default `2`, `0` disables, max `5`, persisted
-  in SQLite across control-plane restarts), the control plane clears the old check watch,
-  records a timeline entry naming the failed check or conflict, and requeues a follow-up run on
-  the **same branch**.
+- Up to the pipeline's `retry.checks_failed.retries` times per job, or
+  `github.steward_retries` times (default `2`, `0` disables, max `5`) for a pipeline that does
+  not set them, the control plane clears the old check watch, records a timeline entry naming
+  the failed check or conflict, and requeues a follow-up run on the **same branch**. The run
+  starts once the pipeline's `retry.checks_failed.backoff` has passed, at once by default. The
+  count is kept in the database across control-plane restarts. See [Retries](#retries).
 - The follow-up prompt tells the agent to fetch `origin`, merge the job's target base ref (`origin/<base_branch>` when `base_branch` is set, or `origin/HEAD` otherwise), resolve any
   conflicts, inspect and fix the failing check, run local checks, and commit on the branch so
   the run pushes the update and re-runs `merge-gate` (and `review`, when configured).
 - **Safety guardrails:** PR Steward never runs if a person pushed commits to the branch after
   the last run's head commit, or if the pull request was already merged or closed.
 - **Metrics:** Automatic steward retries are not counted as human `reruns` touches in Dashboard
-  metrics. Once `github.steward_retries` is exhausted, Jidoka falls back to marking the job
+  metrics. Once the retries are used up, Jidoka falls back to marking the job
   `failed` (on CI failure) or leaving the pull request open (on merge conflict) and notifies
   a person.
 
