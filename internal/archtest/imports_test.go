@@ -52,6 +52,7 @@ var controlPlane = []string{
 	"internal/fleet/...",
 	"internal/jobs/store/...",
 	"internal/insights/...",
+	"internal/orchestrator",
 	"internal/sources/...",
 	"internal/factory/...",
 	"internal/triggers/...",
@@ -126,6 +127,11 @@ var rules = []rule{
 		from:    []string{"internal/jobs/store/..."},
 		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
 		why:     "the jobs store records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
+	},
+	{
+		from:    []string{"internal/orchestrator"},
+		mayOnly: []string{"internal/jobs", "internal/jobs/store"},
+		why:     "the orchestrator port names the job types it passes and nothing else, so a durable engine can implement it without reaching into the modules that call it",
 	},
 	{
 		from:    []string{"internal/insights/..."},

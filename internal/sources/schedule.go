@@ -49,9 +49,10 @@ type Schedule struct {
 	Store *jobstore.Store
 	// FactoryStore holds the automations created in the web app.
 	FactoryStore *factory.Store
-	Intake       *Intake
-	Automations  []factory.Automation
-	Log          io.Writer
+	// Intake checks each job and starts it.
+	Intake      *Intake
+	Automations []factory.Automation
+	Log         io.Writer
 	// Interval is the time between checks.
 	Interval time.Duration
 	now      func() time.Time
@@ -224,16 +225,14 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	if repo == "" {
 		repo = automation.Repo
 	}
-	if s.Intake != nil {
-		canonical, connected, err := s.Intake.repository(ctx, repo)
-		if err != nil {
-			return jobstore.Job{}, false, err
-		}
-		if !connected {
-			return jobstore.Job{}, false, invalid("repository %q is not connected", repo)
-		}
-		repo = canonical
+	canonical, connected, err := s.Intake.repository(ctx, repo)
+	if err != nil {
+		return jobstore.Job{}, false, err
 	}
+	if !connected {
+		return jobstore.Job{}, false, invalid("repository %q is not connected", repo)
+	}
+	repo = canonical
 	pipeline := overrides.Pipeline
 	if pipeline == "" {
 		pipeline = automation.Pipeline
@@ -266,21 +265,18 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	} else if overrides.Pipeline != "" && overrides.Pipeline != automation.Pipeline {
 		vars = nil
 	}
-	if s.Intake != nil {
-		_, pipelines := s.Intake.pipelineConfig()
-		if pipelines != nil {
-			loadedPipeline, ok := pipelines(pipeline)
-			if !ok {
-				return jobstore.Job{}, false, invalid("pipeline %q does not exist", pipeline)
-			}
-			resolvedVars, err := loadedPipeline.ResolveVars(vars)
-			if err != nil {
-				return jobstore.Job{}, false, invalid("%v", err)
-			}
-			vars = resolvedVars
+	if _, pipelines := s.Intake.pipelineConfig(); pipelines != nil {
+		loadedPipeline, ok := pipelines(pipeline)
+		if !ok {
+			return jobstore.Job{}, false, invalid("pipeline %q does not exist", pipeline)
 		}
+		resolvedVars, err := loadedPipeline.ResolveVars(vars)
+		if err != nil {
+			return jobstore.Job{}, false, invalid("%v", err)
+		}
+		vars = resolvedVars
 	}
-	return s.Store.CreateJob(ctx, jobstore.NewJob{
+	return s.Intake.Orchestrator.Start(ctx, jobstore.NewJob{
 		Source:     source(automation),
 		Origin:     jobstore.OriginSchedule,
 		Repo:       repo,

@@ -7,6 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
@@ -17,7 +18,7 @@ func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
 	t.Helper()
 	stores := openTestStores(t)
 	store := stores.Jobs
-	return &sources.Intake{Store: store, FactoryStore: stores.Factory, Repositories: repositories}
+	return &sources.Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: stores.Factory, Repositories: repositories}
 }
 
 func linearConfig(projects, teams map[string]string) config.Config {

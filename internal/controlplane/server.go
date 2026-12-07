@@ -31,6 +31,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -67,6 +68,8 @@ type Server struct {
 	// factory field is the factory loaded from disk.
 	factoryStore *factory.Store
 	engine       *engine.Engine
+	// orchestrator starts, signals and cancels jobs. It is the engine.
+	orchestrator orchestrator.Orchestrator
 	intake       *sources.Intake
 	schedule     *sources.Schedule
 	// feed tells the streams that watch jobs what the stores committed.
@@ -278,6 +281,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		PublicURL: jidokaConfig.Server.PublicURL,
 		Log:       log,
 	})
+	intake.Orchestrator = jobEngine
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
 		return nil, err
@@ -309,6 +313,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		fleet:                stores.Fleet,
 		factoryStore:         stores.Factory,
 		engine:               jobEngine,
+		orchestrator:         jobEngine,
 		forges:               forges,
 		intake:               intake,
 		schedule:             schedule,

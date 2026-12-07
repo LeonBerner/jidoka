@@ -185,7 +185,7 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 	if jobTitle == "" {
 		jobTitle = title(prompt)
 	}
-	return i.Store.CreateJob(ctx, jobstore.NewJob{
+	return i.Orchestrator.Start(ctx, jobstore.NewJob{
 		Source:      job.source,
 		Origin:      job.origin,
 		SourceURL:   job.link,

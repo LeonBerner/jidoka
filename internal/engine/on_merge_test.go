@@ -97,6 +97,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	}
 
 	intake := &sources.Intake{
+		Orchestrator:    engine.New(engine.Options{Store: store}),
 		Store:           store,
 		FactoryStore:    factory.NewStore(db, store),
 		DefaultPipeline: "feature",
@@ -740,6 +741,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}
 
 	intake := &sources.Intake{
+		Orchestrator:    engine.New(engine.Options{Store: store}),
 		Store:           store,
 		FactoryStore:    factory.NewStore(db, store),
 		DefaultPipeline: "feature",

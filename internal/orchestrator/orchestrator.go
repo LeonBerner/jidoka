@@ -1,0 +1,49 @@
+// Package orchestrator is the port that starts jobs, signals them and cancels them.
+// The engine is the built-in adapter; a durable workflow engine can take its place
+// without the modules that call it changing.
+package orchestrator
+
+import (
+	"context"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+)
+
+// Orchestrator moves jobs through their pipelines. Every module outside the
+// adapter starts, signals and cancels a job through it, never through the jobs
+// store. What the adapter learns for itself, a run's result, a pull request's
+// checks and merge, and a gate's timeout, does not pass through the port.
+type Orchestrator interface {
+	// Start creates the job and starts it, once per source key. It returns false
+	// and the existing job when the key already has one.
+	Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error)
+	// Signal tells a job what a person or a tracker decided.
+	Signal(ctx context.Context, jobID string, signal Signal) (jobstore.Job, error)
+	// Cancel ends a job and stops its run.
+	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
+}
+
+// Signal is one of ApproveGate, DenyGate, Rerun and Reply.
+type Signal interface{ signal() }
+
+// ApproveGate lets a job waiting at a gate go on, from NextStep.
+type ApproveGate struct{ By, Reason, NextStep string }
+
+// DenyGate cancels a job waiting at a gate.
+type DenyGate struct{ By, Reason string }
+
+// Rerun runs a job again on its branch: from the first step, or from FromStep
+// with the checkpoint its last failed run saved.
+type Rerun struct{ By, FromStep string }
+
+// Reply adds comments to an ended job and runs it again, so the run sees them.
+type Reply struct {
+	By       string
+	Comments []jobs.Comment
+}
+
+func (ApproveGate) signal() {}
+func (DenyGate) signal()    {}
+func (Rerun) signal()       {}
+func (Reply) signal()       {}
