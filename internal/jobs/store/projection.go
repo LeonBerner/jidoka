@@ -138,29 +138,35 @@ func (s *Store) rebuildJob(ctx context.Context, id string) (changed bool, err er
 		if _, err := loadJobForUpdate(ctx, tx, id); err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		events, err := tx.ListJobEvents(ctx, id)
-		if err != nil {
-			return err
-		}
-		want, err := project(events)
-		if err != nil {
-			return err
-		}
-		wantEncoded, err := want.encode()
-		if err != nil {
-			return err
-		}
-		haveEncoded, err := takeSnapshot(ctx, tx, id)
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			return err
-		}
-		if haveEncoded == wantEncoded {
-			return nil
-		}
-		changed = true
-		return restore(ctx, tx, want)
+		changed, err = writeProjection(ctx, tx, id)
+		return err
 	})
 	return changed, err
+}
+
+// writeProjection makes the job's row and touches the projection of its log as q sees
+// them, and reports whether they differed. The caller holds the job's row, if it has one.
+func writeProjection(ctx context.Context, q queries, id string) (changed bool, err error) {
+	events, err := q.ListJobEvents(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	want, err := project(events)
+	if err != nil {
+		return false, err
+	}
+	wantEncoded, err := want.encode()
+	if err != nil {
+		return false, err
+	}
+	haveEncoded, err := takeSnapshot(ctx, q, id)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return false, err
+	}
+	if haveEncoded == wantEncoded {
+		return false, nil
+	}
+	return true, restore(ctx, q, want)
 }
 
 // restore writes a snapshot's row and touches over the live ones.

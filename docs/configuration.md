@@ -292,6 +292,28 @@ it checked, changed and skipped. A job whose log was written before events carri
 skipped. It opens the database directly, like the commands above, and is safe to run while the
 server runs. A second run changes nothing.
 
+## Exporting a job's events
+
+A job's event log can be written out for an audit, and read into another database:
+
+```sh
+jidoka admin export-events <job-id>... > events.jsonl
+jidoka admin import-events events.jsonl   # or - for standard input, which is the default
+```
+
+`export-events` writes each job's whole log, oldest event first, one JSON object a line: the
+event's `job_id`, `seq`, `type`, `version`, `actor`, `at` and `body`, and in `job` the job as
+that event left it. A job with no events is an error, and then nothing is written.
+
+`import-events` writes each job's log into a database that does not have the job, and builds the
+job's row and touches from it as `rebuild-projections` does. The job's entries and runs are not in
+the log, so the job page shows the job without them, and an import sends nothing. Every log is
+checked before any is written: its `seq` runs from 1 with no gap, and its last event carries the
+job. It prints how many jobs were new and how many already had the same log, so a second import
+changes nothing. A job the database has with a different log is an error, and is left as it is.
+An export holds the job in the format of the database it came from, so import it with the same
+version of Jidoka.
+
 ## Job traces
 
 Set `telemetry.otlp_endpoint` to the base URL of an OTLP/HTTP collector (Jaeger, Tempo, Honeycomb

@@ -52,6 +52,9 @@ type Querier interface {
 	GetLatestInput(ctx context.Context, arg GetLatestInputParams) (sql.NullString, error)
 	GetLatestSourceJob(ctx context.Context, source string) (Job, error)
 	GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (sql.NullString, error)
+	// Writes an event of a log another database wrote, with the seq it has there. The caller
+	// holds the job, and writes the whole log, so the seqs have no gap.
+	ImportJobEvent(ctx context.Context, arg ImportJobEventParams) error
 	InsertEntry(ctx context.Context, arg InsertEntryParams) error
 	InsertJob(ctx context.Context, arg InsertJobParams) error
 	// A row whose key is there already is the same effect written again, so it adds none.

@@ -591,6 +591,29 @@ func (q *Queries) GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (s
 	return source_key, err
 }
 
+const importJobEvent = `-- name: ImportJobEvent :exec
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at, job)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type ImportJobEventParams = sqlitedb.ImportJobEventParams
+
+// Writes an event of a log another database wrote, with the seq it has there. The caller
+// holds the job, and writes the whole log, so the seqs have no gap.
+func (q *Queries) ImportJobEvent(ctx context.Context, arg ImportJobEventParams) error {
+	_, err := q.db.ExecContext(ctx, importJobEvent,
+		arg.JobID,
+		arg.Seq,
+		arg.Type,
+		arg.Version,
+		arg.Body,
+		arg.Actor,
+		arg.At,
+		arg.Job,
+	)
+	return err
+}
+
 const insertEntry = `-- name: InsertEntry :exec
 INSERT INTO job_entries(job_id, kind, author, body, source_key, created_at)
 VALUES($1, $2, $3, $4, $5, $6)
