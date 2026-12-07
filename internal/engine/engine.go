@@ -224,12 +224,10 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if job.Eval {
 		// An eval job runs every time with the candidate factory it was made for.
 		if cfg, err = e.configByHash(ctx, job.FactorySnapshot); err != nil {
-			// A snapshot that is gone or unreadable stays so. Any other error is tried again
-			// at the next tick.
-			if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) {
-				return err
+			if reason := candidateLost(err); reason != "" {
+				return e.cannotRun(ctx, job.ID, reason)
 			}
-			return e.cannotRun(ctx, job.ID, sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err)))
+			return err
 		}
 	}
 	if _, ok := cfg.factory.Pipeline(job.Agent); !ok {
@@ -281,7 +279,12 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		return found
 	}
 	accept := func(run runstore.Run, job jobstore.Job) bool {
-		cfg := resolve(run).cfg
+		found := resolve(run)
+		// An eval run whose candidate may yet be read waits for it, unclaimed.
+		if job.Eval && found.fallback != nil && candidateLost(found.fallback) == "" {
+			return false
+		}
+		cfg := found.cfg
 		if cfg.factory == nil {
 			return HasAll(labels, job.RunsOn)
 		}
@@ -306,7 +309,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	cfg := claimed.cfg
 	if claimed.fallback != nil && claim.Job.Eval {
 		// An eval run with any factory but its candidate would compare nothing.
-		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", claimed.fallback)))
+		return nil, e.refuse(ctx, claim.Run.ID, candidateLost(claimed.fallback))
 	}
 	if claimed.fallback != nil {
 		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", claim.Run.ID, claimed.fallback)

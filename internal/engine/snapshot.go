@@ -141,7 +141,7 @@ func (e *Engine) currentConfig() *runConfig {
 func (e *Engine) resolveConfig(ctx context.Context, run runstore.Run) (*runConfig, error) {
 	current := e.currentConfig()
 	if run.FactorySnapshot == "" {
-		return current, errors.New("it was queued before factory snapshots")
+		return current, errNoSnapshot
 	}
 	cfg, err := e.configByHash(ctx, run.FactorySnapshot)
 	if err != nil {
@@ -150,9 +150,23 @@ func (e *Engine) resolveConfig(ctx context.Context, run runstore.Run) (*runConfi
 	return cfg, nil
 }
 
-// errUnreadableSnapshot is a stored snapshot this engine cannot decode, which reading it again
-// will not change.
-var errUnreadableSnapshot = errors.New("its factory snapshot is unreadable")
+var (
+	// errNoSnapshot is a run queued before runs kept a factory snapshot.
+	errNoSnapshot = errors.New("it was queued before factory snapshots")
+	// errUnreadableSnapshot is a stored snapshot this engine cannot decode, which reading it
+	// again will not change.
+	errUnreadableSnapshot = errors.New("its factory snapshot is unreadable")
+)
+
+// candidateLost is why an eval job cannot run its candidate, when reading the candidate failed
+// with err for good: it is gone or unreadable. It is "" for an error that a later read may not
+// meet, such as a database that is briefly unreachable, and the job waits for that read.
+func candidateLost(err error) string {
+	if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) && !errors.Is(err, errNoSnapshot) {
+		return ""
+	}
+	return sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err))
+}
 
 // configByHash is the config a stored snapshot encodes, from the cache when it
 // is there.

@@ -13,8 +13,9 @@ adds to them.
 ## Invariants
 
 - No other module reads or writes these tables. The factory asks which snapshots are in use only
-  through its `SnapshotUser` interface, which the runs store and the jobs store implement
-  ([`internal/archtest`](../archtest/imports_test.go)).
+  through its one `SnapshotUser`, the jobs store, which answers for queued and running runs and
+  for eval jobs ([`internal/archtest`](../archtest/imports_test.go)). `NewStore` takes exactly
+  one, so wiring that leaves eval jobs out does not compile.
 - `FromSources` validates exactly as `Load` does (`TestFromSourcesValidatesLikeLoad`). Trigger
   and `on_merge` cycles are checked after `extends` is expanded.
 - A pipeline's merge policy comes from its own last `jidoka merge` step, never from a run

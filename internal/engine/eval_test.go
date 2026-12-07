@@ -8,10 +8,13 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
@@ -123,6 +126,45 @@ func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *tes
 	}
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s, want failed", got.State)
+	}
+}
+
+// A replica that cannot read the candidate for a moment leaves the eval run queued, for a later
+// claim to run with its candidate.
+func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
+	db := databasetest.OpenSQLite(t)
+	runStore := runstore.New(db)
+	store := jobstore.New(db, runStore)
+	e := New(Options{Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})
+	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := newEvalJob(t, e, candidate.Snapshot)
+	if err := e.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Another replica, with no cache, finds the snapshots out of reach.
+	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one", true)
+	rename := func(from, to string) {
+		if _, err := db.Pool().ExecContext(t.Context(), "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("factory_snapshots", "factory_snapshots_away")
+	request, err := other.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	if err != nil || request != nil {
+		t.Fatalf("request = %+v, err = %v, want the run left queued", request, err)
+	}
+	if got := jobOf(t, other, job.ID); got.State != jobs.Working {
+		t.Fatalf("state = %s, want working", got.State)
+	}
+
+	rename("factory_snapshots_away", "factory_snapshots")
+	request, err = other.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	if err != nil || request == nil || request.Steps[1].Run != "candidate.sh" {
+		t.Fatalf("request = %+v, err = %v, want the run with its candidate", request, err)
 	}
 }
 

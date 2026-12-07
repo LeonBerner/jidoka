@@ -21,7 +21,7 @@ func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	db := databasetest.Open(t)
 	runs := runstore.New(db)
 	store := New(db, runs)
-	return store, factory.NewStore(db, runs, store)
+	return store, factory.NewStore(db, store)
 }
 
 // queueSnapshotRun queues a run on a new job with the snapshot hash. It
@@ -138,7 +138,7 @@ func TestSnapshotsInUseAreTheOnesQueuedAndRunningRunsHold(t *testing.T) {
 
 	var inUse []string
 	err := store.inTx(t.Context(), func(tx transaction) (err error) {
-		inUse, err = store.runs.SnapshotsInUse(t.Context(), tx.Tx)
+		inUse, err = store.runs.ActiveSnapshots(t.Context(), tx.Tx)
 		return err
 	})
 	slices.Sort(inUse)

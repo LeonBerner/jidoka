@@ -22,7 +22,7 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, runs), DefaultPipeline: "default", Repositories: []string{"owner/repo"}}, github
+	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, store), DefaultPipeline: "default", Repositories: []string{"owner/repo"}}, github
 }
 
 func TestAssignFromIssueReadsIt(t *testing.T) {

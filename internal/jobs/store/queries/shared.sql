@@ -231,4 +231,4 @@ SELECT DISTINCT factory_snapshot FROM jobs WHERE factory_snapshot <> '';
 
 -- name: ListEvalJobs :many
 -- The eval jobs that keep a factory snapshot, oldest first: the jobs of one eval.
-SELECT * FROM jobs WHERE factory_snapshot = sqlc.arg(factory_snapshot) ORDER BY created_at, id;
+SELECT * FROM jobs WHERE factory_snapshot = sqlc.arg(factory_snapshot) AND factory_snapshot <> '' ORDER BY created_at, id;

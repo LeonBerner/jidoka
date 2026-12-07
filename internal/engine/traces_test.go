@@ -259,9 +259,10 @@ func TestAJobMadeWithoutTracingSendsNothing(t *testing.T) {
 func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
+	store := jobstore.New(db, runStore)
 	exporter := &recordingExporter{}
 	e := New(Options{
-		Store: jobstore.New(db, runStore), Runs: runStore, Snapshots: factory.NewStore(db, runStore), Traces: exporter,
+		Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Traces: exporter,
 		Factory:    &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
 		RunTimeout: time.Hour, Handle: "jidoka-bot",
 	})

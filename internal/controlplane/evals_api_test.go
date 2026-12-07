@@ -107,3 +107,16 @@ func TestOnlyAnAdminStartsAnEval(t *testing.T) {
 		t.Errorf("GetEval of no eval with a read token = %v, want not found", err)
 	}
 }
+
+// An ordinary job keeps no snapshot, so a blank eval name names no eval.
+func TestABlankEvalNameIsNoEval(t *testing.T) {
+	f := newFixture(t)
+	f.assign(t, "ordinary")
+	f.finishWithChange(t, strings.Repeat("f", 40))
+	for _, name := range []string{"", "  "} {
+		report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: name}), f.token))
+		if codeOf(err) != connect.CodeNotFound {
+			t.Errorf("GetEval(%q) = %+v, %v, want not found", name, report, err)
+		}
+	}
+}

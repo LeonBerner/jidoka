@@ -63,7 +63,7 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 	return body, err
 }
 
-// PruneSnapshots deletes the snapshots that none of the store's users refers
+// PruneSnapshots deletes the snapshots that the store's users do not refer
 // to, except keep and those used within SnapshotGrace. It returns how many it
 // deleted.
 //
@@ -85,15 +85,13 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) {
 	var deleted int64
 	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
+		inUse, err := s.users.SnapshotsInUse(ctx, tx)
+		if err != nil {
+			return err
+		}
 		used := map[string]bool{}
-		for _, user := range s.users {
-			inUse, err := user.SnapshotsInUse(ctx, tx)
-			if err != nil {
-				return err
-			}
-			for _, hash := range inUse {
-				used[hash] = true
-			}
+		for _, hash := range inUse {
+			used[hash] = true
 		}
 		queries := s.bind(tx)
 		cutoff := database.Stamp(s.now().Add(-SnapshotGrace))

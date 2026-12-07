@@ -16,9 +16,9 @@ var (
 	ErrAutomationExists = errors.New("an automation with this name already exists")
 )
 
-// SnapshotUser is data that refers to factory snapshots, which decides what a
-// prune may delete: queued and running runs, and the eval jobs that keep a
-// snapshot for every run.
+// SnapshotUser is the data that refers to factory snapshots, which decides what
+// a prune may delete: queued and running runs, and the eval jobs that keep a
+// snapshot for every run. The jobs store answers for both.
 type SnapshotUser interface {
 	// SnapshotsInUse lists the hashes of the snapshots it uses, inside the
 	// factory's transaction tx.
@@ -34,13 +34,13 @@ type Store struct {
 	db    *database.DB
 	bind  func(conn) queries
 	pool  queries
-	users []SnapshotUser
+	users SnapshotUser
 	now   func() time.Time
 }
 
 // NewStore returns the store of the factory in db, whose prunes keep every
-// snapshot one of users uses. The caller opened db and closes it.
-func NewStore(db *database.DB, users ...SnapshotUser) *Store {
+// snapshot users uses. The caller opened db and closes it.
+func NewStore(db *database.DB, users SnapshotUser) *Store {
 	bind := bind(db.Engine())
 	return &Store{db: db, bind: bind, pool: bind(db.Pool()), users: users, now: time.Now}
 }

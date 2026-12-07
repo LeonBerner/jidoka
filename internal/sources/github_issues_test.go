@@ -440,7 +440,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 		},
 		Intake: &Intake{
 			Store:           store,
-			FactoryStore:    factory.NewStore(db, runs),
+			FactoryStore:    factory.NewStore(db, store),
 			DefaultPipeline: "default",
 			Repositories:    repos,
 			Pipelines: func(name string) (factory.Pipeline, bool) {

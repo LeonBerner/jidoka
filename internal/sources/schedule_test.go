@@ -27,7 +27,7 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	saved := factory.NewStore(db, runs)
+	saved := factory.NewStore(db, store)
 	cron, err := triggers.ParseCron(expression, "UTC")
 	if err != nil {
 		t.Fatal(err)

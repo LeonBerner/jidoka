@@ -91,7 +91,7 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 
 	intake := &sources.Intake{
 		Store:           store,
-		FactoryStore:    factory.NewStore(db, runStore),
+		FactoryStore:    factory.NewStore(db, store),
 		DefaultPipeline: "parent",
 		Repositories:    []string{"owner/repo"},
 		Pipelines:       fac.Pipeline,
@@ -408,7 +408,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	intake := &sources.Intake{
 		Store:           store,
-		FactoryStore:    factory.NewStore(db, runStore),
+		FactoryStore:    factory.NewStore(db, store),
 		DefaultPipeline: "gated",
 		Repositories:    []string{"owner/repo"},
 		Pipelines:       fac.Pipeline,
