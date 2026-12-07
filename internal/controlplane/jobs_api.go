@@ -18,6 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -230,7 +231,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
-	record, err := s.store.Cancel(ctx, request.Msg.GetJobId(), caller.Name)
+	record, err := s.orchestrator.Cancel(ctx, request.Msg.GetJobId(), caller.Name)
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
@@ -319,11 +320,11 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 	return r
 }
 
-// rerunJob history a job that ended again, from its first step, or from fromStep
+// rerunJob runs a job that ended again, from its first step, or from fromStep
 // when the latest run saved a checkpoint to resume from.
 func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (jobstore.Job, error) {
 	if fromStep == "" {
-		return s.store.Rerun(ctx, id, by)
+		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by})
 	}
 	existing, err := s.store.Job(ctx, id)
 	if err != nil {
@@ -353,7 +354,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (jobstor
 			}
 		}
 	}
-	return s.store.RerunFromStep(ctx, id, by, fromStep)
+	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, FromStep: fromStep})
 }
 
 // jobFor is the API's job for a job the caller just changed.

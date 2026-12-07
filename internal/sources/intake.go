@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -40,7 +41,9 @@ type AssignRequest struct {
 type Intake struct {
 	// Forges read the issues a request names.
 	Forges forge.Forges
-	Store  *jobstore.Store
+	// Orchestrator starts the jobs.
+	Orchestrator orchestrator.Orchestrator
+	Store        *jobstore.Store
 	// Runs says which commit each job started from, for an eval.
 	Runs *runstore.Store
 	// FactoryStore holds the repositories added in the web app.
@@ -193,7 +196,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if jobTitle == "" {
 		jobTitle = issue.Title
 	}
-	return i.Store.CreateJob(ctx, jobstore.NewJob{
+	return i.Orchestrator.Start(ctx, jobstore.NewJob{
 		Source:      "api",
 		Origin:      jobstore.OriginAPI,
 		SourceURL:   host.IssueURL(repo, request.IssueNumber),

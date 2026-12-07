@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -380,7 +381,7 @@ func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobsto
 		return jobstore.Job{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
 	nextStep := pipeline.Steps[gateIdx+1].Name
-	job, err := s.store.ApproveGate(ctx, id, by, reason, nextStep)
+	job, err := s.orchestrator.Signal(ctx, id, orchestrator.ApproveGate{By: by, Reason: reason, NextStep: nextStep})
 	if err != nil {
 		return jobstore.Job{}, err
 	}
@@ -388,7 +389,7 @@ func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobsto
 }
 
 func (s *Server) denyGate(ctx context.Context, id, by, reason string) (jobstore.Job, error) {
-	job, err := s.store.DenyGate(ctx, id, by, reason)
+	job, err := s.orchestrator.Signal(ctx, id, orchestrator.DenyGate{By: by, Reason: reason})
 	if err != nil {
 		return jobstore.Job{}, err
 	}

@@ -4,7 +4,8 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 
 ## Owns
 
-- `internal/engine`: assigning runs to runners, leases and heartbeats, run completion, linked
+- `internal/engine`: the built-in [Orchestrator](../orchestrator/AGENTS.md) (`orchestrator.go`),
+  assigning runs to runners, leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post and what jobs tell their

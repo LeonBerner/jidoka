@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -385,7 +386,7 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 			wait(fmt.Sprintf("%d jobs started in the last hour", p.MaxJobsPerHour))
 			continue
 		}
-		_, err := p.Store.Reply(ctx, jobID, name, batches[jobID])
+		_, err := p.Intake.Orchestrator.Signal(ctx, jobID, orchestrator.Reply{By: name, Comments: batches[jobID]})
 		switch {
 		case errors.Is(err, jobs.ErrStillWorking):
 			p.unallow()
@@ -654,7 +655,7 @@ func (p *Poller) cancelMoved(ctx context.Context, watched map[string]jobstore.Tr
 			continue
 		}
 		job := watched[issue]
-		if _, err := p.Store.Cancel(ctx, job.JobID, name); err != nil && !errors.Is(err, jobs.ErrEnded) {
+		if _, err := p.Intake.Orchestrator.Cancel(ctx, job.JobID, name); err != nil && !errors.Is(err, jobs.ErrEnded) {
 			return err
 		}
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s left In Progress or Jidoka; cancelled job %s\n", name, issue, job.JobID)

@@ -11,8 +11,10 @@ The intake: every way a job starts.
 
 ## Invariants
 
-- Only this module creates jobs. Every path ends in `jobs/store.CreateJob`, so a new way to
-  start work goes through `Intake`, not around it.
+- Only this module creates jobs. Every path ends in `Intake.Orchestrator.Start` (the
+  [Orchestrator port](../orchestrator/AGENTS.md)), so a new way to start work goes through
+  `Intake`, not around it. `Schedule` and `Poller` start, reply to and cancel jobs through their
+  `Intake`.
 - `Intake.StartEval` makes eval jobs: it checks every job it is asked to replay before it creates
   any, and an eval's source keys (`eval:<hash>:<job>`) make starting it again a no-op
   (`eval_test.go`).

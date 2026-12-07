@@ -97,7 +97,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 	}
 	pairs := make([]EvalPair, 0, len(replays))
 	for _, replay := range replays {
-		job, _, err := i.Store.CreateJob(ctx, replay)
+		job, _, err := i.Orchestrator.Start(ctx, replay)
 		if err != nil {
 			return pairs, fmt.Errorf("replay job %s: %w", replay.ReplayOf, err)
 		}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -34,6 +35,7 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	}
 	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Cron: cron}
 	c := &clockedSchedule{schedule: NewSchedule(store, saved, []factory.Automation{automation}, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
+	c.schedule.Intake = &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: saved, Repositories: []string{"owner/repo", "owner/other"}}
 	c.schedule.now = func() time.Time { return c.now }
 	store.SetClock(c.schedule.now)
 	saved.SetClock(c.schedule.now)
@@ -244,7 +246,7 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	c.schedule.Automations = nil
-	c.schedule.Intake = &Intake{Store: c.store, FactoryStore: c.saved}
+	c.schedule.Intake.Repositories = nil
 
 	if err := c.saved.AddProject(t.Context(), "owner/dynamic", "alice"); err != nil {
 		t.Fatal(err)

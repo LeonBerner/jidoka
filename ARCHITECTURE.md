@@ -364,6 +364,7 @@ internal/sources       schedules, Linear poller and the single intake path
 internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states
 internal/forge/github  the GitHub forge, through the gh CLI with no shell (its internal/ghclient)
 internal/forge/forgejo the Forgejo forge, and a Forgejo's issues as a tracker, through its REST API with the bot's token
+internal/orchestrator  the Orchestrator interface: start, signal and cancel a job; the engine is the built-in adapter
 internal/tracker       the Tracker interface: what the intake needs from an issue tracker, and nothing else
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository

@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -22,7 +23,7 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Store: store, FactoryStore: factory.NewStore(db, store), DefaultPipeline: "default", Repositories: []string{"owner/repo"}}, github
+	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), DefaultPipeline: "default", Repositories: []string{"owner/repo"}}, github
 }
 
 func TestAssignFromIssueReadsIt(t *testing.T) {

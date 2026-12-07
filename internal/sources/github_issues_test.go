@@ -439,6 +439,7 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 			Repositories:         repos,
 		},
 		Intake: &Intake{
+			Orchestrator:    engine.New(engine.Options{Store: store}),
 			Store:           store,
 			FactoryStore:    factory.NewStore(db, store),
 			DefaultPipeline: "default",

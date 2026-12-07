@@ -57,6 +57,7 @@ func newTracking(t *testing.T) *tracking {
 		Tracker: tracker,
 		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, DefaultPipeline: "default", Repositories: []string{watched}},
 		Intake: &sources.Intake{
+			Orchestrator:    engine.New(engine.Options{Store: store}),
 			Store:           store,
 			FactoryStore:    factory.NewStore(db, store),
 			DefaultPipeline: "default",
