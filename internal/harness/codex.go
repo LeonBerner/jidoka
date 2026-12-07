@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 // Codex runs OpenAI's Codex CLI with codex exec and reads its --json events.
@@ -27,6 +28,7 @@ type codexEvent struct {
 	Type    string `json:"type"`
 	Message string `json:"message"`
 	Item    struct {
+		ID       string `json:"id"`
 		Type     string `json:"type"`
 		Text     string `json:"text"`
 		Command  string `json:"command"`
@@ -55,12 +57,40 @@ var codexEvents = map[string]bool{"thread.started": true, "turn.started": true, 
 // Format copies Codex's JSON events from r to w as readable lines. Codex
 // reports tokens but not cost, so the usage has no cost.
 func (Codex) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
+	return formatCodex(r, w, cwd, time.Now)
+}
+
+// codexToolName names a tool call item, or returns "" for an item that is not
+// one. A tool in an MCP server is named as Claude Code names it.
+func codexToolName(e codexEvent) string {
+	switch e.Item.Type {
+	case "command_execution", "file_change", "web_search":
+		return e.Item.Type
+	case "mcp_tool_call":
+		return "mcp__" + e.Item.Server + "__" + e.Item.Tool
+	}
+	return ""
+}
+
+func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	turns := 0
+	calls := newToolLog(now)
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var e codexEvent
 		if !strings.HasPrefix(line, "{") || json.Unmarshal([]byte(line), &e) != nil || !codexEvents[e.Type] {
 			return nil, false
+		}
+		if name := codexToolName(e); name != "" {
+			switch e.Type {
+			case "item.started":
+				calls.begin(e.Item.ID, name)
+			case "item.completed":
+				failed := e.Item.Status == "failed" || e.Item.ExitCode != nil && *e.Item.ExitCode != 0
+				if !calls.end(e.Item.ID, failed) {
+					calls.instant(name, failed)
+				}
+			}
 		}
 		switch e.Type {
 		case "thread.started":
@@ -68,9 +98,12 @@ func (Codex) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 		case "turn.completed":
 			turns++
 			if usage == nil {
-				usage = &Usage{CostUnknown: true}
+				usage = &Usage{CostUnknown: true, Input: tokens(0), Output: tokens(0)}
 			}
 			usage.Tokens += e.Usage.Input + e.Usage.Output
+			// Codex counts cached tokens within its input tokens.
+			*usage.Input += e.Usage.Input
+			*usage.Output += e.Usage.Output
 			return []string{fmt.Sprintf("Finished turn %d", turns)}, true
 		case "turn.failed":
 			return []string{"Stopped: " + firstLine(e.Error.Message, 200)}, true
@@ -106,5 +139,5 @@ func (Codex) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 		}
 		return nil, true
 	})
-	return usage, err
+	return calls.into(usage), err
 }

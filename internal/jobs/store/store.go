@@ -51,6 +51,7 @@ type Store struct {
 	pool     queries
 	now      func() time.Time
 	onChange func(job, run string)
+	tracing  bool
 }
 
 // New returns the store of jobs and the rest of what it owns, in db. It
@@ -73,6 +74,11 @@ func (s *Store) SetClock(now func() time.Time) {
 // hook runs on the committing goroutine, so it must return quickly. Set it
 // before the store is used; it does not synchronise.
 func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }
+
+// SetTracing makes each job the store creates from now on a traced job: it gets a random trace
+// ID, and owes spans to the outbox (ADR 0011). A job made while tracing is off is never traced.
+// Set it before the store is used; it does not synchronise.
+func (s *Store) SetTracing(on bool) { s.tracing = on }
 
 // change is one job, and the run of it that changed, if any.
 type change struct{ job, run string }

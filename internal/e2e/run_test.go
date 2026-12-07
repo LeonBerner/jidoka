@@ -444,7 +444,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("default pipeline ran a separate review agent (reviews file err = %v)", err)
 	}
 	// Each agent step records the agent, harness and model that ran it.
-	if agents := run.Stages[1].Agents; len(agents) != 1 || agents[0] != (runnerv1.Agent{Name: "implement", Harness: "claude"}) {
+	if agents := run.Stages[1].Agents; len(agents) != 1 || agents[0].Name != "implement" || agents[0].Harness != "claude" || agents[0].Model != "" {
 		t.Fatalf("implement step agents = %+v", agents)
 	}
 	if agents := run.Stages[0].Agents; len(agents) != 0 {

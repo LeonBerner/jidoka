@@ -1,6 +1,9 @@
 package runnerv1
 
-import "regexp"
+import (
+	"regexp"
+	"time"
+)
 
 var validControlFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
@@ -163,19 +166,50 @@ type StageResult struct {
 	Cost    *float64 `json:"cost,omitempty"`
 	// CostUnknown is true when an agent in the step reports no cost, so Cost,
 	// when set, is only part of what the step spent.
-	CostUnknown    bool   `json:"cost_unknown,omitempty"`
-	DurationMillis int64  `json:"duration_millis,omitempty"`
-	Error          string `json:"error,omitempty"`
+	CostUnknown bool `json:"cost_unknown,omitempty"`
+	// StartedAt is when the runner started the step. It is zero for a step
+	// that never ran.
+	StartedAt      time.Time `json:"started_at,omitzero"`
+	DurationMillis int64     `json:"duration_millis,omitempty"`
+	Error          string    `json:"error,omitempty"`
 	// Agents are the factory agents the step ran, in order.
 	Agents []Agent `json:"agents,omitempty"`
 }
 
-// Agent names one of the factory's agents and what runs it. Model is empty
-// when the agent uses its harness's default.
+// Agent names one of the factory's agents and what runs it, and says what it
+// did. Model is empty when the agent uses its harness's default. The rest is
+// evidence for the job's trace: names, times and token counts, never a prompt
+// or a tool's input or output.
 type Agent struct {
 	Name    string `json:"name"`
 	Harness string `json:"harness"`
 	Model   string `json:"model,omitempty"`
+	// StartedAt and EndedAt bound the agent's process. EndedAt is zero when
+	// the agent did not get to end, such as when its step was stopped.
+	StartedAt time.Time `json:"started_at,omitzero"`
+	EndedAt   time.Time `json:"ended_at,omitzero"`
+	// InputTokens counts every input token, cached ones included, and
+	// OutputTokens every output token, as the harness reported them. Each is
+	// nil when the harness reported no split.
+	InputTokens  *int64 `json:"input_tokens,omitempty"`
+	OutputTokens *int64 `json:"output_tokens,omitempty"`
+	// Tools are the agent's first MaxToolCalls tool calls, in the order they
+	// started. ToolsDropped counts the calls after those.
+	Tools        []ToolCall `json:"tools,omitempty"`
+	ToolsDropped int        `json:"tools_dropped,omitempty"`
+}
+
+// MaxToolCalls caps the tool calls one agent reports, so a long session does
+// not swell its run's completion.
+const MaxToolCalls = 512
+
+// ToolCall is one tool an agent called. EndedAt is zero when no result came
+// back. Failed says the tool reported an error, never what the error said.
+type ToolCall struct {
+	Name      string    `json:"name"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at,omitzero"`
+	Failed    bool      `json:"failed,omitempty"`
 }
 
 // Totals adds up the tokens and cost the stages reported. It returns nil for

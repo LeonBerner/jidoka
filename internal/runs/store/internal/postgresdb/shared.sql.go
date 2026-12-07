@@ -430,8 +430,8 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 }
 
 const insertStage = `-- name: InsertStage :exec
-INSERT INTO run_stages(run, position, name, kind, state, outcome, tokens, cost, cost_unknown, duration_millis, error, agents)
-VALUES($1, CAST($2 AS BIGINT), $3, $4, $5, $6, $7, $8, CAST($9 AS BIGINT), $10, $11, $12)
+INSERT INTO run_stages(run, position, name, kind, state, outcome, tokens, cost, cost_unknown, duration_millis, error, agents, started_at)
+VALUES($1, CAST($2 AS BIGINT), $3, $4, $5, $6, $7, $8, CAST($9 AS BIGINT), $10, $11, $12, $13)
 `
 
 type InsertStageParams = sqlitedb.InsertStageParams
@@ -450,6 +450,7 @@ func (q *Queries) InsertStage(ctx context.Context, arg InsertStageParams) error 
 		arg.DurationMillis,
 		arg.Error,
 		arg.Agents,
+		arg.StartedAt,
 	)
 	return err
 }
@@ -645,7 +646,7 @@ func (q *Queries) ListExpiredCheckpoints(ctx context.Context, arg ListExpiredChe
 }
 
 const listJobRunStages = `-- name: ListJobRunStages :many
-SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents
+SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents, started_at
 FROM run_stages
 WHERE run IN (SELECT id FROM runs WHERE job_id = $1)
 ORDER BY run, position
@@ -674,6 +675,7 @@ func (q *Queries) ListJobRunStages(ctx context.Context, jobID string) ([]ListJob
 			&i.DurationMillis,
 			&i.Error,
 			&i.Agents,
+			&i.StartedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -761,6 +763,52 @@ func (q *Queries) ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJo
 			return nil, err
 		}
 		items = append(items, job_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunStages = `-- name: ListRunStages :many
+SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents, started_at
+FROM run_stages
+WHERE run = $1
+ORDER BY position
+`
+
+type ListRunStagesRow = sqlitedb.ListRunStagesRow
+
+// Has the columns of ListJobRunStages, so a row of either reads the same way.
+func (q *Queries) ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRunStages, run)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRunStagesRow
+	for rows.Next() {
+		var i ListRunStagesRow
+		if err := rows.Scan(
+			&i.Run,
+			&i.Name,
+			&i.Kind,
+			&i.State,
+			&i.Outcome,
+			&i.Tokens,
+			&i.Cost,
+			&i.CostUnknown,
+			&i.DurationMillis,
+			&i.Error,
+			&i.Agents,
+			&i.StartedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

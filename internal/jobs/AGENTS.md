@@ -47,7 +47,12 @@ A job's lifecycle, and the store that records it.
   writes the start of a new job, because creation is not an event `Decide` takes. A milestone
   is told when the job reaches it, so a rerun tells its start again. The payload holds the
   issue, the milestone, the pull request's number and the text that comes with it, and what
-  depends on live config is read when the row is sent. The store only claims, marks and retries
+  depends on live config is read when the row is sent. `Trace` writes a `trace` row ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)):
+  `Decide` returns it only for a job with a `TraceID`, which the store sets, as 16 random bytes in
+  hex, when `CreateJob` runs while `SetTracing(true)`. One `Trace` carries a run that ended, for
+  its subtree, and one with no run is the job's own span, for a move into done, failed or
+  cancelled, whose payload holds the state and time because the job may change before the row is
+  sent. A job that ended and runs again sends its job span again under the same trace. The store only claims, marks and retries
   rows, and sends a job's `tracker` rows in order; the engine delivers them
   ([engine](../engine/AGENTS.md)).
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.

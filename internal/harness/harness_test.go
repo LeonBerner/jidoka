@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
@@ -202,13 +204,14 @@ a warning line
 // A step that runs two agents lists both, in order, and adds their usage.
 func TestRecordAgentListsEveryAgentInAStep(t *testing.T) {
 	path := filepath.Join(t.TempDir(), UsageFile)
-	RecordAgent(path, runnerv1.Agent{Name: "revise", Harness: "claude"})
+	clock := steppingClock()
+	recordAgent(path, runnerv1.Agent{Name: "revise", Harness: "claude"}, clock)
 	addUsage(path, Usage{Tokens: 10, Cost: 0.5})
-	RecordAgent(path, runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"})
+	recordAgent(path, runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, clock)
 	addUsage(path, Usage{Tokens: 5})
 	usage := readUsage(path)
-	want := []runnerv1.Agent{{Name: "revise", Harness: "claude"}, {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
-	if !slices.Equal(usage.Agents, want) || usage.Tokens != 15 || usage.Cost != 0.5 {
+	want := []runnerv1.Agent{{Name: "revise", Harness: "claude", StartedAt: clockStart}, {Name: "review", Harness: "agy", Model: "gemini-4-neon-high", StartedAt: clockStart.Add(time.Second)}}
+	if !reflect.DeepEqual(usage.Agents, want) || usage.Tokens != 15 || usage.Cost != 0.5 {
 		t.Fatalf("usage = %+v", usage)
 	}
 }
@@ -229,13 +232,14 @@ func TestInstalledListsTheHarnessesOnPath(t *testing.T) {
 // started with, and a harness with no cost marks the step's cost unknown.
 func TestAStepShowsTheModelItsHarnessChoseAndAnUnknownCost(t *testing.T) {
 	path := filepath.Join(t.TempDir(), UsageFile)
-	RecordAgent(path, runnerv1.Agent{Name: "implement", Harness: "claude"})
+	clock := steppingClock()
+	recordAgent(path, runnerv1.Agent{Name: "implement", Harness: "claude"}, clock)
 	addUsage(path, Usage{Tokens: 10, Cost: 0.5, Model: "claude-opus-5-5"})
-	RecordAgent(path, runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"})
+	recordAgent(path, runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, clock)
 	addUsage(path, Usage{Tokens: 5, CostUnknown: true, Model: "gemini-4-neon"})
 	usage := readUsage(path)
-	want := []runnerv1.Agent{{Name: "implement", Harness: "claude", Model: "claude-opus-5-5"}, {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
-	if !slices.Equal(usage.Agents, want) || usage.Tokens != 15 || usage.Cost != 0.5 || !usage.CostUnknown {
+	want := []runnerv1.Agent{{Name: "implement", Harness: "claude", Model: "claude-opus-5-5", StartedAt: clockStart}, {Name: "review", Harness: "agy", Model: "gemini-4-neon-high", StartedAt: clockStart.Add(time.Second)}}
+	if !reflect.DeepEqual(usage.Agents, want) || usage.Tokens != 15 || usage.Cost != 0.5 || !usage.CostUnknown {
 		t.Fatalf("usage = %+v", usage)
 	}
 }

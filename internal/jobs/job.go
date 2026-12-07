@@ -92,6 +92,9 @@ type Job struct {
 	State State `json:"state"`
 	// Automation says the job came from a schedule, so it never waits for a person.
 	Automation bool `json:"-"`
+	// TraceID is the 32 hex digits of the job's trace, set when the job was created while
+	// tracing was on. A job with none is never traced (ADR 0011).
+	TraceID string `json:"-"`
 
 	PRNumber int `json:"pr_number,omitempty"`
 	// PreviousPRNumber is the highest pull request number that merged or closed

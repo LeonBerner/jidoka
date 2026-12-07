@@ -10,6 +10,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
 const (
@@ -49,10 +50,18 @@ func (e *Engine) Wake() {
 	}
 }
 
-// runDeliveries is the one loop that delivers the outbox. It runs on the leader.
+// runDeliveries is the one loop that delivers the outbox. It runs on the leader. Each tick
+// or wake starts a pass for every kind that has none running, so a target that is slow or
+// unreachable holds up its own kind and no other: the next tick still reaches the rest.
 func (e *Engine) runDeliveries(ctx context.Context) {
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
+	var (
+		mu     sync.Mutex
+		busy   = map[string]bool{}
+		passes sync.WaitGroup
+	)
+	defer passes.Wait()
 	for {
 		select {
 		case <-ctx.Done():
@@ -60,8 +69,23 @@ func (e *Engine) runDeliveries(ctx context.Context) {
 		case <-ticker.C:
 		case <-e.wake:
 		}
-		if err := e.Deliver(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(e.Log, "jidoka: deliver: %v\n", err)
+		for kind, send := range e.senders() {
+			mu.Lock()
+			running := busy[kind]
+			busy[kind] = true
+			mu.Unlock()
+			if running {
+				continue
+			}
+			passes.Go(func() {
+				err := e.deliverKind(ctx, kind, send)
+				mu.Lock()
+				delete(busy, kind)
+				mu.Unlock()
+				if err != nil && ctx.Err() == nil {
+					fmt.Fprintf(e.Log, "jidoka: deliver: %v\n", err)
+				}
+			})
 		}
 	}
 }
@@ -84,12 +108,16 @@ func (e *Engine) senders() map[string]sender {
 	if e.Trackers != nil && len(e.Trackers()) > 0 {
 		senders[jobstore.DeliverTracker] = e.sendTracker
 	}
+	if e.Traces != nil {
+		senders[jobstore.DeliverTrace] = e.sendTrace
+	}
 	return senders
 }
 
-// Deliver sends every due row of the outbox once. Each kind goes on its own, so a
-// slow forge does not hold up a linked job. A failed row waits for its next attempt
-// and does not hold up the rest. It returns what it could not record.
+// Deliver sends every due row of the outbox once and waits for all of it. Each kind goes
+// on its own, so a slow forge does not hold up a linked job. A failed row waits for its
+// next attempt and does not hold up the rest. It returns what it could not record. The
+// delivery loop does not call it: it would wait for the slowest kind.
 func (e *Engine) Deliver(ctx context.Context) error {
 	senders := e.senders()
 	failures := make([]error, 0, len(senders))
@@ -108,8 +136,10 @@ func (e *Engine) Deliver(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// deliverKind sends the due rows of a kind, and claims again while a pass sent any: a kind
-// that is sent in order makes the next row of a job due only once its earlier row is delivered.
+// deliverKind sends the due rows of a kind, and claims again while every row of the last
+// page was settled: a kind that is sent in order makes the next row of a job due only once
+// its earlier row is delivered. A page with a failed row ends the pass, because a target
+// that failed once will likely fail the rest, and the next tick asks it again.
 func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) error {
 	for {
 		rows, err := e.Store.ClaimDeliveries(ctx, kind, e.now(), deliveryHold, deliveryPage)
@@ -119,14 +149,16 @@ func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) erro
 		if len(rows) == 0 {
 			return nil
 		}
-		if done, err := e.deliverRows(ctx, kind, send, rows); err != nil || !done {
+		if clean, err := e.deliverRows(ctx, kind, send, rows); err != nil || !clean {
 			return err
 		}
 	}
 }
 
-// deliverRows sends claimed rows. It reports false when it stopped early because ctx ended.
+// deliverRows sends claimed rows. It reports false when a row is to be tried again or
+// it stopped early because ctx ended.
 func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []jobstore.Delivery) (bool, error) {
+	clean := true
 	for _, row := range rows {
 		if ctx.Err() != nil {
 			// The claim lapses and the row is sent again by whoever runs next.
@@ -148,18 +180,19 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 				return false, fmt.Errorf("drop %s row %d: %w", kind, row.ID, err)
 			}
 		default:
+			clean = false
 			fmt.Fprintf(e.Log, "jidoka: deliver %s %s for job %s (attempt %d): %v\n", kind, row.Key, row.JobID, row.Attempts+1, err)
 			if err := e.Store.RetryDelivery(ctx, row, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
 				return false, fmt.Errorf("retry %s row %d: %w", kind, row.ID, err)
 			}
 		}
 	}
-	return true, nil
+	return clean, nil
 }
 
 // permanent reports an error that no later attempt can fix.
 func permanent(err error) bool {
-	return errors.Is(err, ErrPermanentTrigger) || forge.IsPermanent(err)
+	return errors.Is(err, ErrPermanentTrigger) || errors.Is(err, traces.ErrPermanent) || forge.IsPermanent(err)
 }
 
 // sendTrigger starts a linked job. Its key is the child's source key, so intake

@@ -124,6 +124,11 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			}
 			agents = string(body)
 		}
+		// A step that never ran has no start, and a runner that reports none leaves it NULL.
+		var startedAt sql.NullString
+		if !stage.StartedAt.IsZero() {
+			startedAt = stamp(stage.StartedAt)
+		}
 		if err = queries.InsertStage(ctx, sqlitedb.InsertStageParams{
 			Run:            c.RunID,
 			Position:       int64(position),
@@ -137,6 +142,7 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			DurationMillis: stage.DurationMillis,
 			Error:          stage.Error,
 			Agents:         agents,
+			StartedAt:      startedAt,
 		}); err != nil {
 			return err
 		}

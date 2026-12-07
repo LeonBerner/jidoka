@@ -14,6 +14,7 @@ const kindWords: Record<string, string> = {
   message: "Comment on the issue",
   webhook: "Webhook",
   tracker: "Update the tracker",
+  trace: "Send the trace",
 };
 
 const deliveryWhat = (kind: string) => kindWords[kind] ?? kind;

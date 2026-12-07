@@ -237,6 +237,10 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Repositories:    jidokaConfig.Repositories(),
 		Pipelines:       loaded.Pipeline,
 	}
+	spans, err := startTraces(jidokaConfig.Telemetry, store, version)
+	if err != nil {
+		return nil, err
+	}
 	// The engine tells the trackers that are on when it delivers, so it reads them through
 	// the server, which reload changes.
 	var server *Server
@@ -251,6 +255,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
 		Forges:         forges,
 		NotifyWebhook:  jidokaConfig.Notify.Webhook,
+		Traces:         spans,
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:         req.Key,

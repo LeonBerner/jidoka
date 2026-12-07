@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/*.json from the payloads")
@@ -68,6 +69,7 @@ var payloads = map[string]any{
 			IdleTimeoutMillis: 60_000,
 			Harness:           "claude",
 			Model:             "opus",
+			TraceParent:       "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
 		}},
 		TimeoutMillis:  3_600_000,
 		GitName:        "jidoka[bot]",
@@ -97,9 +99,25 @@ var payloads = map[string]any{
 			Tokens:         new(int64(1200)),
 			Cost:           new(0.42),
 			CostUnknown:    true,
+			StartedAt:      time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
 			DurationMillis: 9000,
 			Error:          "exit 1",
-			Agents:         []Agent{{Name: "reviewer", Harness: "claude", Model: "opus"}},
+			Agents: []Agent{{
+				Name:         "reviewer",
+				Harness:      "claude",
+				Model:        "opus",
+				StartedAt:    time.Date(2026, 12, 5, 12, 0, 1, 0, time.UTC),
+				EndedAt:      time.Date(2026, 12, 5, 12, 0, 9, 0, time.UTC),
+				InputTokens:  new(int64(1000)),
+				OutputTokens: new(int64(200)),
+				Tools: []ToolCall{{
+					Name:      "Bash",
+					StartedAt: time.Date(2026, 12, 5, 12, 0, 2, 0, time.UTC),
+					EndedAt:   time.Date(2026, 12, 5, 12, 0, 3, 0, time.UTC),
+					Failed:    true,
+				}},
+				ToolsDropped: 3,
+			}},
 		}},
 		Patch: []byte("diff --git a/z b/z\n"),
 		Ship: &Ship{

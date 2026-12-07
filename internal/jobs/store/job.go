@@ -116,6 +116,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		Job: jobs.Job{
 			State:               jobs.State(row.State),
 			Automation:          strings.HasPrefix(row.Source, sourceSchedulePrefix),
+			TraceID:             row.TraceID,
 			PRNumber:            int(row.PrNumber.Int64),
 			PreviousPRNumber:    int(row.PreviousPrNumber),
 			PRState:             jobs.PRState(row.PrState.String),

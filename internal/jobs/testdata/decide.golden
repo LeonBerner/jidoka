@@ -7,19 +7,19 @@ working | run started | -> working
     do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
 working | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","status":"interrupted"}
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted"}
 working | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
 working | run ended: waiting at a gate without a timeout | -> waiting
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","status":"waiting","gate":{"step":"approve"}}
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -33,7 +33,7 @@ working | run ended: pull request ready and open | -> pr_ready
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -42,13 +42,13 @@ working | run ended: pull request ready and open, input waiting | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
 working | run ended: pull request ready but none open | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -56,7 +56,7 @@ working | run ended: pull request ready but none open | -> failed
     do  tell failed "Reported a PR but none is open for this branch."
 working | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -67,7 +67,7 @@ working | run ended: no change, pull request left open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -81,7 +81,7 @@ working | run ended: no change, pull request merged | -> done
     set MergedAt = 2026-01-02T11:00:00Z
     set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -91,7 +91,7 @@ working | run ended: no change, pull request merged | -> done
     do  tell merged
 working | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded","outcome":"failed"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -99,14 +99,14 @@ working | run ended: reported failed, patch saved | -> failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
 working | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
     do  tell failed "The run ended without a report: result.json is missing"
 working | run ended: step failed | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","outcome":"failed"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","outcome":"failed"}
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
@@ -114,14 +114,14 @@ working | run ended: step failed | -> failed
     do  tell failed "Lint failed."
 working | run ended: timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"timed_out"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "The run ended without a report: timed_out"
 working | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
     do  post "Jidoka could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
@@ -171,18 +171,18 @@ working (automation) | run started | -> working
     do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
 working (automation) | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","status":"interrupted"}
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted"}
 working (automation) | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
 working (automation) | run ended: waiting at a gate without a timeout | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed"}
     do  fail the run at "approve"
     do  post "Gate \"approve\" has no timeout and cannot pause an automated job."
     do  drop checkpoints but this run's
@@ -198,7 +198,7 @@ working (automation) | run ended: pull request ready and open | -> pr_ready
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -207,13 +207,13 @@ working (automation) | run ended: pull request ready and open, input waiting | -
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
 working (automation) | run ended: pull request ready but none open | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -221,7 +221,7 @@ working (automation) | run ended: pull request ready but none open | -> failed
     do  tell failed "Reported a PR but none is open for this branch."
 working (automation) | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -232,7 +232,7 @@ working (automation) | run ended: no change, pull request left open | -> pr_read
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -246,7 +246,7 @@ working (automation) | run ended: no change, pull request merged | -> done
     set MergedAt = 2026-01-02T11:00:00Z
     set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -256,7 +256,7 @@ working (automation) | run ended: no change, pull request merged | -> done
     do  tell merged
 working (automation) | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded","outcome":"failed"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -264,14 +264,14 @@ working (automation) | run ended: reported failed, patch saved | -> failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
 working (automation) | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"succeeded"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
     do  tell failed "The run ended without a report: result.json is missing"
 working (automation) | run ended: step failed | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","outcome":"failed"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","outcome":"failed"}
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
@@ -279,14 +279,14 @@ working (automation) | run ended: step failed | -> failed
     do  tell failed "Lint failed."
 working (automation) | run ended: timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"timed_out"}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "The run ended without a report: timed_out"
 working (automation) | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
     do  post "Jidoka could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
@@ -741,3 +741,393 @@ cancelled | checks seen still running | illegal: the job changed since it was li
 cancelled | checks seen unchanged | illegal: the job changed since it was listed
 cancelled | steward requeue | illegal: the job changed since it was listed
 cancelled | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## working (traced)
+working (traced) | run started | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+working (traced) | run ended: runner lost | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted"}
+    do  trace run run_2
+working (traced) | run ended: waiting at a gate with a timeout | -> waiting
+    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set RemainingTimeoutMillis = "300000"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate "Check the plan."
+    do  trace run run_2
+working (traced) | run ended: waiting at a gate without a timeout | -> waiting
+    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate
+    do  trace run run_2
+working (traced) | run ended: pull request ready and open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Shipping = "watch-2"
+    set MergeGateDecision = "approve"
+    set MergeGateRisk = "low"
+    set MergeGateReason = "small"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+    do  trace run run_2
+working (traced) | run ended: pull request ready and open, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+    do  tell pr
+    do  trace run run_2
+working (traced) | run ended: pull request ready but none open | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Reported a PR but none is open for this branch."
+    do  drop checkpoints
+    do  notify failed
+    do  tell failed "Reported a PR but none is open for this branch."
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: no change | -> done
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  report "no_change: Nothing to do."
+    do  post "Nothing to do."
+    do  drop checkpoints
+    do  tell finished "Nothing to do."
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: no change, pull request left open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "pr_ready: Left it for review."
+    do  post "Left it for review."
+    do  drop checkpoints
+    do  notify pr_ready
+    do  tell pr
+    do  trace run run_2
+working (traced) | run ended: no change, pull request merged | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergedAt = 2026-01-02T11:00:00Z
+    set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "merged: Merged it."
+    do  post "Merged it."
+    do  drop checkpoints
+    do  start triggered jobs
+    do  start on_merge jobs
+    do  tell pr
+    do  tell merged
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: reported failed, patch saved | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  report "failed: Tests fail"
+    do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints
+    do  notify failed
+    do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: no report | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  post "The run ended without a report: result.json is missing"
+    do  drop checkpoints
+    do  notify failed
+    do  tell failed "The run ended without a report: result.json is missing"
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: step failed | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","outcome":"failed"}
+    do  report "failed: Lint failed."
+    do  post "Lint failed."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Lint failed."
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: timed out | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"timed_out"}
+    do  post "The run ended without a report: timed_out"
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "The run ended without a report: timed_out"
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: refused | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
+    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  trace run run_2
+    do  trace the job
+working (traced) | cannot run | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  post "Pipeline \"fix\" is not in the factory."
+    do  notify failed
+    do  tell failed "Pipeline \"fix\" is not in the factory."
+    do  trace the job
+working (traced) | input added | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
+    do  log comment from ana "Also fix the docs."
+working (traced) | input added, automation busy | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by jidoka {"from":"working","to":"working","kind":"ci"}
+    do  log ci from jidoka "CI failed."
+working (traced) | gate approved | illegal: the job is not waiting at a gate
+working (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (traced) | gate denied | illegal: the job is not waiting at a gate
+working (traced) | gate timed out | illegal: the job is not waiting at a gate
+working (traced) | cancel | -> cancelled
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"working","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  trace the job
+working (traced) | run again | illegal: the job is still running
+working (traced) | run again from a step | illegal: the job is still running
+working (traced) | run again from a step, no checkpoint | illegal: the job is still running
+working (traced) | run again, still busy | illegal: the job is still running
+working (traced) | pull request seen open | illegal: the job changed since it was listed
+working (traced) | pull request seen merged | illegal: the job changed since it was listed
+working (traced) | pull request seen closed | illegal: the job changed since it was listed
+working (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+working (traced) | checks seen merged | illegal: the job changed since it was listed
+working (traced) | checks seen failed | illegal: the job changed since it was listed
+working (traced) | checks seen still running | illegal: the job changed since it was listed
+working (traced) | checks seen unchanged | illegal: the job changed since it was listed
+working (traced) | steward requeue | illegal: the job changed since it was listed
+working (traced) | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## pr_ready (traced)
+pr_ready (traced) | run started | illegal: the job is not working
+pr_ready (traced) | run ended: runner lost | illegal: the job is not working
+pr_ready (traced) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+pr_ready (traced) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+pr_ready (traced) | run ended: pull request ready and open | illegal: the job is not working
+pr_ready (traced) | run ended: pull request ready and open, input waiting | illegal: the job is not working
+pr_ready (traced) | run ended: pull request ready but none open | illegal: the job is not working
+pr_ready (traced) | run ended: no change | illegal: the job is not working
+pr_ready (traced) | run ended: no change, pull request left open | illegal: the job is not working
+pr_ready (traced) | run ended: no change, pull request merged | illegal: the job is not working
+pr_ready (traced) | run ended: reported failed, patch saved | illegal: the job is not working
+pr_ready (traced) | run ended: no report | illegal: the job is not working
+pr_ready (traced) | run ended: step failed | illegal: the job is not working
+pr_ready (traced) | run ended: timed out | illegal: the job is not working
+pr_ready (traced) | run ended: refused | illegal: the job is not working
+pr_ready (traced) | cannot run | illegal: the job is not working
+pr_ready (traced) | input added | -> working
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"pr_ready","to":"working","kind":"comment"}
+    do  log comment from ana "Also fix the docs."
+pr_ready (traced) | input added, automation busy | illegal: the job is still running
+pr_ready (traced) | gate approved | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate timed out | illegal: the job is not waiting at a gate
+pr_ready (traced) | cancel | -> cancelled
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"pr_ready","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  trace the job
+pr_ready (traced) | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
+    do  note from ana "Try again."
+    do  record reply by ana
+    do  tell started
+pr_ready (traced) | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+pr_ready (traced) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready (traced) | run again, still busy | illegal: the job is still running
+pr_ready (traced) | pull request seen open | -> pr_ready
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+pr_ready (traced) | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell merged
+    do  trace the job
+pr_ready (traced) | pull request seen closed | -> done
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  drop checkpoints
+    do  tell closed
+    do  trace the job
+pr_ready (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+pr_ready (traced) | checks seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  post "Merged."
+    do  tell merged
+    do  trace the job
+pr_ready (traced) | checks seen failed | -> failed
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  post "Check test failed."
+    do  notify failed
+    do  tell failed "Check test failed."
+    do  trace the job
+pr_ready (traced) | checks seen still running | -> pr_ready
+    set Shipping = "watch-2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+pr_ready (traced) | checks seen unchanged | illegal: nothing changes
+pr_ready (traced) | steward requeue | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set StewardRetries = "1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  prompt "Fix the failing check."
+pr_ready (traced) | steward requeue, retries used up | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set StewardRetries = "1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  prompt "Fix the failing check."
+
+## failed (traced)
+failed (traced) | run started | illegal: the job is not working
+failed (traced) | run ended: runner lost | illegal: the job is not working
+failed (traced) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+failed (traced) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+failed (traced) | run ended: pull request ready and open | illegal: the job is not working
+failed (traced) | run ended: pull request ready and open, input waiting | illegal: the job is not working
+failed (traced) | run ended: pull request ready but none open | illegal: the job is not working
+failed (traced) | run ended: no change | illegal: the job is not working
+failed (traced) | run ended: no change, pull request left open | illegal: the job is not working
+failed (traced) | run ended: no change, pull request merged | illegal: the job is not working
+failed (traced) | run ended: reported failed, patch saved | illegal: the job is not working
+failed (traced) | run ended: no report | illegal: the job is not working
+failed (traced) | run ended: step failed | illegal: the job is not working
+failed (traced) | run ended: timed out | illegal: the job is not working
+failed (traced) | run ended: refused | illegal: the job is not working
+failed (traced) | cannot run | illegal: the job is not working
+failed (traced) | input added | illegal: the job has ended
+failed (traced) | input added, automation busy | illegal: the job has ended
+failed (traced) | gate approved | illegal: the job is not waiting at a gate
+failed (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed (traced) | gate denied | illegal: the job is not waiting at a gate
+failed (traced) | gate timed out | illegal: the job is not waiting at a gate
+failed (traced) | cancel | illegal: the job has ended
+failed (traced) | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
+    do  note from ana "Try again."
+    do  record reply by ana
+    do  tell started
+failed (traced) | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+failed (traced) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+failed (traced) | run again, still busy | illegal: the job is still running
+failed (traced) | pull request seen open | -> failed
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+failed (traced) | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell merged
+    do  trace the job
+failed (traced) | pull request seen closed | -> failed
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  tell closed
+failed (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+failed (traced) | checks seen merged | illegal: the job changed since it was listed
+failed (traced) | checks seen failed | illegal: the job changed since it was listed
+failed (traced) | checks seen still running | illegal: the job changed since it was listed
+failed (traced) | checks seen unchanged | illegal: the job changed since it was listed
+failed (traced) | steward requeue | illegal: the job changed since it was listed
+failed (traced) | steward requeue, retries used up | illegal: the job changed since it was listed

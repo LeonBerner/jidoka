@@ -95,6 +95,12 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		return Job{}, false, err
 	}
 	id = "j_" + id
+	traceID := ""
+	if s.tracing {
+		if traceID, err = randomHex(16); err != nil {
+			return Job{}, false, err
+		}
+	}
 	var job Job
 	created := false
 	err = s.inTx(ctx, func(tx transaction) error {
@@ -128,6 +134,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			Vars:        encodedVars,
 			ParentJobID: request.ParentJobID,
 			MergeSha:    request.MergeSHA,
+			TraceID:     traceID,
 			CreatedBy:   request.CreatedBy,
 			CreatedAt:   database.Stamp(now),
 		}); err != nil {

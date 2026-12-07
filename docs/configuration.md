@@ -77,6 +77,9 @@ github:
 
 # notify:
 #   webhook: https://hooks.slack.com/services/...
+
+# telemetry:
+#   otlp_endpoint: http://localhost:4318
 ```
 
 | Key | Meaning |
@@ -111,6 +114,7 @@ github:
 | `forges` | Code hosts besides GitHub, such as a Forgejo server: `host`, `kind: forgejo`, `handle`, `repositories`, optional `api_url`, and `token_env`, the environment variable holding the bot's token. An optional `issues` block starts jobs from labelled issues, with keys like those of `github_issues`. See [Forgejo](forgejo.md) |
 | `linear.*` | Start jobs from Linear issues. Off unless `linear.projects` or `linear.teams` is set. See [Linear](linear.md) |
 | `notify.webhook` | Optional HTTP or HTTPS URL (overridden by `NOTIFY_WEBHOOK_URL`) that gets one JSON `POST` when a job pauses at an approval gate (`waiting`), needs a person on a pull request, or fails. Sends a Slack-compatible `text` field plus `job_id`, `title`, `repo`, `state`, `created_by`, and `url` (when `server.public_url` is set). Gate alerts include the pipeline's static `gate.message` and job URL; `gate.details`, prompts, and agent output are never sent |
+| `telemetry.otlp_endpoint` | Off when empty. The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`, which turns each job into one [OpenTelemetry trace](#job-traces). Needs a restart |
 
 ### Reloading without a restart
 
@@ -145,6 +149,7 @@ reload, `jidoka reload` names them and does not apply them):
 - `server.tls_key`
 - `auth.*`
 - `notify.webhook`
+- `telemetry.otlp_endpoint`
 
 Environment variables read by the control plane process (`DATABASE_URL`, `GH_TOKEN`,
 `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `JIDOKA_BOOTSTRAP_ADMIN`,
@@ -241,6 +246,42 @@ It writes each job whose row or touches differ from its log to match it, and pri
 it checked, changed and skipped. A job whose log was written before events carried the job is
 skipped. It opens the database directly, like the commands above, and is safe to run while the
 server runs. A second run changes nothing.
+
+## Job traces
+
+Set `telemetry.otlp_endpoint` to the base URL of an OTLP/HTTP collector (Jaeger, Tempo, Honeycomb
+or an OpenTelemetry Collector) and every job created from then on is one trace. Jidoka posts to
+`<endpoint>/v1/traces`, or to the endpoint as written when its path already ends in `/v1/traces`.
+A request that takes longer than 10 seconds fails and is retried. A collector's 4xx answer other than
+408 and 429, such as a rejected API key, ends the row with the answer kept, and a redirect is not
+followed. Traces are off by default. A job created while they are off is never
+traced, and a job created while they are on keeps its trace if you turn them off.
+
+Send credentials, such as a Honeycomb API key, in the standard `OTEL_EXPORTER_OTLP_HEADERS`
+variable of the control plane process (`x-honeycomb-team=...`), never in `config.yaml`.
+
+```text
+job                                   created → done, failed or cancelled
+└── run                               one per run
+    └── step <name>                   one per step that ran
+        └── invoke_agent <agent>      one per agent the step ran
+            └── execute_tool <tool>   one per tool call, up to 512 per agent
+```
+
+Spans are built after the fact from what Jidoka stored and sent through the outbox, so a collector
+that is down delays spans and loses none, and a control plane restart does not cut a trace. A run's
+spans are sent when it ends, and the job's span when the job reaches `done`, `failed` or
+`cancelled`. A run that is cancelled while it runs is not sent. A failed export shows under **Not
+delivered** on the job page and is retried with a growing delay. Each step's environment has the
+step's span as `TRACEPARENT`, so a tool that traces itself joins the job's trace. While no
+endpoint is set, a traced job's spans wait and are sent once one is.
+
+Spans carry names, IDs, states, times, models and token and tool-call counts: `gen_ai.*` as the
+OpenTelemetry GenAI conventions define them, and `jidoka.*` for the repository, pipeline, step
+and states. A tool whose name is not made of letters, digits and `_ . : / -` (at most 128) is
+reported as `other`. They never carry a prompt, a report, agent output, a tool's input or output, a gate's
+message or details, an error's text, a pipeline input or a secret. A failed span says only its
+state. [ADR 0011](adr/0011-job-traces-from-the-outbox.md) has the design.
 
 ## API
 

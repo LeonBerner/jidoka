@@ -23,6 +23,9 @@ import (
 
 const (
 	maxControlFile = runnerv1.MaxControlFileBytes
+	// maxUsageFile bounds usage.json, which holds up to runnerv1.MaxToolCalls tool calls for
+	// each agent of a step, about 51 KB for one agent: more than a control file may hold.
+	maxUsageFile   = 1 << 20
 	defaultSummary = "Every step passed."
 )
 
@@ -349,6 +352,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 				break
 			}
+			entry.StartedAt = time.Now().UTC()
 			_ = log.append("step.started", "", "name="+step.Name)
 			intent := fmt.Sprintf("Trigger pipeline %s", step.Trigger.Pipeline)
 			if len(step.Trigger.Vars) > 0 {
@@ -374,6 +378,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		}
 		workspace.Environment = freshToken(ctx, workspace.RefreshToken, workspace.Environment)
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
+		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
 		_, merges := runnerv1.ParseMergeStep(step.Run)
 		result, shipped, err := runStep(ctx, request, step, merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
@@ -382,6 +387,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		}
 		entry := &results[index]
 		entry.State = string(result.State)
+		entry.StartedAt = startedAt
 		entry.DurationMillis = result.DurationMillis
 		stepUsage(workspace.Control, entry)
 		if result.State != StateSucceeded {
@@ -456,19 +462,26 @@ func savedPatch(control string) []byte {
 
 // stepUsage reads what the step's agent reported, which jidoka agent
 // leaves in the control directory: its tokens and cost, and the agent,
-// harness and model that ran. It removes the file so the next step starts
-// without it. A missing or unreadable file reports none.
+// harness and model that ran, with their times and tool calls. It removes the
+// file so the next step starts without it. A missing or unreadable file reports
+// none, and agents that cannot be decoded do not cost the step its tokens and cost.
 func stepUsage(control string, entry *runnerv1.StageResult) {
-	body, err := readControlFile(control, harness.UsageFile)
+	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
 	_ = os.Remove(filepath.Join(control, harness.UsageFile))
-	if err != nil || body == "" {
+	if err != nil || len(body) == 0 {
 		return
 	}
-	var usage harness.Usage
-	if json.Unmarshal([]byte(body), &usage) != nil {
+	var usage struct {
+		harness.Usage
+		// Agents hides Usage.Agents, so that reading the totals does not depend on it.
+		Agents json.RawMessage `json:"agents"`
+	}
+	if json.Unmarshal(body, &usage) != nil {
 		return
 	}
-	entry.Agents = usage.Agents
+	if json.Unmarshal(usage.Agents, &entry.Agents) != nil {
+		entry.Agents = nil
+	}
 	if usage.Tokens < 0 || usage.Cost < 0 || (usage.Tokens == 0 && usage.Cost == 0) {
 		return
 	}
@@ -523,12 +536,13 @@ func freshToken(ctx context.Context, refresh func(context.Context) (string, erro
 }
 
 // stepOverrideEnvironment builds a step's environment from the workspace base,
-// replacing any inherited JIDOKA_HARNESS or JIDOKA_MODEL with the step's
-// own overrides (or omitting them when unset).
+// replacing any inherited JIDOKA_HARNESS, JIDOKA_MODEL or TRACEPARENT with the
+// step's own (or omitting them when unset). TRACEPARENT is the step's span in
+// its job's trace, so a tool that traces itself joins it.
 func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	env := make([]string, 0, len(base)+2)
 	for _, entry := range base {
-		if strings.HasPrefix(entry, "JIDOKA_HARNESS=") || strings.HasPrefix(entry, "JIDOKA_MODEL=") {
+		if strings.HasPrefix(entry, "JIDOKA_HARNESS=") || strings.HasPrefix(entry, "JIDOKA_MODEL=") || strings.HasPrefix(entry, "TRACEPARENT=") {
 			continue
 		}
 		env = append(env, entry)
@@ -538,6 +552,9 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	}
 	if step.Model != "" {
 		env = append(env, "JIDOKA_MODEL="+step.Model)
+	}
+	if step.TraceParent != "" {
+		env = append(env, "TRACEPARENT="+step.TraceParent)
 	}
 	return env
 }

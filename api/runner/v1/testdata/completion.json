@@ -17,13 +17,27 @@
       "tokens": 1200,
       "cost": 0.42,
       "cost_unknown": true,
+      "started_at": "2026-12-05T12:00:00Z",
       "duration_millis": 9000,
       "error": "exit 1",
       "agents": [
         {
           "name": "reviewer",
           "harness": "claude",
-          "model": "opus"
+          "model": "opus",
+          "started_at": "2026-12-05T12:00:01Z",
+          "ended_at": "2026-12-05T12:00:09Z",
+          "input_tokens": 1000,
+          "output_tokens": 200,
+          "tools": [
+            {
+              "name": "Bash",
+              "started_at": "2026-12-05T12:00:02Z",
+              "ended_at": "2026-12-05T12:00:03Z",
+              "failed": true
+            }
+          ],
+          "tools_dropped": 3
         }
       ]
     }

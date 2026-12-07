@@ -10,6 +10,7 @@ unit internal/harness
 unit internal/jobs
 unit internal/runs
 unit internal/tools/sqlcshare
+unit internal/traces
 unit internal/triggers
 
 contract examples
@@ -36,6 +37,7 @@ contract internal/runs/store
 contract internal/sandbox
 contract internal/ship
 contract internal/sources
+contract internal/traces/otlp
 contract internal/updater
 
 e2e cmd/jidoka

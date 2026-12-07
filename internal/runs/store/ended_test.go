@@ -55,7 +55,7 @@ func TestEndedListsTheRunsThatEndedInTheWindowWithWhatTheyUsed(t *testing.T) {
 	if run.Tokens != 42 || run.Cost == nil || *run.Cost != 0.25 || !run.CostUnknown || len(run.AgentStages) != 2 {
 		t.Fatalf("run without totals = %+v, want the sums of its stages", run)
 	}
-	if stage := run.AgentStages[0]; stage.Name != "implement" || stage.State != runs.Succeeded || *stage.Tokens != 40 || *stage.Cost != 0.25 || stage.CostUnknown || stage.DurationMillis != 900 || len(stage.Agents) != 1 || stage.Agents[0] != coder[0] {
+	if stage := run.AgentStages[0]; stage.Name != "implement" || stage.State != runs.Succeeded || *stage.Tokens != 40 || *stage.Cost != 0.25 || stage.CostUnknown || stage.DurationMillis != 900 || len(stage.Agents) != 1 || stage.Agents[0].Name != coder[0].Name || stage.Agents[0].Harness != coder[0].Harness || stage.Agents[0].Model != coder[0].Model {
 		t.Fatalf("implement stage = %+v", stage)
 	}
 	if stage := run.AgentStages[1]; stage.Name != "review" || stage.State != runs.Failed || stage.Cost != nil || !stage.CostUnknown {

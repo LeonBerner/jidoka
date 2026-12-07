@@ -87,6 +87,12 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			if message, err = trackerMessage(ctx, tx, job, effect.Milestone, effect.PR, effect.Text); err == nil && message != nil {
 				owed = append(owed, outbound{effect: i, kind: DeliverTracker, payload: message})
 			}
+		case jobs.Trace:
+			message := TraceMessage{TraceID: job.TraceID, Run: effect.Run}
+			if effect.Run == "" {
+				message.State, message.At = next.State, now
+			}
+			owed = append(owed, outbound{effect: i, kind: DeliverTrace, payload: message})
 		case jobs.Notify:
 			owed = append(owed, outbound{effect: i, kind: DeliverWebhook, payload: notice(job, next, effect.Reason)})
 		case jobs.RecordTouch:
