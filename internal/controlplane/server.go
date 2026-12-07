@@ -33,6 +33,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 //go:embed all:web/dist
@@ -168,6 +169,19 @@ func (s *Server) runPollers(ctx context.Context, current func() []*sources.Polle
 	}
 }
 
+// trackers are the issue trackers that are on now, which the engine tells what happened to
+// the jobs they started.
+func (s *Server) trackers() []tracker.Tracker {
+	state := s.state()
+	var trackers []tracker.Tracker
+	for _, poller := range append([]*sources.Poller{state.linear, state.githubIssues}, state.forgejoIssues...) {
+		if poller != nil {
+			trackers = append(trackers, poller.Tracker)
+		}
+	}
+	return trackers
+}
+
 // one is a poller that may be nil as a list of pollers.
 func one(poller *sources.Poller) []*sources.Poller {
 	if poller == nil {
@@ -223,6 +237,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Repositories:    jidokaConfig.Repositories(),
 		Pipelines:       loaded.Pipeline,
 	}
+	// The engine tells the trackers that are on when it delivers, so it reads them through
+	// the server, which reload changes.
+	var server *Server
 	jobEngine := engine.New(engine.Options{
 		Store:          store,
 		Runs:           stores.Runs,
@@ -251,24 +268,25 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			}
 			return tk, created, err
 		},
+		Trackers:  func() []tracker.Tracker { return server.trackers() },
 		PublicURL: jidokaConfig.Server.PublicURL,
 		Log:       log,
 	})
-	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, forges, store, log)
+	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
-	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, intake, forges, store, log)
+	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
-	forgejoIssues, err := forgejoIssuesPollers(jidokaConfig, loaded, intake, forges, store, log)
+	forgejoIssues, err := forgejoIssuesPollers(jidokaConfig, loaded, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
 	schedule := sources.NewSchedule(store, stores.Factory, loaded.Automations, log)
 	schedule.Intake = intake
-	server := &Server{
+	server = &Server{
 		linear:               linear,
 		linearChanged:        make(chan struct{}, 1),
 		githubIssues:         ghIssues,
@@ -364,7 +382,7 @@ func validateAuthStartup(cfg config.Config) error {
 // connected repositories, so a mistake stops startup instead of dropping work.
 // A connected repository is one in github.repositories or one added in
 // Settings → Projects.
-func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	linear := jidokaConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
@@ -411,8 +429,6 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 		Store:          store,
 		Interval:       linear.Poll,
 		MaxJobsPerHour: linear.MaxJobsPerHour,
-		PublicURL:      jidokaConfig.Server.PublicURL,
-		Forges:         forges,
 		Log:            log,
 	}, nil
 }
@@ -420,7 +436,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 // githubIssuesPoller validates the github_issues section against the factory
 // and github.repositories, and builds a sources.Poller backed by either the
 // GitHub App installation token or GH_TOKEN.
-func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
@@ -488,15 +504,13 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 		Store:          store,
 		Interval:       ghIssues.PollInterval(),
 		MaxJobsPerHour: ghIssues.EffectiveMaxJobsPerHour(),
-		PublicURL:      jidokaConfig.Server.PublicURL,
-		Forges:         forges,
 		Log:            log,
 	}, nil
 }
 
 // forgejoIssuesPollers checks the issues block of each Forgejo against the
 // factory, and builds a poller for each Forgejo whose issues are on.
-func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, forges forge.Forges, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
+func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
 	var pollers []*sources.Poller
 	for index, entry := range jidokaConfig.Forges {
 		issues := entry.Issues
@@ -527,8 +541,6 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 			Store:          store,
 			Interval:       issues.PollInterval(),
 			MaxJobsPerHour: issues.MaxJobsPerHour,
-			PublicURL:      jidokaConfig.Server.PublicURL,
-			Forges:         forges,
 			Log:            log,
 		})
 	}

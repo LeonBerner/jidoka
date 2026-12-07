@@ -13,6 +13,7 @@ import { groupExecutions, pipeline } from "../step-log";
 import { CancelJob, DeleteJob, RunAgain } from "./actions";
 import { Attempt } from "./attempt";
 import { ChainedPipelines } from "./chained";
+import { Deliveries } from "./deliveries";
 import { JobFacts } from "./facts";
 import { GatePanel } from "./gate-panel";
 import { BackToJobs, JobHeader } from "./header";
@@ -70,7 +71,7 @@ type JobViewProps = {
 // chained, and its history. What it does to the job, such as cancelling it, is
 // read back by the page that loaded it, through the cache.
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
-  const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, children } = detail;
+  const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, children, deliveries } = detail;
   if (!job) return <Frame><ErrorBanner message="The control plane sent no job." /></Frame>;
   const canRun = role !== UserRole.VIEWER;
   const isAdmin = role === UserRole.ADMIN;
@@ -122,6 +123,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
       {pipelineSteps.length > 0 && <Pipeline nodes={pipeline(pipelineSteps, [], "")} ariaLabel="Planned pipeline" />}
       <ChainedPipelines children={children} parentTitle={job.title} />
     </>}
+    <Deliveries deliveries={deliveries} />
     <History entries={history} />
   </Frame>;
 }

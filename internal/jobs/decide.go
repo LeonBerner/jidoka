@@ -22,7 +22,51 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	if err != nil {
 		return job, nil, err
 	}
+	effects = append(effects, tells(job, next, event, effects)...)
 	return next, append([]Effect{logged(job, next, event, effects)}, effects...), nil
+}
+
+// tells is what the job's issue tracker is owed for a move from job to next: one Tell for
+// each milestone the move reaches. A milestone is told when the job gets to it, so a job
+// that reaches it again, after a rerun, tells it again. The store sends these only for a
+// job that came from a tracker.
+func tells(job, next Job, event Event, effects []Effect) []Effect {
+	var told []Effect
+	tell := func(milestone Milestone, text string) {
+		told = append(told, Tell{Milestone: milestone, PR: next.PRNumber, Text: text})
+	}
+	if _, again := event.(RunAgain); again {
+		tell(MilestoneStarted, "")
+	}
+	if next.State == Waiting && job.State != Waiting && next.Gate != nil {
+		tell(MilestoneGate, next.Gate.Message)
+	}
+	if job.PRNumber == 0 && next.PRNumber > 0 {
+		tell(MilestonePR, "")
+	}
+	if next.PRState == PRMerged && job.PRState != PRMerged {
+		tell(MilestoneMerged, "")
+	}
+	if next.PRState == PRClosed && job.PRState != PRClosed {
+		tell(MilestoneClosed, "")
+	}
+	if next.State == Done && job.State != Done && next.PRNumber == 0 {
+		tell(MilestoneFinished, lastPost(effects))
+	}
+	if next.State == Failed && job.State != Failed {
+		tell(MilestoneFailed, lastPost(effects))
+	}
+	return told
+}
+
+// lastPost is the newest message the move posts: the result or the reason that comes with it.
+func lastPost(effects []Effect) string {
+	for i := len(effects) - 1; i >= 0; i-- {
+		if post, ok := effects[i].(Post); ok {
+			return post.Body
+		}
+	}
+	return ""
 }
 
 // transition is the state table without the log: what each event makes of the job.
@@ -79,10 +123,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next := job.decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
 		next.State = Working
 		next.UpdatedAt = now
-		effects := []Effect{
-			Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}},
-			Retell{Milestones: []Milestone{MilestoneGate}},
-		}
+		effects := []Effect{Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}}}
 		return next, effects, nil
 
 	case GateDenied:
@@ -429,12 +470,9 @@ func runAgainEffects(job Job, e RunAgain) []Effect {
 		effects = append(effects, Note{By: e.By, Comment: comment})
 	}
 	if finishedPR(job) {
-		effects = append(effects, ForgetTouches{}, Retell{Milestones: []Milestone{MilestonePR}})
+		effects = append(effects, ForgetTouches{})
 	}
-	return append(effects,
-		RecordTouch{Touch: e.Touch, By: e.By},
-		Retell{Milestones: []Milestone{MilestoneStarted, MilestoneGate, MilestoneFailed, MilestoneMerged, MilestoneClosed, MilestoneFinished}},
-	)
+	return append(effects, RecordTouch{Touch: e.Touch, By: e.By})
 }
 
 func finishedPR(job Job) bool {

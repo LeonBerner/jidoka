@@ -150,11 +150,21 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		}, now); err != nil {
 			return err
 		}
+		// A job from a tracker tells its issue that it started. A job that runs again does
+		// it through jobs.Decide, so creation, which is not an event Decide takes, does it here.
+		var owed []outbound
 		if request.IssueNumber != 0 {
-			message := IssueMessage{Repo: request.Repo, Number: request.IssueNumber, Body: greeting}
-			if err = writeOutbox(ctx, tx, id, []outbound{{kind: DeliverMessage, payload: message}}, now); err != nil {
-				return err
-			}
+			owed = append(owed, outbound{kind: DeliverMessage, payload: IssueMessage{Repo: request.Repo, Number: request.IssueNumber, Body: greeting}})
+		}
+		started, err := trackerMessage(ctx, tx, Job{ID: id, Source: request.Source, Origin: origin, Repo: request.Repo}, jobs.MilestoneStarted, 0, "")
+		if err != nil {
+			return err
+		}
+		if started != nil {
+			owed = append(owed, outbound{kind: DeliverTracker, payload: started})
+		}
+		if err = writeOutbox(ctx, tx, id, owed, now); err != nil {
+			return err
 		}
 		created = true
 		job, err = loadJob(ctx, tx, id)

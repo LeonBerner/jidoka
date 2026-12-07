@@ -70,8 +70,10 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				completeRun(t, store, claim2.Run.ID, finalState)
 			}
 		}
-		if err := store.MarkReported(ctx, job.ID, jobs.MilestoneStarted); err != nil {
-			t.Fatalf("MarkReported: %v", err)
+		if err := store.inTx(ctx, func(tx transaction) error {
+			return writeOutbox(ctx, tx, job.ID, []outbound{{kind: DeliverTracker, key: "seed:" + job.ID, payload: TrackerMessage{Source: "linear", Issue: "x", Milestone: jobs.MilestoneStarted}}}, store.now())
+		}); err != nil {
+			t.Fatalf("write outbox: %v", err)
 		}
 		return job, claim.Run.ID, checkpointRunID
 	}
@@ -110,7 +112,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				{"run_patches", `SELECT COUNT(*) FROM run_patches WHERE run=?`, victimRunID},
 				{"run_checkpoints", `SELECT COUNT(*) FROM run_checkpoints WHERE run=?`, victimCheckpointRunID},
 				{"job_entries", `SELECT COUNT(*) FROM job_entries WHERE job_id=?`, victim.ID},
-				{"tracker_reports", `SELECT COUNT(*) FROM tracker_reports WHERE job_id=?`, victim.ID},
+				{"outbox", `SELECT COUNT(*) FROM outbox WHERE job_id=?`, victim.ID},
 				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE job_id=?`, victim.ID},
 			} {
 				if n := count(t, store, check.query, check.arg); n != 0 {
@@ -133,7 +135,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				{"run_patches", `SELECT COUNT(*) FROM run_patches WHERE run=?`, survivorRunID},
 				{"run_checkpoints", `SELECT COUNT(*) FROM run_checkpoints WHERE run=?`, survivorCheckpointRunID},
 				{"job_entries", `SELECT COUNT(*) FROM job_entries WHERE job_id=?`, survivor.ID},
-				{"tracker_reports", `SELECT COUNT(*) FROM tracker_reports WHERE job_id=?`, survivor.ID},
+				{"outbox", `SELECT COUNT(*) FROM outbox WHERE job_id=?`, survivor.ID},
 				{"human_touches", `SELECT COUNT(*) FROM human_touches WHERE job_id=?`, survivor.ID},
 			} {
 				if n := count(t, store, check.query, check.arg); n == 0 {

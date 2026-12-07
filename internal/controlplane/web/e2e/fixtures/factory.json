@@ -6563,6 +6563,141 @@
         ]
       }
     },
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_undelivered\"}": {
+      "body": {
+        "job": {
+          "id": "j_undelivered",
+          "title": "Fix the invoice rounding on the June release",
+          "state": "JOB_STATE_FAILED",
+          "repository": "acme/api",
+          "baseBranch": "release/2026.06",
+          "pipeline": "default",
+          "source": "web",
+          "createdBy": "mlindqvist",
+          "createdAt": "2026-06-01T10:12:41Z",
+          "updatedAt": "2026-06-01T10:12:50Z"
+        },
+        "history": [
+          {
+            "id": "112",
+            "kind": "HISTORY_KIND_REQUEST",
+            "author": "mlindqvist",
+            "body": "Cherry-pick the invoice rounding fix from #2033 onto the June release branch and open a pull request against it.",
+            "createdAt": "2026-06-01T10:12:41Z",
+            "consumedByRun": "run_failed_1"
+          },
+          {
+            "id": "113",
+            "kind": "HISTORY_KIND_MESSAGE",
+            "author": "jidoka",
+            "body": "The run ended without a report: step checkout: exit status 1: checkout: target base branch 'release/2026.06' does not exist on origin",
+            "createdAt": "2026-06-01T10:12:50Z"
+          }
+        ],
+        "runs": [
+          {
+            "id": "run_failed_1",
+            "state": "RUN_STATE_FAILED",
+            "harness": "steps",
+            "runner": "build-02",
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_FAILED",
+                "duration": "4.300s",
+                "error": "exit status 1: checkout: target base branch 'release/2026.06' does not exist on origin"
+              },
+              {
+                "name": "implement",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
+                "name": "publish",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
+                "name": "merge-gate",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
+                "name": "merge",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              }
+            ],
+            "failedStep": "checkout",
+            "startedAt": "2026-06-01T10:12:44Z",
+            "endedAt": "2026-06-01T10:12:50.500Z"
+          }
+        ],
+        "figures": {
+          "elapsed": "6.500s"
+        },
+        "steps": [
+          {
+            "name": "checkout"
+          },
+          {
+            "name": "implement",
+            "agents": [
+              {
+                "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "publish",
+            "agents": [
+              {
+                "name": "publish",
+                "harness": "claude",
+                "model": "sonnet"
+              }
+            ]
+          },
+          {
+            "name": "merge-gate",
+            "agents": [
+              {
+                "name": "merge-gate",
+                "harness": "claude",
+                "model": "haiku"
+              }
+            ]
+          },
+          {
+            "name": "merge"
+          }
+        ],
+        "deliveries": [
+          {
+            "kind": "message",
+            "attempts": 3,
+            "lastError": "github: 502 Bad Gateway",
+            "nextAttemptAt": "2026-06-01T12:04:00Z",
+            "createdAt": "2026-06-01T10:12:50Z"
+          },
+          {
+            "kind": "webhook",
+            "attempts": 1,
+            "lastError": "webhook replied 404 Not Found",
+            "givenUp": true,
+            "createdAt": "2026-06-01T10:12:50Z"
+          },
+          {
+            "kind": "message",
+            "nextAttemptAt": "2026-06-01T12:00:00Z",
+            "createdAt": "2026-06-01T10:12:50Z"
+          }
+        ]
+      }
+    },
     "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_retried\"}": {
       "body": {
         "job": {

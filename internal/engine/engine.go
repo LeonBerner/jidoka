@@ -23,6 +23,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 const tickInterval = time.Second
@@ -88,11 +89,17 @@ type Options struct {
 	WebhookClient *http.Client
 	// Trigger, when set, starts linked child jobs requested by trigger steps.
 	Trigger TriggerStarter
+	// Trackers lists the issue trackers that are configured now, so a reload that
+	// changes them applies to the next delivery. Without it, no tracker is told anything.
+	Trackers func() []tracker.Tracker
 	// PublicURL, when set, links triggered child jobs back to their parent job.
 	PublicURL string
 	// PRInterval is the time between checks of open pull requests.
 	PRInterval time.Duration
-	Log        io.Writer
+	// Clock tells the time the outbox worker claims and retries rows by. Without one,
+	// the time of day does.
+	Clock func() time.Time
+	Log   io.Writer
 }
 
 type Engine struct {
@@ -113,7 +120,11 @@ func New(options Options) *Engine {
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	return &Engine{Options: options, now: time.Now, wake: make(chan struct{}, 1)}
+	now := options.Clock
+	if now == nil {
+		now = time.Now
+	}
+	return &Engine{Options: options, now: now, wake: make(chan struct{}, 1)}
 }
 
 func (e *Engine) autoMerge() bool {

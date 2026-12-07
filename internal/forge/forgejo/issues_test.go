@@ -2,6 +2,8 @@ package forgejo
 
 import (
 	"bytes"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	trackerport "github.com/LeonBerner/jidoka/internal/tracker"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,9 +34,11 @@ type tracking struct {
 	app     *fakeforgejo.Repo
 	tracker *Issues
 	poller  *sources.Poller
-	store   *jobstore.Store
-	log     *bytes.Buffer
-	start   time.Time
+	// engine delivers what the jobs store owes the tracker, as it does in the control plane.
+	engine *engine.Engine
+	store  *jobstore.Store
+	log    *bytes.Buffer
+	start  time.Time
 }
 
 func newTracking(t *testing.T) *tracking {
@@ -62,10 +66,14 @@ func newTracking(t *testing.T) *tracking {
 		Store:          store,
 		Interval:       time.Minute,
 		MaxJobsPerHour: 10,
-		Forges:         forge.Forges{"forgejo.test": New(options)},
 		Log:            log,
 	}
-	return &tracking{server: server, app: app, tracker: tracker, poller: poller, store: store, log: log, start: time.Now().UTC()}
+	deliverer := engine.New(engine.Options{
+		Store:    store,
+		Forges:   forge.Forges{"forgejo.test": New(options)},
+		Trackers: func() []trackerport.Tracker { return []trackerport.Tracker{tracker} },
+	})
+	return &tracking{server: server, app: app, tracker: tracker, poller: poller, engine: deliverer, store: store, log: log, start: time.Now().UTC()}
 }
 
 // at is seconds after the test started.
@@ -77,6 +85,9 @@ func (p *tracking) poll(t *testing.T) {
 	t.Helper()
 	if err := p.poller.Poll(t.Context()); err != nil {
 		t.Fatalf("poll: %v\nlog:\n%s", err, p.log)
+	}
+	if err := p.engine.Deliver(t.Context()); err != nil {
+		t.Fatalf("deliver: %v", err)
 	}
 }
 
@@ -347,7 +358,7 @@ func TestForgejoIssuesOnTwoHostsKeepTheirOwnJobs(t *testing.T) {
 	p.poll(t)
 	job := p.jobs(t)[0]
 	// A poller for the other host must not cancel a job it cannot see.
-	otherPoller := &sources.Poller{Tracker: other, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Forges: p.poller.Forges}
+	otherPoller := &sources.Poller{Tracker: other, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store}
 	if err := otherPoller.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}

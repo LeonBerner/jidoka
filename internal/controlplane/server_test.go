@@ -240,11 +240,11 @@ func TestLinearNeedsCredentialsToStart(t *testing.T) {
 	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
 	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}}
 	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
-	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
+	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
 		t.Fatalf("no credentials: error = %v", err)
 	}
 	jidokaConfig.Linear.ClientID = "client-id"
-	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
+	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
 		t.Fatalf("no secret: error = %v", err)
 	}
 }
@@ -254,7 +254,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
 	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}, Token: "lin_api_key"}
 	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
-	poller, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard)
+	poller, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 	}
 	jidokaConfig.Linear.Token = ""
 	jidokaConfig.Linear.ClientID, jidokaConfig.Linear.ClientSecret = "client-id", "client-secret"
-	poller, err = linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Forges, intake.Store, io.Discard)
+	poller, err = linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -64,6 +64,8 @@ type fakeGitHub struct {
 	commentsQueries int
 	labelAdds       int
 	labelRemoves    int
+	// commented is called when GitHub has created a comment, before it answers.
+	commented func()
 }
 
 func newFakeGitHub() *fakeGitHub {
@@ -290,6 +292,9 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			body:      req.Body,
 			createdAt: iss.updatedAt.Add(time.Second),
 		})
+		if f.commented != nil {
+			f.commented()
+		}
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": f.nextCommentID})
 		return
@@ -398,6 +403,7 @@ type ghPolling struct {
 	store   *jobstore.Store
 	log     *bytes.Buffer
 	now     time.Time
+	engine  *engine.Engine
 }
 
 func newGHPolling(t *testing.T, repos ...string) *ghPolling {
@@ -426,7 +432,6 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 	store.SetClock(func() time.Time { return p.now })
 	p.poller = &Poller{
 		Tracker: tracker,
-		Forges:  forgetest.New().Forges(),
 		Rules: TrackerRules{
 			AllowedUsers:         []string{"alice"},
 			CaseInsensitiveUsers: true,
@@ -448,13 +453,18 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 		Log:            &logBuf,
 		now:            func() time.Time { return p.now },
 	}
+	p.engine = newDeliverer(store, func() time.Time { return p.now }, tracker)
 	return p
 }
 
+// poll reads the tracker once, then delivers what the jobs owe it.
 func (p *ghPolling) poll(t *testing.T) {
 	t.Helper()
 	if err := p.poller.Poll(t.Context()); err != nil {
 		t.Fatalf("Poll failed: %v", err)
+	}
+	if err := p.engine.Deliver(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -135,7 +135,7 @@ func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.
 
 func TestLinearReportsGateOnceWithMessageAndLinkNeverDetails(t *testing.T) {
 	p := newPolling(t)
-	p.poller.PublicURL = "https://jidoka.example.com"
+	p.engine.PublicURL = "https://jidoka.example.com"
 	p.poll(t)
 
 	p.now = p.now.Add(time.Minute)

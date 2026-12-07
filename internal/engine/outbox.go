@@ -81,6 +81,9 @@ func (e *Engine) senders() map[string]sender {
 	if e.forges() != nil {
 		senders[jobstore.DeliverMessage] = e.sendMessage
 	}
+	if e.Trackers != nil && len(e.Trackers()) > 0 {
+		senders[jobstore.DeliverTracker] = e.sendTracker
+	}
 	return senders
 }
 
@@ -105,39 +108,53 @@ func (e *Engine) Deliver(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
+// deliverKind sends the due rows of a kind, and claims again while a pass sent any: a kind
+// that is sent in order makes the next row of a job due only once its earlier row is delivered.
 func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) error {
-	rows, err := e.Store.ClaimDeliveries(ctx, kind, e.now(), deliveryHold, deliveryPage)
-	if err != nil {
-		return fmt.Errorf("claim %s rows: %w", kind, err)
+	for {
+		rows, err := e.Store.ClaimDeliveries(ctx, kind, e.now(), deliveryHold, deliveryPage)
+		if err != nil {
+			return fmt.Errorf("claim %s rows: %w", kind, err)
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		if done, err := e.deliverRows(ctx, kind, send, rows); err != nil || !done {
+			return err
+		}
 	}
+}
+
+// deliverRows sends claimed rows. It reports false when it stopped early because ctx ended.
+func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []jobstore.Delivery) (bool, error) {
 	for _, row := range rows {
 		if ctx.Err() != nil {
 			// The claim lapses and the row is sent again by whoever runs next.
-			return nil
+			return false, nil
 		}
 		sendCtx, cancel := context.WithTimeout(ctx, deliveryTimeout)
 		err := send(sendCtx, row)
 		cancel()
 		switch {
 		case err == nil:
-			if err := e.Store.MarkDelivered(ctx, row.ID); err != nil {
-				return fmt.Errorf("mark %s row %d delivered: %w", kind, row.ID, err)
+			if err := e.Store.MarkDelivered(ctx, row); err != nil {
+				return false, fmt.Errorf("mark %s row %d delivered: %w", kind, row.ID, err)
 			}
 		case ctx.Err() != nil:
-			return nil
+			return false, nil
 		case permanent(err):
 			fmt.Fprintf(e.Log, "jidoka: drop %s %s for job %s: %v\n", kind, row.Key, row.JobID, err)
-			if err := e.Store.DropDelivery(ctx, row.ID, err.Error()); err != nil {
-				return fmt.Errorf("drop %s row %d: %w", kind, row.ID, err)
+			if err := e.Store.DropDelivery(ctx, row, err.Error()); err != nil {
+				return false, fmt.Errorf("drop %s row %d: %w", kind, row.ID, err)
 			}
 		default:
 			fmt.Fprintf(e.Log, "jidoka: deliver %s %s for job %s (attempt %d): %v\n", kind, row.Key, row.JobID, row.Attempts+1, err)
-			if err := e.Store.RetryDelivery(ctx, row.ID, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
-				return fmt.Errorf("retry %s row %d: %w", kind, row.ID, err)
+			if err := e.Store.RetryDelivery(ctx, row, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
+				return false, fmt.Errorf("retry %s row %d: %w", kind, row.ID, err)
 			}
 		}
 	}
-	return nil
+	return true, nil
 }
 
 // permanent reports an error that no later attempt can fix.

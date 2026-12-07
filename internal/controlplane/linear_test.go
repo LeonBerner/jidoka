@@ -30,17 +30,17 @@ func linearConfig(projects, teams map[string]string) config.Config {
 
 func TestLinearProjectsAndTeamsMustNameConnectedRepositories(t *testing.T) {
 	intake := linearIntake(t, "owner/jidoka", "owner/airtime")
-	poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Airtime": "Owner/Airtime"}, map[string]string{"ENG": "owner/jidoka"}), testFactory(), intake, intake.Forges, intake.Store, io.Discard)
+	poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Airtime": "Owner/Airtime"}, map[string]string{"ENG": "owner/jidoka"}), testFactory(), intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
 	}
 	if poller.Rules.Projects["Airtime"] != "Owner/Airtime" || poller.Rules.Teams["ENG"] != "owner/jidoka" {
 		t.Fatalf("rules = %+v", poller.Rules)
 	}
-	if poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Airtime": "owner/airtime"}, nil), testFactory(), intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
+	if poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Airtime": "owner/airtime"}, nil), testFactory(), intake, intake.Store, io.Discard); err != nil || poller == nil {
 		t.Fatalf("projects alone: poller = %v, err = %v", poller, err)
 	}
-	_, err = linearPoller(t.Context(), linearConfig(map[string]string{"Slip": "owner/slip"}, map[string]string{"ENG": "owner/jidoka"}), testFactory(), intake, intake.Forges, intake.Store, io.Discard)
+	_, err = linearPoller(t.Context(), linearConfig(map[string]string{"Slip": "owner/slip"}, map[string]string{"ENG": "owner/jidoka"}), testFactory(), intake, intake.Store, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "linear.projects.Slip: owner/slip is not a connected repository") {
 		t.Fatalf("error = %v", err)
 	}
@@ -53,7 +53,7 @@ func TestLinearMayNameARepositoryAddedInTheWebApp(t *testing.T) {
 	if err := intake.FactoryStore.AddProject(t.Context(), "owner/slip", "octo"); err != nil {
 		t.Fatal(err)
 	}
-	poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Slip": "Owner/Slip"}, map[string]string{"ENG": "owner/slip"}), testFactory(), intake, intake.Forges, intake.Store, io.Discard)
+	poller, err := linearPoller(t.Context(), linearConfig(map[string]string{"Slip": "Owner/Slip"}, map[string]string{"ENG": "owner/slip"}), testFactory(), intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
 	}
@@ -81,21 +81,21 @@ func TestLinearRejectsPipelineWithRequiredInputs(t *testing.T) {
 	}
 
 	// Pipeline with only optional inputs (including empty-string default) is allowed.
-	if poller, err := linearPoller(t.Context(), linearConfig(nil, map[string]string{"ENG": "owner/jidoka"}), loaded, intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
+	if poller, err := linearPoller(t.Context(), linearConfig(nil, map[string]string{"ENG": "owner/jidoka"}), loaded, intake, intake.Store, io.Discard); err != nil || poller == nil {
 		t.Fatalf("optional-input pipeline rejected: poller = %v, err = %v", poller, err)
 	}
 
 	// Explicit linear.pipeline with required inputs is rejected.
 	cfg := linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
 	cfg.Linear.Pipeline = "deploy"
-	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
+	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("linear.pipeline with required input err = %v", err)
 	}
 
 	// Fallback to default_pipeline with required inputs is also rejected.
 	cfg = linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
 	cfg.Server.DefaultPipeline = "deploy"
-	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
+	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("fallback default_pipeline with required input err = %v", err)
 	}
 }

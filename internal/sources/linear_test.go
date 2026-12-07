@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -72,6 +72,13 @@ type fakeLinear struct {
 	replies []fakeReply
 	// brokenComments are issues whose comments Linear rejects.
 	brokenComments map[string]bool
+	// commentIDs are the IDs clients gave their comments. Linear refuses a second
+	// create with the same ID.
+	commentIDs map[string]bool
+	// created is called when Linear has created a comment, before it answers.
+	created func()
+	// lostAnswers is how many comment creates Linear makes and then fails to answer.
+	lostAnswers int
 	// endlessReplies makes a replies query with no upper time bound page on
 	// for ever, as a huge backlog would.
 	endlessReplies bool
@@ -173,6 +180,15 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(map[string]any{"comments": map[string]any{"nodes": nodes, "pageInfo": map[string]any{"hasNextPage": false}}})
 		return
 	}
+	if strings.Contains(request.Query, "query Comment(") {
+		id, _ := request.Variables["id"].(string)
+		if !f.commentIDs[id] {
+			_, _ = w.Write([]byte(`{"errors":[{"message":"Entity not found: Comment"}]}`))
+			return
+		}
+		answer(map[string]any{"comment": map[string]any{"id": id}})
+		return
+	}
 	if strings.Contains(request.Query, "commentCreate") {
 		issue, _ := request.Variables["issue"].(string)
 		body, _ := request.Variables["body"].(string)
@@ -180,7 +196,25 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"errors":[{"message":"issue is archived"}]}`))
 			return
 		}
+		if id, ok := request.Variables["id"].(string); ok {
+			if f.commentIDs[id] {
+				_, _ = w.Write([]byte(`{"errors":[{"message":"duplicate key value violates unique constraint \"Comment_pkey\""}]}`))
+				return
+			}
+			if f.commentIDs == nil {
+				f.commentIDs = map[string]bool{}
+			}
+			f.commentIDs[id] = true
+		}
 		f.comments[issue] = append(f.comments[issue], body)
+		if f.created != nil {
+			f.created()
+		}
+		if f.lostAnswers > 0 {
+			f.lostAnswers--
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		_, _ = w.Write([]byte(`{"data":{"commentCreate":{"success":true}}}`))
 		return
 	}
@@ -307,6 +341,8 @@ type polling struct {
 	store  *jobstore.Store
 	now    time.Time
 	log    *bytes.Buffer
+	// engine delivers what the jobs store owes the tracker, as it does in the control plane.
+	engine *engine.Engine
 }
 
 func newPolling(t *testing.T) *polling {
@@ -327,19 +363,29 @@ func newPolling(t *testing.T) *polling {
 		Rules:          TrackerRules{AllowedUsers: []string{"octo"}, DefaultPipeline: "default", Teams: map[string]string{"ENG": "owner/repo"}},
 		Intake:         intake,
 		Store:          intake.Store,
-		Forges:         forgetest.New().Forges(),
 		Interval:       time.Minute,
 		MaxJobsPerHour: 20,
 		Log:            p.log,
 		now:            func() time.Time { return p.now },
 	}
 	intake.Store.SetClock(func() time.Time { return p.now })
+	p.engine = newDeliverer(intake.Store, func() time.Time { return p.now }, p.poller.Tracker)
 	return p
 }
 
+// poll reads the tracker once, then delivers what the jobs owe it.
 func (p *polling) poll(t *testing.T) {
 	t.Helper()
 	if err := p.poller.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.deliver(t)
+}
+
+// deliver sends the tracker what the jobs owe it, without reading it.
+func (p *polling) deliver(t *testing.T) {
+	t.Helper()
+	if err := p.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -400,7 +446,7 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 	p.linear.issues[0].UpdatedAt = p.now
 	p.linear.mu.Unlock()
 	p.poll(t)
-	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Forges: p.poller.Forges, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
+	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
 	if err := restarted.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -1047,18 +1093,25 @@ func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.assign("a1", "ENG", "octo", p.now)
-	if err := p.poller.Poll(t.Context()); err == nil || !strings.Contains(err.Error(), "something broke") {
-		t.Fatalf("err = %v", err)
-	}
+	// The move to In Progress fails when the start is delivered, and is tried again later.
+	p.poll(t)
 	job := p.jobs(t)[0]
+	if got := p.linear.stateOf("a1"); got == "s-progress" {
+		t.Fatalf("issue state = %q, want the failed move to leave it", got)
+	}
 	// The issue is still in Todo, because the move failed. That is not a
 	// person moving it, so the job keeps going and the move is tried again.
 	p.poll(t)
 	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("state = %q", got)
 	}
+	p.now = p.now.Add(time.Hour)
+	p.poll(t)
 	if got := p.linear.stateOf("a1"); got != "s-progress" {
 		t.Fatalf("issue state = %q", got)
+	}
+	if got := p.state(t, job.ID); got != jobs.Working {
+		t.Fatalf("state = %q", got)
 	}
 }
 
@@ -1595,5 +1648,53 @@ func TestLinearInvalidPipelineLiveReload(t *testing.T) {
 	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Agent != "spec-and-build" {
 		t.Fatalf("jobs after live reload = %+v, want spec-and-build", listed)
+	}
+}
+
+func TestALinearCommentWithAKeyIsCreatedOnce(t *testing.T) {
+	p := newPolling(t)
+	linear := p.poller.Tracker
+	for range 2 {
+		if err := linear.Comment(t.Context(), "issue-1", "Hello", "job:2:tracker:1"); err != nil {
+			t.Fatalf("Comment: %v", err)
+		}
+	}
+	if got := p.linear.comments["issue-1"]; len(got) != 1 {
+		t.Fatalf("comments = %q, want one: the second create was refused as a duplicate", got)
+	}
+	if err := linear.Comment(t.Context(), "issue-1", "Another", "job:3:tracker:1"); err != nil {
+		t.Fatalf("Comment: %v", err)
+	}
+	if got := p.linear.comments["issue-1"]; len(got) != 2 {
+		t.Fatalf("comments = %q, want a second comment for another key", got)
+	}
+}
+
+func TestALinearCommentWhoseAnswerWasLostIsNotCreatedAgain(t *testing.T) {
+	p := newPolling(t)
+	p.linear.lostAnswers = 1
+	if err := p.poller.Tracker.Comment(t.Context(), "issue-1", "Hello", "job:2:tracker:1"); err != nil {
+		t.Fatalf("Comment: %v", err)
+	}
+	if got := p.linear.comments["issue-1"]; len(got) != 1 {
+		t.Fatalf("comments = %q, want one", got)
+	}
+}
+
+func TestALinearCommentThatFailsForGoodStillFails(t *testing.T) {
+	p := newPolling(t)
+	p.linear.brokenComments = map[string]bool{"issue-1": true}
+	if err := p.poller.Tracker.Comment(t.Context(), "issue-1", "Hello", "job:2:tracker:1"); err == nil {
+		t.Fatal("Comment succeeded on an issue Linear refuses to comment on")
+	}
+}
+
+func TestACommentIDIsAStableVersion4UUID(t *testing.T) {
+	id := commentID("job:2:tracker:1")
+	if id != commentID("job:2:tracker:1") || id == commentID("job:3:tracker:1") {
+		t.Fatalf("commentID is not a function of the key: %s", id)
+	}
+	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(id) {
+		t.Fatalf("commentID = %q, want a UUID in v4 format", id)
 	}
 }

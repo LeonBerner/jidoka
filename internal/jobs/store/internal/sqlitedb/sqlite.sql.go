@@ -163,21 +163,6 @@ func (q *Queries) CountQueuedSpecs(ctx context.Context, ids string) ([]CountQueu
 	return items, nil
 }
 
-const deleteReports = `-- name: DeleteReports :exec
-DELETE FROM tracker_reports WHERE job_id = ?1 AND kind IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))
-`
-
-type DeleteReportsParams struct {
-	JobID string
-	Kinds string
-}
-
-// Forgets that the tracker was told a JSON array of kinds about a job.
-func (q *Queries) DeleteReports(ctx context.Context, arg DeleteReportsParams) error {
-	_, err := q.db.ExecContext(ctx, deleteReports, arg.JobID, arg.Kinds)
-	return err
-}
-
 const listActiveJobs = `-- name: ListActiveJobs :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha FROM jobs
 WHERE state IN ('working', 'waiting', 'pr_ready')
@@ -697,39 +682,6 @@ func (q *Queries) ListTouches(ctx context.Context, jobIds string) ([]ListTouches
 	for rows.Next() {
 		var i ListTouchesRow
 		if err := rows.Scan(&i.JobID, &i.Kind, &i.At); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listTrackerReports = `-- name: ListTrackerReports :many
-SELECT job_id, kind FROM tracker_reports WHERE job_id IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
-`
-
-type ListTrackerReportsRow struct {
-	JobID string
-	Kind  string
-}
-
-// What the tracker has been told about each of a JSON array of jobs.
-func (q *Queries) ListTrackerReports(ctx context.Context, jobIds string) ([]ListTrackerReportsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listTrackerReports, jobIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListTrackerReportsRow
-	for rows.Next() {
-		var i ListTrackerReportsRow
-		if err := rows.Scan(&i.JobID, &i.Kind); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -186,7 +186,7 @@ func (t *Issues) labelActor(ctx context.Context, repo forge.RepoRef, number int)
 
 // Start opens the issue, puts the trigger and in-progress labels on, and
 // says Jidoka is on it.
-func (t *Issues) Start(ctx context.Context, reference string) error {
+func (t *Issues) Start(ctx context.Context, reference, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
 		return err
@@ -202,7 +202,7 @@ func (t *Issues) Start(ctx context.Context, reference string) error {
 	if err := t.client.do(ctx, http.MethodPost, path, nil, map[string][]string{"labels": labels}, nil); err != nil {
 		return err
 	}
-	return t.Comment(ctx, reference, startComment)
+	return t.Comment(ctx, reference, startComment, "")
 }
 
 // Replies lists the comments people left on open issues carrying the trigger
@@ -265,7 +265,7 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]tracker
 }
 
 // Comment posts body on the issue with Jidoka's marker.
-func (t *Issues) Comment(ctx context.Context, reference, body string) error {
+func (t *Issues) Comment(ctx context.Context, reference, body, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
 		return err
@@ -278,24 +278,24 @@ func (t *Issues) Comment(ctx context.Context, reference, body string) error {
 
 // Return takes the in-progress label off and comments, because the job
 // ended with no pull request.
-func (t *Issues) Return(ctx context.Context, reference, comment string) error {
+func (t *Issues) Return(ctx context.Context, reference, comment, _ string) error {
 	if err := t.stopProgress(ctx, reference); err != nil {
 		return err
 	}
-	return t.Comment(ctx, reference, comment)
+	return t.Comment(ctx, reference, comment, "")
 }
 
 // Fail takes the in-progress label off and says why the job failed. The
 // trigger label stays, so a reply runs the job again.
-func (t *Issues) Fail(ctx context.Context, reference, reason string) error {
+func (t *Issues) Fail(ctx context.Context, reference, reason, _ string) error {
 	if err := t.stopProgress(ctx, reference); err != nil {
 		return err
 	}
-	return t.Comment(ctx, reference, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+	return t.Comment(ctx, reference, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", "")
 }
 
 // Finish takes Jidoka's labels off, closes the issue and says why.
-func (t *Issues) Finish(ctx context.Context, reference string) error {
+func (t *Issues) Finish(ctx context.Context, reference, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
 		return err
@@ -309,7 +309,7 @@ func (t *Issues) Finish(ctx context.Context, reference string) error {
 	if err := t.setState(ctx, repo, number, "closed"); err != nil {
 		return err
 	}
-	return t.Comment(ctx, reference, finishComment)
+	return t.Comment(ctx, reference, finishComment, "")
 }
 
 // States reads whether each issue still carries the trigger label and is

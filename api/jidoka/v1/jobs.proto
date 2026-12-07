@@ -432,6 +432,33 @@ message GetJobResponse {
   repeated string waiting_for_labels = 7;
   // children are the jobs this job started, such as with a trigger step.
   repeated ChildJob children = 8;
+  // deliveries are the messages Jidoka sends outside itself for the job that
+  // are not delivered yet or ended with an error, oldest first. Messages that
+  // arrived are left out.
+  repeated Delivery deliveries = 9;
+}
+
+// Delivery is a message Jidoka sends outside itself for a job, such as a
+// comment on its issue, and has not delivered. Jidoka tries again until the
+// target accepts it or says it never will.
+message Delivery {
+  // kind says what the message is: "trigger" starts a linked job, "message" is
+  // a comment on the job's issue, "webhook" is the notify.webhook post and
+  // "tracker" updates the issue tracker. A kind this list does not name is
+  // still sent, as its name.
+  string kind = 1;
+  // attempts counts the failed attempts so far.
+  int32 attempts = 2;
+  // last_error is why the newest attempt failed, as the target said it. It is
+  // empty before an attempt failed.
+  string last_error = 3;
+  // next_attempt_at is when Jidoka tries again. It is unset when given_up.
+  google.protobuf.Timestamp next_attempt_at = 4;
+  // created_at is when the message was queued.
+  google.protobuf.Timestamp created_at = 5;
+  // given_up is true when the target refused the message for good, so Jidoka
+  // does not try again. last_error says why.
+  bool given_up = 6;
 }
 
 // Job is one job, as a list and the job page show it.

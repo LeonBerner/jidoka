@@ -149,9 +149,6 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 	if turns, err := store.TurnsSinceHuman(ctx, job.ID); err != nil || turns < 2 {
 		t.Fatalf("TurnsSinceHuman before approve = (%d, %v), want >= 2", turns, err)
 	}
-	if err := store.MarkReported(ctx, job.ID, jobs.MilestoneGate); err != nil {
-		t.Fatal(err)
-	}
 
 	// Empty nextStep returns ErrInvalidResumeStep.
 	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "   "); !errors.Is(err, ErrInvalidResumeStep) {

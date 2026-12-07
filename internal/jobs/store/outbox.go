@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -20,13 +21,35 @@ const (
 	DeliverMessage = "message"
 	// DeliverWebhook tells notify.webhook that a job needs a person. Its payload is a Notice.
 	DeliverWebhook = "webhook"
+	// DeliverTracker tells a job's issue tracker a milestone. Its payload is a TrackerMessage.
+	DeliverTracker = "tracker"
 )
+
+// orderedKinds are sent in order: a row waits while an earlier row of its job and kind is not
+// delivered. A tracker hears of a job's milestones in the order they happened, so a job
+// that merged is never moved back to In Progress by a late start.
+var orderedKinds = []string{DeliverTracker}
 
 // IssueMessage is a message to comment on a job's issue.
 type IssueMessage struct {
 	Repo   string `json:"repo"`
 	Number int    `json:"number"`
 	Body   string `json:"body"`
+}
+
+// TrackerMessage is what a job's issue tracker is told. It holds what the call needs when the
+// event is written. What the delivery can read live, such as the forge's link to the pull
+// request, is not in it.
+type TrackerMessage struct {
+	// Source and Issue find the tracker and the issue: the job's source, and the issue's ID
+	// in that tracker.
+	Source    string         `json:"source"`
+	Issue     string         `json:"issue"`
+	Milestone jobs.Milestone `json:"milestone"`
+	Repo      string         `json:"repo,omitempty"`
+	PR        int            `json:"pr,omitempty"`
+	// Text is the gate's message, or the result or reason that comes with the milestone.
+	Text string `json:"text,omitempty"`
 }
 
 // Notice is what the webhook is told: the job's metadata and the static message of the gate it
@@ -116,12 +139,35 @@ func notice(job Job, next jobs.Job, reason jobs.NotifyReason) Notice {
 	return notice
 }
 
+// trackerMessage is the row a milestone owes the issue tracker of a job that came from one,
+// or nil for a job that did not. A tracker's job has the tracker's name for its source and
+// origin, and the request key "<source>:<issue>" that the poller gave it.
+func trackerMessage(ctx context.Context, q queries, job Job, milestone jobs.Milestone, pr int, text string) (*TrackerMessage, error) {
+	if !fromTracker(job.Origin) || job.Origin != job.Source {
+		return nil, nil
+	}
+	key, err := q.GetRequestKey(ctx, sqlitedb.GetRequestKeyParams{JobID: job.ID, Kind: EntryRequest})
+	if err != nil {
+		return nil, fmt.Errorf("find the issue of job %s: %w", job.ID, err)
+	}
+	issue, ok := strings.CutPrefix(key.String, job.Source+":")
+	if !ok || issue == "" {
+		return nil, nil
+	}
+	return &TrackerMessage{Source: job.Source, Issue: issue, Milestone: milestone, Repo: job.Repo, PR: pr, Text: text}, nil
+}
+
 // ClaimDeliveries takes up to limit due rows of a kind, oldest first, for one worker. A row
 // it takes is not due again before now+hold, so two workers never deliver one row at once. A
 // worker that dies holding rows leaves them to the next claim after hold.
 func (s *Store) ClaimDeliveries(ctx context.Context, kind string, now time.Time, hold time.Duration, limit int) ([]Delivery, error) {
+	var inOrder int64
+	if slices.Contains(orderedKinds, kind) {
+		inOrder = 1
+	}
 	rows, err := s.pool.ClaimOutbox(ctx, sqlitedb.ClaimOutboxParams{
 		ClaimedUntil: database.Stamp(now.Add(hold)), Kind: kind, Now: database.Stamp(now), Page: int64(limit),
+		InOrder: inOrder,
 	})
 	if err != nil {
 		return nil, err
@@ -132,18 +178,27 @@ func (s *Store) ClaimDeliveries(ctx context.Context, kind string, now time.Time,
 }
 
 // MarkDelivered records that a row's message reached its target.
-func (s *Store) MarkDelivered(ctx context.Context, id int64) error {
-	return s.pool.MarkOutboxDelivered(ctx, sqlitedb.MarkOutboxDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), ID: id})
+func (s *Store) MarkDelivered(ctx context.Context, row Delivery) error {
+	return s.settled(row, s.pool.MarkOutboxDelivered(ctx, sqlitedb.MarkOutboxDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), ID: row.ID}))
 }
 
 // DropDelivery ends a row that can never be delivered, and keeps the reason.
-func (s *Store) DropDelivery(ctx context.Context, id int64, reason string) error {
-	return s.pool.DropOutbox(ctx, sqlitedb.DropOutboxParams{DroppedAt: some(database.Stamp(s.now())), LastError: reason, ID: id})
+func (s *Store) DropDelivery(ctx context.Context, row Delivery, reason string) error {
+	return s.settled(row, s.pool.DropOutbox(ctx, sqlitedb.DropOutboxParams{DroppedAt: some(database.Stamp(s.now())), LastError: reason, ID: row.ID}))
 }
 
 // RetryDelivery records a failed attempt and the time of the next one.
-func (s *Store) RetryDelivery(ctx context.Context, id int64, failure string, next time.Time) error {
-	return s.pool.RetryOutbox(ctx, sqlitedb.RetryOutboxParams{LastError: failure, NextAttemptAt: database.Stamp(next), ID: id})
+func (s *Store) RetryDelivery(ctx context.Context, row Delivery, failure string, next time.Time) error {
+	return s.settled(row, s.pool.RetryOutbox(ctx, sqlitedb.RetryOutboxParams{LastError: failure, NextAttemptAt: database.Stamp(next), ID: row.ID}))
+}
+
+// settled reports a row's new delivery state to OnChange as a change to its job, so a
+// page that shows the job's deliveries reads them again. err is the write's own result.
+func (s *Store) settled(row Delivery, err error) error {
+	if err == nil && s.onChange != nil {
+		s.onChange(row.JobID, "")
+	}
+	return err
 }
 
 // Deliveries lists a job's outbox rows, oldest first: what Jidoka sent for it, and what is

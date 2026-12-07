@@ -6,7 +6,7 @@ The intake: every way a job starts.
 
 - `internal/sources`: `Intake` (the web app, the run API, MCP and linked triggers), `Schedule`
   (automations on cron), `Poller` and `TrackerRules` (trackers), and the Linear and GitHub
-  Issues trackers. It owns no table: jobs, source cursors and tracker reports live in the
+  Issues trackers. It owns no table: jobs and source cursors live in the
   [jobs store](../jobs/AGENTS.md).
 
 ## Invariants
@@ -17,6 +17,13 @@ The intake: every way a job starts.
   retry starts nothing new. `intake_test.go` checks it.
 - A tracker adapter implements the `tracker.Tracker` port in [`internal/tracker`](../tracker),
   which imports nothing from here.
+- The poller only reads: it starts jobs, runs a job again for a reply, and cancels a job whose
+  issue left Jidoka or In Progress. It never tells the tracker what happened to a job. That is an
+  outbox row the jobs store writes with the event, and the [engine](../engine/AGENTS.md) sends
+  it. A job is watched for a move only once its start was delivered, so a start that is still
+  being retried is never read as a person moving the issue.
+- A Linear comment with a key carries an ID derived from it (`commentID`), so a repeat of the same
+  comment finds it and counts as sent. `linear_test.go` and `tracker_crash_test.go` check it.
 - `Poller` moves its cursor past a timestamp only once every assignment at it is handled, so a
   cap, an error or a restart neither misses nor repeats one. An assignment starts a job only
   when its actor is in `allowed_users`.

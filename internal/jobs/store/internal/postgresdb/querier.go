@@ -15,7 +15,8 @@ type Querier interface {
 	AppendJobEvent(ctx context.Context, arg AppendJobEventParams) error
 	// Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
 	// conditions of the subquery are repeated on the update, so two workers that read the same rows
-	// never both take one: the second finds it no longer due.
+	// never both take one: the second finds it no longer due. A kind that is sent in order leaves a
+	// row alone while an earlier row of its job and kind is not delivered.
 	ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error)
 	// The jobs of a filter that are none of working, waiting or in review.
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
@@ -36,9 +37,6 @@ type Querier interface {
 	DeleteJobEntries(ctx context.Context, jobID string) error
 	DeleteJobEvents(ctx context.Context, jobID string) error
 	DeleteJobOutbox(ctx context.Context, jobID string) error
-	DeleteJobReports(ctx context.Context, jobID string) error
-	// Forgets that the tracker was told a JSON array of kinds about a job.
-	DeleteReports(ctx context.Context, arg DeleteReportsParams) error
 	DeleteTouches(ctx context.Context, jobID string) error
 	// Ends a row that can never be delivered. It keeps the error that says why.
 	DropOutbox(ctx context.Context, arg DropOutboxParams) error
@@ -58,7 +56,6 @@ type Querier interface {
 	InsertJob(ctx context.Context, arg InsertJobParams) error
 	// A row whose key is there already is the same effect written again, so it adds none.
 	InsertOutbox(ctx context.Context, arg InsertOutboxParams) error
-	InsertReport(ctx context.Context, arg InsertReportParams) error
 	InsertTouch(ctx context.Context, arg InsertTouchParams) error
 	// The seq of a job's newest event, or 0 when it has none.
 	LastJobEventSeq(ctx context.Context, jobID string) (int64, error)
@@ -95,14 +92,13 @@ type Querier interface {
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
 	// Every repository a job was made for, which the dashboard offers as a filter.
 	ListRepos(ctx context.Context) ([]string, error)
+	// The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
+	ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error)
 	ListTimedOutGateJobs(ctx context.Context, arg ListTimedOutGateJobsParams) ([]string, error)
 	// The human touches of each of a JSON array of jobs.
 	ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error)
-	// The jobs of a source that are working or waiting, or whose pull request, its merge
-	// or close, or failure has not been reported yet, with the request that made each.
+	// The jobs of a source that are working or waiting, with the request that made each.
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)
-	// What the tracker has been told about each of a JSON array of jobs.
-	ListTrackerReports(ctx context.Context, jobIds string) ([]ListTrackerReportsRow, error)
 	// Locks the row until the transaction ends, so two changes to one job queue up one behind
 	// the other. A job is locked before its runs are.
 	LockJob(ctx context.Context, id string) (Job, error)

@@ -188,6 +188,10 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
+	deliveries, err := s.store.Deliveries(ctx, id)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	loaded := s.factoryForJob(ctx, record, history)
 	response := &jidokav1.GetJobResponse{
 		Job:      s.jobMessage(record, jobStateOf(record, anyRunning(history)), effectiveRunsOnFrom(loaded, record)),
@@ -207,6 +211,11 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	}
 	for _, run := range history {
 		response.Runs = append(response.Runs, runMessage(run))
+	}
+	for _, delivery := range deliveries {
+		if message := deliveryMessage(delivery); message != nil {
+			response.Deliveries = append(response.Deliveries, message)
+		}
 	}
 	if len(history) > 0 && history[len(history)-1].Status == runs.Queued {
 		runners, err := s.fleet.Runners(ctx)
@@ -498,6 +507,27 @@ func pipelineSteps(steps []stepView) []*jidokav1.PipelineStep {
 	message := make([]*jidokav1.PipelineStep, 0, len(steps))
 	for _, step := range steps {
 		message = append(message, &jidokav1.PipelineStep{Name: step.Name, Agents: agentRefs(step.Agents)})
+	}
+	return message
+}
+
+// deliveryMessage shows an outbox row the job page cares about: one still to send, or one that
+// ended with an error. A row that arrived gives nil. A row with a delivery time and an error
+// was dropped as permanent.
+func deliveryMessage(d jobstore.Delivery) *jidokav1.Delivery {
+	givenUp := d.DeliveredAt != nil && d.LastError != ""
+	if d.DeliveredAt != nil && !givenUp {
+		return nil
+	}
+	message := &jidokav1.Delivery{
+		Kind:      d.Kind,
+		Attempts:  int32(d.Attempts),
+		LastError: d.LastError,
+		CreatedAt: timestamp(d.CreatedAt),
+		GivenUp:   givenUp,
+	}
+	if !givenUp {
+		message.NextAttemptAt = timestamp(d.NextAttemptAt)
 	}
 	return message
 }

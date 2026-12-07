@@ -47,7 +47,9 @@ UPDATE outbox SET next_attempt_at = ?1
 WHERE id IN (
     SELECT o.id FROM outbox o
     WHERE o.kind = ?2 AND o.delivered_at IS NULL AND o.next_attempt_at <= ?3
-    ORDER BY o.id LIMIT CAST(?4 AS BIGINT))
+      AND (CAST(?4 AS BIGINT) = 0 OR NOT EXISTS (
+        SELECT 1 FROM outbox earlier WHERE earlier.job_id = o.job_id AND earlier.kind = o.kind AND earlier.id < o.id AND earlier.delivered_at IS NULL))
+    ORDER BY o.id LIMIT CAST(?5 AS BIGINT))
   AND delivered_at IS NULL AND next_attempt_at <= ?3
 RETURNING id, job_id, kind, "key", payload, created_at, next_attempt_at, attempts, last_error, delivered_at
 `
@@ -56,17 +58,20 @@ type ClaimOutboxParams struct {
 	ClaimedUntil string
 	Kind         string
 	Now          string
+	InOrder      int64
 	Page         int64
 }
 
 // Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
 // conditions of the subquery are repeated on the update, so two workers that read the same rows
-// never both take one: the second finds it no longer due.
+// never both take one: the second finds it no longer due. A kind that is sent in order leaves a
+// row alone while an earlier row of its job and kind is not delivered.
 func (q *Queries) ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error) {
 	rows, err := q.db.QueryContext(ctx, claimOutbox,
 		arg.ClaimedUntil,
 		arg.Kind,
 		arg.Now,
+		arg.InOrder,
 		arg.Page,
 	)
 	if err != nil {
@@ -185,15 +190,6 @@ DELETE FROM outbox WHERE job_id = ?1
 
 func (q *Queries) DeleteJobOutbox(ctx context.Context, jobID string) error {
 	_, err := q.db.ExecContext(ctx, deleteJobOutbox, jobID)
-	return err
-}
-
-const deleteJobReports = `-- name: DeleteJobReports :exec
-DELETE FROM tracker_reports WHERE job_id = ?1
-`
-
-func (q *Queries) DeleteJobReports(ctx context.Context, jobID string) error {
-	_, err := q.db.ExecContext(ctx, deleteJobReports, jobID)
 	return err
 }
 
@@ -729,22 +725,6 @@ func (q *Queries) InsertOutbox(ctx context.Context, arg InsertOutboxParams) erro
 		arg.Payload,
 		arg.CreatedAt,
 	)
-	return err
-}
-
-const insertReport = `-- name: InsertReport :exec
-INSERT INTO tracker_reports(job_id, kind, reported_at) VALUES(?1, ?2, ?3)
-ON CONFLICT(job_id, kind) DO NOTHING
-`
-
-type InsertReportParams struct {
-	JobID      string
-	Kind       string
-	ReportedAt string
-}
-
-func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) error {
-	_, err := q.db.ExecContext(ctx, insertReport, arg.JobID, arg.Kind, arg.ReportedAt)
 	return err
 }
 
@@ -1487,6 +1467,59 @@ func (q *Queries) ListRepos(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listSourceOutbox = `-- name: ListSourceOutbox :many
+SELECT o.id, o.job_id, o.kind, o."key", o.payload, o.created_at, o.next_attempt_at, o.attempts, o.last_error, o.delivered_at FROM outbox o JOIN jobs j ON j.id = o.job_id
+WHERE j.source = ?1 AND o.kind = ?2 AND j.state IN (?3, ?4)
+ORDER BY o.id
+`
+
+type ListSourceOutboxParams struct {
+	Source  string
+	Kind    string
+	Working string
+	Waiting string
+}
+
+// The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
+func (q *Queries) ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error) {
+	rows, err := q.db.QueryContext(ctx, listSourceOutbox,
+		arg.Source,
+		arg.Kind,
+		arg.Working,
+		arg.Waiting,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Kind,
+			&i.Key,
+			&i.Payload,
+			&i.CreatedAt,
+			&i.NextAttemptAt,
+			&i.Attempts,
+			&i.LastError,
+			&i.DeliveredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTimedOutGateJobs = `-- name: ListTimedOutGateJobs :many
 SELECT id FROM jobs
 WHERE state = ?1 AND gate_timeout_at IS NOT NULL AND gate_timeout_at <= CAST(?2 AS TEXT)
@@ -1522,60 +1555,31 @@ func (q *Queries) ListTimedOutGateJobs(ctx context.Context, arg ListTimedOutGate
 }
 
 const listTrackerJobs = `-- name: ListTrackerJobs :many
-SELECT j.id, j.repo, j.state, CAST(COALESCE(j.pr_number, 0) AS BIGINT) AS pr_number, CAST(COALESCE(j.pr_state, '') AS TEXT) AS pr_state, j.gate_message, e.source_key
+SELECT j.id, e.source_key
 FROM jobs j JOIN job_entries e ON e.job_id = j.id AND e.kind = ?1 AND e.source_key IS NOT NULL
-WHERE j.source = ?2 AND (j.state IN (?3, ?4)
-  OR (COALESCE(j.pr_number, 0) > 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = ?5))
-  OR (j.state = ?6 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = ?7))
-  OR (j.pr_state = CAST(?8 AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = ?9))
-  OR (j.pr_state = CAST(?10 AS TEXT) AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = ?11))
-  OR (j.state = ?12 AND COALESCE(j.pr_number, 0) = 0 AND NOT EXISTS (SELECT 1 FROM tracker_reports r WHERE r.job_id = j.id AND r.kind = ?13)))
+WHERE j.source = ?2 AND j.state IN (?3, ?4)
 ORDER BY j.created_at
 `
 
 type ListTrackerJobsParams struct {
-	Request          string
-	Source           string
-	Working          string
-	Waiting          string
-	PrReported       string
-	Failed           string
-	FailedReported   string
-	PrMerged         string
-	MergedReported   string
-	PrClosed         string
-	ClosedReported   string
-	Done             string
-	FinishedReported string
+	Request string
+	Source  string
+	Working string
+	Waiting string
 }
 
 type ListTrackerJobsRow struct {
-	ID          string
-	Repo        string
-	State       string
-	PrNumber    int64
-	PrState     string
-	GateMessage string
-	SourceKey   sql.NullString
+	ID        string
+	SourceKey sql.NullString
 }
 
-// The jobs of a source that are working or waiting, or whose pull request, its merge
-// or close, or failure has not been reported yet, with the request that made each.
+// The jobs of a source that are working or waiting, with the request that made each.
 func (q *Queries) ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listTrackerJobs,
 		arg.Request,
 		arg.Source,
 		arg.Working,
 		arg.Waiting,
-		arg.PrReported,
-		arg.Failed,
-		arg.FailedReported,
-		arg.PrMerged,
-		arg.MergedReported,
-		arg.PrClosed,
-		arg.ClosedReported,
-		arg.Done,
-		arg.FinishedReported,
 	)
 	if err != nil {
 		return nil, err
@@ -1584,15 +1588,7 @@ func (q *Queries) ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams
 	var items []ListTrackerJobsRow
 	for rows.Next() {
 		var i ListTrackerJobsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Repo,
-			&i.State,
-			&i.PrNumber,
-			&i.PrState,
-			&i.GateMessage,
-			&i.SourceKey,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.SourceKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

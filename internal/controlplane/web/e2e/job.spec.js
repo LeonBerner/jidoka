@@ -66,6 +66,19 @@ for (const [viewport, size] of Object.entries(viewports)) {
       expect(await log.evaluate(element => getComputedStyle(element).fontFamily)).toMatch(/IBM Plex Mono/);
     });
 
+    test("what Jidoka could not send shows with its error and when it tries again, and what has not been tried shows nothing", async ({ page }) => {
+      await open(page, "#/jobs/j_undelivered");
+      const panel = page.locator("[data-deliveries]");
+      await expect(panel.getByRole("heading", { name: "Not delivered" })).toBeVisible();
+      await expect(panel.locator("[data-delivery]"), "the delivery nobody tried yet is not listed").toHaveCount(2);
+      const retrying = panel.locator('[data-delivery="message"]');
+      await expect(retrying).toContainText("Comment on the issue");
+      await expect(retrying).toContainText("502 Bad Gateway");
+      await expect(retrying).toContainText("Retrying in 4m");
+      await expect(panel.locator('[data-delivery="webhook"]')).toContainText("Gave up");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll").toBe(true);
+    });
+
     test("a pipeline node opens its step from the keyboard", async ({ page }) => {
       await open(page, "#/jobs/j_long_output");
       const checkout = page.locator('li[data-step="checkout"]');

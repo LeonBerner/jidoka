@@ -31,14 +31,14 @@ func (s *stubGitHubTracker) Assignments(context.Context, time.Time) ([]tracker.A
 	s.polls.Add(1)
 	return nil, nil
 }
-func (s *stubGitHubTracker) Start(context.Context, string) error { return nil }
+func (s *stubGitHubTracker) Start(context.Context, string, string) error { return nil }
 func (s *stubGitHubTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
 	return nil, nil
 }
-func (s *stubGitHubTracker) Return(context.Context, string, string) error  { return nil }
-func (s *stubGitHubTracker) Comment(context.Context, string, string) error { return nil }
-func (s *stubGitHubTracker) Fail(context.Context, string, string) error    { return nil }
-func (s *stubGitHubTracker) Finish(context.Context, string) error          { return nil }
+func (s *stubGitHubTracker) Return(context.Context, string, string, string) error  { return nil }
+func (s *stubGitHubTracker) Comment(context.Context, string, string, string) error { return nil }
+func (s *stubGitHubTracker) Fail(context.Context, string, string, string) error    { return nil }
+func (s *stubGitHubTracker) Finish(context.Context, string, string) error          { return nil }
 func (s *stubGitHubTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
 	return map[string]tracker.IssueState{}, nil
 }
@@ -55,7 +55,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	}
 
 	// Default repositories inherit all github.repositories.
-	poller, err := githubIssuesPoller(base, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard)
+	poller, err := githubIssuesPoller(base, testFactory(), nil, intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
 	}
@@ -69,7 +69,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	// Explicit subset of github.repositories.
 	subset := base
 	subset.GitHubIssues.Repositories = []string{"Owner/Beta"}
-	poller, err = githubIssuesPoller(subset, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard)
+	poller, err = githubIssuesPoller(subset, testFactory(), nil, intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("subset poller = %v, err = %v", poller, err)
 	}
@@ -80,14 +80,14 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	// Repository outside github.repositories is rejected.
 	outside := base
 	outside.GitHubIssues.Repositories = []string{"owner/unknown"}
-	if _, err := githubIssuesPoller(outside, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
+	if _, err := githubIssuesPoller(outside, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
 		t.Fatalf("outside repo err = %v", err)
 	}
 
 	// Unknown pipeline is rejected.
 	badPipeline := base
 	badPipeline.GitHubIssues.Pipeline = "nonexistent"
-	if _, err := githubIssuesPoller(badPipeline, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
+	if _, err := githubIssuesPoller(badPipeline, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
 		t.Fatalf("bad pipeline err = %v", err)
 	}
 
@@ -96,7 +96,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "")
 	noCreds := base
 	noCreds.GitHubIssues.Token = ""
-	if _, err := githubIssuesPoller(noCreds, testFactory(), nil, intake, intake.Forges, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.GitHubTokenEnv) {
+	if _, err := githubIssuesPoller(noCreds, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.GitHubTokenEnv) {
 		t.Fatalf("missing creds err = %v", err)
 	}
 
@@ -332,7 +332,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	}
 
 	// Pipeline with only optional inputs (including empty-string default) is accepted via fallback.
-	if poller, err := githubIssuesPoller(base, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err != nil || poller == nil {
+	if poller, err := githubIssuesPoller(base, loaded, nil, intake, intake.Store, io.Discard); err != nil || poller == nil {
 		t.Fatalf("optional-input fallback pipeline rejected: poller = %v, err = %v", poller, err)
 	}
 
@@ -350,7 +350,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	// Explicit github_issues.pipeline with required inputs is rejected by githubIssuesPoller and New.
 	explicitCfg := base
 	explicitCfg.GitHubIssues.Pipeline = "deploy"
-	if _, err := githubIssuesPoller(explicitCfg, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err == nil ||
+	if _, err := githubIssuesPoller(explicitCfg, loaded, nil, intake, intake.Store, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
@@ -376,7 +376,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	// Fallback server.default_pipeline with required inputs is rejected by githubIssuesPoller and New.
 	fallbackCfg := base
 	fallbackCfg.Server.DefaultPipeline = "deploy"
-	if _, err := githubIssuesPoller(fallbackCfg, loaded, nil, intake, intake.Forges, intake.Store, io.Discard); err == nil ||
+	if _, err := githubIssuesPoller(fallbackCfg, loaded, nil, intake, intake.Store, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
@@ -581,20 +581,20 @@ func (r *recordingTracker) Assignments(_ context.Context, since time.Time) ([]tr
 	}
 	return out, nil
 }
-func (r *recordingTracker) Start(context.Context, string) error { return nil }
+func (r *recordingTracker) Start(context.Context, string, string) error { return nil }
 func (r *recordingTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
 	return nil, nil
 }
-func (r *recordingTracker) Return(context.Context, string, string) error { return nil }
-func (r *recordingTracker) Comment(_ context.Context, issue, body string) error {
+func (r *recordingTracker) Return(context.Context, string, string, string) error { return nil }
+func (r *recordingTracker) Comment(_ context.Context, issue, body, _ string) error {
 	if r.comments == nil {
 		r.comments = map[string][]string{}
 	}
 	r.comments[issue] = append(r.comments[issue], body)
 	return nil
 }
-func (r *recordingTracker) Fail(context.Context, string, string) error { return nil }
-func (r *recordingTracker) Finish(context.Context, string) error       { return nil }
+func (r *recordingTracker) Fail(context.Context, string, string, string) error { return nil }
+func (r *recordingTracker) Finish(context.Context, string, string) error       { return nil }
 func (r *recordingTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
 	return map[string]tracker.IssueState{}, nil
 }
@@ -625,6 +625,10 @@ github_issues:
 	poller := rf.server.state().githubIssues
 	if poller == nil {
 		t.Fatal("expected active githubIssues poller")
+	}
+	// The engine tells the trackers that are on, so a reload that turns one on reaches it.
+	if got := rf.server.engine.Trackers(); len(got) != 1 || got[0] != poller.Tracker {
+		t.Fatalf("the engine's trackers = %v, want the github issues tracker", got)
 	}
 
 	// Swap only the tracker implementation so we can drive Poll directly against the live poller.

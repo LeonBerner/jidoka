@@ -262,7 +262,7 @@ func (g *GitHubIssues) labelActor(ctx context.Context, repo string, number int, 
 
 // Start ensures the issue is open, applies the trigger label (and optional
 // in-progress label), and posts a concise comment saying Jidoka started a job.
-func (g *GitHubIssues) Start(ctx context.Context, issue string) error {
+func (g *GitHubIssues) Start(ctx context.Context, issue, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
 		return err
@@ -279,7 +279,7 @@ func (g *GitHubIssues) Start(ctx context.Context, issue string) error {
 	if _, err := g.doJSON(ctx, repo, http.MethodPost, labelsEndpoint, map[string]any{"labels": labels}, nil); err != nil {
 		return err
 	}
-	return g.Comment(ctx, issue, githubStartComment)
+	return g.Comment(ctx, issue, githubStartComment, "")
 }
 
 // openLabeledIssues returns the issue numbers of all open non-PR issues in
@@ -394,7 +394,7 @@ func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]t
 
 // Comment posts body on the GitHub issue, tagged with an invisible marker so
 // Jidoka never mistakes its own status comments for human replies.
-func (g *GitHubIssues) Comment(ctx context.Context, issue, body string) error {
+func (g *GitHubIssues) Comment(ctx context.Context, issue, body, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
 		return err
@@ -410,7 +410,7 @@ func (g *GitHubIssues) Comment(ctx context.Context, issue, body string) error {
 
 // Return removes the optional in-progress label and comments on the issue when
 // a job finished without opening a pull request.
-func (g *GitHubIssues) Return(ctx context.Context, issue, comment string) error {
+func (g *GitHubIssues) Return(ctx context.Context, issue, comment, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
 		return err
@@ -420,13 +420,13 @@ func (g *GitHubIssues) Return(ctx context.Context, issue, comment string) error 
 			return err
 		}
 	}
-	return g.Comment(ctx, issue, comment)
+	return g.Comment(ctx, issue, comment, "")
 }
 
 // Fail removes the optional in-progress label and comments why the job failed.
 // The trigger label is kept so the issue remains assigned to Jidoka and
 // follow-up replies can restart the job.
-func (g *GitHubIssues) Fail(ctx context.Context, issue, reason string) error {
+func (g *GitHubIssues) Fail(ctx context.Context, issue, reason, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
 		return err
@@ -436,12 +436,12 @@ func (g *GitHubIssues) Fail(ctx context.Context, issue, reason string) error {
 			return err
 		}
 	}
-	return g.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+	return g.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", "")
 }
 
 // Finish removes the trigger label (and optional in-progress label), closes
 // the issue as completed, and posts a concise closing comment.
-func (g *GitHubIssues) Finish(ctx context.Context, issue string) error {
+func (g *GitHubIssues) Finish(ctx context.Context, issue, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
 		return err
@@ -461,7 +461,7 @@ func (g *GitHubIssues) Finish(ctx context.Context, issue string) error {
 	}, nil); err != nil {
 		return err
 	}
-	return g.Comment(ctx, issue, githubFinishComment)
+	return g.Comment(ctx, issue, githubFinishComment, "")
 }
 
 // States checks whether each issue is still open (Active) and still carries
