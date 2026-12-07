@@ -31,14 +31,14 @@ func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 	return job, claim.Run.ID
 }
 
-func TestPruneRunBlobsKeepsTheCheckpointAJobWillResumeFrom(t *testing.T) {
+func TestRetentionKeepsTheCheckpointAJobWillResumeFrom(t *testing.T) {
 	store := openStore(t)
 	job, runID := failedWithExpiredCheckpoint(t, store)
 	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET resume_checkpoint_run=? WHERE id=?`, runID, job.ID); err != nil {
 		t.Fatal(err)
 	}
-	if result, err := store.PruneRunBlobs(t.Context(), RetentionPolicy{}); err != nil || result.Checkpoints != 0 {
-		t.Fatalf("PruneRunBlobs = (%+v, %v), want the checkpoint kept", result, err)
+	if result, err := store.ApplyRetention(t.Context(), Retention{}); err != nil || result.Checkpoints != 0 {
+		t.Fatalf("ApplyRetention = (%+v, %v), want the checkpoint kept", result, err)
 	}
 	assertCheckpointExists(t, store, runID, true)
 }
@@ -47,7 +47,7 @@ func TestPruneRunBlobsKeepsTheCheckpointAJobWillResumeFrom(t *testing.T) {
 // can only happen on PostgreSQL, where transactions interleave at READ
 // COMMITTED. The prune has to wait for the job's row, see the retry, and keep
 // the checkpoint it resumes from. SQLite runs one transaction at a time.
-func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
+func TestRetentionWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	databasetest.RequirePostgres(t)
 	store := openStore(t)
 	ctx := t.Context()
@@ -76,12 +76,12 @@ func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	<-locked
 
 	type pruned struct {
-		result runstore.PruneResult
+		result Expired
 		err    error
 	}
 	done := make(chan pruned, 1)
 	go func() {
-		result, err := store.PruneRunBlobs(ctx, RetentionPolicy{})
+		result, err := store.ApplyRetention(ctx, Retention{})
 		done <- pruned{result, err}
 	}()
 
@@ -111,7 +111,7 @@ func TestPruneRunBlobsWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	}
 	got := <-done
 	if got.err != nil || got.result.Checkpoints != 0 {
-		t.Fatalf("PruneRunBlobs = (%+v, %v), want the checkpoint the retry resumes from kept", got.result, got.err)
+		t.Fatalf("ApplyRetention = (%+v, %v), want the checkpoint the retry resumes from kept", got.result, got.err)
 	}
 	assertCheckpointExists(t, store, runID, true)
 	resumed, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil)

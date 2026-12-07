@@ -1,6 +1,6 @@
 # 0009: The jobs read model is a projection of the job event log
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0012](0012-retention-by-kind-of-data.md)
 *   **Date:** 2026-12-06
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#80](https://github.com/LeonBerner/jidoka/issues/80)
 
@@ -23,7 +23,9 @@ Each `job_events` row has a `job` column. It holds a snapshot: the job's `jobs` 
 column except `seq`) and its touches, as they stand after the transaction applied every
 effect of that event. The store takes the snapshot by reading both back inside the
 transaction, so the snapshot equals what was written, and no code maps one field to another.
-A job's projection is the snapshot of its last event.
+A job's projection is the snapshot of its last event. (Amended by
+[ADR 0012](0012-retention-by-kind-of-data.md): retention empties every other snapshot once it is
+old, so only the last one is sure to be there.)
 
 `jidoka admin rebuild-projections` writes each job's projection back over its row and its
 touches. It counts the jobs it changed, and it skips a job whose log was written before the

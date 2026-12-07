@@ -18,8 +18,8 @@ A job's lifecycle, and the store that records it.
   the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a
   row it just inserted, and `ImportEvents` writes a whole log, `seq` 1 to n, for a job that has
-  no row and no events). A row is deleted only with its job. The bodies and their versioning
-  rules are in `api/events/v1` ([ADR 0007](../../docs/adr/0007-job-event-log.md)).
+  no row and no events). A row is deleted only with its job, and its facts never change. The
+  bodies and their versioning rules are in `api/events/v1` ([ADR 0007](../../docs/adr/0007-job-event-log.md)).
 - Every write to `jobs` or `human_touches` happens in a transaction that appends an event, and
   the event's snapshot (`job_events.job`) holds the result: the job's row and its touches, read
   back after every write for the event. `record` appends last, so the store's order is the one
@@ -67,6 +67,13 @@ A job's lifecycle, and the store that records it.
   `Shipping`, so nothing waits to merge it (`TestAnEvalJobMovesAlikeAndReachesNothingOutside`).
   `CreateJob` lets an eval job, and only an eval job, keep a factory snapshot, which it stores
   in the job's transaction, and a base commit, and gives it no issue to post on (`eval_test.go`).
+- `ApplyRetention` ages out each kind of data that `Retention` lists, on its own clock
+  ([ADR 0012](../../docs/adr/0012-retention-by-kind-of-data.md)). It touches nothing of a
+  protected job (working, waiting, in review or at a gate) or of a job with a queued or running
+  run. It empties the snapshot of an old event but never the newest of its job, so a projection
+  still rebuilds, and it never deletes an event. Every step converges, so a pass cut off halfway
+  is finished by the next. `TestRetentionKeepsTheDatabaseBounded` shows that an old job holds its
+  log and one snapshot, however much its runs printed.
 - An event a job cannot take in its state is an `*IllegalError`, not a silent no-op.
 - `testdata/decide.golden` lists every state and event. A change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff.

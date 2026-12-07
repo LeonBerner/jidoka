@@ -18,6 +18,8 @@ type Querier interface {
 	CountRunningOn(ctx context.Context, arg CountRunningOnParams) (int64, error)
 	// Deletes the checkpoints of a JSON array of run IDs.
 	DeleteCheckpoints(ctx context.Context, runIds string) (int64, error)
+	// Deletes the events of a run at a JSON array of sequences.
+	DeleteEvents(ctx context.Context, arg DeleteEventsParams) error
 	DeleteJobCheckpoints(ctx context.Context, jobID string) error
 	DeleteJobCheckpointsExcept(ctx context.Context, arg DeleteJobCheckpointsExceptParams) error
 	DeleteJobEvents(ctx context.Context, jobID string) error
@@ -72,6 +74,9 @@ type Querier interface {
 	ListRunTimes(ctx context.Context, jobID string) ([]ListRunTimesRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)
 	ListRunningJobs(ctx context.Context, status string) ([]string, error)
+	// The runs PruneEvents would prune the events of, if it pruned those that ended before a
+	// time, whose output is not compacted yet: oldest first, up to a limit.
+	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)
 	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
@@ -81,6 +86,7 @@ type Querier interface {
 	// Locks the row until the transaction ends, so two completions of one run, a
 	// heartbeat and a completion, or a cancel and a claim queue up one behind the other.
 	LockRun(ctx context.Context, id string) (LockRunRow, error)
+	MarkOutputCompacted(ctx context.Context, id string) error
 	// Deletes the activity events of the runs that ended before a time, unless the
 	// run is of a protected job or of a job that has an active run. The protected
 	// jobs are a JSON array of IDs. The next three statements prune the same way.
@@ -90,6 +96,7 @@ type Querier interface {
 	// Deletes the progress of the runs PruneEvents would prune the events of.
 	PruneProgress(ctx context.Context, arg PruneProgressParams) (int64, error)
 	RenewLease(ctx context.Context, arg RenewLeaseParams) error
+	ReplaceEventBody(ctx context.Context, arg ReplaceEventBodyParams) error
 	RequestRunStop(ctx context.Context, arg RequestRunStopParams) error
 	UpsertProgress(ctx context.Context, arg UpsertProgressParams) error
 }

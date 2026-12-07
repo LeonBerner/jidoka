@@ -17,6 +17,7 @@ mark the old one superseded; do not edit or delete it.
 | [0009](0009-projections-from-the-event-log.md) | The `jobs` table and `human_touches` are projections of the job event log, rebuilt from a snapshot in each event |
 | [0010](0010-transactional-outbox.md) | What Jidoka sends outside itself is an outbox row written with its event, delivered by one worker with an idempotency key |
 | [0011](0011-job-traces-from-the-outbox.md) | Each job is one OpenTelemetry trace, built from stored jobs, runs and steps and sent through the outbox |
+| [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: old step output is compacted to its end, old snapshots are emptied, and event facts are kept |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).

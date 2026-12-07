@@ -11,6 +11,26 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
+const clearSnapshots = `-- name: ClearSnapshots :execrows
+UPDATE job_events SET job = ''
+WHERE job_events.job <> '' AND job_events.at < $1
+  AND job_events.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))
+  AND job_events.seq < (SELECT MAX(newest.seq) FROM job_events newest WHERE newest.job_id = job_events.job_id)
+`
+
+type ClearSnapshotsParams = sqlitedb.ClearSnapshotsParams
+
+// Empties the snapshot of every event written before a time, except the newest event of its
+// job, unless the job is one of a JSON array of protected jobs. A job's projection is the
+// snapshot of its newest event, so no other snapshot is read again.
+func (q *Queries) ClearSnapshots(ctx context.Context, arg ClearSnapshotsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, clearSnapshots, arg.Before, arg.ProtectedJobs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countFinishedJobs = `-- name: CountFinishedJobs :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE state NOT IN ('working', 'waiting', 'pr_ready')

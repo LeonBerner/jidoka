@@ -148,7 +148,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	standby.retentionPruneInterval = 20 * time.Millisecond
+	standby.retentionInterval = 20 * time.Millisecond
 	standby.leaderCfg = leaderConfig{
 		holderID:        "cp_standby",
 		ttl:             10 * time.Second,
@@ -188,7 +188,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leader.retentionPruneInterval = 25 * time.Millisecond
+	leader.retentionInterval = 25 * time.Millisecond
 	leader.leaderCfg = standby.leaderCfg
 	leader.leaderCfg.holderID = "cp_leader"
 
@@ -201,7 +201,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if strings.Contains(leaderLog.String(), "pruned expired run blobs") {
+		if strings.Contains(leaderLog.String(), "applied retention") {
 			break
 		}
 		time.Sleep(25 * time.Millisecond)
@@ -210,7 +210,9 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	<-leaderDone
 
 	gotLog := leaderLog.String()
-	wantLog := "jidoka: pruned expired run blobs (events=1 patches=1 progress=1 checkpoints=1)"
+	// The old job's log is created, started and ended, and its newest
+	// event keeps its snapshot. Neither run printed anything to compact.
+	wantLog := "jidoka: applied retention (compacted runs=0 events=1 patches=1 progress=1 checkpoints=1 snapshots=2)"
 	if !strings.Contains(gotLog, wantLog) {
 		t.Fatalf("leader log = %q, want substring %q", gotLog, wantLog)
 	}
@@ -271,7 +273,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.pruneRunBlobsOnce(ctx)
+	server.applyRetentionOnce(ctx)
 
 	if _, err := stores.Factory.Snapshot(ctx, "unused"); !errors.Is(err, factory.ErrNotFound) {
 		t.Fatalf("unused snapshot = %v, want ErrNotFound", err)
@@ -303,7 +305,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  retention_days: 14\n  checkpoint_retention_days: 3\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
+	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  retention_days: 14\n  output_retention_days: 2\n  checkpoint_retention_days: 3\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
 
 	res, err := srv.Reload(t.Context())
 	if err != nil {
@@ -314,6 +316,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 	}
 	for _, want := range []string{
 		"server.retention_days: 30 -> 14",
+		"server.output_retention_days: 7 -> 2",
 		"server.checkpoint_retention_days: 7 -> 3",
 	} {
 		if !slices.Contains(res.Changed, want) {
@@ -321,7 +324,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 		}
 	}
 	st := srv.state()
-	if st.config.Server.EffectiveRetentionDays() != 14 || st.config.Server.EffectiveCheckpointRetentionDays() != 3 {
-		t.Fatalf("reloaded retention = (%d, %d), want (14, 3)", st.config.Server.EffectiveRetentionDays(), st.config.Server.EffectiveCheckpointRetentionDays())
+	if server := st.config.Server; server.EffectiveRetentionDays() != 14 || server.EffectiveOutputRetentionDays() != 2 || server.EffectiveCheckpointRetentionDays() != 3 {
+		t.Fatalf("reloaded retention = (%d, %d, %d), want (14, 2, 3)", server.EffectiveRetentionDays(), server.EffectiveOutputRetentionDays(), server.EffectiveCheckpointRetentionDays())
 	}
 }

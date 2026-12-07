@@ -40,14 +40,14 @@ import (
 var webAssets embed.FS
 
 const (
-	maxRequestBytes               = 1 << 20
-	httpShutdownTimeout           = 6 * time.Second
-	backgroundShutdownTimeout     = 2 * time.Second
-	httpReadHeaderTimeout         = 5 * time.Second
-	httpReadTimeout               = 30 * time.Second
-	httpWriteTimeout              = 120 * time.Second
-	httpIdleTimeout               = 60 * time.Second
-	defaultRetentionPruneInterval = time.Hour
+	maxRequestBytes           = 1 << 20
+	httpShutdownTimeout       = 6 * time.Second
+	backgroundShutdownTimeout = 2 * time.Second
+	httpReadHeaderTimeout     = 5 * time.Second
+	httpReadTimeout           = 30 * time.Second
+	httpWriteTimeout          = 120 * time.Second
+	httpIdleTimeout           = 60 * time.Second
+	defaultRetentionInterval  = time.Hour
 )
 
 // Server is the one control plane of a deployment. It never starts an agent.
@@ -85,20 +85,20 @@ type Server struct {
 	now                  func() time.Time
 	factory              *factory.Factory
 	// app is the GitHub App, or nil when there is none.
-	app                    githubApp
-	appKeyHash             [32]byte
-	forges                 forge.Forges
-	csrf                   *http.CrossOriginProtection
-	authLimiter            *ipRateLimiter
-	auditLog               *auditLogger
-	githubOAuthBase        string
-	githubAPIBase          string
-	oauthHTTPClient        *http.Client
-	githubCache            githubLookupCache
-	githubSem              chan struct{}
-	leaderCfg              leaderConfig
-	bgWorkers              func(context.Context)
-	retentionPruneInterval time.Duration
+	app               githubApp
+	appKeyHash        [32]byte
+	forges            forge.Forges
+	csrf              *http.CrossOriginProtection
+	authLimiter       *ipRateLimiter
+	auditLog          *auditLogger
+	githubOAuthBase   string
+	githubAPIBase     string
+	oauthHTTPClient   *http.Client
+	githubCache       githubLookupCache
+	githubSem         chan struct{}
+	leaderCfg         leaderConfig
+	bgWorkers         func(context.Context)
+	retentionInterval time.Duration
 }
 
 type serverState struct {
@@ -750,25 +750,26 @@ func (s *Server) runAuthPrune(ctx context.Context) {
 	}
 }
 
-func (s *Server) pruneRunBlobsOnce(ctx context.Context) {
+func (s *Server) applyRetentionOnce(ctx context.Context) {
 	if s.store == nil {
 		return
 	}
 	defer s.pruneFactorySnapshots(ctx)
 	serverCfg := s.state().config.Server
-	res, err := s.store.PruneRunBlobs(ctx, jobstore.RetentionPolicy{
-		BlobTTL:       serverCfg.BlobRetention(),
-		CheckpointTTL: serverCfg.CheckpointRetention(),
+	expired, err := s.store.ApplyRetention(ctx, jobstore.Retention{
+		Output:      serverCfg.OutputRetention(),
+		Blobs:       serverCfg.BlobRetention(),
+		Checkpoints: serverCfg.CheckpointRetention(),
 	})
 	if err != nil {
 		if ctx.Err() == nil && s.log != nil {
-			fmt.Fprintf(s.log, "jidoka: retention prune failed: %v\n", err)
+			fmt.Fprintf(s.log, "jidoka: retention failed: %v\n", err)
 		}
 		return
 	}
-	if res.Total() > 0 && s.log != nil {
-		fmt.Fprintf(s.log, "jidoka: pruned expired run blobs (events=%d patches=%d progress=%d checkpoints=%d)\n",
-			res.ActivityEvents, res.Patches, res.Progress, res.Checkpoints)
+	if expired.Total() > 0 && s.log != nil {
+		fmt.Fprintf(s.log, "jidoka: applied retention (compacted runs=%d events=%d patches=%d progress=%d checkpoints=%d snapshots=%d)\n",
+			expired.CompactedRuns, expired.ActivityEvents, expired.Patches, expired.Progress, expired.Checkpoints, expired.Snapshots)
 	}
 }
 
@@ -790,15 +791,15 @@ func (s *Server) pruneFactorySnapshots(ctx context.Context) {
 	}
 }
 
-func (s *Server) runRetentionPrune(ctx context.Context) {
+func (s *Server) runRetention(ctx context.Context) {
 	if s.store == nil {
 		return
 	}
-	interval := s.retentionPruneInterval
+	interval := s.retentionInterval
 	if interval <= 0 {
-		interval = defaultRetentionPruneInterval
+		interval = defaultRetentionInterval
 	}
-	s.pruneRunBlobsOnce(ctx)
+	s.applyRetentionOnce(ctx)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -806,7 +807,7 @@ func (s *Server) runRetentionPrune(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.pruneRunBlobsOnce(ctx)
+			s.applyRetentionOnce(ctx)
 		}
 	}
 }

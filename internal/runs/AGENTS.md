@@ -30,6 +30,14 @@ A run's lifecycle, and the store that records each run and what it leaves behind
 - A run keeps the change its runner measured when it ended (`base_sha`, `files_changed`,
   `additions`, `deletions`), all NULL counts when it measured none. `ChangesByJob` gives each job
   the base of its oldest measured run, where its work began, and the change of its newest.
+- Retention changes a finished run's data only through the methods in `retention.go`, which the
+  jobs store calls with the jobs it protects. `PruneBlobs` deletes a run's activity, patch and
+  progress. `CompactOutput` makes each step's `process.output` one event of at most
+  `CompactedOutputBytes`, in the row of the step's first: all of it, or a line that says how
+  much was dropped and the end, cut on a rune's edge. It deletes the step's other output events,
+  never a lifecycle event, and marks the run (`runs.output_compacted`) so it reads each run once.
+  A compacted step is left as it is, so compacting again changes nothing. A run's sequences can
+  have gaps afterwards.
 - `Store.OnOutput` is called with the job's ID and the run's after `IngestEvents` commits at least
   one new event, never for a repeat or a rollback. The store still knows no job: it reads the ID
   from the run's row, and the hook says only that the run has output to read.

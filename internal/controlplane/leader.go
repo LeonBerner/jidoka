@@ -107,7 +107,7 @@ func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	}()
 	go func() {
 		defer wg.Done()
-		s.runRetentionPrune(ctx)
+		s.runRetention(ctx)
 	}()
 	wg.Wait()
 }
