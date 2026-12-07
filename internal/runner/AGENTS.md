@@ -16,6 +16,9 @@ uses it.
   inside submodules, because a step can write anything into `.git`.
 - Treat a step's control directory as hostile. `readControlBytes` opens no link, only a regular
   file, within a size limit. Read control files through it.
+- `usage.json` has its own bound, `maxUsageFile` (1 MiB), because an agent's 512 tool calls
+  outgrow the 64 KiB of a control file. Agents that cannot be decoded do not cost the step its
+  tokens and cost (`TestAStepWithManyToolCallsKeepsItsUsage`).
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields ([ARCHITECTURE.md](../../ARCHITECTURE.md)).
 - A step's home is private to its run, unless the runner is unsandboxed and in login mode, where
@@ -25,6 +28,10 @@ uses it.
   and nothing is ever copied back to the real home (`TestLoginRunLeavesTheRealHomeAndLaterRunsAlone`
   in `internal/agentrunner`). Add a harness's login file to `loginFiles` only when it is a plain
   file in the home.
+- Each step that ran has `StageResult.StartedAt`; a skipped one has none. A step's `TraceParent`
+  becomes its `TRACEPARENT` in `stepOverrideEnvironment`, and a step without one gets none, even
+  when the base environment has one (`TestAStepGetsItsTraceParentAndReportsWhenItStarted`). The
+  Docker and Kubernetes runners run this same code inside their sandbox.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after `stopGrace`.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).

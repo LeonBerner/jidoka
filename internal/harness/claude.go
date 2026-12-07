@@ -23,6 +23,12 @@ func (Claude) Command(request Request) ([]string, string) {
 
 func (Claude) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return Format(r, w, cwd) }
 
+// Format copies Claude Code's stream-json output from r to w as readable
+// lines. cwd shortens file paths in actions.
+func Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
+	return formatClaude(r, w, cwd, time.Now)
+}
+
 // claudeEvents are the event types Claude Code's stream-json writes. A JSON
 // line of any other type is not Claude Code's, so it passes through.
 var claudeEvents = map[string]bool{"system": true, "assistant": true, "user": true, "result": true, "rate_limit_event": true}
@@ -53,19 +59,20 @@ type event struct {
 }
 
 type block struct {
-	Type    string          `json:"type"`
-	Text    string          `json:"text"`
-	Name    string          `json:"name"`
-	Input   map[string]any  `json:"input"`
-	Content json.RawMessage `json:"content"`
-	IsError bool            `json:"is_error"`
+	Type      string          `json:"type"`
+	ID        string          `json:"id"`
+	ToolUseID string          `json:"tool_use_id"`
+	Text      string          `json:"text"`
+	Name      string          `json:"name"`
+	Input     map[string]any  `json:"input"`
+	Content   json.RawMessage `json:"content"`
+	IsError   bool            `json:"is_error"`
 }
 
-// Format copies Claude Code's stream-json output from r to w as readable
-// lines. cwd shortens file paths in actions.
-func Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
+func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
+	calls := newToolLog(now)
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -76,11 +83,24 @@ func Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 		}
 		if parsed.Type == "result" {
 			u := parsed.Usage
-			usage = &Usage{Tokens: u.Input + u.Output + u.CacheCreation + u.CacheRead, Cost: parsed.TotalCost}
+			usage = &Usage{
+				Tokens: u.Input + u.Output + u.CacheCreation + u.CacheRead,
+				Cost:   parsed.TotalCost,
+				Input:  tokens(u.Input + u.CacheCreation + u.CacheRead),
+				Output: tokens(u.Output),
+			}
+		}
+		for _, b := range parsed.Message.Content {
+			switch b.Type {
+			case "tool_use":
+				calls.begin(b.ID, b.Name)
+			case "tool_result":
+				calls.end(b.ToolUseID, b.IsError)
+			}
 		}
 		return describe(parsed, cwd), true
 	})
-	return withModel(usage, model), err
+	return calls.into(withModel(usage, model)), err
 }
 
 func describe(e event, cwd string) []string {

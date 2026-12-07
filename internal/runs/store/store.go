@@ -176,31 +176,52 @@ func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	}
 	byRun := map[string][]runnerv1.StageResult{}
 	for _, row := range stages {
-		stage := runnerv1.StageResult{
-			Name:           row.Name,
-			Kind:           row.Kind,
-			State:          row.State,
-			Outcome:        row.Outcome,
-			CostUnknown:    row.CostUnknown != 0,
-			DurationMillis: row.DurationMillis,
-			Error:          row.Error,
-		}
-		if row.Agents != "" {
-			// A stage's agents are a display aid, so an unreadable list shows none.
-			_ = json.Unmarshal([]byte(row.Agents), &stage.Agents)
-		}
-		if row.Tokens.Valid {
-			stage.Tokens = &row.Tokens.Int64
-		}
-		if row.Cost.Valid {
-			stage.Cost = &row.Cost.Float64
-		}
-		byRun[row.Run] = append(byRun[row.Run], stage)
+		byRun[row.Run] = append(byRun[row.Run], toStage(row))
 	}
 	for index := range found {
 		found[index].Stages = byRun[found[index].ID]
 	}
 	return found, nil
+}
+
+// Stages lists a run's steps' results, in the order of the pipeline's steps: the stage at
+// index i is step i.
+func (s *Store) Stages(ctx context.Context, runID string) ([]runnerv1.StageResult, error) {
+	rows, err := s.pool.ListRunStages(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	stages := make([]runnerv1.StageResult, len(rows))
+	for i, row := range rows {
+		stages[i] = toStage(sqlitedb.ListJobRunStagesRow(row))
+	}
+	return stages, nil
+}
+
+func toStage(row sqlitedb.ListJobRunStagesRow) runnerv1.StageResult {
+	stage := runnerv1.StageResult{
+		Name:           row.Name,
+		Kind:           row.Kind,
+		State:          row.State,
+		Outcome:        row.Outcome,
+		CostUnknown:    row.CostUnknown != 0,
+		DurationMillis: row.DurationMillis,
+		Error:          row.Error,
+	}
+	if started := database.ParseTime(row.StartedAt); started != nil {
+		stage.StartedAt = *started
+	}
+	if row.Agents != "" {
+		// A stage's agents are a display aid, so an unreadable list shows none.
+		_ = json.Unmarshal([]byte(row.Agents), &stage.Agents)
+	}
+	if row.Tokens.Valid {
+		stage.Tokens = &row.Tokens.Int64
+	}
+	if row.Cost.Valid {
+		stage.Cost = &row.Cost.Float64
+	}
+	return stage
 }
 
 func randomHex(bytes int) (string, error) {

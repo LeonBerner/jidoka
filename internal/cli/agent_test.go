@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -239,13 +240,13 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"},
 	}
 	wantPublish := []runnerv1.Agent{{Name: "publish", Harness: "claude", Model: "opus"}}
-	if !slices.Equal(result.Stages[0].Agents, wantReview) {
+	if !reflect.DeepEqual(named(t, result.Stages[0].Agents), wantReview) {
 		t.Fatalf("review stage agents = %+v, want %+v", result.Stages[0].Agents, wantReview)
 	}
-	if !slices.Equal(result.Stages[1].Agents, wantRevise) {
+	if !reflect.DeepEqual(named(t, result.Stages[1].Agents), wantRevise) {
 		t.Fatalf("revise stage agents = %+v, want %+v", result.Stages[1].Agents, wantRevise)
 	}
-	if !slices.Equal(result.Stages[2].Agents, wantPublish) {
+	if !reflect.DeepEqual(named(t, result.Stages[2].Agents), wantPublish) {
 		t.Fatalf("publish stage agents = %+v, want %+v", result.Stages[2].Agents, wantPublish)
 	}
 	if result.Stages[0].Tokens == nil || *result.Stages[0].Tokens != 120 || !result.Stages[0].CostUnknown {
@@ -300,7 +301,21 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 	if err := json.Unmarshal(rawUsage, &usage); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(usage.Agents, wantReview) || usage.Tokens != 120 {
+	if !reflect.DeepEqual(named(t, usage.Agents), wantReview) || usage.Tokens != 120 {
 		t.Fatalf("usage.json = %+v", usage)
 	}
+}
+
+// named keeps who ran, after checking that each agent says when it started
+// and ended, which the tests that call it do not compare.
+func named(t *testing.T, agents []runnerv1.Agent) []runnerv1.Agent {
+	t.Helper()
+	names := make([]runnerv1.Agent, len(agents))
+	for i, agent := range agents {
+		if agent.StartedAt.IsZero() || agent.EndedAt.Before(agent.StartedAt) {
+			t.Errorf("agent %s ran from %v to %v", agent.Name, agent.StartedAt, agent.EndedAt)
+		}
+		names[i] = runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model}
+	}
+	return names
 }

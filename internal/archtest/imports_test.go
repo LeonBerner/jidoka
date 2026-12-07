@@ -55,6 +55,7 @@ var controlPlane = []string{
 	"internal/sources/...",
 	"internal/factory/...",
 	"internal/triggers/...",
+	"internal/traces/...",
 }
 
 // adapters each reach one outside system through a port.
@@ -132,6 +133,11 @@ var rules = []rule{
 		why:     "insights owns no table: it reads facts from the jobs store and the runs store and joins them itself, so it holds no SQL and never imports the database",
 	},
 
+	{
+		from:    []string{"internal/traces/..."},
+		mayOnly: []string{"api/...", "internal/traces/..."},
+		why:     "traces turn facts into spans and know no module: the control plane reads the stores and hands the facts to it",
+	},
 	{
 		from:    controlPlane,
 		mustNot: runnerSide,

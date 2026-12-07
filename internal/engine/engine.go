@@ -92,6 +92,9 @@ type Options struct {
 	// Trackers lists the issue trackers that are configured now, so a reload that
 	// changes them applies to the next delivery. Without it, no tracker is told anything.
 	Trackers func() []tracker.Tracker
+	// Traces, when set, receives the spans of traced jobs, which the outbox hands it. Without
+	// one, a traced job's trace rows wait (ADR 0011).
+	Traces SpanExporter
 	// PublicURL, when set, links triggered child jobs back to their parent job.
 	PublicURL string
 	// PRInterval is the time between checks of open pull requests.
@@ -324,6 +327,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 	for index, step := range pipeline.Steps {
 		steps[index] = pipeline.EffectiveStep(step)
 	}
+	withTraceParents(claim.Job, claim.Run.ID, steps)
 	var checkpoint *runnerv1.Checkpoint
 	if claim.Run.ResumeFromStep != "" {
 		checkpoint, err = e.Runs.Checkpoint(ctx, claim.Run.CheckpointRunID)

@@ -271,6 +271,7 @@ the row's key decides the outcome:
 | `message` | a comment on a GitHub or Forgejo issue | at most one duplicate, because comments take no key |
 | `tracker` | Linear, with the comment ID derived from the key | no duplicate |
 | `tracker` | GitHub Issues or Forgejo issues | at most one duplicate, because comments take no key |
+| `trace` | the OTLP collector at `telemetry.otlp_endpoint` | the spans are sent again with the same IDs, because OTLP has no idempotency key |
 
 Moving a tracker issue to a state is idempotent, so only its comments can repeat.
 
@@ -339,10 +340,11 @@ internal/jobs/store    owns the jobs table and what hangs off a job (its log, it
 internal/runs          a run's lifecycle as one pure state machine
 internal/runs/store    owns the runs table and what a run saves (events, progress, stages, patch, checkpoint); the jobs store calls it inside the transactions that change a job and its run together
 internal/insights      the dashboard's stats, the ledger and each job's figures; owns no table and reads facts from the jobs store and the runs store, joining them in Go
+internal/traces        a job as one OpenTelemetry trace: the span model, derived span IDs and pure builders from stored facts (ADR 0011); its otlp package exports spans to an OTLP/HTTP collector
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and hands out the pool and transactions that each module's generated queries run on; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
-internal/engine        run queue, leases, PR Steward, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates); turns what runners and forges report into events
+internal/engine        run queue, leases, PR Steward, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
 internal/sources       schedules, Linear poller and the single intake path

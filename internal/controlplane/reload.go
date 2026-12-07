@@ -68,6 +68,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	effectiveConfig.Server.TLSKey = prev.config.Server.TLSKey
 	effectiveConfig.Auth = prev.config.Auth
 	effectiveConfig.Notify = prev.config.Notify
+	effectiveConfig.Telemetry = prev.config.Telemetry
 
 	nextFactory, err := factory.Load(effectiveConfig.Server.Factory)
 	if err != nil {
@@ -208,6 +209,9 @@ func restartSettingsDiff(prev, next config.Config) []string {
 	}
 	if next.Notify.Webhook != prev.Notify.Webhook {
 		needed = append(needed, "notify.webhook")
+	}
+	if next.Telemetry.OTLPEndpoint != prev.Telemetry.OTLPEndpoint {
+		needed = append(needed, "telemetry.otlp_endpoint")
 	}
 	return needed
 }

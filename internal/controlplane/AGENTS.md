@@ -28,6 +28,10 @@ The control plane's HTTP server, and the web app it embeds.
   sent, and subscribes before it reads, so a reconnect with the last seq has no gap and no
   duplicate. A stream sends at most one batch per `watchBatchInterval` (250 ms), and `publish`
   never blocks.
+- `telemetry.otlp_endpoint` turns traces on (`telemetry.go`): `New` makes the OTLP exporter the engine
+  sends spans through and sets `jobstore.Store.SetTracing`, so jobs created from then on are traced
+  ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)). It is read at startup, so a reload
+  that changes it reports it as needing a restart (`TestReloadTreatsTheOTLPEndpointAsRestartOnly`).
 - A server-streaming procedure lives past `httpReadTimeout` and `httpWriteTimeout`
   (`outliveTimeouts`), and each message has its own write deadline. It ends when `feed.close`
   runs on shutdown, because `http.Server.Shutdown` waits for handlers. A new wrapper around

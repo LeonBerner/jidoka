@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
@@ -42,6 +43,14 @@ type Usage struct {
 	Model string `json:"-"`
 	// Agents are the agents the step ran, in order.
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
+
+	// What one agent reported, for addUsage to put on the step's last agent.
+	// A formatter sets Input, Output, Tools and ToolsDropped, and Run sets
+	// EndedAt. Input and Output are nil when the harness reports no split.
+	Input, Output *int64              `json:"-"`
+	Tools         []runnerv1.ToolCall `json:"-"`
+	ToolsDropped  int                 `json:"-"`
+	EndedAt       time.Time           `json:"-"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.
@@ -196,8 +205,14 @@ func addUsage(path string, usage Usage) {
 	earlier.Tokens += usage.Tokens
 	earlier.Cost += usage.Cost
 	earlier.CostUnknown = earlier.CostUnknown || usage.CostUnknown
-	if last := len(earlier.Agents) - 1; usage.Model != "" && last >= 0 && earlier.Agents[last].Model == "" {
-		earlier.Agents[last].Model = usage.Model
+	if last := len(earlier.Agents) - 1; last >= 0 {
+		agent := &earlier.Agents[last]
+		if usage.Model != "" && agent.Model == "" {
+			agent.Model = usage.Model
+		}
+		agent.EndedAt = usage.EndedAt
+		agent.InputTokens, agent.OutputTokens = usage.Input, usage.Output
+		agent.Tools, agent.ToolsDropped = usage.Tools, usage.ToolsDropped
 	}
 	writeUsage(path, earlier)
 }
@@ -205,7 +220,10 @@ func addUsage(path string, usage Usage) {
 // RecordAgent adds the agent about to run to the step's usage file, before it
 // starts, so a step shows what ran it even when the agent fails or reports no
 // usage. A step that runs two agents lists both.
-func RecordAgent(path string, agent runnerv1.Agent) {
+func RecordAgent(path string, agent runnerv1.Agent) { recordAgent(path, agent, time.Now) }
+
+func recordAgent(path string, agent runnerv1.Agent, now func() time.Time) {
+	agent.StartedAt = now().UTC()
 	usage := readUsage(path)
 	usage.Agents = append(usage.Agents, agent)
 	writeUsage(path, usage)
@@ -245,6 +263,10 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 // its stderr through. It adds the reported usage to usagePath, when the agent
 // reported any and usagePath is set, and returns the command's exit code.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
+	return run(ctx, format, command, stdin, stdout, stderr, usagePath, time.Now)
+}
+
+func run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
 	}
@@ -264,7 +286,12 @@ func Run(ctx context.Context, format Formatter, command []string, stdin io.Reade
 		_, _ = io.Copy(io.Discard, output)
 	}
 	waitErr := process.Wait()
-	if usage != nil && usagePath != "" {
+	// An agent that reported nothing still ended, when the step has recorded it.
+	if usagePath != "" && (usage != nil || len(readUsage(usagePath).Agents) > 0) {
+		if usage == nil {
+			usage = &Usage{}
+		}
+		usage.EndedAt = now().UTC()
 		addUsage(usagePath, *usage)
 	}
 	var exit *exec.ExitError

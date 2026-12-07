@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 // Pi runs the Pi coding agent in print mode and reads its --mode json events.
@@ -23,11 +24,12 @@ func (Pi) Command(request Request) ([]string, string) {
 }
 
 type piEvent struct {
-	Type     string         `json:"type"`
-	ToolName string         `json:"toolName"`
-	Args     map[string]any `json:"args"`
-	IsError  bool           `json:"isError"`
-	Message  struct {
+	Type       string         `json:"type"`
+	ToolCallID string         `json:"toolCallId"`
+	ToolName   string         `json:"toolName"`
+	Args       map[string]any `json:"args"`
+	IsError    bool           `json:"isError"`
+	Message    struct {
 		Role    string `json:"role"`
 		Content []struct {
 			Type string `json:"type"`
@@ -51,8 +53,13 @@ var piEvents = map[string]bool{"agent_start": true, "agent_end": true, "turn_sta
 
 // Format copies Pi's JSON events from r to w as readable lines.
 func (Pi) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
+	return formatPi(r, w, cwd, time.Now)
+}
+
+func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	turns := 0
+	calls := newToolLog(now)
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var e piEvent
 		if !strings.HasPrefix(line, "{") || json.Unmarshal([]byte(line), &e) != nil || !piEvents[e.Type] {
@@ -66,8 +73,12 @@ func (Pi) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 		case "turn_end":
 			turns++
 		case "tool_execution_start":
+			calls.begin(e.callID(), e.ToolName)
 			return []string{ActionPrefix + piAction(e, cwd)}, true
 		case "tool_execution_end":
+			if !calls.end(e.callID(), e.IsError) {
+				calls.instant(e.ToolName, e.IsError)
+			}
 			if e.IsError {
 				return []string{"  failed: " + e.ToolName}, true
 			}
@@ -77,9 +88,11 @@ func (Pi) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 			}
 			u := e.Message.Usage
 			if usage == nil {
-				usage = &Usage{}
+				usage = &Usage{Input: tokens(0), Output: tokens(0)}
 			}
 			usage.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
+			*usage.Input += u.Input + u.CacheRead + u.CacheWrite
+			*usage.Output += u.Output
 			usage.Cost += u.Cost.Total
 			var lines []string
 			for _, block := range e.Message.Content {
@@ -94,7 +107,16 @@ func (Pi) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 		}
 		return nil, true
 	})
-	return usage, err
+	return calls.into(usage), err
+}
+
+// callID pairs a tool's start with its end. Pi names each call; without an id
+// the tool's name pairs them.
+func (e piEvent) callID() string {
+	if e.ToolCallID != "" {
+		return e.ToolCallID
+	}
+	return e.ToolName
 }
 
 func piAction(e piEvent, cwd string) string {

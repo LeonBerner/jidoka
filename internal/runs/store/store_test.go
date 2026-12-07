@@ -171,6 +171,44 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 	}
 }
 
+func TestAStepKeepsWhenItStartedAndWhatItsAgentsDid(t *testing.T) {
+	f := open(t)
+	runID := f.running("job-trace", "runner-1")
+	started := time.Date(2026, 11, 10, 9, 1, 2, 123456789, time.UTC)
+	tokens := int64(900)
+	agent := runnerv1.Agent{
+		Name: "coder", Harness: "claude", Model: "opus", StartedAt: started, EndedAt: started.Add(time.Minute),
+		InputTokens: &tokens, Tools: []runnerv1.ToolCall{{Name: "Bash", StartedAt: started, Failed: true}}, ToolsDropped: 4,
+	}
+	if err := f.finish(runstore.Completion{RunID: runID, Status: runs.Succeeded, Stages: []runnerv1.StageResult{
+		{Name: "checkout", Kind: "run", State: runnerv1.StageSkipped},
+		{Name: "build", Kind: "agent", State: "succeeded", StartedAt: started, DurationMillis: 60_000, Agents: []runnerv1.Agent{agent}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	stages, err := f.store.Stages(t.Context(), runID)
+	if err != nil || len(stages) != 2 {
+		t.Fatalf("stages = %+v, err = %v", stages, err)
+	}
+	if !stages[0].StartedAt.IsZero() {
+		t.Errorf("a step that never ran started at %v", stages[0].StartedAt)
+	}
+	if !stages[1].StartedAt.Equal(started) {
+		t.Errorf("step started at %v, want %v", stages[1].StartedAt, started)
+	}
+	got := stages[1].Agents
+	if len(got) != 1 || got[0].Name != "coder" || got[0].Model != "opus" || !got[0].EndedAt.Equal(agent.EndedAt) ||
+		got[0].InputTokens == nil || *got[0].InputTokens != 900 || got[0].OutputTokens != nil ||
+		len(got[0].Tools) != 1 || got[0].Tools[0].Name != "Bash" || !got[0].Tools[0].Failed || got[0].ToolsDropped != 4 {
+		t.Errorf("agents = %+v, want what the runner reported", got)
+	}
+	history, err := f.store.ForJob(t.Context(), "job-trace")
+	if err != nil || len(history) != 1 || !history[0].Stages[1].StartedAt.Equal(started) {
+		t.Errorf("ForJob stages = %+v, err = %v", history, err)
+	}
+}
+
 func TestARunThatSavedNothingHasNoPatchOrCheckpoint(t *testing.T) {
 	f := open(t)
 	runID := f.running("job-1", "runner-1")

@@ -22,6 +22,11 @@ A run's lifecycle, and the store that records each run and what it leaves behind
 - No other module writes these tables. The jobs store opens the transactions that change a job
   and its run, and calls the methods here that take a `tx`. It locks the job's row before the
   run's (`JobOf`, then `LockRunning`).
+- `run_stages` keeps one row per step of the run's pipeline, at the step's position (`Store.Stages`
+  returns them in that order), with when the step started and its agents as JSON, including the
+  times, tokens and tool calls the runner reported. The job's trace builds its spans from them
+  ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)), so a step's position is also
+  the number in its span's ID.
 - `Store.OnOutput` is called with the job's ID and the run's after `IngestEvents` commits at least
   one new event, never for a repeat or a rollback. The store still knows no job: it reads the ID
   from the run's row, and the hook says only that the run has output to read.

@@ -63,6 +63,8 @@ type Querier interface {
 	ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJobsParams) ([]string, error)
 	// A page of the queued agent runs that need one of the harnesses, a JSON array of names.
 	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
+	// Has the columns of ListJobRunStages, so a row of either reads the same way.
+	ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error)
 	// When each started run of a job started and ended. A run that is still going has no end.
 	ListRunTimes(ctx context.Context, jobID string) ([]ListRunTimesRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)

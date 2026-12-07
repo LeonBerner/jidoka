@@ -30,6 +30,11 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   claim runs out, so a trigger is idempotent through its source key, a webhook carries the
   row's key as `Idempotency-Key`, and a comment can be posted twice at most (`crash_test.go`).
   The store's `OnChange` hook calls `Wake`, so a commit that wrote a row is delivered at once.
+  Each tick or wake starts one pass for every kind that has none running, so a target that is
+  slow or unreachable holds up its own kind and no other past the next tick
+  (`TestAStuckCollectorDoesNotDelayAMessage`). A pass claims another page only when every row
+  of the last page was delivered or dropped, so an unreachable target is asked once for each row
+  of one page, and again at the next tick (`TestAKindStopsClaimingAfterATransientFailure`).
   A kind with no sender is not claimed, and a webhook row with no `notify.webhook` is delivered
   as a no-op.
 - A `tracker` row finds its tracker by the job's source and scope (`Options.Trackers` is read at
@@ -41,6 +46,19 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   waits for the earlier rows of its job, so a merge never overtakes a start that failed. What
   depends on live config, the pull request's link and the job page's URL, is read when the row
   is sent (`tracker_outbox_test.go`).
+- A `trace` row sends spans of a traced job to the OTLP collector (`traces.go`, [ADR
+  0011](../../docs/adr/0011-job-traces-from-the-outbox.md)). Its sender is registered only while
+  `Options.Traces` is set, so rows wait untouched until then, and a job made while tracing was
+  on keeps its trace after it is turned off. The row says which run's subtree, or the job's own
+  span with the state and time of the move. The sender reads the job from the jobs store and the
+  run and its stages from the runs store when it sends, builds the spans with `internal/traces`
+  and exports them, so a repeated send has the same span IDs. A row whose job or run is gone, or
+  whose trace ID is unreadable, or that the exporter says is permanent (`traces.ErrPermanent`, such
+  as a collector's 400), ends with its error kept (`TestASpanExportThatIsPermanentEndsTheRow`).
+  Any other export failure is retried with the outbox's backoff. A run that is cancelled never moves its job, so only the job's own span
+  is sent for it. `Assign` gives each step of a traced job's run its span's `traceparent`
+  (`Step.TraceParent`), named by the step's position, the same position the runs store keeps
+  (`traces_test.go`).
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 

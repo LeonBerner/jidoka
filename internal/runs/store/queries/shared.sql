@@ -17,10 +17,17 @@ SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report
 FROM runs WHERE job_id = sqlc.arg(job_id) ORDER BY seq, id;
 
 -- name: ListJobRunStages :many
-SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents
+SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents, started_at
 FROM run_stages
 WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id))
 ORDER BY run, position;
+
+-- name: ListRunStages :many
+-- Has the columns of ListJobRunStages, so a row of either reads the same way.
+SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents, started_at
+FROM run_stages
+WHERE run = sqlc.arg(run)
+ORDER BY position;
 
 -- name: GetRunJob :one
 SELECT job_id FROM runs WHERE id = sqlc.arg(id);
@@ -58,8 +65,8 @@ INSERT INTO run_checkpoints(run, failed_step, head_sha, base_ref, base_sha, patc
 VALUES(sqlc.arg(run), sqlc.arg(failed_step), sqlc.arg(head_sha), sqlc.arg(base_ref), sqlc.arg(base_sha), sqlc.arg(patch), sqlc.arg(worktree), sqlc.arg(control_files));
 
 -- name: InsertStage :exec
-INSERT INTO run_stages(run, position, name, kind, state, outcome, tokens, cost, cost_unknown, duration_millis, error, agents)
-VALUES(sqlc.arg(run), CAST(sqlc.arg(position) AS BIGINT), sqlc.arg(name), sqlc.arg(kind), sqlc.arg(state), sqlc.arg(outcome), sqlc.arg(tokens), sqlc.arg(cost), CAST(sqlc.arg(cost_unknown) AS BIGINT), sqlc.arg(duration_millis), sqlc.arg(error), sqlc.arg(agents));
+INSERT INTO run_stages(run, position, name, kind, state, outcome, tokens, cost, cost_unknown, duration_millis, error, agents, started_at)
+VALUES(sqlc.arg(run), CAST(sqlc.arg(position) AS BIGINT), sqlc.arg(name), sqlc.arg(kind), sqlc.arg(state), sqlc.arg(outcome), sqlc.arg(tokens), sqlc.arg(cost), CAST(sqlc.arg(cost_unknown) AS BIGINT), sqlc.arg(duration_millis), sqlc.arg(error), sqlc.arg(agents), sqlc.arg(started_at));
 
 -- name: GetPatch :one
 SELECT body FROM run_patches WHERE run = sqlc.arg(run);

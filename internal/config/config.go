@@ -402,6 +402,14 @@ type Notify struct {
 	Webhook string `yaml:"webhook"`
 }
 
+// Telemetry turns on OpenTelemetry traces: each job becomes one trace, sent to an OTLP/HTTP
+// collector. The collector's headers, such as an API key, come from the standard
+// OTEL_EXPORTER_OTLP_HEADERS variable and never from this file.
+type Telemetry struct {
+	// OTLPEndpoint is the collector's base URL, such as http://localhost:4318. Empty turns traces off.
+	OTLPEndpoint string `yaml:"otlp_endpoint"`
+}
+
 type Config struct {
 	Server       Server       `yaml:"server"`
 	Auth         Auth         `yaml:"auth"`
@@ -409,6 +417,7 @@ type Config struct {
 	GitHubIssues GitHubIssues `yaml:"github_issues"`
 	Linear       Linear       `yaml:"linear"`
 	Notify       Notify       `yaml:"notify"`
+	Telemetry    Telemetry    `yaml:"telemetry"`
 	// Forges are the code hosts besides github.com, which the github
 	// section configures.
 	Forges []Forge `yaml:"forges"`
@@ -461,7 +470,22 @@ func LoadConfig(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	if jidokaConfig.Telemetry, err = checkTelemetry(jidokaConfig.Telemetry); err != nil {
+		return Config{}, err
+	}
 	return jidokaConfig, nil
+}
+
+func checkTelemetry(telemetry Telemetry) (Telemetry, error) {
+	telemetry.OTLPEndpoint = strings.TrimSpace(telemetry.OTLPEndpoint)
+	if telemetry.OTLPEndpoint == "" {
+		return telemetry, nil
+	}
+	parsed, err := url.Parse(telemetry.OTLPEndpoint)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return Telemetry{}, errors.New("telemetry.otlp_endpoint must be an http or https URL, such as http://localhost:4318")
+	}
+	return telemetry, nil
 }
 
 // decodeFile rejects keys the target does not define and names each one, so an

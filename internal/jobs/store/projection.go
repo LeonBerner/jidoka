@@ -177,7 +177,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		ResumeCheckpointRun: j.ResumeCheckpointRun, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
 		GateWaitingSince: j.GateWaitingSince, GateTimeoutAt: j.GateTimeoutAt, GateDecidedBy: j.GateDecidedBy,
 		GateDecidedAt: j.GateDecidedAt, GateDecision: j.GateDecision, GateReason: j.GateReason,
-		RemainingTimeoutMs: j.RemainingTimeoutMs, ParentJobID: j.ParentJobID, MergeSha: j.MergeSha,
+		RemainingTimeoutMs: j.RemainingTimeoutMs, ParentJobID: j.ParentJobID, MergeSha: j.MergeSha, TraceID: j.TraceID,
 	}); err != nil {
 		return err
 	}

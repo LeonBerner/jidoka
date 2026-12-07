@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -317,7 +318,7 @@ func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 	))
 	review, build := result.Stages[0], result.Stages[1]
 	want := []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "claude"}}
-	if !slices.Equal(review.Agents, want) || review.Tokens != nil || review.Cost != nil || build.Agents != nil {
+	if !reflect.DeepEqual(review.Agents, want) || review.Tokens != nil || review.Cost != nil || build.Agents != nil {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
 }

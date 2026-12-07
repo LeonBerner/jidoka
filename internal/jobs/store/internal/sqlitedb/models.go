@@ -62,6 +62,7 @@ type Job struct {
 	RemainingTimeoutMs  sql.NullInt64
 	ParentJobID         string
 	MergeSha            string
+	TraceID             string
 }
 
 type JobEvent struct {

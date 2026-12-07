@@ -68,6 +68,11 @@ type Tell struct {
 	Text      string
 }
 
+// Trace asks for spans of the job's trace to be sent (ADR 0011). With Run set it is the
+// subtree of that run, which has just ended. Without, it is the job's own span, which ends at
+// this move into done, failed or cancelled. Decide returns it only for a job with a trace ID.
+type Trace struct{ Run string }
+
 // Notify asks for a webhook message: the job started waiting at a gate, needs a
 // person for its pull request, or failed.
 type Notify struct{ Reason NotifyReason }
@@ -103,6 +108,12 @@ func (e Append) String() string {
 }
 func (e Post) String() string   { return fmt.Sprintf("post %q", e.Body) }
 func (e Notify) String() string { return "notify " + string(e.Reason) }
+func (e Trace) String() string {
+	if e.Run == "" {
+		return "trace the job"
+	}
+	return "trace run " + e.Run
+}
 func (e Tell) String() string {
 	if e.Text == "" {
 		return "tell " + string(e.Milestone)

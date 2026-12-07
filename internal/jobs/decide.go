@@ -23,7 +23,25 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return job, nil, err
 	}
 	effects = append(effects, tells(job, next, event, effects)...)
+	effects = append(effects, traces(job, next, event)...)
 	return next, append([]Effect{logged(job, next, event, effects)}, effects...), nil
+}
+
+// traces is the spans a traced job owes for event: the subtree of a run that ended, and the
+// job's own span when the job moved into a state it ended in. A job run again after it ended
+// sends its job span again, with a later end.
+func traces(job, next Job, event Event) []Effect {
+	if job.TraceID == "" {
+		return nil
+	}
+	var traced []Effect
+	if ended, ok := event.(RunEnded); ok && ended.Run != "" {
+		traced = append(traced, Trace{Run: ended.Run})
+	}
+	if next.State != job.State && (next.State == Done || next.State == Failed || next.State == Cancelled) {
+		traced = append(traced, Trace{})
+	}
+	return traced
 }
 
 // tells is what the job's issue tracker is owed for a move from job to next: one Tell for

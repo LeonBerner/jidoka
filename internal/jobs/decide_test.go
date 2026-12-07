@@ -51,10 +51,18 @@ var jobIn = []struct {
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	{"cancelled", Job{State: Cancelled, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
+	// A traced job owes spans (ADR 0011). The rows above, which have no trace ID, owe none.
+	{"working (traced)", Job{State: Working, TraceID: traceID, UpdatedAt: t0}},
+	{"pr_ready (traced)", Job{
+		State: PRReady, TraceID: traceID, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1", UpdatedAt: t0,
+	}},
+	{"failed (traced)", Job{State: Failed, TraceID: traceID, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 }
 
+const traceID = "0102030405060708090a0b0c0d0e0f10"
+
 func succeeded(outcome, summary string) RunEnded {
-	return RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}}
+	return RunEnded{Run: "run_2", Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}}
 }
 
 func with(e RunEnded, change func(*RunEnded)) RunEnded {
@@ -72,12 +80,12 @@ var events = []struct {
 	event func(Job) Event
 }{
 	{"run started", func(Job) Event { return RunStarted{Run: "run_1"} }},
-	{"run ended: runner lost", func(Job) Event { return RunEnded{Status: runs.Interrupted} }},
+	{"run ended: runner lost", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.Interrupted} }},
 	{"run ended: waiting at a gate with a timeout", func(Job) Event {
-		return RunEnded{Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, Budget: millis(300_000)}
+		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, Budget: millis(300_000)}
 	}},
 	{"run ended: waiting at a gate without a timeout", func(Job) Event {
-		return RunEnded{Status: runs.Waiting, Gate: &Pause{Step: "approve"}}
+		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve"}}
 	}},
 	{"run ended: pull request ready and open", func(Job) Event {
 		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
@@ -109,14 +117,14 @@ var events = []struct {
 		return with(succeeded(runnerv1.OutcomeFailed, "Tests fail"), func(e *RunEnded) { e.PatchSaved = true })
 	}},
 	{"run ended: no report", func(Job) Event {
-		return RunEnded{Status: runs.Succeeded, Reason: "result.json is missing"}
+		return RunEnded{Run: "run_2", Status: runs.Succeeded, Reason: "result.json is missing"}
 	}},
 	{"run ended: step failed", func(Job) Event {
-		return RunEnded{Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}}
 	}},
-	{"run ended: timed out", func(Job) Event { return RunEnded{Status: runs.TimedOut} }},
+	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut} }},
 	{"run ended: refused", func(Job) Event {
-		return RunEnded{Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run."}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run."}
 	}},
 	{"cannot run", func(Job) Event { return CannotRun{Reason: `Pipeline "fix" is not in the factory.`} }},
 	{"input added", func(Job) Event {
@@ -219,6 +227,63 @@ func TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst(t *testing.T) {
 				t.Errorf("%s | %s returned %d appends, first = %v, want exactly one, first", in.name, e.name, appends, first)
 			}
 		}
+	}
+}
+
+// TestOnlyATracedJobOwesSpans checks the two moments ADR 0011 sends spans: a run's subtree
+// when it ends, and the job's own span when the job moves into a state it ended in.
+func TestOnlyATracedJobOwesSpans(t *testing.T) {
+	for _, in := range jobIn {
+		for _, e := range events {
+			event := e.event(in.job)
+			next, effects, err := Decide(in.job, event, now)
+			if err != nil {
+				continue
+			}
+			var wantRun, wantJob bool
+			if ended, ok := event.(RunEnded); ok && in.job.TraceID != "" {
+				wantRun = ended.Run != ""
+			}
+			wantJob = in.job.TraceID != "" && next.State != in.job.State && (next.State == Done || next.State == Failed || next.State == Cancelled)
+			var gotRun, gotJob int
+			for _, effect := range effects {
+				if trace, ok := effect.(Trace); ok {
+					if trace.Run != "" {
+						gotRun++
+					} else {
+						gotJob++
+					}
+				}
+			}
+			if gotRun != btoi(wantRun) || gotJob != btoi(wantJob) {
+				t.Errorf("%s | %s: %d run traces and %d job traces, want %d and %d", in.name, e.name, gotRun, gotJob, btoi(wantRun), btoi(wantJob))
+			}
+		}
+	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// TestTheRunSubtreeIsSentBeforeTheJobSpan checks the order of a move that does both, so the job
+// span's row follows its children's.
+func TestTheRunSubtreeIsSentBeforeTheJobSpan(t *testing.T) {
+	_, effects, err := Decide(Job{State: Working, TraceID: traceID, UpdatedAt: t0}, RunEnded{Run: "run_9", Status: runs.Failed}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var traced []Effect
+	for _, effect := range effects {
+		if trace, ok := effect.(Trace); ok {
+			traced = append(traced, trace)
+		}
+	}
+	if len(traced) != 2 || traced[0] != (Trace{Run: "run_9"}) || traced[1] != (Trace{}) {
+		t.Errorf("traces = %v, want the run, then the job", traced)
 	}
 }
 

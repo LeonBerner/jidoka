@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Agy runs Google's Antigravity CLI in print mode and reads its stream-json
@@ -55,6 +57,8 @@ type agyEvent struct {
 // cache reads are counted apart, so they are added here, as for the other
 // harnesses. agy reports no cost.
 type agyUsage struct {
+	InputTokens     int64 `json:"input_tokens"`
+	OutputTokens    int64 `json:"output_tokens"`
 	TotalTokens     int64 `json:"total_tokens"`
 	CacheReadTokens int64 `json:"cache_read_tokens"`
 }
@@ -69,8 +73,13 @@ var agyExit = regexp.MustCompile(`exited with code (-?\d+)`)
 // agent's text arrives in pieces across a step's updates, so it is written
 // when the step is done.
 func (Agy) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
+	return formatAgy(r, w, cwd, time.Now)
+}
+
+func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
+	calls := newToolLog(now)
 	var text strings.Builder
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var e agyEvent
@@ -99,6 +108,16 @@ func (Agy) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 				}
 				return []string{said}, true
 			case "tool":
+				id := strconv.Itoa(step.Index)
+				if step.State == "ACTIVE" {
+					calls.begin(id, step.ToolName)
+				} else {
+					match := agyExit.FindStringSubmatch(step.ToolInfo.Output)
+					failed := match != nil && match[1] != "0" || step.State != "DONE" && step.State != ""
+					if !calls.end(id, failed) {
+						calls.instant(step.ToolName, failed)
+					}
+				}
 				if step.State == "ACTIVE" {
 					return []string{ActionPrefix + agyAction(step.ToolName, step.ToolInfo.Parameters, cwd)}, true
 				}
@@ -115,7 +134,13 @@ func (Agy) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 			return nil, true
 		case "result":
 			if e.Result.Usage != nil {
-				usage = &Usage{Tokens: e.Result.Usage.TotalTokens + e.Result.Usage.CacheReadTokens, CostUnknown: true}
+				u := e.Result.Usage
+				usage = &Usage{
+					Tokens:      u.TotalTokens + u.CacheReadTokens,
+					CostUnknown: true,
+					Input:       tokens(u.InputTokens + u.CacheReadTokens),
+					Output:      tokens(u.OutputTokens),
+				}
 			}
 			if e.Result.Status != "SUCCESS" {
 				return []string{"Stopped: " + firstLine(agyError(e), 200)}, true
@@ -128,7 +153,7 @@ func (Agy) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 	if said := strings.TrimSpace(text.String()); err == nil && said != "" {
 		_, err = fmt.Fprintln(w, unlinkFiles(cwd, said))
 	}
-	return withModel(usage, model), err
+	return calls.into(withModel(usage, model)), err
 }
 
 // agyError finds the words of a failed result, which may be a string or an

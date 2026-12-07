@@ -23,7 +23,21 @@ const (
 	DeliverWebhook = "webhook"
 	// DeliverTracker tells a job's issue tracker a milestone. Its payload is a TrackerMessage.
 	DeliverTracker = "tracker"
+	// DeliverTrace sends spans of a traced job to the OTLP collector. Its payload is a TraceMessage.
+	DeliverTrace = "trace"
 )
+
+// TraceMessage says which spans of a job's trace to send (ADR 0011). The facts the spans are
+// built from are read when the row is sent, except the ones that change later: the state the job
+// moved to, and when.
+type TraceMessage struct {
+	TraceID string `json:"trace_id"`
+	// Run is the run whose subtree to send. Empty sends the job's own span.
+	Run string `json:"run,omitempty"`
+	// State and At are where the job moved to, and when, for the job span. They are empty for a run.
+	State jobs.State `json:"state,omitempty"`
+	At    time.Time  `json:"at,omitzero"`
+}
 
 // orderedKinds are sent in order: a row waits while an earlier row of its job and kind is not
 // delivered. A tracker hears of a job's milestones in the order they happened, so a job
