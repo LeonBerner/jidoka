@@ -368,15 +368,29 @@ func TestLeasesRenewAndExpire(t *testing.T) {
 		return f.store.Renew(t.Context(), tx, runID, f.now.Add(30*time.Minute))
 	})
 	f.now = f.now.Add(20 * time.Minute)
-	if expired, err := f.store.ExpireLeases(t.Context()); err != nil || len(expired) != 0 {
+	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 0 {
 		t.Fatalf("before the lease passes: expired = %v, err = %v", expired, err)
 	}
+	expire := func() error {
+		return f.inTx(func(tx *sql.Tx) error {
+			return f.store.Expire(t.Context(), tx, runID, runs.Next(runs.Running, runs.LeaseLost{}), f.now)
+		})
+	}
+	if err := expire(); !errors.Is(err, runstore.ErrNotActive) {
+		t.Fatalf("expiring a run its runner renewed = %v, want %v", err, runstore.ErrNotActive)
+	}
 	f.now = f.now.Add(15 * time.Minute)
-	if expired, err := f.store.ExpireLeases(t.Context()); err != nil || len(expired) != 1 || expired[0] != "job-1" {
+	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 1 || expired[0].ID != runID || expired[0].JobID != "job-1" {
 		t.Fatalf("after the lease passes: expired = %v, err = %v", expired, err)
+	}
+	if err := expire(); err != nil {
+		t.Fatal(err)
 	}
 	if run, err := f.store.Get(t.Context(), runID); err != nil || run.Status != runs.Interrupted || run.EndedAt == nil {
 		t.Fatalf("run = %+v, err = %v", run, err)
+	}
+	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 0 {
+		t.Fatalf("after the run ended: expired = %v, err = %v", expired, err)
 	}
 }
 

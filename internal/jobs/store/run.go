@@ -307,3 +307,56 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 	}
 	return updated, transitioned, nil
 }
+
+// ExpireLease ends a running run whose lease ran out, as one whose runner was
+// lost. When the run was its working job's turn, ended says how the job
+// retries and jobs.Decide says what becomes of the job, as CompleteRun does.
+// It returns the job and true when the job moved, and runstore.ErrNotActive
+// when the run ended or its runner renewed the lease meanwhile.
+func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnded) (Job, bool, error) {
+	var updated Job
+	var moved bool
+	err := s.inTx(ctx, func(tx transaction) error {
+		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		if err != nil {
+			return err
+		}
+		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
+		job, err := loadJobForUpdate(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		run, err := s.runs.LockRunning(ctx, tx.Tx, runID)
+		if err != nil {
+			return err
+		}
+		lost, err := runs.Decide(run, runs.LeaseLost{})
+		if err != nil {
+			return err
+		}
+		now := s.now()
+		if err = s.runs.Expire(ctx, tx.Tx, runID, lost.State, now); err != nil {
+			return err
+		}
+		tx.changed(jobID, runID)
+		// A cancelled run never moves its job, which may already be running again.
+		if job.State != jobs.Working || run.CancelRequested {
+			return nil
+		}
+		ended.Run, ended.Status = runID, lost.State
+		next, effects, err := jobs.Decide(job.Job, ended, now)
+		if err != nil {
+			return err
+		}
+		if err = s.record(ctx, tx, job, next, effects, linked{run: runID}, now); err != nil {
+			return err
+		}
+		updated, err = loadJob(ctx, tx, job.ID)
+		moved = err == nil
+		return err
+	})
+	if err != nil {
+		return Job{}, false, err
+	}
+	return updated, moved, nil
+}

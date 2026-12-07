@@ -17,6 +17,9 @@ A run's lifecycle, and the store that records each run and what it leaves behind
 - `Decide` decides a run's end. The store records the status its caller passes to `Finish`.
 - A cancelled run stays cancelled whatever its runner reports, so its result never lands on a
   later run of the same job (`Run.CancelRequested`).
+- A run whose lease ran out ends through `Expire`, which the jobs store calls in the transaction
+  that applies the lost runner to its job. It ends no run whose runner renewed the lease since
+  `Expired` listed it.
 - `testdata/decide.golden` lists every state and event. Rewrite it with
   `go test ./internal/runs -update`, then read the diff.
 - No other module writes these tables. The jobs store opens the transactions that change a job

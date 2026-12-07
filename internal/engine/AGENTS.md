@@ -22,6 +22,9 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   the jobs store applies [`jobs.Decide`](../jobs/AGENTS.md).
 - A run keeps the factory and settings it was queued with. `Reload` changes only runs queued
   after it; forges and steward retries are live. `snapshot_test.go` checks this.
+- A run whose lease ran out ends through `jobstore.ExpireLease`, as a run whose runner was
+  lost, in the transaction that applies it to its job, so its job retries as after any lost
+  runner (`leases.go`).
 - An eval job's runs are queued with the candidate snapshot the job keeps, never the current
   factory; an eval run whose candidate cannot be read is refused. It starts from its base
   commit (`RunRequest.BaseSHA`). A candidate (`Candidate`) has auto-merge off. `jobs.Decide` never lets an eval job

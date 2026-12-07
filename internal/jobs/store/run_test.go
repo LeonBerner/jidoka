@@ -200,12 +200,16 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
 	now = now.Add(9 * time.Minute)
-	if expired, err := store.runs.ExpireLeases(t.Context()); err != nil || len(expired) != 0 {
+	if expired, err := store.runs.Expired(t.Context()); err != nil || len(expired) != 0 {
 		t.Fatalf("expired = %v, err = %v", expired, err)
 	}
 	now = now.Add(2 * time.Minute)
-	if expired, err := store.runs.ExpireLeases(t.Context()); err != nil || len(expired) != 1 || expired[0] != claim.Job.ID {
+	expired, err := store.runs.Expired(t.Context())
+	if err != nil || len(expired) != 1 || expired[0].ID != claim.Run.ID {
 		t.Fatalf("expired = %v, err = %v", expired, err)
+	}
+	if lost, moved, err := store.ExpireLease(t.Context(), claim.Run.ID, jobs.RunEnded{}); err != nil || !moved || lost.State != jobs.Working {
+		t.Fatalf("ExpireLease = (%+v, %v, %v), want the job working on", lost, moved, err)
 	}
 	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
