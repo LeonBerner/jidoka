@@ -59,3 +59,9 @@ snapshots too.
   in the events of a job that waits at a gate.
 - A new projection, such as a board summary table, can be built from the same snapshots or
   bodies, then rebuilt the same way.
+- A job can move between databases as its log alone ([#84](https://github.com/LeonBerner/jidoka/issues/84)).
+  `jidoka admin export-events` writes each event as the store holds it, one JSON line each, and
+  `import-events` writes the log into a database that does not have the job, then the job's
+  row and touches from it by the path the rebuild takes. The export carries each snapshot in the
+  store's format, and no migration rewrites a file, so a file imports only into a database whose
+  `jobs` and `human_touches` tables have the columns they had.

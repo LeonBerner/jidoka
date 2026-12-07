@@ -17,7 +17,8 @@ A job's lifecycle, and the store that records it.
 - Every accepted `Decide` returns exactly one `Append`, first, and the store writes it, after
   the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a
-  row it just inserted). A row is deleted only with its job. The bodies and their versioning
+  row it just inserted, and `ImportEvents` writes a whole log, `seq` 1 to n, for a job that has
+  no row and no events). A row is deleted only with its job. The bodies and their versioning
   rules are in `api/events/v1` ([ADR 0007](../../docs/adr/0007-job-event-log.md)).
 - Every write to `jobs` or `human_touches` happens in a transaction that appends an event, and
   the event's snapshot (`job_events.job`) holds the result: the job's row and its touches, read
@@ -27,11 +28,17 @@ A job's lifecycle, and the store that records it.
   (`Store.RebuildProjections`) can rebuild from the log alone. A migration that adds, renames or
   drops a column of either table must also rewrite the snapshots. `job_entries`,
   `outbox`, `source_cursors` and the runs are not projections.
+- A job's log leaves and enters the database as it is stored (`export.go`, `jidoka admin
+  export-events` and `import-events`). `Store.ImportEvents` checks every log before it writes
+  one, then writes each job in a transaction of its own and builds the job's row and touches
+  from the log it wrote, by the path a rebuild takes (`writeProjection`). An import writes no
+  `outbox` row, and a job that already has the same log is unchanged, so a second import
+  changes nothing (`export_test.go`).
 - `Store.OnChange` is called once for each change a transaction made, only after it commits and
   never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
-  run), `DeleteJob` (job), and `MarkDelivered`, `RetryDelivery` and `DropDelivery` (the row's
-  job, after their write). A change that writes the job's log or a run's lifecycle marks the
-  transaction in the same place, so a new write path cannot forget the stream
+  run), `DeleteJob` and each job `ImportEvents` writes (job), and `MarkDelivered`,
+  `RetryDelivery` and `DropDelivery` (the row's job, after their write). A change that writes the
+  job's log or a run's lifecycle marks the transaction in the same place, so a new write path cannot forget the stream
   ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). The hook only says "this committed". The
   store owns no fan-out, and a hook returns at once.
 - Every message Jidoka sends outside itself is an `outbox` row, written in the transaction that

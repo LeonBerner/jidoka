@@ -109,6 +109,12 @@ SELECT CAST(sqlc.arg(job_id) AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST(sqlc.arg(
   CAST(sqlc.arg(body) AS TEXT), CAST(sqlc.arg(actor) AS TEXT), CAST(sqlc.arg(at) AS TEXT), CAST(sqlc.arg(snapshot) AS TEXT)
 FROM job_events WHERE job_id = sqlc.arg(job_id);
 
+-- name: ImportJobEvent :exec
+-- Writes an event of a log another database wrote, with the seq it has there. The caller
+-- holds the job, and writes the whole log, so the seqs have no gap.
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at, job)
+VALUES(sqlc.arg(job_id), sqlc.arg(seq), sqlc.arg(type), sqlc.arg(version), sqlc.arg(body), sqlc.arg(actor), sqlc.arg(at), sqlc.arg(job));
+
 -- name: ListJobEvents :many
 SELECT * FROM job_events WHERE job_id = sqlc.arg(job_id) ORDER BY seq;
 
