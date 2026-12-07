@@ -29,13 +29,13 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 	retryAt := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
 
 	// The greeting arrived. One comment failed once and will be tried again. The webhook was refused for good.
-	if err := f.store.MarkDelivered(t.Context(), greeting.ID); err != nil {
+	if err := f.store.MarkDelivered(t.Context(), greeting); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.RetryDelivery(t.Context(), failing.ID, "502 Bad Gateway", retryAt); err != nil {
+	if err := f.store.RetryDelivery(t.Context(), failing, "502 Bad Gateway", retryAt); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.DropDelivery(t.Context(), refused.ID, "404 Not Found"); err != nil {
+	if err := f.store.DropDelivery(t.Context(), refused, "404 Not Found"); err != nil {
 		t.Fatal(err)
 	}
 

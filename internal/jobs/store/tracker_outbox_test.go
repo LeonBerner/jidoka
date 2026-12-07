@@ -219,10 +219,10 @@ func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 		}
 	}
 	// A start that failed holds the failure behind it.
-	if err := store.RetryDelivery(t.Context(), rows[0].ID, "down", now.Add(time.Hour)); err != nil {
+	if err := store.RetryDelivery(t.Context(), rows[0], "down", now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.MarkDelivered(t.Context(), rows[1].ID); err != nil {
+	if err := store.MarkDelivered(t.Context(), rows[1]); err != nil {
 		t.Fatal(err)
 	}
 	rows = claim()

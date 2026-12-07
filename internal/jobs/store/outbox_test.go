@@ -251,7 +251,7 @@ func TestAFailedAttemptIsCountedAndKeptAndADeliveredRowIsDone(t *testing.T) {
 	}
 
 	next := now.Add(4 * time.Second)
-	if err := store.RetryDelivery(t.Context(), row[0].ID, "GitHub is down", next); err != nil {
+	if err := store.RetryDelivery(t.Context(), row[0], "GitHub is down", next); err != nil {
 		t.Fatal(err)
 	}
 	got := deliveries(t, store, job.ID)[0]
@@ -259,7 +259,7 @@ func TestAFailedAttemptIsCountedAndKeptAndADeliveredRowIsDone(t *testing.T) {
 		t.Fatalf("row = %+v, want one attempt due at %s", got, next)
 	}
 
-	if err := store.MarkDelivered(t.Context(), row[0].ID); err != nil {
+	if err := store.MarkDelivered(t.Context(), row[0]); err != nil {
 		t.Fatal(err)
 	}
 	got = deliveries(t, store, job.ID)[0]
@@ -278,7 +278,7 @@ func TestADroppedRowKeepsWhyAndIsNeverDueAgain(t *testing.T) {
 	if err != nil || len(row) != 1 {
 		t.Fatalf("claim = %+v, %v", row, err)
 	}
-	if err := store.DropDelivery(t.Context(), row[0].ID, "issue was deleted"); err != nil {
+	if err := store.DropDelivery(t.Context(), row[0], "issue was deleted"); err != nil {
 		t.Fatal(err)
 	}
 	got := deliveries(t, store, job.ID)[0]
@@ -304,5 +304,30 @@ func TestDeleteJobDeletesItsRows(t *testing.T) {
 	}
 	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
 		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+func TestSettlingADeliveryReportsItsJobAsChanged(t *testing.T) {
+	store := openStore(t)
+	job := issueJob(t, store, 9)
+	now := time.Now().Add(time.Second)
+	row, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now, time.Minute, 1)
+	if err != nil || len(row) != 1 {
+		t.Fatalf("claim = %+v, %v", row, err)
+	}
+	seen := changes(store)
+	settle := []func() error{
+		func() error { return store.RetryDelivery(t.Context(), row[0], "GitHub is down", now.Add(time.Second)) },
+		func() error { return store.DropDelivery(t.Context(), row[0], "issue was deleted") },
+		func() error { return store.MarkDelivered(t.Context(), row[0]) },
+	}
+	for i, write := range settle {
+		*seen = nil
+		if err := write(); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := fmt.Sprint(*seen), fmt.Sprint([]string{job.ID + "/"}); got != want {
+			t.Fatalf("write %d reported %v, want %v", i, got, want)
+		}
 	}
 }

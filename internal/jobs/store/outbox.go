@@ -178,18 +178,27 @@ func (s *Store) ClaimDeliveries(ctx context.Context, kind string, now time.Time,
 }
 
 // MarkDelivered records that a row's message reached its target.
-func (s *Store) MarkDelivered(ctx context.Context, id int64) error {
-	return s.pool.MarkOutboxDelivered(ctx, sqlitedb.MarkOutboxDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), ID: id})
+func (s *Store) MarkDelivered(ctx context.Context, row Delivery) error {
+	return s.settled(row, s.pool.MarkOutboxDelivered(ctx, sqlitedb.MarkOutboxDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), ID: row.ID}))
 }
 
 // DropDelivery ends a row that can never be delivered, and keeps the reason.
-func (s *Store) DropDelivery(ctx context.Context, id int64, reason string) error {
-	return s.pool.DropOutbox(ctx, sqlitedb.DropOutboxParams{DroppedAt: some(database.Stamp(s.now())), LastError: reason, ID: id})
+func (s *Store) DropDelivery(ctx context.Context, row Delivery, reason string) error {
+	return s.settled(row, s.pool.DropOutbox(ctx, sqlitedb.DropOutboxParams{DroppedAt: some(database.Stamp(s.now())), LastError: reason, ID: row.ID}))
 }
 
 // RetryDelivery records a failed attempt and the time of the next one.
-func (s *Store) RetryDelivery(ctx context.Context, id int64, failure string, next time.Time) error {
-	return s.pool.RetryOutbox(ctx, sqlitedb.RetryOutboxParams{LastError: failure, NextAttemptAt: database.Stamp(next), ID: id})
+func (s *Store) RetryDelivery(ctx context.Context, row Delivery, failure string, next time.Time) error {
+	return s.settled(row, s.pool.RetryOutbox(ctx, sqlitedb.RetryOutboxParams{LastError: failure, NextAttemptAt: database.Stamp(next), ID: row.ID}))
+}
+
+// settled reports a row's new delivery state to OnChange as a change to its job, so a
+// page that shows the job's deliveries reads them again. err is the write's own result.
+func (s *Store) settled(row Delivery, err error) error {
+	if err == nil && s.onChange != nil {
+		s.onChange(row.JobID, "")
+	}
+	return err
 }
 
 // Deliveries lists a job's outbox rows, oldest first: what Jidoka sent for it, and what is

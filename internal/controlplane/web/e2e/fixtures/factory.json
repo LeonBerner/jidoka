@@ -6679,14 +6679,14 @@
           {
             "kind": "message",
             "attempts": 3,
-            "lastError": "POST https://api.github.com/repos/acme/api/issues/2041/comments: 502 Bad Gateway",
+            "lastError": "github: 502 Bad Gateway",
             "nextAttemptAt": "2026-06-01T12:04:00Z",
             "createdAt": "2026-06-01T10:12:50Z"
           },
           {
             "kind": "webhook",
             "attempts": 1,
-            "lastError": "POST https://hooks.example.com/jidoka: 404 Not Found",
+            "lastError": "webhook replied 404 Not Found",
             "givenUp": true,
             "createdAt": "2026-06-01T10:12:50Z"
           },

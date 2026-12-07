@@ -29,7 +29,8 @@ A job's lifecycle, and the store that records it.
   `outbox`, `source_cursors` and the runs are not projections.
 - `Store.OnChange` is called once for each change a transaction made, only after it commits and
   never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
-  run), and `DeleteJob` (job). A change that writes the job's log or a run's lifecycle marks the
+  run), `DeleteJob` (job), and `MarkDelivered`, `RetryDelivery` and `DropDelivery` (the row's
+  job, after their write). A change that writes the job's log or a run's lifecycle marks the
   transaction in the same place, so a new write path cannot forget the stream
   ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). The hook only says "this committed". The
   store owns no fan-out, and a hook returns at once.

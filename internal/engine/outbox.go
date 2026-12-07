@@ -137,19 +137,19 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 		cancel()
 		switch {
 		case err == nil:
-			if err := e.Store.MarkDelivered(ctx, row.ID); err != nil {
+			if err := e.Store.MarkDelivered(ctx, row); err != nil {
 				return false, fmt.Errorf("mark %s row %d delivered: %w", kind, row.ID, err)
 			}
 		case ctx.Err() != nil:
 			return false, nil
 		case permanent(err):
 			fmt.Fprintf(e.Log, "jidoka: drop %s %s for job %s: %v\n", kind, row.Key, row.JobID, err)
-			if err := e.Store.DropDelivery(ctx, row.ID, err.Error()); err != nil {
+			if err := e.Store.DropDelivery(ctx, row, err.Error()); err != nil {
 				return false, fmt.Errorf("drop %s row %d: %w", kind, row.ID, err)
 			}
 		default:
 			fmt.Fprintf(e.Log, "jidoka: deliver %s %s for job %s (attempt %d): %v\n", kind, row.Key, row.JobID, row.Attempts+1, err)
-			if err := e.Store.RetryDelivery(ctx, row.ID, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
+			if err := e.Store.RetryDelivery(ctx, row, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
 				return false, fmt.Errorf("retry %s row %d: %w", kind, row.ID, err)
 			}
 		}
