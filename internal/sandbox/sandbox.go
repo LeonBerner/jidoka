@@ -1,5 +1,6 @@
 // Package sandbox confines the steps a local runner starts, so a step can
-// read the system and write only its own run.
+// read the system and write only its own run. Seatbelt confines them on
+// macOS, and bubblewrap on Linux.
 package sandbox
 
 import (
@@ -40,8 +41,8 @@ type Policy struct {
 	Pinned []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
-	// Tag marks every denial in the unified log, so a watch finds this
-	// policy's denials among every other process's.
+	// Tag marks every Seatbelt denial in the unified log, so a watch finds
+	// this policy's denials among every other process's.
 	Tag string
 
 	// backend enforces the policy, with launcher, the absolute path of its
@@ -82,7 +83,7 @@ type backend struct {
 }
 
 // backends are the sandboxes of the operating systems that have one.
-var backends = map[string]backend{"darwin": seatbelt}
+var backends = map[string]backend{"darwin": seatbelt, "linux": bubblewrap}
 
 // Options configure a Sandbox.
 type Options struct {
@@ -113,7 +114,7 @@ type Sandbox struct {
 func New(options Options) (*Sandbox, error) {
 	host, ok := backends[runtime.GOOS]
 	if !ok {
-		return nil, fmt.Errorf("sandbox: the sandbox needs macOS, and this host runs %s", runtime.GOOS)
+		return nil, fmt.Errorf("sandbox: the sandbox needs macOS or Linux, and this host runs %s", runtime.GOOS)
 	}
 	launcher, err := host.launcher()
 	if err != nil {
@@ -125,6 +126,10 @@ func New(options Options) (*Sandbox, error) {
 	}
 	sandbox := &Sandbox{backend: &host, launcher: launcher, home: home, write: slices.Clone(options.Write)}
 	sandbox.read = append(host.systemPaths(), options.Read...)
+	// Resolvers read /etc/resolv.conf, which often links outside /etc.
+	if resolver, err := filepath.EvalSymlinks("/etc/resolv.conf"); err == nil {
+		sandbox.read = append(sandbox.read, resolver)
+	}
 	for _, path := range options.Protect {
 		resolved := canonicalPath(path)
 		sandbox.protect = append(sandbox.protect, resolved)
@@ -155,15 +160,18 @@ func New(options Options) (*Sandbox, error) {
 // shims under root, and returns the policy for the run's steps and their
 // environment. root is the run's own directory: its steps may write all of it
 // but readOnly and the shims, which come first on PATH and stand in for
-// programs.
+// programs. A read-only path that does not exist yet is made an empty
+// directory, so no step can make it.
 func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, []string, error) {
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return Policy{}, nil, fmt.Errorf("sandbox: resolve run directory: %w", err)
 	}
 	temporary := filepath.Join(root, "tmp")
-	if err := os.MkdirAll(temporary, 0o700); err != nil {
-		return Policy{}, nil, fmt.Errorf("sandbox: %w", err)
+	for _, directory := range append([]string{temporary}, readOnly...) {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			return Policy{}, nil, fmt.Errorf("sandbox: %w", err)
+		}
 	}
 	values := map[string]string{
 		"TMPDIR": temporary,

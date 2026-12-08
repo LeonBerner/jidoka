@@ -13,7 +13,8 @@ type Isolation int
 const (
 	// IsolationNone runs steps as plain processes of the runner's user.
 	IsolationNone Isolation = iota
-	// IsolationProcess confines each step's processes, as macOS Seatbelt does.
+	// IsolationProcess confines each step's processes, as Seatbelt on macOS
+	// and bubblewrap on Linux do.
 	IsolationProcess
 	// IsolationContainer runs each run in its own container on a shared kernel.
 	IsolationContainer

@@ -23,6 +23,10 @@ const (
 // goos is the host's operating system. Tests replace it.
 var goos = runtime.GOOS
 
+// sandboxes names the sandbox that confines a local runner's steps on each
+// operating system that has one.
+var sandboxes = map[string]string{"darwin": "seatbelt", "linux": "bubblewrap"}
+
 var (
 	environmentName    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	runnerLabelPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
@@ -109,8 +113,9 @@ func (l *Login) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// Sandbox runs each step of a local runner inside a macOS Seatbelt profile
-// that lets it read the system and write only its own run.
+// Sandbox runs each step of a local runner inside the host's sandbox, Seatbelt
+// on macOS and bubblewrap on Linux, which lets it read the system and write
+// only its own run.
 type Sandbox struct {
 	Enabled bool `yaml:"enabled"`
 	// Read lists extra paths steps may read.
@@ -152,7 +157,7 @@ func (r Runner) Kind() string {
 	case r.Docker != nil:
 		return "docker"
 	case r.Sandbox.Enabled:
-		return "local (seatbelt)"
+		return "local (" + sandboxes[goos] + ")"
 	}
 	return "local"
 }
@@ -292,8 +297,8 @@ func (r *Runner) applySandboxDefaults() error {
 		return errors.New("sandbox: Kubernetes runners isolate steps in pods; remove the sandbox block")
 	case r.Docker != nil:
 		return errors.New("sandbox: Docker runners isolate steps in containers; remove the sandbox block")
-	case goos != "darwin":
-		return fmt.Errorf("sandbox: the sandbox needs macOS, and this host runs %s", goos)
+	case sandboxes[goos] == "":
+		return fmt.Errorf("sandbox: the sandbox needs macOS or Linux, and this host runs %s", goos)
 	}
 	for _, list := range []struct {
 		name  string
@@ -311,7 +316,7 @@ func (r *Runner) applySandboxDefaults() error {
 }
 
 // canonicalPath expands ~, makes path absolute and resolves its symlinks, so
-// it names the file Seatbelt sees: /tmp is /private/tmp there. A path that
+// it names the file the sandbox sees: /tmp is /private/tmp on macOS. A path that
 // does not exist yet keeps its missing tail under its canonical parent.
 func (r *Runner) canonicalPath(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {

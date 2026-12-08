@@ -41,8 +41,6 @@ func seatbeltSystemPaths() []string {
 		"/private/etc", "/private/var/db", "/dev",
 		// /bin/sh reads which shell to run from /private/var/select/sh.
 		"/private/var/select",
-		// /etc/resolv.conf links here, for resolvers that read it.
-		"/private/var/run/resolv.conf",
 	}
 	if developer := developerDirectory(); developer != "" {
 		paths = append(paths, developer)
