@@ -232,13 +232,14 @@ func EffectiveRunsOn(pipeline factory.Pipeline, jobRunsOn []string) []string {
 	return pipeline.RunsOn
 }
 
-// Assign gives the oldest queued run for these harnesses and labels to a runner.
-// It returns nil when there is no work.
+// Assign gives the runner the oldest queued run it can take, as its hello
+// describes it. It returns nil when there is no work.
 //
 // Every runner only claims jobs whose effective runs_on labels it advertises
-// (an empty runs_on matches any runner). A probed runner, one that said which
-// harnesses it has, also gets only jobs whose pipeline's agents it can run.
-func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, labels []string, probed bool) (*runnerv1.RunRequest, error) {
+// (an empty runs_on matches any runner), and whose pipeline needs no more
+// isolation than it gives. A probed runner, one that said which harnesses it
+// has, also gets only jobs whose pipeline's agents it can run.
+func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
 	// Many queued runs share a snapshot, so each is resolved once per call.
 	type resolved struct {
 		cfg      *runConfig
@@ -261,22 +262,22 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, harnesses, label
 		}
 		cfg := found.cfg
 		if cfg.factory == nil {
-			return HasAll(labels, job.RunsOn)
+			return HasAll(hello.Labels, job.RunsOn)
 		}
 		pipeline, ok := cfg.factory.Pipeline(job.Agent)
 		// A job whose pipeline is gone is claimed so that it fails.
 		if !ok {
 			return true
 		}
-		if !HasAll(labels, EffectiveRunsOn(pipeline, job.RunsOn)) {
+		if !HasAll(hello.Labels, EffectiveRunsOn(pipeline, job.RunsOn)) || !hello.Isolation.Covers(pipeline.Isolation) {
 			return false
 		}
-		if !probed {
+		if !hello.Probed {
 			return true
 		}
-		return HasAll(harnesses, cfg.factory.Needs(pipeline.WithOverride(job.Harness, job.Model)))
+		return HasAll(hello.Harnesses, cfg.factory.Needs(pipeline.WithOverride(job.Harness, job.Model)))
 	}
-	claim, err := e.Store.ClaimRun(ctx, runnerName, harnesses, e.now().Add(LeaseDuration), accept)
+	claim, err := e.Store.ClaimRun(ctx, runnerName, hello.Harnesses, e.now().Add(LeaseDuration), accept)
 	if err != nil || claim == nil {
 		return nil, err
 	}

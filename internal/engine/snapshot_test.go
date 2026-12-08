@@ -69,7 +69,7 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	queueRuns(t, first)
 
 	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false)
-	request, err := second.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := second.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
@@ -109,7 +109,7 @@ func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 		steps int
 		rules string
 	}{{before, 3, "rules one"}, {after, 1, "rules two"}} {
-		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+		request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 		if err != nil || request == nil || request.JobID != want.job.ID {
 			t.Fatalf("request = %+v, err = %v, want job %s", request, err, want.job.ID)
 		}
@@ -128,7 +128,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	}
 	var log strings.Builder
 	e.Log = &log
-	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil || len(request.Steps) != 3 {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
@@ -145,7 +145,7 @@ func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	}
 	var log strings.Builder
 	e.Log = &log
-	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil || len(request.Steps) != 3 {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
@@ -279,7 +279,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	}
 	var log strings.Builder
 	second.Log = &log
-	request, err := second.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := second.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil || request.JobID != late.ID {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}

@@ -118,7 +118,7 @@ func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *tes
 	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, lostSnapshot{}); err != nil {
 		t.Fatal(err)
 	}
-	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v, want the run refused", request, err)
 	}
@@ -149,7 +149,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 		}
 	}
 	rename("factory_snapshots", "factory_snapshots_away")
-	request, err := other.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := other.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v, want the run left queued", request, err)
 	}
@@ -158,7 +158,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	}
 
 	rename("factory_snapshots_away", "factory_snapshots")
-	request, err = other.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err = other.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil || request.Steps[1].Run != "candidate.sh" {
 		t.Fatalf("request = %+v, err = %v, want the run with its candidate", request, err)
 	}

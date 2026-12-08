@@ -82,7 +82,7 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"gpu", "macos"}, Probed: true, Kind: "local", Slots: 3}
+	want := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"gpu", "macos"}, Isolation: runnerv1.IsolationNone, Probed: true, Kind: "local", Slots: 3}
 	if got := daemon.hello(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("hello = %+v, want %+v", got, want)
 	}

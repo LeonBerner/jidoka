@@ -96,7 +96,7 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 	if cfgProbed.Kind() != "docker (runsc)" || strings.Join(daemonProbed.installed, ",") != "claude,codex" {
 		t.Fatalf("kind = %q, installed = %v", cfgProbed.Kind(), daemonProbed.installed)
 	}
-	if hello := daemonProbed.hello(); hello.Kind != "docker (runsc)" || !hello.Probed || strings.Join(hello.Harnesses, ",") != "steps,claude,codex" || hello.Slots != 2 {
+	if hello := daemonProbed.hello(); hello.Kind != "docker (runsc)" || hello.Isolation != runnerv1.IsolationGVisor || !hello.Probed || strings.Join(hello.Harnesses, ",") != "steps,claude,codex" || hello.Slots != 2 {
 		t.Fatalf("hello = %+v", hello)
 	}
 

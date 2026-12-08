@@ -25,7 +25,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)
-	req1, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req1, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req1 == nil {
 		t.Fatalf("req1 = %+v, err = %v", req1, err)
 	}
@@ -73,7 +73,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)
-	req2, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req2, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req2 == nil {
 		t.Fatalf("req2 = %+v, err = %v", req2, err)
 	}
@@ -90,7 +90,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 	later(e, time.Minute)
 	queueRuns(t, e)
-	req3, err := e.Assign(t.Context(), "runner-2", []string{runnerv1.StepsHarness}, nil, false)
+	req3, err := e.Assign(t.Context(), "runner-2", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req3 == nil {
 		t.Fatalf("req3 = %+v, err = %v", req3, err)
 	}
@@ -106,7 +106,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)
-	req4, err := e.Assign(t.Context(), "runner-2", []string{runnerv1.StepsHarness}, nil, false)
+	req4, err := e.Assign(t.Context(), "runner-2", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req4 == nil {
 		t.Fatalf("req4 = %+v, err = %v", req4, err)
 	}

@@ -35,7 +35,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	noRunQueued(t, e, "the backoff after a lost runner has not passed")
 	later(e, time.Minute)
 	queueRuns(t, e)
-	replacement, err := e.Assign(t.Context(), "runner-2", []string{"steps"}, nil, false)
+	replacement, err := e.Assign(t.Context(), "runner-2", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || replacement == nil || replacement.RunID == lost.RunID || replacement.Branch != lost.Branch {
 		t.Fatalf("replacement = %+v, err = %v", replacement, err)
 	}
@@ -76,7 +76,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, first)
-	request, err := first.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := first.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}

@@ -51,7 +51,7 @@ func config(controlPlane, token, data string, slots int) sdk.Config {
 	return sdk.Config{
 		ControlPlane:  controlPlane,
 		Token:         token,
-		Hello:         runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "example", Slots: slots},
+		Hello:         runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationNone, Kind: "example", Slots: slots},
 		DataDirectory: data,
 		Log:           os.Stderr,
 	}

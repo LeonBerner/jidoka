@@ -172,7 +172,7 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 		t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
 	}
 	engine.AdvanceJobs(t, e.eng, parent.ID)
-	req, err := e.eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := e.eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil || req.JobID != parent.ID {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
@@ -262,7 +262,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 
 	// Assign the child run and execute it in a real workspace to verify JIDOKA_MERGE_SHA injection.
 	engine.AdvanceJobs(t, env.eng, child.ID)
-	childReq, err := env.eng.Assign(ctx, "runner-deploy", []string{runnerv1.StepsHarness}, nil, false)
+	childReq, err := env.eng.Assign(ctx, "runner-deploy", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || childReq == nil || childReq.JobID != child.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
@@ -773,7 +773,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 			return tk, created, err
 		},
 	})
-	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {
 		t.Fatalf("Assign = (%+v, %v)", req, err)
 	}

@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -159,6 +160,65 @@ func TestAHelloRecordsTheRunnerAndItsRunIsNamedAfterItsToken(t *testing.T) {
 	fleet := f.listRunners(t, f.token)
 	if len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" || !slices.Equal(fleet.Runners[0].Harnesses, []string{"steps"}) {
 		t.Fatalf("runners = %v", fleet.Runners)
+	}
+}
+
+// nextRunFor asks for a run with a hello written as JSON, as a runner that is
+// not Jidoka's might write it, and returns the run it is given.
+func (f *fixture) nextRunFor(t *testing.T, hello string) *runnerv1.RunRequest {
+	t.Helper()
+	body := `{"hello":` + hello + `,"messages":[{"ready":{}}]}`
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.http.URL+exchangePath, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer "+f.token)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var answer runnerv1.ExchangeResponse
+	if err := json.NewDecoder(response.Body).Decode(&answer); err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("exchange with hello %s: status %d, %v", hello, response.StatusCode, err)
+	}
+	for _, message := range answer.Messages {
+		if message.Run != nil {
+			return message.Run
+		}
+	}
+	return nil
+}
+
+// A runner that does not say how it isolates a run, or names a level this
+// control plane does not know, is taken to isolate nothing: it gets only jobs
+// whose pipeline needs no isolation.
+func TestARunnerThatDoesNotSayItsIsolationGetsOnlyJobsThatNeedNone(t *testing.T) {
+	f := newFixture(t)
+	f.server.factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		"sealed":  {Name: "sealed", Isolation: runnerv1.IsolationProcess, Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
+		"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
+	}}
+	f.server.engine.Factory = f.server.factory
+	var ids []string
+	for _, pipeline := range []string{"sealed", "default"} {
+		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: pipeline, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: pipeline})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, job.ID)
+	}
+	advance(t, f.server.engine, ids...)
+
+	if run := f.nextRunFor(t, `{"harnesses":["steps"]}`); run == nil || run.Pipeline != "default" {
+		t.Fatalf("a runner that does not say its isolation got %+v, want the default pipeline's run", run)
+	}
+	if run := f.nextRunFor(t, `{"harnesses":["steps"],"isolation":"titanium"}`); run != nil {
+		t.Fatalf("a runner with an unknown isolation got %+v, want nothing", run)
+	}
+	if run := f.nextRunFor(t, `{"harnesses":["steps"],"isolation":"process"}`); run == nil || run.Pipeline != "sealed" {
+		t.Fatalf("a runner with process isolation got %+v, want the sealed pipeline's run", run)
 	}
 }
 

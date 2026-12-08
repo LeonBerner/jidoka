@@ -129,7 +129,7 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 // assign gives the runner the oldest queued run it can take, or nil when
 // there is none.
 func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error) {
-	run, err := r.server.engine.Assign(ctx, r.name, r.hello.Harnesses, r.hello.Labels, r.hello.Probed)
+	run, err := r.server.engine.Assign(ctx, r.name, r.hello)
 	if err != nil || run == nil {
 		return nil, err
 	}

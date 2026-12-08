@@ -52,7 +52,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job 
 	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || runReq == nil || runReq.JobID != created.Id {
 		t.Fatalf("assign = %+v (want job %s), err = %v", runReq, created.Id, err)
 	}
@@ -236,7 +236,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	resumed, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || resumed == nil {
 		t.Fatalf("resumed assign = %+v, err = %v", resumed, err)
 	}
@@ -350,7 +350,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 		if _, err := of.store.QueueRun(t.Context(), created.Job.ID, runnerv1.StepsHarness, nil); err != nil {
 			t.Fatal(err)
 		}
-		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", []string{runnerv1.StepsHarness}, nil, false)
+		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil || runReq == nil || runReq.JobID != created.Job.ID {
 			t.Fatalf("assign = %+v (want job %s), err = %v", runReq, created.Job.ID, err)
 		}
@@ -479,7 +479,7 @@ steps:
 		}
 		created := response.Job
 		advance(t, srv.engine, created.Id)
-		runReq, err := srv.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+		runReq, err := srv.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil || runReq == nil {
 			t.Fatalf("assign = %+v, err = %v", runReq, err)
 		}
@@ -524,7 +524,7 @@ steps:
 		t.Fatalf("approve after next-step update: %v", err)
 	}
 	advance(t, srv.engine, tUpdated.ID)
-	resumed, err := srv.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	resumed, err := srv.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || resumed == nil {
 		t.Fatalf("assign resumed = %+v, err = %v", resumed, err)
 	}
