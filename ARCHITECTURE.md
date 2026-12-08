@@ -358,7 +358,9 @@ the database and renewed by heartbeats, so runs outlive control-plane restarts a
 runner's job moves to another runner when the lease expires.
 
 Each runner's `hello` reports its kind (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its
-slot count, and its harnesses. Runs are queued for the `steps` harness. A local runner checks
+slot count, its harnesses and its isolation (`runnerv1.Isolation`, from `none` to `microvm`), which
+`config.Runner.Isolation` derives from `runner.yaml`. A run goes only to a runner whose isolation
+covers its pipeline's `isolation:`. Runs are queued for the `steps` harness. A local runner checks
 `PATH` at startup for `agy`, `claude`, `codex`, and `pi`. A Docker runner probes its image (or
 uses `docker.harnesses`). The control plane assigns a run only to a runner that has every
 harness the pipeline's agents need (`Factory.Needs`, `engine.HasAll`). Agents with a custom

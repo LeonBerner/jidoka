@@ -51,6 +51,7 @@ the same steps in the same order. `default_pipeline` in `config.yaml` picks the 
 description: Clone the repository, run Claude Code on the prompt and open one pull request.
 timeout: 60m          # all steps together; optional
 runs_on: [macos]      # optional; require runner labels (omit to match any runner)
+isolation: process    # optional; the least isolation a runner must give (omit to match any runner)
 
 steps:
   - name: checkout
@@ -67,6 +68,10 @@ steps:
 
 `description` is required: one sentence on what a job on this pipeline does. The New job form
 shows it, with the steps, under the pipeline picker.
+
+`isolation` is the least isolation a runner must give to take the pipeline's jobs: `none`,
+`process`, `container`, `gvisor` or `microvm`, weakest first. Any other value fails the load.
+[Isolation](runners.md#isolation) says which runner gives which level.
 
 A step has one of `run`, `agent`, `gate`, or `trigger`. `run` is shell; use `run: |` for more
 than one line. `agent` names a file in `agents/`, and the step runs `jidoka agent <name>`.
@@ -141,9 +146,10 @@ harness: agy
 model: gemini-4-neon-high
 ```
 
-`extends` inherits the base pipeline's steps, `timeout`, `harness`, `model`, `runs_on`, `inputs`,
+`extends` inherits the base pipeline's steps, `timeout`, `harness`, `model`, `runs_on`, `isolation`, `inputs`,
 `on_merge`, `retry` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
-inherited host labels (or `runs_on: []` to clear them and match any runner). Set `on_merge:` on
+inherited host labels (or `runs_on: []` to clear them and match any runner). Set `isolation:` on the
+child to replace the inherited level, even with a weaker one (`isolation: none` matches any runner). Set `on_merge:` on
 the child pipeline to replace the inherited merge triggers (or `on_merge: []` to clear them).
 Child `inputs:` merge with inherited inputs (see [Pipeline inputs](#pipeline-inputs)). You can chain
 `extends` across pipelines, override individual steps by name, and insert new steps with `before:`

@@ -107,6 +107,12 @@ A name a runner advertises, such as `gpu`, that a pipeline or job can require wi
 `runs_on`.
 _Avoid_: tag, selector
 
+**Isolation**:
+How strongly a runner keeps a run from the machine it runs on: `none`, `process`, `container`,
+`gvisor` or `microvm`, weakest first. A runner's isolation follows from its `runner.yaml`, and a
+pipeline can require at least one level with `isolation:`.
+_Avoid_: sandbox level, trust level
+
 **Orchestrator**:
 What starts, signals and cancels jobs and decides when to look at each. Jidoka has one, the
 durable orchestrator, which runs each job as a workflow.
