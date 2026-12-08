@@ -2,9 +2,9 @@
 
 A VM can host the control plane and a runner, or only a runner. Run each as its own
 unprivileged account on a trusted Linux VM: `jidoka` for the control plane and
-`jidoka-runner` for the runner. A local runner on Linux has no sandbox, so an agent can read
-anything its account can; a separate account keeps the control plane's database, environment
-and GitHub App key out of its reach. Nothing on the VM needs to be reachable from the internet:
+`jidoka-runner` for the runner. Without the [sandbox](#sandbox-the-runners-steps), an agent
+can read anything its account can, so a separate account keeps the control plane's database,
+environment and GitHub App key out of its reach. Nothing on the VM needs to be reachable from the internet:
 the control plane listens on `127.0.0.1`, you reach the UI over SSH, and Jidoka polls
 GitHub and Linear rather than taking webhooks.
 
@@ -106,6 +106,28 @@ Neither needs a GitHub token when a GitHub App is set.
 | `/etc/jidoka/runner.env` | The variables listed in `env` in `runner.yaml`, such as `ANTHROPIC_API_KEY`. `GH_TOKEN` only without a GitHub App |
 
 See [Credentials](credentials.md).
+
+## Sandbox the runner's steps
+
+With `sandbox.enabled: true` in `runner.yaml`, each step runs under bubblewrap and can write
+only its own run. [Sandboxing local runs](runners.md#sandboxing-local-runs) lists what a step
+can read and write. As root:
+
+1.  Install bubblewrap with `apt-get install -y bubblewrap`.
+2.  On Ubuntu 23.10 and later, let bwrap create user namespaces with the AppArmor profile in
+    [What bubblewrap needs on Linux](runners.md#what-bubblewrap-needs-on-linux).
+3.  The runner's unit hides parts of `/proc`, and bwrap then cannot mount `/proc` for a step.
+    Turn those two settings off for the runner:
+
+    ```sh
+    mkdir -p /etc/systemd/system/jidoka-runner.service.d
+    printf '[Service]\nProtectKernelTunables=no\nProtectKernelLogs=no\n' > /etc/systemd/system/jidoka-runner.service.d/sandbox.conf
+    systemctl daemon-reload
+    ```
+
+4.  Add `sandbox: {enabled: true}` to `/home/jidoka-runner/runner.yaml`, then run
+    `systemctl restart jidoka-runner`. If bwrap cannot sandbox a step, the runner refuses to
+    start, and `journalctl -u jidoka-runner` shows why.
 
 ## Reach the UI
 

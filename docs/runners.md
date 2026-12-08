@@ -20,9 +20,9 @@ Upgrade the control plane and runners together.
 ## Local runner
 
 Each step is a process on that machine, in a private workspace, with a private home for each
-run and an environment built from an allowlist. Use a dedicated OS account. On macOS, you can
-also confine each step to its own run with a
-[Seatbelt sandbox](#sandboxing-local-runs-macos).
+run and an environment built from an allowlist. Use a dedicated OS account. You can also
+confine each step to its own run with the [sandbox](#sandboxing-local-runs), which uses
+Seatbelt on macOS and bubblewrap on Linux.
 
 ```yaml
 control_plane: http://10.0.0.5:7331
@@ -63,10 +63,11 @@ anything back. Claude Code and Antigravity keep their logins in the keychain, so
 token in `env`. See [Login mode](credentials.md#login-mode) for the files, the Claude token
 and what a token refresh inside a run costs.
 
-### Sandboxing local runs (macOS)
+### Sandboxing local runs
 
-A local runner on macOS can run every step under a Seatbelt profile through
-`/usr/bin/sandbox-exec`. The sandbox is off by default. Turn it on in `runner.yaml`:
+A local runner can run every step in a sandbox. On macOS it uses a Seatbelt profile through
+`/usr/bin/sandbox-exec`. On Linux it uses bubblewrap, the `bwrap` it finds on its `PATH` when
+it starts. The sandbox is off by default. Turn it on in `runner.yaml`:
 
 ```yaml
 control_plane: http://10.0.0.5:7331
@@ -87,11 +88,13 @@ sandbox.
 
 A sandboxed step can read:
 
-- the system: `/bin`, `/sbin`, `/usr`, `/System`, `/Library`, `/opt`, `/private/etc`,
-  `/private/var/db` and `/dev`
+- the system. On macOS, that is `/bin`, `/sbin`, `/usr`, `/System`, `/Library`, `/opt`,
+  `/private/etc`, `/private/var/db` and `/dev`. On Linux, it is `/usr`, `/bin`, `/sbin`, the
+  `/lib` directories, `/etc` and `/opt`.
+- the file `/etc/resolv.conf` links to, so DNS works
 - every directory on its `PATH`, and the install directory of each program linked from one,
   except a directory that contains your home directory, the run, or the runner's token or data
-- the `jidoka` binary and the active Xcode or Command Line Tools directory
+- the `jidoka` binary, and on macOS the active Xcode or Command Line Tools directory
 - the paths in `sandbox.read`
 
 A sandboxed step can read and write:
@@ -110,23 +113,74 @@ A sandboxed step cannot read:
 - other runs, and the rest of the runner's `data_directory`
 - the runner's token file
 - the sockets and state of Docker Desktop, OrbStack, Colima, Lima, Rancher Desktop and Podman,
-  even when `sandbox.read` or `sandbox.write` covers them. A step that reached one could start a
-  container outside the sandbox.
+  and on Linux of Docker, containerd and Podman under `/run`, even when `sandbox.read` or
+  `sandbox.write` covers them. A step that reached one could start a container outside the
+  sandbox.
 
 A step can reach any host over IP, including services that listen on the host's `localhost`.
-It can reach no Unix socket outside its run and its `sandbox.write` paths, except the DNS
-responder. A local tmux server, ssh agent or gpg agent stays out of reach. See
+On macOS it can reach no Unix socket outside its run and its `sandbox.write` paths, except the
+DNS responder, so a local tmux server, ssh agent or gpg agent stays out of reach. On Linux it
+can reach a Unix socket at any path it can see, the paths in `sandbox.read` included, so keep
+an agent's socket out of them. A Linux step also shares the host's network, so it can reach
+an abstract Unix socket, which has no path, such as an X server's. See
 [Security](../SECURITY.md#trust-model) for what the sandbox does not stop.
 
 Paths in `sandbox.read` and `sandbox.write` can start with `~`. Relative paths are read from
-the directory of `runner.yaml`. A path does not have to exist yet. The runner resolves symlinks
-when it loads the file, so `/tmp` becomes `/private/tmp`.
+the directory of `runner.yaml`. A path does not have to exist when the runner starts. On Linux,
+a step sees it only if it exists when the step starts. The runner resolves symlinks when it
+loads the file, so on macOS `/tmp` becomes `/private/tmp`.
 
-The Runners page shows a sandboxed runner as `local (seatbelt)`.
+The Runners page shows a sandboxed runner as `local (seatbelt)` on macOS and as
+`local (bubblewrap)` on Linux.
+
+#### How a step sees the sandbox on Linux
+
+A step under bubblewrap starts on an empty root that holds only what it may read or write.
+A path it may not read is missing, so a tool reports `No such file or directory`. A path it may
+only read is on a `Read-only file system`. A denied file or directory inside a path it may read
+looks empty. A path is denied only if it exists when the step starts.
+
+The step has its own process namespace. It sees only its own processes, and when the runner
+stops it, every process in the namespace stops too, including one that detached.
+
+#### What bubblewrap needs on Linux
+
+Install the `bubblewrap` package, for example with `apt-get install bubblewrap`. bwrap then
+needs unprivileged user namespaces:
+
+- Debian turns them off when `kernel.unprivileged_userns_clone` is `0`. Set it to `1`.
+- Ubuntu 23.10 and later set `kernel.apparmor_restrict_unprivileged_userns` to `1`, which
+  allows them only to a program whose AppArmor profile permits them. Ubuntu 24.04 ships no
+  such profile for bwrap. Add one in `/etc/apparmor.d/bwrap`, then load it with
+  `apparmor_parser -r /etc/apparmor.d/bwrap`:
+
+  ```text
+  abi <abi/4.0>,
+  include <tunables/global>
+
+  profile bwrap /usr/bin/bwrap flags=(unconfined) {
+    userns,
+    include if exists <local/bwrap>
+  }
+  ```
+
+bwrap also mounts a fresh `/proc` for each step. It cannot when parts of the runner's own
+`/proc` are hidden, as they are in an unprivileged container or under the `ProtectKernelTunables`
+and `ProtectKernelLogs` settings of `deploy/systemd/jidoka-runner.service`. To sandbox steps
+under that unit, turn those two settings off in a drop-in file,
+`/etc/systemd/system/jidoka-runner.service.d/sandbox.conf`:
+
+```ini
+[Service]
+ProtectKernelTunables=no
+ProtectKernelLogs=no
+```
+
+Then run `systemctl daemon-reload` and restart the runner.
 
 #### With `login: true`
 
-The profile is the same with and without `login: true`. The runner copies the logins into the
+The sandbox is the same with and without `login: true`. The runner copies the logins into the
 run's private `HOME` before the first step, outside the sandbox, so a step reads them there
 and still cannot read or write anything in your real home: not `~/.claude/settings.json`,
 `~/.claude.json`, `~/.ssh`, `~/.aws` or `~/Library/Keychains`. What is copied, and what a
@@ -139,25 +193,31 @@ private `HOME` does not find your keychain login.
 The runner rejects `runner.yaml` when the sandbox is enabled together with any of these:
 
 - a `docker:` or `kubernetes:` block. Those runners isolate steps in containers or pods.
-- a host that is not macOS.
+- a host that is not macOS or Linux.
 
 #### The startup check
 
-`jidoka runner check` and `jidoka runner start` apply a trivial profile before they take any
-work. If `sandbox-exec` cannot apply it, the runner refuses to start. It never runs steps
-unsandboxed instead. The check fails when the runner already runs inside another sandbox,
-because Seatbelt profiles do not nest. Start the runner from an ordinary terminal, or set
-`sandbox.enabled: false`.
+`jidoka runner check` and `jidoka runner start` run a trivial command in the sandbox before
+they take any work. If it fails, the runner refuses to start, with the reason. It never runs
+steps unsandboxed instead.
+
+- On macOS, the check fails when the runner already runs inside another sandbox, because
+  Seatbelt profiles do not nest. Start the runner from an ordinary terminal.
+- On Linux, the check fails when `bwrap` is not on the runner's `PATH`, when user namespaces
+  are blocked, or when bwrap cannot mount `/proc`. The message includes bwrap's own error. See
+  [What bubblewrap needs on Linux](#what-bubblewrap-needs-on-linux).
+
+To run steps without the sandbox instead, set `sandbox.enabled: false`.
 
 Jidoka starts Claude Code, Codex and Antigravity with their own permission checks and
-sandboxes off. Under the Jidoka sandbox they must stay off, because an agent's own sandbox
-would be a second, nested profile. With `sandbox.enabled: true`, the Jidoka profile is the one
-sandbox around the agent.
+sandboxes off. With `sandbox.enabled: true`, the Jidoka sandbox is the one sandbox around the
+agent. On macOS an agent's own sandbox could not run inside it anyway, because Seatbelt
+profiles do not nest.
 
-#### Reading denials
+#### Reading denials on macOS
 
-When a step fails or times out, the runner appends what the sandbox denied to that step's
-output:
+When a step fails or times out on macOS, the runner appends what the sandbox denied to that
+step's output:
 
 ```text
 jidoka: sandbox denied 2 operations during this step:
@@ -177,6 +237,9 @@ Run that command, then run the job again. To watch every sandboxed step on the r
 ```sh
 log stream --style compact --predicate 'senderImagePath ENDSWITH "/Sandbox" AND eventMessage CONTAINS "jidoka-"'
 ```
+
+On Linux there is no such block. The step's own error names the path that was missing or
+read-only.
 
 #### Sharing caches between runs
 
@@ -198,7 +261,7 @@ export GOMODCACHE=~/go/pkg/mod npm_config_cache=~/.npm XDG_CACHE_HOME=~/.cache
 A cache in `sandbox.write` is shared by every run. A step in one run can then change what a
 step in a later run builds with. Share a cache only between runs you trust equally. A path in
 `sandbox.read` exposes the cache without that risk, but most tools fail when they cannot write
-their cache.
+their cache. On Linux, create the cache directories before you start the runner.
 
 ### Which jobs a runner takes
 
@@ -380,7 +443,7 @@ levels are ordered, weakest first:
 | Level | Runner | What stands between a run and the host |
 | --- | --- | --- |
 | `none` | Local without the sandbox | Nothing: steps run as processes of the runner's user |
-| `process` | Local with `sandbox.enabled: true` | The macOS Seatbelt profile around each step |
+| `process` | Local with `sandbox.enabled: true` | The Seatbelt profile on macOS, or bubblewrap's namespaces on Linux, around each step |
 | `container` | Docker with the default runtime, or any `runtime` but `runsc` | A hardened container on the host's kernel |
 | `gvisor` | Docker with `runtime: runsc`, and every Kubernetes runner | A container under gVisor, whose own kernel handles the run's system calls |
 | `microvm` | None yet | A virtual machine for each run |
