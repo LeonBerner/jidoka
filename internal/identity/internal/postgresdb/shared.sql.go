@@ -78,6 +78,18 @@ func (q *Queries) CountUsersByGitHubLogin(ctx context.Context, githubLogin strin
 	return count, err
 }
 
+const createSignInLimit = `-- name: CreateSignInLimit :exec
+INSERT INTO sign_in_limits(client, paid_off_at, allowed) VALUES($1, 0, 1)
+ON CONFLICT(client) DO NOTHING
+`
+
+// Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
+// in an ON CONFLICT clause on SQLite, so TakeSignInAttempt is an UPDATE of its own.
+func (q *Queries) CreateSignInLimit(ctx context.Context, client string) error {
+	_, err := q.db.ExecContext(ctx, createSignInLimit, client)
+	return err
+}
+
 const deleteOAuthTransactionsExpiredBefore = `-- name: DeleteOAuthTransactionsExpiredBefore :exec
 DELETE FROM oauth_transactions WHERE expires_at < $1
 `
@@ -103,6 +115,15 @@ DELETE FROM sessions WHERE token_id IN (SELECT id FROM tokens WHERE name = $1)
 
 func (q *Queries) DeleteSessionsOfTokenNamed(ctx context.Context, name string) error {
 	_, err := q.db.ExecContext(ctx, deleteSessionsOfTokenNamed, name)
+	return err
+}
+
+const deleteSignInLimitsPaidOffBy = `-- name: DeleteSignInLimitsPaidOffBy :exec
+DELETE FROM sign_in_limits WHERE paid_off_at <= $1
+`
+
+func (q *Queries) DeleteSignInLimitsPaidOffBy(ctx context.Context, now int64) error {
+	_, err := q.db.ExecContext(ctx, deleteSignInLimitsPaidOffBy, now)
 	return err
 }
 
@@ -944,6 +965,35 @@ func (q *Queries) TakeOAuthTransaction(ctx context.Context, arg TakeOAuthTransac
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const takeSignInAttempt = `-- name: TakeSignInAttempt :one
+UPDATE sign_in_limits SET
+  allowed = CASE WHEN paid_off_at <= $1 THEN 1 ELSE 0 END,
+  paid_off_at = CASE
+    WHEN paid_off_at > $1 THEN paid_off_at
+    WHEN paid_off_at > $2 THEN paid_off_at + $3
+    ELSE $2 + $3 END
+WHERE client = $4
+RETURNING allowed
+`
+
+type TakeSignInAttemptParams = sqlitedb.TakeSignInAttemptParams
+
+// Takes an attempt to sign in from a client's bucket and returns whether there was one to take.
+// An attempt is within the limit when the bucket is paid off by latest. It then costs one
+// interval, counted from now or from when the bucket is paid off, whichever is later. An attempt
+// over the limit costs nothing.
+func (q *Queries) TakeSignInAttempt(ctx context.Context, arg TakeSignInAttemptParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, takeSignInAttempt,
+		arg.Latest,
+		arg.Now,
+		arg.Interval,
+		arg.Client,
+	)
+	var allowed int64
+	err := row.Scan(&allowed)
+	return allowed, err
 }
 
 const touchSession = `-- name: TouchSession :exec

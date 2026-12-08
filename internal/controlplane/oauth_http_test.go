@@ -120,7 +120,7 @@ func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	srv.githubOAuthBase = gh.server.URL
 	srv.githubAPIBase = gh.server.URL
 	srv.oauthHTTPClient = gh.server.Client()
-	srv.authLimiter = newIPRateLimiter(1000, 1000, 1000, nil)
+	stores.Identity.SetSignInAttempts(1000)
 
 	return &oauthFixture{server: srv, store: store, identity: stores.Identity, h: srv.Handler(), gh: gh, logs: logs}
 }

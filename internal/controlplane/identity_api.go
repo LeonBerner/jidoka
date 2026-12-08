@@ -21,12 +21,14 @@ type identityAPI struct{ server *Server }
 // caller, or that holds a secret.
 func noStore(header http.Header) { header.Set("Cache-Control", "no-store") }
 
-// tooManyAttempts is the refusal for a caller that tried an address-limited
-// call too often, with the wait in Retry-After.
-func tooManyAttempts(message string) error {
-	err := connect.NewError(connect.CodeResourceExhausted, errors.New(message))
-	err.Meta().Set("Retry-After", "60")
-	return err
+// refuseSignIn is the error of a call that allowSignIn refused.
+func refuseSignIn(err error) error {
+	if !errors.Is(err, errTooManyAttempts) {
+		return apiError(err)
+	}
+	coded := connect.NewError(connect.CodeResourceExhausted, err)
+	coded.Meta().Set("Retry-After", retryAfter)
+	return coded
 }
 
 func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request[jidokav1.GetAuthStatusRequest]) (*connect.Response[jidokav1.GetAuthStatusResponse], error) {
@@ -49,10 +51,10 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 	s := a.server
 	cfg := s.state().config
 	r := callRequest(ctx, request)
-	ip := clientIP(r, cfg.Server.TrustedProxyHops)
-	if !s.authLimiter.Allow(ip) {
-		return nil, tooManyAttempts("too many sign-in attempts; try again shortly")
+	if err := s.allowSignIn(ctx, r); err != nil {
+		return nil, refuseSignIn(err)
 	}
+	ip := clientIP(r, cfg.Server.TrustedProxyHops)
 	if !cfg.Auth.TokenSigninEnabled() {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("token sign-in is disabled on this instance"))
 	}
@@ -185,8 +187,8 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 	s := a.server
 	cfg := s.state().config
 	r := callRequest(ctx, request)
-	if !s.authLimiter.Allow(clientIP(r, cfg.Server.TrustedProxyHops)) {
-		return nil, tooManyAttempts("too many attempts; try again shortly")
+	if err := s.allowSignIn(ctx, r); err != nil {
+		return nil, refuseSignIn(err)
 	}
 	if !cfg.Auth.GitHub.Enabled {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("GitHub OAuth is not enabled on this instance"))

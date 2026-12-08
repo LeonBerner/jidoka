@@ -31,12 +31,14 @@ type Store struct {
 	pool    queries
 	runners Runners
 	now     func() time.Time
+	// signInAttempts is how many attempts to sign in a client may make at once.
+	signInAttempts int
 }
 
 // New returns the store of identity in db. The caller opened db and closes it.
 func New(db *database.DB, runners Runners) *Store {
 	bind := bind(db.Engine())
-	return &Store{db: db, bind: bind, pool: bind(db.Pool()), runners: runners, now: time.Now}
+	return &Store{db: db, bind: bind, pool: bind(db.Pool()), runners: runners, now: time.Now, signInAttempts: DefaultSignInAttempts}
 }
 
 // SetClock replaces the store's clock. Tests use it.

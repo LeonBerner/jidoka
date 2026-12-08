@@ -99,7 +99,6 @@ type Server struct {
 	appKeyHash        [32]byte
 	forges            forge.Forges
 	csrf              *http.CrossOriginProtection
-	authLimiter       *ipRateLimiter
 	auditLog          *auditLogger
 	githubOAuthBase   string
 	githubAPIBase     string
@@ -349,7 +348,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		appKeyHash:           appKeyHash,
 		log:                  log,
 		csrf:                 http.NewCrossOriginProtection(),
-		authLimiter:          newIPRateLimiter(authRateLimitMaxEntries, authRateLimitPerSec, authRateLimitBurst, time.Now),
 		auditLog:             newAuditLogger(log),
 		githubOAuthBase:      defaultGitHubOAuthBase,
 		githubAPIBase:        defaultGitHubAPIBase,

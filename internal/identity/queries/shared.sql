@@ -223,3 +223,26 @@ FROM tokens WHERE token_hash = sqlc.arg(token_hash) AND revoked_at IS NULL;
 -- name: TouchToken :exec
 UPDATE tokens SET last_used_at = sqlc.arg(now)
 WHERE token_hash = sqlc.arg(token_hash) AND revoked_at IS NULL AND (last_used_at IS NULL OR last_used_at < sqlc.arg(cutoff));
+
+-- name: CreateSignInLimit :exec
+-- Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
+-- in an ON CONFLICT clause on SQLite, so TakeSignInAttempt is an UPDATE of its own.
+INSERT INTO sign_in_limits(client, paid_off_at, allowed) VALUES(sqlc.arg(client), 0, 1)
+ON CONFLICT(client) DO NOTHING;
+
+-- name: TakeSignInAttempt :one
+-- Takes an attempt to sign in from a client's bucket and returns whether there was one to take.
+-- An attempt is within the limit when the bucket is paid off by latest. It then costs one
+-- interval, counted from now or from when the bucket is paid off, whichever is later. An attempt
+-- over the limit costs nothing.
+UPDATE sign_in_limits SET
+  allowed = CASE WHEN paid_off_at <= sqlc.arg(latest) THEN 1 ELSE 0 END,
+  paid_off_at = CASE
+    WHEN paid_off_at > sqlc.arg(latest) THEN paid_off_at
+    WHEN paid_off_at > sqlc.arg(now) THEN paid_off_at + sqlc.arg(interval)
+    ELSE sqlc.arg(now) + sqlc.arg(interval) END
+WHERE client = sqlc.arg(client)
+RETURNING allowed;
+
+-- name: DeleteSignInLimitsPaidOffBy :exec
+DELETE FROM sign_in_limits WHERE paid_off_at <= sqlc.arg(now);

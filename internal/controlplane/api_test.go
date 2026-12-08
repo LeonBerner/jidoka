@@ -158,7 +158,7 @@ var publicAnswers = map[string]connect.Code{
 func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
 	// The public methods are limited by address, which a table of callers passes.
-	f.server.authLimiter = newIPRateLimiter(1000, 1000, 1000, nil)
+	f.server.identity.SetSignInAttempts(1000)
 	reader := f.newScopedToken(t, "ci-read", identity.ScopeRead)
 	runner := f.newScopedToken(t, "ci-run", identity.ScopeRun)
 	operator := f.newScopedToken(t, "ci-full", identity.ScopeAll)

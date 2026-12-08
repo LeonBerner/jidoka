@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -25,11 +24,9 @@ import (
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -51,6 +48,9 @@ type system struct {
 	runnerLog *lockedBuffer
 	// address is where the control plane listens.
 	address string
+	// replicas are the API processes behind address, when apiReplicasEnv runs
+	// more than one process.
+	replicas []string
 	// restart stops the control plane and starts a new one on the same database.
 	restart func(t *testing.T)
 	token   string
@@ -294,8 +294,8 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 func startWith(t *testing.T, chosen options) *system {
 	t.Helper()
 	found := prepare(t, chosen)
-	configPath := found.writeConfig(t, chosen, "127.0.0.1:0")
-	jidokaConfig, err := config.LoadConfig(configPath)
+	roles := planeRoles(t)
+	jidokaConfig, err := config.LoadConfig(found.writeConfig(t, chosen, "127.0.0.1:0"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,73 +303,42 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.Open(jidokaConfig.Server.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
-	runners := fleet.New(db, runStore)
-	people := identity.New(db, runners)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server.SetPollInterval(20 * time.Millisecond)
-	server.SetPRInterval(20 * time.Millisecond)
 	ctx, cancel := context.WithCancel(t.Context())
-	listening := make(chan net.Addr, 1)
-	serverDone := make(chan error, 1)
-	serverContext, stopServer := context.WithCancel(ctx)
-	go func() {
-		serverDone <- server.Serve(serverContext, controlplane.RoleAll, func(address net.Addr) { listening <- address })
-	}()
-	address := <-listening
-
-	token, err := people.CreateToken(t.Context(), "runner-1", identity.RoleAll)
+	processes, address := servePlane(t, ctx, roles, jidokaConfig, loaded, log)
+	replicas := apiAddresses(processes)
+	// The test reads and writes through the stores of the process that runs
+	// the leader's work, so what it writes wakes that process as a commit does.
+	leader := processes[0]
+	token, err := leader.people.CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, runnerLog, runnerDone := found.runRunner(t, ctx, address.String(), token)
-	s := &system{runnerLog: runnerLog}
+	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
+	s := &system{remote: found.remote, output: found.output, data: data, github: found.github, log: log, runnerLog: runnerLog, address: address, replicas: replicas, token: token}
+	s.db, s.store, s.runs = leader.db, leader.jobs, leader.runs
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {
 			t.Error(err)
 		}
-		if err := <-serverDone; err != nil {
-			t.Error(err)
+		for _, p := range processes {
+			if err := p.halt(); err != nil {
+				t.Error(err)
+			}
 		}
-		_ = s.db.Close()
 	})
-	s.db, s.store, s.runs, s.remote, s.output, s.data, s.github, s.log, s.address, s.token = db, store, runStore, found.remote, found.output, data, found.github, log, address.String(), token
 	s.restart = func(t *testing.T) {
 		t.Helper()
-		stopServer()
-		if err := <-serverDone; err != nil {
-			t.Fatal(err)
+		for _, p := range processes {
+			if err := p.halt(); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := s.db.Close(); err != nil {
-			t.Fatal(err)
+		for _, p := range processes {
+			p.start(t, ctx, jidokaConfig, loaded, log)
 		}
-		reopenedDB, err := database.Open(jidokaConfig.Server.Database)
-		if err != nil {
-			t.Fatal(err)
-		}
-		reopenedRuns := runstore.New(reopenedDB)
-		reopened := jobstore.New(reopenedDB, reopenedRuns)
-		reopenedFleet := fleet.New(reopenedDB, reopenedRuns)
-		s.db, s.store, s.runs = reopenedDB, reopened, reopenedRuns
-		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: reopened, Runs: reopenedRuns, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopened)}, loaded, "test", log)
-		if err != nil {
-			t.Fatal(err)
-		}
-		next.SetPollInterval(20 * time.Millisecond)
-		next.SetPRInterval(20 * time.Millisecond)
-		serverContext, stopServer = context.WithCancel(ctx)
-		go func() { serverDone <- next.Serve(serverContext, controlplane.RoleAll, nil) }()
+		s.db, s.store, s.runs = leader.db, leader.jobs, leader.runs
 	}
 	return s
 }

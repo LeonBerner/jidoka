@@ -94,9 +94,8 @@ func sanitizeReturnTo(raw string) string {
 
 func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
-	if !s.authLimiter.Allow(clientIP(r, cfg.Server.TrustedProxyHops)) {
-		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, errors.New("too many attempts; try again shortly"))
+	if err := s.allowSignIn(r.Context(), r); err != nil {
+		writeSignInRefusal(w, err)
 		return
 	}
 	if !cfg.Auth.GitHub.Enabled {
@@ -149,9 +148,8 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
-	if !s.authLimiter.Allow(clientIP(r, cfg.Server.TrustedProxyHops)) {
-		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, errors.New("too many attempts; try again shortly"))
+	if err := s.allowSignIn(r.Context(), r); err != nil {
+		writeSignInRefusal(w, err)
 		return
 	}
 	if !cfg.Auth.GitHub.Enabled {
