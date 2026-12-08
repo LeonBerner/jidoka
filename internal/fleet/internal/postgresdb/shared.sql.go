@@ -21,7 +21,7 @@ func (q *Queries) DeleteRunner(ctx context.Context, name string) error {
 }
 
 const listRunners = `-- name: ListRunners :many
-SELECT name, kind, harnesses, labels, CAST(slots AS BIGINT) AS slots, last_contact, CAST(probed AS BIGINT) AS probed
+SELECT name, kind, harnesses, labels, isolation, CAST(slots AS BIGINT) AS slots, last_contact, CAST(probed AS BIGINT) AS probed
 FROM runners ORDER BY name
 `
 
@@ -41,6 +41,7 @@ func (q *Queries) ListRunners(ctx context.Context) ([]ListRunnersRow, error) {
 			&i.Kind,
 			&i.Harnesses,
 			&i.Labels,
+			&i.Isolation,
 			&i.Slots,
 			&i.LastContact,
 			&i.Probed,
@@ -70,12 +71,13 @@ func (q *Queries) TouchRunner(ctx context.Context, arg TouchRunnerParams) error 
 }
 
 const upsertRunner = `-- name: UpsertRunner :exec
-INSERT INTO runners(name, kind, harnesses, labels, slots, last_contact, probed)
-VALUES($1, $2, $3, $4, CAST($5 AS BIGINT), $6, CAST($7 AS BIGINT))
+INSERT INTO runners(name, kind, harnesses, labels, isolation, slots, last_contact, probed)
+VALUES($1, $2, $3, $4, $5, CAST($6 AS BIGINT), $7, CAST($8 AS BIGINT))
 ON CONFLICT(name) DO UPDATE SET
     kind = excluded.kind,
     harnesses = excluded.harnesses,
     labels = excluded.labels,
+    isolation = excluded.isolation,
     slots = excluded.slots,
     last_contact = excluded.last_contact,
     probed = excluded.probed
@@ -90,6 +92,7 @@ func (q *Queries) UpsertRunner(ctx context.Context, arg UpsertRunnerParams) erro
 		arg.Kind,
 		arg.Harnesses,
 		arg.Labels,
+		arg.Isolation,
 		arg.Slots,
 		arg.LastContact,
 		arg.Probed,

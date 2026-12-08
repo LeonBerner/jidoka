@@ -153,6 +153,25 @@ var factoryFileStatuses = names[string, jidokav1.FactoryFileStatus]{
 	{string(factory.FileMissing), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 }
 
+// isolations are the levels a runner gives and a pipeline needs, by their
+// names in the runner protocol.
+var isolations = names[string, jidokav1.Isolation]{
+	{runnerv1.IsolationNone.String(), jidokav1.Isolation_ISOLATION_NONE},
+	{runnerv1.IsolationProcess.String(), jidokav1.Isolation_ISOLATION_PROCESS},
+	{runnerv1.IsolationContainer.String(), jidokav1.Isolation_ISOLATION_CONTAINER},
+	{runnerv1.IsolationGVisor.String(), jidokav1.Isolation_ISOLATION_GVISOR},
+	{runnerv1.IsolationMicroVM.String(), jidokav1.Isolation_ISOLATION_MICROVM},
+}
+
+// neededIsolation is the API's name for a level runs wait for, which is
+// unspecified when they need none, since every runner gives that.
+func neededIsolation(level runnerv1.Isolation) jidokav1.Isolation {
+	if level == runnerv1.IsolationNone {
+		return jidokav1.Isolation_ISOLATION_UNSPECIFIED
+	}
+	return isolations.value(level.String(), jidokav1.Isolation_ISOLATION_UNSPECIFIED)
+}
+
 // authMethods are how a session signed in.
 var authMethods = names[string, jidokav1.AuthMethod]{
 	{identity.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},

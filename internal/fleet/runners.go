@@ -7,29 +7,30 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
 )
 
-// RecordRunner stores what a runner said about itself when it asked for work.
-func (s *Store) RecordRunner(ctx context.Context, name, kind string, harnesses, labels []string, slots int, probed bool) error {
-	if slots < 1 {
-		slots = 1
-	}
-	normalizedLabels, err := config.NormalizeLabels(labels)
+// RecordRunner stores what a runner said about itself in its hello when it
+// asked for work.
+func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.Hello) error {
+	slots := max(hello.Slots, 1)
+	normalizedLabels, err := config.NormalizeLabels(hello.Labels)
 	if err != nil {
 		return err
 	}
 	var probedFlag int64
-	if probed {
+	if hello.Probed {
 		probedFlag = 1
 	}
 	return s.pool.UpsertRunner(ctx, sqlitedb.UpsertRunnerParams{
 		Name:        name,
-		Kind:        kind,
-		Harnesses:   strings.Join(harnesses, ","),
+		Kind:        hello.Kind,
+		Harnesses:   strings.Join(hello.Harnesses, ","),
 		Labels:      strings.Join(normalizedLabels, ","),
+		Isolation:   hello.Isolation.String(),
 		Slots:       int64(slots),
 		LastContact: database.Stamp(s.now()),
 		Probed:      probedFlag,
@@ -83,11 +84,14 @@ func (s *Store) Runners(ctx context.Context) ([]Runner, error) {
 	}
 	runners := make([]Runner, 0, len(rows))
 	for _, row := range rows {
+		// A level this version does not know reads as none, as on the wire.
+		isolation, _ := runnerv1.ParseIsolation(row.Isolation)
 		runner := Runner{
 			Name:      row.Name,
 			Kind:      row.Kind,
 			Harnesses: split(row.Harnesses),
 			Labels:    split(row.Labels),
+			Isolation: isolation,
 			Probed:    row.Probed != 0,
 			Slots:     int(row.Slots),
 		}

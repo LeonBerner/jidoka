@@ -3,6 +3,7 @@ import { Code } from "@/components/ui/code";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { HistoryEntry, Job, PipelineStep, Run } from "@/gen/jidoka/v1/jobs_pb";
+import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
 import { waitingForRunner } from "../agents";
 import { useNow } from "../display";
 import { executionDuration, latestAction, noStepsNote, pipeline, runSpend, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
@@ -21,8 +22,8 @@ function markHeldMerge<T extends StepView>(list: T[], held: boolean): T[] {
 }
 
 // attemptStatus is the attempt's state and where it ran, in words.
-function attemptStatus(status: AttemptStatus, runner: string, waitingFor: string[], waitingForLabels: string[]): string {
-  if (status === "queued") return waitingForRunner(waitingFor, waitingForLabels);
+function attemptStatus(status: AttemptStatus, runner: string, waitingFor: string[], waitingForLabels: string[], waitingForIsolation?: Isolation): string {
+  if (status === "queued") return waitingForRunner(waitingFor, waitingForLabels, waitingForIsolation);
   if (status === "denied") return "Denied";
   if (status === "timed_out") return "Timed out";
   if (status === "cancelled") return "Cancelled";
@@ -32,13 +33,14 @@ function attemptStatus(status: AttemptStatus, runner: string, waitingFor: string
 
 // Attempt is one run of the pipeline, gate pauses and all: its head, what it
 // is doing now, the pipeline strip and the steps it ran.
-export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLabels = [], held = false, job, history = [], isLatest = false, nextExecutionStartedAt }: {
+export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLabels = [], waitingForIsolation, held = false, job, history = [], isLatest = false, nextExecutionStartedAt }: {
   runs: Run[];
   number: number;
   // The steps the job's pipeline plans, for the latest attempt, which draws the pipeline.
   pipelineSteps: PipelineStep[] | null;
   waitingFor: string[];
   waitingForLabels?: string[];
+  waitingForIsolation?: Isolation;
   held?: boolean;
   job: Job;
   history?: HistoryEntry[];
@@ -68,7 +70,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
   return <section data-attempt={number} aria-labelledby={headingID} className="flex min-w-0 flex-col gap-3">
     <header className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
       <h2 id={headingID} className="text-md font-semibold text-balance text-text-primary">Attempt {number}</h2>
-      <span data-attempt-status className="text-sm text-text-secondary">{attemptStatus(stitched.status, lastRun.runner, waitingFor, waitingForLabels)}</span>
+      <span data-attempt-status className="text-sm text-text-secondary">{attemptStatus(stitched.status, lastRun.runner, waitingFor, waitingForLabels, waitingForIsolation)}</span>
       {firstRun.resumeFromStep && <span className="text-sm text-text-secondary">Resumed from <Code>{firstRun.resumeFromStep}</Code></span>}
       {duration && <span className="text-sm text-text-secondary tabular-nums">{duration}</span>}
       {spent && <span className="text-sm text-text-secondary tabular-nums" title={spendTitle(results.some(result => result.costUnknown))}>{spent}</span>}

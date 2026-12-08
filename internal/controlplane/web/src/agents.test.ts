@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { agentSummary, agentTitle, harnessLabel, harnessList, labelList, pipelineAgents, waitingForRunner } from "./agents";
-import { AgentRefSchema, create, pipelineSpec } from "./test-fixtures";
+import { agentSummary, agentTitle, harnessLabel, harnessList, isolationLabel, labelList, pipelineAgents, waitingForRunner } from "./agents";
+import { AgentRefSchema, create, Isolation, pipelineSpec } from "./test-fixtures";
 
 const agentRef = (name: string, harness: string, model = "") => create(AgentRefSchema, { name, harness, model });
 
@@ -30,4 +30,15 @@ test("a queued job says which harnesses and labels it waits for", () => {
   expect(waitingForRunner(["codex"])).toBe("Waiting for a runner with Codex");
   expect(waitingForRunner([], ["macos"])).toBe("Waiting for a runner with label macos");
   expect(waitingForRunner(["codex"], ["arm64", "macos"])).toBe("Waiting for a runner with Codex and labels arm64 and macos");
+});
+
+test("a queued job says which isolation it waits for, and a runner which it gives", () => {
+  expect(waitingForRunner([], [], Isolation.GVISOR)).toBe("Waiting for a runner with at least gVisor isolation");
+  expect(waitingForRunner(["codex"], ["gpu"], Isolation.MICROVM)).toBe("Waiting for a runner with Codex and label gpu and at least microVM isolation");
+  expect(waitingForRunner([], [], Isolation.NONE), "every runner gives none").toBe("Waiting for a runner");
+  expect(waitingForRunner([], [], Isolation.UNSPECIFIED)).toBe("Waiting for a runner");
+  expect([Isolation.NONE, Isolation.PROCESS, Isolation.CONTAINER, Isolation.GVISOR, Isolation.MICROVM].map(level => isolationLabel(level))).toStrictEqual([
+    "No isolation", "Process isolation", "Container isolation", "gVisor isolation", "MicroVM isolation",
+  ]);
+  expect(isolationLabel(Isolation.UNSPECIFIED)).toBe("");
 });

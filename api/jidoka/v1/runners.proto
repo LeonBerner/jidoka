@@ -64,6 +64,28 @@ message Runner {
   google.protobuf.Timestamp last_contact = 7;
   // jobs are the runs the runner holds now.
   repeated RunnerJob jobs = 8;
+  // isolation is how strongly the runner keeps a run from its host. It takes
+  // only runs whose pipeline needs no stronger isolation.
+  Isolation isolation = 9;
+}
+
+// Isolation is how strongly a runner keeps a run from the machine it runs on,
+// weakest first. A runner gives one level, and a pipeline can need one.
+enum Isolation {
+  // ISOLATION_UNSPECIFIED means isolation is not what is meant, such as for
+  // runs that wait for something else.
+  ISOLATION_UNSPECIFIED = 0;
+  // ISOLATION_NONE means steps run as plain processes of the runner's user.
+  ISOLATION_NONE = 1;
+  // ISOLATION_PROCESS means each step's processes are confined, as macOS
+  // Seatbelt confines them.
+  ISOLATION_PROCESS = 2;
+  // ISOLATION_CONTAINER means each run has its own container on a shared kernel.
+  ISOLATION_CONTAINER = 3;
+  // ISOLATION_GVISOR means each run has its own container under gVisor.
+  ISOLATION_GVISOR = 4;
+  // ISOLATION_MICROVM means each run has its own virtual machine.
+  ISOLATION_MICROVM = 5;
 }
 
 // RunnerJob is one run a runner is doing, with the step it is on and the last
@@ -120,8 +142,8 @@ message RunQueue {
   repeated BlockedRuns blocked = 3;
 }
 
-// BlockedRuns is how many queued runs wait for a runner with these harnesses
-// and host labels, none of which an online runner has.
+// BlockedRuns is how many queued runs wait for a runner with these harnesses,
+// host labels and isolation, which no online runner has together.
 message BlockedRuns {
   // harnesses names the harnesses the runs need and no online runner has.
   repeated string harnesses = 1;
@@ -129,6 +151,10 @@ message BlockedRuns {
   repeated string labels = 2;
   // waiting is how many queued runs wait for this combination.
   int32 waiting = 3;
+  // isolation is the least isolation the runs need, when the closest online
+  // runner gives less. It is unspecified when isolation is not what they wait
+  // for.
+  Isolation isolation = 4;
 }
 
 // RemoveRunnerRequest names the runner to forget.

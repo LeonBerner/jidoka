@@ -120,7 +120,7 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("labels: %w", err))
 	}
 	hello.Labels = labels
-	if err := s.fleet.RecordRunner(ctx, name, hello.Kind, hello.Harnesses, labels, hello.Slots, hello.Probed); err != nil {
+	if err := s.fleet.RecordRunner(ctx, name, hello); err != nil {
 		return nil, apiError(err)
 	}
 	return &runnerSession{server: s, name: name, hello: hello, held: map[string]string{}}, nil

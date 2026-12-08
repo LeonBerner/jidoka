@@ -2,8 +2,8 @@
 // @generated from file jidoka/v1/runners.proto (package jidoka.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_jidoka_v1_access } from "./access_pb";
@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/runners.proto.
  */
 export const file_jidoka_v1_runners: GenFile = /*@__PURE__*/
-  fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCJdChNMaXN0UnVubmVyc1Jlc3BvbnNlEiIKB3J1bm5lcnMYASADKAsyES5qaWRva2EudjEuUnVubmVyEiIKBXF1ZXVlGAIgASgLMhMuamlkb2thLnYxLlJ1blF1ZXVlIrwBCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2IilAIKCVJ1bm5lckpvYhIOCgZydW5faWQYASABKAkSDgoGam9iX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEi4KCnN0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHN0ZXAYBSABKAkSMwoPc3RlcF9zdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YByABKAkSEAoIcGlwZWxpbmUYCCABKAkSDwoHaGFybmVzcxgJIAEoCRINCgVtb2RlbBgKIAEoCRIjCgZhZ2VudHMYCyADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYiOAoIQWdlbnRSZWYSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJInoKCFJ1blF1ZXVlEg8KB3dhaXRpbmcYASABKAUSNAoQb2xkZXN0X3F1ZXVlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoHYmxvY2tlZBgDIAMoCzIWLmppZG9rYS52MS5CbG9ja2VkUnVucyJBCgtCbG9ja2VkUnVucxIRCgloYXJuZXNzZXMYASADKAkSDgoGbGFiZWxzGAIgAygJEg8KB3dhaXRpbmcYAyABKAUiIwoTUmVtb3ZlUnVubmVyUmVxdWVzdBIMCgRuYW1lGAEgASgJIhYKFFJlbW92ZVJ1bm5lclJlc3BvbnNlMr0BCg1SdW5uZXJTZXJ2aWNlElUKC0xpc3RSdW5uZXJzEh0uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0UnVubmVyc1Jlc3BvbnNlIgeQAgGItRgCElUKDFJlbW92ZVJ1bm5lchIeLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXF1ZXN0Gh8uamlkb2thLnYxLlJlbW92ZVJ1bm5lclJlc3BvbnNlIgSItRgEQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
+  fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCJdChNMaXN0UnVubmVyc1Jlc3BvbnNlEiIKB3J1bm5lcnMYASADKAsyES5qaWRva2EudjEuUnVubmVyEiIKBXF1ZXVlGAIgASgLMhMuamlkb2thLnYxLlJ1blF1ZXVlIuUBCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbiKUAgoJUnVubmVySm9iEg4KBnJ1bl9pZBgBIAEoCRIOCgZqb2JfaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSLgoKc3RhcnRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEc3RlcBgFIAEoCRIzCg9zdGVwX3N0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFjdGlvbhgHIAEoCRIQCghwaXBlbGluZRgIIAEoCRIPCgdoYXJuZXNzGAkgASgJEg0KBW1vZGVsGAogASgJEiMKBmFnZW50cxgLIAMoCzITLmppZG9rYS52MS5BZ2VudFJlZiI4CghBZ2VudFJlZhIMCgRuYW1lGAEgASgJEg8KB2hhcm5lc3MYAiABKAkSDQoFbW9kZWwYAyABKAkiegoIUnVuUXVldWUSDwoHd2FpdGluZxgBIAEoBRI0ChBvbGRlc3RfcXVldWVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgdibG9ja2VkGAMgAygLMhYuamlkb2thLnYxLkJsb2NrZWRSdW5zImoKC0Jsb2NrZWRSdW5zEhEKCWhhcm5lc3NlcxgBIAMoCRIOCgZsYWJlbHMYAiADKAkSDwoHd2FpdGluZxgDIAEoBRInCglpc29sYXRpb24YBCABKA4yFC5qaWRva2EudjEuSXNvbGF0aW9uIiMKE1JlbW92ZVJ1bm5lclJlcXVlc3QSDAoEbmFtZRgBIAEoCSIWChRSZW1vdmVSdW5uZXJSZXNwb25zZSqXAQoJSXNvbGF0aW9uEhkKFUlTT0xBVElPTl9VTlNQRUNJRklFRBAAEhIKDklTT0xBVElPTl9OT05FEAESFQoRSVNPTEFUSU9OX1BST0NFU1MQAhIXChNJU09MQVRJT05fQ09OVEFJTkVSEAMSFAoQSVNPTEFUSU9OX0dWSVNPUhAEEhUKEUlTT0xBVElPTl9NSUNST1ZNEAUyvQEKDVJ1bm5lclNlcnZpY2USVQoLTGlzdFJ1bm5lcnMSHS5qaWRva2EudjEuTGlzdFJ1bm5lcnNSZXF1ZXN0Gh4uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVzcG9uc2UiB5ACAYi1GAISVQoMUmVtb3ZlUnVubmVyEh4uamlkb2thLnYxLlJlbW92ZVJ1bm5lclJlcXVlc3QaHy5qaWRva2EudjEuUmVtb3ZlUnVubmVyUmVzcG9uc2UiBIi1GARCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
  * ListRunnersRequest has no fields.
@@ -127,6 +127,14 @@ export type Runner = Message<"jidoka.v1.Runner"> & {
    * @generated from field: repeated jidoka.v1.RunnerJob jobs = 8;
    */
   jobs: RunnerJob[];
+
+  /**
+   * isolation is how strongly the runner keeps a run from its host. It takes
+   * only runs whose pipeline needs no stronger isolation.
+   *
+   * @generated from field: jidoka.v1.Isolation isolation = 9;
+   */
+  isolation: Isolation;
 };
 
 /**
@@ -306,8 +314,8 @@ export const RunQueueSchema: GenMessage<RunQueue> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 5);
 
 /**
- * BlockedRuns is how many queued runs wait for a runner with these harnesses
- * and host labels, none of which an online runner has.
+ * BlockedRuns is how many queued runs wait for a runner with these harnesses,
+ * host labels and isolation, which no online runner has together.
  *
  * @generated from message jidoka.v1.BlockedRuns
  */
@@ -332,6 +340,15 @@ export type BlockedRuns = Message<"jidoka.v1.BlockedRuns"> & {
    * @generated from field: int32 waiting = 3;
    */
   waiting: number;
+
+  /**
+   * isolation is the least isolation the runs need, when the closest online
+   * runner gives less. It is unspecified when isolation is not what they wait
+   * for.
+   *
+   * @generated from field: jidoka.v1.Isolation isolation = 4;
+   */
+  isolation: Isolation;
 };
 
 /**
@@ -377,6 +394,64 @@ export type RemoveRunnerResponse = Message<"jidoka.v1.RemoveRunnerResponse"> & {
  */
 export const RemoveRunnerResponseSchema: GenMessage<RemoveRunnerResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 8);
+
+/**
+ * Isolation is how strongly a runner keeps a run from the machine it runs on,
+ * weakest first. A runner gives one level, and a pipeline can need one.
+ *
+ * @generated from enum jidoka.v1.Isolation
+ */
+export enum Isolation {
+  /**
+   * ISOLATION_UNSPECIFIED means isolation is not what is meant, such as for
+   * runs that wait for something else.
+   *
+   * @generated from enum value: ISOLATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * ISOLATION_NONE means steps run as plain processes of the runner's user.
+   *
+   * @generated from enum value: ISOLATION_NONE = 1;
+   */
+  NONE = 1,
+
+  /**
+   * ISOLATION_PROCESS means each step's processes are confined, as macOS
+   * Seatbelt confines them.
+   *
+   * @generated from enum value: ISOLATION_PROCESS = 2;
+   */
+  PROCESS = 2,
+
+  /**
+   * ISOLATION_CONTAINER means each run has its own container on a shared kernel.
+   *
+   * @generated from enum value: ISOLATION_CONTAINER = 3;
+   */
+  CONTAINER = 3,
+
+  /**
+   * ISOLATION_GVISOR means each run has its own container under gVisor.
+   *
+   * @generated from enum value: ISOLATION_GVISOR = 4;
+   */
+  GVISOR = 4,
+
+  /**
+   * ISOLATION_MICROVM means each run has its own virtual machine.
+   *
+   * @generated from enum value: ISOLATION_MICROVM = 5;
+   */
+  MICROVM = 5,
+}
+
+/**
+ * Describes the enum jidoka.v1.Isolation.
+ */
+export const IsolationSchema: GenEnum<Isolation> = /*@__PURE__*/
+  enumDesc(file_jidoka_v1_runners, 0);
 
 /**
  * RunnerService is the fleet of runners: the machines and clusters that take

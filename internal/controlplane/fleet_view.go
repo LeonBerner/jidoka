@@ -54,20 +54,20 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	return fleetView{Runners: runners, Jobs: jobs, Queue: queue}, nil
 }
 
-// blocked groups the queued runs that no online runner can take by the
-// harnesses and host labels they wait for. specs counts the queued runs by
-// pipeline and job-level overrides.
+// blocked groups the queued runs that no online runner can take by what they
+// wait for: harnesses, host labels and isolation. specs counts the queued runs
+// by pipeline and job-level overrides.
 func (s *Server) blocked(runners []fleet.Runner, specs []jobstore.QueuedSpec) []runstore.HarnessWait {
 	online := s.onlineRunners(runners)
 	byMissing := map[string]*runstore.HarnessWait{}
 	for _, spec := range specs {
-		missingH, missingL := waitingForFrom(s.state().factory, online, spec.Pipeline, spec.Harness, spec.Model, spec.RunsOn)
-		if len(missingH) == 0 && len(missingL) == 0 {
+		missing := waitingForFrom(s.state().factory, online, spec.Pipeline, spec.Harness, spec.Model, spec.RunsOn)
+		if missing.count() == 0 {
 			continue
 		}
-		key := strings.Join(missingH, ",") + "|" + strings.Join(missingL, ",")
+		key := strings.Join(missing.harnesses, ",") + "|" + strings.Join(missing.labels, ",") + "|" + missing.isolation.String()
 		if byMissing[key] == nil {
-			byMissing[key] = &runstore.HarnessWait{Harnesses: missingH, Labels: missingL}
+			byMissing[key] = &runstore.HarnessWait{Harnesses: missing.harnesses, Labels: missing.labels, Isolation: missing.isolation}
 		}
 		byMissing[key].Waiting += spec.Waiting
 	}
@@ -94,64 +94,84 @@ func (s *Server) onlineRunners(runners []fleet.Runner) []fleet.Runner {
 	return online
 }
 
-// waitingForFrom names the harnesses and runs_on labels that keep every online
-// runner from taking a job of this pipeline and job-level overrides. Both are
-// empty when an online runner can take one, when no runner is online, or when
-// the pipeline is gone, since such a job is claimed only to fail.
-func waitingForFrom(loaded *factory.Factory, online []fleet.Runner, pipelineName, harnessName, model string, jobRunsOn []string) (missingH, missingL []string) {
+// needs is what a run asks of a runner: the harnesses its agents run, the host
+// labels of its runs_on, and the least isolation its pipeline names. What a
+// runner lacks of them is a needs too, empty when it lacks nothing.
+type needs struct {
+	harnesses []string
+	labels    []string
+	isolation runnerv1.Isolation
+}
+
+// count is how many things n names.
+func (n needs) count() int {
+	count := len(n.harnesses) + len(n.labels)
+	if n.isolation != runnerv1.IsolationNone {
+		count++
+	}
+	return count
+}
+
+// lackedBy is what runner lacks of n. A runner that did not report its
+// harnesses, such as a Kubernetes runner, may have any harness, but must still
+// advertise every label and give enough isolation.
+func (n needs) lackedBy(runner fleet.Runner) needs {
+	var lacks needs
+	for _, label := range n.labels {
+		if !slices.Contains(runner.Labels, label) {
+			lacks.labels = append(lacks.labels, label)
+		}
+	}
+	if runner.Probed {
+		for _, name := range n.harnesses {
+			if !slices.Contains(runner.Harnesses, name) {
+				lacks.harnesses = append(lacks.harnesses, name)
+			}
+		}
+	}
+	if !runner.Isolation.Covers(n.isolation) {
+		lacks.isolation = n.isolation
+	}
+	return lacks
+}
+
+// waitingForFrom is what keeps every online runner from taking a job of this
+// pipeline and job-level overrides. It is empty when an online runner can take
+// one, when no runner is online, or when the pipeline is gone, since such a
+// job is claimed only to fail.
+func waitingForFrom(loaded *factory.Factory, online []fleet.Runner, pipelineName, harnessName, model string, jobRunsOn []string) needs {
 	if loaded == nil {
-		return nil, nil
+		return needs{}
 	}
 	pipeline, ok := loaded.Pipeline(pipelineName)
 	if !ok {
-		return nil, nil
+		return needs{}
 	}
-	needsHarnesses := loaded.Needs(pipeline.WithOverride(harnessName, model))
-	needsLabels := engine.EffectiveRunsOn(pipeline, jobRunsOn)
-	return missingRequirements(online, needsHarnesses, needsLabels)
+	return missingRequirements(online, needs{
+		harnesses: loaded.Needs(pipeline.WithOverride(harnessName, model)),
+		labels:    engine.EffectiveRunsOn(pipeline, jobRunsOn),
+		isolation: pipeline.Isolation,
+	})
 }
 
-// missingHarnesses names the harnesses in needs that the closest online runner
-// lacks.
-func missingHarnesses(online []fleet.Runner, needs []string) []string {
-	missingH, _ := missingRequirements(online, needs, nil)
-	return missingH
-}
-
-// missingRequirements names the harnesses and host labels that the closest
-// online runner lacks, the fewest total missing items (preferring runners with
-// fewer missing labels on a tie). Both are nil when an online runner satisfies
-// every requirement, or when no runner is online. A runner that did not report
-// its harnesses, such as a Kubernetes runner, may have any harness, but must
-// still advertise every required runs_on label.
-func missingRequirements(online []fleet.Runner, needsHarnesses, needsLabels []string) (fewestH, fewestL []string) {
-	bestTotal := -1
+// missingRequirements is what the closest online runner lacks of want: the
+// runner that lacks the fewest things, preferring one that lacks fewer labels
+// on a tie. It is empty when an online runner has everything, or when no
+// runner is online.
+func missingRequirements(online []fleet.Runner, want needs) needs {
+	var fewest needs
+	best := -1
 	for _, runner := range online {
-		var missingL []string
-		for _, label := range needsLabels {
-			if !slices.Contains(runner.Labels, label) {
-				missingL = append(missingL, label)
-			}
-		}
-		var missingH []string
-		if runner.Probed {
-			for _, name := range needsHarnesses {
-				if !slices.Contains(runner.Harnesses, name) {
-					missingH = append(missingH, name)
-				}
-			}
-		}
-		total := len(missingH) + len(missingL)
+		lacks := want.lackedBy(runner)
+		total := lacks.count()
 		if total == 0 {
-			return nil, nil
+			return needs{}
 		}
-		if bestTotal < 0 || total < bestTotal || (total == bestTotal && len(missingL) < len(fewestL)) {
-			bestTotal = total
-			fewestH = missingH
-			fewestL = missingL
+		if best < 0 || total < best || (total == best && len(lacks.labels) < len(fewest.labels)) {
+			best, fewest = total, lacks
 		}
 	}
-	return fewestH, fewestL
+	return fewest
 }
 
 // currentAgents names the agents a running job's current step runs.

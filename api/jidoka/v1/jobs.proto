@@ -436,6 +436,10 @@ message GetJobResponse {
   // are not delivered yet or ended with an error, oldest first. Messages that
   // arrived are left out.
   repeated Delivery deliveries = 9;
+  // waiting_for_isolation is the least isolation the job's pipeline needs,
+  // when it keeps a queued run from starting because the closest online runner
+  // gives less. It is unspecified otherwise.
+  Isolation waiting_for_isolation = 10;
 }
 
 // Delivery is a message Jidoka sends outside itself for a job, such as a

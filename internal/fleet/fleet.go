@@ -9,6 +9,7 @@ import (
 	"errors"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
@@ -37,6 +38,8 @@ type Runner struct {
 	Kind      string
 	Harnesses []string
 	Labels    []string
+	// Isolation is how strongly the runner keeps a run from its host.
+	Isolation runnerv1.Isolation
 	// Probed is true when the runner looked up its harnesses, so a list with
 	// no agent harness means it has none, not that it did not say.
 	Probed      bool

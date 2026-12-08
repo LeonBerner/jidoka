@@ -223,7 +223,9 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		if err != nil {
 			return nil, apiError(err)
 		}
-		response.WaitingForHarnesses, response.WaitingForLabels = waitingForFrom(loaded, s.onlineRunners(runners), record.Agent, record.Harness, record.Model, record.RunsOn)
+		missing := waitingForFrom(loaded, s.onlineRunners(runners), record.Agent, record.Harness, record.Model, record.RunsOn)
+		response.WaitingForHarnesses, response.WaitingForLabels = missing.harnesses, missing.labels
+		response.WaitingForIsolation = neededIsolation(missing.isolation)
 	}
 	return connect.NewResponse(response), nil
 }

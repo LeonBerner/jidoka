@@ -58,7 +58,7 @@ func TestSetupListsWhatIsMissingUntilEveryRequiredCheckPasses(t *testing.T) {
 	if setup.InstallUrl != "https://github.com/apps/jidokaagent/installations/new" || !strings.Contains(check(setup, "GitHub").Detail, "jidokaagent[bot]") {
 		t.Fatalf("setup = %+v", setup)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	added, err := f.addProject(t, "https://github.com/owner/repo/")
@@ -123,7 +123,7 @@ func TestSetupFlagsConfigReposTheAppCannotReach(t *testing.T) {
 func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	f.server.app = fakeApp{broken: true}
@@ -171,7 +171,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	}
 
 	// Stale/offline runner.
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	now = time.Now().UTC().Add(2 * runnerWindow)
@@ -191,28 +191,28 @@ func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	if setup := f.getSetup(t, false); check(setup, "Agents").Name != "" {
 		t.Fatalf("an agents check with no runner online: %+v", check(setup, "Agents"))
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps", "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	setup := f.getSetup(t, false)
 	if agents := check(setup, "Agents"); agents.Ok || agents.Required || !strings.Contains(agents.Detail, "default needs agy and claude") || !strings.Contains(agents.Fix, "Install the missing harness") || strings.Contains(agents.Fix, "runner.yaml") {
 		t.Fatalf("agents = %+v", agents)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps", "agy", "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "agy", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
 		t.Fatalf("agents = %+v", check(setup, "Agents"))
 	}
 	// A runner that looked and found no agents can run none of them.
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if setup := f.getSetup(t, false); check(setup, "Agents").Ok {
 		t.Fatalf("a probed runner with no agents passed: %+v", check(setup, "Agents"))
 	}
 	// One that never looked, from an older Jidoka, is taken to run anything.
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
@@ -226,14 +226,14 @@ func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 		t.Fatalf("agents (missing label only) = %+v", agents)
 	}
 	// When both a harness and a label are missing across pipelines, Fix mentions both.
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps", "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	setup = f.getSetup(t, false)
 	if agents := check(setup, "Agents"); agents.Ok || !strings.Contains(agents.Fix, "harness") || !strings.Contains(agents.Fix, "runner.yaml") || !strings.Contains(agents.Fix, "runs_on") {
 		t.Fatalf("agents (missing harness and label) = %+v", agents)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "mac-mini", "local", []string{"steps", "agy", "claude"}, []string{"macos"}, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"steps", "agy", "claude"}, Labels: []string{"macos"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
@@ -245,7 +245,7 @@ func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
 	f := newFixture(t)
 	f.connect(t)
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	// Up-to-date factory reports no Factory check and no updates.
@@ -292,7 +292,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
 	f := newFixture(t)
 	f.connect(t)
-	if err := f.fleet.RecordRunner(t.Context(), "vm", "local", []string{"steps"}, nil, 1, false); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 

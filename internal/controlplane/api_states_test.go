@@ -74,6 +74,7 @@ func TestEveryEnumValueTheAPISendsHasANameInItsTable(t *testing.T) {
 	checkTable[jidokav1.MergeRisk](t, mergeRisks)
 	checkTable[jidokav1.HistoryKind](t, historyKinds)
 	checkTable[jidokav1.StepKind](t, stepKinds)
+	checkTable[jidokav1.Isolation](t, isolations)
 }
 
 func TestStepStateOfAnUnlistedNameIsUnknownAndOfNoNameIsUnspecified(t *testing.T) {

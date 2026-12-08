@@ -4,7 +4,7 @@ import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesse
 import { SlotMeter } from "@/runners/runner-row";
 import { RunnersPage } from "@/runners/runners-page";
 import { staticHtml } from "./test-dom";
-import { runner, runQueue, UserRole } from "./test-fixtures";
+import { Isolation, runner, runQueue, UserRole } from "./test-fixtures";
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
 
@@ -104,6 +104,30 @@ test("Runners says which harness queued runs wait for, and offers to remove idle
   expect(shared).toMatch(/No online runner has it\./);
   const clear = staticHtml(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 1 }) }));
   expect(clear).not.toMatch(/waiting for a runner with/);
+});
+
+test("Runners shows how strongly each runner isolates a run, and which isolation queued runs wait for", () => {
+  const runners = [
+    runner({ name: "docker-box", kind: "docker", isolation: Isolation.CONTAINER, lastContact: ago(5), jobs: [] }),
+    runner({ name: "mac-mini", kind: "local", isolation: Isolation.NONE, lastContact: ago(5), jobs: [] }),
+  ];
+  const html = staticHtml(React.createElement(RunnersPage, {
+    loaded: true,
+    runners,
+    queue: runQueue({ waiting: 2, blocked: [{ isolation: Isolation.GVISOR, waiting: 2 }] }),
+  }));
+  expect(html).toMatch(/data-runner="docker-box".*data-runner-isolation="true"[^>]*>Container isolation</);
+  expect(html).toMatch(/data-runner="mac-mini".*data-runner-isolation="true"[^>]*>No isolation</);
+  expect(html).toMatch(/2 runs are waiting for a runner with at least gVisor isolation\. No online runner has it\./);
+  expect(html).toMatch(/Connect a runner that gives at least that isolation, or lower the pipeline’s isolation\./);
+  expect(html).not.toMatch(/Install the harness/);
+
+  expect(harnessWaits(runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], isolation: Isolation.MICROVM, waiting: 1 }] }))).toStrictEqual([
+    "1 run is waiting for a runner with Codex and at least microVM isolation",
+  ]);
+  const both = staticHtml(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], isolation: Isolation.MICROVM, waiting: 1 }] }) }));
+  expect(both).toMatch(/No online runner has them\./);
+  expect(both).toMatch(/Install the harness on a runner and restart the runner, or change the pipelines’ agents\. Connect a runner that gives at least that isolation/);
 });
 
 test("Runners shows each runner's label pills and missing label warnings", () => {

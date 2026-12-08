@@ -11,6 +11,7 @@ import (
 	"time"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
@@ -231,8 +232,9 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 }
 
 // harnessCheck says whether an online runner has the harnesses each pipeline's
-// agents need. A runner that did not report harnesses, such as a Kubernetes
-// runner, may have any of them. There is no check while no runner is online.
+// agents need, its runs_on labels and its isolation. A runner that did not
+// report harnesses, such as a Kubernetes runner, may have any of them. There is
+// no check while no runner is online.
 func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
 	online := s.onlineRunners(runners)
 	if len(online) == 0 || loaded == nil {
@@ -245,39 +247,49 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 	}
 	sort.Strings(names)
 	var stuck []string
-	var missingHarness, missingLabel bool
+	var missingHarness, missingLabel, missingIsolation bool
 	for _, name := range names {
 		pipeline := loaded.Pipelines[name]
-		needs := loaded.Needs(pipeline)
-		missingH, missingL := missingRequirements(online, needs, pipeline.RunsOn)
-		if len(missingH) > 0 || len(missingL) > 0 {
-			var parts []string
-			if len(missingH) > 0 {
-				missingHarness = true
-				parts = append(parts, strings.Join(needs, " and "))
-			}
-			if len(missingL) > 0 {
-				missingLabel = true
-				word := "label"
-				if len(pipeline.RunsOn) > 1 {
-					word = "labels"
-				}
-				parts = append(parts, word+" "+strings.Join(pipeline.RunsOn, " and "))
-			}
-			stuck = append(stuck, fmt.Sprintf("%s needs %s", name, strings.Join(parts, " and ")))
+		harnesses := loaded.Needs(pipeline)
+		lacks := missingRequirements(online, needs{harnesses: harnesses, labels: pipeline.RunsOn, isolation: pipeline.Isolation})
+		if lacks.count() == 0 {
+			continue
 		}
+		var parts []string
+		if len(lacks.harnesses) > 0 {
+			missingHarness = true
+			parts = append(parts, strings.Join(harnesses, " and "))
+		}
+		if len(lacks.labels) > 0 {
+			missingLabel = true
+			word := "label"
+			if len(pipeline.RunsOn) > 1 {
+				word = "labels"
+			}
+			parts = append(parts, word+" "+strings.Join(pipeline.RunsOn, " and "))
+		}
+		if lacks.isolation != runnerv1.IsolationNone {
+			missingIsolation = true
+			parts = append(parts, "isolation "+lacks.isolation.String())
+		}
+		stuck = append(stuck, fmt.Sprintf("%s needs %s", name, strings.Join(parts, " and ")))
 	}
 	if len(stuck) > 0 {
 		check.Ok = false
 		check.Detail = "No online runner can run these pipelines, so their jobs wait: " + strings.Join(stuck, "; ") + "."
+		var fixes []string
 		switch {
 		case missingHarness && missingLabel:
-			check.Fix = "Install the missing harness or add the missing labels in runner.yaml and restart the runner, or update the pipelines' agents and runs_on."
+			fixes = append(fixes, "Install the missing harness or add the missing labels in runner.yaml and restart the runner, or update the pipelines' agents and runs_on.")
 		case missingLabel:
-			check.Fix = "Add the missing labels in runner.yaml and restart the runner, or update the pipelines' runs_on."
-		default:
-			check.Fix = "Install the missing harness on a runner and restart it, or change the pipelines' agents."
+			fixes = append(fixes, "Add the missing labels in runner.yaml and restart the runner, or update the pipelines' runs_on.")
+		case missingHarness:
+			fixes = append(fixes, "Install the missing harness on a runner and restart it, or change the pipelines' agents.")
 		}
+		if missingIsolation {
+			fixes = append(fixes, "Connect a runner with at least the isolation the pipelines need, or lower their isolation.")
+		}
+		check.Fix = strings.Join(fixes, " ")
 		check.Link = docs + "runners.md"
 	}
 	return check, true
