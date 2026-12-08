@@ -103,7 +103,6 @@ type Querier interface {
 	ListRepos(ctx context.Context) ([]string, error)
 	// The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
 	ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error)
-	ListTimedOutGateJobs(ctx context.Context, arg ListTimedOutGateJobsParams) ([]string, error)
 	// The human touches of each of a JSON array of jobs.
 	ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error)
 	// The jobs of a source that are working or waiting, with the request that made each.

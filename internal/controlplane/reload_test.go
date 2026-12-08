@@ -91,7 +91,7 @@ github:
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	runners := fleet.New(db, runStore)
-	stores := Stores{Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	stores := Stores{Workflows: loadedCfg.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
 	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)
@@ -354,7 +354,6 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 	writeFile(t, rf.configPath, `server:
   listen: 127.0.0.1:9999
   database: .jidoka/other.db
-  orchestrator: durable
   factory: factory
   default_pipeline: default
   tls_cert: cert.pem
@@ -371,7 +370,7 @@ github:
 	if status != http.StatusOK {
 		t.Fatalf("reload failed: %d %q", status, errMsg)
 	}
-	wantRestart := []string{"server.listen", "server.database", "server.orchestrator", "server.tls_cert", "server.tls_key"}
+	wantRestart := []string{"server.listen", "server.database", "server.tls_cert", "server.tls_key"}
 	if !slices.Equal(res.RestartNeeded, wantRestart) {
 		t.Fatalf("restart_needed = %v, want %v", res.RestartNeeded, wantRestart)
 	}
@@ -381,7 +380,7 @@ github:
 
 	// Restart-only fields kept their startup values on the live server.
 	cur := rf.server.state().config.Server
-	if cur.Listen != origState.Listen || cur.Database != origState.Database || cur.Orchestrator != origState.Orchestrator || cur.TLSCert != origState.TLSCert || cur.TLSKey != origState.TLSKey {
+	if cur.Listen != origState.Listen || cur.Database != origState.Database || cur.TLSCert != origState.TLSCert || cur.TLSKey != origState.TLSKey {
 		t.Fatalf("restart-only settings were mutated: got %+v, want %+v", cur, origState)
 	}
 
@@ -408,9 +407,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, t1.ID)
 	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-1 = %d %s", resp.StatusCode, body)
@@ -430,9 +427,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, t2.ID)
 
 	// Job 3: created before reload but not yet queued, using the "default" pipeline (which will be edited in reload).
 	t3, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
@@ -496,9 +491,7 @@ github:
 
 	// Job 3 was created before the reload but its run is queued after it, so it
 	// runs the reloaded definition.
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, t3.ID)
 	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-3 = %d %s", resp.StatusCode, body)
@@ -518,9 +511,7 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, t4.ID)
 	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll job-4 = %d %s", resp.StatusCode, body)
@@ -733,9 +724,7 @@ github:
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, rf.server.engine, tk.ID)
 
 		reloadConfigV2(t, rf)
 		if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
@@ -759,9 +748,7 @@ github:
 			t.Fatalf("post-rerun steps = %v, want [work-v2]", names)
 		}
 
-		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, rf.server.engine, tk.ID)
 		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
@@ -783,9 +770,7 @@ github:
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, rf.server.engine, tk.ID)
 
 		reloadConfigV2(t, rf)
 		if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
@@ -804,9 +789,7 @@ github:
 			t.Fatalf("post-rerun steps = %v, want [work-v2]", names)
 		}
 
-		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, rf.server.engine, tk.ID)
 		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
@@ -828,9 +811,7 @@ github:
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, rf.server.engine, tk.ID)
 
 		// Runner claims and completes the pre-reload run.
 		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
@@ -860,9 +841,7 @@ github:
 		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
 			t.Fatalf("post-reply steps = %v, want [work-v2]", names)
 		}
-		if err := rf.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, rf.server.engine, tk.ID)
 		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("poll reply = %d %s", resp.StatusCode, body)
@@ -924,9 +903,7 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, tReview.ID, tLegacy.ID, tDefault.ID)
 
 	// Reload: swap harness needs (default -> codex, review -> claude) and remove legacy.
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: code\n    agent: reviewer\n")
@@ -978,9 +955,7 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, tNewDefault.ID)
 	if got := waitingFor(tNewDefault.ID); !slices.Equal(got, []string{"codex"}) {
 		t.Fatalf("new default waiting_for = %v, want [codex]", got)
 	}
@@ -992,9 +967,7 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	if _, err := rf.rerunJob(t, tReview.ID, "", rf.token); err != nil {
 		t.Fatalf("rerun review: %v", err)
 	}
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, tReview.ID)
 	if got := waitingFor(tReview.ID); len(got) != 0 {
 		t.Fatalf("rerun review waiting_for = %v, want empty", got)
 	}

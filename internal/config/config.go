@@ -51,12 +51,6 @@ const (
 	// MaxRetentionDays caps each of the server's retention settings.
 	MaxRetentionDays = 3650
 
-	// OrchestratorBuiltin and OrchestratorDurable are what server.orchestrator
-	// may name: the engine's own loops, the default, or a DBOS workflow for
-	// each job (ADR 0013).
-	OrchestratorBuiltin = "builtin"
-	OrchestratorDurable = "durable"
-
 	// DatabaseURLEnv overrides server.database with a PostgreSQL connection URL
 	// (or SQLite file path) from the environment.
 	DatabaseURLEnv = "DATABASE_URL"
@@ -120,7 +114,6 @@ type Server struct {
 	PublicURL               string `yaml:"public_url"`
 	TrustedProxyHops        int    `yaml:"trusted_proxy_hops"`
 	Database                string `yaml:"database"`
-	Orchestrator            string `yaml:"orchestrator"`
 	Factory                 string `yaml:"factory"`
 	DefaultPipeline         string `yaml:"default_pipeline"`
 	RunTimeout              string `yaml:"run_timeout"`
@@ -601,13 +594,6 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	server.DefaultPipeline = strings.TrimSpace(server.DefaultPipeline)
 	if server.DefaultPipeline == "" {
 		server.DefaultPipeline = defaultPipeline
-	}
-	switch server.Orchestrator = strings.TrimSpace(server.Orchestrator); server.Orchestrator {
-	case "":
-		server.Orchestrator = OrchestratorBuiltin
-	case OrchestratorBuiltin, OrchestratorDurable:
-	default:
-		return Server{}, fmt.Errorf("server.orchestrator must be %s or %s, not %q", OrchestratorBuiltin, OrchestratorDurable, server.Orchestrator)
 	}
 	server.runTimeout = defaultRunTimeout
 	if server.RunTimeout != "" {

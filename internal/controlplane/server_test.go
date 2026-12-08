@@ -17,6 +17,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/fleet"
@@ -100,14 +101,23 @@ func (f *fixture) call(t *testing.T, method, path, token string, body any) (*htt
 	return response, data
 }
 
+// advance takes one step of each job's workflow, as the leader does.
+func advance(t *testing.T, e *engine.Engine, jobIDs ...string) {
+	t.Helper()
+	for _, id := range jobIDs {
+		if _, err := e.Advance(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 	t.Helper()
-	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"}); err != nil {
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, job.ID)
 	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("poll = %d: %s", response.StatusCode, body)
@@ -389,9 +399,7 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, server.engine, job.ID)
 	pollBody, _ := json.Marshal(runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	pollReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runners/poll", bytes.NewReader(pollBody))
 	pollReq.Header.Set("Authorization", "Bearer "+token)

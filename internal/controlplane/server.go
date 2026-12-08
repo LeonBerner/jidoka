@@ -68,13 +68,10 @@ type Server struct {
 	// factory field is the factory loaded from disk.
 	factoryStore *factory.Store
 	engine       *engine.Engine
-	// orchestrator starts, signals and cancels jobs: the engine, or the durable
-	// orchestrator when server.orchestrator names it.
+	// orchestrator starts, signals and cancels jobs.
 	orchestrator orchestrator.Orchestrator
-	// drive moves the jobs on the leader: the engine's loops, or the durable
-	// orchestrator's workflows.
-	drive func(context.Context)
-	// durable is the durable orchestrator, or nil.
+	// durable is the orchestrator: it runs each job as a DBOS workflow on the
+	// leader (ADR 0013).
 	durable  *engine.Durable
 	intake   *sources.Intake
 	schedule *sources.Schedule
@@ -214,12 +211,15 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 // Stores are the modules the control plane serves, all opened on one database.
 // A test that serves none of a module leaves it nil.
 type Stores struct {
-	Jobs     *jobstore.Store
-	Runs     *runstore.Store
-	Leases   *database.Leases
-	Identity *identity.Store
-	Fleet    *fleet.Store
-	Factory  *factory.Store
+	// Workflows is the database DBOS keeps the jobs' workflows in: Jidoka's
+	// own, as server.database names it, a SQLite file or a PostgreSQL URL.
+	Workflows string
+	Jobs      *jobstore.Store
+	Runs      *runstore.Store
+	Leases    *database.Leases
+	Identity  *identity.Store
+	Fleet     *fleet.Store
+	Factory   *factory.Store
 }
 
 func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
@@ -299,16 +299,11 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	var orchestrate orchestrator.Orchestrator = jobEngine
-	drive := jobEngine.Run
-	var durable *engine.Durable
-	if jidokaConfig.Server.Orchestrator == config.OrchestratorDurable {
-		if durable, err = engine.NewDurable(jobEngine, jidokaConfig.Server.Database); err != nil {
-			return nil, err
-		}
-		orchestrate, drive = durable, durable.Run
+	durable, err := engine.NewDurable(jobEngine, stores.Workflows)
+	if err != nil {
+		return nil, err
 	}
-	intake.Orchestrator = orchestrate
+	intake.Orchestrator = durable
 	schedule := sources.NewSchedule(store, stores.Factory, loaded.Automations, log)
 	schedule.Intake = intake
 	server = &Server{
@@ -328,8 +323,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		fleet:                stores.Fleet,
 		factoryStore:         stores.Factory,
 		engine:               jobEngine,
-		orchestrator:         orchestrate,
-		drive:                drive,
+		orchestrator:         durable,
 		durable:              durable,
 		forges:               forges,
 		intake:               intake,
@@ -695,9 +689,7 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 
 // Serve runs the API and the engine until ctx ends.
 func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
-	if s.durable != nil {
-		defer s.durable.Close()
-	}
+	defer s.durable.Close()
 	cfg := s.state().config
 	listener, err := net.Listen("tcp", cfg.Server.Listen)
 	if err != nil {

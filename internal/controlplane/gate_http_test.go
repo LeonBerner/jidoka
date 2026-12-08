@@ -480,9 +480,7 @@ steps:
 			t.Fatalf("run %s: %v", key, err)
 		}
 		created := response.Job
-		if err := srv.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, srv.engine, created.Id)
 		runReq, err := srv.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || runReq == nil {
 			t.Fatalf("assign = %+v, err = %v", runReq, err)
@@ -527,9 +525,7 @@ steps:
 	if _, err := f.approveGate(t, tUpdated.ID, "go", f.token); err != nil {
 		t.Fatalf("approve after next-step update: %v", err)
 	}
-	if err := srv.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, srv.engine, tUpdated.ID)
 	resumed, err := srv.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || resumed == nil {
 		t.Fatalf("assign resumed = %+v, err = %v", resumed, err)

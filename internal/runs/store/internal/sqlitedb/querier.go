@@ -45,7 +45,6 @@ type Querier interface {
 	InsertPatch(ctx context.Context, arg InsertPatchParams) error
 	InsertRun(ctx context.Context, arg InsertRunParams) error
 	InsertStage(ctx context.Context, arg InsertStageParams) error
-	ListActiveAgentJobs(ctx context.Context, arg ListActiveAgentJobsParams) ([]string, error)
 	// The stages that ran an agent and were not skipped, of the runs ListEndedRuns lists, in
 	// the same order.
 	ListEndedAgentStages(ctx context.Context, arg ListEndedAgentStagesParams) ([]ListEndedAgentStagesRow, error)

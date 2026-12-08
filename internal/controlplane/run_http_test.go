@@ -139,9 +139,7 @@ func TestJobShowsProgressTokensAndCost(t *testing.T) {
 	if detail := f.jobDetail(t, created.Id); detail.Figures.Tokens != 0 || detail.Figures.CostUsd != nil {
 		t.Fatalf("created = %v", detail)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, created.Id)
 	claimed := start.Add(time.Minute)
 	f.store.SetClock(func() time.Time { return claimed })
 	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
@@ -186,9 +184,7 @@ func TestJobCostMatchesJobFigures(t *testing.T) {
 	created := f.run(t, "linear:ENG-149")
 	finish := func(cost *float64) {
 		t.Helper()
-		if err := f.server.engine.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, f.server.engine, created.Id)
 		response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 		var run runnerv1.RunRequest
 		if response.StatusCode != http.StatusOK || json.Unmarshal(body, &run) != nil {
@@ -379,9 +375,7 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 	}
 
 	// Polling runner receives declared inputs on RunRequest.Inputs and built-ins on RunRequest.Vars.
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, created.Job.Id)
 	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	var runReq runnerv1.RunRequest
 	if pollResp.StatusCode != http.StatusOK || json.Unmarshal(pollBody, &runReq) != nil {

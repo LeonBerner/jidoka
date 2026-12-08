@@ -402,15 +402,13 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 }
 
 func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
-	t.Run("missing pipeline in Tick", func(t *testing.T) {
+	t.Run("missing pipeline when its run is queued", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, ""
 		job := newPrivateJob(t, e, "Missing pipeline")
 		delete(e.Factory.Pipelines, "default")
-		if err := e.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		queueRuns(t, e)
 		deliver(t, e)
 		posts := spy.snapshot()
 		if len(posts) != 1 || posts[0].Payload.JobID != job.ID || posts[0].Payload.State != string(jobs.Failed) {
@@ -447,9 +445,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 			return "", errors.New("app not installed")
 		}
 		job := newPrivateJob(t, e, "Token failure")
-		if err := e.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		queueRuns(t, e)
 		if run, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || run != nil {
 			t.Fatalf("run = %v, err = %v", run, err)
 		}

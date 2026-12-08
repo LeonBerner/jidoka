@@ -33,9 +33,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	f.server.engine.Factory = loaded
 
 	job := f.assign(t, "resume-1")
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, job.ID)
 	run1, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run1 == nil {
 		t.Fatalf("run1 = %+v, err = %v", run1, err)
@@ -89,9 +87,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun from_step = %v, err = %v", rerun, err)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, job.ID)
 	run2, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run2 == nil {
 		t.Fatalf("run2 = %+v, err = %v", run2, err)
@@ -119,9 +115,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	if err != nil || full.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("full rerun = %v, err = %v", full, err)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, job.ID)
 	run3, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run3 == nil {
 		t.Fatalf("run3 = %+v, err = %v", run3, err)

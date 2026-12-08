@@ -1698,40 +1698,6 @@ func (q *Queries) ListSourceOutbox(ctx context.Context, arg ListSourceOutboxPara
 	return items, nil
 }
 
-const listTimedOutGateJobs = `-- name: ListTimedOutGateJobs :many
-SELECT id FROM jobs
-WHERE state = ?1 AND gate_timeout_at IS NOT NULL AND gate_timeout_at <= CAST(?2 AS TEXT)
-ORDER BY gate_timeout_at ASC, id ASC
-`
-
-type ListTimedOutGateJobsParams struct {
-	State string
-	Now   string
-}
-
-func (q *Queries) ListTimedOutGateJobs(ctx context.Context, arg ListTimedOutGateJobsParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listTimedOutGateJobs, arg.State, arg.Now)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTrackerJobs = `-- name: ListTrackerJobs :many
 SELECT j.id, e.source_key
 FROM jobs j JOIN job_entries e ON e.job_id = j.id AND e.kind = ?1 AND e.source_key IS NOT NULL

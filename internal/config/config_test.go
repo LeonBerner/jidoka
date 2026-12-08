@@ -25,7 +25,7 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour || server.Orchestrator != OrchestratorBuiltin {
+	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.Database != filepath.Join(directory, ".jidoka", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
@@ -71,7 +71,6 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
   listen: 10.0.0.5:7331
   public_url: https://jidoka.example.com/
   database: data/jobs.db
-  orchestrator: durable
   factory: factory
   default_pipeline: maintainer
   run_timeout: 15m
@@ -95,7 +94,7 @@ notify:
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute || server.Orchestrator != OrchestratorDurable {
+	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
@@ -129,6 +128,7 @@ func TestLoadConfigNamesOldKeys(t *testing.T) {
 		{"workflows:\n  factory: {}\n", "workflows"},
 		{"storage:\n  backend: local\n", "storage"},
 		{"server:\n  max_turns_without_human: 5\n", "max_turns_without_human"},
+		{"server:\n  orchestrator: durable\n", "orchestrator on line 2"},
 	} {
 		path := filepath.Join(t.TempDir(), "config.yaml")
 		writeTestFile(t, path, test.body)
@@ -142,7 +142,6 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 	for _, test := range []struct{ body, want string }{
 		{"server:\n  run_timeout: soon\n", "run_timeout"},
 		{"server:\n  run_timeout: -1m\n", "run_timeout"},
-		{"server:\n  orchestrator: temporal\n", "server.orchestrator must be builtin or durable"},
 		{"server:\n  retention_days: 0\n", "server.retention_days"},
 		{"server:\n  retention_days: -5\n", "server.retention_days"},
 		{"server:\n  retention_days: 3651\n", "server.retention_days"},

@@ -113,7 +113,7 @@ Built and merged:
   `idle_timeout` is stopped. Each pipeline's `retry:` block says how often, and after how
   long a backoff, its jobs run again after a lost runner (three times in all unless it says
   otherwise), a failed or timed-out run (never unless it says so) and a pull request whose
-  checks failed (PR Steward). Both orchestrators wait out the same backoff.
+  checks failed (PR Steward). The job's workflow waits out the backoff.
 
 ## Next
 

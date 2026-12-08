@@ -33,8 +33,8 @@ func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *ru
 	return latest.RunID, latest.Checkpoint, nil
 }
 
-// AwaitsRun reports whether a job is working with no queued or running run,
-// so JobsAwaitingRun lists it. The job and its runs are read in one snapshot.
+// AwaitsRun reports whether a job is working with no queued or running run.
+// The job and its runs are read in one snapshot.
 func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 	awaits := false
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
@@ -47,32 +47,6 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 		return err
 	})
 	return awaits, err
-}
-
-// JobsAwaitingRun lists working jobs with no queued or running agent run.
-// The jobs and the runs are read in one snapshot.
-func (s *Store) JobsAwaitingRun(ctx context.Context) ([]Job, error) {
-	awaiting := []Job{}
-	err := s.inTxReadOnly(ctx, func(tx transaction) error {
-		active, err := s.runs.ActiveAgentJobs(ctx, tx.Tx)
-		if err != nil {
-			return err
-		}
-		working, err := toJobs(tx.ListJobsInState(ctx, string(jobs.Working)))
-		if err != nil {
-			return err
-		}
-		for _, job := range working {
-			if !active[job.ID] {
-				awaiting = append(awaiting, job)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return awaiting, nil
 }
 
 // QueueRun adds an agent run for a working job. The state is read in the same

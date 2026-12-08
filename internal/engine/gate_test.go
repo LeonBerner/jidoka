@@ -23,7 +23,7 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func TestTickExpiresTimedOutGates(t *testing.T) {
+func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	e.now = func() time.Time { return now }
@@ -40,9 +40,7 @@ func TestTickExpiresTimedOutGates(t *testing.T) {
 	})
 
 	now = now.Add(2 * time.Hour)
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, e, expired.ID, future.ID, noTimeout.ID)
 
 	gotExpired, err := e.Store.Job(t.Context(), expired.ID)
 	if err != nil {
@@ -366,9 +364,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 
 		// Lease expiry marks Run 3 as RunInterrupted -> replacement Run 4 still keeps remaining budget.
 		now = now.Add(LeaseDuration + time.Second)
-		if err := e.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		expireLeases(t, e)
 		now = now.Add(time.Minute)
 		req4 := assignRun(t, e)
 		if req4.TimeoutMillis != wantRemaining || req4.ResumeFromStep != "implement" || req4.Checkpoint == nil || req4.Checkpoint.HeadSHA != "abc123" {
@@ -405,9 +401,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work"); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	// Assign must fail the run rather than returning a 0ms RunRequest.
 	req2, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req2 != nil {
@@ -471,10 +465,8 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 		t.Fatalf("Complete(RunWaiting): %v", err)
 	}
 
-	// Runner slot is immediately free: no active run remains and Tick does not re-queue.
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	// Runner slot is immediately free: no active run remains and its step queues none.
+	advance(t, e, job.ID)
 	next, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || next != nil {
 		t.Fatalf("Assign while waiting = (%+v, %v), want nil", next, err)
@@ -708,9 +700,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e1.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e1)
 
 	// Runner A claims and executes up to the gate.
 	req1, err := e1.Assign(t.Context(), "runner-a", []string{runnerv1.StepsHarness}, nil, false)
@@ -772,9 +762,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if _, err := store2.ApproveGate(t.Context(), tk.ID, "alice", "looks great", "implement"); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
-	if err := e2.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e2)
 	req2, err := e2.Assign(t.Context(), "runner-b", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req2 == nil {
 		t.Fatalf("Assign(runner-b) = (%+v, %v)", req2, err)
@@ -935,9 +923,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 // clock gives each gate its timeout from the time the run stopped.
 func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 	t.Helper()
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	for range gates {
 		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
 		if err != nil || request == nil {

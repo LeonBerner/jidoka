@@ -66,9 +66,7 @@ func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *Engine {
 func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	job := newJob(t, first, "api")
-	if err := first.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, first)
 
 	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false)
 	request, err := second.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
@@ -100,15 +98,11 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	before := newJob(t, e, "before")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 
 	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
 	after := newJob(t, e, "after")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 
 	for _, want := range []struct {
 		job   jobstore.Job
@@ -224,9 +218,7 @@ func TestTheSnapshotIsSavedBeforeItsFirstRunIsQueued(t *testing.T) {
 		t.Fatal("the snapshot was saved before any run needed it")
 	}
 	newJob(t, e, "api")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	body, err := e.Snapshots.Snapshot(t.Context(), cfg.hash)
 	if err != nil || string(body) != string(cfg.body) {
 		t.Fatalf("stored snapshot = %q, err = %v", body, err)
@@ -237,14 +229,10 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	old := e.currentConfig()
 	waiting := newJob(t, e, "old")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
 	newJob(t, e, "new")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	current := e.currentConfig()
 	e.Snapshots.SetClock(func() time.Time { return time.Now().Add(2 * factory.SnapshotGrace) })
 
@@ -272,9 +260,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false)
 
 	early := newJob(t, first, "early")
-	if err := first.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, first)
 	// The run ends, so nothing refers to the first replica's snapshot, and
 	// the grace period passes.
 	if _, err := first.Store.Cancel(t.Context(), early.ID, "alice"); err != nil {
@@ -287,9 +273,7 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 
 	// The first replica queues again, though it saved nothing since.
 	late := newJob(t, first, "late")
-	if err := first.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, first)
 	if deleted, err := second.PruneSnapshots(t.Context()); err != nil || deleted != 0 {
 		t.Fatalf("pruned %d, err = %v, a queued run needs its snapshot", deleted, err)
 	}

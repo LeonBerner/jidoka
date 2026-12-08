@@ -573,39 +573,6 @@ func (q *Queries) InsertStage(ctx context.Context, arg InsertStageParams) error 
 	return err
 }
 
-const listActiveAgentJobs = `-- name: ListActiveAgentJobs :many
-SELECT DISTINCT job_id FROM runs WHERE kind = ?1 AND status IN (?2, ?3)
-`
-
-type ListActiveAgentJobsParams struct {
-	Kind    string
-	Queued  string
-	Running string
-}
-
-func (q *Queries) ListActiveAgentJobs(ctx context.Context, arg ListActiveAgentJobsParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listActiveAgentJobs, arg.Kind, arg.Queued, arg.Running)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var job_id string
-		if err := rows.Scan(&job_id); err != nil {
-			return nil, err
-		}
-		items = append(items, job_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEndedAgentStages = `-- name: ListEndedAgentStages :many
 SELECT s.run, s.name, s.state, s.tokens, s.cost, CAST(s.cost_unknown AS BIGINT) AS cost_unknown, s.duration_millis, s.agents
 FROM run_stages s JOIN runs r ON r.id = s.run

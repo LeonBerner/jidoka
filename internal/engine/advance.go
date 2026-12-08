@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -41,14 +40,14 @@ func awaiting(job jobstore.Job) awaited {
 // steps says what a workflow's step does to a job for each thing it waits for,
 // once, and how long the workflow then waits for a wake. After an error, the
 // wait is the one the workflow backs off from.
-var steps = map[awaited]func(*Durable, context.Context, jobstore.Job) (time.Duration, error){
-	awaitRun:    (*Durable).queueRun,
-	awaitPerson: (*Durable).expireGate,
-	awaitPR:     (*Durable).checkPullRequest,
+var steps = map[awaited]func(*Engine, context.Context, jobstore.Job) (time.Duration, error){
+	awaitRun:    (*Engine).queueRun,
+	awaitPerson: (*Engine).expireGate,
+	awaitPR:     (*Engine).checkPullRequest,
 }
 
-// next is what a step tells its workflow to do.
-type next struct {
+// Next is what a step tells its workflow to do.
+type Next struct {
 	// Ended says the job needs its workflow no more.
 	Ended bool `json:"ended,omitempty"`
 	// Wait is how long the workflow waits for a wake before its next step.
@@ -58,83 +57,78 @@ type next struct {
 	Failed bool `json:"failed,omitempty"`
 }
 
-// advanceJob is the step of a job's workflow: it reads the job, does what the
-// job waits for calls for, and tells the workflow what to do next. A step that
-// moves the job on to wait for something else is followed by the next at once.
-func (d *Durable) advanceJob(ctx context.Context, jobID string) next {
-	job, err := d.engine.Store.Job(ctx, jobID)
+// Advance is the step of a job's workflow: it reads the job, does once what
+// the job waits for calls for (queue its run, time out its gate, look at its
+// pull request), and tells the workflow what to do next. A step that moves the
+// job on to wait for something else is followed by the next at once. After an
+// error, Next is the wait the workflow backs off from.
+func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
+	job, err := e.Store.Job(ctx, jobID)
 	if errors.Is(err, jobstore.ErrNotFound) {
-		return next{Ended: true}
+		return Next{Ended: true}, nil
 	}
 	if err != nil {
-		return d.failed(ctx, jobID, tickInterval, err)
+		return Next{Wait: tickInterval}, err
 	}
 	waitingFor := awaiting(job)
 	step, ok := steps[waitingFor]
 	if !ok {
-		return next{Ended: true}
+		return Next{Ended: true}, nil
 	}
-	wait, err := step(d, ctx, job)
+	wait, err := step(e, ctx, job)
 	if err != nil {
-		return d.failed(ctx, jobID, wait, err)
+		return Next{Wait: wait}, err
 	}
-	moved, err := d.engine.Store.Job(ctx, jobID)
+	moved, err := e.Store.Job(ctx, jobID)
 	switch {
 	case err != nil:
-		return d.failed(ctx, jobID, wait, err)
+		return Next{Wait: wait}, err
 	case awaiting(moved) != waitingFor:
-		return next{}
+		return Next{}, nil
 	}
-	return next{Wait: wait}
+	return Next{Wait: wait}, nil
 }
 
-func (d *Durable) failed(ctx context.Context, jobID string, wait time.Duration, err error) next {
-	if ctx.Err() == nil {
-		fmt.Fprintf(d.engine.Log, "jidoka: job %s: %v\n", jobID, err)
-	}
-	return next{Wait: wait, Failed: true}
-}
-
-// queueRun queues a run for a working job that has none going, as Tick does,
-// and waits for the run to end. A job that waits to retry is looked at again
-// once its backoff has passed.
-func (d *Durable) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
-	awaits, err := d.engine.Store.AwaitsRun(ctx, job.ID)
+// queueRun queues a run for a working job that has none going, once the
+// backoff of the retry it waits for has passed, and waits for the run to end.
+// A job that waits to retry is looked at again once its backoff has passed.
+func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
+	awaits, err := e.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {
-		err = d.engine.advance(ctx, job)
+		err = e.advance(ctx, job)
 	}
 	if err != nil {
 		return tickInterval, err
 	}
-	if left, waits := d.engine.waitsToRetry(job); waits && awaits {
-		return min(left, d.recheck), nil
+	if left, waits := e.waitsToRetry(job); waits && awaits {
+		return min(left, e.recheck), nil
 	}
-	return d.recheck, nil
+	return e.recheck, nil
 }
 
-// expireGate times the job's gate out once its deadline passed, as Tick does,
-// and otherwise waits for a person until the deadline.
-func (d *Durable) expireGate(ctx context.Context, job jobstore.Job) (time.Duration, error) {
+// expireGate times the job's gate out once its deadline passed, and otherwise
+// waits for a person until the deadline.
+func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	if job.Gate == nil || job.Gate.TimeoutAt == nil {
-		return d.recheck, nil
+		return e.recheck, nil
 	}
-	now := d.engine.now()
+	now := e.now()
 	if left := job.Gate.TimeoutAt.Sub(now); left > 0 {
-		return min(left, d.recheck), nil
+		return min(left, e.recheck), nil
 	}
-	if _, _, err := d.engine.Store.ExpireGate(ctx, job.ID, now); err != nil {
+	if _, _, err := e.Store.ExpireGate(ctx, job.ID, now); err != nil {
 		return tickInterval, err
 	}
-	return d.recheck, nil
+	return e.recheck, nil
 }
 
-// checkPullRequest looks at the job's pull request once, as CheckPRs does: it
-// records a merge or close, and merges or fails on the checks of one handed
-// over. It looks again after the PR interval.
-func (d *Durable) checkPullRequest(ctx context.Context, job jobstore.Job) (time.Duration, error) {
-	interval := d.engine.prInterval()
-	if d.engine.forges() == nil {
+// checkPullRequest looks at the job's pull request once: it records a merge or
+// close, and merges or fails on the checks of one handed over. It looks again
+// after the PR interval.
+func (e *Engine) checkPullRequest(ctx context.Context, job jobstore.Job) (time.Duration, error) {
+	interval := e.prInterval()
+	if e.forges() == nil {
 		return interval, nil
 	}
-	return interval, d.engine.checkPR(ctx, job)
+	return interval, e.checkPR(ctx, job)
 }

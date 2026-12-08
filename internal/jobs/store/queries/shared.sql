@@ -53,11 +53,6 @@ SELECT * FROM jobs
 WHERE state IN (sqlc.arg(pr_ready), sqlc.arg(failed), sqlc.arg(cancelled)) AND COALESCE(pr_number, 0) > 0 AND (COALESCE(pr_state, '') = '' OR pr_state = CAST(sqlc.arg(pr_open) AS TEXT))
 ORDER BY created_at;
 
--- name: ListTimedOutGateJobs :many
-SELECT id FROM jobs
-WHERE state = sqlc.arg(state) AND gate_timeout_at IS NOT NULL AND gate_timeout_at <= CAST(sqlc.arg(now) AS TEXT)
-ORDER BY gate_timeout_at ASC, id ASC;
-
 -- name: ListProtectedJobs :many
 -- The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 SELECT id FROM jobs

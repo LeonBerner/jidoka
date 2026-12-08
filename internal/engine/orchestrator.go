@@ -8,14 +8,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
 
-var _ orchestrator.Orchestrator = (*Engine)(nil)
-
-// Start records the job. Tick queues its first run.
+// Start records the job. Durable.Start then wakes its workflow.
 func (e *Engine) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error) {
 	return e.Store.CreateJob(ctx, job)
 }
 
-// Signal records what a person or a tracker decided. Tick queues the run it asks for.
+// Signal records what a person or a tracker decided. Durable.Signal then wakes
+// the job's workflow, which queues the run it asks for.
 func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (jobstore.Job, error) {
 	switch s := signal.(type) {
 	case orchestrator.ApproveGate:

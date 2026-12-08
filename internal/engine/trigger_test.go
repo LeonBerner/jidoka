@@ -144,9 +144,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Queue and claim run 1.
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick: %v", err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req1, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req1 == nil || req1.JobID != parent.ID {
 		t.Fatalf("Assign run 1 = %+v, err = %v", req1, err)
@@ -225,9 +223,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Child run assigned to a runner carries ParentJobID (for JIDOKA_PARENT_JOB_ID).
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick for child: %v", err)
-	}
+	engine.AdvanceJobs(t, eng, child1.ID)
 	childReq, err := eng.Assign(ctx, "runner-child", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || childReq == nil || childReq.JobID != child1.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
@@ -240,9 +236,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if _, err := store.ApproveGate(ctx, parent.ID, "alice", "lgtm", "finish"); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick after approve: %v", err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req2, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req2 == nil || req2.JobID != parent.ID || req2.ResumeFromStep != "finish" {
 		t.Fatalf("Assign resumed run = %+v, err = %v", req2, err)
@@ -263,9 +257,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if _, err := store.Rerun(ctx, parent.ID, "alice"); err != nil {
 		t.Fatalf("Rerun: %v", err)
 	}
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick after rerun: %v", err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req3, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req3 == nil || req3.JobID != parent.ID || req3.RunID == req1.RunID {
 		t.Fatalf("Assign rerun = %+v, err = %v", req3, err)
@@ -318,9 +310,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatal(err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, %v", req, err)
@@ -452,9 +442,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		if err != nil || !created {
 			t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
 		}
-		if err := eng.Tick(ctx); err != nil {
-			t.Fatalf("Tick: %v", err)
-		}
+		engine.AdvanceJobs(t, eng, parent.ID)
 		for {
 			req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, []string{"deploy"}, false)
 			if err != nil {
@@ -591,9 +579,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		if _, err := store.ApproveGate(ctx, parent.ID, "alice", "approved", "post-trigger"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
-		if err := eng.Tick(ctx); err != nil {
-			t.Fatalf("Tick: %v", err)
-		}
+		engine.AdvanceJobs(t, eng, parent.ID)
 		var req2 *runnerv1.RunRequest
 		for {
 			assigned, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, []string{"deploy"}, false)
@@ -757,9 +743,7 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := eng.Tick(ctx); err != nil {
-				t.Fatal(err)
-			}
+			engine.AdvanceJobs(t, eng, parent.ID)
 			req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 			if err != nil || req == nil {
 				t.Fatalf("Assign = %+v, %v", req, err)
@@ -815,9 +799,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatal(err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
@@ -905,9 +887,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatal(err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
@@ -973,9 +953,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := eng.Tick(ctx); err != nil {
-			t.Fatal(err)
-		}
+		engine.AdvanceJobs(t, eng, parent.ID)
 		// Reload removes "parent" completely while job is still queued.
 		reloadedFactory := &factory.Factory{
 			Pipelines: map[string]factory.Pipeline{
@@ -1025,9 +1003,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := eng.Tick(ctx); err != nil {
-			t.Fatal(err)
-		}
+		engine.AdvanceJobs(t, eng, parent.ID)
 		req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 		if err != nil || req == nil {
 			t.Fatalf("Assign = %+v, err = %v", req, err)
@@ -1085,9 +1061,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := eng.Tick(ctx); err != nil {
-		t.Fatal(err)
-	}
+	engine.AdvanceJobs(t, eng, parent.ID)
 	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)

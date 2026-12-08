@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -60,25 +59,19 @@ func TestAMergedPRIsRecordedAndThenNoLongerChecked(t *testing.T) {
 	if got := jobOf(t, e, job.ID); got.PRState != jobs.PROpen || got.PRStateAt == nil {
 		t.Fatalf("a job that opened a PR: %+v", got)
 	}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	checkPRs(t, e)
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.PRState != jobs.PROpen {
 		t.Fatalf("still open: %+v", got)
 	}
 	merged := time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
 	if got.State != jobs.Done || got.PRState != jobs.PRMerged || !got.PRStateAt.Equal(merged) || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
 		t.Fatalf("merged: %+v", got)
 	}
 	calls := github.calls
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, e, job.ID)
 	if github.calls != calls {
 		t.Fatalf("a merged PR was checked again: %d calls, then %d", calls, github.calls)
 	}
@@ -87,45 +80,10 @@ func TestAMergedPRIsRecordedAndThenNoLongerChecked(t *testing.T) {
 func TestAClosedPRIsRecordedWithoutAMerge(t *testing.T) {
 	e, github, job := jobWithOpenPR(t)
 	github.pr = forge.PR{Number: 42, Closed: true}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
 	if got.State != jobs.Done || got.PRState != jobs.PRClosed || got.PRStateAt == nil || got.MergedAt != nil {
 		t.Fatalf("closed: %+v", got)
-	}
-}
-
-func TestPRChecksBackOffOnErrorsUpToFiveMinutes(t *testing.T) {
-	e, github, _ := jobWithOpenPR(t)
-	github.err = errors.New("rate limited")
-	log := &bytes.Buffer{}
-	e.Log = log
-	var waits []time.Duration
-	ctx, cancel := context.WithCancel(t.Context())
-	e.sleep = func(_ context.Context, d time.Duration) bool {
-		waits = append(waits, d)
-		if len(waits) == 6 {
-			github.err = nil
-		}
-		if len(waits) == 8 {
-			cancel()
-			return false
-		}
-		return true
-	}
-	e.runPRChecks(ctx)
-	want := []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 5 * time.Minute, 5 * time.Minute, 5 * time.Minute, time.Minute, time.Minute}
-	if len(waits) != len(want) {
-		t.Fatalf("waits = %v", waits)
-	}
-	for index := range want {
-		if waits[index] != want[index] {
-			t.Fatalf("waits = %v, want %v", waits, want)
-		}
-	}
-	if !strings.Contains(log.String(), "rate limited; next check in 2m0s") {
-		t.Fatalf("log:\n%s", log)
 	}
 }
 
@@ -135,9 +93,7 @@ func TestARerunJobIsNotMovedByAnOldPRCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	github.pr = forge.PR{Number: 42, Merged: true}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, e, job.ID)
 	if github.calls != 0 || state(t, e, job.ID) != jobs.Working {
 		t.Fatalf("calls = %d, state = %s", github.calls, state(t, e, job.ID))
 	}
@@ -153,16 +109,12 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 		return reviewsAt(reviewed, reviewed), nil
 	}
 	github.pr = forge.PR{Number: 42, OpenedAt: opened}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	checkPRs(t, e)
 	if len(asked) != 0 {
 		t.Fatalf("an open PR's reviews were read: %v", asked)
 	}
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	checkPRs(t, e)
 	if len(asked) != 1 || asked[0] != "owner/repo#42" {
 		t.Fatalf("reviews read for %v", asked)
 	}
@@ -186,9 +138,7 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 		forge.Review{Login: "alice", SubmittedAt: opened.Add(3 * time.Hour)},
 	)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
-	if err := e.CheckPRs(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	checkPRs(t, e)
 	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
@@ -227,96 +177,11 @@ func TestAMergedPRWaitsWhenItsReviewsCannotBeRead(t *testing.T) {
 		return nil, errors.New("rate limited")
 	}
 	github.pr = forge.PR{Number: 42, Merged: true}
-	if err := e.CheckPRs(t.Context()); err == nil || !strings.Contains(err.Error(), "rate limited") {
+	if _, err := e.Advance(t.Context(), job.ID); err == nil || !strings.Contains(err.Error(), "rate limited") {
 		t.Fatalf("err = %v", err)
 	}
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady {
 		t.Fatalf("the job moved on without its reviews: %+v", got)
-	}
-}
-
-func newRepoPRReady(t *testing.T, e *Engine, repo, key string, prNumber int) jobstore.Job {
-	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "api", Repo: repo, Title: "T " + repo, Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: key,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	prev := fakeForge(e).FindPRFunc
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
-		return &forge.PR{Number: prNumber}, nil
-	}
-	prReady(t, e, job)
-	fakeForge(e).FindPRFunc = prev
-	return job
-}
-
-func TestCheckPRsContinuesPastNonRateLimitFailureOnOtherRepos(t *testing.T) {
-	e := newEngine(t)
-	broken := newRepoPRReady(t, e, "owner/broken", "k1", 10)
-	good := newRepoPRReady(t, e, "owner/good", "k2", 20)
-	alsoBroken := newRepoPRReady(t, e, "owner/missing", "k3", 30)
-
-	merged := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	var checked []string
-	fakeForge(e).FindPRFunc = func(_ context.Context, repo forge.RepoRef, _ string) (*forge.PR, error) {
-		checked = append(checked, repo.String())
-		switch repo.String() {
-		case "owner/broken":
-			return nil, forge.Classify(forge.NotFound, errors.New("gh: Not Found (HTTP 404)"))
-		case "owner/missing":
-			return nil, forge.Classify(forge.Transient, errors.New("the GitHub App is not installed on owner/missing"))
-		default:
-			return &forge.PR{Number: 20, Merged: true, ChangedAt: merged}, nil
-		}
-	}
-
-	err := e.CheckPRs(t.Context())
-	if err == nil {
-		t.Fatal("expected joined error from failing repositories")
-	}
-	if !strings.Contains(err.Error(), broken.ID) || !strings.Contains(err.Error(), alsoBroken.ID) {
-		t.Fatalf("error should mention both failing jobs: %v", err)
-	}
-	if len(checked) != 3 {
-		t.Fatalf("checked = %v, want all 3 repositories checked", checked)
-	}
-	if got := jobOf(t, e, good.ID); got.State != jobs.Done || got.PRState != jobs.PRMerged {
-		t.Fatalf("good repo PR was not updated: %+v", got)
-	}
-	if got := jobOf(t, e, broken.ID); got.State != jobs.PRReady {
-		t.Fatalf("broken repo PR unexpectedly changed: %+v", got)
-	}
-}
-
-func TestCheckPRsStopsEarlyOnRateLimit(t *testing.T) {
-	for name, rateErr := range map[string]error{
-		"forge rate limit":   forge.Classify(forge.RateLimited, errors.New("API rate limit exceeded")),
-		"wrapped rate limit": fmt.Errorf("find PR: %w", forge.Classify(forge.RateLimited, errors.New("API rate limit exceeded (HTTP 429)"))),
-	} {
-		t.Run(name, func(t *testing.T) {
-			e := newEngine(t)
-			first := newRepoPRReady(t, e, "owner/first", "k1", 10)
-			_ = newRepoPRReady(t, e, "owner/second", "k2", 20)
-
-			var checked []string
-			fakeForge(e).FindPRFunc = func(_ context.Context, repo forge.RepoRef, _ string) (*forge.PR, error) {
-				checked = append(checked, repo.String())
-				if repo.String() == "owner/first" {
-					return nil, rateErr
-				}
-				return &forge.PR{Number: 20, Merged: true}, nil
-			}
-
-			err := e.CheckPRs(t.Context())
-			if err == nil || !strings.Contains(err.Error(), first.ID) {
-				t.Fatalf("err = %v", err)
-			}
-			if len(checked) != 1 || checked[0] != "owner/first" {
-				t.Fatalf("checked = %v, want early stop after rate limit on owner/first", checked)
-			}
-		})
 	}
 }
 
@@ -434,7 +299,7 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 				t.Fatal(err)
 			}
 
-			// While still open, CheckPRs does not auto-merge or call PullRequests.
+			// While still open, a look at it does not auto-merge or call PullRequests.
 			checkPRs(t, e)
 			if pull.Looks != 0 || len(pull.Merged) != 0 || pull.Updated != 0 {
 				t.Fatalf("cancelled job touched ship client: looks=%d merged=%v updated=%d", pull.Looks, pull.Merged, pull.Updated)
@@ -457,7 +322,7 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 
 			// Polling stops once settled.
 			calls := github.calls
-			checkPRs(t, e)
+			advance(t, e, job.ID)
 			if github.calls != calls {
 				t.Fatalf("settled PR on cancelled job was checked again: %d -> %d", calls, github.calls)
 			}
@@ -518,7 +383,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 			}
 			got := jobOf(t, e, job.ID)
 			if got.State != tc.want || got.PRState != jobs.PROpen || got.Retried[jobs.ChecksFailed] != 0 {
-				t.Fatalf("after CheckPRs on %s job: %+v", tc.name, got)
+				t.Fatalf("after a look on %s job: %+v", tc.name, got)
 			}
 
 			// Also verify with passing/clean checks (would auto-merge on pr_ready).
@@ -533,7 +398,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 			}
 			got = jobOf(t, e, job.ID)
 			if got.State != tc.want || got.PRState != jobs.PROpen || got.Retried[jobs.ChecksFailed] != 0 {
-				t.Fatalf("after second CheckPRs on %s job: %+v", tc.name, got)
+				t.Fatalf("after a second look on %s job: %+v", tc.name, got)
 			}
 		})
 	}
@@ -573,15 +438,15 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		t.Fatalf("reviewCalls = %d, want 0", reviewCalls)
 	}
 
-	// Subsequent CheckPRs ticks must keep the job failed with pr_number == 0.
+	// A later step of the job keeps it failed with pr_number == 0.
 	github.calls = 0
-	checkPRs(t, e)
+	advance(t, e, job.ID)
 	got = jobOf(t, e, job.ID)
 	if got.State != jobs.Failed || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
-		t.Fatalf("after CheckPRs: %+v", got)
+		t.Fatalf("after a step: %+v", got)
 	}
 	if github.calls != 0 {
-		t.Fatalf("CheckPRs queried GitHub %d times for failed rerun with no PR, want 0", github.calls)
+		t.Fatalf("a step queried GitHub %d times for failed rerun with no PR, want 0", github.calls)
 	}
 }
 
@@ -650,12 +515,12 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				t.Fatalf("runs = %+v, err = %v", runList, err)
 			}
 
-			// CheckPRs must leave the finished job untouched.
+			// A step of the finished job leaves it untouched.
 			github.calls = 0
-			checkPRs(t, e)
+			advance(t, e, job.ID)
 			got = jobOf(t, e, job.ID)
 			if got.State != jobs.Done || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
-				t.Fatalf("after CheckPRs: %+v", got)
+				t.Fatalf("after a step: %+v", got)
 			}
 		})
 	}

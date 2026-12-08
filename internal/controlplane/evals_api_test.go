@@ -20,13 +20,11 @@ func (f *fixture) evalClient() jidokav1connect.EvalServiceClient {
 
 var candidateFiles = map[string]string{"pipelines/default.yaml": "description: The candidate.\nsteps:\n  - name: work\n    run: candidate.sh\n"}
 
-// finishWithChange runs the job f queued to its end, through the runner route, with a run
+// finishWithChange runs the job to its end, through the runner route, with a run
 // that measured its change from base.
-func (f *fixture) finishWithChange(t *testing.T, base string) {
+func (f *fixture) finishWithChange(t *testing.T, jobID, base string) {
 	t.Helper()
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, jobID)
 	run, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || run == nil {
 		t.Fatalf("run = %+v, err = %v", run, err)
@@ -47,7 +45,7 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	f := newFixture(t)
 	base := strings.Repeat("f", 40)
 	original := f.assign(t, "eval-original")
-	f.finishWithChange(t, base)
+	f.finishWithChange(t, original.ID, base)
 
 	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}}), f.token))
 	if err != nil {
@@ -111,8 +109,8 @@ func TestOnlyAnAdminStartsAnEval(t *testing.T) {
 // An ordinary job keeps no snapshot, so a blank eval name names no eval.
 func TestABlankEvalNameIsNoEval(t *testing.T) {
 	f := newFixture(t)
-	f.assign(t, "ordinary")
-	f.finishWithChange(t, strings.Repeat("f", 40))
+	ordinary := f.assign(t, "ordinary")
+	f.finishWithChange(t, ordinary.ID, strings.Repeat("f", 40))
 	for _, name := range []string{"", "  "} {
 		report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: name}), f.token))
 		if codeOf(err) != connect.CodeNotFound {

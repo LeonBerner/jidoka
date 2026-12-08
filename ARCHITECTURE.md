@@ -30,7 +30,8 @@ protocol in `api/runner/v1`.
 The control plane stores jobs, runs, automations, users, tokens, and pipelines in SQLite or
 PostgreSQL (`DATABASE_URL`). It never runs a step. Runners dial out to the control plane, so a
 runner behind a firewall needs no inbound route. On Cloud Run, a database `leader_leases` table
-ensures only one control-plane revision runs periodic background loops during rolling deploys.
+ensures only one control-plane process runs the job workflows and the background loops during
+rolling deploys (see [Orchestration](#orchestration)).
 Both engines take their schema from one migration history in `internal/database/migrations/`
 ([ADR 0004](docs/adr/0004-schema-migrations.md)).
 
@@ -104,8 +105,8 @@ gate has no `timeout:`). Approving (via web UI, Run API, or MCP with `run` scope
 moves the job back to `working` with `resume_from_step` set to the step after the gate and
 queues a run on any online runner matching `runs_on` and harnesses; that runner checks out the
 repo, restores the checkpoint against the pinned `BaseSHA`, and continues. Denying, cancelling,
-or passing `gate_timeout_at` (swept in `Engine.Tick` under `leader_leases`, or, with the
-durable orchestrator, waited for by the job's workflow) transitions `waiting` to `cancelled`. The
+or passing `gate_timeout_at`, which the job's workflow waits for, transitions `waiting` to
+`cancelled`. The
 remaining running-time budget stays in the store either way.
 
 **Linked job triggers (`trigger:` steps and `on_merge:`):** A `trigger:` step runs inside the
@@ -141,8 +142,7 @@ though, so the control plane still trusts only the factory for how a pipeline me
 (`JIDOKA_AUTO_MERGE=false`) from the pipeline's own step whose `run:` is exactly `jidoka merge`,
 ignores a hand-off from a pipeline without one, and holds a hand-off that names no head commit.
 
-Every minute, `engine.CheckPRs` checks each watched pull request (with the durable orchestrator,
-each job's workflow checks its own). It merges only when
+Every minute, each job's workflow checks the job's pull request. It merges only when
 `github.auto_merge` is `true`, `merge-gate.json` approved it as `low` risk (plus `review.json`
 `accepted` in pipelines that run a review step without `--without-review`), and all checks pass.
 Just before it merges, it reads the pull request's diff from the forge (`forge.Forge.PullDiff`)
@@ -172,7 +172,7 @@ A job retries after a lost runner, a failed or timed-out run, and a pull request
 failed, as often and after as long a backoff as its pipeline's `retry:` block says
 ([Retries](docs/factory.md#retries)). By default a lost runner is retried twice, so a job runs
 three times in all, and a failed run never. `jobs.Decide` counts the retries and sets when the
-next run may start (`Job.RetryAt`), and both orchestrators queue no run before then.
+next run may start (`Job.RetryAt`), and the job's workflow queues no run before then.
 
 Each run has a deadline from the pipeline's `timeout` or `server.run_timeout`. A step that
 prints nothing for its `idle_timeout` (15 minutes by default) is stopped so a hung agent frees
@@ -232,27 +232,35 @@ is gone. The golden table in
 state against every event, including the moves a job cannot make. A test checks each row
 of the table above against it.
 
-### Orchestrators
+### Orchestration
 
 Every module starts, signals and cancels a job through the `Orchestrator` port
-(`internal/orchestrator`), and `server.orchestrator` picks the adapter. Both live in
-`internal/engine` and change a job only through the jobs store and `jobs.Decide`.
+(`internal/orchestrator`). Its one adapter, `engine.Durable`, runs each job as a
+[DBOS Transact](docs/adr/0013-durable-execution-with-dbos.md) workflow, on SQLite and on
+PostgreSQL alike, so a gate's deadline, a retry's backoff and the wait for checks survive a crash
+of the control plane. A workflow holds no job state and changes a job only through the jobs
+store and `jobs.Decide`. Its one step, `Engine.Advance`, reads the job, does once what the job
+awaits (queue a run, time out a gate, look at the pull request) and says how long to wait, which
+for a job that waits to retry is until its backoff has passed; the workflow then waits for a wake
+or for that time. A store command wakes the job's workflow after it commits, and so do a run's
+end and a lost lease. DBOS keeps its tables in Jidoka's database: the SQLite file, or the `dbos`
+schema on PostgreSQL.
 
-- **builtin** (the default): loops on the leader. Each second `Engine.Tick` expires leases, times
-  out gates and queues runs for jobs whose retry backoff has passed; each minute
-  `engine.CheckPRs` checks the open pull requests.
-- **durable**: each job runs as a [DBOS Transact](docs/adr/0013-durable-execution-with-dbos.md)
-  workflow, so a gate's deadline and the wait for checks survive a crash of the control plane.
-  A workflow holds no job state. Its one step reads the job, does once what the job awaits
-  (queue a run, time out a gate, look at the pull request) and says how long to wait, which for
-  a job that waits to retry is until its backoff has passed; the workflow then waits for a wake
-  or for that time. A store command wakes the job's workflow
-  after it commits, and so do a run's end and a lost lease. Only the leader runs workflows, as
-  one fixed DBOS executor, so a new leader recovers the last one's. A supervisor on the leader,
-  at launch and every minute, gives each live job without a workflow one, which covers a crash
-  between a command and its wake. DBOS keeps its tables in Jidoka's database: the SQLite file, or
-  the `dbos` schema on PostgreSQL. The leader's engine still expires leases and delivers the
-  outbox.
+`leader_leases` holds one lease, `control-plane`, for 45 s, renewed every 15 s. Only its holder
+runs:
+
+- the job workflows, as one fixed DBOS executor, so a new leader recovers the last one's
+  (open-source DBOS recovers only its own executor's workflows);
+- a supervisor that, at launch and every minute, gives each live job without a workflow one,
+  which covers a crash between a command and its wake;
+- the sweep that ends, every second, each run whose 10-minute lease ran out as a lost run. It
+  stays a sweep because a run can outlive its job's workflow: a job cancelled while its runner
+  is gone has no workflow, yet its run holds a runner slot until the lease runs out;
+- the outbox worker ([ADR 0010](docs/adr/0010-transactional-outbox.md));
+- the automation schedules, the Linear, GitHub Issues and Forgejo pollers, and the pruning of
+  sign-ins and retained data.
+
+Every other process serves the API and wakes workflows through a DBOS client it never launches.
 
 
 ## Intake
@@ -292,8 +300,8 @@ until it ends. Removing Jidoka or moving the issue out of started states cancels
 or `waiting` job, once the tracker was told it started. The read position is stored as a cursor.
 
 Each request has a unique source key, so sending it twice has no effect. Jidoka does not
-read GitHub comments. Every minute `engine.CheckPRs`, or the job's workflow, checks GitHub for
-the pull request on each `pr_ready` job's branch. A merge or close moves the job to `done` with `pr_state` and
+read GitHub comments. Every minute each `pr_ready` job's workflow checks GitHub for the pull
+request on the job's branch. A merge or close moves the job to `done` with `pr_state` and
 `pr_state_at` set, fires any `on_merge` triggers on merge (passing `JIDOKA_MERGE_SHA`), and
 the job tells its tracker.
 
@@ -391,7 +399,7 @@ internal/traces        a job as one OpenTelemetry trace: the span model, derived
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and hands out the pool and transactions that each module's generated queries run on; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
-internal/engine        both orchestrators (the built-in loops and DBOS workflows), run queue, leases, PR Steward, eval candidates, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
+internal/engine        the durable orchestrator (a DBOS workflow per job), run queue, leases, PR Steward, eval candidates, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
 internal/sources       schedules, Linear poller and the single intake path

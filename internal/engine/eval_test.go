@@ -101,9 +101,7 @@ func (lostSnapshot) Keep(context.Context, *sql.Tx) error { return nil }
 func TestAnEvalJobWhoseCandidateIsGoneCannotRun(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(quickPipeline, "rules")))
 	job := newEvalJob(t, e, lostSnapshot{})
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed {
 		t.Fatalf("state = %s, want failed", got.State)
 	}
@@ -141,9 +139,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := newEvalJob(t, e, candidate.Snapshot)
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 
 	// Another replica, with no cache, finds the snapshots out of reach.
 	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one", true)

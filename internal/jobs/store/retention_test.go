@@ -209,9 +209,8 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			job := createJob(t, store, "api:expire-gate")
 			timeout := now.Add(time.Hour)
 			_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Spec?", TimeoutAt: &timeout}, nil, true)
-			expired, err := store.ExpireGates(ctx, timeout.Add(time.Minute))
-			if err != nil || len(expired) != 1 {
-				t.Fatalf("ExpireGates = (%d, %v)", len(expired), err)
+			if _, applied, err := store.ExpireGate(ctx, job.ID, timeout.Add(time.Minute)); err != nil || !applied {
+				t.Fatalf("ExpireGate = (%v, %v)", applied, err)
 			}
 			assertCheckpointExists(t, store, gateRun.ID, false)
 		})

@@ -82,8 +82,6 @@ type options struct {
 	github string
 	// config is added to the end of config.yaml.
 	config string
-	// orchestrator is server.orchestrator. Empty leaves the default.
-	orchestrator string
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -247,9 +245,6 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	t.Helper()
 	configPath := filepath.Join(o.root, "config.yaml")
 	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
-	if chosen.orchestrator != "" {
-		serverSection += "  orchestrator: " + chosen.orchestrator + "\n"
-	}
 	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
 	return configPath
 }
@@ -300,7 +295,7 @@ func startWith(t *testing.T, chosen options) *system {
 	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	log := &lockedBuffer{}
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +343,7 @@ func startWith(t *testing.T, chosen options) *system {
 		reopenedFleet := fleet.New(reopenedDB, reopenedRuns)
 		s.db, s.store, s.runs = reopenedDB, reopened, reopenedRuns
 		jidokaConfig.Server.Listen = s.address
-		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Jobs: reopened, Runs: reopenedRuns, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopened)}, loaded, "test", log)
+		next, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: reopened, Runs: reopenedRuns, Leases: database.NewLeases(reopenedDB), Identity: identity.New(reopenedDB, reopenedFleet), Fleet: reopenedFleet, Factory: factory.NewStore(reopenedDB, reopened)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -646,11 +641,7 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 // A failed check fails the job without merging when PR Steward is disabled.
 // The control plane sees the failure after the run ended.
 func TestAFailedCheckFailsTheJob(t *testing.T) {
-	forEachOrchestrator(t, testAFailedCheckFailsTheJob)
-}
-
-func testAFailedCheckFailsTheJob(t *testing.T, orchestrator string) {
-	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n", orchestrator: orchestrator})
+	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n"})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
 	job := s.startJob(t, "api:1", "default")
 	s.waitForState(t, job.ID, jobs.Failed)
@@ -669,11 +660,7 @@ func testAFailedCheckFailsTheJob(t *testing.T, orchestrator string) {
 // When a PR fails CI and PR Steward is enabled, Jidoka automatically
 // requeues a follow-up run on the same branch and merges once checks turn green.
 func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
-	forEachOrchestrator(t, testPRStewardRetriesAFailedCheckAndMerges)
-}
-
-func testPRStewardRetriesAFailedCheckAndMerges(t *testing.T, orchestrator string) {
-	s := startWith(t, options{claude: claudeScript, orchestrator: orchestrator})
+	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
 	job := s.startJob(t, "api:1", "default")
 	eventually(t, "steward requeue", func() bool {
@@ -707,11 +694,7 @@ func testPRStewardRetriesAFailedCheckAndMerges(t *testing.T, orchestrator string
 // runner slot is free while CI runs. The control plane merges the pull
 // request once its checks pass.
 func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
-	forEachOrchestrator(t, testTheRunnerIsFreeWhileChecksRun)
-}
-
-func testTheRunnerIsFreeWhileChecksRun(t *testing.T, orchestrator string) {
-	s := startWith(t, options{claude: claudeScript, orchestrator: orchestrator})
+	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
 	job := s.startJob(t, "api:1", "default")
 	s.waitForState(t, job.ID, jobs.PRReady)

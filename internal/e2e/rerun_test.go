@@ -12,12 +12,8 @@ import (
 
 // A failed job runs its pipeline again from the first step when someone asks.
 func TestRerunStartsAFailedJobAgain(t *testing.T) {
-	forEachOrchestrator(t, testRerunStartsAFailedJobAgain)
-}
-
-func testRerunStartsAFailedJobAgain(t *testing.T, orchestrator string) {
 	marker := filepath.Join(t.TempDir(), "ran-once")
-	s := startWith(t, options{orchestrator: orchestrator, factory: func(t *testing.T, directory string) {
+	s := startWith(t, options{factory: func(t *testing.T, directory string) {
 		step := fmt.Sprintf("test -e %q || { touch %q; exit 1; }", marker, marker)
 		writeFile(t, filepath.Join(directory, "pipelines", "flaky.yaml"), fmt.Sprintf("description: Test.\ntimeout: 1m\nsteps:\n  - name: flaky\n    run: '%s'\n", step), 0o600)
 	}})

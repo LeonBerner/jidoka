@@ -284,9 +284,7 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 
 	// Start parent job and assign run to runner.
 	parent := rf.mustRunWith(t, "mid-run-http-trigger", "default", "owner/alpha", "Ship with mid-run reload", nil)
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, parent.Id)
 	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
@@ -378,10 +376,8 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
 	}
 
-	// CheckPRs auto-merges through the GitHub forge (gh pr merge, then pr view --json mergeCommit) and fires on_merge with MergeSHA.
-	if err := f.server.engine.CheckPRs(t.Context()); err != nil {
-		t.Fatalf("CheckPRs: %v", err)
-	}
+	// Looking at the PR auto-merges it through the GitHub forge (gh pr merge, then pr view --json mergeCommit) and fires on_merge with MergeSHA.
+	advance(t, f.server.engine, parentJob.Id)
 	if err := f.server.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -867,9 +863,7 @@ steps:
 	// 7. Submitting default (without empty override) creates the parent job and delivers the child trigger.
 	runnerToken := rf.newToken(t, "runner-inherited", identity.RoleRunner)
 	parent := rf.mustRunWith(t, "valid-default-inherited", "default", "owner/alpha", "Ship with inherited default", map[string]string{"notes": ""})
-	if err := rf.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, rf.server.engine, parent.Id)
 	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("poll = (%d, %s)", resp.StatusCode, body)

@@ -357,8 +357,8 @@ func TestCancellingADurableJobStopsItsRunAndEndsItsWorkflow(t *testing.T) {
 func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
+	e.recheck = 300 * time.Millisecond
 	d := db.durable(t, e)
-	d.recheck = 300 * time.Millisecond
 	lead(t, d)
 	job := startDurableJob(t, d, "gated")
 	pauseAtTheGate(t, e, claim(t, e))
