@@ -4,15 +4,16 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -206,26 +207,29 @@ func fakeSandbox() int {
 	return 0
 }
 
+// runnerType builds a runner's executor on data, and returns it with the
+// runner.yaml it was built from.
 type runnerType struct {
 	name  string
-	build func(t *testing.T, data string) Executor
+	build func(t *testing.T, data string) (Executor, config.Runner)
 }
 
 const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthropic\n"
 
-func buildLocal(t *testing.T, data string) Executor {
+func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
-	local, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}})
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}}
+	local, err := NewLocal(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return local
+	return local, runnerConfig
 }
 
-func buildKubernetes(t *testing.T, data string) Executor {
+func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	bin := t.TempDir()
 	state := t.TempDir()
@@ -248,11 +252,12 @@ func buildKubernetes(t *testing.T, data string) Executor {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { stopFakeJob(state) })
-	executor, err := NewKubernetes(config.Runner{DataDirectory: data, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}})
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
+	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return executor
+	return executor, runnerConfig
 }
 
 type fakeDockerContainer struct {
@@ -496,24 +501,25 @@ func installFakeDocker(t *testing.T, runtimes, harnesses string) string {
 	return state
 }
 
-func buildDocker(t *testing.T, data string) Executor {
+func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	installFakeDocker(t, "", "claude,codex")
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
-	executor, err := NewDocker(t.Context(), config.Runner{
+	runnerConfig := config.Runner{
 		DataDirectory: data,
 		Slots:         1,
 		Docker: &config.Docker{
 			Image: "ghcr.io/leonberner/jidoka-runner:latest",
 			Env:   []string{"ANTHROPIC_API_KEY"},
 		},
-	}, io.Discard)
+	}
+	executor, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return executor
+	return executor, runnerConfig
 }
 
 var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubernetes}, {"docker", buildDocker}}
@@ -536,7 +542,8 @@ func eachRunner(t *testing.T, name string, test func(t *testing.T, executor Exec
 		t.Run(target.name+"/"+name, func(t *testing.T) {
 			remote := bareRemote(t)
 			data := t.TempDir()
-			test(t, target.build(t, data), remote, data, t.TempDir())
+			executor, _ := target.build(t, data)
+			test(t, executor, remote, data, t.TempDir())
 		})
 	}
 }
@@ -660,96 +667,43 @@ func TestConformance(t *testing.T) {
 		}
 	})
 
+	// A run's events reach its spool while it runs, which is where the runner
+	// SDK sends them from.
 	eachRunner(t, "live progress", func(t *testing.T, executor Executor, _, data, output string) {
-		var mu sync.Mutex
-		var received []runnerv1.RunEvent
-		daemon := spoolDaemon(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
-			mu.Lock()
-			defer mu.Unlock()
-			for _, raw := range batch {
-				var event runnerv1.RunEvent
-				if err := json.Unmarshal(raw, &event); err != nil {
-					return 0, err
-				}
-				received = append(received, event)
-			}
-			return lastSequence(batch), nil
-		})
-		daemon.config.DataDirectory = data
-		daemon.eventInterval = 20 * time.Millisecond
 		request := conformanceRequest(
 			runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
 			runnerv1.Step{Name: "verify", Run: "printf '→ running checks\\n'"},
 		)
-		stopEvents := daemon.streamRunEvents(t.Context(), request.RunID)
-		defer stopEvents()
-
+		spool := filepath.Join(data, "runs", request.RunID, "events.jsonl")
 		finished := make(chan runner.RunResult, 1)
-		go func() {
-			finished <- executor.Execute(t.Context(), request)
-		}()
-
-		// Wait until step 1 has printed its live action and blocked on the release gate.
-		for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-			if _, err := os.Stat(filepath.Join(output, "started")); err == nil {
-				break
-			}
-			select {
-			case result := <-finished:
-				t.Fatalf("run finished before step started: %+v", result)
-			default:
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("step did not start in time")
+		go func() { finished <- executor.Execute(t.Context(), request) }()
+		release := func() {
+			if err := os.WriteFile(filepath.Join(output, "release"), nil, 0o600); err != nil {
+				t.Error(err)
 			}
 		}
+		defer release()
 
-		// While the run is still executing, the control plane must receive step 1's
-		// start event and live output.
 		hasLiveEvents := func() bool {
-			mu.Lock()
-			defer mu.Unlock()
 			var sawStep, sawAction bool
-			for _, event := range received {
-				if event.Type == "step.started" && event.Message == "name=build" {
-					sawStep = true
-				}
-				if event.Type == "process.output" && event.Encoding == "base64" {
-					decoded, err := base64.StdEncoding.DecodeString(event.Data)
-					if err == nil && strings.Contains(string(decoded), "→ building workspace") {
-						sawAction = true
-					}
-				}
+			for _, event := range spooled(t, spool) {
+				sawStep = sawStep || event.Type == "step.started" && event.Message == "name=build"
+				sawAction = sawAction || strings.Contains(output64(event), "→ building workspace")
 			}
 			return sawStep && sawAction
 		}
-		for deadline := time.Now().Add(20 * time.Second); !hasLiveEvents(); time.Sleep(20 * time.Millisecond) {
+		for deadline := time.Now().Add(30 * time.Second); !hasLiveEvents(); time.Sleep(20 * time.Millisecond) {
 			select {
 			case result := <-finished:
-				t.Fatalf("run finished before live events arrived: %+v", result)
+				t.Fatalf("run finished before its live events reached the spool: %+v", result)
 			default:
 			}
 			if time.Now().After(deadline) {
-				mu.Lock()
-				snapshot := append([]runnerv1.RunEvent(nil), received...)
-				mu.Unlock()
-				_ = os.WriteFile(filepath.Join(output, "release"), nil, 0o600)
-				<-finished
-				t.Fatalf("did not receive live progress while run was in progress; received = %+v", snapshot)
+				t.Fatalf("no live progress in the spool while the run was in progress; spooled = %+v", spooled(t, spool))
 			}
 		}
 
-		// Confirm the run is still in progress when live events were observed.
-		select {
-		case result := <-finished:
-			t.Fatalf("run had already finished before release: %+v", result)
-		default:
-		}
-
-		// Let the run finish and flush any trailing events.
-		if err := os.WriteFile(filepath.Join(output, "release"), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
+		release()
 		var result runner.RunResult
 		select {
 		case result = <-finished:
@@ -759,34 +713,50 @@ func TestConformance(t *testing.T) {
 		if result.State != runner.StateSucceeded {
 			t.Fatalf("result = %+v", result)
 		}
-		stopEvents()
-		if err := daemon.flushRunEvents(t.Context(), request.RunID); err != nil {
-			t.Fatal(err)
-		}
-
-		mu.Lock()
-		all := append([]runnerv1.RunEvent(nil), received...)
-		mu.Unlock()
 		var sawVerify, sawDone, sawChecks bool
-		for i, event := range all {
+		for i, event := range spooled(t, spool) {
 			if event.Sequence != int64(i+1) {
-				t.Fatalf("event %d had sequence %d (possible duplicate or gap): %+v", i+1, event.Sequence, all)
+				t.Fatalf("event %d has sequence %d", i+1, event.Sequence)
 			}
-			if event.Type == "step.started" && event.Message == "name=verify" {
-				sawVerify = true
-			}
-			if event.Type == "process.output" && event.Encoding == "base64" {
-				decoded, _ := base64.StdEncoding.DecodeString(event.Data)
-				if strings.Contains(string(decoded), "→ build done") {
-					sawDone = true
-				}
-				if strings.Contains(string(decoded), "→ running checks") {
-					sawChecks = true
-				}
-			}
+			sawVerify = sawVerify || event.Type == "step.started" && event.Message == "name=verify"
+			sawDone = sawDone || strings.Contains(output64(event), "→ build done")
+			sawChecks = sawChecks || strings.Contains(output64(event), "→ running checks")
 		}
 		if !sawVerify || !sawDone || !sawChecks {
 			t.Fatalf("missing trailing events: verify=%v buildDone=%v checks=%v", sawVerify, sawDone, sawChecks)
 		}
 	})
+}
+
+// spooled reads the whole lines of a run's spool.
+func spooled(t *testing.T, path string) []runnerv1.RunEvent {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events []runnerv1.RunEvent
+	for line := range strings.Lines(string(body)) {
+		if !strings.HasSuffix(line, "\n") {
+			break
+		}
+		var event runnerv1.RunEvent
+		if err := json.Unmarshal([]byte(line), &event); err != nil {
+			t.Fatalf("spool line %q: %v", line, err)
+		}
+		events = append(events, event)
+	}
+	return events
+}
+
+// output64 is the output a process.output event carries, or empty.
+func output64(event runnerv1.RunEvent) string {
+	if event.Type != "process.output" || event.Encoding != "base64" {
+		return ""
+	}
+	decoded, _ := base64.StdEncoding.DecodeString(event.Data)
+	return string(decoded)
 }

@@ -1,4 +1,4 @@
-package agentrunner
+package sdk
 
 import (
 	"context"
@@ -37,16 +37,16 @@ type link interface {
 	complete(ctx context.Context, completion runnerv1.Completion) error
 }
 
-// Client reaches the runner protocol of one control plane with a runner's
+// client reaches the runner protocol of one control plane with a runner's
 // token.
-type Client struct {
+type client struct {
 	base     string
 	stream   *connect.Client[runnerv1.RunnerMessage, runnerv1.ControlMessage]
 	exchange *connect.Client[runnerv1.ExchangeRequest, runnerv1.ExchangeResponse]
 	refresh  *connect.Client[runnerv1.RefreshTokenRequest, runnerv1.RefreshedToken]
 }
 
-func NewClient(base, token string) *Client {
+func newClient(base, token string) *client {
 	base = strings.TrimRight(base, "/")
 	// A stream needs HTTP/2: negotiated over TLS, and spoken from the start to
 	// an http:// address. The other calls take whatever the network speaks.
@@ -56,7 +56,7 @@ func NewClient(base, token string) *Client {
 	streaming.Protocols.SetUnencryptedHTTP2(true)
 	unary := &http.Client{Transport: bearer{token: token, next: http.DefaultTransport}}
 	options := []connect.ClientOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxResponseBytes)}
-	return &Client{
+	return &client{
 		base:     base,
 		stream:   connect.NewClient[runnerv1.RunnerMessage, runnerv1.ControlMessage](&http.Client{Transport: bearer{token: token, next: streaming}}, base+"/api"+runnerv1.ConnectProcedure, options...),
 		exchange: connect.NewClient[runnerv1.ExchangeRequest, runnerv1.ExchangeResponse](unary, base+"/api"+runnerv1.ExchangeProcedure, options...),
@@ -137,9 +137,10 @@ func (t *transport) complete(ctx context.Context, completion runnerv1.Completion
 	return l.complete(ctx, completion)
 }
 
-// refreshToken asks for a new forge token for a run this runner holds.
-func (c *Client) refreshToken(ctx context.Context, runID string) (string, error) {
-	response, err := c.refresh.CallUnary(ctx, connect.NewRequest(&runnerv1.RefreshTokenRequest{RunID: runID}))
+// RefreshToken asks the control plane for a new forge token for a run that
+// the runner with this token executes, as a step about to start needs.
+func RefreshToken(ctx context.Context, controlPlane, token, runID string) (string, error) {
+	response, err := newClient(controlPlane, token).refresh.CallUnary(ctx, connect.NewRequest(&runnerv1.RefreshTokenRequest{RunID: runID}))
 	if err != nil {
 		return "", err
 	}
@@ -174,11 +175,19 @@ func acknowledged(ack runnerv1.Ack) (runnerv1.Ack, error) {
 	return ack, nil
 }
 
+// refusedForGood reports whether the control plane refused a message and said
+// sending it again cannot help.
+func refusedForGood(err error) bool {
+	var refused *refusal
+	return errors.As(err, &refused) && !refused.ack.Retry
+}
+
 // retryable reports whether a call may succeed later: the control plane was
 // out of reach, timed out or failed on its side, or refused a message it said
-// may succeed if sent again.
+// may succeed if sent again, or the stream ended before an answer came.
 func retryable(err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) {
+	var ended *streamEnded
+	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ended) {
 		return true
 	}
 	var refused *refusal

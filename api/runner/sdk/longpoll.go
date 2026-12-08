@@ -1,4 +1,4 @@
-package agentrunner
+package sdk
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 // behind a proxy that speaks only HTTP/1.1: every message is its own exchange,
 // and a slot that is ready waits in one until a run comes.
 type longPoll struct {
-	client *Client
+	client *client
 	hello  runnerv1.Hello
 	stop   func(runID string)
 	// timeout bounds an exchange beyond the time the control plane holds it.
