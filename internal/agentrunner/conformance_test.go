@@ -82,11 +82,11 @@ func fakeKubectl(args []string) int {
 	case strings.HasPrefix(line, "get pod"):
 		fmt.Print(`{"status":{"phase":"Running"}}`)
 	case args[0] == "logs":
-	case strings.Contains(line, "sandbox receive"):
+	case strings.Contains(line, "inside receive"):
 		if err := kuberunner.Receive(os.Stdin, clusterPath(state, "exchange")); err != nil {
 			return fail(err.Error())
 		}
-	case strings.Contains(line, "-c agent -- jidoka sandbox token"):
+	case strings.Contains(line, "-c agent -- jidoka inside token"):
 		if err := kuberunner.ReceiveToken(os.Stdin, clusterPath(state, "exchange")); err != nil {
 			return fail(err.Error())
 		}
@@ -199,7 +199,7 @@ func fakeSandbox() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	err := kuberunner.Sandbox(ctx, exchange, clusterPath(state, "source/repository"), clusterPath(state, "home"))
+	err := kuberunner.Inside(ctx, exchange, clusterPath(state, "source/repository"), clusterPath(state, "home"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -472,7 +472,7 @@ func stopFakeDockerContainer(state, name string) {
 func fakeDockerSandbox() int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	err := dockerrunner.Sandbox(
+	err := dockerrunner.Inside(
 		ctx,
 		os.Getenv("FAKE_DOCKER_EXCHANGE"),
 		os.Getenv("FAKE_DOCKER_WORK"),

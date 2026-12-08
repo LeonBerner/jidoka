@@ -21,10 +21,10 @@ const (
 	HomeDirectory = "/home/agent"
 )
 
-// Sandbox executes one run inside an ephemeral Docker container. It reads
+// Inside executes one run inside an ephemeral Docker container. It reads
 // request.json from exchange, runs all steps in root with isolated home, writes
 // result.json atomically, and returns so the container exits cleanly.
-func Sandbox(ctx context.Context, exchange, root, home string) error {
+func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := runner.ReadRequest(filepath.Join(exchange, "request.json"))
 	if err != nil {
 		return err

@@ -330,11 +330,11 @@ func TestTheRunsGitHubTokenReachesOnlyTheAgentContainer(t *testing.T) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
-		case strings.HasSuffix(line, "-c prepare -- jidoka sandbox receive"):
+		case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
 			body, _ := io.ReadAll(input)
 			prepared = string(body)
 			return nil, nil
-		case strings.HasSuffix(line, "-c agent -- jidoka sandbox token"):
+		case strings.HasSuffix(line, "-c agent -- jidoka inside token"):
 			if tries++; tries < 2 {
 				return nil, errors.New("container agent is waiting to start")
 			}
@@ -709,7 +709,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
-		case strings.Contains(line, "sandbox receive"):
+		case strings.Contains(line, "inside receive"):
 			body, err := io.ReadAll(input)
 			if err != nil {
 				return nil, err

@@ -64,7 +64,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newAdminCommand(options))
 	root.AddCommand(newUpdateCommand(options))
 	root.AddCommand(newKubernetesCommand(options))
-	root.AddCommand(newSandboxCommand(options))
+	root.AddCommand(newInsideCommand(options))
 	root.AddCommand(newAgentLogCommand(options))
 	root.AddCommand(newAgentCommand(options))
 	root.AddCommand(newCheckoutCommand())

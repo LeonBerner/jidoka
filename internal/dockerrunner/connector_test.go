@@ -86,7 +86,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"-e GH_TOKEN",
 		"-e ANTHROPIC_API_KEY",
 		"-e OPENAI_API_KEY",
-		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest sandbox docker",
+		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest inside docker",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in args:\n%s", want, joined)
@@ -491,7 +491,7 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(exchange, "request.json"), body, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Sandbox(t.Context(), exchange, work, home); err != nil {
+	if err := Inside(t.Context(), exchange, work, home); err != nil {
 		t.Fatal(err)
 	}
 	exchangeRoot, err := os.OpenRoot(exchange)

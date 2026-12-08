@@ -5,7 +5,7 @@ Runs each run in its own hardened, ephemeral Docker container. See [Runners](../
 ## Owns
 
 - `internal/dockerrunner`: the host side, `Connector`, which drives the `docker` CLI, and the
-  container side, `Sandbox`, which `jidoka sandbox docker` runs.
+  container side, `Inside`, which `jidoka inside docker` runs.
 - The container layout: `/exchange` (`request.json`, `result.json`, the event log), `/work` and
   `/home/agent`, and the `jidoka.managed-by` and `jidoka.runner-id` labels.
 

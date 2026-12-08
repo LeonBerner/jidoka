@@ -35,4 +35,4 @@ USER 1000:1000
 RUN /bin/bash -lc 'test "$(command -v go)" = /usr/local/bin/go && command -v gofmt >/dev/null && go version'
 WORKDIR /source
 ENTRYPOINT ["jidoka"]
-CMD ["sandbox", "run"]
+CMD ["inside", "run"]

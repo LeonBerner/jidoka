@@ -109,9 +109,9 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-// Sandbox runs in the agent container. It writes the result and then stays
+// Inside runs in the agent container. It writes the result and then stays
 // alive until the connector has read it and deletes the Job.
-func Sandbox(ctx context.Context, exchange, root, home string) error {
+func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := runner.ReadRequest(filepath.Join(exchange, "request.json"))
 	if err != nil {
 		return err
