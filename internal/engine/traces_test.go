@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -169,6 +170,52 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	deliver(t, e)
 	if len(exporter.spans()) != before {
 		t.Error("a delivered trace row was sent again")
+	}
+}
+
+// A person who cancels a traced job while its run runs still finds that run in the job's
+// trace: the run its runner stops and reports, with the steps it ran.
+func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
+	e, exporter := tracingEngine(t)
+	job := newJob(t, e, "api")
+	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
+	clock := started
+	e.Store.SetClock(func() time.Time { return clock })
+	request := assignRun(t, e)
+	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
+		t.Fatal(err)
+	}
+	clock = started.Add(10 * time.Second)
+	completion := runnerv1.Completion{State: string(runs.Cancelled), Stages: []runnerv1.StageResult{
+		{Name: "checkout", Kind: "run", State: "succeeded", StartedAt: started, DurationMillis: 1000},
+		{Name: "work", Kind: "agent", State: string(runs.Cancelled), StartedAt: started.Add(time.Second), DurationMillis: 5000},
+		{Name: "merge", Kind: "run", State: runnerv1.StageSkipped},
+	}}
+	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
+		t.Fatal(err)
+	}
+
+	deliver(t, e)
+
+	trace, _ := traces.ParseTraceID(job.TraceID)
+	sent := map[traces.SpanID]traces.Span{}
+	for _, span := range exporter.spans() {
+		sent[span.ID] = span
+	}
+	run := trace.SpanID("run", request.RunID)
+	for name, id := range map[string]traces.SpanID{
+		"job": trace.SpanID("job"), "run": run,
+		"step checkout": trace.StepSpan(request.RunID, 0), "step work": trace.StepSpan(request.RunID, 1),
+	} {
+		if span, ok := sent[id]; !ok || span.Name != name {
+			t.Errorf("no span %q among %d exported", name, len(sent))
+		}
+	}
+	if sent[run].Parent != trace.SpanID("job") || sent[trace.StepSpan(request.RunID, 1)].Parent != run {
+		t.Error("the cancelled run's spans are not parented job, run, step")
+	}
+	if got := sent[run].Attrs; !slices.Contains(got, traces.String("jidoka.run.state", string(runs.Cancelled))) {
+		t.Errorf("run span attributes = %v, want the run cancelled", got)
 	}
 }
 
