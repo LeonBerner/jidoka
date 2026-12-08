@@ -218,6 +218,7 @@ func TestRunnerRoutesIgnoreSessionCookies(t *testing.T) {
 	cookie := f.signInCookie(t, f.token)
 
 	for _, path := range []string{
+		"/api" + runnerv1.ConnectProcedure,
 		"/api" + runnerv1.ExchangeProcedure,
 		"/api" + runnerv1.RefreshTokenProcedure,
 	} {

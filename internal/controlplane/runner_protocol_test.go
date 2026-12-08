@@ -275,7 +275,7 @@ func TestAnExchangeWaitsForARunAndAnswersOnceOneIsQueued(t *testing.T) {
 		if len(response.Messages) != 1 || response.Messages[0].Run == nil || response.Messages[0].Run.JobID != job.ID {
 			t.Fatalf("answers = %+v", response.Messages)
 		}
-		if waited := time.Since(queued); waited >= runnerBackstop {
+		if waited := time.Since(queued); waited >= f.server.runnerBackstop {
 			t.Fatalf("answered %v after the run was queued, so the queue did not wake the exchange", waited)
 		}
 	case <-time.After(runnerv1.MaxExchangeWait):

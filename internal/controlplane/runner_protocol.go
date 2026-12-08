@@ -14,7 +14,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -23,10 +25,10 @@ const (
 	// completion is the largest: it can carry a saved patch and a failure
 	// checkpoint, base64 in JSON.
 	maxRunnerMessageBytes = maxRequestBytes + 3*runnerv1.MaxPatchBytes
-	// runnerBackstop is how often a runner that waits for a run looks again
-	// without being woken. The feed wakes it for every change on this control
-	// plane, so this only catches a run another one queued.
-	runnerBackstop = 5 * time.Second
+	// defaultRunnerBackstop is how often a runner that waits for a run looks
+	// again without being woken. The feed wakes it for every change on this
+	// control plane, so this only catches a run another one queued.
+	defaultRunnerBackstop = 5 * time.Second
 )
 
 // errNotYours means a runner named a run the control plane gave another runner.
@@ -39,17 +41,22 @@ func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 	mount := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.requireRunner(handler)))
 	}
+	mount(runnerv1.ConnectProcedure, outliveTimeouts(connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.connectRunner, options...)))
 	mount(runnerv1.ExchangeProcedure, connect.NewUnaryHandler(runnerv1.ExchangeProcedure, s.exchange, options...))
 	mount(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.refreshToken, options...))
 }
 
-// runnerKey holds the name of the runner a request of the runner protocol
-// comes from.
+// runnerKey holds the runnerCaller of a request of the runner protocol.
 type runnerKey struct{}
 
-func runnerName(ctx context.Context) string {
-	name, _ := ctx.Value(runnerKey{}).(string)
-	return name
+// runnerCaller is the runner a request of the runner protocol comes from, and
+// the token it came with, so a stream can check the token again while it is
+// open.
+type runnerCaller struct{ name, token string }
+
+func runnerFrom(ctx context.Context) runnerCaller {
+	caller, _ := ctx.Value(runnerKey{}).(runnerCaller)
+	return caller
 }
 
 // requireRunner lets a runner's bearer token through to the runner protocol,
@@ -59,12 +66,13 @@ func runnerName(ctx context.Context) string {
 // that may pass.
 func (s *Server) requireRunner(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name, status, err := s.authenticateRunner(r.Context(), bearerToken(r))
+		token := bearerToken(r)
+		name, status, err := s.authenticateRunner(r.Context(), token)
 		if err != nil {
 			writeConnectError(w, status, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), runnerKey{}, name)))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), runnerKey{}, runnerCaller{name: name, token: token})))
 	})
 }
 
@@ -91,7 +99,8 @@ func (s *Server) authenticateRunner(ctx context.Context, token string) (string, 
 }
 
 // runnerSession is one runner on the runner protocol: what its hello said and
-// the runs it holds. Each exchange has its own.
+// the runs it holds. A stream keeps one for its life, and each exchange has
+// its own.
 type runnerSession struct {
 	server *Server
 	name   string
@@ -138,6 +147,45 @@ func (r *runnerSession) release(runID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.held, runID)
+}
+
+// stopped lets go of each run it holds of the changed jobs that the runner
+// should now stop, and returns them.
+func (r *runnerSession) stopped(ctx context.Context, jobIDs map[string]bool) []string {
+	r.mu.Lock()
+	var changed []string
+	for runID, jobID := range r.held {
+		if jobIDs[jobID] {
+			changed = append(changed, runID)
+		}
+	}
+	r.mu.Unlock()
+	var stop []string
+	for _, runID := range changed {
+		if r.shouldStop(ctx, runID) {
+			r.release(runID)
+			stop = append(stop, runID)
+		}
+	}
+	return stop
+}
+
+// shouldStop reports whether the runner should stop a run it holds, as its
+// next heartbeat would be told, without renewing the lease. A run it cannot
+// read now is left to that heartbeat.
+func (r *runnerSession) shouldStop(ctx context.Context, runID string) bool {
+	run, err := r.server.ownedRun(ctx, r.name, runID)
+	if err != nil {
+		return !mayRetry(err)
+	}
+	if run.Status != runs.Running {
+		return true
+	}
+	job, err := r.server.store.Job(ctx, run.JobID)
+	if err != nil {
+		return !mayRetry(err)
+	}
+	return runs.Run{State: run.Status, CancelRequested: run.CancelRequested}.ShouldStop(job.State == jobs.Working)
 }
 
 // answer handles a heartbeat, events or a completion, and returns the reply
@@ -203,18 +251,22 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 // complete records the end of a run.
 func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Completion) *runnerv1.Ack {
 	ack := &runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion}
-	if _, err := r.server.ownedRun(ctx, r.name, completion.RunID); err != nil {
+	run, err := r.server.ownedRun(ctx, r.name, completion.RunID)
+	if err != nil {
 		return refused(ack, err)
 	}
-	if err := r.server.engine.Complete(ctx, completion.RunID, completion); err != nil {
+	// The run is let go first, so the change its completion commits does not
+	// stop it.
+	r.release(run.ID)
+	if err := r.server.engine.Complete(ctx, run.ID, completion); err != nil {
 		// The runner sends a completion again until it is recorded, so the job
 		// shows as running meanwhile. Say why here, where someone can fix it.
 		if mayRetry(err) {
-			fmt.Fprintf(r.server.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", completion.RunID, err)
+			fmt.Fprintf(r.server.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", run.ID, err)
+			r.hold(run.ID, run.JobID)
 		}
 		return refused(ack, err)
 	}
-	r.release(completion.RunID)
 	return ack
 }
 
@@ -269,7 +321,7 @@ func checkMessage(message runnerv1.RunnerMessage) error {
 // When the runner is ready for a run and none is queued that it can take, it
 // waits up to the time the runner asked for and answers as soon as one is.
 func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
-	session, err := s.openRunnerSession(ctx, runnerName(ctx), request.Msg.Hello)
+	session, err := s.openRunnerSession(ctx, runnerFrom(ctx).name, request.Msg.Hello)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +351,7 @@ func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1
 	}
 	wait := time.NewTimer(min(time.Duration(max(request.Msg.WaitMillis, 0))*time.Millisecond, runnerv1.MaxExchangeWait))
 	defer wait.Stop()
-	backstop := time.NewTicker(runnerBackstop)
+	backstop := time.NewTicker(s.runnerBackstop)
 	defer backstop.Stop()
 	for look := true; ; {
 		for look && readies > 0 {
@@ -347,7 +399,7 @@ func changedJobs(changes []change) map[string]bool {
 // runs, for that run's repository only.
 func (s *Server) refreshToken(ctx context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
 	runID := request.Msg.RunID
-	if _, err := s.ownedRun(ctx, runnerName(ctx), runID); errors.Is(err, errNotYours) {
+	if _, err := s.ownedRun(ctx, runnerFrom(ctx).name, runID); errors.Is(err, errNotYours) {
 		return nil, connect.NewError(connect.CodePermissionDenied, err)
 	} else if err != nil {
 		return nil, lookupError("run", runID, err)

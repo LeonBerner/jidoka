@@ -54,7 +54,10 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := httptest.NewServer(server.Handler())
+	// It speaks HTTP/2 in the clear as Serve does, so a runner can open a stream.
+	web := httptest.NewUnstartedServer(server.Handler())
+	web.Config.Protocols = serverProtocols()
+	web.Start()
 	t.Cleanup(web.Close)
 	return &fixture{server: server, store: store, runs: stores.Runs, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
 }

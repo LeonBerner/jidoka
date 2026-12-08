@@ -104,6 +104,9 @@ type Server struct {
 	leaderCfg         leaderConfig
 	bgWorkers         func(context.Context)
 	retentionInterval time.Duration
+	// runnerBackstop is how often a runner that waits for a run looks again
+	// without being woken. Tests shorten it.
+	runnerBackstop time.Duration
 }
 
 type serverState struct {
@@ -313,6 +316,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		forgejoIssues:        forgejoIssues,
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  time.Now,
+		runnerBackstop:       defaultRunnerBackstop,
 		config:               jidokaConfig,
 		store:                store,
 		runs:                 stores.Runs,
@@ -700,6 +704,7 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 		ReadTimeout:       httpReadTimeout,
 		WriteTimeout:      httpWriteTimeout,
 		IdleTimeout:       httpIdleTimeout,
+		Protocols:         serverProtocols(),
 	}
 	// Shutdown waits for every handler, and a stream never ends on its own.
 	httpServer.RegisterOnShutdown(s.feed.close)
@@ -743,6 +748,17 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 		return nil
 	}
 	return err
+}
+
+// serverProtocols are HTTP/1.1 and HTTP/2, over TLS and, for a listener without
+// TLS, in the clear. A runner's stream needs HTTP/2, and a control plane behind
+// a proxy that ends TLS is reached in the clear.
+func serverProtocols() *http.Protocols {
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
+	protocols.SetUnencryptedHTTP2(true)
+	return &protocols
 }
 
 func (s *Server) runAuthPrune(ctx context.Context) {
