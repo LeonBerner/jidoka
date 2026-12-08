@@ -29,6 +29,7 @@ Start with the [quick start](../README.md#quick-start).
 | [VM deployment](vm-deployment.md) | Run the control plane and a runner on a VM |
 | [Cloud Run deployment](cloud-run.md) | Run the control plane on Google Cloud Run with PostgreSQL and Secret Manager, as one service or one service for each role |
 | [GKE releases](local-factory/continuous-deployment.md) | Release new images to a GKE cluster with a backup first |
+| [Service level objectives](slo.md) | See how fast the control plane claims runs and delivers events at scale, and run the load harness |
 | [Architecture](../ARCHITECTURE.md) | See how the pieces fit |
 | [Security](../SECURITY.md) | Understand what a step can do |
 

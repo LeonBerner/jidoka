@@ -1,0 +1,70 @@
+name: Load
+
+# Puts the #67 targets on the control plane and checks the objectives in
+# docs/slo.md. See internal/e2e/load_test.go.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Runs to start at once
+        default: "1000"
+      runners:
+        description: Runners that share the slots
+        default: "50"
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: Load test on three API replicas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: jidoka
+          POSTGRES_PASSWORD: jidoka
+          POSTGRES_DB: jidoka_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.11
+          cache: true
+      - name: Run the load harness
+        env:
+          TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
+          JIDOKA_LOAD: "1"
+          JIDOKA_E2E_API_REPLICAS: "3"
+          JIDOKA_LOAD_RUNS: ${{ inputs.runs || '1000' }}
+          JIDOKA_LOAD_RUNNERS: ${{ inputs.runners || '50' }}
+          JIDOKA_LOAD_REPORT: ${{ runner.temp }}/load/report.json
+        run: |
+          mkdir -p "$RUNNER_TEMP/load"
+          go test -run '^TestLoad$' -count=1 -v -timeout 25m ./internal/e2e
+      - name: Summarize
+        if: always()
+        run: |
+          report="$RUNNER_TEMP/load/report.json"
+          if [ -f "$report" ]; then
+            { echo '## Load'; echo; echo '```json'; cat "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: load-report
+          path: ${{ runner.temp }}/load/
+          if-no-files-found: ignore

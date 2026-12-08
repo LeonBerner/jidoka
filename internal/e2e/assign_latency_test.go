@@ -150,8 +150,8 @@ func waitForJobDone(b *testing.B, client jidokav1connect.JobServiceClient, token
 }
 
 type latencySummary struct {
-	count                   int
-	min, p50, p90, max, sum time.Duration
+	count                             int
+	min, p50, p90, p95, p99, max, sum time.Duration
 }
 
 func summarize(samples []time.Duration) latencySummary {
@@ -161,7 +161,7 @@ func summarize(samples []time.Duration) latencySummary {
 		return summary
 	}
 	at := func(q float64) time.Duration { return sorted[int(q*float64(len(sorted)-1)+0.5)] }
-	summary.min, summary.p50, summary.p90, summary.max = sorted[0], at(0.5), at(0.9), sorted[len(sorted)-1]
+	summary.min, summary.p50, summary.p90, summary.p95, summary.p99, summary.max = sorted[0], at(0.5), at(0.9), at(0.95), at(0.99), sorted[len(sorted)-1]
 	for _, sample := range sorted {
 		summary.sum += sample
 	}
@@ -183,7 +183,7 @@ func (s latencySummary) String() string {
 		return "no samples"
 	}
 	ms := func(d time.Duration) string { return fmt.Sprintf("%.1fms", d.Seconds()*1000) }
-	return fmt.Sprintf("count=%d min=%s p50=%s p90=%s max=%s mean=%s", s.count, ms(s.min), ms(s.p50), ms(s.p90), ms(s.max), ms(s.sum/time.Duration(s.count)))
+	return fmt.Sprintf("count=%d min=%s p50=%s p90=%s p95=%s p99=%s max=%s mean=%s", s.count, ms(s.min), ms(s.p50), ms(s.p90), ms(s.p95), ms(s.p99), ms(s.max), ms(s.sum/time.Duration(s.count)))
 }
 
 // startLatencySystem runs a real control plane on SQLite and a real runner

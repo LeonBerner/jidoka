@@ -28,6 +28,10 @@ End-to-end tests of the whole run path. It holds only tests.
   the durable orchestrator, and kills it with SIGKILL during a gate wait and during a wait for
   checks. The restarted process becomes leader only once the killed one's 45 s lease runs out,
   and the wait for checks lasts the default PR interval, a minute, so each test takes about that.
+- `TestLoad` (`load_test.go`) runs only with `JIDOKA_LOAD` set. It puts fake runners built on the
+  runner SDK on a scheduler and API replicas on PostgreSQL, and fails when a run misses an
+  objective in [docs/slo.md](../../docs/slo.md). Change an objective there and in its constant
+  together.
 - Test files may import across the dependency rule; `internal/archtest` leaves them out.
 
 ## Tests
@@ -36,3 +40,6 @@ End-to-end tests of the whole run path. It holds only tests.
 - `JIDOKA_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=postgres://... go test ./internal/e2e` (e2e on
   three API replicas behind a load balancer; CI runs it in the PostgreSQL job). It builds `cmd/jidoka` first and needs `git`. `TestMain` sets
   `GIT_CONFIG_GLOBAL` to `/dev/null`, so a machine that signs commits runs it as CI does.
+- `JIDOKA_LOAD=1 TEST_POSTGRES_URL=postgres://... go test -run '^TestLoad$' -timeout 20m ./internal/e2e`
+  (the load harness; the Load workflow runs it every day). It sets `JIDOKA_E2E_API_REPLICAS` to 3
+  when unset.
