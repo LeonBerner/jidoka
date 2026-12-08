@@ -1,10 +1,15 @@
 package jobstore
 
 import (
+	"errors"
 	"regexp"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 var traceIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -99,6 +104,80 @@ func TestACancelledTracedJobOwesItsSpan(t *testing.T) {
 	_, messages := traceRows(t, store, job.ID)
 	if len(messages) != 1 || messages[0].Run != "" || messages[0].State != jobs.Cancelled {
 		t.Fatalf("trace rows = %+v, want the job span, cancelled", messages)
+	}
+}
+
+// A run cancelled while it runs never moves its job, and adds nothing to its log. Its end still
+// owes its subtree, once, whether its runner reports it or its lease runs out.
+func TestARunCancelledWhileItRunsOwesItsSubtreeOnce(t *testing.T) {
+	store := openStore(t)
+	store.SetTracing(true)
+	job := createJob(t, store, "trace:stop")
+	cancelled := func() *Claim {
+		t.Helper()
+		claim := claimRun(t, store, job)
+		if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {
+			t.Fatal(err)
+		}
+		return claim
+	}
+	logged := func() int {
+		t.Helper()
+		events, err := store.Events(t.Context(), job.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(events)
+	}
+
+	reported := cancelled()
+	before := logged()
+	if _, moved, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil || moved {
+		t.Fatalf("CompleteRun: moved = %v, err = %v", moved, err)
+	}
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); !errors.Is(err, runstore.ErrNotActive) {
+		t.Fatalf("a second completion: %v", err)
+	}
+	if after := logged(); after != before {
+		t.Errorf("the reported run's end logged %d events", after-before)
+	}
+	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun}); err != nil {
+		t.Fatal(err)
+	}
+	lost := cancelled()
+	before = logged()
+	store.SetClock(func() time.Time { return time.Now().Add(time.Hour) })
+	if _, moved, err := store.ExpireLease(t.Context(), lost.Run.ID, jobs.RunEnded{Retry: retrying}); err != nil || moved {
+		t.Fatalf("ExpireLease: moved = %v, err = %v", moved, err)
+	}
+	if after := logged(); after != before {
+		t.Errorf("the lost run's end logged %d events", after-before)
+	}
+
+	var runRows []string
+	_, messages := traceRows(t, store, job.ID)
+	for _, message := range messages {
+		if message.Run != "" {
+			runRows = append(runRows, message.Run)
+		}
+	}
+	if want := []string{reported.Run.ID, lost.Run.ID}; !slices.Equal(runRows, want) {
+		t.Errorf("run rows = %v, want %v", runRows, want)
+	}
+}
+
+func TestACancelledRunOfAnUntracedJobOwesNoSpans(t *testing.T) {
+	store := openStore(t)
+	job := createJob(t, store, "trace:quiet")
+	claim := claimRun(t, store, job)
+	if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := traceRows(t, store, job.ID); len(rows) != 0 {
+		t.Errorf("an untraced job owes %d trace rows", len(rows))
 	}
 }
 

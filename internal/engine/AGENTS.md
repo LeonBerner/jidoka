@@ -76,10 +76,11 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   and exports them, so a repeated send has the same span IDs. A row whose job or run is gone, or
   whose trace ID is unreadable, or that the exporter says is permanent (`traces.ErrPermanent`, such
   as a collector's 400), ends with its error kept (`TestASpanExportThatIsPermanentEndsTheRow`).
-  Any other export failure is retried with the outbox's backoff. A run that is cancelled never moves its job, so only the job's own span
-  is sent for it. `Assign` gives each step of a traced job's run its span's `traceparent`
-  (`Step.TraceParent`), named by the step's position, the same position the runs store keeps
-  (`traces_test.go`).
+  Any other export failure is retried with the outbox's backoff. A run that is cancelled never
+  moves its job, but its end still sends its subtree, so a job a person cancels while it runs
+  keeps that run in its trace (`TestARunCancelledWhileItRunsIsExportedWithItsSteps`). `Assign`
+  gives each step of a traced job's run its span's `traceparent` (`Step.TraceParent`), named by
+  the step's position, the same position the runs store keeps (`traces_test.go`).
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 

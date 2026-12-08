@@ -236,7 +236,8 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 // CompleteRun records a run's end. When the run was its working job's
 // turn, ended says how the run went and jobs.Decide says what becomes of the
 // job; the store fills in the run's final status and whether input arrived
-// meanwhile. It returns the updated job and true when the job moved.
+// meanwhile. Otherwise the job stays as it is, and jobs.OutOfTurn says what
+// the run's end still owes. It returns the updated job and true when the job moved.
 func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
 	var transitioned bool
@@ -293,7 +294,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		}
 		tx.changed(jobID, completion.RunID)
 		if !isTurn {
-			return nil
+			return s.record(ctx, tx, job, job.Job, jobs.OutOfTurn(job.Job, completion.RunID), linked{run: completion.RunID}, now)
 		}
 		if err = s.record(ctx, tx, job, next, effects, linked{run: completion.RunID, step: triggers, onMerge: onMerge}, now); err != nil {
 			return err
@@ -341,7 +342,7 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 		tx.changed(jobID, runID)
 		// A cancelled run never moves its job, which may already be running again.
 		if job.State != jobs.Working || run.CancelRequested {
-			return nil
+			return s.record(ctx, tx, job, job.Job, jobs.OutOfTurn(job.Job, runID), linked{run: runID}, now)
 		}
 		ended.Run, ended.Status = runID, lost.State
 		next, effects, err := jobs.Decide(job.Job, ended, now)

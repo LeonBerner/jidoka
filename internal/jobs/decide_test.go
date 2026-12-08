@@ -331,6 +331,20 @@ func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
 	}
 }
 
+// TestARunOutOfTurnOwesOnlyItsSubtree checks the end of a run its job does not take, in every
+// state: a traced job is sent the run's subtree and never its own span, an untraced one nothing.
+func TestARunOutOfTurnOwesOnlyItsSubtree(t *testing.T) {
+	for _, in := range jobIn {
+		var want []Effect
+		if in.job.TraceID != "" {
+			want = []Effect{Trace{Run: "run_9"}}
+		}
+		if got := OutOfTurn(in.job, "run_9"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: effects = %v, want %v", in.name, got, want)
+		}
+	}
+}
+
 func btoi(b bool) int {
 	if b {
 		return 1
