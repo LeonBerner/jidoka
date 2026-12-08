@@ -12,7 +12,6 @@ import (
 	"io"
 	"math/rand/v2"
 	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -153,7 +152,9 @@ func (d *daemon) run(ctx context.Context) {
 }
 
 func (d *daemon) serveSlot(ctx context.Context) {
-	wait := d.pollInterval
+	// backoff is the wait after the last rejected token, which doubles from
+	// the poll interval with each rejection.
+	var backoff time.Duration
 	for ctx.Err() == nil {
 		asked := time.Now()
 		request, err := d.link.next(ctx)
@@ -161,14 +162,11 @@ func (d *daemon) serveSlot(ctx context.Context) {
 			if ctx.Err() == nil && !d.rejected.Swap(true) {
 				fmt.Fprintf(d.log, "jidoka: the control plane at %s rejected this runner's token. It may be a different Jidoka on that address, or the token was revoked. Asking less often until it is accepted.\n", d.client.base)
 			}
-			wait = max(wait*2, d.pollInterval)
-			if d.maxBackoff > 0 {
-				wait = min(wait, d.maxBackoff)
-			}
-			sleep(ctx, wait)
+			backoff = min(max(backoff*2, d.pollInterval), d.maxBackoff)
+			sleep(ctx, backoff)
 			continue
 		}
-		wait = d.pollInterval
+		backoff = 0
 		if err == nil && d.rejected.Swap(false) {
 			fmt.Fprintf(d.log, "jidoka: the control plane at %s accepted this runner's token again.\n", d.client.base)
 		}
@@ -232,10 +230,6 @@ func sleep(ctx context.Context, duration time.Duration) {
 	}
 }
 
-func (d *daemon) runDirectory(runID string) string {
-	return filepath.Join(d.dataDirectory, "runs", runID)
-}
-
 // handle runs one request. Reporting outlives ctx, so a stopping runner still
 // tells the control plane what happened.
 func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
@@ -258,7 +252,7 @@ func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 	d.report(ctx, events, completion)
 	stopLease()
 	<-heartbeats
-	if err := os.RemoveAll(d.runDirectory(request.RunID)); err != nil {
+	if err := os.RemoveAll(runDirectory(d.dataDirectory, request.RunID)); err != nil {
 		fmt.Fprintf(d.log, "jidoka: remove run %s: %v\n", request.RunID, err)
 	}
 }

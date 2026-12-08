@@ -14,6 +14,7 @@ unit internal/traces
 unit internal/triggers
 
 contract api/runner/sdk
+contract api/runner/sdk/example
 contract examples
 contract internal/agentrunner
 contract internal/archtest

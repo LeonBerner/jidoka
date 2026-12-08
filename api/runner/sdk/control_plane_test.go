@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -21,9 +20,6 @@ import (
 type fakeControlPlane struct {
 	mu          sync.Mutex
 	queue       []runnerv1.RunRequest
-	hello       runnerv1.Hello
-	token       string
-	readies     int
 	heartbeats  map[string]int
 	completions map[string]runnerv1.Completion
 	// done receives the ID of each run whose completion it records.
@@ -39,8 +35,6 @@ type fakeControlPlane struct {
 	// heartbeat answers a heartbeat: whether to cancel the run, or an error
 	// that fails the call.
 	heartbeat func(runID string) (bool, error)
-	// events sees each batch of events before it is acknowledged.
-	events func(runnerv1.Events)
 	// complete answers a completion. It records one by calling record.
 	complete func(ctx context.Context, completion runnerv1.Completion) runnerv1.Ack
 }
@@ -61,7 +55,6 @@ func (p *fakeControlPlane) Handler() http.Handler {
 	options := connect.WithCodec(runnerv1.Codec{})
 	mux.Handle("/api"+runnerv1.ConnectProcedure, http.StripPrefix("/api", connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, p.connect, options)))
 	mux.Handle("/api"+runnerv1.ExchangeProcedure, http.StripPrefix("/api", connect.NewUnaryHandler(runnerv1.ExchangeProcedure, p.exchange, options)))
-	mux.Handle("/api"+runnerv1.RefreshTokenProcedure, http.StripPrefix("/api", connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, p.refreshToken, options)))
 	return mux
 }
 
@@ -86,26 +79,16 @@ func (p *fakeControlPlane) push(runs ...runnerv1.RunRequest) {
 	p.queue = append(p.queue, runs...)
 }
 
-func (p *fakeControlPlane) seen() (runnerv1.Hello, string, int) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.hello, p.token, p.readies
-}
-
 func (p *fakeControlPlane) heartbeatsOf(runID string) int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.heartbeats[runID]
 }
 
-// greet notes who called, and refuses the call while the plane rejects tokens.
-func (p *fakeControlPlane) greet(header http.Header, hello *runnerv1.Hello) error {
+// admit refuses a call while the plane rejects tokens.
+func (p *fakeControlPlane) admit() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.token = header.Get("Authorization")
-	if hello != nil {
-		p.hello = *hello
-	}
 	if p.rejecting {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("invalid token"))
 	}
@@ -139,15 +122,6 @@ func (p *fakeControlPlane) drop() {
 	}
 }
 
-// cancel tells every open stream to stop a run.
-func (p *fakeControlPlane) cancelRun(runID string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for stream := range p.live {
-		_ = stream.send(runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}})
-	}
-}
-
 // take gives out the oldest queued run while ctx lasts, or nil. A stream that
 // ended takes no run that was queued after.
 func (p *fakeControlPlane) take(ctx context.Context) *runnerv1.RunRequest {
@@ -175,9 +149,6 @@ func (p *fakeControlPlane) answer(ctx context.Context, message runnerv1.RunnerMe
 		}
 		return &runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}}, nil
 	case message.Events != nil:
-		if p.events != nil {
-			p.events(*message.Events)
-		}
 		var last runnerv1.RunEvent
 		if events := message.Events.Events; len(events) > 0 {
 			_ = json.Unmarshal(events[len(events)-1], &last)
@@ -191,15 +162,12 @@ func (p *fakeControlPlane) answer(ctx context.Context, message runnerv1.RunnerMe
 }
 
 func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
-	if err := p.greet(request.Header(), &request.Msg.Hello); err != nil {
+	if err := p.admit(); err != nil {
 		return nil, err
 	}
 	var answers []runnerv1.ControlMessage
 	for _, message := range request.Msg.Messages {
 		if message.Ready != nil {
-			p.mu.Lock()
-			p.readies++
-			p.mu.Unlock()
 			if run := p.wait(ctx, time.Duration(request.Msg.WaitMillis)*time.Millisecond); run != nil {
 				answers = append(answers, runnerv1.ControlMessage{Run: run})
 			}
@@ -247,11 +215,10 @@ func (s *fakeStream) send(message runnerv1.ControlMessage) error {
 // soon as one is queued, and the answers to the rest. A heartbeat that fails
 // ends the stream, as a control plane out of reach does.
 func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
-	first, err := bidi.Receive()
-	if err != nil {
+	if _, err := bidi.Receive(); err != nil {
 		return err
 	}
-	if err := p.greet(bidi.RequestHeader(), first.Hello); err != nil {
+	if err := p.admit(); err != nil {
 		return err
 	}
 	ctx, drop := context.WithCancel(ctx)
@@ -301,9 +268,6 @@ func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream
 			return err
 		case message := <-received:
 			if message.Ready != nil {
-				p.mu.Lock()
-				p.readies++
-				p.mu.Unlock()
 				answering.Go(func() {
 					if run := p.wait(ctx, time.Hour); run != nil {
 						_ = stream.send(runnerv1.ControlMessage{Run: run})
@@ -326,16 +290,4 @@ func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream
 			})
 		}
 	}
-}
-
-func (p *fakeControlPlane) refreshToken(_ context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
-	if err := p.greet(request.Header(), nil); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&runnerv1.RefreshedToken{Token: "fresh-for-" + request.Msg.RunID}), nil
-}
-
-// protocolRequest reports whether r calls the runner protocol.
-func protocolRequest(r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, "/api"+runnerv1.ServicePath)
 }

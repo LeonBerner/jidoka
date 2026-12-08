@@ -61,7 +61,7 @@ token, the stream ends with `unauthenticated` or `permission_denied`.
 | `harnesses` | string array | `steps`, and every agent harness the runner found when `probed` is true |
 | `labels` | string array | Host labels that pipelines and jobs select with `runs_on` |
 | `probed` | bool | The runner looked for its harnesses. When false, it takes a run for any agent. |
-| `kind` | string | `local`, `docker`, `docker (runsc)` or `kubernetes`, shown on the fleet page |
+| `kind` | string | `local`, `docker`, `docker (runsc)` or `kubernetes` for Jidoka's own runners, or a name another runner gives itself, shown on the fleet page |
 | `slots` | int | How many runs the runner executes at once |
 
 ### RunnerMessage
@@ -82,7 +82,10 @@ by one from 1 within a run.
 
 `Completion` carries the run's end state, report, stage results, token and cost totals, and
 optionally a patch, a checkpoint, a gate step, triggered pipelines and the branch's change.
-[`completion.json`](../api/runner/v1/testdata/completion.json) shows every field.
+[`completion.json`](../api/runner/v1/testdata/completion.json) shows every field. `state` is
+`succeeded`, `failed`, `cancelled`, `timed_out` or `waiting`. `stages` holds one
+`StageResult` for each step of the run, in order and named after the step, and a step that
+never ran is `skipped`. `failed_step` names the step that failed or timed out.
 
 ### ControlMessage
 
@@ -96,7 +99,8 @@ A `ControlMessage` sets exactly one field.
 | `ack` | `Ack` | Answers one `events` or `completion` message |
 
 [`run_request.json`](../api/runner/v1/testdata/run_request.json) shows every field of a
-`RunRequest`.
+`RunRequest`. A `run_id` is `run_` and 24 hex characters, and names the run's files on the
+runner. A runner never takes a run whose ID is not one.
 
 `Ack` has these fields:
 
@@ -141,6 +145,7 @@ changes. It also answers a `heartbeat` for such a run with `cancel`. A runner th
 - After an `ack` of `events`, the runner sends only events with a sequence above `cursor`.
 - After an `ack` of `completion` with no `error`, the run is over. The runner deletes its files.
 - After an `ack` with `retry` true, the runner sends the same message again, with backoff.
+  `events` sent again start at the same sequence, and may carry events written since.
 - After an `ack` with `retry` false, sending the message again cannot help. The runner logs
   the error and stops sending it.
 - When the stream breaks before an `ack` arrives, the runner sends the message again on the

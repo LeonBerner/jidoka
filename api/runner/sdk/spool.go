@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -22,15 +23,29 @@ type spool struct {
 	runID string
 	path  string
 	link  link
+	// refused is set once the control plane refuses the run's events for
+	// good. Sending them again cannot help, so none are sent after.
+	refused atomic.Bool
 }
 
 func (d *daemon) spool(runID string) *spool {
-	return &spool{runID: runID, path: filepath.Join(d.runDirectory(runID), "events.jsonl"), link: d.link}
+	return &spool{runID: runID, path: spoolPath(d.dataDirectory, runID), link: d.link}
+}
+
+func runDirectory(dataDirectory, runID string) string {
+	return filepath.Join(dataDirectory, "runs", runID)
+}
+
+func spoolPath(dataDirectory, runID string) string {
+	return filepath.Join(runDirectory(dataDirectory, runID), "events.jsonl")
 }
 
 // flush sends the lines after the acknowledged offset. A torn last line is
 // retried after the next write.
 func (s *spool) flush(ctx context.Context) error {
+	if s.refused.Load() {
+		return nil
+	}
 	cursorPath := s.path + ".ack"
 	type checkpoint struct {
 		Cursor int64 `json:"cursor"`
@@ -87,6 +102,9 @@ func (s *spool) flush(ctx context.Context) error {
 			return nil
 		}
 		stored, err := s.link.sendEvents(ctx, s.runID, batch)
+		if refusedForGood(err) {
+			s.refused.Store(true)
+		}
 		if err != nil {
 			return err
 		}

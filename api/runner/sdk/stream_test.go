@@ -1,7 +1,6 @@
 package sdk
 
 import (
-	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -54,34 +53,6 @@ func TestDaemonFallsBackToTheLongPollWhereAStreamCannotReach(t *testing.T) {
 	}
 }
 
-// When a stream breaks, as when the control plane restarts, the daemon opens
-// another, and each slot that was waiting for a run asks again on it.
-func TestDaemonOpensAnotherStreamAndAsksAgainWhenOneBreaks(t *testing.T) {
-	plane := newFakeControlPlane()
-	server := h2cServer(plane.Handler())
-	t.Cleanup(server.Close)
-	log := logged(t, server, 2, executorFunc(succeed))
-	readies := func(want int) func() bool {
-		return func() bool {
-			_, _, got := plane.seen()
-			return got == want
-		}
-	}
-	waitFor(t, readies(2))
-	plane.drop()
-	waitFor(t, func() bool { return plane.streamCount() == 2 })
-	waitFor(t, readies(4))
-	plane.push(runnerv1.RunRequest{RunID: fixtureRun, Pipeline: "default"}, runnerv1.RunRequest{RunID: secondRun, Pipeline: "default"})
-	waitDone(t, plane)
-	waitDone(t, plane)
-	if got := strings.Count(log.String(), "over a stream\n"); got != 2 {
-		t.Fatalf("connected %d times, want twice; log:\n%s", got, log.String())
-	}
-	if !strings.Contains(log.String(), "jidoka: the stream to the control plane at "+server.URL+" ended") {
-		t.Fatalf("the broken stream was not logged:\n%s", log.String())
-	}
-}
-
 // Once a stream has worked, the control plane holds streams, so a daemon whose
 // stream breaks keeps trying a stream and never falls back.
 func TestDaemonThatStreamedKeepsTryingAStream(t *testing.T) {
@@ -98,26 +69,5 @@ func TestDaemonThatStreamedKeepsTryingAStream(t *testing.T) {
 	waitDone(t, plane)
 	if strings.Contains(log.String(), "long poll") || plane.streamCount() != 2 {
 		t.Fatalf("streams = %d, log:\n%s", plane.streamCount(), log.String())
-	}
-}
-
-// The control plane stops a run on the stream as soon as its job is
-// cancelled, without waiting for a heartbeat.
-func TestDaemonStopsTheRunWhenTheStreamSaysCancel(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	server := h2cServer(plane.Handler())
-	t.Cleanup(server.Close)
-	started := make(chan struct{})
-	daemon := testDaemon(t, server.URL, 1, executorFunc(func(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
-		close(started)
-		return untilCancelled(ctx, request)
-	}))
-	daemon.heartbeatInterval = time.Hour
-	run(t, daemon)
-	<-started
-	plane.cancelRun(fixtureRun)
-	waitDone(t, plane)
-	if got := plane.completion(fixtureRun).State; got != "cancelled" {
-		t.Fatalf("state = %s", got)
 	}
 }

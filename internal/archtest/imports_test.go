@@ -84,6 +84,11 @@ var rules = []rule{
 		why:     "a runner in Go, or a check of one, needs only the runner protocol",
 	},
 	{
+		from:    []string{runnerSDK + "/example"},
+		mayOnly: []string{"api/runner/v1", runnerSDK},
+		why:     "the example runner shows what a runner outside Jidoka needs: the protocol and the SDK",
+	},
+	{
 		from: []string{"internal/forge", "internal/tracker"},
 		why:  "a port depends on nothing else in Jidoka",
 	},

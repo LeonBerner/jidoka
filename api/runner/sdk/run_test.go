@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -120,86 +119,45 @@ func waitFor(t *testing.T, condition func() bool) {
 	}
 }
 
-// untilCancelled runs until it is stopped, or gives up after ten seconds.
-func untilCancelled(ctx context.Context, _ runnerv1.RunRequest) runnerv1.Completion {
-	select {
-	case <-ctx.Done():
-		return runnerv1.Completion{State: "cancelled"}
-	case <-time.After(10 * time.Second):
+// A reported run's spool is removed, and its completion names the run.
+func TestDaemonRemovesARunsFilesOnceItIsReported(t *testing.T) {
+	plane := newFakeControlPlane(fixtureRun)
+	server := h2cServer(plane.Handler())
+	t.Cleanup(server.Close)
+	var d *daemon
+	d = testDaemon(t, server.URL, 1, executorFunc(func(_ context.Context, request runnerv1.RunRequest) runnerv1.Completion {
+		events, err := OpenEventLog(d.dataDirectory, request.RunID)
+		if err != nil {
+			return runnerv1.Completion{State: "failed", Error: err.Error()}
+		}
+		defer events.Close()
+		if err := events.Append(runnerv1.RunEvent{Type: "step.started"}); err != nil {
+			return runnerv1.Completion{State: "failed", Error: err.Error()}
+		}
 		return runnerv1.Completion{State: "succeeded"}
+	}))
+	run(t, d)
+	waitDone(t, plane)
+	if got := plane.completion(fixtureRun); got.RunID != fixtureRun || got.State != "succeeded" {
+		t.Fatalf("completion = %+v", got)
 	}
-}
-
-func TestDaemonRunsAndReportsResult(t *testing.T) {
-	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
-		plane := newFakeControlPlane(fixtureRun)
-		daemon, _ := startDaemon(t, plane, serve, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runnerv1.Completion {
-			return runnerv1.Completion{State: "succeeded", Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
-		}))
-		waitDone(t, plane)
-		completion := plane.completion(fixtureRun)
-		if completion.RunID != fixtureRun || completion.State != "succeeded" || completion.Report.Summary != "Done" {
-			t.Fatalf("completion = %+v", completion)
-		}
-		hello, token, _ := plane.seen()
-		if token != "Bearer runner-token" || strings.Join(hello.Harnesses, ",") != runnerv1.StepsHarness || hello.Kind != "local" || hello.Slots != 1 {
-			t.Fatalf("token = %q, hello = %+v", token, hello)
-		}
-		waitFor(t, func() bool {
-			_, err := os.Stat(daemon.runDirectory(fixtureRun))
-			return os.IsNotExist(err)
-		})
+	waitFor(t, func() bool {
+		_, err := os.Stat(runDirectory(d.dataDirectory, fixtureRun))
+		return os.IsNotExist(err)
 	})
 }
 
-// A run ID names directories on the runner, so the daemon takes no run whose
-// ID is not one, whatever the control plane sent.
-func TestDaemonTakesNoRunWithAnInvalidID(t *testing.T) {
-	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
-		plane := newFakeControlPlane("../../escape", fixtureRun)
-		var ran []string
-		var mu sync.Mutex
-		daemon, _ := startDaemon(t, plane, serve, 1, executorFunc(func(_ context.Context, request runnerv1.RunRequest) runnerv1.Completion {
-			mu.Lock()
-			ran = append(ran, request.RunID)
-			mu.Unlock()
-			return runnerv1.Completion{State: "succeeded"}
-		}))
-		outside := filepath.Join(daemon.dataDirectory, "escape")
-		if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if id := waitDone(t, plane); id != fixtureRun {
-			t.Fatalf("completed %q", id)
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		if len(ran) != 1 || ran[0] != fixtureRun {
-			t.Fatalf("ran %q", ran)
-		}
-		if _, err := os.Stat(outside); err != nil {
-			t.Fatalf("a file outside runs/ is gone: %v", err)
-		}
-	})
-}
-
-func TestDaemonStopsTheRunWhenAHeartbeatIsAnsweredWithACancel(t *testing.T) {
-	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
-		plane := newFakeControlPlane(fixtureRun)
-		plane.heartbeat = func(string) (bool, error) { return true, nil }
-		startDaemon(t, plane, serve, 1, executorFunc(untilCancelled))
-		waitDone(t, plane)
-		if got := plane.completion(fixtureRun).State; got != "cancelled" {
-			t.Fatalf("state = %s", got)
-		}
-	})
-}
-
+// The control plane is out of reach for the run's first three heartbeats, and
+// back for its completion. On the stream, each failed heartbeat ends the
+// stream, so one failing later could end the completion's stream as well.
 func TestDaemonKeepsWorkingWhenHeartbeatsFail(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane(fixtureRun)
-		plane.heartbeat = func(string) (bool, error) {
-			return false, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+		plane.heartbeat = func(runID string) (bool, error) {
+			if plane.heartbeatsOf(runID) <= 3 {
+				return false, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+			}
+			return false, nil
 		}
 		stopped := atomic.Bool{}
 		startDaemon(t, plane, serve, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runnerv1.Completion {
@@ -219,50 +177,6 @@ func TestDaemonKeepsWorkingWhenHeartbeatsFail(t *testing.T) {
 	})
 }
 
-func TestDaemonRetriesACompletionTheControlPlaneSaysToRetry(t *testing.T) {
-	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
-		plane := newFakeControlPlane(fixtureRun)
-		refusals := atomic.Int64{}
-		plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
-			if refusals.Add(1) <= 3 {
-				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "database is locked", Retry: true}
-			}
-			return plane.record(completion)
-		}
-		startDaemon(t, plane, serve, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runnerv1.Completion {
-			return runnerv1.Completion{State: "failed", Error: "exit 1"}
-		}))
-		waitDone(t, plane)
-		if got := plane.completion(fixtureRun); got.State != "failed" || got.Error != "exit 1" {
-			t.Fatalf("completion = %+v", got)
-		}
-	})
-}
-
-// A completion the control plane refuses for good is not sent again: the run
-// is reported once and the slot moves on.
-func TestDaemonDoesNotRetryACompletionRefusedForGood(t *testing.T) {
-	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
-		second := "run_0123456789abcdef01234568"
-		plane := newFakeControlPlane(fixtureRun, second)
-		attempts := atomic.Int64{}
-		plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
-			if completion.RunID == fixtureRun {
-				attempts.Add(1)
-				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "run is not active"}
-			}
-			return plane.record(completion)
-		}
-		startDaemon(t, plane, serve, 1, executorFunc(succeed))
-		if id := waitDone(t, plane); id != second {
-			t.Fatalf("completed %q", id)
-		}
-		if got := attempts.Load(); got != 1 {
-			t.Fatalf("sent the refused completion %d times, want once", got)
-		}
-	})
-}
-
 func TestDaemonRunsUpToItsSlots(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane(fixtureRun, "run_0123456789abcdef01234568")
@@ -276,27 +190,6 @@ func TestDaemonRunsUpToItsSlots(t *testing.T) {
 		waitFor(t, func() bool { return running.Load() == 2 })
 		close(release)
 		waitDone(t, plane)
-		waitDone(t, plane)
-	})
-}
-
-func TestAFullDaemonAsksForNoRun(t *testing.T) {
-	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
-		plane := newFakeControlPlane(fixtureRun)
-		release := make(chan struct{})
-		started := make(chan struct{})
-		startDaemon(t, plane, serve, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runnerv1.Completion {
-			close(started)
-			<-release
-			return runnerv1.Completion{State: "succeeded"}
-		}))
-		<-started
-		_, _, before := plane.seen()
-		time.Sleep(50 * time.Millisecond)
-		if _, _, after := plane.seen(); after != before {
-			t.Fatalf("asked for a run while full: %d readies, then %d", before, after)
-		}
-		close(release)
 		waitDone(t, plane)
 	})
 }
@@ -337,36 +230,20 @@ func (b *lockedBuffer) String() string {
 	return b.buffer.String()
 }
 
-// countCalls counts the calls a handler gets to the runner protocol.
-func countCalls(calls *atomic.Int64, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if protocolRequest(r) {
-			calls.Add(1)
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-func TestDaemonExplainsARejectedTokenOnceAndBacksOff(t *testing.T) {
+// How often a runner asks with a rejected token is in the conformance suite.
+func TestDaemonExplainsARejectedTokenOnce(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane()
 		plane.reject(true)
-		var calls atomic.Int64
-		server := serve(countCalls(&calls, plane.Handler()))
+		server := serve(plane.Handler())
 		t.Cleanup(server.Close)
 		log := &lockedBuffer{}
 		daemon := testDaemon(t, server.URL, 2, nil)
 		daemon.log = log
-		daemon.maxBackoff = time.Hour
 		cancel := run(t, daemon)
-		time.Sleep(400 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond)
 		cancel()
 
-		// Two slots asking every 5ms for 400ms would ask about 160 times.
-		// Doubling from 5ms, each asks at most 8 times.
-		if got := calls.Load(); got > 20 {
-			t.Fatalf("asked %d times with a rejected token, want backoff", got)
-		}
 		want := "the control plane at " + server.URL + " rejected this runner's token"
 		if got := strings.Count(log.String(), want); got != 1 {
 			t.Fatalf("logged the rejection %d times, want once; log:\n%s", got, log.String())
@@ -486,7 +363,7 @@ func TestDaemonGivesUpOnACompletionRefusedUntilItsBudgetEndsAndFreesTheSlot(t *t
 		if !strings.Contains(log.String(), "jidoka: report run "+fixtureRun) {
 			t.Fatalf("expected failure log for %s, got:\n%s", fixtureRun, log.String())
 		}
-		if _, err := os.Stat(daemon.runDirectory(fixtureRun)); !os.IsNotExist(err) {
+		if _, err := os.Stat(runDirectory(daemon.dataDirectory, fixtureRun)); !os.IsNotExist(err) {
 			t.Fatalf("abandoned run directory was not cleaned up: %v", err)
 		}
 	})

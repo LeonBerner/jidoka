@@ -175,6 +175,13 @@ func acknowledged(ack runnerv1.Ack) (runnerv1.Ack, error) {
 	return ack, nil
 }
 
+// refusedForGood reports whether the control plane refused a message and said
+// sending it again cannot help.
+func refusedForGood(err error) bool {
+	var refused *refusal
+	return errors.As(err, &refused) && !refused.ack.Retry
+}
+
 // retryable reports whether a call may succeed later: the control plane was
 // out of reach, timed out or failed on its side, or refused a message it said
 // may succeed if sent again.
