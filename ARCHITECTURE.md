@@ -35,8 +35,11 @@ rolling deploys (see [Orchestration](#orchestration)).
 Both engines take their schema from one migration history in `internal/database/migrations/`
 ([ADR 0004](docs/adr/0004-schema-migrations.md)).
 
-The UI has five top-level sections:
+The UI has six top-level sections:
 
+- **Inbox:** what waits on the person signed in: every job paused at a gate they may decide,
+  then every job they started that failed in the last week. The nav count and the command
+  palette read the same list.
 - **Dashboard:** counts (including waiting approval gates), rates, tokens, and cost from
   `InsightsService/GetStats`.
 - **Jobs:** a 4-column board (**Queued**, **Running**, **Review**, **Done**) and a paginated
