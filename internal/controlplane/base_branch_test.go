@@ -45,9 +45,7 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 	}
 
 	// Runner poll receives BaseBranch on RunRequest.
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, defaultJob.Id, customJob.Id)
 	// Cancel defaultJob so customJob is claimed first.
 	if _, err := f.cancelJob(t, defaultJob.Id, f.token); err != nil {
 		t.Fatalf("cancel default job: %v", err)

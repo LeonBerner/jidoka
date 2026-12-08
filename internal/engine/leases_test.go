@@ -24,9 +24,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	lost := assignRun(t, e)
 	e.now = time.Now
 
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	expireLeases(t, e)
 	run, err := e.Runs.Get(t.Context(), lost.RunID)
 	if err != nil || run.Status != runs.Interrupted {
 		t.Fatalf("run = %+v, err = %v", run, err)
@@ -36,9 +34,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	}
 	noRunQueued(t, e, "the backoff after a lost runner has not passed")
 	later(e, time.Minute)
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	replacement, err := e.Assign(t.Context(), "runner-2", []string{"steps"}, nil, false)
 	if err != nil || replacement == nil || replacement.RunID == lost.RunID || replacement.Branch != lost.Branch {
 		t.Fatalf("replacement = %+v, err = %v", replacement, err)
@@ -58,9 +54,7 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 	if _, err := e.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	expireLeases(t, e)
 	run, _ := e.Runs.Get(t.Context(), request.RunID)
 	if run.Status != runs.Running {
 		t.Fatalf("status = %s", run.Status)
@@ -81,9 +75,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
-	if err = first.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, first)
 	request, err := first.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
 	if err != nil || request == nil {
 		t.Fatalf("request = %v, err = %v", request, err)
@@ -101,9 +93,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	defer reopenedDB.Close()
 	options.Store, options.Runs = reopened, reopenedRuns
 	second := New(options)
-	if err = second.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	expireLeases(t, second)
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatalf("lease lost in restart: %v", err)
 	}

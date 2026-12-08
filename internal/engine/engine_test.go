@@ -65,11 +65,48 @@ func newJob(t *testing.T, e *Engine, source string) jobstore.Job {
 	return job
 }
 
-func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
+// advance takes each job's workflow steps until the job waits, as its
+// workflow does: a step that moves the job on is followed by the next at once.
+func advance(t *testing.T, e *Engine, jobIDs ...string) {
 	t.Helper()
-	if err := e.Tick(t.Context()); err != nil {
+	for _, id := range jobIDs {
+		for range maxSteps {
+			next, err := e.Advance(t.Context(), id)
+			if err != nil {
+				t.Fatalf("advance job %s: %v", id, err)
+			}
+			if next.Ended || next.Wait > 0 {
+				break
+			}
+		}
+	}
+}
+
+// expireLeases ends each run whose lease ran out.
+func expireLeases(t *testing.T, e *Engine) {
+	t.Helper()
+	if err := e.expireLeases(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// queueRuns advances every working job, so each that awaits a run has one queued.
+func queueRuns(t *testing.T, e *Engine) {
+	t.Helper()
+	live, err := e.Store.LiveJobs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range live {
+		if awaiting(jobOf(t, e, id)) == awaitRun {
+			advance(t, e, id)
+		}
+	}
+}
+
+func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
+	t.Helper()
+	queueRuns(t, e)
 	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
 	if err != nil || request == nil {
 		t.Fatalf("request = %v, err = %v", request, err)
@@ -206,9 +243,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
 			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "jidoka-bot", true, 0, fake.Forges())
 			job := newJob(t, e, "api")
-			if err := e.Tick(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			queueRuns(t, e)
 			request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
 			if err != nil || (request == nil) != test.fails {
 				t.Fatalf("request = %+v, err = %v", request, err)
@@ -241,9 +276,7 @@ func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 		return forge.Identity{Name: "", Email: ""}, errors.New("GitHub replied 401")
 	}
 	job := newJob(t, e, "api")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
@@ -258,9 +291,7 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 		return "", errors.New("the GitHub App is not installed on owner/repo")
 	}
 	job := newJob(t, e, "api")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
@@ -279,9 +310,7 @@ func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
@@ -304,21 +333,17 @@ func TestAPipelineTimeoutReplacesTheRunDeadline(t *testing.T) {
 func TestAssignReturnsNothingWithoutMatchingWork(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, "api")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"claude"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
 }
 
-func TestTickQueuesOneRunPerJob(t *testing.T) {
+func TestRepeatedStepsQueueOneRunForAJob(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, "api")
 	for range 3 {
-		if err := e.Tick(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		advance(t, e, job.ID)
 	}
 	runList, err := e.Runs.ForJob(t.Context(), job.ID)
 	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != runstore.KindAgent {
@@ -551,9 +576,7 @@ func TestMissingPipelineFailsTheJob(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, "api")
 	delete(e.Factory.Pipelines, "default")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if got := state(t, e, job.ID); got != jobs.Failed {
 		t.Fatalf("state = %s", got)
 	}
@@ -565,9 +588,7 @@ func TestMissingPipelineFailsTheJob(t *testing.T) {
 func TestPipelineRemovedAfterQueueingFailsTheJob(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, "api")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	delete(e.Factory.Pipelines, "default")
 	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
@@ -598,11 +619,11 @@ func TestRunnerIsToldToStopAfterCancel(t *testing.T) {
 	}
 }
 
-func TestRunStopsAtContextEnd(t *testing.T) {
+func TestServingStopsAtContextEnd(t *testing.T) {
 	e := newEngine(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	go func() { e.Run(ctx); close(done) }()
+	go func() { e.serve(ctx); close(done) }()
 	cancel()
 	select {
 	case <-done:
@@ -623,9 +644,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 		},
 	}
 	newJob(t, e, "web")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "claude-only", []string{"steps", "claude"}, nil, true); err != nil || request != nil {
 		t.Fatalf("a runner without agy got %v, err %v", request, err)
 	}
@@ -634,9 +653,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	}
 
 	newJob(t, e, "api")
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "older", []string{"steps"}, nil, false); err != nil || request == nil {
 		t.Fatalf("a runner that did not probe got %v, err %v", request, err)
 	}
@@ -662,9 +679,7 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "claude-only", []string{"steps", "claude"}, nil, true); err != nil || request != nil {
 		t.Fatalf("claude-only runner got %v, err %v", request, err)
 	}
@@ -697,9 +712,7 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 
 	// Unprobed (e.g. Kubernetes) runner with only linux skips ios and claims any-host.
 	if req, err := e.Assign(t.Context(), "k8s-linux", []string{"steps"}, []string{"linux"}, false); err != nil || req == nil || req.JobID != anyJob.ID {
@@ -721,9 +734,7 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if req, err := e.Assign(t.Context(), "mac-mini", []string{"steps"}, []string{"arm64", "macos"}, true); err != nil || req != nil {
 		t.Fatalf("mac-mini should not claim gpu-overridden job: %+v, %v", req, err)
 	}
@@ -752,9 +763,7 @@ func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 			e := newEngine(t)
 			setup(e)
 			job := newJob(t, e, "api")
-			if err := e.Tick(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			queueRuns(t, e)
 			if _, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil {
 				t.Fatal(err)
 			}

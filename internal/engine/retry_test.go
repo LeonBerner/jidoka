@@ -47,12 +47,10 @@ func loseRunner(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	}
 }
 
-// noRunQueued checks that a tick queues no run for a runner to take.
+// noRunQueued checks that advancing the working jobs queues no run for a runner to take.
 func noRunQueued(t *testing.T, e *Engine, why string) {
 	t.Helper()
-	if err := e.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	queueRuns(t, e)
 	if run, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || run != nil {
 		t.Fatalf("%s, but a runner got run %+v (err = %v)", why, run, err)
 	}

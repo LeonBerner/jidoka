@@ -64,7 +64,6 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	effectiveConfig.Server.PublicURL = prev.config.Server.PublicURL
 	effectiveConfig.Server.TrustedProxyHops = prev.config.Server.TrustedProxyHops
 	effectiveConfig.Server.Database = prev.config.Server.Database
-	effectiveConfig.Server.Orchestrator = prev.config.Server.Orchestrator
 	effectiveConfig.Server.TLSCert = prev.config.Server.TLSCert
 	effectiveConfig.Server.TLSKey = prev.config.Server.TLSKey
 	effectiveConfig.Auth = prev.config.Auth
@@ -198,9 +197,6 @@ func restartSettingsDiff(prev, next config.Config) []string {
 	}
 	if next.Server.Database != prev.Server.Database {
 		needed = append(needed, "server.database")
-	}
-	if next.Server.Orchestrator != prev.Server.Orchestrator {
-		needed = append(needed, "server.orchestrator")
 	}
 	if next.Server.TLSCert != prev.Server.TLSCert {
 		needed = append(needed, "server.tls_cert")

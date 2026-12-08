@@ -48,9 +48,6 @@ type Durable struct {
 	config dbos.Config
 	// client wakes workflows. It is a DBOS context that is never launched.
 	client dbos.Context
-	// recheck is the longest a workflow waits before it looks at its job again,
-	// so a job whose wake was lost still moves.
-	recheck time.Duration
 }
 
 var _ orchestrator.Orchestrator = (*Durable)(nil)
@@ -71,7 +68,7 @@ func newDurable(e *Engine, database, schema string) (*Durable, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Durable{engine: e, recheck: LeaseDuration, config: dbos.Config{
+	d := &Durable{engine: e, config: dbos.Config{
 		AppName:            durableApp,
 		ApplicationVersion: durableVersion,
 		ExecutorID:         durableExecutor,
@@ -185,7 +182,7 @@ func (d *Durable) Run(ctx context.Context) {
 	supervised := make(chan struct{})
 	go func() { d.supervise(ctx, runtime); close(supervised) }()
 	defer func() { <-supervised }()
-	d.engine.serve(ctx, d.engine.expireLeases)
+	d.engine.serve(ctx)
 }
 
 // launch launches DBOS as the leader's executor, trying again until it can or
@@ -271,8 +268,15 @@ func (d *Durable) adopt(ctx context.Context, runtime dbos.Context) error {
 func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 	failures := 0
 	for range maxSteps {
-		next, err := dbos.RunAsStep(ctx, func(ctx context.Context) (next, error) {
-			return d.advanceJob(ctx, jobID), nil
+		next, err := dbos.RunAsStep(ctx, func(ctx context.Context) (Next, error) {
+			next, err := d.engine.Advance(ctx, jobID)
+			if err != nil {
+				if ctx.Err() == nil {
+					fmt.Fprintf(d.engine.Log, "jidoka: job %s: %v\n", jobID, err)
+				}
+				next.Failed = true
+			}
+			return next, nil
 		}, dbos.WithStepName("advance"))
 		if err != nil {
 			return "", err

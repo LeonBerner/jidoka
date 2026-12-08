@@ -16,7 +16,6 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -152,7 +151,7 @@ func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
 // still waiting, and an approval then runs the rest of its pipeline once.
 func TestKillingTheControlPlaneDuringAGateWaitLeavesTheOutcomeUnchanged(t *testing.T) {
 	output := t.TempDir()
-	c := startProcess(t, options{orchestrator: config.OrchestratorDurable, factory: gatedFactory(output, "")})
+	c := startProcess(t, options{factory: gatedFactory(output, "")})
 	c.output = output
 	job := c.startJob(t, "api:gated", "gated")
 	c.waitForState(t, job.ID, jobs.Waiting)
@@ -185,7 +184,7 @@ func TestKillingTheControlPlaneDuringAGateWaitLeavesTheOutcomeUnchanged(t *testi
 // checks passed. The look comes when the job's workflow planned it before the
 // kill: DBOS kept the wait.
 func TestKillingTheControlPlaneDuringACIWaitLeavesTheOutcomeUnchanged(t *testing.T) {
-	c := startProcess(t, options{claude: claudeScript, orchestrator: config.OrchestratorDurable})
+	c := startProcess(t, options{claude: claudeScript})
 	c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
 	job := c.startJob(t, "api:ci", "default")
 	c.waitForState(t, job.ID, jobs.PRReady)

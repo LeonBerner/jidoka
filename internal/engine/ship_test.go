@@ -57,10 +57,21 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 	return e, pull, job
 }
 
+// checkPRs takes one step of each job that waits on its open pull request,
+// so each job's pull request is looked at once.
 func checkPRs(t *testing.T, e *Engine) {
 	t.Helper()
-	if err := e.CheckPRs(t.Context()); err != nil {
+	live, err := e.Store.LiveJobs(t.Context())
+	if err != nil {
 		t.Fatal(err)
+	}
+	for _, id := range live {
+		if awaiting(jobOf(t, e, id)) != awaitPR {
+			continue
+		}
+		if _, err := e.Advance(t.Context(), id); err != nil {
+			t.Fatalf("advance job %s: %v", id, err)
+		}
 	}
 }
 
@@ -347,8 +358,8 @@ func TestATransientMergeFailureKeepsShippingAndRetries(t *testing.T) {
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	pull.MergeErr = forge.Classify(forge.Transient, errors.New("gh merge pull request failed (timeout): signal: killed"))
 
-	if err := e.CheckPRs(t.Context()); err == nil {
-		t.Fatal("CheckPRs returned nil, want transient merge error")
+	if _, err := e.Advance(t.Context(), job.ID); err == nil {
+		t.Fatal("Advance returned nil, want transient merge error")
 	}
 	got := jobOf(t, e, job.ID)
 	if got.State != jobs.PRReady || got.Shipping == "" || len(pull.Merged) != 1 {
@@ -379,8 +390,8 @@ func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 	pull.PR.HeadSHA = "sha2"
 	pull.PR.MergeState = forge.MergeReady
 	pull.MergeErr = forge.Classify(forge.Transient, errors.New("gh merge pull request failed (timeout): signal: killed"))
-	if err := e.CheckPRs(t.Context()); err == nil {
-		t.Fatal("CheckPRs returned nil, want transient merge error")
+	if _, err := e.Advance(t.Context(), job.ID); err == nil {
+		t.Fatal("Advance returned nil, want transient merge error")
 	}
 	got := jobOf(t, e, job.ID)
 	if strings.Contains(got.Shipping, `"old_head"`) || !strings.Contains(got.Shipping, `"head":"sha2"`) {
@@ -880,7 +891,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 		t.Fatalf("create second schedule job: created=%v err=%v", created, err)
 	}
 
-	// PR watch tick defers cleanly without error or failing the job.
+	// A look at the PR defers cleanly without error or failing the job.
 	checkPRs(t, e)
 	got := jobOf(t, e, first.ID)
 	if got.State != jobs.PRReady || got.Retried[jobs.ChecksFailed] != 0 || got.Shipping == "" {

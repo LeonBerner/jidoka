@@ -292,9 +292,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	f.server.factory, f.server.engine.Factory = loaded, loaded
 	f.server.intake.Update("default", []string{"owner/repo"}, loaded.Pipeline)
 	created := f.run(t, "page")
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, created.Id)
 
 	// Waiting for a run: the pipeline's steps and nothing keeping the job from a runner yet.
 	queued := f.jobDetail(t, created.Id)
@@ -362,9 +360,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, created.Id)
 	if again := f.jobDetail(t, created.Id); len(again.Runs) != 2 || again.Runs[1].State != jidokav1.RunState_RUN_STATE_QUEUED {
 		t.Fatalf("runs = %v", again.Runs)
 	}

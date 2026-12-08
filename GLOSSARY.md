@@ -108,8 +108,8 @@ A name a runner advertises, such as `gpu`, that a pipeline or job can require wi
 _Avoid_: tag, selector
 
 **Orchestrator**:
-What starts, signals and cancels jobs and decides when to look at each: the built-in engine's
-loops, or the durable orchestrator, which runs each job as a workflow.
+What starts, signals and cancels jobs and decides when to look at each. Jidoka has one, the
+durable orchestrator, which runs each job as a workflow.
 _Avoid_: scheduler, coordinator
 
 **Workflow**:

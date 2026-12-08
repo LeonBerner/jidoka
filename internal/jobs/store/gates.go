@@ -2,13 +2,10 @@ package jobstore
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // ApproveGate approves a job waiting at a human approval gate. The job
@@ -35,35 +32,8 @@ func (s *Store) DenyGate(ctx context.Context, jobID, by, reason string) (Job, er
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 
-// ExpireGates cancels every waiting job whose gate timed out by now.
-func (s *Store) ExpireGates(ctx context.Context, now time.Time) ([]Job, error) {
-	if now.IsZero() {
-		now = s.now()
-	}
-	ids, err := s.pool.ListTimedOutGateJobs(ctx, sqlitedb.ListTimedOutGateJobsParams{State: string(jobs.Waiting), Now: database.Stamp(now)})
-	if err != nil {
-		return nil, err
-	}
-
-	var expired []Job
-	for _, id := range ids {
-		job, applied, err := s.ExpireGate(ctx, id, now)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return expired, err
-		}
-		if applied {
-			expired = append(expired, job)
-		}
-	}
-	return expired, nil
-}
-
-// ExpireGate cancels one job whose gate timed out by now, as ExpireGates does
-// for every such job. It returns the job as it now stands, and false when the
-// job is not waiting at a gate that timed out.
+// ExpireGate cancels a job whose gate timed out by now. It returns the job as
+// it now stands, and false when the job is not waiting at a gate that timed out.
 func (s *Store) ExpireGate(ctx context.Context, jobID string, now time.Time) (Job, bool, error) {
 	return s.applyAt(ctx, jobID, jobs.GateTimedOut{}, now)
 }

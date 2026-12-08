@@ -272,7 +272,7 @@ func TestQueueRunRefusesAJobThatIsNotWorking(t *testing.T) {
 	}
 }
 
-func TestJobsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
+func TestAwaitsRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	store := openStore(t)
 	waiting := createJob(t, store, "api:1")
 	busy := createJob(t, store, "api:2")
@@ -283,11 +283,6 @@ func TestJobsAwaitingRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	if _, _, err := store.Apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
 		t.Fatal(err)
 	}
-	awaiting, err := store.JobsAwaitingRun(t.Context())
-	if err != nil || len(awaiting) != 1 || awaiting[0].ID != waiting.ID {
-		t.Fatalf("jobs = %+v, err = %v", awaiting, err)
-	}
-	// AwaitsRun answers for one job what JobsAwaitingRun answers for all.
 	for _, job := range []Job{waiting, busy, paused} {
 		awaits, err := store.AwaitsRun(t.Context(), job.ID)
 		if err != nil || awaits != (job.ID == waiting.ID) {

@@ -1,12 +1,14 @@
 # internal/engine
 
-The loop that queues runs, hands them to runners, and watches the pull requests they open.
+The durable orchestrator, which runs each job as a workflow that queues its runs and watches the
+pull request they open, and what runners and forges report.
 
 ## Owns
 
-- `internal/engine`: both [Orchestrators](../orchestrator/AGENTS.md): the built-in one
-  (`orchestrator.go`) and the durable one (`durable.go`, `advance.go`), which runs each job as a
-  DBOS Transact workflow ([ADR 0013](../../docs/adr/0013-durable-execution-with-dbos.md)). Also
+- `internal/engine`: the [Orchestrator](../orchestrator/AGENTS.md), `Durable` (`durable.go`),
+  which runs each job as a DBOS Transact workflow
+  ([ADR 0013](../../docs/adr/0013-durable-execution-with-dbos.md)), and the one step each workflow
+  takes, `Engine.Advance` (`advance.go`), with the store commands it wraps (`orchestrator.go`). Also
   assigning runs to runners, leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
@@ -28,11 +30,13 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 - The engine never counts retries. It fills each `jobs.RunEnded` and `jobs.StewardRequeue` with
   the pipeline's retry policies (`retry.go`, with the defaults in `defaultRetry`), and
   `jobs.Decide` says whether the job runs again and when (`Job.RetryAt`). `advance`, the one
-  path both orchestrators queue a run through, queues none before `RetryAt`, and the durable
-  `queueRun` waits until then, or `recheck` if that is sooner (`retry_test.go`, `durable_test.go`).
+  path a run is queued through, queues none before `RetryAt`, and `queueRun` waits until then, or
+  `recheck` if that is sooner (`retry_test.go`, `durable_test.go`).
 - A run whose lease ran out ends through `jobstore.ExpireLease`, as a run whose runner was
   lost, in the transaction that applies it to its job, so its job retries as after any lost
-  runner (`leases.go`).
+  runner (`leases.go`). The leader looks for such runs every second, outside any workflow,
+  because a run can outlive its job's workflow: a job cancelled while its runner is gone has no
+  workflow, yet its run still holds a slot until its lease runs out.
 - An eval job's runs are queued with the candidate snapshot the job keeps, never the current
   factory; an eval run whose candidate cannot be read is refused. It starts from its base
   commit (`RunRequest.BaseSHA`). A candidate (`Candidate`) has auto-merge off. `jobs.Decide` never lets an eval job
@@ -86,11 +90,12 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 
 ### The durable orchestrator
 
-- A workflow holds no job state. Its one step, `advanceJob`, reads the job, does once what
+- A workflow holds no job state. Its one step, `Engine.Advance`, reads the job, does once what
   `steps` holds for what the job awaits (`awaiting`: a run, a person at a gate, or an open pull
   request), and says how long to wait. The jobs store and `jobs.Decide` decide what that does to
-  the job, as they do for the built-in engine. The job's remaining timeout budget stays in the
-  store (`remaining_timeout_ms`), not in the workflow.
+  the job. The job's remaining timeout budget stays in the store (`remaining_timeout_ms`), not in
+  the workflow. Nothing else queues a run, times out a gate or looks at a pull request, so tests
+  take a step by calling `Advance` themselves.
 - Workflow code is deterministic. Between steps, `jobWorkflow` acts only on what the steps
   returned: it ends, waits in `dbos.Recv` with the step's wait, or backs off after a failed step.
   Every side effect, each read and write of a store and each forge call, happens inside the step.
@@ -100,9 +105,8 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   ([ADR 0002](../../docs/adr/0002-no-backward-compatibility.md)).
 - Only the leader runs workflows (`Durable.Run`), as the one executor `durableExecutor`. A new
   leader recovers the workflows of the last (`TestANewLeaderRecoversTheWorkflowsOfTheLast`), and
-  `Run` stops DBOS before it returns, before the lease runs out. Its engine expires leases and
-  delivers the outbox but never ticks: runs are queued, gates time out and pull requests are
-  checked only in workflows.
+  `Run` stops DBOS before it returns, before the lease runs out. Beside the workflows, the leader
+  runs the supervisor, expires leases and delivers the outbox.
 - A job has one workflow at a time: the job's ID is its deduplication ID on the `jobs` queue.
   `wake` enqueues one with that ID and sends a wake to the one the job had. Start, Signal and
   Cancel wake the job after their store command, and the engine does after `Complete` or a
@@ -121,5 +125,6 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
 
 ## Tests
 
-- `go test ./internal/engine` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL). The
-  durable orchestrator's tests are `durable_test.go`.
+- `go test ./internal/engine` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL). Most
+  tests take a job's steps by calling `Advance`. The workflows themselves, with DBOS, a leader and
+  its handover, are tested in `durable_test.go` and `durable_trigger_test.go`.

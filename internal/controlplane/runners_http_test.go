@@ -219,12 +219,10 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 		}
 		return job
 	}
-	queue("first", "review")
+	first := queue("first", "review")
 	review := queue("second", "review")
 	implement := queue("third", "default")
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, first.ID, review.ID, implement.ID)
 	blocked := func() []*jidokav1.BlockedRuns {
 		t.Helper()
 		return f.listRunners(t, f.token).Queue.Blocked
@@ -271,24 +269,24 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	f.server.engine.Factory = f.server.factory
 
 	// Claude pipeline overridden to codex -> blocked when only claude runner is online.
-	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
+	toCodex, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-pipeline", Harness: "codex",
 		CreatedBy: "alice", SourceKey: "override-to-codex",
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	// Codex pipeline overridden to claude -> NOT blocked when claude runner is online.
-	if _, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
+	toClaude, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-pipeline", Harness: "claude",
 		CreatedBy: "alice", SourceKey: "override-to-claude",
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, toCodex.ID, toClaude.ID)
 	if err := f.fleet.RecordRunner(t.Context(), "claude-only", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
 		t.Fatal(err)
 	}
@@ -357,9 +355,7 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, iosJob.ID)
 
 	// Runner only has [macos], so ios job (needs [arm64, macos]) is waiting for [arm64].
 	fleet := f.listRunners(t, f.token)

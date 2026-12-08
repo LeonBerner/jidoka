@@ -13,6 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -104,7 +105,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	appCfg := appConfig(t, "")
 	appCfg.GitHub.Repositories = []string{"owner/alpha"}
 	appCfg.GitHubIssues = config.GitHubIssues{AllowedUsers: []string{"alice"}}
-	srv, err := New(appCfg, Stores{Jobs: intake.Store}, testFactory(), "v", io.Discard)
+	srv, err := New(appCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatalf("New with GitHub App + github_issues: %v", err)
 	}
@@ -339,7 +340,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	// Explicit github_issues.pipeline with only optional inputs is accepted by New.
 	optCfg := base
 	optCfg.GitHubIssues.Pipeline = "optional"
-	srv, err := New(optCfg, Stores{Jobs: intake.Store}, loaded, "v1", io.Discard)
+	srv, err := New(optCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, loaded, "v1", io.Discard)
 	if err != nil {
 		t.Fatalf("New with optional-input github_issues.pipeline failed: %v", err)
 	}
@@ -356,7 +357,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 		!strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("githubIssuesPoller explicit required input err = %v", err)
 	}
-	if srv, err := New(explicitCfg, Stores{Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
+	if srv, err := New(explicitCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"deploy"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
@@ -366,7 +367,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	// Multiple required inputs are listed in sorted order.
 	multiCfg := base
 	multiCfg.GitHubIssues.Pipeline = "multi"
-	if _, err := New(multiCfg, Stores{Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
+	if _, err := New(multiCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "github_issues.pipeline") ||
 		!strings.Contains(err.Error(), `"multi"`) ||
 		!strings.Contains(err.Error(), "required inputs (environment, target)") {
@@ -382,7 +383,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 		!strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("githubIssuesPoller fallback required input err = %v", err)
 	}
-	if srv, err := New(fallbackCfg, Stores{Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
+	if srv, err := New(fallbackCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, loaded, "v1", io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("New fallback required input: srv=%v err=%v", srv != nil, err)
 	}

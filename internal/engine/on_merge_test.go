@@ -171,9 +171,7 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 	if err != nil || !created {
 		t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
 	}
-	if err := e.eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick: %v", err)
-	}
+	engine.AdvanceJobs(t, e.eng, parent.ID)
 	req, err := e.eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || req == nil || req.JobID != parent.ID {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
@@ -208,10 +206,8 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("open PR fired on_merge early: %+v (err=%v)", children, err)
 	}
 
-	// CheckPRs auto-merges via lookAt and fires on_merge once with MergeSHA.
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("CheckPRs auto-merge: %v", err)
-	}
+	// A look at the pull request auto-merges it and fires on_merge once with MergeSHA.
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err = env.store.ChildJobs(ctx, parent.ID)
@@ -243,11 +239,9 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("child prompt entries = %+v (err=%v)", entries, err)
 	}
 
-	// Duplicate CheckPRs polls and duplicate Intake.Trigger retries do not create duplicates.
+	// Duplicate looks and duplicate Intake.Trigger retries do not create duplicates.
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: env.pull.MergeSHA, ChangedAt: time.Now().UTC()}
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("second CheckPRs: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 	dup, created, err := env.intake.Trigger(ctx, sources.TriggerRequest{
 		Key:         "on_merge:" + parent.ID + ":0:deploy",
 		Pipeline:    "deploy",
@@ -267,9 +261,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}
 
 	// Assign the child run and execute it in a real workspace to verify JIDOKA_MERGE_SHA injection.
-	if err := env.eng.Tick(ctx); err != nil {
-		t.Fatalf("Tick child: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, child.ID)
 	childReq, err := env.eng.Assign(ctx, "runner-deploy", []string{runnerv1.StepsHarness}, nil, false)
 	if err != nil || childReq == nil || childReq.JobID != child.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
@@ -320,9 +312,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 		}
 		return &forge.PR{Number: 42, Merged: true, MergeSHA: "fallbacksha2222222222222222222222222222"}, nil
 	}
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("CheckPRs: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 || children[0].MergeSHA != "fallbacksha2222222222222222222222222222" {
@@ -330,7 +320,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	}
 }
 
-func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
+func TestOnMergeHumanMergeFiresOnce(t *testing.T) {
 	env := newOnMergeTestEnv(t)
 	ctx := t.Context()
 
@@ -345,23 +335,17 @@ func TestOnMergeHumanMergeViaCheckPRsFiresOnce(t *testing.T) {
 	}
 
 	// Still open -> no child.
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("CheckPRs open: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 	if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 		t.Fatalf("open PR children = %+v (err=%v)", children, err)
 	}
 
-	// Human merges the PR -> CheckPRs detects it and fires on_merge once.
+	// Human merges the PR -> a look detects it and fires on_merge once.
 	const humanSHA = "humanmerge333333333333333333333333333333"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: humanSHA, ChangedAt: time.Now().UTC()}
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("CheckPRs merged: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 	// Repeat poll -> still only 1 child.
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("CheckPRs repeat: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -414,9 +398,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 
 	const multiSHA = "multisha55555555555555555555555555555555"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: multiSHA, ChangedAt: time.Now().UTC()}
-	if err := env.eng.CheckPRs(ctx); err != nil {
-		t.Fatalf("CheckPRs: %v", err)
-	}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -472,9 +454,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("Complete: %v", err)
 		}
 		env.pr = &forge.PR{Number: 42, Closed: true, ChangedAt: time.Now().UTC()}
-		if err := env.eng.CheckPRs(ctx); err != nil {
-			t.Fatalf("CheckPRs: %v", err)
-		}
+		engine.AdvanceJobs(t, env.eng, parent.ID)
 		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("closed PR started children: %+v (err=%v)", children, err)
 		}
@@ -495,9 +475,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("Cancel: %v", err)
 		}
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "cancelledsha6666666666666666666666666666", ChangedAt: time.Now().UTC()}
-		if err := env.eng.CheckPRs(ctx); err != nil {
-			t.Fatalf("CheckPRs: %v", err)
-		}
+		engine.AdvanceJobs(t, env.eng, parent.ID)
 		got, err := env.store.Job(ctx, parent.ID)
 		if err != nil || got.State != jobs.Cancelled || got.PRState != jobs.PRMerged {
 			t.Fatalf("cancelled parent after merge = %+v (err=%v)", got, err)
@@ -591,9 +569,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			return baseTrigger(ctx, req)
 		}
 
-		if err := env.eng.CheckPRs(ctx); err != nil {
-			t.Fatalf("CheckPRs auto-merge: %v", err)
-		}
+		engine.AdvanceJobs(t, env.eng, parent.ID)
 
 		// Targets 1 and 2 were created immediately; target 0 is still pending.
 		deliverOutbox(t, env.eng)
@@ -646,9 +622,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		const sha = "humanretry111111111111111111111111111111"
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
-		if err := env.eng.CheckPRs(ctx); err != nil {
-			t.Fatalf("CheckPRs merged: %v", err)
-		}
+		engine.AdvanceJobs(t, env.eng, parent.ID)
 		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("children after cancelled Trigger = %+v (err=%v), want 0", children, err)
 		}

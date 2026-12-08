@@ -16,13 +16,6 @@ func (s *Store) ActiveCount(ctx context.Context, tx *sql.Tx, jobID string) (int,
 	return int(active), err
 }
 
-// ActiveAgentJobs returns the jobs that have a queued or running agent run,
-// inside the caller's transaction tx.
-func (s *Store) ActiveAgentJobs(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
-	ids, err := s.bind(tx).ListActiveAgentJobs(ctx, sqlitedb.ListActiveAgentJobsParams{Kind: KindAgent, Queued: string(runs.Queued), Running: string(runs.Running)})
-	return set(ids), err
-}
-
 // QueuedAgentJobs returns the jobs that have a queued agent run, inside the
 // caller's transaction tx. A job has at most one.
 func (s *Store) QueuedAgentJobs(ctx context.Context, tx *sql.Tx) ([]string, error) {

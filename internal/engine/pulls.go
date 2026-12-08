@@ -78,28 +78,6 @@ const (
 	maxPRBackoff      = 5 * time.Minute
 )
 
-// runPRChecks checks open pull requests every PRInterval until ctx ends. After
-// a failure it waits twice as long as before, up to five minutes.
-func (e *Engine) runPRChecks(ctx context.Context) {
-	interval := e.prInterval()
-	wait := interval
-	for {
-		if !e.wait(ctx, wait) {
-			return
-		}
-		err := e.CheckPRs(ctx)
-		switch {
-		case ctx.Err() != nil:
-			return
-		case err != nil:
-			wait = min(max(wait*2, interval), maxPRBackoff)
-			fmt.Fprintf(e.Log, "jidoka: pull requests: %v; next check in %s\n", err, wait)
-		default:
-			wait = interval
-		}
-	}
-}
-
 // prInterval is the time between two looks at an open pull request.
 func (e *Engine) prInterval() time.Duration {
 	if e.PRInterval <= 0 {
@@ -109,9 +87,6 @@ func (e *Engine) prInterval() time.Duration {
 }
 
 func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
-	if e.sleep != nil {
-		return e.sleep(ctx, d)
-	}
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
@@ -122,34 +97,10 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// CheckPRs asks GitHub about the pull request on each job's branch while it is
-// open, one call per job, and records when it merges or closes. When one
-// merges, it also reads who reviewed it. Jidoka finds the pull request by
-// the branch it named, never by asking the agent.
-//
-// A non-rate-limit failure on one job or repository is collected so other
-// repositories keep being tracked; a rate-limit error stops the round early so
-// the rate limit is not made worse.
-func (e *Engine) CheckPRs(ctx context.Context) error {
-	if e.forges() == nil {
-		return nil
-	}
-	open, err := e.Store.JobsWithOpenPRs(ctx)
-	if err != nil {
-		return err
-	}
-	var failures []error
-	for _, listed := range open {
-		if err := e.checkPR(ctx, listed); err != nil {
-			failures = append(failures, err)
-			if forge.IsRateLimited(err) || ctx.Err() != nil {
-				break
-			}
-		}
-	}
-	return errors.Join(failures...)
-}
-
+// checkPR asks the forge about the pull request on the job's branch, and
+// records when it merges or closes. When one merges, it also reads who
+// reviewed it. Jidoka finds the pull request by the branch it named, never by
+// asking the agent. listed is the job as the step read it.
 func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {

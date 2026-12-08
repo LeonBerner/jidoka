@@ -441,10 +441,6 @@ func TestWhichJobsHaveActiveRuns(t *testing.T) {
 				t.Fatalf("active runs of %s = %d, err = %v, want %d", job, got, err, want)
 			}
 		}
-		active, err := f.store.ActiveAgentJobs(ctx, tx)
-		if err != nil || len(active) != 2 || !active["job-1"] || !active["job-2"] {
-			t.Fatalf("jobs with an active agent run = %v, err = %v", active, err)
-		}
 		running, err := f.store.RunningJobIDsTx(ctx, tx)
 		if err != nil || len(running) != 1 || !running["job-1"] {
 			t.Fatalf("jobs with a running run = %v, err = %v", running, err)

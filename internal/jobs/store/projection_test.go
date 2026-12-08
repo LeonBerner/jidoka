@@ -110,8 +110,8 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	timed := start("project:timeout")
 	timeoutAt := clock.Add(time.Hour)
 	pauseAtGate(t, store, timed, jobs.Gate{Step: "approve", Message: "Go?", TimeoutAt: &timeoutAt}, nil, true)
-	if expired, err := store.ExpireGates(ctx, timeoutAt.Add(time.Minute)); err != nil || len(expired) != 1 {
-		t.Fatalf("ExpireGates = %v, %v", expired, err)
+	if _, applied, err := store.ExpireGate(ctx, timed.ID, timeoutAt.Add(time.Minute)); err != nil || !applied {
+		t.Fatalf("ExpireGate = %v, %v", applied, err)
 	}
 	track(timed)
 

@@ -111,9 +111,11 @@ type Engine struct {
 	current *runConfig
 	configs configCache
 	now     func() time.Time
-	sleep   func(context.Context, time.Duration) bool
 	// wake asks the delivery loop to look for due rows now, instead of at its next tick.
 	wake chan struct{}
+	// recheck is the longest a job's workflow waits before Advance looks at
+	// the job again, so a job whose wake was lost still moves.
+	recheck time.Duration
 	// jobChanged, when set, hears of each job the engine changed outside the
 	// job's workflow, so the durable orchestrator wakes the workflow.
 	jobChanged func(jobID string)
@@ -127,7 +129,7 @@ func New(options Options) *Engine {
 	if now == nil {
 		now = time.Now
 	}
-	return &Engine{Options: options, now: now, wake: make(chan struct{}, 1)}
+	return &Engine{Options: options, now: now, recheck: LeaseDuration, wake: make(chan struct{}, 1)}
 }
 
 func (e *Engine) autoMerge() bool {
@@ -166,17 +168,9 @@ func (e *Engine) Reload(loaded *factory.Factory, runTimeout time.Duration, handl
 	e.Forges = forges
 }
 
-// Run advances jobs and delivers the outbox until ctx ends. Delivery has its own
-// loop, so a slow GitHub cannot delay leases or new runs.
-func (e *Engine) Run(ctx context.Context) {
-	checked := make(chan struct{})
-	go func() { e.runPRChecks(ctx); close(checked) }()
-	defer func() { <-checked }()
-	e.serve(ctx, e.Tick)
-}
-
-// serve delivers the outbox, and calls tick every second, until ctx ends.
-func (e *Engine) serve(ctx context.Context, tick func(context.Context) error) {
+// serve delivers the outbox, and expires lost leases every second, until ctx
+// ends. Delivery has its own loop, so a slow target cannot delay leases.
+func (e *Engine) serve(ctx context.Context) {
 	delivered := make(chan struct{})
 	go func() { e.runDeliveries(ctx); close(delivered) }()
 	defer func() { <-delivered }()
@@ -187,37 +181,15 @@ func (e *Engine) serve(ctx context.Context, tick func(context.Context) error) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := tick(ctx); err != nil && ctx.Err() == nil {
+			if err := e.expireLeases(ctx); err != nil && ctx.Err() == nil {
 				fmt.Fprintf(e.Log, "jidoka: engine: %v\n", err)
 			}
 		}
 	}
 }
 
-// Tick expires lost leases, times out expired gates, and queues a run for each
-// job that needs one.
-func (e *Engine) Tick(ctx context.Context) error {
-	if err := e.expireLeases(ctx); err != nil {
-		return err
-	}
-	if _, err := e.Store.ExpireGates(ctx, e.now()); err != nil {
-		return err
-	}
-	var failures []error
-	waiting, err := e.Store.JobsAwaitingRun(ctx)
-	if err != nil {
-		return err
-	}
-	for _, job := range waiting {
-		if err := e.advance(ctx, job); err != nil {
-			failures = append(failures, fmt.Errorf("job %s: %w", job.ID, err))
-		}
-	}
-	return errors.Join(failures...)
-}
-
 // advance queues a run for a working job that has none, once the backoff of
-// the retry it waits for has passed.
+// the retry it waits for has passed. queueRun is its one caller.
 func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if _, waits := e.waitsToRetry(job); waits {
 		return nil

@@ -359,9 +359,7 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	}
 
 	// get_run_output reads what the job's run printed, as text.
-	if err := f.server.engine.Tick(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	advance(t, f.server.engine, jobID)
 	_, polled := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
 	var runRequest runnerv1.RunRequest
 	if err := json.Unmarshal(polled, &runRequest); err != nil || runRequest.JobID != jobID {

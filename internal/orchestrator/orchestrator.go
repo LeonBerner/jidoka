@@ -1,6 +1,6 @@
 // Package orchestrator is the port that starts jobs, signals them and cancels them.
-// The engine is the built-in adapter; a durable workflow engine can take its place
-// without the modules that call it changing.
+// The engine's durable orchestrator, which runs each job as a DBOS workflow, is its
+// adapter, and the modules that call it never see the workflows.
 package orchestrator
 
 import (
