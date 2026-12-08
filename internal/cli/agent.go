@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -21,7 +22,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 		Short: "Run one of the factory's agents inside a step",
 		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
 			"then prompts/rules.md if there is one, then the agent file's prompt. JIDOKA_HARNESS and JIDOKA_MODEL, when set, " +
-			"override the harness and model from the agent file. Progress prints as readable lines, " +
+			"override the harness and model from the agent file. A Claude Code agent runs through claude-agent-acp, " +
+			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
 			"and the tokens and cost the agent reports are recorded. It exits with the agent's exit code.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
@@ -33,10 +35,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			argv, stdin := agent.Command(system, task)
-			usagePath := filepath.Join(control, harness.UsageFile)
-			harness.RecordAgent(usagePath, runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
-			code, err := harness.Run(command.Context(), agent.Format(), argv, strings.NewReader(stdin), options.stdout, options.stderr, usagePath)
+			code, err := agent.Run(command.Context(), system, task, options.stdout, options.stderr, filepath.Join(control, harness.UsageFile), exec.LookPath)
 			if err != nil {
 				return fmt.Errorf("agent %s: %w", agent.Name, err)
 			}

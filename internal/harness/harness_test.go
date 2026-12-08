@@ -21,7 +21,7 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	if agent != (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/bin/codex", Prompt: "Review the branch."}) {
 		t.Fatalf("agent = %+v", agent)
 	}
-	args, stdin := agent.Command("Rules.", "Fix it.")
+	args, stdin := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
 	if args[0] != "/opt/bin/codex" || !slices.Contains(args, "gpt-5") || stdin != "Rules.\n\n# The task\n\nFix it." {
 		t.Fatalf("args = %q, stdin = %q", args, stdin)
 	}

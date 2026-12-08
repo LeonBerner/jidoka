@@ -349,7 +349,8 @@ choice to its image and takes any run. Settings flags pipelines that no online r
 
 Step output streams to the control plane about once a second across local, Docker, and
 Kubernetes runners. Inside a step, `jidoka agent` turns the harness stream into readable
-lines and writes tokens and cost to `usage.json`. The control plane tracks each running run's
+lines and writes tokens and cost to `usage.json`. When `claude-agent-acp` is on PATH, a Claude
+Code agent runs through it over the Agent Client Protocol instead, with the same lines and usage. The control plane tracks each running run's
 current step, start time, and latest action line so the Jobs board can show live progress.
 
 | Runner | Where steps run | Limits |
@@ -417,7 +418,7 @@ internal/dockerrunner  hardened Docker / gVisor container execution and live eve
 internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Job sandbox
 internal/runner        workspaces, steps, process supervision and the event log
 internal/sandbox       the macOS Seatbelt profile a local runner can confine its steps with
-internal/harness       agent files and Claude Code, Codex, Pi and agy commands and stream formatters
+internal/harness       agent files, Claude Code, Codex, Pi and agy commands and stream formatters, and the ACP client
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
 internal/archtest      the dependency rule, checked against the import graph, and the rules that keep the code cheap to read: vocabulary, file size, module guides and test tiers

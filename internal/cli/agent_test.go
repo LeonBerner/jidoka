@@ -222,7 +222,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		Request:     request,
 		Root:        root,
 		GitHubToken: "token",
-		Environment: []string{"PATH=" + binDir + string(os.PathListSeparator) + os.Getenv("PATH")},
+		Environment: []string{"PATH=" + binDir + string(os.PathListSeparator) + pathWithoutACP()},
 		Home:        filepath.Join(root, "home"),
 		Jidoka:      filepath.Join(binDir, "jidoka"),
 	})
@@ -285,7 +285,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 	if err := os.WriteFile(filepath.Join(control, "prompt.md"), []byte("Check it."), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+pathWithoutACP())
 	t.Setenv("JIDOKA_DIR", control)
 	t.Setenv("JIDOKA_HARNESS", "agy")
 	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
@@ -318,4 +318,17 @@ func named(t *testing.T, agents []runnerv1.Agent) []runnerv1.Agent {
 		names[i] = runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model}
 	}
 	return names
+}
+
+// pathWithoutACP is PATH without the directories that hold claude-agent-acp,
+// so a step runs the fake claude on PATH, not Claude Code through its ACP
+// adapter.
+func pathWithoutACP() string {
+	var kept []string
+	for _, directory := range filepath.SplitList(os.Getenv("PATH")) {
+		if _, err := os.Stat(filepath.Join(directory, "claude-agent-acp")); err != nil {
+			kept = append(kept, directory)
+		}
+	}
+	return strings.Join(kept, string(os.PathListSeparator))
 }

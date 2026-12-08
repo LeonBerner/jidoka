@@ -2,7 +2,8 @@
 // a step. Each harness builds the agent's command and turns its machine
 // output into lines a person can follow while a run is going: one line per
 // message or action, and a summary at the end. Any line a harness does not
-// know passes through unchanged.
+// know passes through unchanged. A harness whose Agent Client Protocol
+// adapter is installed runs through the adapter instead, with the same lines.
 package harness
 
 import (
@@ -217,11 +218,9 @@ func addUsage(path string, usage Usage) {
 	writeUsage(path, earlier)
 }
 
-// RecordAgent adds the agent about to run to the step's usage file, before it
+// recordAgent adds the agent about to run to the step's usage file, before it
 // starts, so a step shows what ran it even when the agent fails or reports no
 // usage. A step that runs two agents lists both.
-func RecordAgent(path string, agent runnerv1.Agent) { recordAgent(path, agent, time.Now) }
-
 func recordAgent(path string, agent runnerv1.Agent, now func() time.Time) {
 	agent.StartedAt = now().UTC()
 	usage := readUsage(path)
@@ -286,14 +285,7 @@ func run(ctx context.Context, format Formatter, command []string, stdin io.Reade
 		_, _ = io.Copy(io.Discard, output)
 	}
 	waitErr := process.Wait()
-	// An agent that reported nothing still ended, when the step has recorded it.
-	if usagePath != "" && (usage != nil || len(readUsage(usagePath).Agents) > 0) {
-		if usage == nil {
-			usage = &Usage{}
-		}
-		usage.EndedAt = now().UTC()
-		addUsage(usagePath, *usage)
-	}
+	recordEnd(usagePath, usage, now)
 	var exit *exec.ExitError
 	if errors.As(waitErr, &exit) {
 		return exit.ExitCode(), nil
@@ -305,4 +297,18 @@ func run(ctx context.Context, format Formatter, command []string, stdin io.Reade
 		return 1, formatErr
 	}
 	return 0, nil
+}
+
+// recordEnd adds what an agent reported to usagePath, when it is set, and
+// stamps the agent's end. An agent that reported nothing still ended, when
+// the step has recorded it.
+func recordEnd(usagePath string, usage *Usage, now func() time.Time) {
+	if usagePath == "" || usage == nil && len(readUsage(usagePath).Agents) == 0 {
+		return
+	}
+	if usage == nil {
+		usage = &Usage{}
+	}
+	usage.EndedAt = now().UTC()
+	addUsage(usagePath, *usage)
 }
