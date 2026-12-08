@@ -111,6 +111,10 @@ The loop that queues runs, hands them to runners, and watches the pull requests 
   wait loop, closes the gap: at launch and every PR interval it starts a workflow for each live
   job (`jobstore.LiveJobs`) that has none, without a wake. A workflow that no wake reaches looks
   at its job again after `recheck` (`TestADurableJobMovesWhenItsWakeIsLost`).
+- A trigger's delivery ends by waking the linked job's workflow, keyed by the linked job's ID,
+  whichever delivery made the job. So a crash between making a linked job and starting its
+  workflow is repaired when the outbox sends the row again, without waiting for the supervisor
+  (`TestALinkedJobStartsWhenItsTriggerIsSentAgain`, `TestAMergeStartsOneLinkedJobUnderTheNextLeader`).
 - A workflow ends after `maxSteps` steps, so its history and a recovery's replay stay short; the
   supervisor starts the job's next one within a PR interval.
 
