@@ -133,7 +133,14 @@ func (d *Daemon) Run(ctx context.Context) error {
 			}
 		}
 	}
-	d.link = &longPoll{client: d.client, hello: d.hello(), stop: d.stop, timeout: d.callTimeoutOrDefault()}
+	hello := d.hello()
+	reach := &transport{
+		stream: newStream(d.client, hello, d.stop, d.log, d.config.Slots),
+		poll:   &longPoll{client: d.client, hello: hello, stop: d.stop, timeout: d.callTimeoutOrDefault()},
+		log:    d.log,
+	}
+	defer reach.stream.shutdown()
+	d.link = reach
 	var slots sync.WaitGroup
 	for range d.config.Slots {
 		slots.Go(func() { d.serveSlot(ctx) })

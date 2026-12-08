@@ -26,8 +26,20 @@ const fixtureRun = "run_0123456789abcdef01234567"
 // transports serve a control plane for each way a daemon reaches one. A
 // behavior that holds for both is tested over each.
 var transports = map[string]func(http.Handler) *httptest.Server{
+	"stream": h2cServer,
 	// An HTTP/1.1 server holds no stream, so the daemon falls back to it.
 	"long poll": httptest.NewServer,
+}
+
+// h2cServer serves handler over HTTP/1.1 and over HTTP/2 in the clear, as the
+// control plane does.
+func h2cServer(handler http.Handler) *httptest.Server {
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.Protocols = new(http.Protocols)
+	server.Config.Protocols.SetHTTP1(true)
+	server.Config.Protocols.SetUnencryptedHTTP2(true)
+	server.Start()
+	return server
 }
 
 func eachTransport(t *testing.T, test func(t *testing.T, serve func(http.Handler) *httptest.Server)) {

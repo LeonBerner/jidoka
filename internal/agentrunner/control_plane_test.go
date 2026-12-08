@@ -14,9 +14,10 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// fakeControlPlane serves the runner protocol from memory. It gives out the
-// runs queued on it, answers heartbeats, takes events and records
-// completions. A test changes how it answers with the hooks.
+// fakeControlPlane serves the runner protocol from memory, over a stream and
+// by long poll. It gives out the runs queued on it, answers heartbeats, takes
+// events and records completions. A test changes how it answers with the
+// hooks.
 type fakeControlPlane struct {
 	mu          sync.Mutex
 	queue       []runnerv1.RunRequest
@@ -27,9 +28,14 @@ type fakeControlPlane struct {
 	completions map[string]runnerv1.Completion
 	// done receives the ID of each run whose completion it records.
 	done chan string
+	// streams counts the streams it welcomed, and live holds those still open.
+	streams int
+	live    map[*fakeStream]struct{}
 
 	// rejecting refuses every call as from a token it does not know.
 	rejecting bool
+	// refusingStreams refuses every stream as a proxy that holds none would.
+	refusingStreams bool
 	// heartbeat answers a heartbeat: whether to cancel the run, or an error
 	// that fails the call.
 	heartbeat func(runID string) (bool, error)
@@ -40,7 +46,7 @@ type fakeControlPlane struct {
 }
 
 func newFakeControlPlane(queue ...string) *fakeControlPlane {
-	plane := &fakeControlPlane{heartbeats: map[string]int{}, completions: map[string]runnerv1.Completion{}, done: make(chan string, 16)}
+	plane := &fakeControlPlane{heartbeats: map[string]int{}, completions: map[string]runnerv1.Completion{}, done: make(chan string, 16), live: map[*fakeStream]struct{}{}}
 	for _, id := range queue {
 		plane.queue = append(plane.queue, runnerv1.RunRequest{RunID: id, Pipeline: "default"})
 	}
@@ -53,6 +59,7 @@ func newFakeControlPlane(queue ...string) *fakeControlPlane {
 func (p *fakeControlPlane) Handler() http.Handler {
 	mux := http.NewServeMux()
 	options := connect.WithCodec(runnerv1.Codec{})
+	mux.Handle("/api"+runnerv1.ConnectProcedure, http.StripPrefix("/api", connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, p.connect, options)))
 	mux.Handle("/api"+runnerv1.ExchangeProcedure, http.StripPrefix("/api", connect.NewUnaryHandler(runnerv1.ExchangeProcedure, p.exchange, options)))
 	mux.Handle("/api"+runnerv1.RefreshTokenProcedure, http.StripPrefix("/api", connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, p.refreshToken, options)))
 	return mux
@@ -111,11 +118,42 @@ func (p *fakeControlPlane) reject(rejecting bool) {
 	p.rejecting = rejecting
 }
 
-// take gives out the oldest queued run, or nil.
-func (p *fakeControlPlane) take() *runnerv1.RunRequest {
+func (p *fakeControlPlane) refuseStreams(refusing bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.queue) == 0 {
+	p.refusingStreams = refusing
+}
+
+func (p *fakeControlPlane) streamCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.streams
+}
+
+// drop ends every open stream, as a control plane that restarts does.
+func (p *fakeControlPlane) drop() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for stream := range p.live {
+		stream.drop()
+	}
+}
+
+// cancel tells every open stream to stop a run.
+func (p *fakeControlPlane) cancelRun(runID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for stream := range p.live {
+		_ = stream.send(runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}})
+	}
+}
+
+// take gives out the oldest queued run while ctx lasts, or nil. A stream that
+// ended takes no run that was queued after.
+func (p *fakeControlPlane) take(ctx context.Context) *runnerv1.RunRequest {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.queue) == 0 || ctx.Err() != nil {
 		return nil
 	}
 	run := p.queue[0]
@@ -182,13 +220,111 @@ func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Reques
 func (p *fakeControlPlane) wait(ctx context.Context, wait time.Duration) *runnerv1.RunRequest {
 	deadline := time.Now().Add(wait)
 	for {
-		if run := p.take(); run != nil {
+		if run := p.take(ctx); run != nil {
 			return run
 		}
 		if ctx.Err() != nil || time.Now().After(deadline) {
 			return nil
 		}
 		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// fakeStream is one stream the fake control plane holds open.
+type fakeStream struct {
+	mu     sync.Mutex
+	stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]
+	drop   context.CancelFunc
+}
+
+func (s *fakeStream) send(message runnerv1.ControlMessage) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stream.Send(&message)
+}
+
+// connect serves a stream: a welcome for the hello, a run for each Ready as
+// soon as one is queued, and the answers to the rest. A heartbeat that fails
+// ends the stream, as a control plane out of reach does.
+func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
+	first, err := bidi.Receive()
+	if err != nil {
+		return err
+	}
+	if err := p.greet(bidi.RequestHeader(), first.Hello); err != nil {
+		return err
+	}
+	ctx, drop := context.WithCancel(ctx)
+	// Nothing sends once the handler returns: it leaves the live streams,
+	// stops what it started and waits for it.
+	var answering sync.WaitGroup
+	defer answering.Wait()
+	defer drop()
+	stream := &fakeStream{stream: bidi, drop: drop}
+	p.mu.Lock()
+	if p.refusingStreams {
+		p.mu.Unlock()
+		return connect.NewError(connect.CodeUnavailable, errors.New("streams are refused"))
+	}
+	p.streams++
+	p.live[stream] = struct{}{}
+	p.mu.Unlock()
+	defer func() {
+		p.mu.Lock()
+		delete(p.live, stream)
+		p.mu.Unlock()
+	}()
+	if err := stream.send(runnerv1.ControlMessage{Welcome: &runnerv1.Welcome{}}); err != nil {
+		return err
+	}
+	received := make(chan runnerv1.RunnerMessage)
+	go func() {
+		defer drop()
+		for {
+			message, err := bidi.Receive()
+			if err != nil {
+				return
+			}
+			select {
+			case received <- *message:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	failed := make(chan error, 1)
+	for {
+		select {
+		case <-ctx.Done():
+			return connect.NewError(connect.CodeUnavailable, errors.New("the stream was dropped"))
+		case err := <-failed:
+			return err
+		case message := <-received:
+			if message.Ready != nil {
+				p.mu.Lock()
+				p.readies++
+				p.mu.Unlock()
+				answering.Go(func() {
+					if run := p.wait(ctx, time.Hour); run != nil {
+						_ = stream.send(runnerv1.ControlMessage{Run: run})
+					}
+				})
+				continue
+			}
+			answering.Go(func() {
+				answer, err := p.answer(ctx, message)
+				if err != nil {
+					select {
+					case failed <- err:
+					default:
+					}
+					return
+				}
+				if answer != nil {
+					_ = stream.send(*answer)
+				}
+			})
+		}
 	}
 }
 

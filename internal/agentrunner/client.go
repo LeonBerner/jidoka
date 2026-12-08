@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -39,19 +41,100 @@ type link interface {
 // token.
 type Client struct {
 	base     string
+	stream   *connect.Client[runnerv1.RunnerMessage, runnerv1.ControlMessage]
 	exchange *connect.Client[runnerv1.ExchangeRequest, runnerv1.ExchangeResponse]
 	refresh  *connect.Client[runnerv1.RefreshTokenRequest, runnerv1.RefreshedToken]
 }
 
 func NewClient(base, token string) *Client {
 	base = strings.TrimRight(base, "/")
+	// A stream needs HTTP/2: negotiated over TLS, and spoken from the start to
+	// an http:// address. The other calls take whatever the network speaks.
+	streaming := http.DefaultTransport.(*http.Transport).Clone()
+	streaming.Protocols = new(http.Protocols)
+	streaming.Protocols.SetHTTP2(true)
+	streaming.Protocols.SetUnencryptedHTTP2(true)
 	unary := &http.Client{Transport: bearer{token: token, next: http.DefaultTransport}}
 	options := []connect.ClientOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxResponseBytes)}
 	return &Client{
 		base:     base,
+		stream:   connect.NewClient[runnerv1.RunnerMessage, runnerv1.ControlMessage](&http.Client{Transport: bearer{token: token, next: streaming}}, base+"/api"+runnerv1.ConnectProcedure, options...),
 		exchange: connect.NewClient[runnerv1.ExchangeRequest, runnerv1.ExchangeResponse](unary, base+"/api"+runnerv1.ExchangeProcedure, options...),
 		refresh:  connect.NewClient[runnerv1.RefreshTokenRequest, runnerv1.RefreshedToken](unary, base+"/api"+runnerv1.RefreshTokenProcedure, options...),
 	}
+}
+
+// transport is the link a daemon uses. It reaches the control plane over a
+// stream. Until a stream has worked, a failed one makes it ask whether the
+// control plane answers a plain exchange, and a control plane that does is
+// one a stream cannot reach, such as behind a proxy that speaks only
+// HTTP/1.1. It is reached by long poll from then on.
+type transport struct {
+	stream *stream
+	poll   *longPoll
+	log    io.Writer
+
+	mu       sync.Mutex
+	fallback bool
+}
+
+// pick returns the link a call goes over, and opens a stream if it needs one.
+func (t *transport) pick(ctx context.Context) (link, error) {
+	t.mu.Lock()
+	fallback := t.fallback
+	t.mu.Unlock()
+	if fallback {
+		return t.poll, nil
+	}
+	_, err := t.stream.session(ctx)
+	if err == nil || t.stream.worked.Load() || rejectedToken(err) || ctx.Err() != nil {
+		return t.stream, err
+	}
+	if _, polled := t.poll.exchange(ctx, 0); polled != nil {
+		if rejectedToken(polled) {
+			return nil, polled
+		}
+		return nil, err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.fallback {
+		t.fallback = true
+		fmt.Fprintf(t.log, "jidoka: the control plane at %s answers, but not over a stream (%v); asking it for runs by long poll instead\n", t.stream.client.base, err)
+	}
+	return t.poll, nil
+}
+
+func (t *transport) next(ctx context.Context) (*runnerv1.RunRequest, error) {
+	l, err := t.pick(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return l.next(ctx)
+}
+
+func (t *transport) heartbeat(ctx context.Context, runID string) error {
+	l, err := t.pick(ctx)
+	if err != nil {
+		return err
+	}
+	return l.heartbeat(ctx, runID)
+}
+
+func (t *transport) sendEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
+	l, err := t.pick(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return l.sendEvents(ctx, runID, events)
+}
+
+func (t *transport) complete(ctx context.Context, completion runnerv1.Completion) error {
+	l, err := t.pick(ctx)
+	if err != nil {
+		return err
+	}
+	return l.complete(ctx, completion)
 }
 
 // refreshToken asks for a new forge token for a run this runner holds.
