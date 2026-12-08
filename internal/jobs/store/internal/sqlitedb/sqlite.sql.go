@@ -504,6 +504,88 @@ func (q *Queries) ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDPara
 	return items, nil
 }
 
+const listJobsByID = `-- name: ListJobsByID :many
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
+`
+
+// Reads the jobs of a JSON array of IDs, in no order.
+func (q *Queries) ListJobsByID(ctx context.Context, ids string) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, listJobsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Job
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Seq,
+			&i.Source,
+			&i.Origin,
+			&i.SourceUrl,
+			&i.Repo,
+			&i.BaseBranch,
+			&i.IssueNumber,
+			&i.Title,
+			&i.State,
+			&i.Agent,
+			&i.Harness,
+			&i.Model,
+			&i.RunsOn,
+			&i.Vars,
+			&i.PrNumber,
+			&i.PreviousPrNumber,
+			&i.CreatedBy,
+			&i.HumanCommits,
+			&i.MergedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrState,
+			&i.PrStateAt,
+			&i.Shipping,
+			&i.PrOpenedAt,
+			&i.FirstReviewAt,
+			&i.HumanReviews,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
+			&i.StewardRetries,
+			&i.ResumeFromStep,
+			&i.ResumeCheckpointRun,
+			&i.GateStep,
+			&i.GateMessage,
+			&i.GateDetails,
+			&i.GateWaitingSince,
+			&i.GateTimeoutAt,
+			&i.GateDecidedBy,
+			&i.GateDecidedAt,
+			&i.GateDecision,
+			&i.GateReason,
+			&i.RemainingTimeoutMs,
+			&i.ParentJobID,
+			&i.MergeSha,
+			&i.TraceID,
+			&i.FactorySnapshot,
+			&i.BaseSha,
+			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobsLastUpdated = `-- name: ListJobsLastUpdated :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at FROM jobs
 WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
@@ -753,6 +835,76 @@ SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, tit
 // SQLite locks the whole database for a writing transaction, so it has no row locks.
 func (q *Queries) LockJob(ctx context.Context, id string) (Job, error) {
 	row := q.db.QueryRowContext(ctx, lockJob, id)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.Seq,
+		&i.Source,
+		&i.Origin,
+		&i.SourceUrl,
+		&i.Repo,
+		&i.BaseBranch,
+		&i.IssueNumber,
+		&i.Title,
+		&i.State,
+		&i.Agent,
+		&i.Harness,
+		&i.Model,
+		&i.RunsOn,
+		&i.Vars,
+		&i.PrNumber,
+		&i.PreviousPrNumber,
+		&i.CreatedBy,
+		&i.HumanCommits,
+		&i.MergedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PrState,
+		&i.PrStateAt,
+		&i.Shipping,
+		&i.PrOpenedAt,
+		&i.FirstReviewAt,
+		&i.HumanReviews,
+		&i.MergeGateDecision,
+		&i.MergeGateRisk,
+		&i.MergeGateReason,
+		&i.StewardRetries,
+		&i.ResumeFromStep,
+		&i.ResumeCheckpointRun,
+		&i.GateStep,
+		&i.GateMessage,
+		&i.GateDetails,
+		&i.GateWaitingSince,
+		&i.GateTimeoutAt,
+		&i.GateDecidedBy,
+		&i.GateDecidedAt,
+		&i.GateDecision,
+		&i.GateReason,
+		&i.RemainingTimeoutMs,
+		&i.ParentJobID,
+		&i.MergeSha,
+		&i.TraceID,
+		&i.FactorySnapshot,
+		&i.BaseSha,
+		&i.ReplayOf,
+		&i.RunnerLostRetries,
+		&i.RunFailedRetries,
+		&i.RetryAt,
+	)
+	return i, err
+}
+
+const lockJobToClaim = `-- name: LockJobToClaim :one
+SELECT jobs.id, jobs.seq, jobs.source, jobs.origin, jobs.source_url, jobs.repo, jobs.base_branch, jobs.issue_number, jobs.title, jobs.state, jobs.agent, jobs.harness, jobs.model, jobs.runs_on, jobs.vars, jobs.pr_number, jobs.previous_pr_number, jobs.created_by, jobs.human_commits, jobs.merged_at, jobs.created_at, jobs.updated_at, jobs.pr_state, jobs.pr_state_at, jobs.shipping, jobs.pr_opened_at, jobs.first_review_at, jobs.human_reviews, jobs.merge_gate_decision, jobs.merge_gate_risk, jobs.merge_gate_reason, jobs.steward_retries, jobs.resume_from_step, jobs.resume_checkpoint_run, jobs.gate_step, jobs.gate_message, jobs.gate_details, jobs.gate_waiting_since, jobs.gate_timeout_at, jobs.gate_decided_by, jobs.gate_decided_at, jobs.gate_decision, jobs.gate_reason, jobs.remaining_timeout_ms, jobs.parent_job_id, jobs.merge_sha, jobs.trace_id, jobs.factory_snapshot, jobs.base_sha, jobs.replay_of, jobs.runner_lost_retries, jobs.run_failed_retries, jobs.retry_at FROM jobs
+JOIN json_each(CAST(?1 AS TEXT)) AS candidate ON candidate.value = jobs.id
+ORDER BY candidate.key
+LIMIT 1
+`
+
+// Reads the first job of a JSON array of IDs, in the array's order. SQLite has one writer at a
+// time, so a claim never meets another's lock on a row.
+func (q *Queries) LockJobToClaim(ctx context.Context, ids string) (Job, error) {
+	row := q.db.QueryRowContext(ctx, lockJobToClaim, ids)
 	var i Job
 	err := row.Scan(
 		&i.ID,

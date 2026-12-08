@@ -3,6 +3,7 @@ package jobstore
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -88,100 +89,133 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 	return run, err
 }
 
-// firstAccepted returns the first queued run for these harnesses whose job
-// accept allows, or ErrNotFound.
-func (s *Store) firstAccepted(ctx context.Context, harnesses []string, accept func(runstore.Run, Job) bool) (runstore.Run, error) {
-	// Page through the queue, so runs this runner cannot take never hide a
-	// run it can behind them.
-	for offset := 0; ; offset += claimPage {
-		queued, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
-		if err != nil {
-			return runstore.Run{}, err
-		}
-		for _, run := range queued {
-			if accept == nil {
-				return run, nil
-			}
-			job, err := loadJob(ctx, s.pool, run.JobID)
-			if err != nil {
-				return runstore.Run{}, err
-			}
-			if accept(run, job) {
-				return run, nil
-			}
-		}
-		if len(queued) < claimPage {
-			return runstore.Run{}, ErrNotFound
-		}
-	}
-}
-
 // claimPage is how many queued runs a claim reads at a time.
-var claimPage = 500
-
-const maxClaimRetries = 32
+var claimPage = 50
 
 // ClaimRun gives the oldest queued run for these harnesses that accept allows,
 // given the run and its job, to a runner, and marks waiting input as read by
 // it. A nil accept allows every run. It returns nil when no such run is queued.
+//
+// Claims made at once take different runs. A claim locks the first job of the
+// page that no other transaction holds, so none waits behind another, and
+// whichever claim comes next takes a run it passed over. A run another claim
+// took after the page was read means the page is stale, so the claim reads the
+// queue again.
 func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool) (*Claim, error) {
 	if len(harnesses) == 0 {
 		return nil, nil
 	}
-	for range maxClaimRetries {
-		candidate, err := s.firstAccepted(ctx, harnesses, accept)
-		if errors.Is(err, ErrNotFound) {
-			return nil, nil
-		}
+	// Page through the queue, so runs this runner cannot take never hide a
+	// run it can behind them.
+	for offset := 0; ; {
+		queued, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
 		if err != nil {
 			return nil, err
 		}
-		var claim *Claim
-		err = s.inTx(ctx, func(tx transaction) error {
-			// Global lock order: jobs FOR UPDATE before updating runs.
-			locked, err := loadJobForUpdate(ctx, tx, candidate.JobID)
-			if errors.Is(err, ErrNotFound) {
-				return runstore.ErrContended
-			}
-			if err != nil {
-				return err
-			}
-			now := s.now()
-			if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
-				return err
-			}
-			tx.changed(candidate.JobID, candidate.ID)
-			// The job moves from queued to running, so it has changed. A job that is no longer
-			// working has not, and still hands over the run.
-			job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
-			var illegal *jobs.IllegalError
-			if err != nil && !errors.As(err, &illegal) {
-				return err
-			}
-			if candidate.Kind == runstore.KindAgent {
-				if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
-					Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
-				}); err != nil {
-					return err
-				}
-			}
-			run, err := s.runs.GetTx(ctx, tx.Tx, candidate.ID)
-			if err != nil {
-				return err
-			}
-			entries, err := loadEntries(ctx, tx, candidate.JobID)
-			if err != nil {
-				return err
-			}
-			claim = &Claim{Run: run, Job: job, Entries: entries}
-			return nil
-		})
-		if errors.Is(err, runstore.ErrContended) {
-			continue
+		offset += claimPage
+		candidates, err := s.accepted(ctx, queued, accept)
+		if err != nil {
+			return nil, err
 		}
-		return claim, err
+		claim, err := s.claim(ctx, candidates, runner, leaseUntil)
+		switch {
+		case errors.Is(err, errAllHeld):
+		case errors.Is(err, runstore.ErrContended):
+			offset = 0
+			continue
+		default:
+			return claim, err
+		}
+		if len(queued) < claimPage {
+			return nil, nil
+		}
 	}
-	return nil, nil
+}
+
+// accepted returns the runs of queued that accept allows, given the run and
+// its job, in the order of queued. A run whose job is gone is left out.
+func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func(runstore.Run, Job) bool) ([]runstore.Run, error) {
+	if accept == nil || len(queued) == 0 {
+		return queued, nil
+	}
+	ids := make([]string, len(queued))
+	for i, run := range queued {
+		ids[i] = run.JobID
+	}
+	found, err := toJobs(s.pool.ListJobsByID(ctx, names(ids)))
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]Job, len(found))
+	for _, job := range found {
+		byID[job.ID] = job
+	}
+	var allowed []runstore.Run
+	for _, run := range queued {
+		if job, ok := byID[run.JobID]; ok && accept(run, job) {
+			allowed = append(allowed, run)
+		}
+	}
+	return allowed, nil
+}
+
+// errAllHeld means other transactions hold the job of every run a claim could
+// take.
+var errAllHeld = errors.New("every job held by another transaction")
+
+// claim gives runner the first of candidates whose job no other transaction
+// holds. It returns errAllHeld when there is none, and runstore.ErrContended
+// when the run it locked is no longer queued.
+func (s *Store) claim(ctx context.Context, candidates []runstore.Run, runner string, leaseUntil time.Time) (*Claim, error) {
+	if len(candidates) == 0 {
+		return nil, errAllHeld
+	}
+	ids := make([]string, len(candidates))
+	for i, run := range candidates {
+		ids[i] = run.JobID
+	}
+	var claim *Claim
+	err := s.inTx(ctx, func(tx transaction) error {
+		// Global lock order: jobs FOR UPDATE before updating runs.
+		locked, err := toJob(tx.LockJobToClaim(ctx, names(ids)))
+		if errors.Is(err, ErrNotFound) {
+			return errAllHeld
+		}
+		if err != nil {
+			return err
+		}
+		candidate := candidates[slices.Index(ids, locked.ID)]
+		now := s.now()
+		if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
+			return err
+		}
+		tx.changed(candidate.JobID, candidate.ID)
+		// The job moves from queued to running, so it has changed. A job that is no longer
+		// working has not, and still hands over the run.
+		job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
+		var illegal *jobs.IllegalError
+		if err != nil && !errors.As(err, &illegal) {
+			return err
+		}
+		if candidate.Kind == runstore.KindAgent {
+			if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
+				Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
+			}); err != nil {
+				return err
+			}
+		}
+		run, err := s.runs.GetTx(ctx, tx.Tx, candidate.ID)
+		if err != nil {
+			return err
+		}
+		entries, err := loadEntries(ctx, tx, candidate.JobID)
+		if err != nil {
+			return err
+		}
+		claim = &Claim{Run: run, Job: job, Entries: entries}
+		return nil
+	})
+	return claim, err
 }
 
 // RenewLease extends a running run's lease and reports whether it should stop.

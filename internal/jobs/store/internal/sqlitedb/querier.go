@@ -83,6 +83,8 @@ type Querier interface {
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
 	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
 	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
+	// Reads the jobs of a JSON array of IDs, in no order.
+	ListJobsByID(ctx context.Context, ids string) ([]Job, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
 	ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdatedParams) ([]Job, error)
 	// The facts of the jobs that were created, changed, opened a pull request or merged at or
@@ -109,6 +111,9 @@ type Querier interface {
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockJob(ctx context.Context, id string) (Job, error)
+	// Reads the first job of a JSON array of IDs, in the array's order. SQLite has one writer at a
+	// time, so a claim never meets another's lock on a row.
+	LockJobToClaim(ctx context.Context, ids string) (Job, error)
 	// Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
 	// which checkpoint it resumes from. SQLite locks the whole database for a writing transaction,
 	// so it has no row locks.

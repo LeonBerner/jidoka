@@ -49,24 +49,21 @@ the `load-report` artifact. Start it by hand with other numbers from the Actions
 
 ## Where Jidoka stands
 
-Measured on an Apple Silicon Mac against PostgreSQL 16 in Docker, with a one-minute hold, or 10 s and 30 s for the two smaller sizes.
+Measured on an Apple Silicon Mac against PostgreSQL 16 in Docker, with a one-minute hold, or 10 s for the smallest size.
 
 | Runs at once | Runners × slots | Claim p95 | Delivery p95 | Peak running | Jobs a day |
 | --- | --- | --- | --- | --- | --- |
-| 50 (2 runs) | 5 × 10 | 0.47 s, 0.87 s | 1.0 s, 1.0 s | 50 | 335,000 to 354,000 |
-| 300 (2 runs) | 15 × 20 | 6.2 s, 7.0 s | 3.5 s, 4.1 s | 300 | 610,000 to 640,000 |
-| 1,000 (2 runs) | 50 × 20 | 79 s, 91 s | 3 of 100 watchers saw their event | 647, 531 | 470,000 to 530,000 |
+| 50 (2 runs) | 5 × 10 | 0.10 s, 0.08 s | 1.0 s, 1.0 s | 50 | 363,000 to 366,000 |
+| 300 (2 runs) | 15 × 20 | 0.05 s, 0.37 s | 1.0 s, 1.0 s | 300 | 398,000 to 404,000 |
+| 1,000 (2 runs) | 50 × 20 | 0.09 s, 0.08 s | 1.3 s, 1.4 s | 1,000 | 1,124,000 to 1,140,000 |
 
-Throughput meets its objective at every size. Every run lasts its whole hold, so these figures show
-how fast the plane moves a burst, not a day of steady work. 10,000 jobs a day is one job every 8.6 s.
+Every objective holds at every size. Every run lasts its whole hold, so these figures show how fast
+the plane moves a burst, not a day of steady work. 10,000 jobs a day is one job every 8.6 s.
 
-Claim latency and event delivery miss their objectives from a few hundred runs up:
+A claim locks the first job of a page of queued runs that no other claim holds (`FOR UPDATE SKIP
+LOCKED`), so runners that claim at once take different runs instead of waiting on one job's row
+([#180](https://github.com/LeonBerner/jidoka/issues/180)). Before that, the 1,000-run case had a
+claim p95 of 26 s on the same machine.
 
-- **Claims queue behind one job lock** ([#180](https://github.com/LeonBerner/jidoka/issues/180)).
-  Every runner tries to claim the same oldest queued run and locks its job row. At 300 runs,
-  PostgreSQL spent 72 s of query time waiting on those locks, about 13 lock attempts for each run.
-- **Streams reset at 1,000 runs** ([#181](https://github.com/LeonBerner/jidoka/issues/181)). Runner
-  streams and `WatchJob` streams end early, so runners lose the slots they offered and watchers
-  miss events.
-
-The scheduled run stays red until both are fixed.
+The stream resets of [#181](https://github.com/LeonBerner/jidoka/issues/181), where runner and
+`WatchJob` streams ended early at 1,000 runs, did not occur in these runs.
